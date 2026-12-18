@@ -2,7 +2,7 @@
 
 ## 1. Assets and trust boundaries
 Assets: patient identity/contact, sensitive health records, consent evidence, appointment schedule, clinic financial transactions, commission agreements, credential evidence, private files, authentication secrets, audit evidence.
-Trust boundaries: public internet/CDN; web/mobile clients; Laravel API; PostgreSQL; Redis; queue workers; PSP; SMS/email/push providers; object storage/scanner; admin/support staff; cloud provider/subprocessors.
+Trust boundaries: public internet/CDN; web/mobile clients; Laravel API; MySQL 8.4/InnoDB; Redis; queue workers; PSP; SMS/email/push providers; object storage/scanner; admin/support staff; cloud provider/subprocessors.
 Threat actors: unauthenticated attacker, malicious patient, compromised clinic employee, compromised doctor, malicious/overprivileged admin, stolen device/session, compromised dependency/worker, malicious uploaded file, PSP webhook replay/spoofing, insider/data exfiltration.
 
 ## 2. STRIDE / abuse-case register
@@ -15,7 +15,7 @@ Threat actors: unauthenticated attacker, malicious patient, compromised clinic e
 | Medical history disclosure | Doctor guesses patient ID | Named-recipient consent + care context + purpose/category scope + audit; deny by default |
 | Insider misuse | Booking employee exports notes | No clinical capability; data-minimized DTOs; export controls and alerts |
 | Consent replay/revocation race | Reuse old consent token after revoke | Versioned evidence; DB re-check; revocation event/cache invalidation; race tests |
-| Booking oversell | Parallel booking requests | Slot row lock + partial unique + GiST exclusion; PostgreSQL concurrency tests |
+| Booking oversell | Parallel booking requests | MySQL slot row lock + doctor/date guard-row serialization + indexed overlap checks; MySQL concurrency tests |
 | Payment spoof/replay | Fake or duplicate webhook | Signature, timestamp, merchant, amount, currency, event ID dedupe, idempotent journal |
 | Late capture | Payment succeeds after hold expiry | Reconciliation/refund path; never reacquire capacity implicitly |
 | File malware/IDOR | Upload executable or guess object key | Quarantine, AV/CDR where supported, content sniffing, size limits, private bucket, authorized download |
