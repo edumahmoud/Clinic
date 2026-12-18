@@ -80,7 +80,7 @@ final class DemoSeed extends Command
             DB::table('doctor_profiles')->insert([
                 'id' => $doctorProfile,
                 'user_id' => $doctorUser,
-                'license_number' => 'DEMO-'.$now->format('Ymd'),
+                'license_number' => '9911'.substr($now->format('His'), 0, 3),
                 'license_authority' => 'Egyptian Medical Syndicate',
                 'verification_status' => 'verified',
                 'verified_at' => $now,
