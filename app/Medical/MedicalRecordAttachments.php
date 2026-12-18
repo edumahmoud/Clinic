@@ -98,11 +98,18 @@ final class MedicalRecordAttachments
             ->get();
 
         // The list hands out a signed link per attachment, so each one is a read of that
-        // attachment and is recorded as one, at the moment the link is minted.
+        // attachment and is recorded as one, at the moment the link is minted. One insert
+        // for the whole list: a log row per attachment must not cost a query per row.
+        $readRows = [];
+
         foreach ($rows as $row) {
             /** @var array<string, mixed> $data */
             $data = (array) $row;
-            $this->logRead($providerId, $record, $actorId, $role, (string) $data['id']);
+            $readRows[] = $this->readRow($providerId, $record, $actorId, $role, (string) $data['id']);
+        }
+
+        if ($readRows !== []) {
+            DB::table('medical_record_access_log')->insert($readRows);
         }
 
         return $rows
@@ -309,7 +316,18 @@ final class MedicalRecordAttachments
      */
     private function logRead(string $providerId, array $record, string $actorId, string $role, ?string $attachmentId): void
     {
-        DB::table('medical_record_access_log')->insert([
+        DB::table('medical_record_access_log')->insert(
+            $this->readRow($providerId, $record, $actorId, $role, $attachmentId)
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     * @return array<string, mixed>
+     */
+    private function readRow(string $providerId, array $record, string $actorId, string $role, ?string $attachmentId): array
+    {
+        return [
             'id' => (string) Str::uuid(),
             'provider_id' => $providerId,
             'appointment_id' => (string) $record['appointment_id'],
@@ -317,6 +335,6 @@ final class MedicalRecordAttachments
             'actor_user_id' => $actorId,
             'actor_role' => $role,
             'occurred_at' => now(),
-        ]);
+        ];
     }
 }
