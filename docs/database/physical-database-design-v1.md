@@ -1,176 +1,204 @@
 # ClinicFlow — Physical Database Design v2 (MySQL 8.4 LTS / InnoDB)
 
-**Baseline:** Egypt-first marketplace; Laravel modular monolith; MySQL 8.4 LTS/InnoDB; clinic-direct collection; agreement-driven commission; patient-authorized longitudinal record.  
-**Status:** Normative design contract for implementation planning. It is not executed SQL, a tested prototype, or production certification.
+**Normative implementation baseline:** Egypt-first marketplace; Laravel modular monolith; MySQL 8.4 LTS with InnoDB; clinic-direct collection; agreement-driven commission; patient-authorized longitudinal record.
+
+**Status:** Design specification only. SQL examples are patterns, not executed migrations or proof of correctness. All integration and concurrency tests must run against MySQL 8.4/InnoDB.
 
 ## 1. Platform contract
-- MySQL 8.4 LTS; pin exact managed version before migrations; UTF-8; UTC DB sessions.
-- UUID primary keys; DATETIME(6) stored and interpreted as UTC for instants; branch IANA timezone + local wall-clock rules for recurring schedules.
-- Money is integer minor units + ISO currency; never float.
-- No database extension is required for the core booking model.
-- Provider is tenant. Every provider-owned row has provider_id and tenant-consistent composite FKs.
-- MySQL/InnoDB is authority for booking capacity, financial facts, consent, and access decisions. Redis is never authority.
-- MySQL does not provide MySQL 8.4 LTS/InnoDB-style RLS. Tenant isolation is enforced by composite foreign keys, mandatory provider-scoped repositories/policies and cross-tenant negative tests.
 
-## 2. Closed release-one policy decisions
+- Engine: MySQL 8.4 LTS, InnoDB for every transactional table. Do not mix engines.
+- Character set/collation: utf8mb4 for text. UUIDs use CHAR(36) CHARACTER SET ascii COLLATE ascii_bin initially for Laravel interoperability; evaluate BINARY(16) only with an explicit conversion strategy.
+- Store instants as DATETIME(6) in UTC. Set application and DB connection timezone to UTC. Store IANA branch timezone separately and calculate local recurring schedules explicitly.
+- Money: BIGINT integer minor units plus ISO currency; never FLOAT/DOUBLE.
+- JSON columns are for validated metadata, not relational authorization facts.
+- Provider is tenant. Every tenant-owned entity carries provider_id, UNIQUE(provider_id,id), and composite foreign keys to provider-owned parents.
+- MySQL/InnoDB is authority for booking capacity, payment facts, consent and access decisions. Redis is never authority.
+- MySQL does not provide PostgreSQL-style RLS. Enforce tenant boundaries through composite FKs, provider-scoped repository/query policies, server-side authorization, and negative cross-tenant tests.
+
+## 2. Release-one policy
 
 | Concern | Normative default |
 |---|---|
-| Consent/grant | Consent evidence/version is canonical proof. Effective grants are projections referencing consent version, never independent authority. One authorization service evaluates all clinical reads/exports. Projection mismatch or evidence lookup failure denies. |
-| Slot capacity | Capacity 1. Slot row lock serializes all booking writers. Partial unique index allows one active blocking reservation per slot and appointment. |
-| Blocking reservation states | held, pending_approval, confirmed. released, expired and completed do not block future capacity. |
-| Temporary expiry | Online checkout hold 10 minutes. Clinic approval request 30 minutes. Provider may configure shorter/longer only within platform bounds. Database time decides expiry under the slot lock. |
-| Doctor occupancy | Half-open range [start,end), includes pre/post buffers. Global exclusion by doctor across clinics/branches. |
-| Approval + online pay | Approval first (30-minute request hold); after approval create checkout and 10-minute payment hold. |
-| Instant + online pay | Create 10-minute hold; confirm only after verified gateway success. |
-| Pay at clinic | Appointment may confirm while obligation remains unpaid; authorized branch employee records collection. |
-| Payment scope | One full payment obligation per appointment; no partial/installment payment in release one; one successful capture. |
-| Late capture | If reservation expired, never silently rebook; create reconciliation case and refund/manual exception workflow. |
-| Commission | No signed, effective, unambiguous agreement means no assessment; create finance exception, never invent a rate. Separately invoice/collect; no netting clinic proceeds. |
-| Clinical access | Prior history requires current patient authorization to named doctor + provider + purpose + data categories + period. Booking staff/platform admin have no clinical access. |
-| Current encounter | Treating doctor can access only entries of that encounter with active clinical capability and valid treatment relationship; no implied historical access. |
-| Emergency | Break-glass disabled until legal/clinical policy is signed. Platform admin has no clinical bypass. |
-| Patient eligibility | Self-managed adults only in release one. Dependents/minors disabled until verified legal and clinical workflow is approved. |
-| Collection channel | Channel becomes immutable once collection starts/succeeds. PSP capture and pay-at-clinic receipt are distinct facts and cannot settle the same obligation twice. |
-| Schedule generation | Unique offering + schedule version + start instant; idempotent. Never move existing appointments by regenerating slots. |
+| Slot capacity | 1; slot row lock serializes claims |
+| Blocking reservation states | held, pending_approval, confirmed |
+| Online payment hold | 10 minutes |
+| Clinic approval hold | 30 minutes |
+| Doctor occupancy | Half-open [start,end), including pre/post buffers; global across branches |
+| Approval + online | Approval first, then 10-minute payment hold |
+| Instant + online | 10-minute hold; confirm only after verified PSP success |
+| Pay at clinic | Appointment may confirm unpaid; authorized employee records collection |
+| Payments | One full obligation; no installments/partial payment |
+| Late capture | Reconciliation/refund exception; never silently recreate booking |
+| Commission | Only signed, effective, unambiguous agreement; separately invoiced |
+| Clinical history | Explicit patient authorization to named doctor/provider, purpose, categories and period |
+| Current encounter | Scoped to treating doctor and valid encounter/care context |
+| Emergency access | Break-glass disabled pending signed legal/clinical policy |
+| Patient eligibility | Self-managed adults only |
+| Clinic funds | Collected directly by clinic PSP merchant; no platform wallet, escrow, pooling or payouts |
 
-These are safe product/engineering defaults, not substitutes for legal, clinical, tax, or PSP approval.
+## 3. Tenant integrity
 
-## 3. Tenant key matrix
+For each provider-owned parent table:
+- Primary key id.
+- UNIQUE(provider_id,id).
+- Every child repeats provider_id and uses composite FK (provider_id,parent_id) -> parent(provider_id,id).
+- Tenant-scoped unique constraints for external IDs, codes and business identifiers.
+- Validate doctor affiliation, branch ownership and service ownership through relational constraints plus server policy.
+- Never assume globally unique UUIDs remove the need for tenant-consistent FKs.
 
-For every tenant-owned table declare UNIQUE(provider_id,id). Every reference to a provider-owned parent uses a composite FK (provider_id,parent_id) -> parent(provider_id,id).
+## 4. MySQL-specific booking correctness
 
-| Family | Required consistency |
-|---|---|
-| branches, memberships, staff, roles | provider + user/membership |
-| doctor affiliations | provider + doctor |
-| services, offerings | provider + service; provider + branch; provider + verified doctor affiliation |
-| schedules, exceptions, slots | provider + offering + schedule version |
-| appointments | provider + patient + branch + offering + slot; patient/doctor identity checked against valid relation |
-| reservations | provider + appointment + slot; reservation patient equals appointment patient |
-| payment obligation/attempt/transaction | provider + appointment + merchant account + currency |
-| clinic collections | provider + obligation + branch + collector membership |
-| commission | provider + doctor + agreement + appointment/charge + liable party |
-| clinical encounters/entries | patient + provider + branch + treating doctor + encounter |
-| financial journal | ledger owner + account + provider attribution; cross-owner postings explicitly modeled |
+### 4.1 Slot capacity and conditional uniqueness
 
-Global user/patient/doctor identity is not itself tenant-owned. Provider membership, affiliation, care relationship and authorization must be validated server-side.
+MySQL has no partial unique indexes. Use stored generated nullable columns to enforce at most one active reservation per slot and appointment:
 
-## 4. Normative MySQL 8.4 / InnoDB patterns
-
-### Tenant keys
 ```sql
-CREATE TABLE providers (
-  id CHAR(36) UUID (ASCII/binary collation) PRIMARY KEY,
-  status text NOT NULL CHECK (status IN ('pending','active','suspended','closed')),
-  default_currency char(3) NOT NULL CHECK (default_currency ~ '^[A-Z]{3}$')
-);
-CREATE TABLE branches (
-  id uuid PRIMARY KEY,
-  provider_id uuid NOT NULL REFERENCES providers(id) ON DELETE RESTRICT,
-  timezone text NOT NULL DEFAULT 'Africa/Cairo',
-  status text NOT NULL CHECK (status IN ('active','inactive')),
-  UNIQUE(provider_id,id)
-);
+ALTER TABLE appointment_reservations
+  ADD COLUMN active_slot_id CHAR(36)
+    GENERATED ALWAYS AS (
+      CASE WHEN state IN ('held','pending_approval','confirmed')
+           THEN slot_id ELSE NULL END
+    ) STORED,
+  ADD COLUMN active_appointment_id CHAR(36)
+    GENERATED ALWAYS AS (
+      CASE WHEN state IN ('held','pending_approval','confirmed')
+           THEN appointment_id ELSE NULL END
+    ) STORED,
+  ADD UNIQUE KEY uq_reservation_active_slot (provider_id, active_slot_id),
+  ADD UNIQUE KEY uq_reservation_active_appointment (provider_id, active_appointment_id);
 ```
-Every child table repeats provider_id, declares UNIQUE(provider_id,id), and uses composite FKs for all provider-owned parents. Add tenant-scoped unique constraints to external IDs and business codes.
 
-### Reservation capacity
+Use NOT NULL provider_id. Verify generated-column/index behavior on the exact MySQL 8.4 patch release during prototype. Slot claims still lock the authoritative slot row with SELECT ... FOR UPDATE. Unique indexes are the final guard; they do not replace transaction protocol.
+
+### 4.2 Atomic booking transaction
+
+All booking writers use one Laravel BookingService and one InnoDB transaction:
+
+1. Validate request shape and compute canonical idempotency fingerprint.
+2. Claim actor + operation + idempotency key in a unique table row.
+3. Lock target slot row using SELECT ... FOR UPDATE.
+4. Lock doctor/date guard rows (section 4.3) in deterministic order.
+5. Read authoritative state from primary using a locking/current read.
+6. Expire stale holds under the same locks; update reservation state and slot occupancy consistently.
+7. Validate provider, branch, offering, schedule version, doctor affiliation, slot state, database UTC time, capacity and policy.
+8. Check doctor overlap.
+9. Insert appointment, reservation, doctor occupancy, payment obligation, history and outbox rows.
+10. Persist idempotent response and commit.
+
+Never call PSP, SMS, email or other network services inside this transaction. Create checkout only after commit. Redis locks are optional optimizations and never correctness controls. Same key + same payload returns same outcome; same key + different payload returns HTTP 409.
+
+### 4.3 Doctor overlap without exclusion constraints
+
+MySQL has no native exclusion constraint for arbitrary time ranges. Serialize all occupancy mutations using stable guard rows.
+
 ```sql
-CREATE UNIQUE INDEX uq_reservation_active_appointment
-ON appointment_reservations(provider_id, appointment_id)
-WHERE state IN ('held','pending_approval','confirmed');
+CREATE TABLE doctor_schedule_guards (
+  doctor_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  service_date DATE NOT NULL,
+  PRIMARY KEY (doctor_id, service_date),
+  CONSTRAINT fk_doctor_guard_doctor
+    FOREIGN KEY (doctor_id) REFERENCES doctor_profiles(id)
+) ENGINE=InnoDB;
 
-CREATE UNIQUE INDEX uq_reservation_active_slot
-ON appointment_reservations(provider_id, slot_id)
-WHERE state IN ('held','pending_approval','confirmed');
-```
-All booking writers call one Laravel BookingService. Transaction: begin; claim idempotency key; lock slot FOR UPDATE; validate provider/offering/schedule/status/time; expire stale holds under same lock; insert appointment, reservation, occupancy, obligation, histories, outbox and idempotency result; commit. No gateway/SMS/email/network calls inside transaction. Unique indexes are the final safety net; Redis locks are not used as correctness controls.
-
-### Doctor overlap
-```sql
--- MySQL 8.4 / InnoDB; no PostgreSQL extensions IF NOT EXISTS InnoDB doctor guard-row lock protocol;
 CREATE TABLE doctor_occupancy_blocks (
- id uuid PRIMARY KEY,
- doctor_id uuid NOT NULL REFERENCES doctor_profiles(id) ON DELETE RESTRICT,
- appointment_id uuid NOT NULL UNIQUE REFERENCES appointments(id) ON DELETE RESTRICT,
- occupied_range tstzrange NOT NULL,
- CHECK (NOT isempty(occupied_range)),
- CHECK (lower_inc(occupied_range) AND NOT upper_inc(occupied_range)),
- EXCLUDE USING gist (doctor_id WITH =, occupied_range WITH &&)
-);
+  id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  doctor_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  appointment_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  occupied_start DATETIME(6) NOT NULL,
+  occupied_end DATETIME(6) NOT NULL,
+  status VARCHAR(20) NOT NULL,
+  UNIQUE KEY uq_occupancy_appointment (appointment_id),
+  KEY ix_doctor_occupancy_overlap
+    (doctor_id, status, occupied_start, occupied_end),
+  CHECK (occupied_end > occupied_start),
+  CONSTRAINT fk_occupancy_doctor
+    FOREIGN KEY (doctor_id) REFERENCES doctor_profiles(id),
+  CONSTRAINT fk_occupancy_appointment
+    FOREIGN KEY (appointment_id) REFERENCES appointments(id)
+) ENGINE=InnoDB;
 ```
-Range is [appointment_start - pre_buffer, appointment_end + post_buffer). It is global per doctor, independent of clinic/branch. Release the active block in the same transaction as cancellation/expiry and append immutable occupancy history. Reschedule locks old and target slot/resource IDs in sorted order, reserves target before releasing old, and commits all-or-nothing.
 
-### Consent and clinical authorization
-Canonical entities: patient_consents; consent_versions; consent_evidence; patient_consent_scopes (named doctor/provider/purpose/category allow-list/starts/expires/revoked); effective_record_grants (projection only); clinical_access_audit (append-only).
-Authorization checks active user, active doctor/provider membership, clinical capability, exact patient/doctor/provider/purpose/category match, consent version/status/expiry, record visibility, and current encounter/care context. Revoke increments consent version, invalidates caches, emits outbox event. Sensitive reads re-check authoritative state; fail closed if policy/evidence unavailable. Audit actor, patient, doctor, provider, resource category/id, action, purpose, consent version, policy version, outcome, timestamp and trace ID; never include clinical payload.
+Protocol:
+- Derive every affected service_date using the doctor's branch IANA timezone. If occupied interval crosses local midnight, include every affected date.
+- Ensure each guard row exists using INSERT ... ON DUPLICATE KEY UPDATE with a no-op update.
+- SELECT each guard row FOR UPDATE in deterministic (doctor_id, service_date) order.
+- With guards held, query active occupancy for overlap: occupied_start < requested_end AND occupied_end > requested_start. If any row exists, reject.
+- Insert/update occupancy in the same transaction.
+- Cancellation/expiry/status changes and rescheduling must acquire the same guard rows before mutation. Reschedule locks all old and new guard rows in sorted order, checks target, reserves target, then releases old occupancy atomically.
+- No alternate write path may create or modify doctor occupancy.
+- For intervals spanning dates, lock all touched dates. Define a bounded maximum appointment duration and buffer policy.
+- The guard-row lock is the correctness mechanism; the range query index improves lookup. Test concurrent bookings across different clinics for the same doctor and overlapping intervals.
 
-### Financial journals
-Only one privileged posting operation can post journals. In one transaction: lock source idempotency key; insert draft journal + all lines; validate each line has exactly one positive debit/credit; validate currency matches account; validate total debits equal credits per currency; transition to posted; commit. Use deferred constraint trigger or a tightly controlled SECURITY DEFINER function with fixed search_path and explicit grants. A row CHECK alone cannot enforce aggregate balance. Block UPDATE/DELETE of posted journals/lines at DB privilege/trigger level. Corrections are reversal journals. Unique source type/id + event type + currency prevents duplicate effects.
+This design serializes same-doctor schedule mutations and may create contention for hot doctors. Measure lock waits and throughput; do not weaken the invariant to improve benchmarks.
 
-## 5. Payments and commission
-- Provider merchant account binds provider to PSP merchant/submerchant ID, KYC state, currency, settlement reference token, supported capabilities and effective period. Never store PAN/CVV or raw bank credentials.
-- Payment attempt references merchant account owned by same provider as obligation.
-- External transaction identity unique within gateway + merchant account + event identity.
-- Webhook validates signature, timestamp tolerance, replay/event ID, merchant, amount, currency, provider and obligation.
-- In-clinic collection records branch, authorized collector, receipt sequence, method, amount/currency and immutable correction/refund facts.
-- Commission agreement precedence: exact provider+doctor+service > provider+doctor > explicitly permitted provider-wide. Overlapping active versions at same specificity are forbidden.
-- No matching signed agreement: no assessment + finance exception.
-- Snapshot version, liable party, basis, rate/fixed amount, currency, rounding, trigger, tax/fee treatment and refund/cancellation/no-show/chargeback rules.
-- Recommended contract template: commission earned on completed appointment; basis is agreed consultation fee excluding separately stated tax; gateway fees excluded unless contract says otherwise; platform service invoiced separately. This is not a tax/legal conclusion.
+### 4.4 Lock ordering and deadlocks
 
-## 6. Index/query catalogue
-Candidate indexes must be confirmed with production-like `EXPLAIN ANALYZE` (MySQL syntax; do not use PostgreSQL-only `BUFFERS`).
+Document one global lock order, for example: idempotency row -> slot rows sorted by ID -> doctor/date guard rows sorted by doctor/date -> appointment/reservation rows -> obligation rows. Every code path must obey it. Retry deadlock victims a small bounded number of times with jitter and the same idempotency key. Never blindly retry non-idempotent external effects.
 
-| Query | Candidate |
-|---|---|
-| Offerings by provider/branch | (provider_id,branch_id,status,service_id) |
-| Open slots by offering/time | (provider_id,offering_id,status,starts_at) partial status=open |
-| Patient timeline | (patient_id,starts_at DESC,id DESC) |
-| Branch agenda | (provider_id,branch_id,starts_at,id) partial active states |
-| Doctor agenda | (doctor_id,starts_at,id) |
-| Expiring holds | (expires_at,slot_id) partial blocking temporary states |
-| PSP reconciliation | UNIQUE(gateway,merchant_account_id,external_reference) |
-| Outbox poll | (next_attempt_at,occurred_at) partial unpublished |
-| Consent lookup | (patient_id,doctor_id,provider_id,purpose,status,expires_at) |
-| Access audit | (patient_id,occurred_at DESC), (actor_id,occurred_at DESC) |
-| Journal source dedupe | UNIQUE(source_type,source_id,event_type,currency) |
-| Commission receivables | (provider_id,liable_party_id,status,due_at) |
+## 5. Consent and clinical authorization
 
-All high-volume lists use keyset pagination with stable cursor and max page size 100 (smaller for clinical endpoints). Avoid deep OFFSET. Prevent N+1 using explicit eager-load plans, batched relationship loading, projection queries and query-count budgets. Cache is advisory for discovery only, never booking/consent/authorization authority.
+Canonical entities: patient_consents, immutable consent_versions, consent_evidence, patient_consent_scopes and effective_record_grants (projection only), plus append-only clinical_access_audit.
 
-## 7. Outbox, idempotency and files
-- Idempotency key is HMAC-hashed; scope actor + operation + key hash; fingerprint canonical request + schema version. Same fingerprint returns same result; mismatch returns 409.
-- Payment/booking idempotency retention is at least 90 days or longer PSP replay/reconciliation horizon.
-- Outbox inserted in same transaction as state change; event ID + aggregate version + schema version; payload allow-listed and contains no clinical text/secrets.
-- At-least-once delivery; consumer inbox unique (consumer,event_id); exponential backoff+jitter; bounded retries; dead-letter and audited manual replay.
-- File lifecycle: private quarantine upload -> malware scan -> clean/rejected -> attach immutable object version/checksum to record version. Short-lived authorized download or controlled streaming only; never public buckets. Audit reads/exports. Signed records cannot point to mutable object content.
+Every sensitive read checks authoritative consent version and scope: patient, named doctor, provider, purpose, category, effective period, revocation, active doctor membership and clinical capability. Revocation must block subsequent reads and invalidate projections/caches. Fail closed if evidence or policy cannot be verified. Platform admins and booking employees have no default clinical access. Signed records are amended, not silently overwritten.
 
-## 8. Migration order
-1. Extensions/reference tables.
-2. Identity/provider tenancy.
-3. Memberships, roles, branches, specialties, credentials.
-4. Services, offerings, schedules, exceptions, generation, slots.
-5. Appointments, reservations, occupancy, histories, idempotency.
-6. Merchant accounts, obligations, attempts, transactions, clinic collections.
-7. Commission agreements, assessments, invoices/receivables.
-8. Accounts, journals, lines, posting enforcement.
-9. Encounters, record entries/versions, typed facts, consent/evidence/grants/audit.
-10. Files, outbox/inbox, notifications, compliance and incidents.
-11. Validate constraints/indexes and rehearse migrations on production-like copy.
+## 6. Payments and finance
 
-Use expand -> backfill -> validate -> contract. Prefer forward-fix for destructive changes. Every migration documents lock risk, duration, online index strategy, data-loss boundary and deploy ordering.
+- Clinic's own PSP merchant/submerchant account receives patient proceeds directly. No platform custody, split or payout in release one.
+- Verify webhook signature, timestamp, replay window, event ID, merchant, amount, currency, provider and obligation; deduplicate by unique provider event identity.
+- One obligation cannot be settled twice across online and pay-at-clinic channels.
+- Store no PAN/CVV or raw banking credentials.
+- Commission agreement versions are signed, effective-dated and non-overlapping at the same precedence.
+- No active agreement means no assessment; create a finance exception.
+- Journal posting is one controlled transactional service: lock source idempotency key, insert journal and lines, validate positive debit/credit exclusivity and currency, verify total debits equal credits per currency, then mark posted and commit.
+- MySQL cannot use PostgreSQL deferred constraint triggers or SECURITY DEFINER functions. Enforce posting through a narrowly privileged application DB role/stored procedure where appropriate, transactional validation, immutable posted-row triggers/privileges, and exhaustive negative tests. Corrections use reversal journals.
 
-## 9. Operations and recovery
-- Encrypted point-in-time recovery using MySQL binary logs + full/incremental backups; separate security account/project; immutable backup retention.
-- Planning targets only: RPO <= 5 min, RTO <= 60 min for booking/payment core; approve with business/legal/clinical owners.
-- Quarterly restore drill and before major migration; verify login, bookings, journal balance, file checksums and audit continuity.
-- Alert on replication lag, lock waits/deadlocks, pool saturation, autovacuum lag, bloat, slow queries, backup/binary log/backup failure and storage headroom.
-- Read replicas only for stale-tolerant discovery/reporting. Never for booking, consent revocation, authorization, payment verification or read-after-write balance.
-- Transaction pooling only after Laravel prepared statements and transaction-local context behavior are tested. No session-scoped tenant context.
+## 7. Indexing and query strategy
 
-## 10. Exit criteria before migrations
-A disposable MySQL 8.4/InnoDB prototype must prove cross-tenant FK rejection, generated-column conditional unique capacity, doctor guard-row serialization and overlap rejection, 100+ concurrent same-slot requests with one winner, expiry/approval/cancel/payment/reschedule race behavior, balanced-journal enforcement, immediate consent revocation across API/cache/files, migration rehearsal, restore drill and workload-derived query SLOs.
+Use MySQL `EXPLAIN ANALYZE` on production-like data. Candidate indexes:
+- offerings: (provider_id, branch_id, status, service_id)
+- open slots: (provider_id, offering_id, status, starts_at)
+- patient timeline: (patient_id, starts_at, id)
+- branch agenda: (provider_id, branch_id, starts_at, id)
+- doctor agenda/overlap: (doctor_id, status, occupied_start, occupied_end)
+- expiring holds: (state, expires_at, slot_id)
+- PSP reconciliation: unique(gateway, merchant_account_id, external_reference)
+- outbox: (published_at, next_attempt_at, occurred_at)
+- consent: (patient_id, doctor_id, provider_id, purpose, status, expires_at)
+- audit: (patient_id, occurred_at), (actor_id, occurred_at)
+- journal dedupe: unique(source_type, source_id, event_type, currency)
 
-**No prototype or test execution is claimed by this document.**
+MySQL has no partial indexes. Where conditional uniqueness is required, use generated nullable columns with unique indexes and test NULL semantics. Do not copy PostgreSQL partial-index DDL.
+
+Use keyset pagination with stable cursors, max page size 100 (25 clinical). Prevent N+1 through eager loading, batched relationship loading, projections and query-count budgets. Cache only advisory discovery/read models, never booking capacity, payment authority or consent allow decisions.
+
+## 8. Outbox, idempotency and files
+
+- Idempotency key is HMAC-hashed; scope actor + operation + key hash; fingerprint canonical request + schema version.
+- Outbox is inserted in the same transaction as state changes; consumers are at-least-once and idempotent.
+- Private quarantine upload -> malware scan -> clean/rejected -> immutable object version/checksum. Authorized short-lived downloads only.
+- No PHI in logs, traces, push notifications or analytics.
+
+## 9. Migrations and operations
+
+- Use Laravel migrations targeting MySQL 8.4/InnoDB only.
+- MySQL DDL may implicitly commit and acquire metadata locks. Document table size, lock risk, online DDL support, deploy order and forward-fix strategy per migration.
+- Use expand -> backfill -> validate -> contract. Do not assume transactional DDL or PostgreSQL syntax.
+- Never run migrations against production during development.
+- Backups: encrypted full/incremental backups plus continuous binary log archiving for point-in-time recovery. Test restores.
+- Read replicas only for stale-tolerant directory/reporting. Booking, consent revocation, authorization and payment verification read primary.
+- Monitor deadlocks, lock waits, InnoDB history list/undo pressure, buffer pool, slow queries, replication lag, binary log/backup health and connection saturation.
+
+## 10. Required proof before calling booking safe
+
+On disposable MySQL 8.4/InnoDB:
+- Composite FK rejects cross-provider parent references.
+- Generated-column unique indexes reject duplicate active slot/appointment reservations.
+- At least 100 concurrent same-slot attempts produce at most one active winner.
+- Concurrent overlapping appointments for one doctor across different providers/branches produce no overlap.
+- Race tests cover expiry, approval, cancel, reschedule, online payment success/late capture and pay-at-clinic.
+- Deadlock retry remains idempotent.
+- Consent revocation blocks subsequent reads through API and file paths.
+- Journal cannot post unbalanced and posted rows cannot be mutated.
+- Fresh-install/upgrade migration rehearsal and backup restore pass.
+
+**No prototype, test, benchmark, compliance review or production readiness is claimed by this document.**
