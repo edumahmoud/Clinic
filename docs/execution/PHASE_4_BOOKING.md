@@ -70,6 +70,12 @@ failing.
 The loser of a race gets a 409 with a reason, never a raw exception and never a
 500. Only unexpected database errors are re-thrown.
 
+One detail worth knowing: `DB::transaction` converts a lock wait timeout or a
+deadlock into `Illuminate\Database\DeadlockException`, which keeps the driver
+message but drops the MySQL error number. The service reads the number back from
+that message, so `lock_wait_timeout` and `deadlock` reach the caller as ordinary
+conflict results instead of escaping as exceptions.
+
 ## What the tests prove
 
 `tests/Concurrency/AtomicBookingTest.php` runs against the live MySQL 8.4

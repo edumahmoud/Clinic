@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Booking;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Atomic booking.
@@ -25,7 +27,10 @@ use Illuminate\Support\Str;
  *    slot and store the idempotency record.
  *
  * A lock wait timeout or deadlock is returned as a `conflict` result, not thrown:
- * the loser of a race deserves a 409 with a reason, not a 500.
+ * the loser of a race deserves a 409 with a reason, not a 500. DB::transaction
+ * reports those two as an Illuminate\Database\DeadlockException, which keeps the
+ * driver message but drops the MySQL error number, so the number is read back
+ * from that message.
  */
 final class BookingService
 {
@@ -212,16 +217,8 @@ final class BookingService
 
                 return new BookingResult($status, $appointmentId);
             });
-        } catch (QueryException $exception) {
-            $code = $exception->errorInfo[1] ?? null;
-
-            if ($code === 1205) {
-                return new BookingResult('conflict', null, 'lock_wait_timeout');
-            }
-
-            if ($code === 1213) {
-                return new BookingResult('conflict', null, 'deadlock');
-            }
+        } catch (Throwable $exception) {
+            $code = $this->driverErrorCode($exception);
 
             if ($code === 1062) {
                 // The unique key on the idempotency record fired: another request
@@ -235,8 +232,37 @@ final class BookingService
                 return new BookingResult('slot_unavailable', null, 'slot_already_reserved');
             }
 
+            $reason = match ($code) {
+                1205 => 'lock_wait_timeout',
+                1213 => 'deadlock',
+                default => null,
+            };
+
+            if ($reason !== null) {
+                return new BookingResult('conflict', null, $reason);
+            }
+
             throw $exception;
         }
+    }
+
+    /**
+     * The MySQL error number behind a failed write, wrapped or not.
+     */
+    private function driverErrorCode(Throwable $exception): ?int
+    {
+        if ($exception instanceof QueryException) {
+            $code = $exception->errorInfo[1] ?? null;
+
+            return is_int($code) ? $code : null;
+        }
+
+        if ($exception instanceof DeadlockException
+            && preg_match('/\b(1205|1213)\b/', $exception->getMessage(), $matches) === 1) {
+            return (int) $matches[1];
+        }
+
+        return null;
     }
 
     private function findIdempotentResult(string $actorUserId, string $keyHash, string $fingerprint): ?BookingResult
