@@ -73,7 +73,7 @@ final class BranchScopeEnforcementTest extends TestCase
 
         // The same member, granted the branch the appointment is actually in, gets through.
         $this->postJson(
-            '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/check-in',
+            '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/check-in?branch_id='.$context['other_branch'],
             [],
         )->assertOk();
 

@@ -109,13 +109,13 @@ final class ProviderAppointmentController extends Controller
             ->where('id', $appointment)
             ->value('branch_id');
 
-        if ($branchId === null) {
+        if ($branchId === null && ! DB::table('appointments')->where('provider_id', $provider)->where('id', $appointment)->exists()) {
             throw new NotFoundHttpException('Appointment not found.');
         }
 
         // The branch that matters is the appointment's, not the one the client named.
         abort_unless(
-            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'operations', (string) $branchId),
+            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'operations', $branchId === null ? null : (string) $branchId),
             403,
             'branch_scope_forbidden',
         );
