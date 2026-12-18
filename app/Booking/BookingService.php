@@ -5,36 +5,41 @@ declare(strict_types=1);
 namespace App\Booking;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Database\DeadlockException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Throwable;
 
 /**
- * Atomic booking.
+ * The single write path for a booking and for everything that changes it.
  *
- * Order of operations inside one transaction (docs/database/physical-database-design-v2.md §4.3):
+ * Order of operations inside one transaction (docs/database/physical-database-design-v2.md §4.3,
+ * docs/booking/booking-state-machine-and-concurrency-v1.md):
  *
  * 1. Resolve the idempotency key. The same key with the same payload replays the
  *    first result; the same key with a different payload is refused.
- * 2. Lock the doctor's guard row for the service date with SELECT ... FOR UPDATE.
- *    Every writer for that doctor and date queues here, so overlap checks cannot
- *    race.
- * 3. Re-read the slot under the lock and confirm it is still open with no live
- *    reservation.
+ * 2. Lock the doctor's guard row for every service date the write touches, in one
+ *    deterministic order. Every writer for that doctor and date queues here, so
+ *    overlap checks cannot race and two writers cannot deadlock.
+ * 3. Re-read the rows under the lock and confirm the capacity is still free.
  * 4. Write the appointment, its reservation, the doctor occupancy block, flip the
- *    slot and store the idempotency record.
+ *    slot, append the status history and store the idempotency record.
  *
  * A lock wait timeout or deadlock is returned as a `conflict` result, not thrown:
- * the loser of a race deserves a 409 with a reason, not a 500. DB::transaction
- * reports those two as an Illuminate\Database\DeadlockException, which keeps the
- * driver message but drops the MySQL error number, so the number is read back
- * from that message.
+ * the loser of a race deserves a 409 with a reason, not a 500.
  */
 final class BookingService
 {
     private const OPERATION = 'appointment.book';
+
+    /** Appointment statuses a cancellation or a reschedule may move away from. */
+    private const LIVE_STATUSES = ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in'];
+
+    private const ACTOR_ROLES = [
+        AppointmentHistory::PATIENT,
+        AppointmentHistory::PROVIDER,
+        AppointmentHistory::PLATFORM,
+    ];
 
     public function book(
         string $providerId,
@@ -42,7 +47,8 @@ final class BookingService
         string $patientId,
         string $actorUserId,
         string $idempotencyKey,
-        string $channel = 'web'
+        string $channel = 'web',
+        string $actorRole = AppointmentHistory::PATIENT,
     ): BookingResult {
         $fingerprint = hash('sha256', $providerId.'|'.$slotId.'|'.$patientId);
         $keyHash = hash('sha256', $idempotencyKey);
@@ -54,7 +60,16 @@ final class BookingService
         }
 
         try {
-            return DB::transaction(function () use ($providerId, $slotId, $patientId, $actorUserId, $keyHash, $fingerprint, $channel): BookingResult {
+            return DB::transaction(function () use (
+                $providerId,
+                $slotId,
+                $patientId,
+                $actorUserId,
+                $keyHash,
+                $fingerprint,
+                $channel,
+                $actorRole
+            ): BookingResult {
                 $slot = DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
                     ->where('id', $slotId)
@@ -85,35 +100,22 @@ final class BookingService
                 $offeringRow = (array) $offering;
                 $doctorId = (string) $offeringRow['doctor_profile_id'];
 
-                $branch = DB::table('branches')
-                    ->where('provider_id', $providerId)
-                    ->where('id', $branchId)
-                    ->first();
-
-                /** @var array<string, mixed> $branchRow */
-                $branchRow = (array) $branch;
-                $timezone = (string) ($branchRow['timezone'] ?? 'Africa/Cairo');
-                $serviceDate = $startsAt->setTimezone($timezone)->toDateString();
+                $timezone = BranchTime::timezone($providerId, $branchId);
+                $serviceDate = GuardLock::serviceDate($startsAt, $timezone);
 
                 // 2. Serialize every writer for this doctor and date.
-                DB::table('doctor_schedule_guards')->insertOrIgnore([
-                    'doctor_profile_id' => $doctorId,
-                    'service_date' => $serviceDate,
-                    'created_at' => now(),
-                ]);
+                GuardLock::lock([['doctor' => $doctorId, 'date' => $serviceDate]]);
 
-                DB::table('doctor_schedule_guards')
-                    ->where('doctor_profile_id', $doctorId)
-                    ->where('service_date', $serviceDate)
-                    ->lockForUpdate()
-                    ->first();
-
-                // 3. Re-read the slot under the lock.
+                // 3. Re-read under the lock; the world may have moved since the read above.
                 $lockedSlot = DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
                     ->where('id', $slotId)
                     ->lockForUpdate()
                     ->first();
+
+                if ($lockedSlot === null) {
+                    return new BookingResult('slot_unavailable', null, 'slot_not_found');
+                }
 
                 /** @var array<string, mixed> $lockedRow */
                 $lockedRow = (array) $lockedSlot;
@@ -125,7 +127,7 @@ final class BookingService
                 $liveReservation = DB::table('appointment_reservations')
                     ->where('provider_id', $providerId)
                     ->where('slot_id', $slotId)
-                    ->whereIn('state', ['active_hold', 'active_approval_request', 'confirmed'])
+                    ->whereIn('state', CapacityRelease::BLOCKING_STATES)
                     ->exists();
 
                 if ($liveReservation) {
@@ -202,6 +204,17 @@ final class BookingService
                     ->where('id', $slotId)
                     ->update(['status' => 'held', 'updated_at' => $now]);
 
+                AppointmentHistory::record(
+                    $providerId,
+                    $appointmentId,
+                    null,
+                    $status,
+                    $actorUserId,
+                    $actorRole,
+                    null,
+                    $keyHash,
+                );
+
                 DB::table('booking_idempotency_records')->insert([
                     'id' => (string) Str::uuid(),
                     'actor_user_id' => $actorUserId,
@@ -218,51 +231,425 @@ final class BookingService
                 return new BookingResult($status, $appointmentId);
             });
         } catch (Throwable $exception) {
-            $code = $this->driverErrorCode($exception);
-
-            if ($code === 1062) {
-                // The unique key on the idempotency record fired: another request
-                // with the same key committed first, so replay its result.
-                $replay = $this->findIdempotentResult($actorUserId, $keyHash, $fingerprint);
-
-                if ($replay !== null) {
-                    return $replay;
-                }
-
-                return new BookingResult('slot_unavailable', null, 'slot_already_reserved');
-            }
-
-            $reason = match ($code) {
-                1205 => 'lock_wait_timeout',
-                1213 => 'deadlock',
-                default => null,
-            };
-
-            if ($reason !== null) {
-                return new BookingResult('conflict', null, $reason);
-            }
-
-            throw $exception;
+            return $this->conflictOrRethrow($exception, $actorUserId, $keyHash, $fingerprint);
         }
     }
 
     /**
-     * The MySQL error number behind a failed write, wrapped or not.
+     * Cancel an appointment and give its capacity back.
+     *
+     * The cancellation is recorded with who cancelled, when, and why: the status
+     * carries the actor role (cancelled_by_patient / provider / platform) and the
+     * history row carries the user, the reason and the time. Cancelling twice is
+     * not an error: the second call replays the first outcome.
      */
-    private function driverErrorCode(Throwable $exception): ?int
+    public function cancel(
+        string $providerId,
+        string $appointmentId,
+        string $actorUserId,
+        string $actorRole,
+        string $reason,
+        ?string $correlationId = null,
+    ): BookingResult {
+        $this->assertActorRole($actorRole);
+
+        try {
+            return DB::transaction(function () use (
+                $providerId,
+                $appointmentId,
+                $actorUserId,
+                $actorRole,
+                $reason,
+                $correlationId
+            ): BookingResult {
+                $appointment = DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->first();
+
+                if ($appointment === null) {
+                    return new BookingResult('conflict', null, 'appointment_not_found');
+                }
+
+                /** @var array<string, mixed> $row */
+                $row = (array) $appointment;
+
+                $this->lockAppointmentGuard($providerId, $row);
+
+                $locked = DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($locked === null) {
+                    return new BookingResult('conflict', null, 'appointment_not_found');
+                }
+
+                /** @var array<string, mixed> $current */
+                $current = (array) $locked;
+                $status = (string) $current['status'];
+                $target = 'cancelled_by_'.$actorRole;
+
+                if ($status === $target) {
+                    return new BookingResult($target, $appointmentId, null, true);
+                }
+
+                if (! in_array($status, self::LIVE_STATUSES, true)) {
+                    return new BookingResult('conflict', null, 'appointment_not_cancellable');
+                }
+
+                $now = now();
+
+                CapacityRelease::forAppointment(
+                    $providerId,
+                    $appointmentId,
+                    $current['slot_id'] === null ? null : (string) $current['slot_id'],
+                    'released',
+                    'released',
+                    $now,
+                );
+
+                DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->update(['status' => $target, 'updated_at' => $now]);
+
+                AppointmentHistory::record(
+                    $providerId,
+                    $appointmentId,
+                    $status,
+                    $target,
+                    $actorUserId,
+                    $actorRole,
+                    $reason,
+                    $correlationId,
+                );
+
+                return new BookingResult($target, $appointmentId);
+            });
+        } catch (Throwable $exception) {
+            return $this->conflictOrRethrow($exception, $actorUserId, '', '');
+        }
+    }
+
+    /**
+     * Move an appointment to another slot of the same offering and doctor.
+     *
+     * Both service dates are locked in one deterministic order before anything is
+     * read, which is what makes two reschedules with reversed old and new resources
+     * wait instead of deadlock. The new capacity is reserved before the old one is
+     * released, inside the same transaction, and the old appointment keeps its
+     * history as a lineage record through `rescheduled_from_id`.
+     */
+    public function reschedule(
+        string $providerId,
+        string $appointmentId,
+        string $newSlotId,
+        string $actorUserId,
+        string $actorRole,
+        ?string $correlationId = null,
+    ): BookingResult {
+        $this->assertActorRole($actorRole);
+
+        try {
+            return DB::transaction(function () use (
+                $providerId,
+                $appointmentId,
+                $newSlotId,
+                $actorUserId,
+                $actorRole,
+                $correlationId
+            ): BookingResult {
+                $appointment = DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->first();
+
+                if ($appointment === null) {
+                    return new BookingResult('conflict', null, 'appointment_not_found');
+                }
+
+                /** @var array<string, mixed> $old */
+                $old = (array) $appointment;
+
+                $slot = DB::table('appointment_slots')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $newSlotId)
+                    ->first();
+
+                if ($slot === null) {
+                    return new BookingResult('conflict', null, 'slot_not_found');
+                }
+
+                /** @var array<string, mixed> $slotRow */
+                $slotRow = (array) $slot;
+
+                if ((string) $slotRow['offering_id'] !== (string) $old['offering_id']) {
+                    return new BookingResult('conflict', null, 'reschedule_across_offerings');
+                }
+
+                if ($old['slot_id'] !== null && (string) $old['slot_id'] === $newSlotId) {
+                    return new BookingResult('conflict', null, 'reschedule_same_slot');
+                }
+
+                $doctorId = (string) $old['doctor_profile_id'];
+                $timezone = BranchTime::timezone($providerId, (string) $old['branch_id']);
+
+                $oldStartsAt = CarbonImmutable::parse((string) $old['starts_at'], 'UTC');
+                $newStartsAt = CarbonImmutable::parse((string) $slotRow['starts_at'], 'UTC');
+                $newEndsAt = CarbonImmutable::parse((string) $slotRow['ends_at'], 'UTC');
+
+                // Both dates, always in the same order for every writer.
+                GuardLock::lock([
+                    ['doctor' => $doctorId, 'date' => GuardLock::serviceDate($oldStartsAt, $timezone)],
+                    ['doctor' => $doctorId, 'date' => GuardLock::serviceDate($newStartsAt, $timezone)],
+                ]);
+
+                $locked = DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($locked === null) {
+                    return new BookingResult('conflict', null, 'appointment_not_found');
+                }
+
+                /** @var array<string, mixed> $current */
+                $current = (array) $locked;
+                $status = (string) $current['status'];
+
+                if (! in_array($status, self::LIVE_STATUSES, true)) {
+                    return new BookingResult('conflict', null, 'appointment_not_cancellable');
+                }
+
+                $lockedSlot = DB::table('appointment_slots')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $newSlotId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($lockedSlot === null) {
+                    return new BookingResult('conflict', null, 'slot_not_found');
+                }
+
+                /** @var array<string, mixed> $newSlot */
+                $newSlot = (array) $lockedSlot;
+
+                if ((string) $newSlot['status'] !== 'open') {
+                    return new BookingResult('conflict', null, 'slot_not_open');
+                }
+
+                $claimed = DB::table('appointment_reservations')
+                    ->where('provider_id', $providerId)
+                    ->where('slot_id', $newSlotId)
+                    ->whereIn('state', CapacityRelease::BLOCKING_STATES)
+                    ->exists();
+
+                if ($claimed) {
+                    return new BookingResult('conflict', null, 'slot_already_reserved');
+                }
+
+                $overlap = DB::table('doctor_occupancy_blocks')
+                    ->where('doctor_profile_id', $doctorId)
+                    ->where('status', 'active')
+                    // The block this reschedule releases is not an obstacle.
+                    ->where('appointment_id', '!=', $appointmentId)
+                    ->where('occupied_start', '<', $newEndsAt->toDateTimeString())
+                    ->where('occupied_end', '>', $newStartsAt->toDateTimeString())
+                    ->exists();
+
+                if ($overlap) {
+                    return new BookingResult('conflict', null, 'doctor_busy');
+                }
+
+                $oldReservation = DB::table('appointment_reservations')
+                    ->where('provider_id', $providerId)
+                    ->where('appointment_id', $appointmentId)
+                    ->whereIn('state', CapacityRelease::BLOCKING_STATES)
+                    ->orderByDesc('created_at')
+                    ->first();
+
+                /** @var array<string, mixed>|null $reservationRow */
+                $reservationRow = $oldReservation === null ? null : (array) $oldReservation;
+
+                $reservationState = $reservationRow === null ? 'confirmed' : (string) $reservationRow['state'];
+                $expiresAt = $reservationRow === null ? null : $reservationRow['expires_at'];
+
+                $now = now();
+                $newAppointmentId = (string) Str::uuid();
+
+                // Reserve the new capacity first; release the old one after it.
+                DB::table('appointments')->insert([
+                    'id' => $newAppointmentId,
+                    'provider_id' => $providerId,
+                    'branch_id' => (string) $current['branch_id'],
+                    'patient_id' => (string) $current['patient_id'],
+                    'doctor_profile_id' => $doctorId,
+                    'offering_id' => (string) $current['offering_id'],
+                    'slot_id' => $newSlotId,
+                    'booking_mode' => (string) $current['booking_mode'],
+                    'booking_channel' => (string) $current['booking_channel'],
+                    'starts_at' => $newStartsAt->toDateTimeString(),
+                    'ends_at' => $newEndsAt->toDateTimeString(),
+                    'duration_minutes' => (int) $newStartsAt->diffInMinutes($newEndsAt),
+                    // The price snapshot the patient agreed to travels with the move.
+                    'price_minor' => (int) $current['price_minor'],
+                    'currency' => (string) $current['currency'],
+                    'status' => $status,
+                    'cancellation_policy' => $current['cancellation_policy'],
+                    'actor_user_id' => $actorUserId,
+                    'rescheduled_from_id' => $appointmentId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                DB::table('appointment_reservations')->insert([
+                    'id' => (string) Str::uuid(),
+                    'provider_id' => $providerId,
+                    'appointment_id' => $newAppointmentId,
+                    'slot_id' => $newSlotId,
+                    'patient_id' => (string) $current['patient_id'],
+                    'requester_user_id' => $actorUserId,
+                    'state' => $reservationState,
+                    'expires_at' => $expiresAt,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                DB::table('doctor_occupancy_blocks')->insert([
+                    'id' => (string) Str::uuid(),
+                    'doctor_profile_id' => $doctorId,
+                    'provider_id' => $providerId,
+                    'appointment_id' => $newAppointmentId,
+                    'occupied_start' => $newStartsAt->toDateTimeString(),
+                    'occupied_end' => $newEndsAt->toDateTimeString(),
+                    'status' => 'active',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                DB::table('appointment_slots')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $newSlotId)
+                    ->update(['status' => 'held', 'updated_at' => $now]);
+
+                CapacityRelease::forAppointment(
+                    $providerId,
+                    $appointmentId,
+                    $current['slot_id'] === null ? null : (string) $current['slot_id'],
+                    'released',
+                    'released',
+                    $now,
+                );
+
+                DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->update(['status' => 'rescheduled', 'updated_at' => $now]);
+
+                AppointmentHistory::record(
+                    $providerId,
+                    $appointmentId,
+                    $status,
+                    'rescheduled',
+                    $actorUserId,
+                    $actorRole,
+                    'rescheduled_to:'.$newAppointmentId,
+                    $correlationId,
+                );
+
+                AppointmentHistory::record(
+                    $providerId,
+                    $newAppointmentId,
+                    null,
+                    $status,
+                    $actorUserId,
+                    $actorRole,
+                    'rescheduled_from:'.$appointmentId,
+                    $correlationId,
+                );
+
+                return new BookingResult('rescheduled', $newAppointmentId);
+            });
+        } catch (Throwable $exception) {
+            return $this->conflictOrRethrow($exception, $actorUserId, '', '');
+        }
+    }
+
+    /**
+     * Lock the guard row that serializes writes for this appointment's doctor and date.
+     *
+     * @param  array<string, mixed>  $appointment
+     */
+    private function lockAppointmentGuard(string $providerId, array $appointment): void
     {
-        if ($exception instanceof QueryException) {
-            $code = $exception->errorInfo[1] ?? null;
+        $timezone = BranchTime::timezone($providerId, (string) $appointment['branch_id']);
 
-            return is_int($code) ? $code : null;
+        GuardLock::lock([[
+            'doctor' => (string) $appointment['doctor_profile_id'],
+            'date' => GuardLock::serviceDate(
+                CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC'),
+                $timezone
+            ),
+        ]]);
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: string|null}
+     */
+    private function initialState(string $bookingMode, string $collectionPolicy): array
+    {
+        if ($bookingMode === 'approval') {
+            return ['pending_approval', 'active_approval_request', now()->addMinutes(30)->toDateTimeString()];
         }
 
-        if ($exception instanceof DeadlockException
-            && preg_match('/\b(1205|1213)\b/', $exception->getMessage(), $matches) === 1) {
-            return (int) $matches[1];
+        if ($collectionPolicy === 'online_required') {
+            return ['awaiting_payment', 'active_hold', now()->addMinutes(10)->toDateTimeString()];
         }
 
-        return null;
+        return ['confirmed', 'confirmed', null];
+    }
+
+    private function assertActorRole(string $actorRole): void
+    {
+        if (! in_array($actorRole, self::ACTOR_ROLES, true)) {
+            throw new InvalidArgumentException('Unknown actor role: '.$actorRole);
+        }
+    }
+
+    private function conflictOrRethrow(
+        Throwable $exception,
+        string $actorUserId,
+        string $keyHash,
+        string $fingerprint,
+    ): BookingResult {
+        $code = DatabaseErrors::driverCode($exception);
+
+        if ($code === DatabaseErrors::DUPLICATE_ENTRY) {
+            // The unique key on the idempotency record fired: another request with
+            // the same key committed first, so replay its result.
+            $replay = $keyHash === '' ? null : $this->findIdempotentResult($actorUserId, $keyHash, $fingerprint);
+
+            if ($replay !== null) {
+                return $replay;
+            }
+
+            return new BookingResult('slot_unavailable', null, 'slot_already_reserved');
+        }
+
+        $reason = match ($code) {
+            DatabaseErrors::LOCK_WAIT_TIMEOUT => 'lock_wait_timeout',
+            DatabaseErrors::DEADLOCK => 'deadlock',
+            default => null,
+        };
+
+        if ($reason !== null) {
+            return new BookingResult('conflict', null, $reason);
+        }
+
+        throw $exception;
     }
 
     private function findIdempotentResult(string $actorUserId, string $keyHash, string $fingerprint): ?BookingResult
@@ -288,23 +675,7 @@ final class BookingService
             (string) $row['result_status'],
             $row['result_reference'] === null ? null : (string) $row['result_reference'],
             null,
-            true
+            true,
         );
-    }
-
-    /**
-     * @return array{0: string, 1: string, 2: string|null}
-     */
-    private function initialState(string $bookingMode, string $collectionPolicy): array
-    {
-        if ($bookingMode === 'approval') {
-            return ['pending_approval', 'active_approval_request', now()->addMinutes(30)->toDateTimeString()];
-        }
-
-        if ($collectionPolicy === 'online_required') {
-            return ['awaiting_payment', 'active_hold', now()->addMinutes(10)->toDateTimeString()];
-        }
-
-        return ['confirmed', 'confirmed', null];
     }
 }
