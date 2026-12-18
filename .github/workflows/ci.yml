@@ -78,3 +78,9 @@ jobs:
 
       - name: Migrations and tests on MySQL 8.4
         run: php artisan test --without-tty
+
+      - name: Smoke journey over HTTP
+        run: |
+          php artisan serve --port=8000 >/tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && break; sleep 1; done
+          BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh | tee /tmp/smoke.log
