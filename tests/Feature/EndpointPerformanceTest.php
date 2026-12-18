@@ -168,6 +168,7 @@ final class EndpointPerformanceTest extends TestCase
         $this->makeCapabilityGrant($provider, $membership, 'operations');
         $this->makeCapabilityGrant($provider, $membership, 'finance');
         $this->makeCapabilityGrant($provider, $membership, 'clinical');
+        $this->makeCapabilityGrant($provider, $membership, 'reports');
 
         $branches = [];
 

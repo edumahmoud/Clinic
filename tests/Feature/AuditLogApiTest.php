@@ -102,7 +102,29 @@ final class AuditLogApiTest extends TestCase
 
         $all = $this->getJson("/api/v1/providers/{$provider}/audit-log")->assertOk();
         $this->assertSame(2, $all->json('meta.total'));
-        $this->assertSame('service.created', $all->json('data.0.action'));
+
+        // Both entries are there. Their order within the same second is not asserted
+        // here; the newest-first ordering is checked below with a row of known age.
+        $actions = array_map(
+            static fn (array $row): string => (string) $row['action'],
+            (array) $all->json('data'),
+        );
+        sort($actions);
+        $this->assertSame(['branch.created', 'service.created'], $actions);
+
+        DB::table('provider_audit_log')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'actor_user_id' => null,
+            'actor_role' => 'system',
+            'action' => 'provider.created',
+            'entity_type' => 'provider',
+            'entity_id' => $provider,
+            'occurred_at' => now()->subDay(),
+        ]);
+
+        $ordered = $this->getJson("/api/v1/providers/{$provider}/audit-log")->assertOk();
+        $this->assertSame('provider.created', $ordered->json('data.2.action'));
 
         $branchOnly = $this->getJson("/api/v1/providers/{$provider}/audit-log?entity_type=branch")->assertOk();
         $this->assertSame(1, $branchOnly->json('meta.total'));

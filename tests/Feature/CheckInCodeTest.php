@@ -109,7 +109,7 @@ final class CheckInCodeTest extends TestCase
         $context = $this->context();
         $this->actingAsStaff($context);
 
-        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'cancelled']);
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'cancelled_by_patient']);
 
         $this->postJson($this->issueUrl($context))
             ->assertStatus(409)
