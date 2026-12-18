@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Authorization\ProviderAccess;
 use App\Booking\CheckInCodes;
 use App\Booking\CheckInRefused;
+use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -23,6 +24,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class CheckInController extends Controller
 {
+    use RecordsAudit;
+
     public function __construct(private readonly CheckInCodes $codes) {}
 
     public function issue(Request $request, string $provider, string $appointment): JsonResponse
@@ -52,6 +55,12 @@ final class CheckInController extends Controller
         } catch (CheckInRefused $refused) {
             return response()->json(['reason' => $refused->reason], $refused->status);
         }
+
+        // Issuing the credential that turns a booking into an arrival is an administrative
+        // act, so it belongs in the trail next to the check-in it makes possible.
+        $this->audit($request, $provider, 'check_in_code.issued', 'appointment', $appointment, [], [
+            'expires_at' => $pass['expires_at'],
+        ], (string) $branchId);
 
         return response()->json([
             'appointment_id' => $appointment,
