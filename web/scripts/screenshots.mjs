@@ -34,34 +34,60 @@ async function settled(page, selector) {
   await page.waitForTimeout(250);
 }
 
+/**
+ * Read the destination of the first card on the screen. Navigating by the href the
+ * page itself rendered is steadier than clicking: it cannot race a re-render.
+ */
+async function firstHref(page, selector) {
+  const href = await page.$eval(selector, (anchor) => anchor.getAttribute('href'));
+
+  if (href === null) {
+    throw new Error(`no href on the first match of ${selector} at ${page.url()}`);
+  }
+
+  return new URL(href, page.url()).toString();
+}
+
+async function explain(page, step) {
+  const state = await page.evaluate(() => ({
+    text: document.body.innerText.slice(0, 900),
+    anchors: document.querySelectorAll('a').length,
+    busy: document.querySelectorAll('[aria-busy=true]').length,
+  }));
+  console.error(
+    `step ${step} failed at ${page.url()}\nanchors=${state.anchors} busy=${state.busy}\n--- page text ---\n${state.text}\n---`,
+  );
+}
+
 const shots = [
   ['02-clinics', async (page, locale) => {
     await page.goto(`${BASE}/${locale}/sign-in`, { waitUntil: 'networkidle' });
     await settled(page, 'form button[type=submit]');
     await page.fill('input[name=email]', EMAIL);
     await page.fill('input[name=password]', PASSWORD);
-    await page.click('button[type=submit]');
-    await page.waitForURL(`**/${locale}/providers`, { timeout: 30000 });
+    await Promise.all([
+      page.waitForURL(`**/${locale}/providers`, { timeout: 45000 }),
+      page.click('button[type=submit]'),
+    ]);
     await settled(page, 'ul.grid li a');
   }],
   ['03-services', async (page) => {
-    await page.click('ul.grid li a');
-    await page.waitForLoadState('networkidle');
+    await page.goto(await firstHref(page, 'ul.grid li a'), { waitUntil: 'networkidle' });
     await settled(page, 'ul.grid li a');
   }],
   ['04-slots', async (page) => {
-    await page.click('ul.grid li a');
-    await page.waitForLoadState('networkidle');
+    await page.goto(await firstHref(page, 'ul.grid li a'), { waitUntil: 'networkidle' });
     await settled(page, 'ul.slot-list li a');
   }],
   ['05-confirm', async (page) => {
-    await page.click('ul.slot-list li a');
-    await page.waitForLoadState('networkidle');
+    await page.goto(await firstHref(page, 'ul.slot-list li a'), { waitUntil: 'networkidle' });
     await settled(page, 'button.button');
   }],
   ['06-confirmed', async (page) => {
-    await page.click('button.button');
-    await page.waitForURL('**/confirmed/**', { timeout: 30000 });
+    await Promise.all([
+      page.waitForURL('**/confirmed/**', { timeout: 45000 }),
+      page.click('button.button'),
+    ]);
     await settled(page, '.reference');
   }],
 ];
@@ -80,10 +106,18 @@ async function run() {
       await page.goto(`${BASE}/${locale}/sign-in`, { waitUntil: 'networkidle' });
       await settled(page, 'form button[type=submit]');
       await page.screenshot({ path: `${OUT}/01-sign-in-${locale}-${width}.png`, fullPage: true });
+      console.log(`shot 01-sign-in-${locale}-${width}`);
 
       for (const [name, action] of shots.slice(1)) {
-        await action(page, locale);
+        try {
+          await action(page, locale);
+        } catch (error) {
+          await explain(page, name);
+          await page.screenshot({ path: `${OUT}/FAILED-${name}-${locale}-${width}.png`, fullPage: true });
+          throw error;
+        }
         await page.screenshot({ path: `${OUT}/${name}-${locale}-${width}.png`, fullPage: true });
+        console.log(`shot ${name}-${locale}-${width}`);
       }
 
       await context.close();
