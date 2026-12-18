@@ -37,12 +37,14 @@ class AppServiceProvider extends ServiceProvider
         // Sanctum's config only treats a token as expired once its age passes the
         // expiration; writing expires_at makes the expiry visible on the row itself.
         PersonalAccessToken::creating(function (PersonalAccessToken $token): void {
-            if ($token->expires_at === null) {
-                $minutes = (int) config('sanctum.expiration', 60 * 24 * 30);
+            if ($token->getAttribute('expires_at') !== null) {
+                return;
+            }
 
-                if ($minutes > 0) {
-                    $token->expires_at = now()->addMinutes($minutes);
-                }
+            $minutes = (int) config('sanctum.expiration', 60 * 24 * 30);
+
+            if ($minutes > 0) {
+                $token->setAttribute('expires_at', now()->addMinutes($minutes));
             }
         });
 
