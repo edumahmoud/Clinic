@@ -1,16 +1,16 @@
-# ClinicFlow — Physical Database Design v1 (PostgreSQL)
+# ClinicFlow — Physical Database Design v2 (MySQL 8.4 LTS / InnoDB)
 
-**Baseline:** Egypt-first marketplace; Laravel modular monolith; PostgreSQL; clinic-direct collection; agreement-driven commission; patient-authorized longitudinal record.  
+**Baseline:** Egypt-first marketplace; Laravel modular monolith; MySQL 8.4 LTS/InnoDB; clinic-direct collection; agreement-driven commission; patient-authorized longitudinal record.  
 **Status:** Normative design contract for implementation planning. It is not executed SQL, a tested prototype, or production certification.
 
 ## 1. Platform contract
-- PostgreSQL 17+; pin exact managed version before migrations; UTF-8; UTC DB sessions.
-- UUID primary keys; timestamptz for instants; branch IANA timezone + local wall-clock rules for recurring schedules.
+- MySQL 8.4 LTS; pin exact managed version before migrations; UTF-8; UTC DB sessions.
+- UUID primary keys; DATETIME(6) stored and interpreted as UTC for instants; branch IANA timezone + local wall-clock rules for recurring schedules.
 - Money is integer minor units + ISO currency; never float.
-- Required extension: btree_gist for doctor occupancy exclusion.
+- No database extension is required for the core booking model.
 - Provider is tenant. Every provider-owned row has provider_id and tenant-consistent composite FKs.
-- PostgreSQL is authority for booking capacity, financial facts, consent, and access decisions. Redis is never authority.
-- RLS is defense-in-depth only after pooled-connection transaction-local context is proven; composite FKs and service authorization remain mandatory.
+- MySQL/InnoDB is authority for booking capacity, financial facts, consent, and access decisions. Redis is never authority.
+- MySQL does not provide MySQL 8.4 LTS/InnoDB-style RLS. Tenant isolation is enforced by composite foreign keys, mandatory provider-scoped repositories/policies and cross-tenant negative tests.
 
 ## 2. Closed release-one policy decisions
 
@@ -56,12 +56,12 @@ For every tenant-owned table declare UNIQUE(provider_id,id). Every reference to 
 
 Global user/patient/doctor identity is not itself tenant-owned. Provider membership, affiliation, care relationship and authorization must be validated server-side.
 
-## 4. Normative PostgreSQL patterns
+## 4. Normative MySQL 8.4 / InnoDB patterns
 
 ### Tenant keys
 ```sql
 CREATE TABLE providers (
-  id uuid PRIMARY KEY,
+  id CHAR(36) UUID (ASCII/binary collation) PRIMARY KEY,
   status text NOT NULL CHECK (status IN ('pending','active','suspended','closed')),
   default_currency char(3) NOT NULL CHECK (default_currency ~ '^[A-Z]{3}$')
 );
@@ -89,7 +89,7 @@ All booking writers call one Laravel BookingService. Transaction: begin; claim i
 
 ### Doctor overlap
 ```sql
-CREATE EXTENSION IF NOT EXISTS btree_gist;
+-- MySQL 8.4 / InnoDB; no PostgreSQL extensions IF NOT EXISTS InnoDB doctor guard-row lock protocol;
 CREATE TABLE doctor_occupancy_blocks (
  id uuid PRIMARY KEY,
  doctor_id uuid NOT NULL REFERENCES doctor_profiles(id) ON DELETE RESTRICT,
@@ -121,7 +121,7 @@ Only one privileged posting operation can post journals. In one transaction: loc
 - Recommended contract template: commission earned on completed appointment; basis is agreed consultation fee excluding separately stated tax; gateway fees excluded unless contract says otherwise; platform service invoiced separately. This is not a tax/legal conclusion.
 
 ## 6. Index/query catalogue
-Candidate indexes must be confirmed with production-like EXPLAIN (ANALYZE, BUFFERS).
+Candidate indexes must be confirmed with production-like `EXPLAIN ANALYZE` (MySQL syntax; do not use PostgreSQL-only `BUFFERS`).
 
 | Query | Candidate |
 |---|---|
@@ -163,14 +163,14 @@ All high-volume lists use keyset pagination with stable cursor and max page size
 Use expand -> backfill -> validate -> contract. Prefer forward-fix for destructive changes. Every migration documents lock risk, duration, online index strategy, data-loss boundary and deploy ordering.
 
 ## 9. Operations and recovery
-- Encrypted PITR + continuous WAL archive; separate security account/project; immutable backup retention.
+- Encrypted point-in-time recovery using MySQL binary logs + full/incremental backups; separate security account/project; immutable backup retention.
 - Planning targets only: RPO <= 5 min, RTO <= 60 min for booking/payment core; approve with business/legal/clinical owners.
 - Quarterly restore drill and before major migration; verify login, bookings, journal balance, file checksums and audit continuity.
-- Alert on replication lag, lock waits/deadlocks, pool saturation, autovacuum lag, bloat, slow queries, backup/WAL failure and storage headroom.
+- Alert on replication lag, lock waits/deadlocks, pool saturation, autovacuum lag, bloat, slow queries, backup/binary log/backup failure and storage headroom.
 - Read replicas only for stale-tolerant discovery/reporting. Never for booking, consent revocation, authorization, payment verification or read-after-write balance.
 - Transaction pooling only after Laravel prepared statements and transaction-local context behavior are tested. No session-scoped tenant context.
 
 ## 10. Exit criteria before migrations
-A disposable PostgreSQL prototype must prove cross-tenant FK rejection, partial unique capacity, doctor GiST exclusion, 100+ concurrent same-slot requests with one winner, expiry/approval/cancel/payment/reschedule race behavior, balanced-journal enforcement, immediate consent revocation across API/cache/files, migration rehearsal, restore drill and workload-derived query SLOs.
+A disposable MySQL 8.4/InnoDB prototype must prove cross-tenant FK rejection, generated-column conditional unique capacity, doctor guard-row serialization and overlap rejection, 100+ concurrent same-slot requests with one winner, expiry/approval/cancel/payment/reschedule race behavior, balanced-journal enforcement, immediate consent revocation across API/cache/files, migration rehearsal, restore drill and workload-derived query SLOs.
 
 **No prototype or test execution is claimed by this document.**
