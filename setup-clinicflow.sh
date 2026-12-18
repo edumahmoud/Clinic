@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # setup-clinicflow.sh — check a machine for everything ClinicFlow needs, install what
-# is missing, and prepare the project so `php artisan serve` and `npm run dev` work.
+# is missing, and prepare the project so `php artisan serve` works.
 #
 #   ./setup-clinicflow.sh --check     report only, change nothing
 #   ./setup-clinicflow.sh             install and prepare (asks before each sudo step)
@@ -31,10 +31,8 @@ for arg in "$@"; do
 done
 
 PROJECT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-WEB_DIR="$PROJECT_DIR/web"
 PHP_VERSION_WANTED="8.4"
 PHP_EXTENSIONS=(mbstring xml pdo_mysql intl bcmath curl sodium fileinfo tokenizer openssl ctype dom filter hash)
-NODE_MAJOR_WANTED="22"
 
 # Findings are collected and printed at the end.
 DID=()          # things that were missing and got fixed
@@ -102,7 +100,7 @@ case "$DISTRO $DISTRO_LIKE" in
   *) APT="no" ;;
 esac
 if [ "$APT" = "no" ]; then
-  bad "this script knows apt (Ubuntu/Debian) only; on this distro install PHP $PHP_VERSION_WANTED, Composer, Node $NODE_MAJOR_WANTED and MySQL by hand."
+  bad "this script knows apt (Ubuntu/Debian) only; on this distro install PHP $PHP_VERSION_WANTED, Composer and MySQL by hand."
   TODO+=("distro $DISTRO is not Ubuntu/Debian: automatic package installs are off")
 fi
 if ! can_sudo; then
@@ -192,33 +190,6 @@ elif [ "$MODE" = "apply" ] && have php && announce "install Composer into /usr/l
 else
   miss "composer not found"
   TODO+=("Composer missing: run without --check to install it")
-fi
-
-# ---------------------------------------------------------------------------
-# 4. Node
-# ---------------------------------------------------------------------------
-bold "Node $NODE_MAJOR_WANTED"
-node_ready="no"
-if have node; then
-  node_major="$(node -v | sed 's/^v\([0-9]*\).*/\1/')"
-  if [ "$node_major" -ge "$NODE_MAJOR_WANTED" ]; then
-    ok "node $(node -v), npm $(npm -v 2>/dev/null || echo '?')"
-    HAVE+=("Node $(node -v)")
-    node_ready="yes"
-  else
-    miss "node $(node -v) is older than $NODE_MAJOR_WANTED"
-  fi
-else
-  miss "node not found"
-fi
-if [ "$node_ready" = "no" ]; then
-  if [ "$MODE" = "apply" ] && [ "$APT" = "yes" ] && can_sudo && announce "add the NodeSource $NODE_MAJOR_WANTED repository and install nodejs"; then
-    curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR_WANTED}.x" | as_root -E bash -
-    as_root apt-get install -y nodejs
-    DID+=("Node $(node -v 2>/dev/null || echo "$NODE_MAJOR_WANTED")")
-  else
-    TODO+=("Node $NODE_MAJOR_WANTED missing: install from nodejs.org or NodeSource")
-  fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -449,41 +420,6 @@ else
   SKIPPED+=("migrate and demo:seed (run again without --check)")
 fi
 
-# web/.env.local
-if [ -d "$WEB_DIR" ]; then
-  if [ ! -f "$WEB_DIR/.env.local" ]; then
-    if [ "$MODE" = "apply" ]; then
-      printf 'API_BASE_URL=http://127.0.0.1:8000\n' > "$WEB_DIR/.env.local"
-      DID+=("web/.env.local")
-    else
-      miss "web/.env.local missing"
-    fi
-  elif ! grep -q '^API_BASE_URL=' "$WEB_DIR/.env.local"; then
-    if [ "$MODE" = "apply" ]; then
-      printf 'API_BASE_URL=http://127.0.0.1:8000\n' >> "$WEB_DIR/.env.local"
-      DID+=("API_BASE_URL appended to web/.env.local")
-    fi
-  else
-    ok "web/.env.local"
-    HAVE+=("web/.env.local")
-  fi
-
-  # npm ci
-  if [ "$MODE" = "apply" ] && have npm; then
-    if [ ! -d "$WEB_DIR/node_modules" ] || [ "$WEB_DIR/package-lock.json" -nt "$WEB_DIR/node_modules" ]; then
-      bold "→ npm ci (web/)"
-      ( cd "$WEB_DIR" && npm ci --no-audit --no-fund )
-      DID+=("web/node_modules (npm ci)")
-    else
-      ok "web/node_modules present"
-      HAVE+=("web dependencies")
-    fi
-  elif [ ! -d "$WEB_DIR/node_modules" ]; then
-    miss "web/node_modules missing"
-    TODO+=("run npm ci inside web/")
-  fi
-fi
-
 # ---------------------------------------------------------------------------
 # 7. What happened, and how to run it
 # ---------------------------------------------------------------------------
@@ -510,11 +446,8 @@ fi
 say ""
 bold "Run it"
 cat <<'RUN'
-  # terminal 1 — the API
+  # the API
   php artisan serve --port=8000
-
-  # terminal 2 — the web app
-  cd web && npm run dev            # http://localhost:3000/ar/providers
 
   # optional: the scheduler that releases expired holds
   php artisan schedule:work
