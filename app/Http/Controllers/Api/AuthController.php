@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
+use Laravel\Sanctum\TransientToken;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -86,7 +87,11 @@ final class AuthController extends Controller
             abort(401);
         }
 
-        $user->currentAccessToken()?->delete();
+        $token = $user->currentAccessToken();
+
+        if ($token !== null && ! $token instanceof TransientToken) {
+            $token->delete();
+        }
 
         /** @var SessionGuard $guard */
         $guard = Auth::guard('web');

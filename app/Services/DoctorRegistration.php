@@ -6,24 +6,32 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * Registers a doctor profile for an existing user.
  *
- * Registration is the verification step in this product: no external council or
- * syndicate check exists, and the licence number is a required field stored as
- * given. Whether a provider administrator must activate the profile is a
- * configuration decision (config/identity.php), so the same code supports both
- * policies without a schema change.
+ * The owner decided that registration on the platform is the verification step:
+ * there is no external syndicate or council integration, no provider approval
+ * queue, and the doctor is active as soon as registration completes. The licence
+ * number is a required numeric field with a unique constraint.
+ *
+ * What a doctor may then do is still decided by the tenant gate: an active
+ * account, a recorded licence number, and the role and capability grants that
+ * ProviderAccess resolves from the database.
  */
 final class DoctorRegistration
 {
     /**
      * @return array{id: string, verification_status: string}
      */
-    public function register(string $userId, string $licenseNumber, string $licenseAuthority): array
+    public function register(string $userId, string $licenseNumber, ?string $licenseAuthority = null): array
     {
-        $approvalRequired = (bool) config('identity.doctor_approval_required', true);
+        $licenseNumber = trim($licenseNumber);
+
+        if (preg_match('/^[0-9]{4,60}$/', $licenseNumber) !== 1) {
+            throw new InvalidArgumentException('The licence number must be 4 to 60 digits.');
+        }
 
         $profileId = (string) Str::uuid();
         $now = now();
@@ -33,33 +41,15 @@ final class DoctorRegistration
             'user_id' => $userId,
             'license_number' => $licenseNumber,
             'license_authority' => $licenseAuthority,
-            'verification_status' => $approvalRequired ? 'pending' : 'verified',
-            'verified_at' => $approvalRequired ? null : $now,
+            'verification_status' => 'verified',
+            'verified_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
 
         return [
             'id' => $profileId,
-            'verification_status' => $approvalRequired ? 'pending' : 'verified',
+            'verification_status' => 'verified',
         ];
-    }
-
-    /**
-     * Provider administrator activation. Only a `pending` profile can be
-     * activated; an already verified or rejected profile is left untouched.
-     */
-    public function activate(string $doctorProfileId): bool
-    {
-        $updated = DB::table('doctor_profiles')
-            ->where('id', $doctorProfileId)
-            ->where('verification_status', 'pending')
-            ->update([
-                'verification_status' => 'verified',
-                'verified_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-        return $updated === 1;
     }
 }
