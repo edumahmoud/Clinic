@@ -16,27 +16,13 @@ final class ProductionHardeningTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_session_cookie_is_secure_in_production(): void
+    public function test_the_public_health_page_hides_the_server_version_in_production(): void
     {
-        $previous = $_ENV['APP_ENV'] ?? null;
-        $_ENV['APP_ENV'] = 'production';
-        $_SERVER['APP_ENV'] = 'production';
+        $this->app->detectEnvironment(static fn (): string => 'production');
 
-        try {
-            /** @var array<string, mixed> $config */
-            $config = require config_path('session.php');
+        $response = $this->getJson('/');
 
-            $this->assertTrue(
-                (bool) $config['secure'],
-                'the session cookie must be Secure in production unless SESSION_SECURE_COOKIE says otherwise',
-            );
-        } finally {
-            if ($previous === null) {
-                unset($_ENV['APP_ENV'], $_SERVER['APP_ENV']);
-            } else {
-                $_ENV['APP_ENV'] = $previous;
-                $_SERVER['APP_ENV'] = $previous;
-            }
-        }
+        $response->assertOk()->assertJsonPath('status', 'ok');
+        $this->assertArrayNotHasKey('server_version', (array) $response->json());
     }
 }

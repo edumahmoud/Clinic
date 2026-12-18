@@ -13,13 +13,21 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     $connection = DB::connection();
-    $row = $connection->selectOne('select version() as version');
-    $server = is_object($row) && property_exists($row, 'version') ? (string) $row->version : 'unknown';
 
-    return response()->json([
+    $payload = [
         'status' => 'ok',
         'engine' => $connection->getDriverName(),
-        'server_version' => $server,
         'timezone' => (string) config('app.timezone'),
-    ]);
+    ];
+
+    // The exact server version is a reconnaissance detail, so it is reported only
+    // outside production; the health of the process is what the page answers.
+    if (! app()->isProduction()) {
+        $row = $connection->selectOne('select version() as version');
+        $payload['server_version'] = is_object($row) && property_exists($row, 'version')
+            ? (string) $row->version
+            : 'unknown';
+    }
+
+    return response()->json($payload);
 })->name('health');
