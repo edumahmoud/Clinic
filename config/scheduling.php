@@ -7,11 +7,13 @@ declare(strict_types=1);
 | Scheduling behaviour
 |--------------------------------------------------------------------------
 |
-| Whether a schedule exception must be approved before it affects availability is
-| an open product question (Q-08). The decision lives here, in one place: the
-| schema stores the state and the workflow reads this flag.
+| Decided (Q-08, 18 December 2026): a schedule exception applies immediately.
+| There is no admin approval step. The generator honours every exception whose
+| `approval_state` is not `rejected`, and this flag stays off.
 |
-| Default: exceptions apply immediately.
+| The flag is kept as the single place that boundary could ever move, so no
+| approval workflow gets scattered through the scheduling code. Turning it on
+| would be a change to that decision, not a configuration tweak.
 |
 */
 
