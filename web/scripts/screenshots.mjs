@@ -108,7 +108,7 @@ async function run() {
       await page.screenshot({ path: `${OUT}/01-sign-in-${locale}-${width}.png`, fullPage: true });
       console.log(`shot 01-sign-in-${locale}-${width}`);
 
-      for (const [name, action] of shots.slice(1)) {
+      for (const [name, action] of shots) {
         try {
           await action(page, locale);
         } catch (error) {
