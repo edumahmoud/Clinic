@@ -320,42 +320,131 @@ elif [ ! -d "$PROJECT_DIR/vendor" ]; then
   TODO+=("run composer install")
 fi
 
-# database, user, trigger privilege
-if [ "$MODE" = "apply" ] && have php && [ -f "$PROJECT_DIR/.env" ] && [ -n "$DB_PASSWORD" ]; then
-  if [ "$MYSQL_SERVER" = "docker" ]; then
-    if docker ps --format '{{.Names}}' | grep -qx clinicflow-mysql; then
-      ok "container clinicflow-mysql already running"
-    else
-      bold "→ start MySQL 8.4 in Docker"
-      docker run -d --name clinicflow-mysql \
-        -e MYSQL_ROOT_PASSWORD="$DB_PASSWORD" \
-        -e MYSQL_DATABASE=clinicflow \
-        -e MYSQL_USER=clinicflow \
-        -e MYSQL_PASSWORD="$DB_PASSWORD" \
-        -p 3306:3306 mysql:8.4 >/dev/null
-      DID+=("MySQL container")
-      sleep 12
-    fi
-  elif [ "$MYSQL_SERVER" = "native" ] && can_sudo && announce "create the clinicflow database and user, and allow trigger creation (needed by the migrations)"; then
+# ---------------------------------------------------------------------------
+# 6b. The database connection the project will actually use
+# ---------------------------------------------------------------------------
+env_value() { sed -n "s/^$1=//p" "$PROJECT_DIR/.env" | head -1; }
+
+DB_NAME=""; DB_USER=""; DB_HOST_E="127.0.0.1"; DB_PORT_E="3306"
+if [ -f "$PROJECT_DIR/.env" ]; then
+  DB_NAME="$(env_value DB_DATABASE)"; DB_NAME="${DB_NAME:-clinicflow}"
+  DB_USER="$(env_value DB_USERNAME)"; DB_USER="${DB_USER:-clinicflow}"
+  DB_HOST_E="$(env_value DB_HOST)"; DB_HOST_E="${DB_HOST_E:-127.0.0.1}"
+  DB_PORT_E="$(env_value DB_PORT)"; DB_PORT_E="${DB_PORT_E:-3306}"
+  DB_PASSWORD="$(env_value DB_PASSWORD)"
+fi
+
+bold "Database connection"
+if [ -f "$PROJECT_DIR/.env" ]; then
+case "$DB_NAME$DB_USER" in
+  ""|*[!A-Za-z0-9_]*)
+    bad "DB_DATABASE / DB_USERNAME are not plain names this script will put in SQL (got '$DB_NAME' / '$DB_USER')"
+    TODO+=("set DB_DATABASE and DB_USERNAME in .env to plain names, then run this script again")
+    DB_NAME=""; DB_USER=""
+    ;;
+esac
+fi
+
+# A private defaults file keeps the password out of the process list.
+mysql_probe() {
+  local cnf rc
+  cnf="$(mktemp)"
+  chmod 600 "$cnf"
+  printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' \
+    "$DB_USER" "$DB_PASSWORD" "$DB_HOST_E" "$DB_PORT_E" > "$cnf"
+  rc=0
+  mysql --defaults-extra-file="$cnf" --protocol=tcp --connect-timeout=5 \
+    -e "SELECT 1" >/dev/null 2>&1 || rc=$?
+  if [ $rc -ne 0 ] && [ "$DB_HOST_E" = "localhost" ]; then
+    # a server with networking off still answers on its socket
+    rc=0
+    mysql --defaults-extra-file="$cnf" -e "SELECT 1" >/dev/null 2>&1 || rc=$?
+  fi
+  rm -f "$cnf"
+  return $rc
+}
+
+db_ok="no"
+if have mysql && [ -n "$DB_NAME" ] && [ -n "$DB_USER" ] && [ "$MYSQL_SERVER" != "none" ]; then
+  if mysql_probe; then
+    ok "the .env credentials reach $DB_HOST_E:$DB_PORT_E as $DB_USER"
+    HAVE+=("database connection from .env")
+    db_ok="yes"
+  else
+    miss "cannot connect to $DB_HOST_E:$DB_PORT_E as $DB_USER with the .env credentials (the 1045 case)"
+  fi
+elif [ "$MYSQL_SERVER" = "none" ]; then
+  miss "no MySQL server to connect to"
+fi
+
+# Start the Docker fallback, then use the same probe.
+if [ "$MODE" = "apply" ] && [ "$MYSQL_SERVER" = "docker" ] && [ -n "$DB_PASSWORD" ]; then
+  if docker ps --format '{{.Names}}' | grep -qx clinicflow-mysql; then
+    ok "container clinicflow-mysql already running"
+  elif announce "start MySQL 8.4 in Docker with the database and user from .env"; then
+    docker run -d --name clinicflow-mysql \
+      -e MYSQL_ROOT_PASSWORD="$DB_PASSWORD" \
+      -e MYSQL_DATABASE="$DB_NAME" \
+      -e MYSQL_USER="$DB_USER" \
+      -e MYSQL_PASSWORD="$DB_PASSWORD" \
+      -p "${DB_PORT_E}:3306" mysql:8.4 >/dev/null
+    DID+=("MySQL 8.4 container")
+    for _ in $(seq 1 30); do
+      mysql_probe && break
+      sleep 2
+    done
+  fi
+  if mysql_probe; then db_ok="yes"; ok "the container answers with the .env credentials"; fi
+fi
+
+# Repair a user that does not exist, or whose password differs from .env.
+if [ "$db_ok" = "no" ] && [ "$MODE" = "apply" ] && [ "$MYSQL_SERVER" = "native" ] \
+   && [ -n "$DB_NAME" ] && [ -n "$DB_USER" ] && [ -n "$DB_PASSWORD" ] && can_sudo; then
+  if announce "create or reset the MySQL user '$DB_USER' on localhost and 127.0.0.1 with the password already in .env, and make sure database '$DB_NAME' exists"; then
     as_root mysql <<SQL
-CREATE DATABASE IF NOT EXISTS clinicflow CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-CREATE USER IF NOT EXISTS 'clinicflow'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
-ALTER USER 'clinicflow'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
-GRANT ALL PRIVILEGES ON clinicflow.* TO 'clinicflow'@'localhost';
-SET GLOBAL log_bin_trust_function_creators = 1;
+CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
+ALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
+CREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+ALTER USER '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'127.0.0.1';
 FLUSH PRIVILEGES;
 SQL
-    DID+=("database clinicflow, user clinicflow, log_bin_trust_function_creators=1")
+    if mysql_probe; then
+      db_ok="yes"
+      DID+=("MySQL user '$DB_USER' reset to the .env password, database '$DB_NAME' ready")
+      ok "the connection works now"
+    else
+      bad "MySQL still refuses the .env credentials"
+      TODO+=("MySQL refuses DB_USERNAME/DB_PASSWORD from .env even after the reset; check DB_HOST/DB_PORT and the server log")
+    fi
   fi
 fi
 
-# migrate + seed
-if [ "$MODE" = "apply" ] && have php; then
+# The migrations create triggers, which needs this global on by default.
+if [ "$MYSQL_SERVER" = "native" ] && can_sudo; then
+  trigger_flag="$(as_root mysql -N -B -e 'SELECT @@log_bin_trust_function_creators' 2>/dev/null || echo unknown)"
+  if [ "$trigger_flag" = "1" ]; then
+    ok "log_bin_trust_function_creators = 1"
+  elif [ "$MODE" = "apply" ] && announce "set log_bin_trust_function_creators = 1 (the migrations create triggers; it resets when MySQL restarts)"; then
+    as_root mysql -e 'SET GLOBAL log_bin_trust_function_creators = 1;'
+    DID+=("log_bin_trust_function_creators = 1")
+  else
+    miss "log_bin_trust_function_creators is '$trigger_flag'"
+  fi
+fi
+
+# migrate + seed, only once the connection is proven
+if [ "$MODE" = "apply" ] && have php && [ "$db_ok" = "yes" ]; then
   bold "→ php artisan migrate --force"
   ( cd "$PROJECT_DIR" && php artisan migrate --force )
   bold "→ php artisan demo:seed"
   ( cd "$PROJECT_DIR" && php artisan demo:seed )
   DID+=("schema migrated, demo data seeded")
+elif [ "$MODE" = "apply" ] && have php; then
+  bad "skipping migrate and demo:seed: no working database connection"
+  TODO+=("fix the database connection above, then run this script again")
 else
   SKIPPED+=("migrate and demo:seed (run again without --check)")
 fi
