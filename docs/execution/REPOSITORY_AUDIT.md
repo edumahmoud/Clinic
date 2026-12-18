@@ -101,6 +101,10 @@ Two statements in `docs/architecture/architecture-decisions.md` assert MySQL fea
 
 Both are the same failure mode as the duplicated sentences: a find-and-replace that produced a plausible but false sentence. Any future bulk edit of the design documents must be diffed sentence by sentence, not accepted on a green search-and-replace.
 
+### 3.3 Framework baseline
+
+The application framework is Laravel 13 on PHP 8.4. Laravel 11 was the first choice but Composer refuses every 11.x release because of published security advisories, and the line is out of support; the first CI run failed on exactly that. `composer.json` therefore requires `php: ^8.4` and `laravel/framework: ^13.17`. This is a security decision, not a preference: starting a new product on an unsupported framework would ship known advisories into the first release.
+
 ## 4. MySQL translation of the release-one integrity rules
 
 | PostgreSQL construct in older drafts | MySQL 8.4 implementation |
