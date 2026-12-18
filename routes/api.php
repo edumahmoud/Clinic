@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderStaffController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
 use Illuminate\Support\Facades\Route;
 
@@ -70,6 +71,16 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.medical-record.show');
             Route::post('providers/{provider}/medical-records/{record}/corrections', [MedicalRecordController::class, 'correct'])
                 ->name('providers.medical-record.correct');
+
+            // The provider's own numbers: `reports` capability or supervisor.
+            Route::middleware('provider.reports')->group(function (): void {
+                Route::get('providers/{provider}/reports/appointments', [ReportController::class, 'appointments'])
+                    ->name('providers.reports.appointments');
+                Route::get('providers/{provider}/reports/revenue', [ReportController::class, 'revenue'])
+                    ->name('providers.reports.revenue');
+                Route::get('providers/{provider}/reports/rates', [ReportController::class, 'rates'])
+                    ->name('providers.reports.rates');
+            });
 
             // Staff management: supervisor only, on top of active membership.
             Route::middleware('provider.staff')->group(function (): void {

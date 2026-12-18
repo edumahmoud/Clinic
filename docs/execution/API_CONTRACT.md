@@ -512,7 +512,39 @@ when the notification is not the caller's.
 
 ---
 
-## 10. Not in this contract yet
+## 10. Provider reports
+
+All three take `from` and `to` (`YYYY-MM-DD`, required, `to >= from`) and optional
+`branch_id` / `doctor_profile_id`. Guard: `provider.access` plus `provider.reports`
+(the `reports` capability or the provider supervisor). A branch or doctor outside the
+provider is a 404; a patient or a member without the capability is a 403. Every
+response reports `"day_basis": "UTC"`.
+
+### GET `/providers/{provider}/reports/appointments`
+
+```json
+{"range": {"from": "2027-03-01", "to": "2027-03-31", "day_basis": "UTC"}, "filters": {"branch_id": null, "doctor_profile_id": null}, "totals": {"appointments": 4, "by_status": {"completed": 2, "no_show": 1, "cancelled_by_patient": 1}}, "by_day": {"2027-03-01": 2, "2027-03-02": 2}, "by_doctor": {"…": 4}, "rows": [{"day": "2027-03-01", "doctor_profile_id": "…", "status": "completed", "appointments": 1}]}
+```
+
+### GET `/providers/{provider}/reports/revenue`
+
+From the payment ledger, per currency.
+
+```json
+{"range": {"from": "2027-03-01", "to": "2027-03-31", "day_basis": "UTC"}, "filters": {"branch_id": null}, "totals": [{"currency": "EGP", "collected_minor": 35000, "refunded_minor": 5000, "net_minor": 30000, "entries": 3}], "rows": [{"day": "2027-03-01", "branch_id": "…", "currency": "EGP", "collected_minor": 25000, "refunded_minor": 0, "net_minor": 25000, "entries": 1}], "basis": "payment ledger entries in the range; the obligation state is derived from them and is not reported as revenue"}
+```
+
+### GET `/providers/{provider}/reports/rates`
+
+```json
+{"counts": {"total": 4, "completed": 2, "no_show": 1, "cancelled": 1, "other": 0}, "no_show_rate": 0.3333, "cancellation_rate": 0.25, "definitions": {"no_show_rate": "no_show / (completed + no_show)", "cancellation_rate": "cancelled_by_* / all appointments in the range"}}
+```
+
+A rate is `null` when its denominator is zero.
+
+---
+
+## 11. Not in this contract yet
 
 The front end, payment gateway sessions and webhooks, notifications, invitations to
 addresses without an account, staff management of services and schedules, and the
