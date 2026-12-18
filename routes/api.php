@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
@@ -60,6 +61,15 @@ Route::prefix('v1')->group(function (): void {
                 ->whereIn('action', ['approve', 'reject', 'check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
 
+            // The clinical note of one visit: the appointment doctor writes and
+            // corrects it, staff with the clinical capability read it.
+            Route::post('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'store'])
+                ->name('providers.medical-record.store');
+            Route::get('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForStaff'])
+                ->name('providers.medical-record.show');
+            Route::post('providers/{provider}/medical-records/{record}/corrections', [MedicalRecordController::class, 'correct'])
+                ->name('providers.medical-record.correct');
+
             // Staff management: supervisor only, on top of active membership.
             Route::middleware('provider.staff')->group(function (): void {
                 Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
@@ -89,6 +99,8 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.appointments.show');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
             ->name('me.appointments.obligation');
+        Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
+            ->name('me.appointments.medical-record');
 
         // Booking routes carry the provider inside the slot or the appointment, not
         // in the URL: the patient on the record has no provider membership, and the

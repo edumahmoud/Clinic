@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The clinical note of one visit.
+ *
+ * The row is immutable: a correction is a new record pointing at the one it
+ * corrects, so the original text never changes. The database enforces the shape
+ * (append-only, the appointment's doctor and patient, one original per visit) and
+ * the service enforces who may act.
+ */
+final class MedicalRecordApiTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_the_appointment_doctor_writes_the_note_and_the_patient_reads_it(): void
+    {
+        $context = $this->context();
+
+        $this->authenticate($context['doctor_user']);
+
+        $created = $this->postJson($this->recordPath($context), [
+            'diagnosis' => 'Acute pharyngitis',
+            'notes' => 'Rest and fluids; review in a week if the fever persists.',
+        ]);
+
+        $created->assertCreated();
+        $created->assertJsonPath('current.diagnosis', 'Acute pharyngitis');
+        $created->assertJsonPath('current.doctor_profile_id', $context['doctor']);
+        $created->assertJsonCount(1, 'records');
+
+        $this->authenticate($context['patient_user']);
+
+        $read = $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/medical-record');
+        $read->assertOk();
+        $read->assertJsonPath('current.notes', 'Rest and fluids; review in a week if the fever persists.');
+        $read->assertJsonCount(1, 'records');
+    }
+
+    public function test_a_record_needs_a_diagnosis_or_notes(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson($this->recordPath($context), ['diagnosis' => '   ', 'notes' => ''])
+            ->assertUnprocessable();
+
+        // Notes alone are enough.
+        $this->postJson($this->recordPath($context), ['notes' => 'Seen, no complaint.'])
+            ->assertCreated()
+            ->assertJsonPath('current.diagnosis', null);
+    }
+
+    public function test_only_the_appointment_doctor_writes_the_note(): void
+    {
+        $context = $this->context();
+        $otherDoctorUser = $this->makeUser();
+        $this->makeDoctorProfile($otherDoctorUser);
+        $this->makeMembership($context['provider'], $otherDoctorUser);
+
+        $this->authenticate($otherDoctorUser);
+
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Something else'])
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'not_the_appointment_doctor');
+    }
+
+    public function test_the_author_corrects_at_any_time_and_the_chain_keeps_the_original(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $created = $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis']);
+        $created->assertCreated();
+        $recordId = (string) $created->json('current.id');
+
+        // A correction much later is fine: there is no same-day window.
+        $corrected = $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/medical-records/'.$recordId.'/corrections',
+            ['diagnosis' => 'Streptococcal pharyngitis', 'notes' => 'Culture confirmed.']
+        );
+
+        $corrected->assertCreated();
+        $corrected->assertJsonCount(2, 'records');
+        $corrected->assertJsonPath('current.diagnosis', 'Streptococcal pharyngitis');
+        $corrected->assertJsonPath('records.0.diagnosis', 'Pharyngitis');
+        $corrected->assertJsonPath('records.1.corrects_record_id', $recordId);
+
+        // The original row is untouched.
+        $this->assertSame(
+            'Pharyngitis',
+            DB::table('medical_records')->where('id', $recordId)->value('diagnosis')
+        );
+    }
+
+    public function test_only_the_author_corrects_the_record(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $recordId = (string) $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])
+            ->json('current.id');
+
+        $otherDoctorUser = $this->makeUser();
+        $this->makeDoctorProfile($otherDoctorUser);
+        $this->makeMembership($context['provider'], $otherDoctorUser);
+        $this->authenticate($otherDoctorUser);
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/medical-records/'.$recordId.'/corrections',
+            ['diagnosis' => 'Changed by someone else']
+        )->assertForbidden()->assertJsonPath('reason', 'not_the_appointment_doctor');
+    }
+
+    public function test_a_patient_cannot_read_another_patients_record(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
+
+        $this->authenticate($this->makeUser());
+
+        $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/medical-record')
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'not_your_record');
+    }
+
+    public function test_staff_read_only_with_the_clinical_capability(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
+
+        $supervisor = $this->makeUser();
+        $membershipId = $this->makeMembership($context['provider'], $supervisor);
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->authenticate($supervisor);
+
+        // The matrix gives a supervisor no default clinical access.
+        $this->getJson($this->recordPath($context))
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'clinical_capability_required');
+
+        DB::table('provider_capability_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membershipId,
+            'capability' => 'clinical',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->getJson($this->recordPath($context))
+            ->assertOk()
+            ->assertJsonPath('current.diagnosis', 'Pharyngitis');
+    }
+
+    public function test_one_original_record_per_appointment_and_the_row_never_changes(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
+
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'A second original'])
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'medical_record_exists');
+
+        $recordId = (string) DB::table('medical_records')->where('appointment_id', $context['appointment'])->value('id');
+
+        $this->expectException(QueryException::class);
+        DB::table('medical_records')->where('id', $recordId)->update(['diagnosis' => 'Rewritten']);
+    }
+
+    public function test_the_database_refuses_a_note_by_another_doctor_or_for_another_patient(): void
+    {
+        $context = $this->context();
+        $otherDoctor = $this->makeDoctorProfile();
+        $otherPatient = $this->makePatient();
+
+        $this->expectException(QueryException::class);
+
+        DB::table('medical_records')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'appointment_id' => $context['appointment'],
+            'patient_id' => $otherPatient,
+            'doctor_profile_id' => $otherDoctor,
+            'diagnosis' => 'Not this appointment',
+            'created_at' => now(),
+        ]);
+    }
+
+    /**
+     * @return array{provider: string, branch: string, doctor: string, doctor_user: string, patient: string, patient_user: string, appointment: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $this->makeMembership($provider, $doctorUser);
+
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'doctor' => $doctor,
+            'doctor_user' => $doctorUser,
+            'patient' => $patient,
+            'patient_user' => $patientUser,
+            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
+        ];
+    }
+
+    /**
+     * @param  array{provider: string, appointment: string}  $context
+     */
+    private function recordPath(array $context): string
+    {
+        return '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/medical-record';
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('medical-record-api-test')->plainTextToken);
+    }
+}
