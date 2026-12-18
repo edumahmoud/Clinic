@@ -46,13 +46,16 @@ return [
 
     'G-05' => [
         'name' => 'Clinical governance',
-        'enabled' => env('GATE_G05_CLINICAL_GOVERNANCE', false),
+        // Opened by the owner on 18 December 2026. The flag stays so a deployment can
+        // close it again with one variable, but the default is open in every environment.
+        'enabled' => env('GATE_G05_CLINICAL_GOVERNANCE', true),
         'message' => 'Clinical records are not enabled: the clinical lead has not approved the typed facts, terminology and amendment rules.',
     ],
 
     'G-06' => [
         'name' => 'Appointment and payment transition',
-        'enabled' => env('GATE_G06_BOOKING_TRANSITIONS', false),
+        // Opened by the owner on 18 December 2026, on the same terms as G-05.
+        'enabled' => env('GATE_G06_BOOKING_TRANSITIONS', true),
         'message' => 'Booking transitions are not enabled: the appointment/payment truth table still needs the owner to confirm payment-first approval behaviour.',
     ],
 
