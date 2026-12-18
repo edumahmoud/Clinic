@@ -7,6 +7,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -23,8 +24,19 @@ final class EnsureProviderCapability
 
         abort_unless(is_string($providerId) && $providerId !== '', 404);
 
-        Gate::authorize('provider_capability', [$providerId, $capability]);
+        Gate::authorize('provider_capability', [$providerId, $capability, $this->branchId($request)]);
 
         return $next($request);
+    }
+
+    /**
+     * The branch the request is about, when it names one: a query parameter or a body
+     * field. A grant made for one branch is never checked against another.
+     */
+    private function branchId(Request $request): ?string
+    {
+        $branchId = $request->query('branch_id') ?? $request->input('branch_id');
+
+        return is_string($branchId) && Str::isUuid($branchId) ? $branchId : null;
     }
 }

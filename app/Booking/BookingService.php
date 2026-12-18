@@ -119,11 +119,8 @@ final class BookingService
                     return new BookingResult('conflict', null, $blocked);
                 }
 
-                $timezone = BranchTime::timezone($providerId, $branchId);
-                $serviceDate = GuardLock::serviceDate($startsAt, $timezone);
-
-                // 2. Serialize every writer for this doctor and date.
-                GuardLock::lock([['doctor' => $doctorId, 'date' => $serviceDate]]);
+                // 2. Serialize every writer for this doctor and this span of time.
+                GuardLock::lockInterval($doctorId, $startsAt, $endsAt);
 
                 // 2b. The tenant may have closed while this transaction waited for the
                 // guard row, so the same three rows are read again under a shared lock:
@@ -266,6 +263,15 @@ final class BookingService
                     $keyHash,
                 );
 
+                // An expired record for this key would block the insert on the unique
+                // key, so it goes first.
+                DB::table('booking_idempotency_records')
+                    ->where('actor_user_id', $actorUserId)
+                    ->where('operation', self::OPERATION)
+                    ->where('key_hash', $keyHash)
+                    ->where('expires_at', '<=', $now)
+                    ->delete();
+
                 DB::table('booking_idempotency_records')->insert([
                     'id' => (string) Str::uuid(),
                     'actor_user_id' => $actorUserId,
@@ -326,6 +332,9 @@ final class BookingService
                 $row = (array) $appointment;
 
                 $this->lockAppointmentGuard($providerId, $row);
+
+                // No tenant check here: a cancellation only ever releases capacity, and a
+                // patient must be able to cancel even when the clinic has been suspended.
 
                 $locked = DB::table('appointments')
                     ->where('provider_id', $providerId)
@@ -486,20 +495,33 @@ final class BookingService
                     return new BookingResult('conflict', null, 'slot_offering_branch_mismatch');
                 }
 
-                // A service date is a branch-local calendar day, so each end of the move
-                // is read in the timezone of the branch it happens in.
-                $oldTimezone = BranchTime::timezone($providerId, (string) $old['branch_id']);
-                $newTimezone = BranchTime::timezone($providerId, $destinationBranch);
-
                 $oldStartsAt = CarbonImmutable::parse((string) $old['starts_at'], 'UTC');
+                $oldEndsAt = CarbonImmutable::parse((string) $old['ends_at'], 'UTC');
                 $newStartsAt = CarbonImmutable::parse((string) $slotRow['starts_at'], 'UTC');
                 $newEndsAt = CarbonImmutable::parse((string) $slotRow['ends_at'], 'UTC');
 
-                // Both dates, always in the same order for every writer.
-                GuardLock::lock([
-                    ['doctor' => $doctorId, 'date' => GuardLock::serviceDate($oldStartsAt, $oldTimezone)],
-                    ['doctor' => $doctorId, 'date' => GuardLock::serviceDate($newStartsAt, $newTimezone)],
-                ]);
+                // Both intervals, in one sorted set, so a move and a booking can never
+                // take the same two rows in opposite order.
+                GuardLock::lock(array_map(
+                    static fn (string $date): array => ['doctor' => $doctorId, 'date' => $date],
+                    array_values(array_unique(array_merge(
+                        GuardLock::datesFor($oldStartsAt, $oldEndsAt),
+                        GuardLock::datesFor($newStartsAt, $newEndsAt),
+                    ))),
+                ));
+
+                // The tenant may have closed while this transaction waited for the guard
+                // rows, so the same three rows are read again under a shared lock.
+                $blocked = $this->tenantBlockReason(
+                    $providerId,
+                    $destinationBranch,
+                    (string) $offeringRow['id'],
+                    shared: true,
+                );
+
+                if ($blocked !== null) {
+                    return new BookingResult('conflict', null, $blocked);
+                }
 
                 $locked = DB::table('appointments')
                     ->where('provider_id', $providerId)
@@ -805,7 +827,9 @@ final class BookingService
         string $offeringId,
         bool $shared = false,
     ): ?string {
-        $provider = DB::table('providers')->where('id', $providerId)->first();
+        $providerQuery = DB::table('providers')->where('id', $providerId);
+
+        $provider = ($shared ? $providerQuery->sharedLock() : $providerQuery)->first();
 
         if ($provider === null) {
             return 'provider_not_found';
@@ -860,21 +884,17 @@ final class BookingService
     }
 
     /**
-     * Lock the guard row that serializes writes for this appointment's doctor and date.
+     * Lock the guard rows that serialize writes for this appointment's doctor and span.
      *
      * @param  array<string, mixed>  $appointment
      */
     private function lockAppointmentGuard(string $providerId, array $appointment): void
     {
-        $timezone = BranchTime::timezone($providerId, (string) $appointment['branch_id']);
-
-        GuardLock::lock([[
-            'doctor' => (string) $appointment['doctor_profile_id'],
-            'date' => GuardLock::serviceDate(
-                CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC'),
-                $timezone
-            ),
-        ]]);
+        GuardLock::lockInterval(
+            (string) $appointment['doctor_profile_id'],
+            CarbonImmutable::parse((string) $appointment['starts_at'], 'UTC'),
+            CarbonImmutable::parse((string) $appointment['ends_at'], 'UTC'),
+        );
     }
 
     /**
@@ -938,6 +958,9 @@ final class BookingService
             ->where('actor_user_id', $actorUserId)
             ->where('operation', self::OPERATION)
             ->where('key_hash', $keyHash)
+            // A key is only a replay while its record is alive; past that the client
+            // may use it again.
+            ->where('expires_at', '>', now())
             ->first();
 
         if ($record === null) {

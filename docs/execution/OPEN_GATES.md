@@ -26,7 +26,7 @@ behind it yet, and is attached in the phase named above when its first route is 
 | Gate | Routes it refuses while closed | Why it is on those routes |
 |---|---|---|
 | G-05 Clinical governance | `POST /providers/{provider}/appointments/{appointment}/medical-record` (write) and `POST /providers/{provider}/medical-records/{record}/corrections` | both are clinical entry: they create the note and the amendment. Reading a note is not clinical entry and is not gated |
-| G-06 Appointment/payment transition | `POST /providers/{provider}/appointments/{appointment}/{action}` (approve, reject, check-in, start, complete, no-show) | the transition truth table is what the owner still has to confirm, and this is the only route that moves an appointment through it |
+| G-06 Appointment/payment transition | `POST /providers/{provider}/appointments/{appointment}/{action}` (check-in, start, complete, no-show) | the transition truth table is what the owner still has to confirm, and this is the only route that moves an appointment through it. Approval was retired as a product, so `approve` and `reject` are no longer actions of this route |
 
 Both are open in local development and in CI (`.env.example` sets the two flags and
 `phpunit.xml` sets them for the suite), because the features behind them are the ones

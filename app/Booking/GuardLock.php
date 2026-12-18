@@ -10,11 +10,17 @@ use Illuminate\Support\Facades\DB;
 /**
  * The serialization point for every write that consumes doctor time.
  *
- * A guard row is keyed by (doctor_profile_id, service_date). Booking, reschedule,
- * cancellation and the expiry sweep all lock the guard rows they touch, and they
- * always lock them in the same order, so writers queue instead of racing and two
- * writers that touch the same pair of dates can never take them in opposite
- * order and deadlock.
+ * A guard row is keyed by (doctor_profile_id, service_date), where the date is the
+ * UTC date of an instant and never a local one. Booking, reschedule, cancellation
+ * and the expiry sweep all lock the guard rows they touch, and they always lock
+ * them in the same order, so writers queue instead of racing and two writers that
+ * touch the same pair of dates can never take them in opposite order and deadlock.
+ *
+ * A timezone-free key is what makes the lock correct across branches: two
+ * overlapping appointments in two branches in two timezones can fall on different
+ * local days, but they can never fall on different UTC dates at both ends, so they
+ * always share a guard row. A local day stays the right unit for the daily limit
+ * and the reports, and the wrong one for serialization.
  */
 final class GuardLock
 {
@@ -49,7 +55,32 @@ final class GuardLock
     }
 
     /**
-     * The service date an instant belongs to, in the branch's timezone.
+     * The UTC dates an interval touches, its start and its end.
+     *
+     * @return list<string>
+     */
+    public static function datesFor(CarbonImmutable $start, CarbonImmutable $end): array
+    {
+        return array_values(array_unique([
+            $start->utc()->toDateString(),
+            $end->utc()->toDateString(),
+        ]));
+    }
+
+    /**
+     * Lock every guard row an interval needs, for one doctor.
+     */
+    public static function lockInterval(string $doctorId, CarbonImmutable $start, CarbonImmutable $end): void
+    {
+        self::lock(array_map(
+            static fn (string $date): array => ['doctor' => $doctorId, 'date' => $date],
+            self::datesFor($start, $end),
+        ));
+    }
+
+    /**
+     * The branch-local calendar day an instant belongs to, for the daily limit and
+     * the reports. Never for a lock key.
      */
     public static function serviceDate(CarbonImmutable $instant, string $timezone): string
     {

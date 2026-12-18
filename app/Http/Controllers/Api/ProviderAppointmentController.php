@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ProviderAccess;
 use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
 use App\Booking\BookingResult;
@@ -34,11 +35,25 @@ final class ProviderAppointmentController extends Controller
         $doctor = $request->query('doctor');
         $from = $request->query('from');
         $to = $request->query('to');
+        $branch = $request->query('branch_id');
+
+        $user = $this->user($request);
+        $access = new ProviderAccess((string) $user->id);
+
+        // A member whose `operations` grant is branch-scoped reads one branch at a
+        // time: without a branch the list would show branches they cannot work in.
+        $providerWide = $access->hasRole($provider, 'provider_supervisor')
+            || $access->hasCapability($provider, 'operations');
+
+        if (! $providerWide && (! is_string($branch) || $branch === '')) {
+            return response()->json(['reason' => 'branch_scope_required'], 403);
+        }
 
         $page = DB::table('appointments')
             ->where('provider_id', $provider)
             ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('status', $status))
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('doctor_profile_id', $doctor))
+            ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('branch_id', $branch))
             ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('starts_at', '>=', $from.' 00:00:00'))
             ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('starts_at', '<=', $to.' 23:59:59'))
             ->orderBy('starts_at')

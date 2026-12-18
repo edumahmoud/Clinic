@@ -19,7 +19,7 @@ exists in this repository.
 | Catalogue | branches, services, offerings (price, duration, booking mode, collection policy), weekly doctor schedules and idempotent slot generation |
 | Scheduling | slot generation from a schedule version, availability reads, DST-safe branch-local service dates |
 | Booking | atomic booking under per-doctor/per-date guard rows, idempotency keys, holds and expiry sweep, cancel and reschedule, short readable booking reference (`CF-7K3M9A`) |
-| Lifecycle | approve, reject, check-in, start, complete, no-show, with an append-only status history |
+| Lifecycle | check-in, start, complete, no-show, with an append-only status history. A booking is confirmed on the spot: there is no approval step |
 | Payments | obligations derived from an append-only cash ledger, payments, refunds, void before money |
 | Marketplace | public provider directory, offerings and availability for any signed-in patient |
 | Medical record | one diagnosis/notes note per visit, immutable, corrected by new rows, with database-enforced author and patient |
@@ -81,7 +81,7 @@ BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh
 
 That script registers accounts, onboards a provider, builds its catalogue, publishes a
 schedule, generates slots, books as a patient, races a duplicate booking, replays an
-idempotency key, approves as the clinic, reads both inboxes and reads the reports —
+idempotency key, checks the patient in as the clinic, reads both inboxes and reads the reports —
 printing every status code and the fields that matter.
 
 ## Not built

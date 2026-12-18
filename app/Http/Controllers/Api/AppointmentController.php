@@ -59,6 +59,7 @@ final class AppointmentController extends Controller
             $user,
             $providerId,
             $patientRow['user_id'] === null ? null : (string) $patientRow['user_id'],
+            (string) $slotRow['branch_id'],
         );
 
         $result = $this->bookings->book(
@@ -81,7 +82,12 @@ final class AppointmentController extends Controller
         /** @var array<string, mixed> $row */
         $row = $this->appointment($appointment);
 
-        $actorRole = $this->actorRole($user, (string) $row['provider_id'], $this->patientUserId((string) $row['patient_id']));
+        $actorRole = $this->actorRole(
+            $user,
+            (string) $row['provider_id'],
+            $this->patientUserId((string) $row['patient_id']),
+            (string) $row['branch_id'],
+        );
 
         $result = $this->bookings->cancel(
             (string) $row['provider_id'],
@@ -102,7 +108,12 @@ final class AppointmentController extends Controller
         /** @var array<string, mixed> $row */
         $row = $this->appointment($appointment);
 
-        $actorRole = $this->actorRole($user, (string) $row['provider_id'], $this->patientUserId((string) $row['patient_id']));
+        $actorRole = $this->actorRole(
+            $user,
+            (string) $row['provider_id'],
+            $this->patientUserId((string) $row['patient_id']),
+            (string) $row['branch_id'],
+        );
 
         $result = $this->bookings->reschedule(
             (string) $row['provider_id'],
@@ -172,13 +183,23 @@ final class AppointmentController extends Controller
      * The patient on the record may act for themselves; anyone else must be an
      * active member of the provider that owns the appointment.
      */
-    private function actorRole(User $user, string $providerId, ?string $patientUserId): string
+    private function actorRole(User $user, string $providerId, ?string $patientUserId, string $branchId): string
     {
         if ($patientUserId !== null && $patientUserId === (string) $user->id) {
             return AppointmentHistory::PATIENT;
         }
 
-        abort_unless((new ProviderAccess((string) $user->id))->isMember($providerId), 403);
+        $access = new ProviderAccess((string) $user->id);
+
+        abort_unless($access->isMember($providerId), 403);
+
+        // A member acting on a booking is doing front-desk work, which is the
+        // `operations` capability - provider-wide or for this branch - or the
+        // supervisor. Being on the staff list is not enough to book for a patient.
+        $allowed = $access->hasRole($providerId, 'provider_supervisor', $branchId)
+            || $access->hasCapability($providerId, 'operations', $branchId);
+
+        abort_unless($allowed, 403, 'operations_capability_required');
 
         return AppointmentHistory::PROVIDER;
     }

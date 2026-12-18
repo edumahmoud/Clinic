@@ -263,6 +263,64 @@ final class MedicalRecordApiTest extends TestCase
         DB::table('medical_record_access_log')->where('id', $id)->update(['actor_role' => 'patient']);
     }
 
+    public function test_a_correction_corrects_the_newest_record_only(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $original = (string) $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])
+            ->assertCreated()
+            ->json('current.id');
+
+        $correction = (string) $this->postJson(
+            "/api/v1/providers/{$context['provider']}/medical-records/{$original}/corrections",
+            ['diagnosis' => 'Acute pharyngitis'],
+        )->assertCreated()->json('current.id');
+
+        // Correcting the original again would fork the chain: refused.
+        $this->postJson(
+            "/api/v1/providers/{$context['provider']}/medical-records/{$original}/corrections",
+            ['notes' => 'Second opinion'],
+        )->assertStatus(409)->assertJsonPath('reason', 'correction_must_target_the_latest_record');
+
+        // The tip is the only record a new correction may point at.
+        $this->postJson(
+            "/api/v1/providers/{$context['provider']}/medical-records/{$correction}/corrections",
+            ['notes' => 'Reviewed'],
+        )->assertCreated();
+
+        $this->assertSame(3, DB::table('medical_records')->count());
+    }
+
+    public function test_the_database_refuses_a_forked_chain(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $original = (string) $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])
+            ->assertCreated()
+            ->json('current.id');
+
+        $this->postJson(
+            "/api/v1/providers/{$context['provider']}/medical-records/{$original}/corrections",
+            ['notes' => 'First correction'],
+        )->assertCreated();
+
+        // The second correction of the same record is a fork, and the unique key says no.
+        $this->expectException(QueryException::class);
+
+        DB::table('medical_records')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'appointment_id' => $context['appointment'],
+            'patient_id' => $context['patient'],
+            'doctor_profile_id' => $context['doctor'],
+            'notes' => 'Forked correction',
+            'corrects_record_id' => $original,
+            'created_at' => now(),
+        ]);
+    }
+
     public function test_one_original_record_per_appointment_and_the_row_never_changes(): void
     {
         $context = $this->context();

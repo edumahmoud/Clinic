@@ -142,6 +142,33 @@ final class CatalogueWriteApiTest extends TestCase
         ])->assertStatus(422);
     }
 
+    public function test_an_offering_cannot_collect_online_yet(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $this->postJson("/api/v1/providers/{$provider}/offerings", [
+            'branch_id' => $branch,
+            'doctor_profile_id' => $doctor,
+            'provider_service_id' => $service,
+            'booking_mode' => 'instant',
+            'duration_minutes' => 30,
+            'price_minor' => 25000,
+            'collection_policy' => 'online_required',
+        ])->assertStatus(422)->assertJsonPath('reason', 'online_collection_not_available');
+
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $this->patchJson("/api/v1/providers/{$provider}/offerings/{$offering}", ['collection_policy' => 'online_required'])
+            ->assertStatus(422)
+            ->assertJsonPath('reason', 'online_collection_not_available');
+
+        $this->assertSame('pay_at_clinic', DB::table('doctor_service_branches')->where('id', $offering)->value('collection_policy'));
+    }
+
     public function test_an_offering_cannot_ask_for_approval_any_more(): void
     {
         $provider = $this->makeProvider();

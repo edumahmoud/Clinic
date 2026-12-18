@@ -299,7 +299,7 @@ capped at 100.
 
 Guard: the `operations` capability (or the supervisor). A doctor without it gets 403.
 
-`action` is one of `approve`, `reject`, `check-in`, `start`, `complete`, `no-show`.
+`action` is one of `check-in`, `start`, `complete`, `no-show`. `approve` and `reject` are retired with the approval product and answer 404.
 
 ```json
 {"reason": "doctor unavailable"}
@@ -312,8 +312,8 @@ otherwise.
 
 | Action | From → to |
 | --- | --- |
-| `approve` | `pending_approval` → `confirmed` |
-| `reject` | `pending_approval` → `rejected` |
+| `approve` | retired: not routed (legacy `pending_approval` rows only) |
+| `reject` | retired: not routed (legacy `pending_approval` rows only) |
 | `check-in` | `confirmed` → `checked_in` |
 | `start` | `checked_in` → `in_progress` |
 | `complete` | `in_progress` → `completed` |
@@ -326,6 +326,13 @@ otherwise.
 
 Rejection frees the slot. Completion and no-show close the reservation and the
 occupancy block; the slot is not reopened because its time has passed.
+
+### Branch scope
+
+A capability grant may name a branch. `provider.capability` checks the `branch_id`
+the request carries (query or body), and the provider's appointment list filters by
+`branch_id`; a member whose grant is branch-scoped must send it, or the list answers
+`403 branch_scope_required`.
 
 ### Booking refusals
 
