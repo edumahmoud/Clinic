@@ -15,7 +15,7 @@ Do not hard-code Egypt into shared domain logic. Country-specific behavior belon
 - Default user-facing language: Arabic (`ar`).
 - Keep translation architecture ready for English (`en`) and additional locales.
 - Default market timezone: IANA `Africa/Cairo`.
-- Store timestamps as UTC instants (`timestamptz`) and retain the relevant branch timezone for local schedules and display.
+- Store instants in `DATETIME(6)` normalized to UTC, and retain the relevant IANA branch timezone for local schedules and display.
 - Never store local wall-clock appointment times as if they were UTC instants.
 - Use ISO 3166-1 alpha-2 country codes; Egypt is `EG`.
 
