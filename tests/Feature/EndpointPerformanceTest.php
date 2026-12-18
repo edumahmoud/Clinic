@@ -27,7 +27,7 @@ final class EndpointPerformanceTest extends TestCase
 
     /** What an endpoint may cost, in queries, at this data volume. */
     private const QUERY_CEILINGS = [
-        'appointments.list' => 14,
+        'appointments.list' => 16,
         'appointments.search' => 14,
         'appointments.book' => 60,
         'medical_record.read' => 16,

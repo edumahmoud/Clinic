@@ -79,7 +79,7 @@ final class MedicalRecordAttachments
             'created_at' => now(),
         ]);
 
-        return $this->present($providerId, $recordId, $this->row($providerId, $id), $actorId);
+        return $this->present($providerId, $recordId, $this->row($providerId, $id));
     }
 
     /**
@@ -96,7 +96,7 @@ final class MedicalRecordAttachments
             ->whereNull('deleted_at')
             ->orderBy('created_at')
             ->get()
-            ->map(fn (object $row): array => $this->present($providerId, $recordId, (array) $row, $actorId))
+            ->map(fn (object $row): array => $this->present($providerId, $recordId, (array) $row))
             ->all();
     }
 
@@ -110,11 +110,7 @@ final class MedicalRecordAttachments
         $this->assertMayRead($providerId, $record, $actorId);
         $this->row($providerId, $attachmentId, $recordId);
 
-        return URL::temporarySignedRoute(
-            'medical-records.attachments.download',
-            now()->addMinutes(self::LINK_MINUTES),
-            ['provider' => $providerId, 'record' => $recordId, 'attachment' => $attachmentId],
-        );
+        return $this->signedUrl($providerId, $recordId, $attachmentId);
     }
 
     /**
@@ -165,7 +161,7 @@ final class MedicalRecordAttachments
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function present(string $providerId, string $recordId, array $row, string $actorId): array
+    private function present(string $providerId, string $recordId, array $row): array
     {
         return [
             'id' => (string) $row['id'],
@@ -175,8 +171,21 @@ final class MedicalRecordAttachments
             'checksum_sha256' => (string) $row['checksum_sha256'],
             'uploaded_by_user_id' => (string) $row['uploaded_by_user_id'],
             'created_at' => (string) $row['created_at'],
-            'download_url' => $this->link($providerId, $recordId, (string) $row['id'], $actorId),
+            // Signed here rather than through link(): the caller has already proved they
+            // may read this record, and re-proving it once per row is an N+1 on the
+            // attachment list. link() stays for the single-link route, where the proof
+            // has not happened yet.
+            'download_url' => $this->signedUrl($providerId, $recordId, (string) $row['id']),
         ];
+    }
+
+    private function signedUrl(string $providerId, string $recordId, string $attachmentId): string
+    {
+        return URL::temporarySignedRoute(
+            'medical-records.attachments.download',
+            now()->addMinutes(self::LINK_MINUTES),
+            ['provider' => $providerId, 'record' => $recordId, 'attachment' => $attachmentId],
+        );
     }
 
     /**
