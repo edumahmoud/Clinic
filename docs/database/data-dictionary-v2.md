@@ -61,11 +61,17 @@
 | financial_accounts | id, owner type/id (platform/provider/gateway/clearing), account code, currency, status |
 | financial_journals | id, source type/id, event type, idempotency key, currency, posting status, occurred/posted times, reversal_of |
 | financial_journal_lines | id, journal, account, debit_minor, credit_minor, currency, provider attribution; exactly one side positive; posted journal balances per currency |
-| commission_rules | id, provider/service scope, percentage/fixed/mixed rule, effective interval, version, status, approver |
+| commission_agreements | id, clinic/provider, doctor, optional service scope, liable_party, signed status, signed_at, effective interval, agreement reference |
+| commission_agreement_versions | id, agreement, version, commission_type percentage/fixed/hybrid, rate_bps and/or amount_minor/currency, calculation_basis, tax/gateway-fee treatment, earning_trigger, cancellation/no-show/refund/chargeback rules, invoice issuer, collection method, dispute window, payment terms; immutable after activation |
+| commission_assessments | id, agreement version snapshot, appointment/charge, trigger event, calculation inputs, amount_minor/currency, status, idempotency key; append-only assessment |
+| commission_receivables | id, assessment, liable party, due date, balance/status; platform receivable separate from clinic appointment proceeds |
+| commission_invoices / commission_payments | invoice and settlement references for separately billed/collected platform service fees; tax fields reference reviewed tax determination |
+| provider_merchant_accounts | id, provider/clinic, PSP, merchant/submerchant reference, KYC state, settlement destination token/reference, enabled status, verification timestamps; no raw bank/card credentials |
+| commission_rules (legacy conceptual alias) | replace with signed agreement versions; do not use an unsigned mutable global rate as the source of truth |
 | provider_settlements | id, provider, currency, period, gross/commission/fees/tax/refunds/adjustments/net payable, status, journal reference and lifecycle timestamps; derived from journal |
 | provider_payouts | id, settlement, provider, amount/currency, tokenized destination reference, transfer provider/reference, status, timestamps and reconciliation evidence |
 
-Posted journals/lines are immutable. Refunds, chargebacks, fee corrections and payouts are compensating postings. Merchant-of-record, tax and commission policy are unresolved launch gates, not assumed decisions.
+Posted journals/lines are immutable. Refunds, chargebacks and fee corrections are compensating postings. Clinic appointment proceeds are not platform payout liabilities in release one. Commission is separately assessed and collected under signed agreement versions; no universal rate is assumed. See [Egypt Regulatory & Commercial Design Research v1](../compliance/egypt-regulatory-commercial-research-v1.md).
 
 ## Clinical record and consent
 
@@ -75,10 +81,11 @@ Posted journals/lines are immutable. Refunds, chargebacks, fee corrections and p
 | medical_record_entries | id, patient, origin provider/branch/encounter, entry type, visibility, sensitivity, status, author; metadata only |
 | medical_record_entry_versions | id, entry, version_number, narrative/document content validated against versioned schema, author, signed_at, supersedes_version, amendment_reason; signed versions immutable |
 | typed clinical facts | diagnoses, allergies, conditions, medication statements, prescriptions, observations, lab/imaging reports and immunizations; each references patient, encounter, source entry and source version; typed facts authoritative |
-| provider_record_access_grants | id, patient, provider, grantor, allow-listed scope, purpose, status, starts/expires/revoked; authorization input only |
+| provider_record_access_grants | id, patient, named doctor, provider/clinic, grantor, allow-listed record categories, stated purpose, status, granted_at, starts/expires/revoked; patient-controlled authorization required for prior history |
+| consent_evidence | id, consent version, patient, named recipient, capture channel, timestamp, policy version, evidence hash/reference, language, withdrawal reference; immutable evidence, no reusable blanket consent |
 | consent_records / consent_versions | patient/data subject, provider, purpose, scope, legal-basis category, policy version, evidence, represented person if valid, effective/withdrawal times, actor, immutable versions |
 | patient_relationships (deferred) | patient, guardian user, relationship, authority scope, verification evidence, effective/expiry/revocation; no implicit unrestricted access |
-| clinical_access_audit | actor, patient, provider, resource, action, purpose, policy decision, break-glass reason, request/trace ID, timestamp; no clinical payload in telemetry |
+| clinical_access_audit | actor, patient, provider, named doctor, resource, action, purpose, policy decision, consent/grant reference, break-glass reason, reviewer, request/trace ID, timestamp; no clinical payload in telemetry |
 
 ## Files, audit, events and notifications
 
@@ -101,5 +108,13 @@ Posted journals/lines are immutable. Refunds, chargebacks, fee corrections and p
 - Checks: nonnegative amounts, end after start, positive capacity, valid expiry semantics, debit/credit exclusivity and valid effective intervals.
 - Partition audit/outbox only after measured volume and retention policy.
 
+## Compliance and operational records
+
+| Entity | Fields / purpose |
+|---|---|
+| processing_compliance_records | controller/processor role, processing purpose/category, PDPC license/permit reference and validity, DPO reference, retention policy, transfer destination/permit, DPIA and review status; access restricted |
+| data_subject_requests | subject, request type access/rectify/erase/restrict/object/withdraw, received/due/completed timestamps, verification and action evidence |
+| security_incidents | incident reference, discovered_at, category, affected data classes, Center notification status/timestamps, subject notification status/timestamps, remediation and review; never store secrets |
+
 ## Deferred scope and gates
-Group bookings, minors/dependents, insurance, telemedicine, external lab/imaging, waitlist automation and cross-border/multi-currency settlement are excluded from release one. Before migrations approve merchant-of-record, commission/tax/accounting, consent/legal basis/retention, guardian policy and clinical terminology. This document does not claim legal compliance or production readiness.
+Group bookings, minors/dependents, insurance, telemedicine, external lab/imaging, waitlist automation and cross-border/multi-currency settlement are excluded from release one. Before migrations and before real patient data, confirm PDPC licensing/permits, DPO, consent capture approval, retention, data-subject rights, breach workflows, cross-border hosting/transfer permissions, clinic PSP merchant onboarding, commission contracts and tax invoice treatment, guardian policy and clinical terminology. This document does not claim legal compliance or production readiness.
