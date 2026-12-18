@@ -37,6 +37,7 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 ## Documentation
 
 - [Database Blueprint v1](docs/database/database-blueprint-v1.md)
+- [Database Engine Decision — MySQL 8.4 LTS/InnoDB](docs/architecture/database-engine-decision-mysql-84.md) — final engine decision and MySQL-specific booking/integrity rules.
 - [Architecture Decisions](docs/architecture/architecture-decisions.md)
 - [Security and Privacy Baseline](docs/security/security-and-privacy-baseline.md)
 - [Egypt-First Rollout Baseline](docs/product/egypt-first-rollout.md)
