@@ -51,6 +51,7 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Data Dictionary v1](docs/database/data-dictionary-v1.md) — superseded draft; retained for audit history.
 - [Authorization Matrix v1](docs/security/authorization-matrix-v1.md) — role boundaries and ABAC requirements.
 - [Booking State Machine and Concurrency Plan v1](docs/booking/booking-state-machine-and-concurrency-v1.md) — lifecycle transitions, locking protocol, and PostgreSQL test plan.
+- [Database Architecture Review v2](docs/reviews/database-architecture-review-v2.md) — severity-ranked integrity, tenant isolation, booking concurrency, finance, consent, performance and pre-migration gates.
 - [Independent ERD & Data Dictionary Review v1](docs/reviews/erd-data-dictionary-independent-review-v1.md) — findings, severity, consistency corrections, and migration approval gates.
 
 
