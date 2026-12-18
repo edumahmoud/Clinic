@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Notifications\Channels\Channel;
+use App\Notifications\Channels\MailChannel;
+use App\Notifications\Channels\SmsChannel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -58,6 +61,11 @@ final class OutboxDispatcher
             }
 
             $counts[$outcome]++;
+
+            if ($outcome === 'delivered') {
+                // After the commit, so a channel failure cannot undo the in-app row.
+                $this->flushChannels($id);
+            }
         }
 
         return $counts;
@@ -108,6 +116,23 @@ final class OutboxDispatcher
                 ]);
             }
 
+            // Email and SMS are queued here and sent after the commit: a channel that
+            // fails must not roll back the in-app notification the clinic already sees.
+            foreach ($recipients as $userId) {
+                foreach ($this->enabledChannels() as $channel) {
+                    DB::table('notification_deliveries')->insertOrIgnore([
+                        'id' => (string) Str::uuid(),
+                        'provider_id' => $row['provider_id'],
+                        'outbox_event_id' => (string) $row['id'],
+                        'user_id' => $userId,
+                        'channel' => $channel,
+                        'status' => 'pending',
+                        'attempts' => 0,
+                        'created_at' => $now,
+                    ]);
+                }
+            }
+
             DB::table('outbox_events')
                 ->where('id', $id)
                 ->update([
@@ -118,6 +143,122 @@ final class OutboxDispatcher
 
             return $written > 0 ? 'delivered' : 'skipped';
         });
+    }
+
+    /**
+     * Send the queued email and SMS for one event, recording each outcome.
+     *
+     * Safe to run twice: only `pending` rows are attempted, so a retry after a crash
+     * cannot send the same message again. A channel that throws marks its own delivery
+     * failed with the reason and the loop carries on, so one bad recipient does not
+     * stop the rest.
+     */
+    public function flushChannels(string $eventId): int
+    {
+        $event = DB::table('outbox_events')->where('id', $eventId)->first();
+
+        if ($event === null) {
+            return 0;
+        }
+
+        /** @var array<string, mixed> $eventRow */
+        $eventRow = (array) $event;
+        $payload = $this->payloadOf($eventRow);
+        $eventType = (string) $eventRow['event_type'];
+
+        $pending = DB::table('notification_deliveries')
+            ->where('outbox_event_id', $eventId)
+            ->where('status', 'pending')
+            ->get();
+
+        $sent = 0;
+
+        foreach ($pending as $delivery) {
+            /** @var array<string, mixed> $row */
+            $row = (array) $delivery;
+            $channel = $this->channel((string) $row['channel']);
+
+            if ($channel === null) {
+                // Queued for a channel this build does not have: say so rather than
+                // leave it pending forever.
+                $this->markDelivery((string) $row['id'], 'skipped', 0, 'channel_unavailable');
+
+                continue;
+            }
+
+            try {
+                $channel->send((string) $row['user_id'], $eventType, $payload);
+
+                $this->markDelivery((string) $row['id'], 'sent', (int) $row['attempts'] + 1, null);
+
+                $sent++;
+            } catch (Throwable $failure) {
+                $this->markDelivery(
+                    (string) $row['id'],
+                    'failed',
+                    (int) $row['attempts'] + 1,
+                    mb_substr($failure->getMessage(), 0, 500),
+                );
+            }
+        }
+
+        return $sent;
+    }
+
+    private function markDelivery(string $id, string $status, int $attempts, ?string $error): void
+    {
+        DB::table('notification_deliveries')
+            ->where('id', $id)
+            ->update([
+                'status' => $status,
+                'attempts' => $attempts,
+                'last_error' => $error,
+                'sent_at' => $status === 'sent' ? now() : null,
+            ]);
+    }
+
+    /**
+     * The event payload as an array. The column is json, and a driver may hand it back
+     * as a string or already decoded.
+     *
+     * @param  array<string, mixed>  $eventRow
+     * @return array<string, mixed>
+     */
+    private function payloadOf(array $eventRow): array
+    {
+        $raw = $eventRow['payload'] ?? [];
+
+        if (is_array($raw)) {
+            /** @var array<string, mixed> $raw */
+            return $raw;
+        }
+
+        $decoded = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function channel(string $name): ?Channel
+    {
+        return match ($name) {
+            'email' => app(MailChannel::class),
+            'sms' => app(SmsChannel::class),
+            default => null,
+        };
+    }
+
+    /**
+     * The channels that are switched on, by name. In-app is not one of them: it is the
+     * notification row itself, written before any of these run.
+     *
+     * @return array<int, string>
+     */
+    private function enabledChannels(): array
+    {
+        return array_values(array_filter(
+            ['email', 'sms'],
+            static fn (string $channel): bool => (bool) config('notifications.channels.'.$channel, false),
+        ));
     }
 
     /**
