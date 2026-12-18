@@ -100,10 +100,12 @@ return new class extends Migration
                 ->references('id')
                 ->on('users')
                 ->nullOnDelete();
+            // Self-reference: a reschedule chain keeps its parent, so the link is
+            // restricted rather than nulled (nulling would also clear provider_id).
             $table->foreign(['provider_id', 'rescheduled_from_id'], 'appointments_rescheduled_foreign')
                 ->references(['provider_id', 'id'])
                 ->on('appointments')
-                ->nullOnDelete();
+                ->restrictOnDelete();
         });
 
         DB::statement(
