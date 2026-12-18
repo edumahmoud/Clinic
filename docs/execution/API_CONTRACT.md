@@ -329,6 +329,16 @@ occupancy block; the slot is not reopened because its time has passed.
 
 ### Booking refusals
 
+`409 daily_limit_reached` when the doctor's day is full. `422 approval_mode_retired`
+when an offering asks for `booking_mode: approval`; every booking is `instant`.
+
+### Doctor daily limit
+
+`PATCH /me/doctor` with `daily_appointment_limit` (1..200, or `null` to clear it).
+`GET` and `POST /me/doctor` return it. The count is per doctor per branch-local day.
+
+### Booking refusals
+
 `409` with `reason` in `provider_not_active`, `branch_not_active`, `offering_not_active`,
 `offering_not_effective`, `slot_already_reserved`, `slot_not_open`, `doctor_busy`.
 A provider that is `suspended` or `closed` also denies its own staff on every route

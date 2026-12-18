@@ -91,6 +91,9 @@ final class ProfileController extends Controller
                 'id' => (string) $row['id'],
                 'license_number' => (string) $row['license_number'],
                 'verification_status' => (string) $row['verification_status'],
+                'daily_appointment_limit' => $row['daily_appointment_limit'] === null
+                    ? null
+                    : (int) $row['daily_appointment_limit'],
             ],
         ]);
     }
@@ -108,6 +111,7 @@ final class ProfileController extends Controller
         $data = $request->validate([
             'license_number' => ['required', 'string', 'min:4', 'max:60', 'regex:/^[0-9]+$/', 'unique:doctor_profiles,license_number'],
             'license_authority' => ['nullable', 'string', 'max:120'],
+            'daily_appointment_limit' => ['nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
         $id = (string) Str::uuid();
@@ -121,11 +125,40 @@ final class ProfileController extends Controller
             'license_authority' => $data['license_authority'] ?? null,
             'verification_status' => 'verified',
             'verified_at' => $now,
+            'daily_appointment_limit' => $data['daily_appointment_limit'] ?? null,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
 
         return response()->json(['doctor' => ['id' => $id, 'verification_status' => 'verified']], 201);
+    }
+
+    /**
+     * The doctor's own settings: how many visits a day they will take.
+     *
+     * `null` clears the limit. Nothing else about the profile is editable here, so a
+     * licence number is never silently rewritten.
+     */
+    public function updateDoctor(Request $request): JsonResponse
+    {
+        $userId = $this->user($request);
+
+        $doctorId = DB::table('doctor_profiles')->where('user_id', $userId)->value('id');
+
+        if ($doctorId === null) {
+            return response()->json(['reason' => 'doctor_profile_not_found'], 404);
+        }
+
+        $data = $request->validate([
+            'daily_appointment_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:200'],
+        ]);
+
+        DB::table('doctor_profiles')->where('id', (string) $doctorId)->update([
+            'daily_appointment_limit' => $data['daily_appointment_limit'],
+            'updated_at' => now(),
+        ]);
+
+        return $this->showDoctor($request);
     }
 
     private function user(Request $request): string

@@ -31,7 +31,7 @@ final class ProviderCapabilityTest extends TestCase
 
         $this->getJson("/api/v1/providers/{$context['provider']}/appointments")->assertForbidden();
 
-        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve", [])
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in", [])
             ->assertForbidden();
 
         $this->postJson("/api/v1/providers/{$context['provider']}/obligations/{$context['obligation']}/payments", [
@@ -40,17 +40,17 @@ final class ProviderCapabilityTest extends TestCase
         ], ['Idempotency-Key' => 'cap-1'])->assertForbidden();
 
         // Nothing was written.
-        $this->assertSame('pending_approval', DB::table('appointments')->where('id', $context['appointment'])->value('status'));
+        $this->assertSame('confirmed', DB::table('appointments')->where('id', $context['appointment'])->value('status'));
         $this->assertSame(0, DB::table('payment_transactions')->count());
     }
 
-    public function test_a_doctor_cannot_approve_without_the_operations_capability(): void
+    public function test_a_doctor_cannot_check_a_patient_in_without_the_operations_capability(): void
     {
         $context = $this->context();
         $doctorUser = $this->memberWithRole($context['provider'], 'doctor');
         $this->authenticate($doctorUser);
 
-        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve", [])
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in", [])
             ->assertForbidden();
     }
 
@@ -65,7 +65,7 @@ final class ProviderCapabilityTest extends TestCase
             'method' => 'cash',
         ], ['Idempotency-Key' => 'cap-2'])->assertCreated();
 
-        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve", [])
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in", [])
             ->assertForbidden();
     }
 
@@ -75,9 +75,9 @@ final class ProviderCapabilityTest extends TestCase
         $desk = $this->memberWithRole($context['provider'], 'booking_employee', ['operations']);
         $this->authenticate($desk);
 
-        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve", [])
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in", [])
             ->assertOk()
-            ->assertJsonPath('status', 'confirmed');
+            ->assertJsonPath('status', 'checked_in');
 
         $this->postJson("/api/v1/providers/{$context['provider']}/obligations/{$context['obligation']}/payments", [
             'amount_minor' => 25000,
@@ -92,7 +92,7 @@ final class ProviderCapabilityTest extends TestCase
 
         $this->getJson("/api/v1/providers/{$context['provider']}/appointments")->assertOk();
 
-        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve", [])
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in", [])
             ->assertOk();
 
         $this->postJson("/api/v1/providers/{$context['provider']}/obligations/{$context['obligation']}/payments", [
@@ -140,8 +140,6 @@ final class ProviderCapabilityTest extends TestCase
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
-        DB::table('doctor_service_branches')->where('id', $offering)->update(['booking_mode' => 'approval']);
-
         $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-09-01 09:00:00');
         $patient = $this->makePatient();
         $bookedBy = $this->makeUser();
@@ -150,7 +148,7 @@ final class ProviderCapabilityTest extends TestCase
         $appointmentId = (string) $result->appointmentId;
 
         $this->assertSame(
-            'pending_approval',
+            'confirmed',
             DB::table('appointments')->where('id', $appointmentId)->value('status')
         );
 

@@ -16,6 +16,8 @@ final class AppointmentTransitions
 {
     /** @var array<string, array<string, string>> action => [from => to] */
     public const MAP = [
+        // 'approve' and 'reject' are retired with the approval product: they stay in
+        // the table for rows written before the decision, and no route offers them.
         'approve' => ['pending_approval' => 'confirmed'],
         'reject' => ['pending_approval' => 'rejected'],
         'check-in' => ['confirmed' => 'checked_in'],
