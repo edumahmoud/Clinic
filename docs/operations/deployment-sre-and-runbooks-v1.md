@@ -1,7 +1,7 @@
 # ClinicFlow — Deployment, SRE and Operations Blueprint v1
 
 ## 1. Environments
-- Local: disposable PostgreSQL/Redis/object storage emulators; synthetic data only.
+- Local: disposable MySQL 8.4/InnoDB/Redis/object storage emulators; synthetic data only.
 - CI: ephemeral isolated services; no production secrets/data.
 - Staging: production-like topology and masked/synthetic data; PSP sandbox.
 - Production: separate cloud account/project, network, secrets, storage, database and observability tenancy. No shared credentials with staging.
@@ -11,7 +11,7 @@
 - CDN/WAF -> Next.js web and API ingress.
 - Stateless Laravel API replicas behind load balancer.
 - Separate queue worker pools by priority: booking/payment events, notifications, exports/reporting, file scanning.
-- PostgreSQL HA primary + standby + PITR/WAL archive; replicas only for stale-tolerant reads.
+- PostgreSQL HA primary + standby + PITR/binary log archive; replicas only for stale-tolerant reads.
 - Redis HA for cache/queues/rate limiting; loss must not violate booking correctness.
 - Private object storage with quarantine and clean prefixes/buckets; malware scanning worker.
 - Central secrets manager/KMS; OpenTelemetry collector; metrics/logs/traces; immutable audit archive where approved.
@@ -33,10 +33,10 @@ No direct manual production SQL; emergency changes require incident ticket, peer
 - Break-glass cloud access MFA-protected, time-limited, approved and logged.
 
 ## 5. Observability
-Metrics: request rate/error/latency by route template; booking success/conflict/expiry; slot lock wait/deadlock; doctor exclusion violations; PSP webhook verify/replay/late capture; reconciliation backlog; journal posting failures; consent allow/deny/revocation latency; file scan backlog; queue lag; DB pool saturation/replication lag; backup age.
+Metrics: request rate/error/latency by route template; booking success/conflict/expiry; slot lock wait/deadlock; doctor overlap invariant violations; PSP webhook verify/replay/late capture; reconciliation backlog; journal posting failures; consent allow/deny/revocation latency; file scan backlog; queue lag; DB pool saturation/replication lag; backup age.
 Logs: structured, redacted, request ID, trace ID, actor class, provider pseudonymous ID, outcome and error code. No clinical content, credentials, OTP, payment tokens or raw request body.
 Traces: W3C trace context; route/module/DB spans; attribute allow-list; never include patient name, diagnosis, prescription, access token, email/phone or file URL.
-Alerts: booking error/oversell invariant, elevated 5xx, payment mismatch, late capture, consent-policy failure, suspicious clinical access/export, dead-letter queue, backup/WAL failure, DB saturation, storage/quota exhaustion.
+Alerts: booking error/oversell invariant, elevated 5xx, payment mismatch, late capture, consent-policy failure, suspicious clinical access/export, dead-letter queue, backup/binary log failure, DB saturation, storage/quota exhaustion.
 
 ## 6. SLO and error-budget process
 Initial SLOs are provisional until load-tested: 99.9% monthly API availability; public search p95 500 ms; authenticated operational p95 400 ms; booking transaction p95 500 ms under agreed peak; payment webhook durable ack p95 2 sec; notification lag p95 60 sec. Define exclusions and measurement windows. Freeze risky releases when error budget is exhausted. Publish monthly reliability report.
