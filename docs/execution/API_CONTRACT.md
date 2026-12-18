@@ -15,6 +15,10 @@ it takes, what it returns, and every code it can return.
   not an active member of that provider. Routes under `/me` answer **404** for
   anything that does not belong to the caller.
 - **Money** is always an integer in minor units (piastres). Never a float.
+- **Booking reference.** Every appointment carries a short `booking_reference` such
+  as `CF-7K3M9A` — `CF-` plus six characters from an alphabet without I, O, 0 or 1, so
+  it can be read aloud. The UUID stays the key; the reference is what a person quotes.
+  It is returned by every booking response and stays the same on replay.
 - **Time** is UTC `DATETIME(6)` (`2027-06-01 09:00:00.000000`). Availability and
   scheduling take and return dates in the branch's timezone, stated in the response.
 - **Idempotency.** `POST /appointments`, `/cancel`, `/reschedule`, payments and
@@ -157,7 +161,7 @@ Headers: `Idempotency-Key: <1–255 chars>` (required). Rate limit: 20/minute pe
 **201**
 
 ```json
-{"status": "confirmed", "appointment_id": "…", "replayed": false}
+{"status": "confirmed", "appointment_id": "…", "booking_reference": "CF-7K3M9A", "replayed": false}
 ```
 
 `status` is the appointment's status: `confirmed`, `pending_approval` (approval-mode
@@ -179,7 +183,7 @@ moment.
 {"reason": "travel plans changed"}
 ```
 
-**200** `{"status": "cancelled_by_patient", "appointment_id": "…", "replayed": false}`
+**200** `{"status": "cancelled_by_patient", "appointment_id": "…", "booking_reference": "CF-7K3M9A", "replayed": false}`
 
 The actor is recorded in the status itself: `cancelled_by_patient`,
 `cancelled_by_provider` or `cancelled_by_platform` depending on who asked. The
@@ -197,7 +201,7 @@ reservation is released, the occupancy block is released and the slot returns to
 {"slot_id": "…"}
 ```
 
-**201** `{"status": "rescheduled", "appointment_id": "<new appointment id>"}`
+**201** `{"status": "rescheduled", "appointment_id": "<new appointment id>", "booking_reference": "CF-9QW2XZ"}`
 
 The new appointment points at the old one through `rescheduled_from_id`, and the old
 one becomes `rescheduled`. Same offering: the price the patient agreed to travels
@@ -210,7 +214,42 @@ with the move. Different offering of the same doctor: the old obligation is clos
 
 ---
 
-## 4. The patient's own appointments
+## 4. Public marketplace (any signed-in user)
+
+No provider membership is needed: a patient is not a member of the clinic they book
+at. What these routes never show is a provider that is not active — a suspended
+provider is a **404**, not a partially hidden row.
+
+### GET `/marketplace/providers?per_page=20`
+
+```json
+{"data": [{"id": "…", "display_name": "Nile Clinic", "provider_type": "clinic", "country_code": "EG", "default_currency": "EGP"}], "meta": {"total": 1, "per_page": 20, "current_page": 1, "last_page": 1}}
+```
+
+### GET `/marketplace/providers/{provider}/offerings`
+
+```json
+{"provider_id": "…", "services": [{"id": "…", "name_ar": "استشارة", "name_en": "Consultation", "default_duration_minutes": 30}], "offerings": [{"id": "…", "service_id": "…", "doctor_profile_id": "…", "branch_id": "…", "booking_mode": "instant", "duration_minutes": 30, "price_minor": 25000, "currency": "EGP", "collection_policy": "pay_at_clinic"}]}
+```
+
+**404** when the provider does not exist or is not active.
+
+### GET `/marketplace/offerings/{offering}/availability?from=2027-06-01&to=2027-06-30`
+
+Advisory only — booking revalidates the slot under the guard row, so a stale answer
+here can never produce a double booking. Same window rules as the provider-scoped
+availability: `Y-m-d` in the branch calendar, at most 62 days.
+
+```json
+{"offering_id": "…", "timezone": "Africa/Cairo", "from": "2027-06-01", "to": "2027-06-30", "slots": [{"id": "…", "starts_at": "2027-06-01 09:00:00", "ends_at": "2027-06-01 09:30:00"}]}
+```
+
+| Code | When |
+| --- | --- |
+| 404 | Unknown offering, or its provider is not active |
+| 422 | Bad dates, or a window over 62 days |
+
+## 5. The patient's own appointments
 
 ### GET `/me/appointments?scope=upcoming|past&per_page=15`
 
@@ -240,7 +279,7 @@ money: recording a payment is staff-only.
 
 ---
 
-## 5. Provider operations (member only)
+## 6. Provider operations (member only)
 
 ### GET `/providers/{provider}/appointments?status=&doctor=&from=&to=&per_page=25`
 
@@ -265,7 +304,7 @@ capped at 100.
 `reason` is required for `reject` and `no-show` (3–255 characters) and optional
 otherwise.
 
-**200** `{"status": "<new status>", "appointment_id": "…"}`
+**200** `{"status": "<new status>", "appointment_id": "…", "booking_reference": "CF-7K3M9A"}`
 
 | Action | From → to |
 | --- | --- |
@@ -329,9 +368,10 @@ from the ledger (`payments − refunds`), never set by hand.
 
 ---
 
-## 6. Not in this contract yet
+## 7. Not in this contract yet
 
-Patient-facing catalogue browsing (a patient has no provider membership), payment
-gateway sessions and webhooks, notifications, staff management of services and
-schedules, and the approve/reject of a *reschedule*. They arrive with the phases that
-own them.
+The front end, payment gateway sessions and webhooks, notifications, staff management
+of services and schedules, and the marketplace routes the catalogue also lists but
+this pass did not build (`/marketplace/branches`, `/marketplace/doctors`,
+`/marketplace/specialties`, `/marketplace/offerings` unfiltered) — the specialty
+taxonomy is still open (Q-01 family).
