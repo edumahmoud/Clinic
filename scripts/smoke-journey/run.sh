@@ -118,11 +118,6 @@ expect 201 "branch creation"
 BRANCH_ID="$(jqf '.branch_id // empty')"
 field "branch_id" "$BRANCH_ID"
 
-call POST "/api/v1/providers/${PROVIDER_ID}/branches" "$CLINIC_TOKEN" '{"code":"MAIN","name":"Main branch","city":"Cairo","timezone":"Africa/Cairo"}'
-expect 201 "branch creation"
-BRANCH_ID="$(jqf '.branch_id // empty')"
-field "branch_id" "$BRANCH_ID"
-
 call PATCH "/api/v1/providers/${PROVIDER_ID}/branches/${BRANCH_ID}" "$CLINIC_TOKEN" '{"name":"Main branch (edited)"}'
 expect 200 "branch edit"
 
