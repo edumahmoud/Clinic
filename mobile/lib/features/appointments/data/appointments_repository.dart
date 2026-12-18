@@ -1,0 +1,119 @@
+import 'dart:math';
+
+import '../../../core/net/api_client.dart';
+import '../../../core/net/api_exception.dart';
+import '../../../core/storage/cache_store.dart';
+import '../../marketplace/data/marketplace_repository.dart' show Cached;
+import '../models/appointment.dart';
+
+/// The patient's own appointments and the clinical notes that come with them.
+class AppointmentsRepository {
+  AppointmentsRepository(this._api, this._cache);
+
+  final ApiClient _api;
+  final CacheStore _cache;
+
+  /// `scope=upcoming` is what the API calls the future; anything else is history.
+  Future<Cached<List<Appointment>>> list({bool past = false}) async {
+    final key = past ? 'appointments.past' : 'appointments.upcoming';
+    try {
+      final json = await _api.get(
+        '/me/appointments',
+        query: <String, String>{
+          'scope': past ? 'past' : 'upcoming',
+          'per_page': '50',
+        },
+      );
+      final list = _mapList(json['data']).map(Appointment.fromJson).toList();
+      await _cache.put(key, list.map((item) => item.toJson()).toList());
+      return Cached<List<Appointment>>(list);
+    } on ApiException catch (error) {
+      if (!error.isNetwork) {
+        rethrow;
+      }
+      final entry = await _cache.read(key);
+      final data = entry?.data;
+      if (data is List) {
+        return Cached<List<Appointment>>(
+          data.whereType<Map<String, dynamic>>().map(Appointment.fromJson).toList(),
+          storedAt: entry!.storedAt,
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<Appointment> show(String appointmentId) async {
+    final json = await _api.get('/me/appointments/$appointmentId');
+    return Appointment.fromJson(json['appointment'] as Map<String, dynamic>);
+  }
+
+  /// `POST /appointments` with an `Idempotency-Key`, so a retry after a dropped
+  /// connection returns the same booking instead of taking a second slot.
+  Future<BookingOutcome> book({
+    required String slotId,
+    required String patientId,
+    required String idempotencyKey,
+  }) async {
+    final json = await _api.post(
+      '/appointments',
+      body: <String, String>{'slot_id': slotId, 'patient_id': patientId},
+      headers: <String, String>{'Idempotency-Key': idempotencyKey},
+    );
+    return BookingOutcome.fromJson(json);
+  }
+
+  Future<BookingOutcome> cancel(String appointmentId, {String? reason}) async {
+    final json = await _api.post(
+      '/appointments/$appointmentId/cancel',
+      body: <String, String>{if (reason != null && reason.isNotEmpty) 'reason': reason},
+    );
+    return BookingOutcome.fromJson(json);
+  }
+
+  Future<BookingOutcome> reschedule(String appointmentId, String slotId) async {
+    final json = await _api.post(
+      '/appointments/$appointmentId/reschedule',
+      body: <String, String>{'slot_id': slotId},
+    );
+    return BookingOutcome.fromJson(json);
+  }
+
+  /// The note of one visit, or null when the doctor has not written it yet (the
+  /// API answers 404 `medical_record_not_found`).
+  Future<MedicalRecord?> record(String appointmentId) async {
+    try {
+      final json = await _api.get('/me/appointments/$appointmentId/medical-record');
+      return MedicalRecord.fromJson(json);
+    } on ApiException catch (error) {
+      if (error.isNotFound) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  List<Map<String, dynamic>> _mapList(Object? value) {
+    if (value is! List) {
+      return const <Map<String, dynamic>>[];
+    }
+    return value.whereType<Map<String, dynamic>>().toList(growable: false);
+  }
+}
+
+/// A key for one booking attempt. It stays the same across retries of that
+/// attempt and changes for a new one.
+class IdempotencyKeys {
+  IdempotencyKeys([Random? random]) : _random = random ?? Random.secure();
+
+  final Random _random;
+
+  String next() {
+    final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    final tail = List<String>.generate(
+      12,
+      (_) => _random.nextInt(36).toRadixString(36),
+    ).join();
+    return 'mobile-$stamp-$tail';
+  }
+}

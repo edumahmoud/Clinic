@@ -1,0 +1,279 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+/// A stand-in for the Laravel API.
+///
+/// It answers the same shapes the controllers return, so the tests exercise the
+/// real client, the real models and the real repositories — only the socket is
+/// replaced.
+class FakeBackend {
+  FakeBackend();
+
+  static const String baseUrl = 'https://api.test/api/v1';
+
+  bool offline = false;
+  bool emptyBookings = false;
+  int bookings = 0;
+  int cancelCalls = 0;
+  final List<String> idempotencyKeys = <String>[];
+  final List<String> requestedPaths = <String>[];
+
+  late final http.Client client = MockClient(_handle);
+
+  final Map<String, dynamic> user = <String, dynamic>{
+    'id': 'u1',
+    'name': 'Mahmoud Ramadan',
+    'email': 'mahmoud@example.com',
+    'phone': '+201555614624',
+    'account_status': 'active',
+    'last_authenticated_at': '2026-12-18T20:00:00+00:00',
+  };
+
+  final Map<String, dynamic> patient = <String, dynamic>{
+    'id': 'p1',
+    'display_name': 'Mahmoud Ramadan',
+    'phone': '+201555614624',
+    'locale': 'ar',
+    'status': 'active',
+  };
+
+  final List<Map<String, dynamic>> providers = <Map<String, dynamic>>[
+    <String, dynamic>{
+      'id': 'prov1',
+      'display_name': 'Smile Clinic',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    },
+    <String, dynamic>{
+      'id': 'prov2',
+      'display_name': 'Nile Clinic',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    },
+  ];
+
+  Map<String, dynamic> catalogue(String providerId) => <String, dynamic>{
+        'provider_id': providerId,
+        'services': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'svc1',
+            'name_ar': 'كشف أسنان',
+            'name_en': 'Dental checkup',
+            'default_duration_minutes': 30,
+          },
+        ],
+        'offerings': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'off1',
+            'service_id': 'svc1',
+            'doctor_profile_id': 'doc1',
+            'branch_id': 'br1',
+            'booking_mode': 'instant',
+            'duration_minutes': 30,
+            'price_minor': 35000,
+            'currency': 'EGP',
+            'collection_policy': 'at_clinic',
+            'doctor_name': 'Dr. Hala Mansour',
+            'branch_name': 'Nasr City',
+          },
+        ],
+      };
+
+  /// A fixed future day: goldens must not change when the clock does.
+  DateTime get slotDay => DateTime(2027, 3, 10, 10);
+
+  Map<String, dynamic> appointment({String status = 'confirmed', bool past = false}) {
+    final start = past ? DateTime(2026, 12, 11, 10) : slotDay;
+    return <String, dynamic>{
+      'id': past ? 'appt-past' : 'appt1',
+      'provider_id': 'prov1',
+      'branch_id': 'br1',
+      'doctor_profile_id': 'doc1',
+      'offering_id': 'off1',
+      'status': status,
+      'starts_at': start.toUtc().toIso8601String(),
+      'ends_at': start.add(const Duration(minutes: 30)).toUtc().toIso8601String(),
+      'duration_minutes': 30,
+      'price_minor': 35000,
+      'currency': 'EGP',
+      'booking_reference': past ? 'BK-PAST' : 'BK-1001',
+      'rescheduled_from_id': null,
+    };
+  }
+
+  Future<http.Response> _handle(http.Request request) async {
+    requestedPaths.add('${request.method} ${request.url.path}');
+
+    if (offline) {
+      throw http.ClientException('offline');
+    }
+
+    final path = request.url.path.replaceFirst('/api/v1', '');
+
+    if (request.method == 'POST' && path == '/auth/token') {
+      return _json(<String, dynamic>{
+        'user': user,
+        'token': 'test-token',
+        'token_type': 'Bearer',
+      });
+    }
+    if (request.method == 'POST' && path == '/auth/register') {
+      return _json(<String, dynamic>{'user': user, 'token': 'test-token'}, 201);
+    }
+    if (request.method == 'POST' && path == '/auth/logout') {
+      return _json(<String, dynamic>{'status': 'signed_out'});
+    }
+    if (path == '/auth/me') {
+      return _json(<String, dynamic>{'user': user});
+    }
+    if (path == '/me/patient') {
+      return _json(<String, dynamic>{'patient': patient});
+    }
+    if (path == '/marketplace/providers') {
+      return _json(<String, dynamic>{
+        'data': providers,
+        'meta': <String, dynamic>{
+          'total': providers.length,
+          'per_page': 50,
+          'current_page': 1,
+          'last_page': 1,
+        },
+      });
+    }
+    if (path.startsWith('/marketplace/providers/') && path.endsWith('/offerings')) {
+      final providerId = path.split('/')[3];
+      return _json(catalogue(providerId));
+    }
+    if (path.startsWith('/marketplace/offerings/') && path.endsWith('/availability')) {
+      final offeringId = path.split('/')[3];
+      final start = slotDay;
+      return _json(<String, dynamic>{
+        'offering_id': offeringId,
+        'doctor_name': 'Dr. Hala Mansour',
+        'branch_id': 'br1',
+        'branch_name': 'Nasr City',
+        'timezone': 'Africa/Cairo',
+        'from': '2026-12-19',
+        'to': '2027-01-02',
+        'slots': <Map<String, dynamic>>[
+          for (final minute in <int>[0, 30, 60])
+            <String, dynamic>{
+              'id': 'slot-$minute',
+              'starts_at': start
+                  .add(Duration(minutes: minute))
+                  .toUtc()
+                  .toIso8601String(),
+              'ends_at': start
+                  .add(Duration(minutes: minute + 30))
+                  .toUtc()
+                  .toIso8601String(),
+            },
+        ],
+      });
+    }
+    if (path == '/me/appointments') {
+      final past = request.url.queryParameters['scope'] == 'past';
+      if (emptyBookings) {
+        return _json(<String, dynamic>{
+          'data': <Map<String, dynamic>>[],
+          'meta': <String, dynamic>{
+            'total': 0,
+            'per_page': 50,
+            'current_page': 1,
+            'last_page': 1,
+          },
+        });
+      }
+      return _json(<String, dynamic>{
+        'data': <Map<String, dynamic>>[appointment(past: past)],
+        'meta': <String, dynamic>{
+          'total': 1,
+          'per_page': 50,
+          'current_page': 1,
+          'last_page': 1,
+        },
+      });
+    }
+    if (path == '/me/appointments/appt-past/medical-record') {
+      return _json(<String, dynamic>{
+        'appointment_id': 'appt-past',
+        'current': <String, dynamic>{
+          'id': 'rec2',
+          'appointment_id': 'appt-past',
+          'diagnosis': 'تسوس بسيط في الضرس السفلي',
+          'notes': 'تنظيف وحشوة، ومتابعة بعد أسبوعين.',
+          'created_at': '2026-12-11T10:30:00+00:00',
+          'corrects_record_id': 'rec1',
+        },
+        'records': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'rec1',
+            'appointment_id': 'appt-past',
+            'diagnosis': 'تسوس',
+            'notes': 'تنظيف.',
+            'created_at': '2026-12-11T10:00:00+00:00',
+            'corrects_record_id': null,
+          },
+          <String, dynamic>{
+            'id': 'rec2',
+            'appointment_id': 'appt-past',
+            'diagnosis': 'تسوس بسيط في الضرس السفلي',
+            'notes': 'تنظيف وحشوة، ومتابعة بعد أسبوعين.',
+            'created_at': '2026-12-11T10:30:00+00:00',
+            'corrects_record_id': 'rec1',
+          },
+        ],
+      });
+    }
+    if (path.startsWith('/me/appointments/') && path.endsWith('/medical-record')) {
+      return _json(<String, dynamic>{'reason': 'medical_record_not_found'}, 404);
+    }
+    if (path.startsWith('/me/appointments/')) {
+      return _json(<String, dynamic>{'appointment': appointment()});
+    }
+    if (request.method == 'POST' && path == '/appointments') {
+      final key = request.headers['Idempotency-Key'];
+      if (key != null) {
+        idempotencyKeys.add(key);
+      }
+      bookings += 1;
+      return _json(<String, dynamic>{
+        'status': 'confirmed',
+        'appointment_id': 'appt1',
+        'booking_reference': 'BK-1001',
+      }, 201);
+    }
+    if (request.method == 'POST' && path.endsWith('/cancel')) {
+      cancelCalls += 1;
+      return _json(<String, dynamic>{'status': 'cancelled_by_patient'});
+    }
+    if (path == '/me/notifications') {
+      return _json(<String, dynamic>{
+        'data': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'n1',
+            'event_type': 'appointment.confirmed',
+            'payload': <String, dynamic>{'message': 'تم تأكيد حجزك في Smile Clinic'},
+            'read_at': null,
+            'created_at': '2026-12-18T18:00:00+00:00',
+          },
+        ],
+        'meta': <String, dynamic>{'total': 1, 'unread': 1},
+      });
+    }
+
+    return _json(<String, dynamic>{'message': 'Not found'}, 404);
+  }
+
+  http.Response _json(Map<String, dynamic> body, [int status = 200]) {
+    return http.Response(
+      jsonEncode(body),
+      status,
+      headers: <String, String>{'content-type': 'application/json'},
+    );
+  }
+}

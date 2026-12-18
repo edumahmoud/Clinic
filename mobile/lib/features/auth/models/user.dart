@@ -1,0 +1,90 @@
+/// The signed-in account, exactly as `POST /auth/token` and `GET /auth/me` return it.
+class User {
+  const User({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.phone,
+    this.accountStatus,
+    this.lastAuthenticatedAt,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final String? phone;
+  final String? accountStatus;
+  final DateTime? lastAuthenticatedAt;
+
+  factory User.fromJson(Map<String, dynamic> json) {
+    return User(
+      id: '${json['id']}',
+      name: (json['name'] as String?) ?? '',
+      email: (json['email'] as String?) ?? '',
+      phone: json['phone'] as String?,
+      accountStatus: json['account_status'] as String?,
+      lastAuthenticatedAt:
+          DateTime.tryParse('${json['last_authenticated_at'] ?? ''}'),
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'account_status': accountStatus,
+        'last_authenticated_at': lastAuthenticatedAt?.toIso8601String(),
+      };
+
+  /// Two letters for the avatar circle: first letter of the first two words.
+  String get initials => initialsOf(name);
+}
+
+/// The caller's own patient record (`GET /me/patient`). A booking needs its id.
+class Patient {
+  const Patient({
+    required this.id,
+    required this.displayName,
+    this.phone,
+    this.locale,
+    this.status,
+  });
+
+  final String id;
+  final String displayName;
+  final String? phone;
+  final String? locale;
+  final String? status;
+
+  factory Patient.fromJson(Map<String, dynamic> json) {
+    return Patient(
+      id: '${json['id']}',
+      displayName: (json['display_name'] as String?) ?? '',
+      phone: json['phone'] as String?,
+      locale: json['locale'] as String?,
+      status: json['status'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'display_name': displayName,
+        'phone': phone,
+        'locale': locale,
+        'status': status,
+      };
+}
+
+/// Two letters for an avatar circle: the first letter of the first two words.
+String initialsOf(String name) {
+  final parts = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((part) => part.isNotEmpty)
+      .toList(growable: false);
+  if (parts.isEmpty) {
+    return '?';
+  }
+  return parts.take(2).map((part) => part.substring(0, 1)).join().toUpperCase();
+}

@@ -1,0 +1,344 @@
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:clinicflow/features/appointments/models/appointment.dart';
+import 'package:clinicflow/features/appointments/ui/appointment_card.dart';
+import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
+import 'package:clinicflow/features/appointments/ui/medical_record_page.dart';
+import 'package:clinicflow/features/appointments/ui/my_bookings_page.dart';
+import 'package:clinicflow/features/appointments/data/appointment_view.dart';
+import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
+import 'package:clinicflow/features/booking/ui/booking_confirmed_page.dart';
+import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
+import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
+import 'package:clinicflow/features/home/ui/home_page.dart';
+import 'package:clinicflow/features/marketplace/models/marketplace.dart';
+import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
+import 'package:clinicflow/features/marketplace/ui/search_page.dart';
+import 'package:clinicflow/features/profile/ui/account_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import 'support/fake_backend.dart';
+import 'support/harness.dart';
+
+const Map<String, List<String>> _fonts = <String, List<String>>{
+  'IBMPlexSansArabic': <String>[
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/IBMPlexSansArabic-SemiBold.ttf',
+    'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+  ],
+  'IBMPlexSans': <String>[
+    'assets/fonts/IBMPlexSans-Regular.ttf',
+    'assets/fonts/IBMPlexSans-Medium.ttf',
+    'assets/fonts/IBMPlexSans-SemiBold.ttf',
+    'assets/fonts/IBMPlexSans-Bold.ttf',
+  ],
+};
+
+Future<void> _loadFonts() async {
+  for (final entry in _fonts.entries) {
+    final loader = FontLoader(entry.key);
+    for (final path in entry.value) {
+      loader.addFont(rootBundle.load(path));
+    }
+    await loader.load();
+  }
+
+  // flutter_test does not ship the Material icon font, so an icon would render
+  // as a box in every golden. Load it from the SDK the way the framework does.
+  final root = Platform.environment['FLUTTER_ROOT'];
+  if (root != null) {
+    final file = File(
+      '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
+    if (file.existsSync()) {
+      final loader = FontLoader('MaterialIcons');
+      loader.addFont(Future<ByteData>.value(
+        ByteData.view(file.readAsBytesSync().buffer),
+      ));
+      await loader.load();
+    }
+  }
+}
+
+Future<void> _settle(WidgetTester tester, {int steps = 10}) async {
+  for (var i = 0; i < steps; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
+void main() {
+  setUpAll(() async {
+    await initializeDateFormatting();
+    await _loadFonts();
+  });
+
+  Future<Harness> harnessFor(WidgetTester tester, {String locale = 'ar'}) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final harness = Harness(backend: FakeBackend());
+    await harness.locale.setLocale(Locale(locale));
+    await harness.signIn();
+    return harness;
+  }
+
+  testWidgets('golden: sign in, Arabic', (tester) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(harness.screen(const SignInPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/01_sign_in_ar.png'),
+    );
+  });
+
+  testWidgets('golden: sign in, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    await tester.pumpWidget(harness.screen(const SignInPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/02_sign_in_en.png'),
+    );
+  });
+
+  testWidgets('golden: home, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const HomePage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/03_home_ar.png'),
+    );
+  });
+
+  testWidgets('golden: search, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    await tester.pumpWidget(harness.screen(const SearchPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/04_search_en.png'),
+    );
+  });
+
+  testWidgets('golden: clinic page, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    await tester.pumpWidget(
+      harness.screen(
+        const ClinicPage(providerId: 'prov1', providerName: 'Smile Clinic'),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/05_clinic_en.png'),
+    );
+  });
+
+  testWidgets('golden: slot picker, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    await tester.pumpWidget(
+      harness.screen(
+        SlotPickerPage(
+          offering: _offering(),
+          providerName: 'Smile Clinic',
+          serviceName: 'Dental checkup',
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/06_slots_en.png'),
+    );
+  });
+
+  testWidgets('golden: confirm booking, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    final slot = Slot(
+      id: 'slot-0',
+      startsAt: DateTime(2027, 3, 10, 10),
+      endsAt: DateTime(2027, 3, 10, 10, 30),
+    );
+    await tester.pumpWidget(
+      harness.screen(
+        ConfirmBookingPage(
+          offering: _offering(),
+          slot: slot,
+          providerName: 'Smile Clinic',
+          serviceName: 'Dental checkup',
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/07_confirm_en.png'),
+    );
+  });
+
+  testWidgets('golden: booking confirmed, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    final slot = Slot(
+      id: 'slot-0',
+      startsAt: DateTime(2027, 3, 10, 10),
+      endsAt: DateTime(2027, 3, 10, 10, 30),
+    );
+    await tester.pumpWidget(
+      harness.screen(
+        BookingConfirmedPage(
+          outcome: const BookingOutcome(
+            status: 'confirmed',
+            appointmentId: 'appt1',
+            reference: 'BK-1001',
+          ),
+          offering: _offering(),
+          slot: slot,
+          providerName: 'Smile Clinic',
+          serviceName: 'Dental checkup',
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/08_confirmed_en.png'),
+    );
+  });
+
+  testWidgets('golden: my bookings, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const MyBookingsPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/09_bookings_ar.png'),
+    );
+  });
+
+  testWidgets('golden: booking details, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/10_booking_details_ar.png'),
+    );
+  });
+
+  testWidgets('golden: medical record, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    final backend = FakeBackend();
+    final appointment = Appointment.fromJson(backend.appointment(past: true));
+    final view = AppointmentView(
+      appointment: appointment,
+      providerName: 'Smile Clinic',
+      doctorName: 'Dr. Hala Mansour',
+      branchName: 'Nasr City',
+      serviceName: 'كشف أسنان',
+    );
+    await tester.pumpWidget(harness.screen(MedicalRecordPage(view: view)));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/11_medical_record_ar.png'),
+    );
+  });
+
+  testWidgets('golden: account, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/12_account_ar.png'),
+    );
+  });
+
+  testWidgets('golden: empty bookings, Arabic', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeBackend()..emptyBookings = true;
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+
+    await tester.pumpWidget(harness.screen(const MyBookingsPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/13_bookings_empty_ar.png'),
+    );
+  });
+
+  testWidgets('golden: an offline error state', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    backend.offline = true;
+
+    await tester.pumpWidget(harness.screen(const SearchPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/14_offline_ar.png'),
+    );
+  });
+
+  testWidgets('golden: appointment card', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    final backend = FakeBackend();
+    final view = AppointmentView(
+      appointment: Appointment.fromJson(backend.appointment()),
+      providerName: 'Smile Clinic',
+      doctorName: 'Dr. Hala Mansour',
+      branchName: 'Nasr City',
+      serviceName: 'Dental checkup',
+    );
+    await tester.pumpWidget(
+      harness.screen(
+        Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: AppointmentCard(view: view),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/15_card_en.png'),
+    );
+  });
+}
+
+Offering _offering() => Offering.fromJson(<String, dynamic>{
+      'id': 'off1',
+      'service_id': 'svc1',
+      'doctor_profile_id': 'doc1',
+      'branch_id': 'br1',
+      'booking_mode': 'instant',
+      'duration_minutes': 30,
+      'price_minor': 35000,
+      'currency': 'EGP',
+      'collection_policy': 'at_clinic',
+      'doctor_name': 'Dr. Hala Mansour',
+      'branch_name': 'Nasr City',
+    });
