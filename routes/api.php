@@ -11,6 +11,8 @@ use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderController;
+use App\Http\Controllers\Api\ProviderOnboardingController;
+use App\Http\Controllers\Api\ProviderStaffController;
 use App\Http\Controllers\Api\ScheduleController;
 use Illuminate\Support\Facades\Route;
 
@@ -30,6 +32,10 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+
+        // Self-service onboarding: any signed-in user may register a provider and
+        // becomes its first supervisor in the same transaction.
+        Route::post('providers', [ProviderOnboardingController::class, 'store'])->name('providers.store');
 
         Route::middleware('provider.access')->group(function (): void {
             Route::get('providers/{provider}', [ProviderController::class, 'show'])->name('providers.show');
@@ -53,6 +59,20 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->whereIn('action', ['approve', 'reject', 'check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
+
+            // Staff management: supervisor only, on top of active membership.
+            Route::middleware('provider.staff')->group(function (): void {
+                Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
+                    ->name('providers.members.index');
+                Route::post('providers/{provider}/members', [ProviderStaffController::class, 'store'])
+                    ->name('providers.members.store');
+                Route::patch('providers/{provider}/members/{membership}', [ProviderStaffController::class, 'update'])
+                    ->name('providers.members.update');
+                Route::post('providers/{provider}/members/{membership}/suspend', [ProviderStaffController::class, 'suspend'])
+                    ->name('providers.members.suspend');
+                Route::post('providers/{provider}/members/{membership}/activate', [ProviderStaffController::class, 'activate'])
+                    ->name('providers.members.activate');
+            });
         });
 
         // Public marketplace: any signed-in patient, no provider membership needed.

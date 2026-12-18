@@ -1,0 +1,288 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * Staff management and self-service onboarding.
+ *
+ * The rules under test are the ones the authorization matrix states as
+ * non-negotiable: staff assignments are the supervisor's alone, nobody grants
+ * themselves anything, a suspended member is denied on the very next request, and
+ * a provider never loses its last supervisor.
+ */
+final class ProviderStaffApiTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_onboarding_makes_the_first_member_a_supervisor(): void
+    {
+        $founder = $this->makeUser();
+        $this->authenticate($founder);
+
+        $response = $this->postJson('/api/v1/providers', [
+            'provider_type' => 'clinic',
+            'legal_name' => 'New Clinic LLC',
+            'display_name' => 'New Clinic',
+            'country_code' => 'eg',
+            'default_currency' => 'egp',
+        ]);
+
+        $response->assertCreated();
+        $response->assertJsonPath('provider.status', 'pending');
+        $response->assertJsonPath('membership.role', 'provider_supervisor');
+
+        $providerId = (string) $response->json('provider.id');
+
+        $this->assertSame('EG', DB::table('providers')->where('id', $providerId)->value('country_code'));
+
+        // The founder can manage the provider immediately, and is its only member.
+        $members = $this->getJson('/api/v1/providers/'.$providerId.'/members');
+        $members->assertOk();
+        $members->assertJsonCount(1, 'data');
+        $members->assertJsonPath('data.0.user.id', $founder);
+        $members->assertJsonPath('data.0.roles', ['provider_supervisor']);
+        $members->assertJsonPath('data.0.status', 'active');
+
+        // A pending provider is not in the public marketplace.
+        $this->getJson('/api/v1/marketplace/providers')
+            ->assertOk()
+            ->assertJsonMissing(['id' => $providerId]);
+    }
+
+    public function test_a_supervisor_adds_a_member_and_changes_their_role(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $employee = $this->makeUser();
+        $email = (string) DB::table('users')->where('id', $employee)->value('email');
+
+        $this->authenticate($supervisor);
+
+        $created = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'email' => $email,
+            'role' => 'booking_employee',
+            'capabilities' => ['collection'],
+        ]);
+
+        $created->assertCreated();
+        $created->assertJsonPath('user.id', $employee);
+        $created->assertJsonPath('roles', ['booking_employee']);
+        $created->assertJsonPath('capabilities', ['collection']);
+
+        $membershipId = (string) $created->json('membership_id');
+
+        $updated = $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, [
+            'role' => 'doctor',
+            'capabilities' => [],
+        ]);
+
+        $updated->assertOk();
+        $updated->assertJsonPath('roles', ['doctor']);
+        $updated->assertJsonPath('capabilities', []);
+
+        // The old role is revoked, not duplicated: the member holds exactly one.
+        $this->assertSame(1, DB::table('provider_role_assignments')
+            ->where('membership_id', $membershipId)
+            ->where('status', 'active')
+            ->count());
+    }
+
+    public function test_suspending_a_member_denies_the_next_request(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $employee = $this->makeUser();
+        $membershipId = $this->membershipWithRole($provider, $employee, 'booking_employee');
+
+        $this->authenticate($employee);
+        $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertOk();
+
+        $this->authenticate($supervisor);
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/suspend')
+            ->assertOk()
+            ->assertJsonPath('status', 'suspended');
+
+        // Same token, no expiry waited for: the membership status is the check.
+        $this->authenticate($employee);
+        $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertForbidden();
+
+        $this->authenticate($supervisor);
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/activate')
+            ->assertOk()
+            ->assertJsonPath('status', 'active');
+
+        $this->authenticate($employee);
+        $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertOk();
+    }
+
+    public function test_a_member_without_the_supervisor_role_cannot_manage_staff(): void
+    {
+        $provider = $this->makeProvider();
+        $this->supervisorFor($provider);
+        $employee = $this->makeUser();
+        $this->membershipWithRole($provider, $employee, 'booking_employee');
+        $newcomer = $this->makeUser();
+
+        $this->authenticate($employee);
+
+        $this->getJson('/api/v1/providers/'.$provider.'/members')->assertForbidden();
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $newcomer,
+            'role' => 'booking_employee',
+        ])->assertForbidden();
+    }
+
+    public function test_a_supervisor_cannot_change_their_own_role(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $second = $this->supervisorFor($provider);
+
+        $this->authenticate($supervisor);
+
+        $ownMembership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $supervisor)
+            ->value('id');
+
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$ownMembership, [
+            'capabilities' => ['finance'],
+        ])->assertForbidden()->assertJsonPath('reason', 'self_change');
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$ownMembership.'/suspend')
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'self_change');
+
+        $this->assertSame('active', DB::table('provider_memberships')->where('id', $ownMembership)->value('status'));
+        $this->assertSame($second, (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)->where('user_id', $second)->value('user_id'));
+    }
+
+    public function test_the_last_supervisor_cannot_be_removed(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $membershipId = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $supervisor)
+            ->value('id');
+
+        $this->authenticate($supervisor);
+
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, [
+            'role' => 'booking_employee',
+        ])->assertStatus(409)->assertJsonPath('reason', 'last_supervisor');
+
+        // A second supervisor is added by the first, so the demotion is allowed.
+        $second = $this->makeUser();
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $second,
+            'role' => 'provider_supervisor',
+        ])->assertCreated();
+
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, [
+            'role' => 'booking_employee',
+        ])->assertOk()->assertJsonPath('roles', ['booking_employee']);
+
+        // Now the second one is the last, and the first can no longer reach staff.
+        $this->authenticate($supervisor);
+        $this->getJson('/api/v1/providers/'.$provider.'/members')->assertForbidden();
+
+        $secondMembership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $second)
+            ->value('id');
+
+        $this->authenticate($second);
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$secondMembership.'/suspend')
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'last_supervisor');
+    }
+
+    public function test_a_supervisor_cannot_reach_another_provider(): void
+    {
+        $own = $this->makeProvider();
+        $other = $this->makeProvider();
+        $supervisor = $this->supervisorFor($own);
+        $otherMembership = $this->membershipWithRole($other, $supervisor, 'booking_employee');
+
+        $this->authenticate($supervisor);
+
+        $this->getJson('/api/v1/providers/'.$other.'/members')->assertForbidden();
+        $this->postJson('/api/v1/providers/'.$other.'/members/'.$otherMembership.'/suspend')->assertForbidden();
+    }
+
+    public function test_an_unknown_email_is_rejected_and_a_duplicate_membership_is_a_conflict(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $existing = $this->makeUser();
+        $existingEmail = (string) DB::table('users')->where('id', $existing)->value('email');
+
+        $this->authenticate($supervisor);
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'email' => 'nobody@example.test',
+            'role' => 'doctor',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'email' => $existingEmail,
+            'role' => 'doctor',
+        ])->assertCreated();
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'email' => $existingEmail,
+            'role' => 'booking_employee',
+        ])->assertStatus(409)->assertJsonPath('reason', 'membership_exists');
+    }
+
+    public function test_staff_routes_require_a_token(): void
+    {
+        $provider = $this->makeProvider();
+
+        $this->getJson('/api/v1/providers/'.$provider.'/members')->assertUnauthorized();
+        $this->postJson('/api/v1/providers', [])->assertUnauthorized();
+    }
+
+    private function supervisorFor(string $providerId): string
+    {
+        return $this->membershipWithRole($providerId, $this->makeUser(), 'provider_supervisor', true);
+    }
+
+    private function membershipWithRole(string $providerId, string $userId, string $role, bool $returnUser = false): string
+    {
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => $role,
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $returnUser ? $userId : $membershipId;
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->withToken((string) $user->createToken('provider-staff-api-test')->plainTextToken);
+    }
+}

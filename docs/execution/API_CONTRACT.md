@@ -368,10 +368,79 @@ from the ledger (`payments − refunds`), never set by hand.
 
 ---
 
-## 7. Not in this contract yet
+## 7. Provider onboarding and staff
 
-The front end, payment gateway sessions and webhooks, notifications, staff management
-of services and schedules, and the marketplace routes the catalogue also lists but
+### POST `/providers`
+
+Any signed-in user. Creates the provider and its first supervisor in one transaction.
+
+```json
+{"provider_type": "clinic", "legal_name": "New Clinic LLC", "display_name": "New Clinic", "country_code": "EG", "default_currency": "EGP"}
+```
+
+**201** `{"provider": {"id": "…", "status": "pending"}, "membership": {"role": "provider_supervisor"}}`
+
+`country_code` and `default_currency` are optional (defaults `EG` / `EGP`) and are
+upper-cased. A `pending` provider is not listed in the marketplace.
+
+### GET `/providers/{provider}/members`
+
+Supervisor only. Every membership of the provider with its active grants.
+
+```json
+{"data": [{"membership_id": "…", "user": {"id": "…", "name": "…", "email": "…"}, "status": "active", "roles": ["provider_supervisor"], "capabilities": ["finance"], "starts_at": "…", "ends_at": null}]}
+```
+
+### POST `/providers/{provider}/members`
+
+Supervisor only. The account must already exist.
+
+```json
+{"email": "doctor@clinic.test", "role": "doctor", "capabilities": ["clinical"], "branch_id": null}
+```
+
+`email` or `user_id` (one of them), `role` is `provider_supervisor`, `doctor` or
+`booking_employee`, `capabilities` is any subset of `finance`, `collection`, `clinical`,
+`branch_id` is optional and must belong to this provider.
+
+**201** the member object above.
+
+| Code | `reason` |
+| --- | --- |
+| 409 | `membership_exists` |
+| 404 | `user_not_found`, `branch_not_found` |
+| 422 | missing `email`/`user_id`, unknown role or capability, unknown email |
+
+### PATCH `/providers/{provider}/members/{membership}`
+
+Supervisor only. `role` replaces the role; `capabilities` replaces the whole set (an
+empty array clears it). Either field may be omitted.
+
+```json
+{"role": "booking_employee", "capabilities": ["collection"]}
+```
+
+**200** the member object.
+
+| Code | `reason` |
+| --- | --- |
+| 403 | `self_change` — the caller's own membership |
+| 409 | `last_supervisor` — the provider would be left without a supervisor |
+| 404 | `membership_not_found` |
+
+### POST `/providers/{provider}/members/{membership}/suspend` · `…/activate`
+
+Supervisor only, no body. **200** the member object with the new `status`. A suspended
+member's existing token gets **403** on the next provider request. `403 self_change`
+on your own membership, `409 last_supervisor` when the target is the only supervisor.
+
+---
+
+## 8. Not in this contract yet
+
+The front end, payment gateway sessions and webhooks, notifications, invitations to
+addresses without an account, staff management of services and schedules, and the
+marketplace routes the catalogue also lists but
 this pass did not build (`/marketplace/branches`, `/marketplace/doctors`,
 `/marketplace/specialties`, `/marketplace/offerings` unfiltered) — the specialty
 taxonomy is still open (Q-01 family).
