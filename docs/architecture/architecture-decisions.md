@@ -55,13 +55,13 @@ Instrument API requests, database operations, queue jobs, and external integrati
 
 ## ADR-013 — Provider and tenant isolation
 
-Provider-owned resources must carry explicit ownership and scope. Every query and mutation must enforce tenant/provider membership and resource-level authorization. Evaluate MySQL 8.4 LTS/InnoDB Row-Level Security as defense in depth; it does not replace application authorization.
+Provider-owned resources must carry explicit ownership and scope. Every query and mutation must enforce tenant/provider membership and resource-level authorization. Enforce tenant isolation through composite foreign keys, provider-scoped query/repository policies, server-side authorization, and negative cross-tenant tests.
 
 ## Cross-cutting decisions
 
 - REST API version prefix: `/api/v1`; publish OpenAPI contracts.
 - Use private S3-compatible storage and short-lived signed access URLs.
-- Use MySQL 8.4 LTS/InnoDB/PostGIS for initial geographic discovery; evaluate a dedicated search engine only when justified by measured requirements.
+- Use MySQL 8.4 LTS/InnoDB spatial POINT columns with an appropriate SPATIAL index for initial geographic discovery; evaluate a dedicated search engine only when justified by measured requirements.
 - Use a payment state machine, idempotency keys, verified webhooks, and reconciliation.
 - Use immutable financial events and auditable clinical corrections rather than silent mutation.
 - Define workload assumptions and SLOs before capacity claims. Validate with load and concurrency tests.
