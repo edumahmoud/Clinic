@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * Attachments on a clinical note.
+ *
+ * The rules under test: only the record's author uploads or deletes, readers follow the
+ * record's own read rule, a refused type or an oversized file never reaches the disk,
+ * the bytes leave only through a short-lived signed link, and a deleted attachment is
+ * gone from both the list and the disk.
+ */
+final class MedicalRecordAttachmentApiTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+    }
+
+    public function test_the_author_uploads_a_pdf_and_gets_a_signed_link(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $response = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 120, 'application/pdf'),
+        ]);
+
+        $response->assertCreated();
+        $response->assertJsonPath('attachment.filename', 'scan.pdf');
+        $response->assertJsonPath('attachment.mime_type', 'application/pdf');
+
+        $path = (string) DB::table('medical_record_attachments')->value('path');
+        Storage::disk('local')->assertExists($path);
+
+        $url = (string) $response->json('attachment.download_url');
+        $this->assertStringContainsString('signature=', $url);
+
+        $download = $this->get($url);
+        $download->assertOk();
+    }
+
+    public function test_a_refused_type_never_reaches_the_disk(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('notes.txt', 4, 'text/plain'),
+        ])->assertStatus(422)->assertJsonPath('reason', 'unsupported_attachment_type');
+
+        $this->assertSame(0, DB::table('medical_record_attachments')->count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_a_file_over_the_limit_is_refused(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('huge.pdf', 11000, 'application/pdf'),
+        ])->assertStatus(422)->assertJsonPath('reason', 'attachment_too_large');
+
+        $this->assertSame(0, DB::table('medical_record_attachments')->count());
+    }
+
+    public function test_another_doctor_neither_uploads_nor_reads(): void
+    {
+        $context = $this->context();
+        $intruder = $this->makeUser();
+        $this->makeMembership($context['provider'], $intruder);
+
+        $this->authenticate($intruder);
+
+        $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertStatus(403)->assertJsonPath('reason', 'not_the_record_author');
+
+        $this->getJson($this->attachmentsPath($context))
+            ->assertStatus(403)
+            ->assertJsonPath('reason', 'not_allowed_to_read_record');
+    }
+
+    public function test_the_patient_reads_their_own_record_attachments(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $this->authenticate($context['patient_user']);
+
+        $list = $this->getJson($this->attachmentsPath($context));
+        $list->assertOk();
+        $list->assertJsonCount(1, 'data');
+        $list->assertJsonPath('data.0.filename', 'scan.pdf');
+    }
+
+    public function test_a_stranger_cannot_read_the_attachments(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $this->authenticate($this->makeUser());
+
+        $this->getJson($this->attachmentsPath($context))->assertStatus(403);
+    }
+
+    public function test_the_author_deletes_an_attachment_and_the_bytes_go(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $created = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $id = (string) $created->json('attachment.id');
+        $path = (string) DB::table('medical_record_attachments')->where('id', $id)->value('path');
+
+        $this->deleteJson($this->attachmentsPath($context).'/'.$id)->assertOk();
+
+        Storage::disk('local')->assertMissing($path);
+        $this->assertNotNull(DB::table('medical_record_attachments')->where('id', $id)->value('deleted_at'));
+
+        $this->getJson($this->attachmentsPath($context))->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_a_reader_who_is_not_the_author_cannot_delete(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $created = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $id = (string) $created->json('attachment.id');
+
+        $this->authenticate($context['patient_user']);
+
+        $this->deleteJson($this->attachmentsPath($context).'/'.$id)
+            ->assertStatus(403)
+            ->assertJsonPath('reason', 'not_the_record_author');
+    }
+
+    public function test_a_link_without_a_signature_is_refused(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $created = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $id = (string) $created->json('attachment.id');
+
+        $this->get('/api/v1/providers/'.$context['provider'].'/medical-records/'.$context['record'].'/attachments/'.$id.'/download')
+            ->assertForbidden();
+    }
+
+    /**
+     * @param  array<string, string>  $context
+     */
+    private function attachmentsPath(array $context): string
+    {
+        return '/api/v1/providers/'.$context['provider'].'/medical-records/'.$context['record'].'/attachments';
+    }
+
+    /**
+     * @return array{provider: string, record: string, doctor_user: string, patient_user: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $service = $this->makeService($provider);
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+
+        $appointment = $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $patient,
+            null,
+            '2027-03-01 09:00:00',
+            '2027-03-01 09:30:00',
+        );
+
+        $record = (string) Str::uuid();
+        DB::table('medical_records')->insert([
+            'id' => $record,
+            'provider_id' => $provider,
+            'appointment_id' => $appointment,
+            'patient_id' => $patient,
+            'doctor_profile_id' => $doctor,
+            'diagnosis' => 'Fixture diagnosis',
+            'notes' => 'Fixture notes',
+            'created_at' => now(),
+        ]);
+
+        return [
+            'provider' => $provider,
+            'record' => $record,
+            'doctor_user' => $doctorUser,
+            'patient_user' => $patientUser,
+        ];
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('medical-record-attachment-test')->plainTextToken);
+    }
+}

@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Medical;
+
+use App\Authorization\ProviderAccess;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
+
+/**
+ * The images and PDFs that belong to one version of a clinical note.
+ *
+ * Bytes live on the private disk, never in the database and never on a public URL:
+ * a reader is handed a signed link that expires in minutes, and the link is only
+ * minted for someone who may already read the record. The read rule is the record's
+ * own rule: the doctor who wrote it, the patient it belongs to, or staff holding the
+ * clinical capability.
+ */
+final class MedicalRecordAttachments
+{
+    public const MAX_BYTES = 10485760;
+
+    /** @var array<int, string> */
+    public const ALLOWED_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
+
+    private const DISK = 'local';
+
+    private const LINK_MINUTES = 5;
+
+    public function store(string $providerId, string $recordId, string $actorId, UploadedFile $file): array
+    {
+        $record = $this->record($providerId, $recordId);
+
+        if ($this->author($record) !== $actorId) {
+            throw new MedicalRefused('not_the_record_author', 403);
+        }
+
+        $mime = (string) $file->getMimeType();
+
+        if (! in_array($mime, self::ALLOWED_MIME_TYPES, true)) {
+            throw new MedicalRefused('unsupported_attachment_type', 422);
+        }
+
+        $size = (int) $file->getSize();
+
+        if ($size <= 0 || $size > self::MAX_BYTES) {
+            throw new MedicalRefused('attachment_too_large', 422);
+        }
+
+        $id = (string) Str::uuid();
+        $extension = match ($mime) {
+            'application/pdf' => 'pdf',
+            'image/jpeg' => 'jpg',
+            default => 'png',
+        };
+        $path = sprintf('medical-records/%s/%s/%s.%s', $providerId, $recordId, $id, $extension);
+
+        Storage::disk(self::DISK)->put($path, (string) file_get_contents($file->getRealPath()));
+
+        DB::table('medical_record_attachments')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'medical_record_id' => $recordId,
+            'appointment_id' => (string) $record['appointment_id'],
+            'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
+            'mime_type' => $mime,
+            'byte_size' => $size,
+            'disk' => self::DISK,
+            'path' => $path,
+            'checksum_sha256' => hash('sha256', (string) file_get_contents($file->getRealPath())),
+            'uploaded_by_user_id' => $actorId,
+            'created_at' => now(),
+        ]);
+
+        return $this->present($providerId, $recordId, $this->row($providerId, $id), $actorId);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function list(string $providerId, string $recordId, string $actorId): array
+    {
+        $record = $this->record($providerId, $recordId);
+        $this->assertMayRead($providerId, $record, $actorId);
+
+        return DB::table('medical_record_attachments')
+            ->where('provider_id', $providerId)
+            ->where('medical_record_id', $recordId)
+            ->whereNull('deleted_at')
+            ->orderBy('created_at')
+            ->get()
+            ->map(fn (object $row): array => $this->present($providerId, $recordId, (array) $row, $actorId))
+            ->all();
+    }
+
+    /**
+     * A short-lived link to the bytes. Minting it proves the caller may read the
+     * record; using it needs nothing but the signature, which is why it is short.
+     */
+    public function link(string $providerId, string $recordId, string $attachmentId, string $actorId): string
+    {
+        $record = $this->record($providerId, $recordId);
+        $this->assertMayRead($providerId, $record, $actorId);
+        $this->row($providerId, $attachmentId, $recordId);
+
+        return URL::temporarySignedRoute(
+            'medical-records.attachments.download',
+            now()->addMinutes(self::LINK_MINUTES),
+            ['provider' => $providerId, 'record' => $recordId, 'attachment' => $attachmentId],
+        );
+    }
+
+    /**
+     * @return array{path: string, filename: string, mime_type: string}
+     */
+    public function download(string $providerId, string $recordId, string $attachmentId): array
+    {
+        // No actor on purpose: the caller holds a signed, short-lived link, and the
+        // signature is the authorisation. Nothing else is reachable this way.
+        $this->record($providerId, $recordId);
+
+        $row = $this->row($providerId, $attachmentId, $recordId);
+        $path = (string) $row['path'];
+
+        if (! Storage::disk((string) $row['disk'])->exists($path)) {
+            throw new MedicalRefused('attachment_missing', 404);
+        }
+
+        return [
+            'path' => $path,
+            'filename' => (string) $row['filename'],
+            'mime_type' => (string) $row['mime_type'],
+        ];
+    }
+
+    public function delete(string $providerId, string $recordId, string $attachmentId, string $actorId): void
+    {
+        $record = $this->record($providerId, $recordId);
+
+        if ($this->author($record) !== $actorId) {
+            throw new MedicalRefused('not_the_record_author', 403);
+        }
+
+        $row = $this->row($providerId, $attachmentId, $recordId);
+
+        DB::transaction(function () use ($providerId, $attachmentId, $row): void {
+            DB::table('medical_record_attachments')
+                ->where('provider_id', $providerId)
+                ->where('id', $attachmentId)
+                ->whereNull('deleted_at')
+                ->update(['deleted_at' => now()]);
+
+            Storage::disk((string) $row['disk'])->delete((string) $row['path']);
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function present(string $providerId, string $recordId, array $row, string $actorId): array
+    {
+        return [
+            'id' => (string) $row['id'],
+            'filename' => (string) $row['filename'],
+            'mime_type' => (string) $row['mime_type'],
+            'byte_size' => (int) $row['byte_size'],
+            'checksum_sha256' => (string) $row['checksum_sha256'],
+            'uploaded_by_user_id' => (string) $row['uploaded_by_user_id'],
+            'created_at' => (string) $row['created_at'],
+            'download_url' => $this->link($providerId, $recordId, (string) $row['id'], $actorId),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function record(string $providerId, string $recordId): array
+    {
+        $record = DB::table('medical_records')
+            ->where('provider_id', $providerId)
+            ->where('id', $recordId)
+            ->first();
+
+        if ($record === null) {
+            throw new MedicalRefused('medical_record_not_found', 404);
+        }
+
+        return (array) $record;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function row(string $providerId, string $attachmentId, ?string $recordId = null): array
+    {
+        $query = DB::table('medical_record_attachments')
+            ->where('provider_id', $providerId)
+            ->where('id', $attachmentId)
+            ->whereNull('deleted_at');
+
+        if ($recordId !== null) {
+            $query->where('medical_record_id', $recordId);
+        }
+
+        $row = $query->first();
+
+        if ($row === null) {
+            throw new MedicalRefused('attachment_not_found', 404);
+        }
+
+        return (array) $row;
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     */
+    private function author(array $record): string
+    {
+        return (string) DB::table('doctor_profiles')
+            ->where('id', (string) $record['doctor_profile_id'])
+            ->value('user_id');
+    }
+
+    /**
+     * @param  array<string, mixed>  $record
+     */
+    private function assertMayRead(string $providerId, array $record, string $actorId): void
+    {
+        if ($this->author($record) === $actorId) {
+            return;
+        }
+
+        $owner = DB::table('patients')->where('id', (string) $record['patient_id'])->value('user_id');
+
+        if ($owner !== null && (string) $owner === $actorId) {
+            return;
+        }
+
+        $access = new ProviderAccess($actorId);
+
+        if ($access->hasCapability($providerId, 'clinical')) {
+            return;
+        }
+
+        throw new MedicalRefused('not_allowed_to_read_record', 403);
+    }
+}

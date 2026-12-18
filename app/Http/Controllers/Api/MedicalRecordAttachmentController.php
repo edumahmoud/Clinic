@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Medical\MedicalRecordAttachments;
+use App\Medical\MedicalRefused;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Attachments on a clinical note.
+ *
+ * Uploading and deleting are the author's alone; reading follows the record's own read
+ * rule. The bytes are handed out only through a short-lived signed link, and the
+ * download route carries no token because the signature is what authorises it.
+ */
+final class MedicalRecordAttachmentController extends Controller
+{
+    public function __construct(private readonly MedicalRecordAttachments $attachments) {}
+
+    public function index(Request $request, string $provider, string $record): JsonResponse
+    {
+        return $this->attempt(fn (): JsonResponse => response()->json([
+            'data' => $this->attachments->list($provider, $record, $this->user($request)),
+        ]));
+    }
+
+    public function store(Request $request, string $provider, string $record): JsonResponse
+    {
+        $file = $request->file('file');
+
+        if ($file === null) {
+            return response()->json(['reason' => 'attachment_required'], 422);
+        }
+
+        return $this->attempt(fn (): JsonResponse => response()->json([
+            'attachment' => $this->attachments->store($provider, $record, $this->user($request), $file),
+        ], 201));
+    }
+
+    public function destroy(Request $request, string $provider, string $record, string $attachment): JsonResponse
+    {
+        return $this->attempt(function () use ($provider, $record, $attachment, $request): JsonResponse {
+            $this->attachments->delete($provider, $record, $attachment, $this->user($request));
+
+            return response()->json(['deleted' => true]);
+        });
+    }
+
+    /**
+     * Reached only with a valid signature: the `signed` middleware has already run.
+     */
+    public function download(string $provider, string $record, string $attachment): StreamedResponse|JsonResponse
+    {
+        return $this->attempt(function () use ($provider, $record, $attachment): StreamedResponse {
+            $file = $this->attachments->download($provider, $record, $attachment);
+
+            return Storage::disk('local')->download($file['path'], $file['filename'], [
+                'Content-Type' => $file['mime_type'],
+                'Cache-Control' => 'private, no-store',
+            ]);
+        });
+    }
+
+    private function user(Request $request): string
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        return (string) $user->id;
+    }
+
+    private function attempt(callable $work): mixed
+    {
+        try {
+            return $work();
+        } catch (MedicalRefused $refused) {
+            return response()->json(['reason' => $refused->reason], $refused->status);
+        }
+    }
+}
