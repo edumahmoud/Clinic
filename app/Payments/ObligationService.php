@@ -81,7 +81,7 @@ final class ObligationService
         string $type,
         int $amountMinor,
         string $method,
-        string $actorUserId,
+        ?string $actorUserId,
         string $idempotencyKey,
         ?string $reason = null,
     ): PaymentOutcome {
@@ -273,6 +273,17 @@ final class ObligationService
         });
     }
 
+    /**
+     * What has actually been paid against one obligation, net of refunds.
+     *
+     * Public because an online payment has to ask the same question before it names an
+     * amount: the ledger is the only place that knows.
+     */
+    public function netPaidFor(string $obligationId): int
+    {
+        return $this->netPaid($obligationId);
+    }
+
     private function netPaid(string $obligationId): int
     {
         $payments = (int) DB::table('payment_transactions')
@@ -305,7 +316,7 @@ final class ObligationService
         string $obligationId,
         string $from,
         string $to,
-        string $actorUserId,
+        ?string $actorUserId,
         ?string $reason,
         ?string $correlationId,
     ): void {
@@ -319,7 +330,9 @@ final class ObligationService
             'to_status' => $to,
             'reason' => $reason,
             'actor_user_id' => $actorUserId,
-            'actor_role' => 'provider',
+            // No user behind a gateway callback: the provider is the actor, and the
+            // ledger entry it produced is the evidence.
+            'actor_role' => $actorUserId === null ? 'system' : 'provider',
             'occurred_at' => $now,
             'correlation_id' => $correlationId,
             'created_at' => $now,
