@@ -87,6 +87,13 @@ machine-readable cause.
   is a 409;
 - the doctor schedule lists published versions only.
 
+## Decisions recorded here (approved by the owner, 18 December 2026)
+
+| # | Decision | Why |
+|---|---|---|
+| P5-01 | The three reads are provider-scoped and carry `provider.access`; the three writes resolve the provider from the slot or the appointment and authorise either the patient on the record or an active member | a patient is not a member of the clinic they book at, so a hard `provider.access` gate on booking would make patient self-booking impossible; a stranger and a member of another provider both still get 403 |
+| P5-02 | `throttle:bookings` is keyed per authenticated user, not per address | a clinic shares one address, and one patient retrying must not throttle the front desk |
+
 ## Not in this phase
 
 - Patient-facing catalogue reads (`GET /me/appointments`, patient-scoped service

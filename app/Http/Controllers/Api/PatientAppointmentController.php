@@ -1,0 +1,102 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * The signed-in patient's own appointments.
+ *
+ * Ownership is resolved through `patients.user_id`, so a patient can only ever see
+ * rows that belong to them; another patient's appointment is a 404, not a 403,
+ * because whether it exists is not theirs to learn.
+ */
+final class PatientAppointmentController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $user = $this->user($request);
+        $past = (string) $request->query('scope', 'upcoming') === 'past';
+        $perPage = min(50, max(1, (int) $request->query('per_page', '15')));
+
+        $patientIds = DB::table('patients')->where('user_id', (string) $user->id)->pluck('id')->all();
+
+        if ($patientIds === []) {
+            return response()->json(['data' => [], 'meta' => ['total' => 0, 'per_page' => $perPage, 'current_page' => 1]]);
+        }
+
+        $page = DB::table('appointments')
+            ->whereIn('patient_id', $patientIds)
+            ->when($past, static fn (Builder $query): Builder => $query->where('starts_at', '<', now()))
+            ->when(! $past, static fn (Builder $query): Builder => $query->where('starts_at', '>=', now()))
+            ->orderBy('starts_at', $past ? 'desc' : 'asc')
+            ->paginate($perPage);
+
+        return response()->json([
+            'data' => array_map(fn (object $row): array => $this->present((array) $row), $page->items()),
+            'meta' => [
+                'total' => $page->total(),
+                'per_page' => $page->perPage(),
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+            ],
+        ]);
+    }
+
+    public function show(Request $request, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $record = DB::table('appointments as appointments')
+            ->join('patients as patients', 'patients.id', '=', 'appointments.patient_id')
+            ->where('appointments.id', $appointment)
+            ->where('patients.user_id', (string) $user->id)
+            ->first(['appointments.*']);
+
+        if ($record === null) {
+            throw new NotFoundHttpException('Appointment not found.');
+        }
+
+        return response()->json(['appointment' => $this->present((array) $record)]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function present(array $row): array
+    {
+        return [
+            'id' => (string) $row['id'],
+            'provider_id' => (string) $row['provider_id'],
+            'branch_id' => (string) $row['branch_id'],
+            'doctor_profile_id' => (string) $row['doctor_profile_id'],
+            'offering_id' => (string) $row['offering_id'],
+            'status' => (string) $row['status'],
+            'starts_at' => (string) $row['starts_at'],
+            'ends_at' => (string) $row['ends_at'],
+            'duration_minutes' => (int) $row['duration_minutes'],
+            'price_minor' => (int) $row['price_minor'],
+            'currency' => (string) $row['currency'],
+            'rescheduled_from_id' => $row['rescheduled_from_id'] === null ? null : (string) $row['rescheduled_from_id'],
+        ];
+    }
+
+    private function user(Request $request): User
+    {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        abort_if($user === null, 401);
+
+        return $user;
+    }
+}
