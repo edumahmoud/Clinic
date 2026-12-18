@@ -95,10 +95,11 @@ final class EndpointPerformanceTest extends TestCase
         });
 
         $this->measure('appointments.book', function () use ($context): void {
-            $this->postJson('/api/v1/appointments', [
-                'slot_id' => $context['free_slot'],
-                'idempotency_key' => (string) Str::uuid(),
-            ])->assertCreated();
+            $this->postJson(
+                '/api/v1/appointments',
+                ['slot_id' => $context['free_slot'], 'patient_id' => $context['patient']],
+                ['Idempotency-Key' => (string) Str::uuid()],
+            )->assertCreated();
         });
 
         $this->actingAsPatient();
@@ -271,6 +272,7 @@ final class EndpointPerformanceTest extends TestCase
             'record' => $record,
             'record_appointment' => $recordAppointment,
             'free_slot' => $freeSlot,
+            'patient' => $patients[1],
         ];
     }
 
