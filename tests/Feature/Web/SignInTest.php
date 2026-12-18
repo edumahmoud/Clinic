@@ -1,0 +1,103 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Web;
+
+use App\Livewire\Login;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * One sign-in screen for every role.
+ *
+ * The screen proves the password and starts the session; it decides nothing about what
+ * the person may do afterwards. A wrong password, an unknown address and an inactive
+ * account are the three refusals, and only the last one says why.
+ */
+final class SignInTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_a_valid_password_starts_the_session_and_opens_the_workspace(): void
+    {
+        $user = $this->makeAccount('desk@example.test', 'correct-horse-battery');
+
+        Livewire::test(Login::class)
+            ->set('email', 'desk@example.test')
+            ->set('password', 'correct-horse-battery')
+            ->call('signIn')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('app.home'));
+
+        $this->assertTrue(Auth::guard('web')->check());
+        $this->assertSame($user->id, (string) Auth::guard('web')->id());
+    }
+
+    public function test_a_wrong_password_is_refused_without_saying_whether_the_account_exists(): void
+    {
+        $this->makeAccount('desk@example.test', 'correct-horse-battery');
+
+        Livewire::test(Login::class)
+            ->set('email', 'desk@example.test')
+            ->set('password', 'not-the-password')
+            ->call('signIn')
+            ->assertHasErrors('email');
+
+        Livewire::test(Login::class)
+            ->set('email', 'nobody@example.test')
+            ->set('password', 'not-the-password')
+            ->call('signIn')
+            ->assertHasErrors(['email' => 'The provided credentials are incorrect.']);
+
+        $this->assertFalse(Auth::guard('web')->check());
+    }
+
+    public function test_an_inactive_account_cannot_sign_in(): void
+    {
+        $user = $this->makeAccount('desk@example.test', 'correct-horse-battery');
+        $user->forceFill(['account_status' => 'suspended'])->save();
+
+        Livewire::test(Login::class)
+            ->set('email', 'desk@example.test')
+            ->set('password', 'correct-horse-battery')
+            ->call('signIn')
+            ->assertHasErrors(['email' => 'This account is not active.']);
+
+        $this->assertFalse(Auth::guard('web')->check());
+    }
+
+    public function test_the_sign_in_screen_is_where_a_guest_is_sent(): void
+    {
+        $this->get('/app')->assertRedirect(route('login'));
+
+        $this->get('/login')->assertOk()->assertSee(__('app.sign_in'));
+    }
+
+    public function test_the_language_switch_is_remembered(): void
+    {
+        $this->get('/locale/en')->assertRedirect();
+
+        $this->assertSame('en', session('locale'));
+
+        $this->get('/locale/ar')->assertRedirect();
+
+        $this->assertSame('ar', session('locale'));
+
+        $this->get('/locale/fr')->assertNotFound();
+    }
+
+    private function makeAccount(string $email, string $password): User
+    {
+        return User::query()->create([
+            'name' => 'Front desk',
+            'email' => $email,
+            'password' => Hash::make($password),
+            'account_status' => 'active',
+        ]);
+    }
+}
