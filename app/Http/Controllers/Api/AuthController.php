@@ -1,0 +1,173 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
+
+/**
+ * Registration and sign-in for both clients.
+ *
+ * A successful sign-in always returns a bearer token and also establishes the
+ * stateful session, so the browser SPA keeps its cookie while the Flutter app
+ * keeps the token. Neither client needs a second endpoint.
+ */
+final class AuthController extends Controller
+{
+    public function register(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'string', 'email:rfc', 'max:254', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
+            'password' => ['required', 'string', Password::min(12)],
+        ]);
+
+        $user = User::query()->create([
+            'name' => $data['name'],
+            'email' => Str::lower($data['email']),
+            'phone' => $data['phone'] ?? null,
+            'password' => Hash::make($data['password']),
+            'account_status' => 'active',
+        ]);
+
+        return $this->signedIn($request, $user, 201);
+    }
+
+    public function login(Request $request): JsonResponse
+    {
+        $user = $this->attempt($request);
+
+        return $this->signedIn($request, $user);
+    }
+
+    /**
+     * Token-only sign-in, for clients that must not create a session.
+     */
+    public function token(Request $request): JsonResponse
+    {
+        $user = $this->attempt($request);
+        $token = $user->createToken('api')->plainTextToken;
+
+        return response()->json([
+            'user' => $this->payload($user),
+            'token' => $token,
+            'token_type' => 'Bearer',
+        ]);
+    }
+
+    public function me(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            abort(401);
+        }
+
+        return response()->json(['user' => $this->payload($user)]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            abort(401);
+        }
+
+        $token = $user->currentAccessToken();
+
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
+
+        Auth::guard('web')->logout();
+
+        if ($request->hasSession()) {
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
+
+        return response()->json(['status' => 'signed_out']);
+    }
+
+    private function attempt(Request $request): User
+    {
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email:rfc'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $key = 'auth:'.Str::lower($data['email']).'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            throw ValidationException::withMessages([
+                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.',
+            ])->status(429);
+        }
+
+        $user = User::query()->where('email', Str::lower($data['email']))->first();
+
+        if ($user === null || ! Hash::check($data['password'], (string) $user->password)) {
+            RateLimiter::hit($key, 60);
+
+            throw ValidationException::withMessages([
+                'email' => 'The provided credentials are incorrect.',
+            ]);
+        }
+
+        if ($user->account_status !== 'active') {
+            throw ValidationException::withMessages([
+                'email' => 'This account is not active.',
+            ])->status(403);
+        }
+
+        RateLimiter::clear($key);
+
+        return $user;
+    }
+
+    private function signedIn(Request $request, User $user, int $status = 200): JsonResponse
+    {
+        $user->forceFill(['last_authenticated_at' => now()])->save();
+
+        // A browser SPA gets the stateful cookie; a token client has no session
+        // to write and simply keeps the bearer token from this response.
+        if ($request->hasSession()) {
+            Auth::guard('web')->login($user);
+            $request->session()->regenerate();
+        }
+
+        return response()->json([
+            'user' => $this->payload($user),
+            'token' => $user->createToken('api')->plainTextToken,
+            'token_type' => 'Bearer',
+        ], $status);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(User $user): array
+    {
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'phone' => $user->phone,
+            'account_status' => $user->account_status,
+            'last_authenticated_at' => $user->last_authenticated_at?->toIso8601String(),
+        ];
+    }
+}
