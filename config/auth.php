@@ -42,6 +42,14 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Bearer tokens for the Flutter client. The guard falls back to the
+        // stateful session cookie for the browser SPA, which is how one set of
+        // endpoints serves both clients.
+        'sanctum' => [
+            'driver' => 'sanctum',
+            'provider' => 'users',
+        ],
     ],
 
     /*
