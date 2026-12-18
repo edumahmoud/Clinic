@@ -56,11 +56,13 @@ final class ScheduleEditorTest extends TestCase
             ->values()
             ->all();
 
-        // 09:00, 09:30 and 11:00, 11:30: the break is a hole in the week, not a slot.
+        // 09:00 and 09:30 are before the break, 10:30 and 11:00 are after it: the break
+        // is a hole in the week, so the slot that would start inside it is not generated.
         $this->assertContains('09:00', $starts);
-        $this->assertContains('11:00', $starts);
+        $this->assertContains('09:30', $starts);
         $this->assertNotContains('10:00', $starts);
-        $this->assertNotContains('10:30', $starts);
+        $this->assertContains('10:30', $starts);
+        $this->assertContains('11:00', $starts);
     }
 
     public function test_a_day_off_over_a_booked_patient_is_refused(): void
