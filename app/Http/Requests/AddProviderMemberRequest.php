@@ -29,7 +29,7 @@ final class AddProviderMemberRequest extends FormRequest
             'user_id' => ['required_without:email', 'nullable', 'uuid', 'exists:users,id'],
             'role' => ['required', Rule::in(['provider_supervisor', 'doctor', 'booking_employee'])],
             'capabilities' => ['sometimes', 'array'],
-            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical'])],
+            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff'])],
             'branch_id' => ['nullable', 'uuid'],
         ];
     }

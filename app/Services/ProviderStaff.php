@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Authorization\ProviderAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -81,6 +82,8 @@ final class ProviderStaff
         $role = $attributes['role'];
         $capabilities = array_values(array_unique($attributes['capabilities'] ?? []));
 
+        $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities);
+
         $membershipId = DB::transaction(function () use ($providerId, $actorId, $userId, $branchId, $role, $capabilities): string {
             $existing = DB::table('provider_memberships')
                 ->where('provider_id', $providerId)
@@ -143,6 +146,9 @@ final class ProviderStaff
                 throw new StaffRefused('self_change', 403);
             }
 
+            $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities ?? []);
+            $this->assertActorMayTouchTarget($providerId, $actorId, $membershipId);
+
             if ($role !== null && $role !== 'provider_supervisor') {
                 $this->assertAnotherSupervisorRemains($providerId, $membershipId);
             }
@@ -185,12 +191,14 @@ final class ProviderStaff
      */
     public function suspend(string $providerId, string $membershipId, string $actorId): array
     {
-        DB::transaction(function () use ($providerId, $membershipId): void {
+        DB::transaction(function () use ($providerId, $membershipId, $actorId): void {
             $membership = $this->lockedMembership($providerId, $membershipId);
 
             if ((string) $membership['status'] === 'suspended') {
                 return;
             }
+
+            $this->assertActorMayTouchTarget($providerId, $actorId, $membershipId);
 
             // Suspension is a step-down, so it is allowed on your own membership
             // as long as another active supervisor remains.
@@ -216,6 +224,8 @@ final class ProviderStaff
             if ((string) $membership['user_id'] === $actorId) {
                 throw new StaffRefused('self_change', 403);
             }
+
+            $this->assertActorMayTouchTarget($providerId, $actorId, $membershipId);
 
             $now = now();
 
@@ -329,6 +339,50 @@ final class ProviderStaff
 
         if ($others === 0) {
             throw new StaffRefused('last_supervisor', 409);
+        }
+    }
+
+    /**
+     * A delegate holding only the `staff` capability manages people; it does not
+     * hand out the supervisor role or the `staff` capability itself, because either
+     * one would widen the delegate's own authority.
+     *
+     * @param  array<int, string>  $capabilities
+     */
+    private function assertActorMayGrant(string $providerId, string $actorId, ?string $role, array $capabilities): void
+    {
+        if ($role !== 'provider_supervisor' && in_array('staff', $capabilities, true) === false) {
+            return;
+        }
+
+        $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
+
+        if ($isSupervisor === false) {
+            throw new StaffRefused('supervisor_required', 403);
+        }
+    }
+
+    /**
+     * A delegate holding only the `staff` capability manages the team, not the
+     * supervisor who delegated to them: demoting, suspending or reactivating an
+     * administrator needs an administrator.
+     */
+    private function assertActorMayTouchTarget(string $providerId, string $actorId, string $membershipId): void
+    {
+        if ((new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor')) {
+            return;
+        }
+
+        $targetIsSupervisor = DB::table('provider_role_assignments')
+            ->where('provider_id', $providerId)
+            ->where('membership_id', $membershipId)
+            ->where('role', 'provider_supervisor')
+            ->where('status', 'active')
+            ->whereNull('revoked_at')
+            ->exists();
+
+        if ($targetIsSupervisor) {
+            throw new StaffRefused('supervisor_required', 403);
         }
     }
 

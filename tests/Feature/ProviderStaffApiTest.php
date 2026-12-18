@@ -262,6 +262,56 @@ final class ProviderStaffApiTest extends TestCase
         $this->postJson('/api/v1/providers', [])->assertUnauthorized();
     }
 
+    public function test_the_staff_capability_delegates_people_management_but_not_authority(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $delegate = $this->makeUser();
+        $this->membershipWithRole($provider, $delegate, 'booking_employee');
+
+        $this->authenticate($supervisor);
+
+        // The supervisor hands over people management, and nothing else.
+        $delegateMembership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)->where('user_id', $delegate)->value('id');
+
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$delegateMembership, [
+            'capabilities' => ['staff'],
+        ])->assertOk()->assertJsonPath('capabilities', ['staff']);
+
+        $newcomer = $this->makeUser();
+
+        $this->authenticate($delegate);
+
+        // Hiring and role changes are in scope.
+        $added = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $newcomer,
+            'role' => 'booking_employee',
+        ]);
+        $added->assertCreated();
+
+        // Handing out the supervisor role or the staff capability is not.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.(string) $added->json('membership_id'), [
+            'role' => 'provider_supervisor',
+        ])->assertForbidden()->assertJsonPath('reason', 'supervisor_required');
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $this->makeUser(),
+            'role' => 'doctor',
+            'capabilities' => ['staff'],
+        ])->assertForbidden()->assertJsonPath('reason', 'supervisor_required');
+
+        // Nor can the delegate touch the administrator who delegated.
+        $supervisorMembership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)->where('user_id', $supervisor)->value('id');
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$supervisorMembership.'/suspend')
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'supervisor_required');
+
+        $this->assertSame('active', DB::table('provider_memberships')->where('id', $supervisorMembership)->value('status'));
+    }
+
     private function supervisorFor(string $providerId): string
     {
         return $this->membershipWithRole($providerId, $this->makeUser(), 'provider_supervisor', true);
