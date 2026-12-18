@@ -57,10 +57,10 @@ final class OnlinePaymentController extends Controller
         }
 
         try {
-            return response()->json(
-                $this->payments->refund($provider, $obligation, (int) $data['amount_minor'], $user, trim($key)),
-                201,
-            );
+            $outcome = $this->payments->refund($provider, $obligation, (int) $data['amount_minor'], $user, trim($key));
+
+            // A replay is the first request's answer again, not a second refund.
+            return response()->json($outcome, ($outcome['replayed'] ?? false) === true ? 200 : 201);
         } catch (OnlinePaymentRefused $refused) {
             return response()->json(['reason' => $refused->reason], $refused->status);
         }
