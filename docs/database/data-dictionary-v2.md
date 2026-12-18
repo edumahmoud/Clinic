@@ -45,7 +45,7 @@
 |---|---|
 | appointments | id, patient, provider, branch, doctor, offering, optional slot, booking mode/channel snapshot, starts/ends, duration and price snapshots, status, cancellation policy snapshot, actor, rescheduled_from; **no reservation_id** |
 | appointment_reservations | id, appointment_id, slot_id, patient, requester, state held/pending_approval/confirmed/released/expired/completed, expires_at only for held/pending approval; history retained |
-| doctor_occupancy_blocks | id, doctor, appointment unique, occupied_start_utc, occupied_end_utc, status; indexed active occupancy rows; overlap prevented by locked doctor/date guard rows and transactional overlap check (MySQL has no range/GiST exclusion constraint) |
+| doctor_occupancy_blocks | id, doctor, appointment unique, occupied_start_utc, occupied_end_utc, status; indexed active occupancy rows; overlap prevented by locked doctor/date guard rows and transactional overlap check (serialized by MySQL doctor/date guard-row locks and transactional overlap checks) |
 | doctor_occupancy_history | id, doctor, appointment, range, outcome, release time/reason/actor; append-only |
 | appointment_status_history | id, appointment, from/to status, reason, actor, occurred_at, correlation_id; append-only |
 | booking_idempotency_records | id, actor, operation, key_hash, request_fingerprint, result reference/snapshot, expiry; unique actor + operation + key hash |
