@@ -358,7 +358,9 @@ final class PaymentObligationApiTest extends TestCase
      */
     private function actingAsMember(array $context): void
     {
-        $this->makeMembership($context['provider'], $context['member']);
+        $membershipId = $this->makeMembership($context['provider'], $context['member']);
+        $this->makeCapabilityGrant($context['provider'], $membershipId, 'finance');
+        $this->makeCapabilityGrant($context['provider'], $membershipId, 'operations');
         $this->authenticate($context['member']);
     }
 

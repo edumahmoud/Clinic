@@ -103,6 +103,7 @@ final class ProviderStaffApiTest extends TestCase
         $supervisor = $this->supervisorFor($provider);
         $employee = $this->makeUser();
         $membershipId = $this->membershipWithRole($provider, $employee, 'booking_employee');
+        $this->makeCapabilityGrant($provider, $membershipId, 'operations');
 
         $this->authenticate($employee);
         $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertOk();
