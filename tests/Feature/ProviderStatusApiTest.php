@@ -58,7 +58,7 @@ final class ProviderStatusApiTest extends TestCase
     public function test_a_booking_on_a_suspended_provider_is_refused_with_a_reason(): void
     {
         $context = $this->context();
-        DB::table('providers')->where('id', $context['provider'])->update(['status' => 'suspended']);
+        DB::table('providers')->where('id', $context['provider'])->update(['status' => 'retired']);
 
         $result = $this->book($context);
 
@@ -93,7 +93,7 @@ final class ProviderStatusApiTest extends TestCase
     public function test_a_booking_into_a_withdrawn_offering_is_refused_with_a_reason(): void
     {
         $context = $this->context();
-        DB::table('doctor_service_branches')->where('id', $context['offering'])->update(['status' => 'suspended']);
+        DB::table('doctor_service_branches')->where('id', $context['offering'])->update(['status' => 'retired']);
 
         $result = $this->book($context);
 
