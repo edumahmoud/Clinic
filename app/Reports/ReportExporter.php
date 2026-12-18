@@ -146,18 +146,18 @@ final class ReportExporter
         $next = 4;
 
         foreach ($pages as $page) {
-            $content = "BT\n/F1 10 Tf\n12 TL\n40 800 Td\n";
+            $content = 'BT'.PHP_EOL.'/F1 10 Tf'.PHP_EOL.'12 TL'.PHP_EOL.'40 800 Td'.PHP_EOL;
 
             foreach ($page as $line) {
-                $content .= '('.$this->escape($line).") Tj\nT*\n";
+                $content .= '('.$this->escape($line).') Tj'.PHP_EOL.'T*'.PHP_EOL;
             }
 
-            $content .= "ET";
+            $content .= 'ET';
             $contentId = $next;
             $pageId = $next + 1;
             $next += 2;
 
-            $objects[$contentId] = '<< /Length '.strlen($content)." >>\nstream\n".$content."\nendstream";
+            $objects[$contentId] = '<< /Length '.strlen($content).' >>'.PHP_EOL.'stream'.PHP_EOL.$content.PHP_EOL.'endstream';
             $objects[$pageId] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] '
                 .'/Resources << /Font << /F1 3 0 R >> >> /Contents '.$contentId.' 0 R >>';
             $kids[] = $pageId.' 0 R';
@@ -167,23 +167,23 @@ final class ReportExporter
 
         ksort($objects);
 
-        $pdf = "%PDF-1.4\n";
+        $pdf = '%PDF-1.4'.PHP_EOL;
         $offsets = [];
 
         foreach ($objects as $id => $body) {
             $offsets[$id] = strlen($pdf);
-            $pdf .= $id." 0 obj\n".$body."\nendobj\n";
+            $pdf .= $id.' 0 obj'.PHP_EOL.$body.PHP_EOL.'endobj'.PHP_EOL;
         }
 
         $xrefAt = strlen($pdf);
         $count = count($objects) + 1;
-        $pdf .= "xref\n0 ".$count."\n0000000000 65535 f \n";
+        $pdf .= 'xref'.PHP_EOL.'0 '.$count.PHP_EOL.'0000000000 65535 f '.PHP_EOL;
 
         for ($id = 1; $id < $count; $id++) {
-            $pdf .= sprintf("%010d 00000 n \n", $offsets[$id] ?? 0);
+            $pdf .= sprintf('%010d 00000 n ', $offsets[$id] ?? 0).PHP_EOL;
         }
 
-        $pdf .= "trailer\n<< /Size ".$count." /Root 1 0 R >>\nstartxref\n".$xrefAt."\n%%EOF";
+        $pdf .= 'trailer'.PHP_EOL.'<< /Size '.$count.' /Root 1 0 R >>'.PHP_EOL.'startxref'.PHP_EOL.$xrefAt.PHP_EOL.'%%EOF';
 
         return $pdf;
     }
