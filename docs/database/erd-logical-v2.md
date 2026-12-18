@@ -98,7 +98,8 @@ erDiagram
 - **Collection ownership:** each clinic collects its own appointment payments directly. The platform does not collect clinic funds for later distribution.
 - Payment attempts and verified transactions are scoped to the collecting provider/clinic and its gateway merchant account; clinic collections represent in-person receipts. Provider-specific gateway onboarding/KYC and support for direct provider collection must be validated.
 - Commission terms are configurable per doctor agreement, effective-dated, versioned and snapshotted against the relevant charge/booking. Do not assume a single platform-wide rate.
-- Commission calculation base, liable party, invoice issuer, collection mechanism and refund/chargeback treatment remain open. Do not assume commission can be netted from clinic proceeds or automate commission collection before approval.
+- Commission calculation base, liable party, invoice issuer, collection mechanism and refund/chargeback treatment are recorded in a signed agreement version. No global default rate is assumed. Recommended template and launch blockers are in the Egypt regulatory/commercial research memo.
+- Platform commission is accounted for separately from clinic collections; do not net it from clinic proceeds or implement a platform wallet in release one.
 - Double-entry journals and journal lines are the accounting source of truth. Refunds, chargebacks, gateway fees, taxes and corrections are compensating postings, never edits.
 - No platform-to-clinic payout workflow is needed for clinic-collected appointment funds; any future platform-held funds flow requires a separate decision and legal/accounting review.
 
@@ -134,4 +135,4 @@ erDiagram
 ## Release-one exclusions
 Group bookings, dependents/minors, insurance, telemedicine, external lab/imaging integrations, automated waitlist promotion, cross-border providers and multi-currency settlement.
 
-This is a logical model, not executable SQL or proof of production readiness. Physical schema requires PostgreSQL prototype, threat model, legal/clinical review and load tests.
+Egypt PDPL, CBE/PSP, medical confidentiality and ETA implications are documented in [Egypt Regulatory & Commercial Design Research v1](../compliance/egypt-regulatory-commercial-research-v1.md). This is a logical model, not executable SQL or proof of production readiness. Physical schema requires PostgreSQL prototype, threat model, legal/clinical review and load tests.
