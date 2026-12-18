@@ -210,6 +210,25 @@ final class MedicalRecordAttachmentApiTest extends TestCase
         $this->assertSame($id, (string) $log['attachment_id']);
     }
 
+    public function test_deleting_an_attachment_records_who_removed_it(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $created = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $id = (string) $created->json('attachment.id');
+
+        $this->deleteJson($this->attachmentsPath($context).'/'.$id)->assertOk();
+
+        $row = (array) DB::table('medical_record_attachments')->where('id', $id)->first();
+
+        $this->assertNotNull($row['deleted_at']);
+        $this->assertSame($context['doctor_user'], (string) $row['deleted_by_user_id']);
+    }
+
     /**
      * @param  array<string, string>  $context
      */
