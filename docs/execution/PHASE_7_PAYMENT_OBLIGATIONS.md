@@ -43,6 +43,15 @@ The state is **derived from the ledger**, never set by hand:
 because voiding one that already has money against it would leave the ledger and the
 obligation disagreeing. Money that was taken has to be refunded first.
 
+## Decisions recorded here (approved by the owner, 18 December 2026)
+
+| # | Decision | Why |
+| --- | --- | --- |
+| P7-01 | `void` is only reachable from `unpaid` | voiding an obligation that already has money against it would leave the ledger and the obligation disagreeing; money taken has to be refunded first |
+| P7-02 | The obligation state is derived from the ledger, never set by hand | the ledger is the fact and the state is a summary of it, so a wrong state cannot drift away from the entries that justify it |
+| P7-03 | A reschedule within the same offering keeps the original amount; a reschedule to a different offering closes the old obligation and opens a new one at the new price | the same service is the same agreement; a different service is a different price, and the old obligation must stay as history rather than be rewritten |
+| P7-04 | A cross-offering reschedule is refused with `obligation_settled` once money was taken | the refund for the old service is a human decision, not something a reschedule may perform silently |
+
 ## Idempotency
 
 `payment_transactions` carries `UNIQUE(obligation_id, idempotency_key_hash)`, and the
@@ -88,5 +97,6 @@ Refusals are 409 with a reason: `obligation_not_found`, `obligation_void`,
 - Any gateway: no sessions, no webhooks, no card data, no provider accounts.
 - Commission assessment (G-02) and merchant-of-record decisions (G-01).
 - Refunds against a gateway, chargebacks, partial-refund policy, receipts.
-- Obligation for a reschedule is moved to the new appointment; a *re-price* on
-  reschedule is a product decision that has not been taken.
+- Gateway refunds, chargebacks and receipts for the closed obligation of a
+  cross-offering reschedule: the old obligation is `void` with a history reason, and
+  the refund itself is a Phase 7 money action a human records.

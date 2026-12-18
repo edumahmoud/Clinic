@@ -126,8 +126,9 @@ in the same transaction that moves the appointment.
 | `idempotency_key_reused_with_different_payload` | Same key, different request |
 | `appointment_not_found` | No such appointment for this provider |
 | `appointment_not_cancellable` | The appointment is already terminal |
-| `reschedule_across_offerings` | The new slot belongs to another service |
 | `reschedule_across_doctors` | The new slot belongs to another doctor |
+| `reschedule_across_booking_modes` | The new service has a different booking mode |
+| `obligation_settled` | Money was already taken for the old service; a human decides the refund |
 | `reschedule_same_slot` | The appointment is already on that slot |
 
 The loser of a race gets a 409 with a reason, never a raw exception and never a 500.
@@ -179,7 +180,7 @@ nothing leaks into later tests.
 | P4-02 | History carries `actor_role` (`patient` / `provider` / `platform` / `system`) next to `actor_user_id` | the expiry sweep has no user, and a cancellation's actor has to stay explicit even when the account is later deleted |
 | P4-03 | The history table is append-only through database triggers | acceptance criterion 6 of the booking state machine asks for exactly one history record per accepted transition; a row that can be edited cannot prove that |
 | P4-04 | Expiry compares `expires_at` against the application clock in UTC, with the MySQL session timezone pinned to `+00:00` | `expires_at` is written by the application in UTC; comparing it against a differently configured server clock would expire holds early or late |
-| P4-05 | A reschedule may not change the offering or the doctor | moving to another service or another doctor changes what was agreed, so it is a new booking, not a reschedule |
+| P4-05 | A reschedule may not change the doctor, and may change the offering only while the old obligation is still unpaid (see P7-04) | moving to another doctor changes who was agreed, so it is a new booking; moving to another service of the same doctor is allowed and re-prices, because the owner set that rule in Phase 7 |
 
 ## Not in this phase
 

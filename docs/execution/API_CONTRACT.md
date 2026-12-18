@@ -1,0 +1,337 @@
+# ClinicFlow — HTTP API contract
+
+**Base URL:** `/api/v1` · **Status:** implemented and covered by tests (see
+`docs/execution/DECISIONS.md` for the decisions behind it)
+
+This is the contract the clients build against: every route that exists today, what
+it takes, what it returns, and every code it can return.
+
+## Conventions
+
+- **Auth.** Every route below except the three sign-in routes requires a bearer
+  token: `Authorization: Bearer <token>`. A browser SPA may instead present the
+  session cookie the same sign-in routes set.
+- **Tenant.** Routes under `/providers/{provider}` answer **403** for a user who is
+  not an active member of that provider. Routes under `/me` answer **404** for
+  anything that does not belong to the caller.
+- **Money** is always an integer in minor units (piastres). Never a float.
+- **Time** is UTC `DATETIME(6)` (`2027-06-01 09:00:00.000000`). Availability and
+  scheduling take and return dates in the branch's timezone, stated in the response.
+- **Idempotency.** `POST /appointments`, `/cancel`, `/reschedule`, payments and
+  refunds accept an `Idempotency-Key` header. Booking and payment recording require
+  it; repeating it returns the first outcome with `replayed: true` and writes nothing.
+- **Errors.** Validation failures are `422` with Laravel's shape
+  `{"message": ..., "errors": {"field": ["..."]}}`. Business refusals are `409` with
+  a machine-readable `reason`.
+
+| Code | Meaning |
+| --- | --- |
+| 200 | OK, replay, or a state change that created nothing |
+| 201 | A new booking, reschedule, ledger entry or void |
+| 401 | No token, or an invalid one |
+| 403 | Authenticated but not allowed (wrong tenant, patient acting as staff, inactive account) |
+| 404 | The resource does not exist, or does not belong to the caller |
+| 409 | The domain refused, with a `reason` |
+| 422 | Validation |
+| 429 | Rate limited |
+
+---
+
+## 1. Authentication
+
+### POST `/auth/register`
+
+Creates an active account and signs it in. Rate limit: 10/minute per address.
+
+```json
+{"name": "Nour Hassan", "email": "nour@example.test", "phone": "+201234567890", "password": "correct-horse-battery"}
+```
+
+`phone` is optional (`^\+[1-9][0-9]{7,14}$`), `password` is at least 12 characters.
+Email is stored lower-cased.
+
+**201**
+
+```json
+{
+  "user": {"id": "…", "name": "Nour Hassan", "email": "nour@example.test", "phone": "+201234567890", "account_status": "active", "last_authenticated_at": "2026-12-18T15:02:11+00:00"},
+  "token": "12|plain-text-token",
+  "token_type": "Bearer"
+}
+```
+
+`422` on a duplicate email or a weak password.
+
+### POST `/auth/login`
+
+```json
+{"email": "nour@example.test", "password": "correct-horse-battery"}
+```
+
+**200** — same body as register, and also sets the SPA session cookie.
+
+| Code | When |
+| --- | --- |
+| 422 | Wrong credentials (`errors.email`) |
+| 403 | The account is not active |
+| 429 | 5 failures in a minute for that email + address |
+
+### POST `/auth/token`
+
+Same body as login; returns the same body **without** creating a session. For clients
+that must not hold a cookie.
+
+### GET `/auth/me`
+
+**200** `{"user": {...}}` · **401** without a token.
+
+### POST `/auth/logout`
+
+Revokes the presented token and clears the session. **200** `{"status": "signed_out"}`.
+
+---
+
+## 2. Provider catalogue (member only)
+
+### GET `/providers/{provider}`
+
+```json
+{"provider": {"id": "…", "display_name": "Nile Clinic", "status": "active", "branches": 2}, "viewer": {"id": "…"}}
+```
+
+### GET `/providers/{provider}/services`
+
+```json
+{
+  "services": [{"id": "…", "service_code": "CONSULT", "name_ar": "استشارة", "name_en": "Consultation", "default_duration_minutes": 30}],
+  "offerings": [{"id": "…", "service_id": "…", "doctor_profile_id": "…", "branch_id": "…", "booking_mode": "instant", "duration_minutes": 30, "price_minor": 25000, "currency": "EGP", "collection_policy": "pay_at_clinic"}]
+}
+```
+
+An offering is what a patient actually books: a service, a doctor and (optionally) a
+branch, with its own mode, duration and price.
+
+### GET `/providers/{provider}/doctors/{doctor}/schedule`
+
+Published schedule versions only; drafts are internal.
+
+```json
+{
+  "doctor_profile_id": "…",
+  "schedules": [{"id": "…", "offering_id": "…", "schedule_version": 1, "timezone": "Africa/Cairo", "rules": [{"weekday": 1, "local_start": "09:00:00", "local_end": "17:00:00", "break_start": null, "break_end": null}]}]
+}
+```
+
+`weekday` is 1–7 (ISO, Monday first).
+
+### GET `/providers/{provider}/availability?offering_id=…&from=2027-06-01&to=2027-06-30`
+
+`from` and `to` are `Y-m-d` **in the branch's calendar**; the window is capped at 62
+days. Only open slots with no live reservation are returned.
+
+```json
+{"offering_id": "…", "timezone": "Africa/Cairo", "from": "2027-06-01", "to": "2027-06-30", "slots": [{"id": "…", "starts_at": "2027-06-01 09:00:00", "ends_at": "2027-06-01 09:30:00"}]}
+```
+
+| Code | When |
+| --- | --- |
+| 404 | The offering does not belong to this provider |
+| 422 | Missing field, `to` before `from`, window over 62 days |
+
+---
+
+## 3. Booking
+
+These three routes carry the provider **inside the resource**, not the URL, because a
+patient is not a member of the clinic they book at. The caller must be either the
+patient on the record or an active member of that provider; anything else is 403.
+
+### POST `/appointments`
+
+Headers: `Idempotency-Key: <1–255 chars>` (required). Rate limit: 20/minute per user.
+
+```json
+{"slot_id": "…", "patient_id": "…"}
+```
+
+**201**
+
+```json
+{"status": "confirmed", "appointment_id": "…", "replayed": false}
+```
+
+`status` is the appointment's status: `confirmed`, `pending_approval` (approval-mode
+offering) or `awaiting_payment` (online-required offering).
+
+**200** — the same key repeated: the original result with `"replayed": true`.
+
+| Code | `reason` |
+| --- | --- |
+| 409 | `slot_not_found`, `offering_not_found`, `slot_not_open`, `slot_already_reserved`, `doctor_busy`, `lock_wait_timeout`, `deadlock`, `idempotency_key_reused_with_different_payload` |
+| 422 | Missing `slot_id`/`patient_id`, or a missing `Idempotency-Key` (`errors.idempotency_key`) |
+
+A booking also creates the payment obligation, at the price the offering has at that
+moment.
+
+### POST `/appointments/{appointment}/cancel`
+
+```json
+{"reason": "travel plans changed"}
+```
+
+**200** `{"status": "cancelled_by_patient", "appointment_id": "…", "replayed": false}`
+
+The actor is recorded in the status itself: `cancelled_by_patient`,
+`cancelled_by_provider` or `cancelled_by_platform` depending on who asked. The
+reservation is released, the occupancy block is released and the slot returns to
+`open`, all in one transaction. Repeating the same cancellation replays it.
+
+| Code | `reason` |
+| --- | --- |
+| 409 | `appointment_not_found`, `appointment_not_cancellable` |
+| 422 | `reason` missing or shorter than 3 characters |
+
+### POST `/appointments/{appointment}/reschedule`
+
+```json
+{"slot_id": "…"}
+```
+
+**201** `{"status": "rescheduled", "appointment_id": "<new appointment id>"}`
+
+The new appointment points at the old one through `rescheduled_from_id`, and the old
+one becomes `rescheduled`. Same offering: the price the patient agreed to travels
+with the move. Different offering of the same doctor: the old obligation is closed as
+`void` and a new one is opened at the new price.
+
+| Code | `reason` |
+| --- | --- |
+| 409 | `appointment_not_found`, `appointment_not_cancellable`, `slot_not_found`, `slot_not_open`, `slot_already_reserved`, `doctor_busy`, `reschedule_across_doctors`, `reschedule_across_booking_modes`, `reschedule_same_slot`, `obligation_settled`, `lock_wait_timeout` |
+
+---
+
+## 4. The patient's own appointments
+
+### GET `/me/appointments?scope=upcoming|past&per_page=15`
+
+`scope` defaults to `upcoming`; `per_page` is capped at 50.
+
+```json
+{
+  "data": [{"id": "…", "provider_id": "…", "branch_id": "…", "doctor_profile_id": "…", "offering_id": "…", "status": "confirmed", "starts_at": "2027-06-01 09:00:00.000000", "ends_at": "2027-06-01 09:30:00.000000", "duration_minutes": 30, "price_minor": 25000, "currency": "EGP", "rescheduled_from_id": null}],
+  "meta": {"total": 1, "per_page": 15, "current_page": 1, "last_page": 1}
+}
+```
+
+### GET `/me/appointments/{appointment}`
+
+**200** `{"appointment": {...}}` · **404** when the appointment is not the caller's.
+
+### GET `/me/appointments/{appointment}/obligation`
+
+**200**
+
+```json
+{"obligation": {"id": "…", "appointment_id": "…", "amount_minor": 25000, "currency": "EGP", "collection_policy": "pay_at_clinic", "state": "unpaid"}}
+```
+
+**404** when it is not the caller's. A patient can read this and nothing else about
+money: recording a payment is staff-only.
+
+---
+
+## 5. Provider operations (member only)
+
+### GET `/providers/{provider}/appointments?status=&doctor=&from=&to=&per_page=25`
+
+`from`/`to` are `Y-m-d` compared against the stored UTC timestamps; `per_page` is
+capped at 100.
+
+```json
+{
+  "data": [{"id": "…", "patient_id": "…", "branch_id": "…", "doctor_profile_id": "…", "offering_id": "…", "status": "confirmed", "starts_at": "…", "ends_at": "…", "booking_mode": "instant"}],
+  "meta": {"total": 1, "per_page": 25, "current_page": 1, "last_page": 1}
+}
+```
+
+### POST `/providers/{provider}/appointments/{appointment}/{action}`
+
+`action` is one of `approve`, `reject`, `check-in`, `start`, `complete`, `no-show`.
+
+```json
+{"reason": "doctor unavailable"}
+```
+
+`reason` is required for `reject` and `no-show` (3–255 characters) and optional
+otherwise.
+
+**200** `{"status": "<new status>", "appointment_id": "…"}`
+
+| Action | From → to |
+| --- | --- |
+| `approve` | `pending_approval` → `confirmed` |
+| `reject` | `pending_approval` → `rejected` |
+| `check-in` | `confirmed` → `checked_in` |
+| `start` | `checked_in` → `in_progress` |
+| `complete` | `in_progress` → `completed` |
+| `no-show` | `confirmed` → `no_show` |
+
+| Code | `reason` |
+| --- | --- |
+| 409 | `transition_not_allowed` (any other from-state), `no_show_too_early`, `appointment_not_found`, `lock_wait_timeout` |
+| 422 | `reason` missing where required |
+
+Rejection frees the slot. Completion and no-show close the reservation and the
+occupancy block; the slot is not reopened because its time has passed.
+
+### POST `/providers/{provider}/obligations/{obligation}/payments`
+
+Headers: `Idempotency-Key` (required).
+
+```json
+{"amount_minor": 25000, "method": "cash", "reason": "paid at the desk"}
+```
+
+`method` is `cash`, `card` or `transfer`. `amount_minor` is a positive integer.
+
+**201** `{"state": "paid", "obligation_id": "…", "replayed": false}`
+**200** — the same key repeated: `"replayed": true`, no second entry.
+
+| Code | `reason` |
+| --- | --- |
+| 409 | `obligation_not_found`, `obligation_void` |
+| 422 | Missing or non-positive `amount_minor`, unknown `method`, missing key |
+
+### POST `/providers/{provider}/obligations/{obligation}/refunds`
+
+Same request shape; the amount may not exceed what has actually been paid.
+
+**201** `{"state": "refunded", "obligation_id": "…"}`
+
+| Code | `reason` |
+| --- | --- |
+| 409 | `obligation_not_found`, `obligation_void`, `refund_exceeds_paid` |
+
+### POST `/providers/{provider}/obligations/{obligation}/void`
+
+```json
+{"reason": "duplicate booking"}
+```
+
+**201** `{"state": "void", "obligation_id": "…"}` · **409** `obligation_not_voidable`
+once any money has been recorded (`reason` is required, 3–255 characters).
+
+### Obligation states
+
+`unpaid` → `partially_paid` → `paid`, with `refunded` when the net paid returns to
+zero and `void` when the obligation is closed without money. The state is derived
+from the ledger (`payments − refunds`), never set by hand.
+
+---
+
+## 6. Not in this contract yet
+
+Patient-facing catalogue browsing (a patient has no provider membership), payment
+gateway sessions and webhooks, notifications, staff management of services and
+schedules, and the approve/reject of a *reschedule*. They arrive with the phases that
+own them.
