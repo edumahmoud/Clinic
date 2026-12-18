@@ -31,9 +31,6 @@ final class BookingService
 {
     private const OPERATION = 'appointment.book';
 
-    /**
-     * @return BookingResult
-     */
     public function book(
         string $providerId,
         string $slotId,

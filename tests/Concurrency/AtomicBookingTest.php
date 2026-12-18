@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use PDO;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
+use Throwable;
 
 /**
  * Atomic booking against MySQL 8.4.
@@ -25,6 +26,30 @@ final class AtomicBookingTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
+
+    /** @var list<array<string, string>> */
+    private array $committedSeeds = [];
+
+    protected function tearDown(): void
+    {
+        parent::tearDown();
+
+        if ($this->committedSeeds === []) {
+            return;
+        }
+
+        try {
+            $pdo = $this->secondConnection();
+        } catch (Throwable) {
+            return;
+        }
+
+        foreach ($this->committedSeeds as $seed) {
+            $this->deleteCommitted($pdo, $seed);
+        }
+
+        $this->committedSeeds = [];
+    }
 
     public function test_an_instant_pay_at_clinic_booking_is_confirmed(): void
     {
@@ -167,7 +192,7 @@ final class AtomicBookingTest extends TestCase
      * Rows the second connection can see: they must be committed, so they are
      * written through the raw connection rather than the test transaction.
      *
-     * @return array{provider: string, doctor: string, slot: string, patient: string, actor: string}
+     * @return array{provider: string, doctor: string, doctor_user: string, slot: string, patient: string, actor: string}
      */
     private function seedCommitted(PDO $pdo): array
     {
@@ -236,12 +261,52 @@ final class AtomicBookingTest extends TestCase
             $pdo->quote($patient)
         ));
 
-        return [
+        $seed = [
             'provider' => $provider,
             'doctor' => $doctor,
+            'doctor_user' => $doctorUser,
             'slot' => $slot,
             'patient' => $patient,
             'actor' => $actor,
         ];
+
+        // These rows are committed, so the test transaction cannot undo them.
+        // tearDown removes them once the framework has rolled back.
+        $this->committedSeeds[] = $seed;
+
+        return $seed;
+    }
+
+    /**
+     * Remove a committed seed in foreign-key order.
+     *
+     * @param  array<string, string>  $seed
+     */
+    private function deleteCommitted(PDO $pdo, array $seed): void
+    {
+        $targets = [
+            ['delete from booking_idempotency_records where actor_user_id = %s', $seed['actor']],
+            ['delete from doctor_occupancy_blocks where provider_id = %s', $seed['provider']],
+            ['delete from appointment_reservations where provider_id = %s', $seed['provider']],
+            ['delete from appointments where provider_id = %s', $seed['provider']],
+            ['delete from appointment_slots where provider_id = %s', $seed['provider']],
+            ['delete from doctor_schedule_guards where doctor_profile_id = %s', $seed['doctor']],
+            ['delete from doctor_service_branches where provider_id = %s', $seed['provider']],
+            ['delete from provider_services where provider_id = %s', $seed['provider']],
+            ['delete from doctor_profiles where id = %s', $seed['doctor']],
+            ['delete from patients where id = %s', $seed['patient']],
+            ['delete from branches where provider_id = %s', $seed['provider']],
+            ['delete from users where id = %s', $seed['doctor_user']],
+            ['delete from users where id = %s', $seed['actor']],
+            ['delete from providers where id = %s', $seed['provider']],
+        ];
+
+        foreach ($targets as [$sql, $value]) {
+            try {
+                $pdo->exec(sprintf($sql, $pdo->quote($value)));
+            } catch (Throwable) {
+                // A failed cleanup must not mask the test's own result.
+            }
+        }
     }
 }

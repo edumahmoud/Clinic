@@ -16,8 +16,7 @@ final readonly class BookingResult
         public ?string $appointmentId = null,
         public ?string $reason = null,
         public bool $replayed = false,
-    ) {
-    }
+    ) {}
 
     public function isSuccess(): bool
     {
