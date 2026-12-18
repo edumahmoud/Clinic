@@ -116,6 +116,16 @@ export function formatDateTime(value: string, locale: Locale, timeZone?: string)
   }).format(date);
 }
 
+/** A plain calendar date (YYYY-MM-DD) written the way the locale writes dates. */
+export function formatDate(value: string, locale: Locale): string {
+  const date = new Date(`${value}T12:00:00Z`);
+
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  }).format(date);
+}
+
 export function formatMoney(minor: number, currency: string, locale: Locale): string {
   return new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
     style: 'currency',
