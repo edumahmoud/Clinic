@@ -23,6 +23,27 @@ final class LaunchGateRouteTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
+    public function test_both_gates_are_open_by_default(): void
+    {
+        // No config override: this is what the product ships with.
+        $this->assertTrue((bool) config('gates.G-05.enabled'));
+        $this->assertTrue((bool) config('gates.G-06.enabled'));
+        $this->assertFalse((bool) config('gates.G-01.enabled'));
+        $this->assertFalse((bool) config('gates.G-07.enabled'));
+
+        $context = $this->context();
+
+        // Clinical entry works.
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
+
+        // And the appointment transition works.
+        $this->authenticate($context['supervisor']);
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in")
+            ->assertOk()
+            ->assertJsonPath('status', 'checked_in');
+    }
+
     public function test_closing_g06_refuses_the_appointment_transition_only(): void
     {
         $context = $this->context();

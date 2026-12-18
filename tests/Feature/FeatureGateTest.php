@@ -15,7 +15,10 @@ use Tests\TestCase;
  */
 final class FeatureGateTest extends TestCase
 {
-    /** The two gates whose routes exist, opened by phpunit.xml for the suite. */
+    /**
+     * The two gates the owner opened on 18 December 2026. They are open by default in
+     * config/gates.php, so this list describes the product, not the test environment.
+     */
     private const OPEN_IN_THIS_ENVIRONMENT = ['G-05', 'G-06'];
 
     public function test_every_gate_is_closed_by_default(): void

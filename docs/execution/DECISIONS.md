@@ -194,6 +194,13 @@ Anything still open is listed at the end.
 | P20-07 | An idempotency key is only a replay while its record is alive; past its window the key is free again, the dead record is removed, and `idempotency:prune` sweeps the table daily | a key that never expires is a key that can never be reused, and an expired row that still blocked the unique key would break booking after 90 days |
 | P20-08 | A `staff` delegate is a notification recipient only inside their grant's window and while their membership is active | the window is part of the grant; a future or closed grant is not a grant |
 
+## Phase 21 — the gates are opened
+
+| # | Decision | Why |
+|---|---|---|
+| P21-01 | G-05 (clinical governance) and G-06 (appointment transition) are open by default in `config/gates.php`, in every environment including production, as decided by the owner on 18 December 2026 | the decisions the gates were waiting for are taken: clinical entry ships, and approval is retired so the transition truth table is check-in, start, complete and no-show. The flag stays for a deployment that needs to close one in a hurry, and the closed path still refuses with 503 and the missing decision in the message |
+| P21-02 | The other five gates stay closed by default | nothing about them has been decided, and a gate that opens itself is not a gate |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
