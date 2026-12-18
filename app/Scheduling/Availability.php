@@ -31,6 +31,16 @@ final class Availability
             ->where('slots.provider_id', $providerId)
             ->where('slots.offering_id', $offeringId)
             ->where('slots.status', 'open')
+            // A slot belongs to one schedule version, and only the published version is
+            // the doctor's current working week. A retired version's slots are history.
+            ->whereExists(function ($query): void {
+                $query->select(DB::raw('1'))
+                    ->from('doctor_schedules as current')
+                    ->whereColumn('current.provider_id', 'slots.provider_id')
+                    ->whereColumn('current.offering_id', 'slots.offering_id')
+                    ->whereColumn('current.schedule_version', 'slots.schedule_version')
+                    ->where('current.status', 'published');
+            })
             ->whereBetween('slots.starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
             ->whereNotExists(function ($query): void {
                 $query->select(DB::raw('1'))

@@ -277,6 +277,24 @@ final class ProviderCatalogue
                 ->where('status', 'published')
                 ->update(['status' => 'retired', 'updated_at' => $now]);
 
+            // Their future slots go with them. A slot is a promise about a time the doctor
+            // works; the times changed, so those promises are withdrawn rather than left
+            // bookable in a schedule nobody works any more. Slots that already have a
+            // patient are untouched: cancelling a visit is a decision, not a side effect.
+            DB::table('appointment_slots')
+                ->where('provider_id', $providerId)
+                ->where('offering_id', $offeringId)
+                ->where('schedule_version', '<', $version)
+                ->where('status', 'open')
+                ->where('starts_at', '>', $now)
+                ->whereNotExists(function ($query): void {
+                    $query->select(DB::raw('1'))
+                        ->from('appointment_reservations as reservations')
+                        ->whereColumn('reservations.slot_id', 'appointment_slots.id')
+                        ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
+                })
+                ->update(['status' => 'cancelled', 'updated_at' => $now]);
+
             unset($offering);
 
             return ['schedule_id' => $scheduleId, 'version' => $version];
