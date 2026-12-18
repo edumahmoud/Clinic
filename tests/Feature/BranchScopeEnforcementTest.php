@@ -124,9 +124,11 @@ final class BranchScopeEnforcementTest extends TestCase
             ->assertOk()
             ->assertJsonCount(0, 'data');
 
+        // The grant is for the home branch, so the other branch is refused outright
+        // rather than filtered: the list is derived from appointments, and this member
+        // may not see that branch's appointments at all.
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients?branch_id='.$context['other_branch'])
-            ->assertOk()
-            ->assertJsonCount(1, 'data');
+            ->assertForbidden();
     }
 
     /**
