@@ -95,13 +95,14 @@ const shots = [
 async function run() {
   await mkdir(OUT, { recursive: true });
 
-  const browser = await chromium.launch();
+  for (const locale of locales) {
+    const browserLanguage = locale === 'ar' ? 'ar-EG' : 'en-US';
+    const browser = await chromium.launch({ args: [`--lang=${browserLanguage}`] });
 
-  for (const width of widths) {
-    for (const locale of locales) {
+    for (const width of widths) {
       const context = await browser.newContext({
         viewport: { width, height: 900 },
-        locale: locale === 'ar' ? 'ar-EG' : 'en-US',
+        locale: browserLanguage,
       });
       const page = await context.newPage();
 
@@ -125,9 +126,9 @@ async function run() {
 
       await context.close();
     }
-  }
 
-  await browser.close();
+    await browser.close();
+  }
   console.log(`Screenshots written to ${OUT}`);
 }
 

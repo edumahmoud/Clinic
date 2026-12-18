@@ -55,10 +55,10 @@ export default async function OfferingPage({
       <aside className="sidebar">
         <h1 className="page-title">{t.availability}</h1>
         <div className="card stack">
-          <strong>
+          <strong className="block">
             <bdi>{data?.doctor_name ?? t.doctor}</bdi>
           </strong>
-          <span className="muted" dir="auto">
+          <span className="muted block" dir="auto">
             <bdi>{data?.branch_name ?? ''}</bdi>
           </span>
           <span className="pill">{data?.timezone ?? ''}</span>

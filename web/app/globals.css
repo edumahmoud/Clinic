@@ -108,6 +108,9 @@ a { color: inherit; }
 
 .muted { color: var(--color-muted); font-size: 14px; margin: 0; }
 
+/* A name and the branch under it each own a line, whatever element they use. */
+.block { display: block; }
+
 .pill {
   display: inline-block;
   border-radius: var(--radius-pill);
