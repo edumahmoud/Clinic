@@ -87,6 +87,7 @@ final class PatientAppointmentController extends Controller
             'price_minor' => (int) $row['price_minor'],
             'currency' => (string) $row['currency'],
             'rescheduled_from_id' => $row['rescheduled_from_id'] === null ? null : (string) $row['rescheduled_from_id'],
+            'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
         ];
     }
 

@@ -121,10 +121,9 @@ final class BookingService
                 /** @var array<string, mixed> $lockedRow */
                 $lockedRow = (array) $lockedSlot;
 
-                if (($lockedRow['status'] ?? null) !== 'open') {
-                    return new BookingResult('slot_unavailable', null, 'slot_not_open');
-                }
-
+                // A live reservation is the reason a slot cannot be booked, and it is
+                // the answer a patient can act on; the slot's own status is the
+                // consequence of that reservation, not the cause.
                 $liveReservation = DB::table('appointment_reservations')
                     ->where('provider_id', $providerId)
                     ->where('slot_id', $slotId)
@@ -133,6 +132,10 @@ final class BookingService
 
                 if ($liveReservation) {
                     return new BookingResult('slot_unavailable', null, 'slot_already_reserved');
+                }
+
+                if (($lockedRow['status'] ?? null) !== 'open') {
+                    return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
                 $overlap = DB::table('doctor_occupancy_blocks')

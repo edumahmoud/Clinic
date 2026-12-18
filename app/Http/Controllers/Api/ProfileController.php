@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * The signed-in user's own patient and doctor records.
+ *
+ * A booking needs a patient id and an offering needs a doctor profile, and neither
+ * could be discovered over HTTP before this. Both are the caller's own: the ids come
+ * from the authenticated account, never from the request body.
+ */
+final class ProfileController extends Controller
+{
+    public function showPatient(Request $request): JsonResponse
+    {
+        $patient = DB::table('patients')->where('user_id', $this->user($request))->first();
+
+        if ($patient === null) {
+            return response()->json(['reason' => 'patient_profile_not_found'], 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $patient;
+
+        return response()->json([
+            'patient' => [
+                'id' => (string) $row['id'],
+                'display_name' => (string) $row['display_name'],
+                'phone' => $row['phone'],
+                'locale' => (string) $row['locale'],
+                'status' => (string) $row['status'],
+            ],
+        ]);
+    }
+
+    public function storePatient(Request $request): JsonResponse
+    {
+        $userId = $this->user($request);
+
+        $existing = DB::table('patients')->where('user_id', $userId)->value('id');
+
+        if ($existing !== null) {
+            return $this->showPatient($request);
+        }
+
+        $data = $request->validate([
+            'display_name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'locale' => ['nullable', 'string', 'max:10'],
+        ]);
+
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('patients')->insert([
+            'id' => $id,
+            'user_id' => $userId,
+            'display_name' => (string) $data['display_name'],
+            'phone' => $data['phone'] ?? null,
+            'locale' => (string) ($data['locale'] ?? 'ar'),
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return response()->json(['patient' => ['id' => $id, 'display_name' => (string) $data['display_name']]], 201);
+    }
+
+    public function showDoctor(Request $request): JsonResponse
+    {
+        $doctor = DB::table('doctor_profiles')->where('user_id', $this->user($request))->first();
+
+        if ($doctor === null) {
+            return response()->json(['reason' => 'doctor_profile_not_found'], 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $doctor;
+
+        return response()->json([
+            'doctor' => [
+                'id' => (string) $row['id'],
+                'license_number' => (string) $row['license_number'],
+                'verification_status' => (string) $row['verification_status'],
+            ],
+        ]);
+    }
+
+    public function storeDoctor(Request $request): JsonResponse
+    {
+        $userId = $this->user($request);
+
+        $existing = DB::table('doctor_profiles')->where('user_id', $userId)->value('id');
+
+        if ($existing !== null) {
+            return $this->showDoctor($request);
+        }
+
+        $data = $request->validate([
+            'license_number' => ['required', 'string', 'min:4', 'max:60', 'regex:/^[0-9]+$/', 'unique:doctor_profiles,license_number'],
+            'license_authority' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $id = (string) Str::uuid();
+        $now = now();
+
+        // Registration on the platform is the verification step (P2 decision).
+        DB::table('doctor_profiles')->insert([
+            'id' => $id,
+            'user_id' => $userId,
+            'license_number' => (string) $data['license_number'],
+            'license_authority' => $data['license_authority'] ?? null,
+            'verification_status' => 'verified',
+            'verified_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return response()->json(['doctor' => ['id' => $id, 'verification_status' => 'verified']], 201);
+    }
+
+    private function user(Request $request): string
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        return $user->id;
+    }
+}
