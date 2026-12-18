@@ -138,6 +138,14 @@ Anything still open is listed at the end.
 | P14-01 | The ledger routes need the `finance` capability, and the appointment list and its transitions need `operations`; the supervisor holds every capability by role | an active membership was enough to take money and move appointments, which the authorization matrix never allowed. Naming the capability keeps the route guard explicit and testable |
 | P14-02 | One `provider.capability:<name>` middleware over a single `provider_capability` gate, rather than a gate per capability | a new capability is one migration and one route attribute, not a new gate, a new middleware and a new alias |
 
+## Phase 15 — the tenant's own state
+
+| # | Decision | Why |
+|---|---|---|
+| P15-01 | A `suspended` or `closed` provider denies every member on the next request, whatever their grants say; a `pending` provider does not, because its own staff still configure it before the platform opens it | the provider is the outermost check. Denying pending would make onboarding impossible, and checking only the membership would let a suspended clinic keep working |
+| P15-02 | Public booking requires the provider `active` and re-reads the provider, branch and offering inside the transaction, under a shared lock after the guard row, before it writes | a suspension that commits while a booking waits for the guard row must not be overtaken by that booking. Shared locks block the suspension's update without serializing bookings against each other |
+| P15-03 | A refused booking returns 409 with a reason code - `provider_not_active`, `branch_not_active`, `offering_not_active`, `offering_not_effective` - rather than 404 | the slot exists and the request was well formed; the state of the tenant is what changed, and the patient can read that |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |

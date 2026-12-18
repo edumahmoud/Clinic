@@ -11,14 +11,20 @@ use Illuminate\Support\Str;
 /**
  * Resolves what a user may do inside a provider.
  *
- * The database is the source of truth: an active membership, an active grant
- * whose effective window covers the requested moment, and a branch scope that is
- * either provider-wide (NULL) or exactly the requested branch. Expired, revoked
- * and suspended grants never resolve, and a grant made in one provider can never
- * be reached through another provider's identifier.
+ * The database is the source of truth: an open provider, an active membership, an
+ * active grant whose effective window covers the requested moment, and a branch
+ * scope that is either provider-wide (NULL) or exactly the requested branch.
+ * Expired, revoked and suspended grants never resolve, and a grant made in one
+ * provider can never be reached through another provider's identifier.
+ *
+ * A suspended or closed provider holds no access at all, however fresh the
+ * membership is: the tenant is the outermost check, not the innermost.
  */
 final class ProviderAccess
 {
+    /** Provider states that deny every member, whatever their grants say. */
+    private const BLOCKED_PROVIDER_STATUSES = ['suspended', 'closed'];
+
     public function __construct(private readonly string $userId) {}
 
     /**
@@ -51,8 +57,34 @@ final class ProviderAccess
         return $this->hasActiveMembership($providerId);
     }
 
+    /**
+     * The provider row itself, read live: `null` when there is no such provider.
+     */
+    public function providerStatus(string $providerId): ?string
+    {
+        $status = DB::table('providers')->where('id', $providerId)->value('status');
+
+        return $status === null ? null : (string) $status;
+    }
+
+    /**
+     * A provider that is suspended or closed denies every member, immediately.
+     *
+     * A `pending` provider is not blocked: its own staff still configure it before
+     * the platform opens it, and public booking is a separate check that requires
+     * `active` (see BookingService).
+     */
+    public function providerIsBlocked(string $providerId): bool
+    {
+        return in_array($this->providerStatus($providerId), self::BLOCKED_PROVIDER_STATUSES, true);
+    }
+
     private function hasActiveMembership(string $providerId): bool
     {
+        if ($this->providerIsBlocked($providerId)) {
+            return false;
+        }
+
         return $this->effectiveQuery('provider_memberships', $providerId)
             ->where('user_id', $this->userId)
             ->exists();
