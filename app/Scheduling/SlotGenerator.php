@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
  * and converts each slot start to UTC, so a 09:00 consultation stays 09:00 for the
  * patient across a daylight-saving change while its UTC instant moves.
  *
+ * A rule's break is part of the window it came with: a candidate whose interval
+ * overlaps the break is not generated at all.
+ *
  * Generation is idempotent: rows are written with an upsert on the natural key
  * (provider, offering, schedule version, start instant), so running it twice
  * updates the same rows instead of duplicating them.
@@ -91,10 +94,24 @@ final class SlotGenerator
                 $windowStart = $this->atLocalTime($localDate, (string) $ruleRow['local_start'], $timezone);
                 $windowEnd = $this->atLocalTime($localDate, (string) $ruleRow['local_end'], $timezone);
 
+                // The rule's own break is a hole in the window, not a separate exception:
+                // a 09:00-17:00 rule with a 13:00-14:00 break must not produce 13:00 or 13:30.
+                $breakStart = ($ruleRow['break_start'] ?? null) === null
+                    ? null
+                    : $this->atLocalTime($localDate, (string) $ruleRow['break_start'], $timezone);
+                $breakEnd = ($ruleRow['break_end'] ?? null) === null
+                    ? null
+                    : $this->atLocalTime($localDate, (string) $ruleRow['break_end'], $timezone);
+
                 for ($start = $windowStart; $start->addMinutes($duration)->lessThanOrEqualTo($windowEnd); $start = $start->addMinutes($duration)) {
                     $end = $start->addMinutes($duration);
 
                     if ($end->lessThanOrEqualTo($now)) {
+                        continue;
+                    }
+
+                    if ($breakStart !== null && $breakEnd !== null
+                        && $start->lessThan($breakEnd) && $end->greaterThan($breakStart)) {
                         continue;
                     }
 
