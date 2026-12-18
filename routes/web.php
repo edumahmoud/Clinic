@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
+use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
 use App\Livewire\Login;
 use App\Livewire\MedicalRecordScreen;
@@ -56,6 +57,10 @@ Route::middleware(['auth', 'account.active'])->group(function (): void {
 
     // The doctor's own list and one visit's note. The list is the caller's own profile;
     // the note's read and write rules are the medical record service's.
+    // The clinic's setup. Opening it is the `provider_staff` gate's decision, the same
+    // one the API's staff routes carry.
+    Route::get('app/admin/{provider}', ClinicAdmin::class)->name('admin');
+
     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
 });
