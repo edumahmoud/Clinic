@@ -99,7 +99,10 @@ async function run() {
 
   for (const width of widths) {
     for (const locale of locales) {
-      const context = await browser.newContext({ viewport: { width, height: 900 }, locale });
+      const context = await browser.newContext({
+        viewport: { width, height: 900 },
+        locale: locale === 'ar' ? 'ar-EG' : 'en-US',
+      });
       const page = await context.newPage();
 
       // The sign-in screen first, once its form is painted.
