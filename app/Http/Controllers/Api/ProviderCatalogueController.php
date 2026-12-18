@@ -189,11 +189,11 @@ final class ProviderCatalogueController extends Controller
     /**
      * Moves the provider's own status. This is the switch a deployment without a
      * platform console needs to make a clinic bookable, so it is behind a config
-     * boundary (`gates.provider_self_activation`) that production leaves off.
+     * boundary (`providers.self_activation`) that production leaves off.
      */
     public function updateStatus(Request $request, string $provider): JsonResponse
     {
-        abort_unless((bool) config('gates.provider_self_activation'), 403, 'provider_self_activation_disabled');
+        abort_unless((bool) config('providers.self_activation'), 403, 'provider_self_activation_disabled');
 
         $data = $request->validate([
             'status' => ['required', 'in:pending,active,suspended,closed'],
