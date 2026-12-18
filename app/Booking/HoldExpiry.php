@@ -85,13 +85,11 @@ final class HoldExpiry
                 $reservationId,
                 $slotId
             ): bool {
-                $timezone = BranchTime::timezone($providerId, (string) $candidate['branch_id']);
-                $serviceDate = GuardLock::serviceDate(
+                GuardLock::lockInterval(
+                    (string) $candidate['doctor_profile_id'],
                     CarbonImmutable::parse((string) $candidate['starts_at'], 'UTC'),
-                    $timezone
+                    CarbonImmutable::parse((string) $candidate['ends_at'], 'UTC'),
                 );
-
-                GuardLock::lock([['doctor' => (string) $candidate['doctor_profile_id'], 'date' => $serviceDate]]);
 
                 $reservation = DB::table('appointment_reservations')
                     ->where('provider_id', $providerId)

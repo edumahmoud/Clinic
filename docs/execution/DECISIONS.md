@@ -181,6 +181,19 @@ Anything still open is listed at the end.
 | P19-03 | The limit counts the doctor's appointments that occupy the day (`pending_approval`, `awaiting_payment`, `confirmed`, `checked_in`, `in_progress`, `completed`) in the branch's local calendar day, inside the booking transaction after the guard row | the same day the guard row uses, counted where two writers cannot both see the last place. A cancelled, rejected, no-show or rescheduled appointment does not count, and a reschedule does not count the appointment it is moving |
 | P19-04 | G-06 stays on the appointment transition route unchanged | the route still moves an appointment through its states; retiring approval removed two actions from it, not the gate |
 
+## Phase 20 - the second review
+
+| # | Decision | Why |
+|---|---|---|
+| P20-01 | A guard row is keyed by the UTC date of each end of an appointment, never by a local day | two overlapping appointments in two timezones can fall on different local days, so local keys let both pass the overlap check. Every overlapping pair shares a UTC date at one end, so the lock is real again. Local days stay for the daily limit and the reports |
+| P20-02 | The provider row is read under the same shared lock as the branch and the offering, and a reschedule re-reads all three after its guard rows are held | a suspension that commits while a write waits for the guard row must not be overtaken by that write |
+| P20-03 | `online_required` is refused with `422 online_collection_not_available` until a patient payment route exists | an offering that demands online payment would strand the patient at checkout with no way to pay |
+| P20-04 | A capability grant may be branch-scoped: the guard takes the request's `branch_id`, and the provider's appointment list filters by it. A branch-scoped member who sends no branch gets `403 branch_scope_required` | a grant made for one branch must not read or move another branch's day |
+| P20-05 | A member acting on someone else's booking (create, cancel, reschedule) needs the `operations` capability for that branch, or the supervisor role. The patient on the record still acts for themselves with no capability | P5-01 keeps the three write routes open to the patient on the record; front-desk work is a staff capability, not a membership. This narrows P5-01 for members only, which is the review's point |
+| P20-06 | A correction must target the newest record of its chain, and a unique key on (provider, corrected record) makes a fork impossible | a chain with two tips has two "latest" notes and no way to say which is true |
+| P20-07 | An idempotency key is only a replay while its record is alive; past its window the key is free again, the dead record is removed, and `idempotency:prune` sweeps the table daily | a key that never expires is a key that can never be reused, and an expired row that still blocked the unique key would break booking after 90 days |
+| P20-08 | A `staff` delegate is a notification recipient only inside their grant's window and while their membership is active | the window is part of the grant; a future or closed grant is not a grant |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |

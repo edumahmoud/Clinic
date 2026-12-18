@@ -60,24 +60,58 @@ final class MedicalRecords
      */
     public function correct(string $providerId, string $recordId, string $actorId, array $attributes): array
     {
-        $record = DB::table('medical_records')
+        $appointmentId = DB::transaction(function () use ($providerId, $recordId, $actorId, $attributes): string {
+            $record = DB::table('medical_records')
+                ->where('provider_id', $providerId)
+                ->where('id', $recordId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($record === null) {
+                throw new MedicalRefused('medical_record_not_found', 404);
+            }
+
+            /** @var array<string, mixed> $row */
+            $row = (array) $record;
+            $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
+
+            $this->assertAuthor($appointment, $actorId);
+
+            // A correction corrects the newest version of the note, never an older one:
+            // the chain has exactly one tip, and this is it.
+            $tip = $this->tipId($providerId, (string) $row['appointment_id']);
+
+            if ($tip !== $recordId) {
+                throw new MedicalRefused('correction_must_target_the_latest_record', 409);
+            }
+
+            $this->insert($providerId, $appointment, $recordId, $attributes);
+
+            return (string) $row['appointment_id'];
+        });
+
+        return $this->chain($providerId, $appointmentId);
+    }
+
+    /**
+     * The newest record of an appointment's chain: the one no other record corrects.
+     */
+    private function tipId(string $providerId, string $appointmentId): ?string
+    {
+        $tip = DB::table('medical_records')
             ->where('provider_id', $providerId)
-            ->where('id', $recordId)
-            ->first();
+            ->where('appointment_id', $appointmentId)
+            ->whereNotExists(function ($query): void {
+                $query->select(DB::raw(1))
+                    ->from('medical_records as correction')
+                    ->whereColumn('correction.provider_id', 'medical_records.provider_id')
+                    ->whereColumn('correction.corrects_record_id', 'medical_records.id');
+            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->value('id');
 
-        if ($record === null) {
-            throw new MedicalRefused('medical_record_not_found', 404);
-        }
-
-        /** @var array<string, mixed> $row */
-        $row = (array) $record;
-        $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
-
-        $this->assertAuthor($appointment, $actorId);
-
-        $this->insert($providerId, $appointment, $recordId, $attributes);
-
-        return $this->chain($providerId, (string) $row['appointment_id']);
+        return $tip === null ? null : (string) $tip;
     }
 
     /**

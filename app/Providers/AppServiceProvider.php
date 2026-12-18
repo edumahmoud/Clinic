@@ -62,11 +62,13 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // One capability gate, used by the routes that need a named capability.
-        Gate::define('provider_capability', function (User $user, string $providerId, string $capability): bool {
+        Gate::define('provider_capability', function (User $user, string $providerId, string $capability, ?string $branchId = null): bool {
             $access = new ProviderAccess($user->id);
 
-            return $access->hasRole($providerId, 'provider_supervisor')
-                || $access->hasCapability($providerId, $capability);
+            // A branch-scoped request is checked against that branch: a grant made for
+            // one branch never authorises another.
+            return $access->hasRole($providerId, 'provider_supervisor', $branchId)
+                || $access->hasCapability($providerId, $capability, $branchId);
         });
 
         // Platform authority is granted to an account, not to a provider membership.

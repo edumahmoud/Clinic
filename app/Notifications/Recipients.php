@@ -57,6 +57,15 @@ final class Recipients
             ->where('c.status', 'active')
             ->whereNull('c.revoked_at')
             ->where('m.status', 'active')
+            // The grant's own window decides, exactly as it does for the supervisor: a
+            // delegate whose window has not opened yet is not a recipient, and one
+            // whose window closed has stopped being one.
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('c.starts_at')->orWhere('c.starts_at', '<=', $now);
+            })
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('c.ends_at')->orWhere('c.ends_at', '>', $now);
+            })
             ->pluck('m.user_id')
             ->all();
 

@@ -55,13 +55,11 @@ final class AppointmentLifecycle
                 /** @var array<string, mixed> $row */
                 $row = (array) $appointment;
 
-                $timezone = BranchTime::timezone($providerId, (string) $row['branch_id']);
-                $startsAt = CarbonImmutable::parse((string) $row['starts_at'], 'UTC');
-
-                GuardLock::lock([[
-                    'doctor' => (string) $row['doctor_profile_id'],
-                    'date' => GuardLock::serviceDate($startsAt, $timezone),
-                ]]);
+                GuardLock::lockInterval(
+                    (string) $row['doctor_profile_id'],
+                    CarbonImmutable::parse((string) $row['starts_at'], 'UTC'),
+                    CarbonImmutable::parse((string) $row['ends_at'], 'UTC'),
+                );
 
                 $locked = DB::table('appointments')
                     ->where('provider_id', $providerId)
@@ -81,6 +79,8 @@ final class AppointmentLifecycle
                 if ($to === null) {
                     return new BookingResult('conflict', null, 'transition_not_allowed');
                 }
+
+                $startsAt = CarbonImmutable::parse((string) $current['starts_at'], 'UTC');
 
                 if ($action === 'no-show') {
                     $graceMinutes = (int) config('scheduling.no_show_grace_minutes', 0);

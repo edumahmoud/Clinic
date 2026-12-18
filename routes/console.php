@@ -22,3 +22,8 @@ Schedule::command('bookings:release-expired-holds')
 Schedule::command('outbox:dispatch')
     ->everyMinute()
     ->withoutOverlapping();
+
+// A replayable key lives 90 days; after that the row is dead weight.
+Schedule::command('idempotency:prune')
+    ->daily()
+    ->withoutOverlapping();

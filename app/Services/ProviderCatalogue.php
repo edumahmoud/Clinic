@@ -138,6 +138,7 @@ final class ProviderCatalogue
         $this->requireService($providerId, (string) $attributes['provider_service_id']);
         $this->requireDoctor($providerId, (string) $attributes['doctor_profile_id']);
         $this->refuseRetiredBookingMode($attributes['booking_mode'] ?? null);
+        $this->refuseOnlineCollection($attributes['collection_policy'] ?? null);
 
         $id = (string) Str::uuid();
         $now = now();
@@ -173,6 +174,17 @@ final class ProviderCatalogue
     }
 
     /**
+     * Online collection needs a patient payment route, which does not exist yet:
+     * until it does, an offering can only collect at the clinic.
+     */
+    private function refuseOnlineCollection(mixed $collectionPolicy): void
+    {
+        if ($collectionPolicy === 'online_required') {
+            throw new InvalidArgumentException('online_collection_not_available');
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     public function updateOffering(string $providerId, string $offeringId, array $attributes): void
@@ -180,6 +192,7 @@ final class ProviderCatalogue
         $this->requireOffering($providerId, $offeringId);
 
         $this->refuseRetiredBookingMode($attributes['booking_mode'] ?? null);
+        $this->refuseOnlineCollection($attributes['collection_policy'] ?? null);
 
         $update = array_intersect_key($attributes, array_flip([
             'booking_mode', 'duration_minutes', 'price_minor', 'collection_policy', 'status',
