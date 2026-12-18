@@ -45,6 +45,7 @@ final class HoldExpiry
                 'a.doctor_profile_id',
                 'a.branch_id',
                 'a.starts_at',
+                'a.ends_at',
             ])
             ->get();
 

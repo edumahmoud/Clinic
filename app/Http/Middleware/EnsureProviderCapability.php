@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Authorization\ProviderAccess;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,9 +25,22 @@ final class EnsureProviderCapability
 
         abort_unless(is_string($providerId) && $providerId !== '', 404);
 
-        Gate::authorize('provider_capability', [$providerId, $capability, $this->branchId($request)]);
+        $branchId = $this->branchId($request);
 
-        return $next($request);
+        if (Gate::allows('provider_capability', [$providerId, $capability, $branchId])) {
+            return $next($request);
+        }
+
+        // A grant that names a branch is a grant for that branch, so a request that
+        // names none is refused for a reason the client can act on.
+        $userId = $request->user()?->getAuthIdentifier();
+
+        if ($branchId === null && is_string($userId)
+            && (new ProviderAccess($userId))->hasCapabilityOnAnyBranch($providerId, $capability)) {
+            abort(403, 'branch_scope_required');
+        }
+
+        abort(403);
     }
 
     /**

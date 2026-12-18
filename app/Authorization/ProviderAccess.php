@@ -52,6 +52,30 @@ final class ProviderAccess
         return in_array($capability, $this->grantsFor($providerId, $branchId)['capabilities'], true);
     }
 
+    /**
+     * Whether the capability is granted anywhere in the provider, on any branch.
+     *
+     * Used to tell a member who must name a branch from a member who has no grant at
+     * all, so the refusal says which of the two it is.
+     */
+    public function hasCapabilityOnAnyBranch(string $providerId, string $capability): bool
+    {
+        if ($this->hasActiveMembership($providerId) === false) {
+            return false;
+        }
+
+        return $this->effectiveQuery('provider_capability_assignments', $providerId)
+            ->where('capability', $capability)
+            ->whereIn('membership_id', function ($sub) use ($providerId): void {
+                $sub->select('id')
+                    ->from('provider_memberships')
+                    ->where('provider_id', $providerId)
+                    ->where('user_id', $this->userId)
+                    ->where('status', 'active');
+            })
+            ->exists();
+    }
+
     public function isMember(string $providerId): bool
     {
         return $this->hasActiveMembership($providerId);
