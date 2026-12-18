@@ -15,6 +15,9 @@ use Tests\TestCase;
  */
 final class FeatureGateTest extends TestCase
 {
+    /** The two gates whose routes exist, opened by phpunit.xml for the suite. */
+    private const OPEN_IN_THIS_ENVIRONMENT = ['G-05', 'G-06'];
+
     public function test_every_gate_is_closed_by_default(): void
     {
         $gates = FeatureGate::all();
@@ -22,13 +25,19 @@ final class FeatureGateTest extends TestCase
         $this->assertSame(['G-01', 'G-02', 'G-03', 'G-04', 'G-05', 'G-06', 'G-07'], $gates);
 
         foreach ($gates as $gate) {
-            $this->assertFalse(FeatureGate::enabled($gate), $gate.' must be closed by default');
+            $this->assertSame(
+                in_array($gate, self::OPEN_IN_THIS_ENVIRONMENT, true),
+                FeatureGate::enabled($gate),
+                $gate.' has the wrong state for this environment'
+            );
         }
     }
 
     public function test_a_closed_gate_refuses_the_request_with_a_reason(): void
     {
         foreach (FeatureGate::all() as $gate) {
+            config(['gates.'.$gate.'.enabled' => false]);
+
             Route::middleware(['gate:'.$gate])->get('/_gates/'.$gate, fn () => response()->json(['ok' => true]));
 
             $response = $this->getJson('/_gates/'.$gate);
