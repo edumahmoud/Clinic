@@ -162,6 +162,19 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
+                // The slot's own schedule version has to be the published one: republishing
+                // a doctor's week retires the old slots, and a stale id must not book a time
+                // the clinic no longer works.
+                $currentVersion = DB::table('doctor_schedules')
+                    ->where('provider_id', $providerId)
+                    ->where('offering_id', (string) $lockedRow['offering_id'])
+                    ->where('status', 'published')
+                    ->max('schedule_version');
+
+                if ($currentVersion !== null && (int) $lockedRow['schedule_version'] !== (int) $currentVersion) {
+                    return new BookingResult('slot_unavailable', null, 'slot_not_open');
+                }
+
                 $limitReached = $this->dailyLimitReached($providerId, $doctorId, $branchId, $startsAt);
 
                 if ($limitReached) {
