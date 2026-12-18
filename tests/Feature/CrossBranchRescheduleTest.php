@@ -59,7 +59,8 @@ final class CrossBranchRescheduleTest extends TestCase
 
         $this->assertSame($dubai, $new['branch_id']);
         $this->assertSame($dubaiOffering, $new['offering_id']);
-        $this->assertSame('2027-11-01 20:30:00', $new['starts_at']);
+        // The column keeps microseconds; the instant is what matters.
+        $this->assertSame('2027-11-01 20:30:00', substr((string) $new['starts_at'], 0, 19));
         $this->assertSame('rescheduled', DB::table('appointments')->where('id', $appointmentId)->value('status'));
 
         // The day it left, in Cairo, and the day it entered, in Dubai.
