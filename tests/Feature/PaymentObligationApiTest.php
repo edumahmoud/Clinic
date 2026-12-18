@@ -159,7 +159,8 @@ final class PaymentObligationApiTest extends TestCase
         $mine = $this->book($context, $context['slot']);
         $theirs = $this->book(
             $context,
-            $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-08-03 09:00:00')
+            $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-08-03 09:00:00'),
+            $this->makePatient(),
         );
 
         $this->actingAsPatient($context);
@@ -191,7 +192,7 @@ final class PaymentObligationApiTest extends TestCase
         )->assertStatus(409)->assertJsonPath('reason', 'obligation_not_voidable');
     }
 
-    public function test_an_unpaid_obligation_can_be_voided_and_the_ledger_refuses_updates(): void
+    public function test_an_unpaid_obligation_can_be_voided(): void
     {
         $context = $this->context();
         $appointmentId = $this->book($context, $context['slot']);
@@ -203,6 +204,23 @@ final class PaymentObligationApiTest extends TestCase
             '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/void',
             ['reason' => 'duplicate booking']
         )->assertCreated()->assertJsonPath('state', 'void');
+    }
+
+    public function test_the_ledger_refuses_updates(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        $this->actingAsMember($context);
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments',
+            ['amount_minor' => 25000, 'method' => 'cash'],
+            ['Idempotency-Key' => 'cash-1']
+        )->assertCreated();
+
+        $this->assertSame(1, DB::table('payment_transactions')->count());
 
         $this->expectException(QueryException::class);
 
@@ -212,12 +230,12 @@ final class PaymentObligationApiTest extends TestCase
     /**
      * @param  array<string, string>  $context
      */
-    private function book(array $context, string $slotId): string
+    private function book(array $context, string $slotId, ?string $patientId = null): string
     {
         $result = (new BookingService)->book(
             $context['provider'],
             $slotId,
-            $context['patient'],
+            $patientId ?? $context['patient'],
             $context['member'],
             (string) Str::uuid(),
         );
