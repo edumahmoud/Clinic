@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureGate;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureProviderAccess;
@@ -25,7 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // personal access tokens for the Flutter client.
         $middleware->statefulApi();
 
+        // `account.active` is applied right after auth:sanctum on every authenticated
+        // route, so the user is resolved before the account is checked.
         $middleware->alias([
+            'account.active' => EnsureAccountIsActive::class,
             'provider.access' => EnsureProviderAccess::class,
             'provider.staff' => EnsureProviderStaff::class,
             'provider.capability' => EnsureProviderCapability::class,
