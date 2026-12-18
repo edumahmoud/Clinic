@@ -11,6 +11,7 @@ use App\Livewire\FinanceScreen;
 use App\Livewire\Login;
 use App\Livewire\MedicalRecordScreen;
 use App\Livewire\ReceptionDesk;
+use App\Livewire\ScheduleEditor;
 use App\Livewire\WorkspaceHome;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -69,6 +70,9 @@ Route::middleware(['auth', 'account.active'])->group(function (): void {
     // A patient books their own visit: the page lists the marketplace's active offerings
     // and books through BookingService, the same path the API takes.
     Route::get('book/{provider}', BookingPage::class)->name('book');
+
+    // One offering's working week and its days off.
+    Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
 
     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
