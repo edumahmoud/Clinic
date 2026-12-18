@@ -7,7 +7,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ReportRangeRequest;
 use App\Reports\ProviderReports;
+use App\Reports\ReportExporter;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -20,7 +22,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReportController extends Controller
 {
-    public function __construct(private readonly ProviderReports $reports) {}
+    public function __construct(
+        private readonly ProviderReports $reports,
+        private readonly ReportExporter $exporter,
+    ) {}
 
     public function appointments(ReportRangeRequest $request, string $provider): JsonResponse
     {
@@ -41,6 +46,43 @@ final class ReportController extends Controller
         $filters = $this->filters($request, $provider);
 
         return response()->json($this->reports->rates($provider, $filters));
+    }
+
+    /**
+     * The same report as a file: `format=csv` or `format=pdf`.
+     *
+     * The numbers come from the same service the JSON uses, so an export can never
+     * disagree with the screen it was taken from.
+     */
+    public function export(ReportRangeRequest $request, string $provider, string $report): Response
+    {
+        $format = strtolower((string) $request->query('format', 'csv'));
+
+        if (! in_array($format, ['csv', 'pdf'], true)) {
+            abort(422, 'unsupported_format');
+        }
+
+        $filters = $this->filters($request, $provider);
+
+        $data = match ($report) {
+            'appointments' => $this->reports->appointments($provider, $filters),
+            'revenue' => $this->reports->revenue($provider, $filters),
+            default => $this->reports->rates($provider, $filters),
+        };
+
+        $name = $report.'-'.$filters['from'].'-'.$filters['to'];
+
+        if ($format === 'csv') {
+            return response($this->exporter->csv($report, $data), 200, [
+                'Content-Type' => 'text/csv; charset=UTF-8',
+                'Content-Disposition' => 'attachment; filename="'.$name.'.csv"',
+            ]);
+        }
+
+        return response($this->exporter->pdf($report, $data), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$name.'.pdf"',
+        ]);
     }
 
     /**
