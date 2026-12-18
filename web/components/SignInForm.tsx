@@ -1,13 +1,23 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import type { Locale } from '@/lib/i18n';
 
 type State = { kind: 'idle' } | { kind: 'busy' } | { kind: 'error'; message: string };
 
+/** Only a path on this site is a safe place to return to after signing in. */
+function safeReturnTo(value: string | null, locale: Locale): string {
+  if (value === null || !value.startsWith('/') || value.startsWith('//')) {
+    return `/${locale}/providers`;
+  }
+
+  return value;
+}
+
 export function SignInForm({ locale, labels }: { locale: Locale; labels: Record<string, string> }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [state, setState] = useState<State>({ kind: 'idle' });
 
   async function onSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -31,7 +41,7 @@ export function SignInForm({ locale, labels }: { locale: Locale; labels: Record<
       return;
     }
 
-    router.push(`/${locale}/providers`);
+    router.push(safeReturnTo(searchParams.get('returnTo'), locale));
     router.refresh();
   }
 

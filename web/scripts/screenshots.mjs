@@ -92,12 +92,55 @@ const shots = [
   }],
 ];
 
+function assert(condition, message) {
+  if (!condition) {
+    throw new Error(`guard check failed: ${message}`);
+  }
+  console.log(`guard ok: ${message}`);
+}
+
+/**
+ * The session guard, checked against the running app rather than assumed: a visitor
+ * without the cookie is sent to sign-in carrying the page they asked for, signing in
+ * returns them there, and a signed-in visitor never sees the form again.
+ */
+async function guardChecks(browser, locale, browserLanguage) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: browserLanguage });
+  const page = await context.newPage();
+  const wanted = `/${locale}/offerings/guard-check?from=2026-12-19`;
+  const wantedPath = wanted.split('?')[0];
+
+  await page.goto(`${BASE}${wanted}`, { waitUntil: 'domcontentloaded' });
+  const landed = new URL(page.url());
+  assert(landed.pathname === `/${locale}/sign-in`, `a visitor without a session lands on ${locale} sign-in (got ${landed.pathname})`);
+  assert(
+    landed.searchParams.get('returnTo') === wanted,
+    `sign-in carries the page the visitor asked for (got ${landed.searchParams.get('returnTo')})`,
+  );
+
+  await settled(page, 'form button[type=submit]');
+  await page.fill('input[name=email]', EMAIL);
+  await page.fill('input[name=password]', PASSWORD);
+  await Promise.all([page.waitForURL(`**${wantedPath}**`, { timeout: 45000 }), page.click('button[type=submit]')]);
+  assert(new URL(page.url()).pathname === wantedPath, `signing in returns to ${wantedPath}`);
+
+  await page.goto(`${BASE}/${locale}/sign-in`, { waitUntil: 'domcontentloaded' });
+  assert(
+    new URL(page.url()).pathname === `/${locale}/providers`,
+    `a signed-in visitor asking for ${locale} sign-in is sent to the clinic list`,
+  );
+
+  await context.close();
+}
+
 async function run() {
   await mkdir(OUT, { recursive: true });
 
   for (const locale of locales) {
     const browserLanguage = locale === 'ar' ? 'ar-EG' : 'en-US';
     const browser = await chromium.launch({ args: [`--lang=${browserLanguage}`] });
+
+    await guardChecks(browser, locale, browserLanguage);
 
     for (const width of widths) {
       const context = await browser.newContext({
