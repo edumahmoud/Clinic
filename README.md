@@ -45,6 +45,8 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Hybrid Medical Record Access Model](docs/security/hybrid-medical-record-access-model.md) — visibility scopes, authorization dimensions, role boundaries, and audit requirements.
 - [Logical ERD v2](docs/database/erd-logical-v2.md) — corrected tenant, schedule, booking, occupancy, clinical and finance relationships.
 - [Data Dictionary v2](docs/database/data-dictionary-v2.md) — canonical logical entities, fields, constraints and index requirements.
+- [Archived Database Architecture Review v2](docs/reviews/database-architecture-review-v2.md) — preserved P0/P1 findings and implementation gates from the historical review.
+- [Archived Independent ERD & Data Dictionary Review v1](docs/reviews/erd-data-dictionary-independent-review-v1.md) — preserved independent findings and severity-ranked review record.
 - [ERD v2 Decisions and Open Gates](docs/architecture/erd-v2-decisions-and-open-gates.md) — adopted decisions and unresolved legal/business/clinical launch gates.
 - [Egypt Regulatory & Commercial Research v1](docs/compliance/egypt-regulatory-commercial-research-v1.md) — PDPL, medical confidentiality, CBE/PSP, ETA, commission policy and go-live blockers.
 - [Authorization Matrix v1](docs/security/authorization-matrix-v1.md) — role boundaries and ABAC requirements.
