@@ -67,9 +67,15 @@ final class ReportApiTest extends TestCase
 
         $report->assertOk();
         $report->assertJsonPath('range.day_basis', 'branch local day');
-        $report->assertJsonPath('range.timezone', 'Africa/Cairo');
+        // Without a branch filter the report spans branches, so it names the basis
+        // rather than one timezone.
+        $report->assertJsonPath('range.timezone', 'per branch');
         $report->assertJsonPath('by_day.2027-03-01', 1);
         $report->assertJsonPath('by_day.2027-03-02', 1);
+
+        $this->getJson('/api/v1/providers/'.$provider.'/reports/appointments?from=2027-03-01&to=2027-03-02&branch_id='.$branch)
+            ->assertOk()
+            ->assertJsonPath('range.timezone', 'Africa/Cairo');
 
         // Asking for the second local day alone returns only the after-midnight visit.
         $this->getJson('/api/v1/providers/'.$provider.'/reports/appointments?from=2027-03-02&to=2027-03-02')
