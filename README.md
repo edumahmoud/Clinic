@@ -77,3 +77,8 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 **Phase 1 — Database Blueprint and architecture documentation.**
 
 The schema documented here is a proposed design baseline, not an executable migration or production-ready schema. Before implementation, each module requires reviewed migrations, authorization rules, data-retention decisions, and automated tests.
+
+
+## Implementation handoff
+
+- [GLM Execution Master Prompt](docs/GLM_EXECUTION_MASTER_PROMPT.md) — the single authoritative execution brief for GLM to implement the system in this repository. Read it before making code changes.
