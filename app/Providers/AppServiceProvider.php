@@ -38,6 +38,14 @@ class AppServiceProvider extends ServiceProvider
             return (new ProviderAccess($user->id))->isMember($providerId);
         });
 
+        // One capability gate, used by the routes that need a named capability.
+        Gate::define('provider_capability', function (User $user, string $providerId, string $capability): bool {
+            $access = new ProviderAccess($user->id);
+
+            return $access->hasRole($providerId, 'provider_supervisor')
+                || $access->hasCapability($providerId, $capability);
+        });
+
         // Platform authority is granted to an account, not to a provider membership.
         Gate::define('platform_admin', function (User $user): bool {
             $now = now();

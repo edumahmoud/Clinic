@@ -281,6 +281,8 @@ money: recording a payment is staff-only.
 
 ## 6. Provider operations (member only)
 
+Guard: `provider.access` plus the `operations` capability (or the supervisor).
+
 ### GET `/providers/{provider}/appointments?status=&doctor=&from=&to=&per_page=25`
 
 `from`/`to` are `Y-m-d` compared against the stored UTC timestamps; `per_page` is
@@ -294,6 +296,8 @@ capped at 100.
 ```
 
 ### POST `/providers/{provider}/appointments/{appointment}/{action}`
+
+Guard: the `operations` capability (or the supervisor). A doctor without it gets 403.
 
 `action` is one of `approve`, `reject`, `check-in`, `start`, `complete`, `no-show`.
 
@@ -324,6 +328,8 @@ Rejection frees the slot. Completion and no-show close the reservation and the
 occupancy block; the slot is not reopened because its time has passed.
 
 ### POST `/providers/{provider}/obligations/{obligation}/payments`
+
+Guard: the `finance` capability (or the supervisor).
 
 Headers: `Idempotency-Key` (required).
 
@@ -401,7 +407,7 @@ Supervisor or a member with the `staff` capability. The account must already exi
 
 `email` or `user_id` (one of them), `role` is `provider_supervisor`, `doctor` or
 `booking_employee`, `capabilities` is any subset of `finance`, `collection`, `clinical`,
-`staff`,
+`staff`, `reports`, `operations`,
 `branch_id` is optional and must belong to this provider.
 
 **201** the member object above.
