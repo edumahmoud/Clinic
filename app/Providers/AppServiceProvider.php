@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Authorization\ProviderAccess;
+use App\Models\User;
+use App\Support\DatabaseEngineGuard;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        //
+    }
+
+    public function boot(): void
+    {
+        DatabaseEngineGuard::assertMysqlIsTheDefault();
+
+        // Lazy loading and silently discarded attributes hide bugs; fail loudly
+        // outside production so they are fixed before they reach it.
+        Model::shouldBeStrict(! $this->app->environment('production'));
+
+        // Migrations that drop or truncate tables must never run in production.
+        DB::prohibitDestructiveCommands($this->app->environment('production'));
+
+        // One tenant gate, resolved from the database through ProviderAccess.
+        Gate::define('provider_access', function (User $user, string $providerId): bool {
+            return (new ProviderAccess($user->id))->isMember($providerId);
+        });
+
+        // Credential attempts are limited per client address; the controller
+        // adds a tighter per-email limit on top of this.
+        RateLimiter::for('auth', function (Request $request): Limit {
+            return Limit::perMinute(10)->by((string) $request->ip());
+        });
+
+        // Booking writes are per-user, not per-address: a whole clinic shares one
+        // address, and one patient retrying should not throttle the front desk.
+        RateLimiter::for('bookings', function (Request $request): Limit {
+            $user = $request->user();
+
+            return Limit::perMinute(20)->by($user === null ? (string) $request->ip() : (string) $user->getAuthIdentifier());
+        });
+    }
+}

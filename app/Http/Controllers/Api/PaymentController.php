@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\RecordPaymentRequest;
+use App\Http\Requests\VoidObligationRequest;
+use App\Models\User;
+use App\Payments\ObligationService;
+use App\Payments\PaymentOutcome;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * What a visit costs, and what was actually taken for it.
+ *
+ * Staff record cash and refunds against an obligation behind the provider tenant
+ * gate; a patient can only read the obligation for their own appointment. Nothing
+ * here talks to a payment gateway: this is the record of money, not a way to move
+ * it.
+ */
+final class PaymentController extends Controller
+{
+    public function __construct(private readonly ObligationService $obligations) {}
+
+    public function showForPatient(Request $request, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $record = DB::table('payment_obligations as obligations')
+            ->join('appointments as appointments', function ($join): void {
+                $join->on('appointments.id', '=', 'obligations.appointment_id')
+                    ->on('appointments.provider_id', '=', 'obligations.provider_id');
+            })
+            ->join('patients as patients', 'patients.id', '=', 'appointments.patient_id')
+            ->where('obligations.appointment_id', $appointment)
+            ->where('patients.user_id', (string) $user->id)
+            ->first(['obligations.*']);
+
+        if ($record === null) {
+            throw new NotFoundHttpException('Obligation not found.');
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $record;
+
+        return response()->json([
+            'obligation' => [
+                'id' => (string) $row['id'],
+                'appointment_id' => (string) $row['appointment_id'],
+                'amount_minor' => (int) $row['amount_minor'],
+                'currency' => (string) $row['currency'],
+                'collection_policy' => (string) $row['collection_policy'],
+                'state' => (string) $row['state'],
+            ],
+        ]);
+    }
+
+    public function pay(RecordPaymentRequest $request, string $provider, string $obligation): JsonResponse
+    {
+        $user = $this->user($request);
+
+        return $this->respond($this->obligations->record(
+            $provider,
+            $obligation,
+            ObligationService::PAYMENT,
+            $request->amountMinor(),
+            $request->method(),
+            (string) $user->id,
+            $request->idempotencyKey(),
+            $request->reason(),
+        ));
+    }
+
+    public function refund(RecordPaymentRequest $request, string $provider, string $obligation): JsonResponse
+    {
+        $user = $this->user($request);
+
+        return $this->respond($this->obligations->record(
+            $provider,
+            $obligation,
+            ObligationService::REFUND,
+            $request->amountMinor(),
+            $request->method(),
+            (string) $user->id,
+            $request->idempotencyKey(),
+            $request->reason(),
+        ));
+    }
+
+    public function void(VoidObligationRequest $request, string $provider, string $obligation): JsonResponse
+    {
+        $user = $this->user($request);
+
+        return $this->respond($this->obligations->void(
+            $provider,
+            $obligation,
+            (string) $user->id,
+            $request->reason(),
+        ));
+    }
+
+    private function respond(PaymentOutcome $outcome): JsonResponse
+    {
+        $body = [
+            'state' => $outcome->state,
+            'obligation_id' => $outcome->obligationId,
+            'reason' => $outcome->reason,
+            'replayed' => $outcome->replayed,
+        ];
+
+        return response()->json(
+            array_filter($body, static fn (mixed $value): bool => $value !== null && $value !== false),
+            $outcome->httpStatus(),
+        );
+    }
+
+    private function user(Request $request): User
+    {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        abort_if($user === null, 401);
+
+        return $user;
+    }
+}
