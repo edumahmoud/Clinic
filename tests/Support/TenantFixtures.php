@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Booking\BookingReference;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -193,6 +194,7 @@ trait TenantFixtures
 
         DB::table('appointments')->insert([
             'id' => $id,
+            'booking_reference' => BookingReference::generate(),
             'provider_id' => $providerId,
             'branch_id' => $branchId,
             'patient_id' => $patientId,
