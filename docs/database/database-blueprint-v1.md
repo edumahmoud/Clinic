@@ -1,7 +1,7 @@
 # ClinicFlow — Database Blueprint v1
 
 **Status:** Proposed logical schema for architecture review.  
-**Database:** PostgreSQL.  
+**Database:** MySQL 8.4 LTS/InnoDB.  
 **Important:** This is not an executable migration, and the field list is not yet a production contract. Review domain rules, privacy, retention, and query patterns before implementation.
 
 ## 1. Modeling principles
@@ -298,7 +298,7 @@ Store cancellation actor/reason/policy result and reschedule lineage. Preserve p
 ### waiting_list_entries
 Store patient, doctor/service/branch preference, desired time window, priority policy, and status. Do not promise automatic booking without a fresh atomic availability check.
 
-**Concurrency rule:** For single-capacity slots, lock the slot row with `SELECT ... FOR UPDATE`, verify remaining capacity, create/update the appointment and capacity counter in one short transaction, and check affected-row counts. Add a partial unique index for active single-capacity appointments where the domain model supports it. For variable-duration appointments, use PostgreSQL range/exclusion constraints or another proven serialization strategy to prevent overlapping active appointments. Idempotency keys must be scoped to actor and operation, fingerprint the request, and return the original result on retry.
+**Concurrency rule:** For single-capacity slots, lock the slot row with `SELECT ... FOR UPDATE`, verify remaining capacity, create/update the appointment and capacity counter in one short transaction, and check affected-row counts. Add a partial unique index for active single-capacity appointments where the domain model supports it. For variable-duration appointments, use MySQL 8.4 LTS/InnoDB range/exclusion constraints or another proven serialization strategy to prevent overlapping active appointments. Idempotency keys must be scoped to actor and operation, fingerprint the request, and return the original result on retry.
 
 Do not hold a database transaction open while calling a payment provider. Use a committed temporary hold, call the provider outside the transaction, then confirm only after a verified payment event and a fresh check that the hold remains valid. Define compensation for late payment after hold expiry.
 
@@ -431,7 +431,7 @@ Do not create every possible index. Measure write amplification, selectivity, an
 6. Patient identity matching, dependent/guardian rules, and duplicate-patient merge workflow.
 7. Clinical terminology and medication catalog provenance.
 8. Data retention, consent, residency, and cross-border processing after Egyptian legal review.
-9. PostgreSQL RLS design and connection-pooling/session-context behavior.
+9. MySQL 8.4 LTS/InnoDB RLS design and connection-pooling/session-context behavior.
 10. Partitioning thresholds and read-replica routing rules.
 
 ## 14. Performance and scale validation
