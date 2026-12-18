@@ -15,32 +15,48 @@ const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo!Passw0rd2026';
 const widths = [1440, 1024];
 const locales = ['ar', 'en'];
 
+/**
+ * Wait until the screen is actually painted: the data is in the DOM, no skeleton is
+ * left, and the fonts have settled. A screenshot of a loading state is not evidence.
+ */
+async function settled(page, selector) {
+  await page.waitForSelector(selector, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll('.skeleton').length === 0, { timeout: 30000 });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  await page.waitForTimeout(250);
+}
+
 const shots = [
-  ['01-sign-in', async () => {}],
   ['02-clinics', async (page, locale) => {
     await page.goto(`${BASE}/${locale}/sign-in`, { waitUntil: 'networkidle' });
+    await settled(page, 'form button[type=submit]');
     await page.fill('input[name=email]', EMAIL);
     await page.fill('input[name=password]', PASSWORD);
     await page.click('button[type=submit]');
     await page.waitForURL(`**/${locale}/providers`, { timeout: 30000 });
-    await page.waitForLoadState('networkidle');
+    await settled(page, 'ul.grid li');
   }],
   ['03-services', async (page) => {
     await page.click('ul.grid li a');
     await page.waitForLoadState('networkidle');
+    await settled(page, 'ul.grid li');
   }],
   ['04-slots', async (page) => {
     await page.click('ul.grid li a');
     await page.waitForLoadState('networkidle');
+    await settled(page, 'ul.slot-list li');
   }],
   ['05-confirm', async (page) => {
     await page.click('ul.slot-list li a');
     await page.waitForLoadState('networkidle');
+    await settled(page, 'button.button');
   }],
   ['06-confirmed', async (page) => {
     await page.click('button.button');
     await page.waitForURL('**/confirmed/**', { timeout: 30000 });
-    await page.waitForLoadState('networkidle');
+    await settled(page, '.reference');
   }],
 ];
 
@@ -54,8 +70,9 @@ async function run() {
       const context = await browser.newContext({ viewport: { width, height: 900 }, locale });
       const page = await context.newPage();
 
-      // The first step only needs the sign-in screen; the rest build on it.
+      // The sign-in screen first, once its form is painted.
       await page.goto(`${BASE}/${locale}/sign-in`, { waitUntil: 'networkidle' });
+      await settled(page, 'form button[type=submit]');
       await page.screenshot({ path: `${OUT}/01-sign-in-${locale}-${width}.png`, fullPage: true });
 
       for (const [name, action] of shots.slice(1)) {
