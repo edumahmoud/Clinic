@@ -37,7 +37,7 @@ ClinicFlow uses **MySQL 8.4 LTS with InnoDB** as its sole transactional database
 - Measure lock waits, deadlocks, query plans, pool saturation and throughput under realistic hot-slot skew.
 
 ## Documentation precedence
-This decision and docs/database/physical-database-design-v1.md are authoritative for database engine and physical behavior. Update older drafts rather than copying their PostgreSQL-specific recommendations into implementation. Legacy documents may remain for historical context only if clearly labelled superseded and linked to this decision.
+This decision and docs/database/physical-database-design-v2.md are authoritative for database engine and physical behavior. Update older drafts rather than copying their PostgreSQL-specific recommendations into implementation. Legacy documents may remain for historical context only if clearly labelled superseded and linked to this decision.
 
 ## GLM execution instruction
 Use this decision immediately. Audit every repository file, manifest, Docker/Compose file, CI workflow, package, migration and test for PostgreSQL-specific assumptions. Reconcile conflicts, then implement with MySQL 8.4/InnoDB. Do not pause for another product-owner approval.
