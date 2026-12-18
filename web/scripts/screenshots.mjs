@@ -20,7 +20,13 @@ const locales = ['ar', 'en'];
  * left, and the fonts have settled. A screenshot of a loading state is not evidence.
  */
 async function settled(page, selector) {
-  await page.waitForSelector(selector, { timeout: 30000 });
+  try {
+    await page.waitForSelector(selector, { timeout: 45000 });
+  } catch (error) {
+    const body = await page.evaluate(() => document.body.innerText.slice(0, 800));
+    console.error(`not settled on ${selector} at ${page.url()}\n--- page text ---\n${body}\n---`);
+    throw error;
+  }
   await page.waitForFunction(() => document.querySelectorAll('.skeleton').length === 0, { timeout: 30000 });
   await page.evaluate(async () => {
     await document.fonts.ready;
@@ -36,17 +42,17 @@ const shots = [
     await page.fill('input[name=password]', PASSWORD);
     await page.click('button[type=submit]');
     await page.waitForURL(`**/${locale}/providers`, { timeout: 30000 });
-    await settled(page, 'ul.grid li');
+    await settled(page, 'ul.grid li a');
   }],
   ['03-services', async (page) => {
     await page.click('ul.grid li a');
     await page.waitForLoadState('networkidle');
-    await settled(page, 'ul.grid li');
+    await settled(page, 'ul.grid li a');
   }],
   ['04-slots', async (page) => {
     await page.click('ul.grid li a');
     await page.waitForLoadState('networkidle');
-    await settled(page, 'ul.slot-list li');
+    await settled(page, 'ul.slot-list li a');
   }],
   ['05-confirm', async (page) => {
     await page.click('ul.slot-list li a');
