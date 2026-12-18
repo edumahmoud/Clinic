@@ -61,17 +61,19 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
                 ->name('providers.availability');
             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])
+                ->middleware('provider.capability:operations')
                 ->name('providers.appointments.index');
             Route::post('providers/{provider}/obligations/{obligation}/payments', [PaymentController::class, 'pay'])
-                ->middleware('throttle:bookings')
+                ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.payments');
             Route::post('providers/{provider}/obligations/{obligation}/refunds', [PaymentController::class, 'refund'])
-                ->middleware('throttle:bookings')
+                ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.refunds');
             Route::post('providers/{provider}/obligations/{obligation}/void', [PaymentController::class, 'void'])
-                ->middleware('throttle:bookings')
+                ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.void');
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
+                ->middleware('provider.capability:operations')
                 ->whereIn('action', ['approve', 'reject', 'check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
 

@@ -131,6 +131,13 @@ Anything still open is listed at the end.
 | P13-02 | The first platform grant is an operator command (`platform:grant-admin`), never an HTTP route | someone has to hold the authority before it can be delegated; an HTTP route would be a way to grant yourself the platform |
 | P13-03 | A provider becomes visible only when a platform admin sets it `active`, and `verified_at` follows that decision | owner decision: a clinic stays pending until the platform opens it. The self-activation switch was removed, so a clinic cannot open itself |
 
+## Phase 14 — capabilities on money and operations
+
+| # | Decision | Why |
+|---|---|---|
+| P14-01 | The ledger routes need the `finance` capability, and the appointment list and its transitions need `operations`; the supervisor holds every capability by role | an active membership was enough to take money and move appointments, which the authorization matrix never allowed. Naming the capability keeps the route guard explicit and testable |
+| P14-02 | One `provider.capability:<name>` middleware over a single `provider_capability` gate, rather than a gate per capability | a new capability is one migration and one route attribute, not a new gate, a new middleware and a new alias |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
