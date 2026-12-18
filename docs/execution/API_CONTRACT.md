@@ -393,7 +393,7 @@ Supervisor only. Every membership of the provider with its active grants.
 
 ### POST `/providers/{provider}/members`
 
-Supervisor only. The account must already exist.
+Supervisor or a member with the `staff` capability. The account must already exist.
 
 ```json
 {"email": "doctor@clinic.test", "role": "doctor", "capabilities": ["clinical"], "branch_id": null}
@@ -401,6 +401,7 @@ Supervisor only. The account must already exist.
 
 `email` or `user_id` (one of them), `role` is `provider_supervisor`, `doctor` or
 `booking_employee`, `capabilities` is any subset of `finance`, `collection`, `clinical`,
+`staff`,
 `branch_id` is optional and must belong to this provider.
 
 **201** the member object above.
@@ -409,12 +410,14 @@ Supervisor only. The account must already exist.
 | --- | --- |
 | 409 | `membership_exists` |
 | 404 | `user_not_found`, `branch_not_found` |
+| 403 | `supervisor_required` — granting the supervisor role or the `staff` capability needs a supervisor |
 | 422 | missing `email`/`user_id`, unknown role or capability, unknown email |
 
 ### PATCH `/providers/{provider}/members/{membership}`
 
-Supervisor only. `role` replaces the role; `capabilities` replaces the whole set (an
-empty array clears it). Either field may be omitted.
+Supervisor or a member with the `staff` capability. `role` replaces the role;
+`capabilities` replaces the whole set (an empty array clears it). Either field may be
+omitted.
 
 ```json
 {"role": "booking_employee", "capabilities": ["collection"]}
@@ -425,6 +428,7 @@ empty array clears it). Either field may be omitted.
 | Code | `reason` |
 | --- | --- |
 | 403 | `self_change` — a capability change or the supervisor role on the caller's own membership |
+| 403 | `supervisor_required` — a `staff`-only delegate changing a supervisor's membership, or granting the supervisor role or `staff` capability |
 | 409 | `last_supervisor` — the provider would be left without a supervisor (demoting yourself is allowed only while another supervisor remains) |
 | 404 | `membership_not_found` |
 

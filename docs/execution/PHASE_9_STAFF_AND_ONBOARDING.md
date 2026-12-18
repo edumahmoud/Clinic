@@ -17,10 +17,16 @@ provider at all.
 | POST | `/api/v1/providers/{provider}/members/{membership}/activate` | same |
 
 `provider.staff` is a new gate: an active `provider_supervisor` role grant in that
-provider, resolved through `ProviderAccess` from the database. It runs after
-`provider.access`, so the caller is already an active member; the gate is the
-authorization matrix's row "Provider staff assignments: Provider Supervisor, assigned
-provider". A booking employee who is a member of the provider still gets 403.
+provider, **or** the `staff` capability, resolved through `ProviderAccess` from the
+database. It runs after `provider.access`, so the caller is already an active member; a
+booking employee who is a member of the provider still gets 403.
+
+The `staff` capability (owner decision on Q-09) is how a provider delegates people
+management without handing over finance, collection or clinical work. A delegate may
+hire and change roles, but only a supervisor may grant the `provider_supervisor` role
+or the `staff` capability itself, and only a supervisor may demote, suspend or
+reactivate a supervisor's membership — otherwise a delegate could widen its own
+authority or remove the administrator who delegated to it (403 `supervisor_required`).
 
 ## Invariants
 

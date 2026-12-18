@@ -38,10 +38,13 @@ class AppServiceProvider extends ServiceProvider
             return (new ProviderAccess($user->id))->isMember($providerId);
         });
 
-        // Staff assignments belong to the provider supervisor alone
-        // (authorization-matrix-v1, "Provider staff assignments").
+        // Staff assignments: the supervisor, or a member the supervisor handed the
+        // `staff` capability to (owner decision on Q-09).
         Gate::define('provider_staff', function (User $user, string $providerId): bool {
-            return (new ProviderAccess($user->id))->hasRole($providerId, 'provider_supervisor');
+            $access = new ProviderAccess($user->id);
+
+            return $access->hasRole($providerId, 'provider_supervisor')
+                || $access->hasCapability($providerId, 'staff');
         });
 
         // Credential attempts are limited per client address; the controller
