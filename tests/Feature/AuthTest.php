@@ -167,6 +167,8 @@ final class AuthTest extends TestCase
 
     private function tokenFor(string $email, string $password): string
     {
+        $this->makeCredentials($email, $password);
+
         $response = $this->postJson('/api/v1/auth/token', [
             'email' => $email,
             'password' => $password,
