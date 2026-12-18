@@ -1,7 +1,7 @@
 # ClinicFlow — ERD v2 Decisions and Open Gates
 
 **Branch:** design/erd-dictionary-v2  
-**Status:** proposed design decisions; unresolved matters remain explicit launch gates.
+**Status:** proposed design decisions; collection ownership, configurable commission policy and patient-controlled record sharing have been decided at product level. Legal, accounting and clinical implementation details remain launch gates.
 
 ## Adopted technical decisions
 
@@ -26,14 +26,26 @@ Egypt-first, EGP, Arabic-first, Africa/Cairo branch timezone; provider/doctor/br
 
 ## Unresolved launch gates — no invented assumptions
 
-### G-01 Merchant of record / collection ownership
-Decide whether platform collects as merchant/agent or providers collect directly. This controls gateway accounts, invoices, tax, refund and chargeback responsibility, settlement and legal contracts. Require Egypt-qualified legal/accounting review.
+### G-01 Merchant of record / collection ownership — product decision recorded
+**Decision:** Each clinic collects its own appointment payments directly. The platform does not collect clinic funds for later distribution.
 
-### G-02 Commission and settlement policy
-Approve percentage/fixed/mixed calculation, calculation base (gross/net/tax/fees), provider/service overrides, effective dates, refund treatment, payout frequency/minimum and reconciliation. No payout automation until approved.
+**Design consequences:** Model provider-owned merchant/gateway configuration where supported; scope every payment attempt and transaction to the collecting provider/clinic and its merchant account; keep online and pay-at-clinic flows distinct; record clinic receipts; make refunds, disputes, invoices and reconciliation attributable to the collecting clinic. Do not model clinic proceeds as platform-held payable balances or run platform-to-clinic payouts for these transactions.
 
-### G-03 Consent, legal basis and retention
-Approve purpose taxonomy, lawful-basis categories, patient access/correction/export, retention/deletion, breach response, residency/cross-border processing and emergency access with Egypt-specific counsel and clinical governance. Consent is not assumed to be the only lawful basis.
+**Still requires Egypt-qualified legal/accounting review:** merchant-of-record identity, tax invoice issuer, gateway contracting/KYC, refund and chargeback responsibility, and whether the chosen gateway supports this provider-direct marketplace arrangement. The product decision does not establish legal status.
+
+### G-02 Commission policy — product decision recorded
+**Decision:** Commission remains configurable by the platform according to the agreement with each doctor; no universal fixed rate is assumed.
+
+**Design consequences:** Support versioned, effective-dated agreements and configurable percentage/fixed/hybrid terms, with optional provider/service/doctor scope. Snapshot the applicable agreement and calculation inputs against the relevant booking/charge so later edits do not rewrite history. Expose the agreed amount/obligation clearly to the doctor and clinic.
+
+**Still open before implementation:** calculation base (gross/net/tax/gateway fees), who invoices/collects the commission, treatment of cancellations/refunds/chargebacks, whether commission is charged to doctor or clinic, and reconciliation/collection schedule. Because clinics collect directly, do not assume automatic netting from clinic funds; commission collection needs a separately approved mechanism and contractual/accounting review.
+
+### G-03 Patient record sharing and privacy — product decision recorded
+**Decision:** A doctor may access a patient's medical history only after the patient has given prior, explicit permission for that sharing.
+
+**Design consequences:** Use a patient-controlled, purpose- and recipient-scoped access grant/consent with clear scope, start/expiry, revocation and audit trail. Enforce authorization on every read/export (not only in the UI); default to deny; show the patient which doctor/clinic can access what; log sensitive access. A booking or doctor-clinic affiliation alone does not grant access to the patient's prior history.
+
+**Still requires clinical/legal approval:** emergency/break-glass access, treatment-related records created during the current encounter, consent wording and proof, retention, correction/export, lawful-basis mapping, minors/dependents, and Egypt-specific privacy obligations. Prior permission is the product default; do not encode it as the only possible legal basis without counsel.
 
 ### G-04 Dependents and minors
 Deferred. If enabled later, require verified guardian identity and relationship evidence, scoped authority, effective/expiry dates, revocation, age transition and clinical/legal exceptions. A relationship row never grants access by itself.
