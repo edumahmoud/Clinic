@@ -37,7 +37,8 @@ final class ReportApiTest extends TestCase
         $response->assertJsonPath('totals.by_status.cancelled_by_patient', 1);
         $response->assertJsonPath('by_day.2027-03-01', 2);
         $response->assertJsonPath('by_day.2027-03-02', 2);
-        $response->assertJsonPath('range.day_basis', 'UTC');
+        $response->assertJsonPath('range.day_basis', 'branch local day');
+        $response->assertJsonPath('range.timezone', 'per branch');
 
         // The April appointment is outside the range, and the branch filter excludes
         // the other branch's appointment.
@@ -45,6 +46,35 @@ final class ReportApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('totals.appointments', 1)
             ->assertJsonPath('totals.by_status.completed', 1);
+    }
+
+    public function test_a_late_evening_appointment_belongs_to_its_local_day(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider, 'CAI');
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient();
+
+        // 23:30 and 00:30 in Cairo: the same UTC date, two different local days.
+        $this->appointment($provider, $branch, $offering, $doctor, $patient, '2027-03-01 21:30:00', 'completed');
+        $this->appointment($provider, $branch, $offering, $doctor, $patient, '2027-03-01 22:30:00', 'completed');
+
+        $this->authenticate($this->supervisorFor($provider));
+
+        $report = $this->getJson('/api/v1/providers/'.$provider.'/reports/appointments?from=2027-03-01&to=2027-03-02');
+
+        $report->assertOk();
+        $report->assertJsonPath('range.day_basis', 'branch local day');
+        $report->assertJsonPath('range.timezone', 'Africa/Cairo');
+        $report->assertJsonPath('by_day.2027-03-01', 1);
+        $report->assertJsonPath('by_day.2027-03-02', 1);
+
+        // Asking for the second local day alone returns only the after-midnight visit.
+        $this->getJson('/api/v1/providers/'.$provider.'/reports/appointments?from=2027-03-02&to=2027-03-02')
+            ->assertOk()
+            ->assertJsonPath('totals.appointments', 1);
     }
 
     public function test_the_revenue_report_comes_from_the_ledger(): void
