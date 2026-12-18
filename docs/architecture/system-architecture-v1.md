@@ -26,7 +26,7 @@ flowchart TB
   MOB --> API
   API --> AUTH[Identity & Policy]
   API --> MOD[Domain Modules]
-  MOD --> PG[(PostgreSQL)]
+  MOD --> PG[(MySQL 8.4/InnoDB)]
   MOD --> REDIS[(Redis)]
   MOD --> OUT[Transactional Outbox]
   OUT --> WORK[Queue Workers]
@@ -59,7 +59,7 @@ Each module owns its tables and application services; cross-module writes go thr
 
 ## 4. Core flows
 ### Booking
-Client -> API auth/policy -> BookingService -> PostgreSQL transaction: idempotency claim, slot lock, schedule check, expire stale claims, unique reservation, doctor occupancy guard-row serialization and overlap check, appointment/payment obligation/history/outbox -> commit. Worker then contacts PSP or sends notification. No external network call inside transaction. Cache can display availability but booking revalidates in PostgreSQL.
+Client -> API auth/policy -> BookingService -> MySQL 8.4/InnoDB transaction: idempotency claim, slot lock, schedule check, expire stale claims, unique reservation, doctor occupancy guard-row serialization and overlap check, appointment/payment obligation/history/outbox -> commit. Worker then contacts PSP or sends notification. No external network call inside transaction. Cache can display availability but booking revalidates in MySQL 8.4/InnoDB.
 
 ### Clinic approval
 Pending request reserves capacity for bounded 30 minutes. Authorized branch approver approves/rejects. Approval transaction updates appointment/reservation, histories and outbox. If online payment selected, checkout begins after approval with 10-minute hold. Rejection/expiry releases slot atomically.
@@ -102,7 +102,7 @@ Each clinic has PSP merchant/submerchant account. PSP settles directly to clinic
 
 ## 8. Scale and resilience model
 - Stateless web/API replicas behind load balancer; horizontal queue workers.
-- PostgreSQL primary with HA/failover and PITR; read replicas for stale-tolerant reads only.
+- MySQL 8.4/InnoDB primary with HA/failover and point-in-time recovery using binary logs; read replicas for stale-tolerant reads only.
 - Redis HA for queues/cache/rate limiting, but correctness survives Redis loss.
 - Outbox/inbox for at-least-once async processing.
 - Circuit breakers/timeouts for PSP/SMS/email; retries only idempotent operations; dead-letter queues and operator replay.
@@ -120,7 +120,7 @@ Each target must be tied to workload, instrumentation and load-test report.
 
 ## 10. Delivery sequence
 1. Close P0 schema rules and regulatory blockers.
-2. Physical PostgreSQL prototype and tenant key matrix.
+2. Physical MySQL 8.4/InnoDB prototype and tenant key matrix.
 3. Identity/provider/catalogue/scheduling foundations.
 4. Atomic booking and concurrency proof.
 5. Clinic direct payments + commission agreement ledger.
