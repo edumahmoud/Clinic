@@ -24,6 +24,14 @@
 ## Release-one scope
 Egypt-first, EGP, Arabic-first, Africa/Cairo branch timezone; provider/doctor/branch/service marketplace; individual appointments; instant and approval modes; online and pay-at-clinic options; self-managed adult patient accounts only; hybrid clinical record with explicit sharing and audited access.
 
+## Research-backed decisions and implementation policy
+
+- **Clinic-direct collection is the release-one model:** each clinic is the payee for its own charges using its own PSP merchant account or a PSP-approved sub-merchant arrangement. ClinicFlow does not pool, hold, wallet, split or pay out clinic proceeds. Written PSP/acquirer confirmation is mandatory.
+- **Commission is agreement-driven:** platform admin configures a signed, versioned agreement per doctor/clinic/service as applicable. No default rate is imposed. Recommended contract template: percentage/fixed/hybrid; explicit liable party, calculation basis, tax and gateway-fee treatment, earning trigger, cancellation/refund/no-show/chargeback treatment, invoice issuer and separate collection method. Proposed operational default is completed appointment, consultation fee excluding separately stated taxes, gateway fee not deducted unless contract says so, and separate platform invoice/collection. This is a recommended commercial template, not a statutory rule.
+- **Medical-history sharing defaults to deny:** prior explicit patient authorization is required for a named doctor and stated purpose/scope/time. Revoke capability and read/export audit are mandatory. Statutory and clinical exceptions, including emergencies, require narrow break-glass controls and legal/medical approval.
+- **PDPL compliance is a launch blocker:** Law 151/2020 and Executive Regulations Decree 816/2025 cover sensitive health data, consent, licensing/permits, retention, rights, breach response and cross-border transfers. The reported one-year transition deadline ended 31 October 2026; verify the entity's current PDPC status with counsel before any real patient data is processed.
+- **Tax is not hard-coded:** clinic invoice/receipt and platform commission invoice treatment depend on the taxpayer, transaction and ETA phase. No VAT rate or medical exemption is assumed.
+
 ## Unresolved launch gates — no invented assumptions
 
 ### G-01 Merchant of record / collection ownership — product decision recorded
@@ -63,6 +71,9 @@ Default recommended truth table:
 ### G-07 Capacity targets
 Define peak concurrent booking attempts, active providers/branches, daily appointment volume, search QPS, API p95/p99, availability and recovery objectives. “Millions daily” is not a capacity claim until workload is defined and load-tested.
 
+## Research reference
+See [Egypt Regulatory & Commercial Design Research v1](../compliance/egypt-regulatory-commercial-research-v1.md) for source links, research date, proposed commission template, legal limitations and go-live blockers.
+
 ## Engineering gates before migrations
 1. Select PostgreSQL major version and prototype btree_gist exclusion constraints.
 2. Concurrent tests: slot oversell, cross-slot doctor overlap, expiry/payment race, reschedule race, idempotency replay and webhook duplicates.
@@ -74,4 +85,4 @@ Define peak concurrent booking attempts, active providers/branches, daily appoin
 8. Threat model and privacy impact assessment before real patient data.
 
 ## Approval boundary
-ERD v2 and Data Dictionary v2 are a corrected design baseline on a review branch, not approved production migrations. No app code, migrations, production settings or deployments are changed by this documentation work.
+ERD v2 and Data Dictionary v2 are a corrected design baseline on a review branch, not approved production migrations. No app code, migrations, production settings or deployments are changed by this documentation work. This design approval is not a legal compliance certification.
