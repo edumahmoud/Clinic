@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
+use App\Booking\GuardLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -52,6 +53,19 @@ final class ScheduleLeaves
         $scheduleId = (string) $row['id'];
 
         return DB::transaction(function () use ($providerId, $scheduleId, $actorId, $startsAt, $endsAt, $reason): array {
+            // A leave is a write that consumes doctor time, so it queues behind every
+            // booking in its window instead of racing one: without this lock a booking
+            // that commits between the strand check and the block below leaves a
+            // confirmed patient inside the leave.
+            $doctorId = (string) DB::table('doctor_service_branches')
+                ->where('provider_id', $providerId)
+                ->where('id', $this->offeringId($providerId, $scheduleId))
+                ->value('doctor_profile_id');
+
+            if ($doctorId !== '') {
+                GuardLock::lockRange($doctorId, $startsAt, $endsAt);
+            }
+
             $overlap = DB::table('schedule_exceptions')
                 ->where('provider_id', $providerId)
                 ->where('schedule_id', $scheduleId)
