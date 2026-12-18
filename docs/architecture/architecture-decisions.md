@@ -13,7 +13,7 @@ Use Laravel with PHP versions supported by the selected Laravel release. Organiz
 
 ## ADR-003 — MySQL 8.4 LTS/InnoDB
 
-MySQL 8.4 LTS/InnoDB is the transactional source of truth. Use foreign keys, explicit constraints, appropriate composite/partial indexes, and transactions. Consider partitioning only after measured table growth and query patterns justify it.
+MySQL 8.4 LTS/InnoDB is the transactional source of truth. Use foreign keys, explicit constraints, appropriate composite indexes and generated-column-based conditional unique indexes, and transactions. Consider partitioning only after measured table growth and query patterns justify it.
 
 ## ADR-004 — Unified Flutter application
 
@@ -31,7 +31,7 @@ Start with a modular monolith. Define module ownership, internal interfaces, and
 
 MySQL 8.4 LTS/InnoDB controls final availability and booking. Lock the relevant capacity/slot row inside a short transaction, validate availability, create the appointment, and update capacity atomically. Add database constraints as a final integrity barrier. Redis may accelerate reads but is never the booking authority.
 
-For variable-duration appointments, model time ranges and evaluate MySQL 8.4 LTS/InnoDB range/exclusion constraints to prevent overlapping active appointments.
+For variable-duration appointments, store UTC start/end columns and prevent overlaps using stable doctor/date guard rows locked in deterministic order, followed by indexed active half-open interval checks inside the same InnoDB transaction. MySQL has no native range/exclusion constraint.
 
 ## ADR-008 — RBAC plus ABAC
 
