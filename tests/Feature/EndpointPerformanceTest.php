@@ -170,6 +170,18 @@ final class EndpointPerformanceTest extends TestCase
         $this->makeCapabilityGrant($provider, $membership, 'clinical');
         $this->makeCapabilityGrant($provider, $membership, 'reports');
 
+        // The audit trail is the supervisor's, so the member measuring it is one.
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $branches = [];
 
         foreach (['MAIN', 'NORTH', 'SOUTH'] as $code) {
