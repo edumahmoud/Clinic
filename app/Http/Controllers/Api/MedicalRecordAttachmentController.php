@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Medical\MedicalRecordAttachments;
 use App\Medical\MedicalRefused;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -22,6 +24,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class MedicalRecordAttachmentController extends Controller
 {
+    use RecordsAudit;
+
     public function __construct(private readonly MedicalRecordAttachments $attachments) {}
 
     public function index(Request $request, string $provider, string $record): JsonResponse
@@ -62,7 +66,19 @@ final class MedicalRecordAttachmentController extends Controller
     public function destroy(Request $request, string $provider, string $record, string $attachment): JsonResponse
     {
         return $this->attempt(function () use ($provider, $record, $attachment, $request): JsonResponse {
+            $filename = DB::table('medical_record_attachments')
+                ->where('provider_id', $provider)
+                ->where('id', $attachment)
+                ->value('filename');
+
             $this->attachments->delete($provider, $record, $attachment, $this->user($request));
+
+            // A clinical attachment is evidence: removing one is recorded with who did it
+            // and which file it was.
+            $this->audit($request, $provider, 'attachment.deleted', 'medical_record_attachment', $attachment, [
+                'filename' => is_string($filename) ? $filename : null,
+                'medical_record_id' => $record,
+            ], []);
 
             return response()->json(['deleted' => true]);
         });
