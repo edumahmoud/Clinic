@@ -45,10 +45,16 @@ final class MeMembershipController extends Controller
             return response()->json(['data' => []]);
         }
 
-        $membershipIds = $memberships->pluck('id')->all();
+        // A grant only counts while its membership is active: the same rule
+        // ProviderAccess applies, so this list can never promise more than the API
+        // will allow. A suspended membership still appears, with its status.
+        $activeMembershipIds = $memberships
+            ->filter(static fn (object $membership): bool => (string) $membership->status === 'active')
+            ->pluck('id')
+            ->all();
 
-        $roles = $this->effectiveGrants('provider_role_assignments', 'role', $membershipIds);
-        $capabilities = $this->effectiveGrants('provider_capability_assignments', 'capability', $membershipIds);
+        $roles = $this->effectiveGrants('provider_role_assignments', 'role', $activeMembershipIds);
+        $capabilities = $this->effectiveGrants('provider_capability_assignments', 'capability', $activeMembershipIds);
 
         $branchIds = $roles->pluck('branch_id')
             ->merge($capabilities->pluck('branch_id'))
@@ -105,6 +111,10 @@ final class MeMembershipController extends Controller
      */
     private function effectiveGrants(string $table, string $column, array $membershipIds): Collection
     {
+        if ($membershipIds === []) {
+            return collect();
+        }
+
         $now = now();
 
         return DB::table($table)
