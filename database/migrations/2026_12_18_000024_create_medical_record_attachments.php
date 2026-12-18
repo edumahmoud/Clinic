@@ -45,8 +45,8 @@ return new class extends Migration
         });
 
         DB::statement(
-            "ALTER TABLE `medical_record_attachments` ADD CONSTRAINT `medical_record_attachments_size_chk`
-             CHECK (`byte_size` > 0 AND `byte_size` <= 10485760)"
+            'ALTER TABLE `medical_record_attachments` ADD CONSTRAINT `medical_record_attachments_size_chk`
+             CHECK (`byte_size` > 0 AND `byte_size` <= 10485760)'
         );
     }
 
