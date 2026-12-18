@@ -129,8 +129,11 @@ final class OnlinePayments
         $event = $this->gateway->parseWebhook($request);
         $eventRowId = (string) Str::uuid();
 
-        // The provider's event id is the idempotency key of the whole path. If it is
-        // already here, this is a redelivery and nothing else happens.
+        // The provider's event id and its kind are the idempotency key of the whole path:
+        // a payment and a refund can share an id, and a redelivery of either must change
+        // nothing. The row and the work that follows are one transaction, so a crash in
+        // the middle leaves a row that says it has not been applied rather than one that
+        // claims it was.
         $inserted = DB::table('online_payment_webhook_events')->insertOrIgnore([
             'id' => $eventRowId,
             'gateway' => $gatewayName,
@@ -144,9 +147,35 @@ final class OnlinePayments
         ]);
 
         if ($inserted === 0) {
-            return ['status' => 'duplicate', 'event_id' => $event->eventId];
+            // Seen before. If it was applied, this is a redelivery and nothing happens. If
+            // it is still `received`, the first attempt died before finishing, so this
+            // delivery is the retry the provider is giving us.
+            $existing = DB::table('online_payment_webhook_events')
+                ->where('gateway', $gatewayName)
+                ->where('event_id', $event->eventId)
+                ->where('kind', $event->kind)
+                ->first();
+
+            /** @var array<string, mixed> $row */
+            $row = $existing === null ? [] : (array) $existing;
+
+            if (($row['status'] ?? '') !== 'received') {
+                return ['status' => 'duplicate', 'event_id' => $event->eventId, 'kind' => $event->kind];
+            }
+
+            $eventRowId = (string) $row['id'];
         }
 
+        return DB::transaction(fn (): array => $this->applyEvent($event, $eventRowId));
+    }
+
+    /**
+     * Apply one verified event to the intent, the appointment and the ledger.
+     *
+     * @return array<string, mixed>
+     */
+    private function applyEvent(GatewayEvent $event, string $eventRowId): array
+    {
         $intent = $this->intentFor($event);
 
         if ($intent === null) {
@@ -173,13 +202,11 @@ final class OnlinePayments
             return ['status' => 'rejected', 'reason' => 'amount_or_currency_mismatch'];
         }
 
-        $outcome = match ($event->kind) {
+        return match ($event->kind) {
             GatewayEvent::PAYMENT_SUCCEEDED => $this->applyPayment($providerId, $obligationId, $intent, $event, $eventRowId),
             GatewayEvent::REFUND_SUCCEEDED => $this->applyRefund($providerId, $obligationId, $intent, $event, $eventRowId),
             default => $this->applyFailure($intent, $event, $eventRowId),
         };
-
-        return $outcome;
     }
 
     /**
@@ -411,7 +438,7 @@ final class OnlinePayments
             $event->amountMinor,
             $this->gateway->name(),
             null,
-            'psp:'.$event->eventId,
+            'psp:'.$event->eventId.':'.$event->kind,
             'gateway_refund',
         );
 
