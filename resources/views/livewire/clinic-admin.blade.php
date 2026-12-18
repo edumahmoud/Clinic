@@ -70,6 +70,43 @@
     </div>
 
     <div class="card">
+        <h2>{{ __('app.admin.offerings') }}</h2>
+
+        @if ($offerings === [])
+            <p class="empty">{{ __('app.admin.no_offerings') }}</p>
+        @else
+            <table>
+                <thead>
+                    <tr>
+                        <th>{{ __('app.booking.service') }}</th>
+                        <th>{{ __('app.desk.doctor') }}</th>
+                        <th>{{ __('app.desk.branch') }}</th>
+                        <th>{{ __('app.booking.price') }}</th>
+                        <th>{{ __('app.status') }}</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($offerings as $offering)
+                        <tr wire:key="offering-{{ $offering['id'] }}">
+                            <td>{{ $offering['service'] }}</td>
+                            <td>{{ $offering['doctor'] }}</td>
+                            <td>{{ $offering['branch'] }}</td>
+                            <td>{{ $offering['price'] }}</td>
+                            <td><span class="badge">{{ $offering['status'] }}</span></td>
+                            <td>
+                                <a href="{{ route('schedule', ['provider' => $provider, 'offering' => $offering['id']]) }}">
+                                    {{ __('app.schedule.title') }}
+                                </a>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </div>
+
+    <div class="card">
         <h2>{{ __('app.admin.staff') }}</h2>
 
         @if ($members === [])

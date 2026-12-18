@@ -198,10 +198,37 @@ final class ClinicAdmin extends Component
 
         $members = (new ProviderStaff)->members($this->provider);
 
+        $offerings = DB::table('doctor_service_branches as o')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'o.branch_id')
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'o.doctor_profile_id')
+            ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
+            ->where('o.provider_id', $this->provider)
+            ->orderBy('o.created_at')
+            ->get([
+                'o.id',
+                'o.status',
+                'o.price_minor',
+                'o.currency',
+                's.name_en as service_name',
+                'b.name as branch_name',
+                'u.name as doctor_name',
+            ])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'service' => (string) ($row->service_name ?? '—'),
+                'doctor' => $row->doctor_name === null ? '—' : (string) $row->doctor_name,
+                'branch' => $row->branch_name === null ? '—' : (string) $row->branch_name,
+                'price' => number_format(((int) $row->price_minor) / 100, 2).' '.((string) $row->currency),
+                'status' => (string) $row->status,
+            ])
+            ->all();
+
         return view('livewire.clinic-admin', [
             'branches' => $branches,
             'services' => $services,
             'members' => $members,
+            'offerings' => $offerings,
         ]);
     }
 }
