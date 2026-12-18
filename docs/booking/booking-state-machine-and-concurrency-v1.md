@@ -116,7 +116,7 @@ The v2 design allows either deriving active reservation count under lock or a si
 
 A slot lock prevents overselling one slot, but not booking two different overlapping slots for the same doctor.
 
-For capacity-one doctor occupancy, prototype a dedicated `doctor_time_reservations` table with MySQL 8.4/InnoDB doctor/date guard rows locked with SELECT ... FOR UPDATE in deterministic order, then indexed half-open interval overlap queries over active occupancy rows. Use generated nullable columns plus unique indexes for conditional active-slot uniqueness; Use MySQL 8.4/InnoDB guard rows and generated nullable columns with unique indexes for conditional active-slot uniqueness. Do not rely on application “check then insert” alone.
+For capacity-one doctor occupancy, prototype a dedicated `doctor_time_reservations` table with MySQL 8.4/InnoDB doctor/date guard rows locked with SELECT ... FOR UPDATE in deterministic order, then indexed half-open interval overlap queries over active occupancy rows. Use MySQL 8.4/InnoDB doctor/date guard rows for serialized overlap checks and generated nullable columns plus unique indexes for conditional active-slot uniqueness. Do not rely on application “check then insert” alone.
 
 For group sessions, use a session/resource capacity model; do not apply capacity-one exclusion to group capacity.
 
