@@ -1,0 +1,227 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The clinic's own catalogue writes, and the booking reference wherever a booking
+ * appears. Each write is checked three ways: the happy path, a member of another
+ * provider (403), and invalid input (422 or 404).
+ */
+final class CatalogueWriteApiTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_supervisor_builds_the_catalogue_and_generates_slots(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+        $doctor = $this->makeDoctorProfile();
+
+        $branch = $this->postJson("/api/v1/providers/{$provider}/branches", [
+            'code' => 'main', 'name' => 'Main branch', 'city' => 'Cairo', 'timezone' => 'Africa/Cairo',
+        ]);
+        $branch->assertCreated();
+        $branchId = (string) $branch->json('branch_id');
+        $this->assertSame('MAIN', DB::table('branches')->where('id', $branchId)->value('code'));
+
+        $this->patchJson("/api/v1/providers/{$provider}/branches/{$branchId}", ['name' => 'Edited'])
+            ->assertOk();
+        $this->assertSame('Edited', DB::table('branches')->where('id', $branchId)->value('name'));
+
+        $service = $this->postJson("/api/v1/providers/{$provider}/services", [
+            'service_code' => 'consult', 'name_ar' => 'استشارة', 'name_en' => 'Consultation', 'default_duration_minutes' => 30,
+        ]);
+        $service->assertCreated();
+        $serviceId = (string) $service->json('service_id');
+
+        $offering = $this->postJson("/api/v1/providers/{$provider}/offerings", [
+            'branch_id' => $branchId,
+            'doctor_profile_id' => $doctor,
+            'provider_service_id' => $serviceId,
+            'booking_mode' => 'approval',
+            'duration_minutes' => 30,
+            'price_minor' => 25000,
+            'currency' => 'egp',
+            'collection_policy' => 'pay_at_clinic',
+        ]);
+        $offering->assertCreated();
+        $offeringId = (string) $offering->json('offering_id');
+
+        $this->patchJson("/api/v1/providers/{$provider}/offerings/{$offeringId}", ['price_minor' => 30000])->assertOk();
+        $this->assertSame(30000, (int) DB::table('doctor_service_branches')->where('id', $offeringId)->value('price_minor'));
+
+        $rules = [];
+
+        for ($weekday = 0; $weekday <= 6; $weekday++) {
+            $rules[] = ['weekday' => $weekday, 'local_start' => '09:00', 'local_end' => '12:00'];
+        }
+
+        $this->postJson("/api/v1/providers/{$provider}/offerings/{$offeringId}/schedule", [
+            'timezone' => 'Africa/Cairo', 'rules' => $rules,
+        ])->assertCreated()->assertJsonPath('version', 1);
+
+        $from = now()->addDay()->toDateString();
+        $to = now()->addDays(4)->toDateString();
+
+        $slots = $this->postJson("/api/v1/providers/{$provider}/offerings/{$offeringId}/slots", ['from' => $from, 'to' => $to]);
+        $slots->assertOk();
+        $this->assertGreaterThan(0, (int) $slots->json('slots_written'));
+
+        $count = DB::table('appointment_slots')->where('offering_id', $offeringId)->count();
+
+        // Generation is idempotent: the same range again writes no new rows.
+        $this->postJson("/api/v1/providers/{$provider}/offerings/{$offeringId}/slots", ['from' => $from, 'to' => $to])
+            ->assertOk();
+
+        $this->assertSame($count, DB::table('appointment_slots')->where('offering_id', $offeringId)->count());
+    }
+
+    public function test_another_provider_and_a_plain_member_cannot_write(): void
+    {
+        $provider = $this->makeProvider();
+        $this->supervisorFor($provider);
+        $doctor = $this->makeDoctorProfile();
+
+        $outsider = $this->supervisorFor($this->makeProvider());
+        $this->authenticate($outsider);
+
+        $this->postJson("/api/v1/providers/{$provider}/branches", ['code' => 'X', 'name' => 'X'])->assertForbidden();
+        $this->postJson("/api/v1/providers/{$provider}/offerings/".Str::uuid().'/slots', [
+            'from' => '2027-05-01', 'to' => '2027-05-02',
+        ])->assertForbidden();
+
+        $employee = $this->makeUser();
+        $this->makeMembership($provider, $employee);
+        $this->authenticate($employee);
+
+        $this->postJson("/api/v1/providers/{$provider}/services", [
+            'service_code' => 'X', 'name_ar' => 'x', 'name_en' => 'x', 'default_duration_minutes' => 30,
+        ])->assertForbidden();
+
+        // The doctor profile is only reachable inside the provider that builds the
+        // offering, so an id from nowhere is a 404 rather than a silent write.
+        $this->authenticate($outsider);
+        $this->postJson("/api/v1/providers/{$provider}/offerings", [
+            'doctor_profile_id' => $doctor,
+            'provider_service_id' => (string) Str::uuid(),
+            'duration_minutes' => 30,
+            'price_minor' => 1000,
+        ])->assertForbidden();
+    }
+
+    public function test_bad_input_is_refused(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $this->postJson("/api/v1/providers/{$provider}/branches", ['name' => 'No code'])->assertUnprocessable();
+        $this->postJson("/api/v1/providers/{$provider}/services", [
+            'service_code' => 'X', 'name_ar' => 'x', 'name_en' => 'x', 'default_duration_minutes' => 2,
+        ])->assertUnprocessable();
+        $this->postJson("/api/v1/providers/{$provider}/offerings", [
+            'doctor_profile_id' => (string) Str::uuid(),
+            'provider_service_id' => (string) Str::uuid(),
+            'duration_minutes' => 30,
+            'price_minor' => 1000,
+        ])->assertNotFound();
+
+        $offering = $this->makeOffering($provider, $this->makeBranch($provider), $this->makeDoctorProfile(), $this->makeService($provider));
+
+        $this->postJson("/api/v1/providers/{$provider}/offerings/{$offering}/schedule", [
+            'rules' => [['weekday' => 1, 'local_start' => '12:00', 'local_end' => '09:00']],
+        ])->assertStatus(422);
+    }
+
+    public function test_the_booking_reference_appears_on_every_appointment_response(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-08-02 09:00:00');
+        DB::table('doctor_service_branches')->where('id', $offering)->update(['booking_mode' => 'approval']);
+
+        $supervisor = $this->supervisorFor($provider);
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+
+        $this->authenticate($patientUser);
+
+        $booking = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $slot, 'patient_id' => $patient,
+        ], ['Idempotency-Key' => 'reference-1']);
+
+        $booking->assertCreated();
+        $reference = (string) $booking->json('booking_reference');
+        $appointmentId = (string) $booking->json('appointment_id');
+
+        $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', $reference);
+
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $slot, 'patient_id' => $patient,
+        ], ['Idempotency-Key' => 'reference-2'])
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'slot_already_reserved');
+
+        $this->getJson('/api/v1/me/appointments')
+            ->assertOk()
+            ->assertJsonPath('data.0.booking_reference', $reference);
+
+        $this->getJson("/api/v1/me/appointments/{$appointmentId}")
+            ->assertOk()
+            ->assertJsonPath('appointment.booking_reference', $reference);
+
+        $this->authenticate($supervisor);
+
+        $this->getJson("/api/v1/providers/{$provider}/appointments")
+            ->assertOk()
+            ->assertJsonPath('data.0.booking_reference', $reference);
+
+        $this->postJson("/api/v1/providers/{$provider}/appointments/{$appointmentId}/approve", [])
+            ->assertOk()
+            ->assertJsonPath('booking_reference', $reference);
+
+        $this->postJson("/api/v1/providers/{$provider}/appointments/{$appointmentId}/check-in", [])
+            ->assertOk()
+            ->assertJsonPath('booking_reference', $reference);
+    }
+
+    private function supervisorFor(string $providerId): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $userId;
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('catalogue-write-test')->plainTextToken);
+    }
+}

@@ -1,31 +1,27 @@
 #!/usr/bin/env bash
 #
-# One end-to-end journey over real HTTP: register, onboard a provider, browse the
-# marketplace, book, race a duplicate, replay an idempotency key, approve, read the
-# inboxes, and read the reports.
-#
-# It prints what actually came back — status code and the fields that matter — and
-# keeps going when a step fails, so a failing run is a record of where the surface
-# breaks rather than a stack trace.
+# One end-to-end journey over real HTTP, with no seeding: every row the journey
+# needs is created through the API, the way a client would create it.
 #
 #   BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh
 #
-# The catalogue (branch, service, offering, slots) has no HTTP write surface yet, so
-# `smoke:seed` fills it in. Set SEED=0 to skip that when the provider already has
-# offerings. Exit code is 0 unless a request could not be made at all; pass --strict
-# to fail on the first unexpected status.
+# It prints what actually came back — status code and the fields that matter — and
+# keeps going when a step fails, so a failing run records where the surface breaks.
+# Exit code is 0 unless a request could not be made at all; pass --strict to fail on
+# the first unexpected status.
 
 set -uo pipefail
 
 BASE_URL="${BASE_URL:-http://127.0.0.1:8000}"
-SEED="${SEED:-1}"
 STRICT=0
 [ "${1:-}" = "--strict" ] && STRICT=1
 
 SUFFIX="$(date -u +%H%M%S)$(printf '%04d' $((RANDOM % 10000)))"
 CLINIC_EMAIL="clinic.${SUFFIX}@example.test"
+DOCTOR_EMAIL="doctor.${SUFFIX}@example.test"
 PATIENT_EMAIL="patient.${SUFFIX}@example.test"
 PASSWORD='Smoke!Passw0rd2026'
+LICENCE="$(date -u +%s)${RANDOM:0:2}"
 
 FAILURES=0
 STEP=0
@@ -39,7 +35,7 @@ call() {
   local method="$1" path="$2" token="$3" body="${4:-}"
   local shift_by=4
   [ "$#" -lt 4 ] && shift_by="$#"
-  shift "$shift_by" 
+  shift "$shift_by"
   local args=(-sS -o /tmp/smoke-body.json -w '%{http_code}' -X "$method" "${BASE_URL}${path}")
   [ -n "$token" ] && args+=(-H "Authorization: Bearer ${token}")
   args+=(-H 'Accept: application/json')
@@ -71,23 +67,40 @@ expect() {
 
 jqf() { printf '%s' "$BODY" | jq -r "$1" 2>/dev/null; }
 
-step "register the clinic account"
+step "three accounts register: the clinic, its doctor, and a patient"
 call POST /api/v1/auth/register "" "{\"name\":\"Smoke Clinic\",\"email\":\"${CLINIC_EMAIL}\",\"password\":\"${PASSWORD}\"}"
-expect 201 "registration"
+expect 201 "clinic registration"
 CLINIC_TOKEN="$(jqf '.token // .access_token // empty')"
-field "email" "$CLINIC_EMAIL"
-field "token" "$(printf '%s' "$CLINIC_TOKEN" | head -c 12)…"
+field "clinic" "$CLINIC_EMAIL"
 
-step "register the patient account and sign in with a token"
+call POST /api/v1/auth/register "" "{\"name\":\"Smoke Doctor\",\"email\":\"${DOCTOR_EMAIL}\",\"password\":\"${PASSWORD}\"}"
+expect 201 "doctor registration"
+DOCTOR_TOKEN="$(jqf '.token // .access_token // empty')"
+field "doctor" "$DOCTOR_EMAIL"
+
 call POST /api/v1/auth/register "" "{\"name\":\"Smoke Patient\",\"email\":\"${PATIENT_EMAIL}\",\"password\":\"${PASSWORD}\"}"
-expect 201 "registration"
-call POST /api/v1/auth/token "" "{\"email\":\"${PATIENT_EMAIL}\",\"password\":\"${PASSWORD}\"}"
-expect 200 "sign-in"
-PATIENT_TOKEN="$(jqf '.token // .access_token // empty')"
-field "email" "$PATIENT_EMAIL"
-field "token" "$(printf '%s' "$PATIENT_TOKEN" | head -c 12)…"
+expect 201 "patient registration"
 
-step "the clinic account registers a provider"
+call POST /api/v1/auth/token "" "{\"email\":\"${PATIENT_EMAIL}\",\"password\":\"${PASSWORD}\"}"
+expect 200 "patient sign-in"
+PATIENT_TOKEN="$(jqf '.token // .access_token // empty')"
+field "patient" "$PATIENT_EMAIL"
+
+step "the patient and the doctor create their own profiles"
+call POST /api/v1/me/patient "$PATIENT_TOKEN" '{"display_name":"Smoke Patient"}'
+expect 201 "patient profile"
+PATIENT_ID="$(jqf '.patient.id // empty')"
+field "patient_id" "$PATIENT_ID"
+
+call GET /api/v1/me/patient "$PATIENT_TOKEN"
+expect 200 "patient profile read-back"
+
+call POST /api/v1/me/doctor "$DOCTOR_TOKEN" "{\"license_number\":\"${LICENCE}\"}"
+expect 201 "doctor profile"
+DOCTOR_PROFILE_ID="$(jqf '.doctor.id // empty')"
+field "doctor_profile_id" "$DOCTOR_PROFILE_ID"
+
+step "the clinic registers a provider"
 call POST /api/v1/providers "$CLINIC_TOKEN" '{"provider_type":"clinic","legal_name":"Smoke Clinic LLC","display_name":"Smoke Clinic","country_code":"EG","default_currency":"EGP"}'
 expect 201 "provider onboarding"
 PROVIDER_ID="$(jqf '.provider.id // empty')"
@@ -95,29 +108,48 @@ field "provider_id" "$PROVIDER_ID"
 field "status" "$(jqf '.provider.status')"
 field "role" "$(jqf '.membership.role')"
 
-if [ "$SEED" = "1" ]; then
-  step "seed the catalogue (no HTTP route exists for branch, service, offering or slots)"
-  SEED_JSON="$(php artisan smoke:seed --provider="$PROVIDER_ID" --patient-email="$PATIENT_EMAIL" 2>/tmp/smoke-seed.err)"
-  if [ -z "$SEED_JSON" ]; then
-    printf '   seed failed:\n%s\n' "$(cat /tmp/smoke-seed.err | head -20)"
-    FAILURES=$((FAILURES + 1))
-    exit 1
-  fi
-  OFFERING_ID="$(printf '%s' "$SEED_JSON" | jq -r '.offering_id')"
-  PATIENT_ID="$(printf '%s' "$SEED_JSON" | jq -r '.patient_id')"
-  SLOT_ONE="$(printf '%s' "$SEED_JSON" | jq -r '.first_slot')"
-  SLOT_TWO="$(printf '%s' "$SEED_JSON" | jq -r '.second_slot')"
-  SLOT_DATE="$(printf '%s' "$SEED_JSON" | jq -r '.first_starts_at' | cut -d' ' -f1)"
-  field "offering_id" "$OFFERING_ID"
-  field "patient_id" "$PATIENT_ID"
-  field "first_slot" "$SLOT_ONE"
-else
-  OFFERING_ID="${OFFERING_ID:?set OFFERING_ID when SEED=0}"
-  PATIENT_ID="${PATIENT_ID:?set PATIENT_ID when SEED=0}"
-  SLOT_ONE="${SLOT_ONE:?set SLOT_ONE when SEED=0}"
-  SLOT_TWO="${SLOT_TWO:-$SLOT_ONE}"
-  SLOT_DATE="${SLOT_DATE:-$(date -u +%F)}"
-fi
+step "the clinic creates a branch, then edits it"
+call POST "/api/v1/providers/${PROVIDER_ID}/branches" "$CLINIC_TOKEN" '{"code":"MAIN","name":"Main branch","city":"Cairo","timezone":"Africa/Cairo"}'
+expect 201 "branch creation"
+BRANCH_ID="$(jqf '.branch_id // empty')"
+field "branch_id" "$BRANCH_ID"
+
+call PATCH "/api/v1/providers/${PROVIDER_ID}/branches/${BRANCH_ID}" "$CLINIC_TOKEN" '{"name":"Main branch (edited)"}'
+expect 200 "branch edit"
+
+call GET "/api/v1/providers/${PROVIDER_ID}/branches" "$CLINIC_TOKEN"
+expect 200 "branch list"
+field "branches" "$(printf '%s' "$BODY" | jq -r '.data | length')"
+field "name" "$(printf '%s' "$BODY" | jq -r '.data[0].name')"
+
+step "the clinic creates a service and an offering"
+call POST "/api/v1/providers/${PROVIDER_ID}/services" "$CLINIC_TOKEN" '{"service_code":"CONSULT","name_ar":"استشارة","name_en":"Consultation","default_duration_minutes":30}'
+expect 201 "service creation"
+SERVICE_ID="$(jqf '.service_id // empty')"
+field "service_id" "$SERVICE_ID"
+
+call POST "/api/v1/providers/${PROVIDER_ID}/offerings" "$CLINIC_TOKEN" "{\"branch_id\":\"${BRANCH_ID}\",\"doctor_profile_id\":\"${DOCTOR_PROFILE_ID}\",\"provider_service_id\":\"${SERVICE_ID}\",\"booking_mode\":\"approval\",\"duration_minutes\":30,\"price_minor\":25000,\"currency\":\"EGP\",\"collection_policy\":\"pay_at_clinic\"}"
+expect 201 "offering creation"
+OFFERING_ID="$(jqf '.offering_id // empty')"
+field "offering_id" "$OFFERING_ID"
+
+call PATCH "/api/v1/providers/${PROVIDER_ID}/offerings/${OFFERING_ID}" "$CLINIC_TOKEN" '{"price_minor":30000}'
+expect 200 "offering edit"
+call PATCH "/api/v1/providers/${PROVIDER_ID}/offerings/${OFFERING_ID}" "$CLINIC_TOKEN" '{"price_minor":25000}'
+expect 200 "offering price restored"
+
+step "the clinic publishes a weekly schedule and generates slots"
+RULES='{"timezone":"Africa/Cairo","rules":[{"weekday":0,"local_start":"09:00","local_end":"12:00"},{"weekday":1,"local_start":"09:00","local_end":"12:00"},{"weekday":2,"local_start":"09:00","local_end":"12:00"},{"weekday":3,"local_start":"09:00","local_end":"12:00"},{"weekday":4,"local_start":"09:00","local_end":"12:00"},{"weekday":5,"local_start":"09:00","local_end":"12:00"},{"weekday":6,"local_start":"09:00","local_end":"12:00"}]}'
+call POST "/api/v1/providers/${PROVIDER_ID}/offerings/${OFFERING_ID}/schedule" "$CLINIC_TOKEN" "$RULES"
+expect 201 "schedule publication"
+field "schedule_version" "$(jqf '.version')"
+
+FROM="$(date -u +%F)"
+TO="$(date -u -d "+7 days" +%F 2>/dev/null || date -u +%F)"
+call POST "/api/v1/providers/${PROVIDER_ID}/offerings/${OFFERING_ID}/slots" "$CLINIC_TOKEN" "{\"from\":\"${FROM}\",\"to\":\"${TO}\"}"
+expect 200 "slot generation"
+field "slots_written" "$(jqf '.slots_written')"
+field "schedule_version" "$(jqf '.schedule_version')"
 
 step "the patient browses the marketplace with no membership at all"
 call GET /api/v1/marketplace/providers "$PATIENT_TOKEN"
@@ -127,15 +159,14 @@ field "ours listed" "$(printf '%s' "$BODY" | jq -r --arg p "$PROVIDER_ID" '[.dat
 
 call GET "/api/v1/marketplace/providers/${PROVIDER_ID}/offerings" "$PATIENT_TOKEN"
 expect 200 "offerings"
-field "services" "$(printf '%s' "$BODY" | jq -r '.services | length')"
 field "offerings" "$(printf '%s' "$BODY" | jq -r '.offerings | length')"
 field "price_minor" "$(printf '%s' "$BODY" | jq -r '.offerings[0].price_minor')"
 
-FROM="$(date -u -d "$SLOT_DATE" +%F 2>/dev/null || date -u +%F)"
-TO="$(date -u -d "$SLOT_DATE +14 days" +%F 2>/dev/null || date -u +%F)"
 call GET "/api/v1/marketplace/offerings/${OFFERING_ID}/availability?from=${FROM}&to=${TO}" "$PATIENT_TOKEN"
 expect 200 "availability"
+SLOT_ONE="$(printf '%s' "$BODY" | jq -r '.slots[0].id // empty')"
 field "slots returned" "$(printf '%s' "$BODY" | jq -r '.slots | length')"
+field "first slot" "$SLOT_ONE"
 field "timezone" "$(printf '%s' "$BODY" | jq -r '.timezone')"
 
 step "the patient books the first slot"
@@ -145,7 +176,6 @@ APPOINTMENT_ID="$(jqf '.appointment_id // empty')"
 REFERENCE="$(jqf '.booking_reference // empty')"
 field "status" "$(jqf '.status')"
 field "booking_reference" "$REFERENCE"
-field "appointment_id" "$APPOINTMENT_ID"
 
 step "the same slot is booked again with a new key (must be a 409)"
 call POST /api/v1/appointments "$PATIENT_TOKEN" "{\"slot_id\":\"${SLOT_ONE}\",\"patient_id\":\"${PATIENT_ID}\"}" -H 'Idempotency-Key: smoke-book-2'
@@ -164,6 +194,7 @@ call GET "/api/v1/providers/${PROVIDER_ID}/appointments" "$CLINIC_TOKEN"
 expect 200 "provider appointment list"
 field "appointments" "$(printf '%s' "$BODY" | jq -r '.data | length')"
 field "first status" "$(printf '%s' "$BODY" | jq -r '.data[0].status')"
+field "reference in list" "$(printf '%s' "$BODY" | jq -r '.data[0].booking_reference')"
 
 call POST "/api/v1/providers/${PROVIDER_ID}/appointments/${APPOINTMENT_ID}/approve" "$CLINIC_TOKEN" '{}'
 expect 200 "approve"
@@ -171,31 +202,30 @@ field "status" "$(jqf '.status')"
 field "booking_reference" "$(jqf '.booking_reference')"
 
 step "the outbox is drained (in production the scheduler runs this every minute)"
-if [ "$SEED" = "1" ]; then
-  php artisan outbox:dispatch 2>/tmp/smoke-dispatch.err | sed 's/^/   /' || note "$(head -5 /tmp/smoke-dispatch.err)"
-else
-  note "skipped: SEED=0 assumes a running scheduler"
-fi
+php artisan outbox:dispatch 2>/tmp/smoke-dispatch.err | sed 's/^/   /' || note "$(head -5 /tmp/smoke-dispatch.err)"
 
-step "the clinic reads its own inbox"
+step "both inboxes"
 call GET /api/v1/me/notifications "$CLINIC_TOKEN"
 expect 200 "clinic inbox"
 field "unread" "$(printf '%s' "$BODY" | jq -r '.meta.unread')"
 field "types" "$(printf '%s' "$BODY" | jq -r '[.data[].event_type] | join(",")')"
 
-step "the patient reads their appointments and their inbox"
 call GET /api/v1/me/appointments "$PATIENT_TOKEN"
 expect 200 "patient appointments"
 field "appointments" "$(printf '%s' "$BODY" | jq -r '.data | length')"
 field "status" "$(printf '%s' "$BODY" | jq -r '.data[0].status')"
-field "booking_reference" "$(printf '%s' "$BODY" | jq -r '.data[0].booking_reference')"
+field "reference in list" "$(printf '%s' "$BODY" | jq -r '.data[0].booking_reference')"
+
+call GET "/api/v1/me/appointments/${APPOINTMENT_ID}" "$PATIENT_TOKEN"
+expect 200 "appointment detail"
+field "booking_reference" "$(jqf '.appointment.booking_reference // .booking_reference')"
 
 call GET /api/v1/me/notifications "$PATIENT_TOKEN"
 expect 200 "patient inbox"
 field "unread" "$(printf '%s' "$BODY" | jq -r '.meta.unread')"
 field "types" "$(printf '%s' "$BODY" | jq -r '[.data[].event_type] | join(",")')"
 
-step "the clinic reads its reports for the booking window"
+step "the clinic reads its reports"
 call GET "/api/v1/providers/${PROVIDER_ID}/reports/appointments?from=${FROM}&to=${TO}" "$CLINIC_TOKEN"
 expect 200 "appointments report"
 field "appointments" "$(jqf '.totals.appointments')"

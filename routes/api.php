@@ -11,7 +11,9 @@ use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
+use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderStaffController;
@@ -82,6 +84,29 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.reports.rates');
             });
 
+            // The clinic's catalogue: reads for any member, writes for staff.
+            Route::get('providers/{provider}/branches', [ProviderCatalogueController::class, 'indexBranches'])
+                ->name('providers.branches.index');
+
+            Route::middleware('provider.staff')->group(function (): void {
+                Route::post('providers/{provider}/branches', [ProviderCatalogueController::class, 'storeBranch'])
+                    ->name('providers.branches.store');
+                Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])
+                    ->name('providers.branches.update');
+                Route::post('providers/{provider}/services', [ProviderCatalogueController::class, 'storeService'])
+                    ->name('providers.services.store');
+                Route::patch('providers/{provider}/services/{service}', [ProviderCatalogueController::class, 'updateService'])
+                    ->name('providers.services.update');
+                Route::post('providers/{provider}/offerings', [ProviderCatalogueController::class, 'storeOffering'])
+                    ->name('providers.offerings.store');
+                Route::patch('providers/{provider}/offerings/{offering}', [ProviderCatalogueController::class, 'updateOffering'])
+                    ->name('providers.offerings.update');
+                Route::post('providers/{provider}/offerings/{offering}/schedule', [ProviderCatalogueController::class, 'publishSchedule'])
+                    ->name('providers.offerings.schedule');
+                Route::post('providers/{provider}/offerings/{offering}/slots', [ProviderCatalogueController::class, 'generateSlots'])
+                    ->name('providers.offerings.slots');
+            });
+
             // Staff management: supervisor only, on top of active membership.
             Route::middleware('provider.staff')->group(function (): void {
                 Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
@@ -105,6 +130,13 @@ Route::prefix('v1')->group(function (): void {
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
         });
+
+        // The caller's own patient and doctor records: a booking needs a patient id
+        // and an offering needs a doctor profile.
+        Route::get('me/patient', [ProfileController::class, 'showPatient'])->name('me.patient.show');
+        Route::post('me/patient', [ProfileController::class, 'storePatient'])->name('me.patient.store');
+        Route::get('me/doctor', [ProfileController::class, 'showDoctor'])->name('me.doctor.show');
+        Route::post('me/doctor', [ProfileController::class, 'storeDoctor'])->name('me.doctor.store');
 
         // The signed-in user's own inbox.
         Route::get('me/notifications', [NotificationController::class, 'index'])->name('me.notifications.index');

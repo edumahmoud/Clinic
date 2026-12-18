@@ -123,7 +123,11 @@ final class AppointmentLifecycle
                     $correlationId,
                 );
 
-                return new BookingResult($to, $appointmentId);
+                $reference = isset($current['booking_reference'])
+                    ? (string) $current['booking_reference']
+                    : null;
+
+                return new BookingResult($to, $appointmentId, null, false, false, $reference);
             });
         } catch (Throwable $exception) {
             if (DatabaseErrors::isConcurrency($exception)) {
