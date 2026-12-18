@@ -52,7 +52,7 @@ Read and follow:
 - `docs/operations/deployment-sre-and-runbooks-v1.md`
 - `docs/planning/end-to-end-delivery-plan-v1.md`
 
-If an earlier logical document conflicts with the MySQL 8.4/InnoDB physical database design's release-one rules, the physical design governs. Before writing migrations, audit the entire repository for PostgreSQL-specific syntax, assumptions, packages, Docker images, CI services, environment variables and test drivers. Update or explicitly mark superseded every conflicting document (including legacy ERDs/data dictionaries/booking plans); do not carry PostgreSQL UUID/timestamptz/jsonb/partial-index/exclusion/RLS/extension/deferred-trigger syntax into Laravel migrations. Record the reconciliation in docs/execution/REPOSITORY_AUDIT.md.
+If an earlier logical document conflicts with the MySQL 8.4/InnoDB physical database design's release-one rules, the physical design governs. Before writing migrations, audit the entire repository for database-engine consistency across syntax, assumptions, packages, Docker images, CI services, environment variables and test drivers. Update every conflicting active document; do not carry unsupported database types, index forms, constraints, extensions or trigger behavior into Laravel migrations. Use the MySQL physical design as the sole implementation authority. Record the reconciliation in docs/execution/REPOSITORY_AUDIT.md.
 
 ### Stack baseline
 - **Database is fixed: MySQL 8.4 LTS with InnoDB only.** Do not introduce MySQL, SQLite or a second transactional database for application behavior. SQLite may be used only for isolated unit tests that do not validate database semantics; all integration/concurrency tests must run on MySQL 8.4.
@@ -213,7 +213,7 @@ Set up:
 Execute in this order; do not skip ahead leaving foundations broken:
 
 **Phase 0 — Repository reconnaissance**
-Inspect all current files, branch, status and existing implementation. Summarize findings in `docs/execution/REPOSITORY_AUDIT.md`. Create feature branch. Confirm actual available toolchains. Include a repository-wide database-engine migration audit and list every legacy PostgreSQL reference with its disposition.
+Inspect all current files, branch, status and existing implementation. Summarize findings in `docs/execution/REPOSITORY_AUDIT.md`. Create feature branch. Confirm actual available toolchains. Include a repository-wide database-engine consistency audit and record the disposition of obsolete database drafts.
 
 **Phase 1 — Foundation**
 Repository structure, Laravel app, MySQL/InnoDB schema foundation, Docker/local environment, CI, env examples, OpenAPI skeleton, architecture decision records.
@@ -278,4 +278,4 @@ The product is not "complete" merely because the UI renders or the server starts
 - CI, monitoring, backup/restore and operational runbooks are present.
 - All known blockers and legal/clinical/PSP launch gates are clearly disclosed.
 
-**Database engine decision is final: MySQL 8.4 LTS with InnoDB. PostgreSQL is not approved for this project.** Before coding, reconcile every normative and legacy document against this decision; treat the MySQL physical design as authoritative. Do not create PostgreSQL services, extensions, migrations, packages, SQL or CI jobs. For any old PostgreSQL-only design, either update it or label it superseded and point to the MySQL replacement. All booking concurrency and migration tests must execute against MySQL 8.4/InnoDB.\n\n**Your first response should be a short repository audit summary, followed immediately by implementation. Do not ask the owner to re-approve the already-set product decisions.**
+**Database engine decision is final: MySQL 8.4 LTS with InnoDB.** Before coding, reconcile all active documents against this decision and treat the MySQL physical design as authoritative. Do not add alternate database services, extensions, migrations, packages, SQL dialects or CI jobs. All integration, booking-concurrency and migration tests must execute against MySQL 8.4/InnoDB.\n\n**Your first response should be a short repository audit summary, followed immediately by implementation. Do not ask the owner to re-approve the already-set product decisions.**
