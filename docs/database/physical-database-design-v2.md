@@ -13,7 +13,7 @@
 - JSON columns are for validated metadata, not relational authorization facts.
 - Provider is tenant. Every tenant-owned entity carries provider_id, UNIQUE(provider_id,id), and composite foreign keys to provider-owned parents.
 - MySQL/InnoDB is authority for booking capacity, payment facts, consent and access decisions. Redis is never authority.
-- MySQL does not provide PostgreSQL-style RLS. Enforce tenant boundaries through composite FKs, provider-scoped repository/query policies, server-side authorization, and negative cross-tenant tests.
+- Enforce tenant boundaries through MySQL composite foreign keys, provider-scoped repository/query policies, server-side authorization, and negative cross-tenant tests. Enforce tenant boundaries through composite FKs, provider-scoped repository/query policies, server-side authorization, and negative cross-tenant tests.
 
 ## 2. Release-one policy
 
@@ -150,7 +150,7 @@ Every sensitive read checks authoritative consent version and scope: patient, na
 - Commission agreement versions are signed, effective-dated and non-overlapping at the same precedence.
 - No active agreement means no assessment; create a finance exception.
 - Journal posting is one controlled transactional service: lock source idempotency key, insert journal and lines, validate positive debit/credit exclusivity and currency, verify total debits equal credits per currency, then mark posted and commit.
-- MySQL cannot use PostgreSQL deferred constraint triggers or SECURITY DEFINER functions. Enforce posting through a narrowly privileged application DB role/stored procedure where appropriate, transactional validation, immutable posted-row triggers/privileges, and exhaustive negative tests. Corrections use reversal journals.
+- Enforce posting through a narrowly privileged transactional application path or stored procedure where appropriate, transactional validation, immutable posted-row triggers/privileges, and exhaustive negative tests. Enforce posting through a narrowly privileged application DB role/stored procedure where appropriate, transactional validation, immutable posted-row triggers/privileges, and exhaustive negative tests. Corrections use reversal journals.
 
 ## 7. Indexing and query strategy
 
@@ -167,7 +167,7 @@ Use MySQL `EXPLAIN ANALYZE` on production-like data. Candidate indexes:
 - audit: (patient_id, occurred_at), (actor_id, occurred_at)
 - journal dedupe: unique(source_type, source_id, event_type, currency)
 
-MySQL has no partial indexes. Where conditional uniqueness is required, use generated nullable columns with unique indexes and test NULL semantics. Do not copy PostgreSQL partial-index DDL.
+MySQL has no partial indexes. Where conditional uniqueness is required, use generated nullable columns with unique indexes and test NULL semantics. Use generated nullable columns with unique indexes for conditional uniqueness, and test NULL semantics.
 
 Use keyset pagination with stable cursors, max page size 100 (25 clinical). Prevent N+1 through eager loading, batched relationship loading, projections and query-count budgets. Cache only advisory discovery/read models, never booking capacity, payment authority or consent allow decisions.
 
@@ -182,7 +182,7 @@ Use keyset pagination with stable cursors, max page size 100 (25 clinical). Prev
 
 - Use Laravel migrations targeting MySQL 8.4/InnoDB only.
 - MySQL DDL may implicitly commit and acquire metadata locks. Document table size, lock risk, online DDL support, deploy order and forward-fix strategy per migration.
-- Use expand -> backfill -> validate -> contract. Do not assume transactional DDL or PostgreSQL syntax.
+- Use expand -> backfill -> validate -> contract. Do not assume transactional DDL; use MySQL-compatible syntax.
 - Never run migrations against production during development.
 - Backups: encrypted full/incremental backups plus continuous binary log archiving for point-in-time recovery. Test restores.
 - Read replicas only for stale-tolerant directory/reporting. Booking, consent revocation, authorization and payment verification read primary.
