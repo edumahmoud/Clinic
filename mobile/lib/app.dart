@@ -1,0 +1,109 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'app_scope.dart';
+import 'core/i18n/l10n.dart';
+import 'core/theme/app_theme.dart';
+import 'features/appointments/data/appointments_repository.dart';
+import 'features/appointments/data/notifications_repository.dart';
+import 'features/auth/data/auth_repository.dart';
+import 'features/auth/data/session_controller.dart';
+import 'features/auth/ui/sign_in_page.dart';
+import 'features/marketplace/data/marketplace_repository.dart';
+import 'features/shell/ui/app_shell.dart';
+
+class ClinicFlowApp extends StatelessWidget {
+  const ClinicFlowApp({
+    required this.session,
+    required this.locale,
+    required this.auth,
+    required this.marketplace,
+    required this.appointments,
+    required this.notifications,
+    super.key,
+  });
+
+  final SessionController session;
+  final LocaleController locale;
+  final AuthRepository auth;
+  final MarketplaceRepository marketplace;
+  final AppointmentsRepository appointments;
+  final NotificationsRepository notifications;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: locale,
+      builder: (BuildContext context, Widget? _) {
+        return AppScope(
+          session: session,
+          locale: locale,
+          auth: auth,
+          marketplace: marketplace,
+          appointments: appointments,
+          notifications: notifications,
+          child: MaterialApp(
+            title: 'ClinicFlow',
+            debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(),
+            locale: locale.locale,
+            supportedLocales: L10n.supportedLocales,
+            localizationsDelegates: const <LocalizationsDelegate<Object>>[
+              L10n.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            builder: (BuildContext context, Widget? child) => Directionality(
+              textDirection:
+                  locale.isArabic ? TextDirection.rtl : TextDirection.ltr,
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: const _RootGate(),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Decides what the app opens on: the splash while the saved token is checked,
+/// the sign-in page when there is nobody, the shell when there is somebody.
+class _RootGate extends StatelessWidget {
+  const _RootGate();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppScope.of(context).session;
+    return ListenableBuilder(
+      listenable: session,
+      builder: (BuildContext context, Widget? _) {
+        switch (session.status) {
+          case SessionStatus.starting:
+            return const _Splash();
+          case SessionStatus.signedOut:
+            return const SignInPage();
+          case SessionStatus.signedIn:
+            return const AppShell();
+        }
+      },
+    );
+  }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(strokeWidth: 2.4),
+        ),
+      ),
+    );
+  }
+}

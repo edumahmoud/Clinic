@@ -1,0 +1,209 @@
+import 'package:flutter/material.dart';
+
+/// The ClinicFlow palette, taken from the mobile design file: one clinical green,
+/// white surfaces, grey hairlines, and red only where something is wrong.
+class AppColors {
+  const AppColors._();
+
+  static const Color primary = Color(0xFF0F7355);
+  static const Color primaryDark = Color(0xFF0A5740);
+  static const Color primarySoft = Color(0xFFE7F2EC);
+  static const Color background = Color(0xFFFFFFFF);
+  static const Color surfaceAlt = Color(0xFFF7F8F9);
+  static const Color border = Color(0xFFE5E7EB);
+  static const Color text = Color(0xFF111827);
+  static const Color muted = Color(0xFF6B7280);
+  static const Color subtle = Color(0xFF9CA3AF);
+  static const Color danger = Color(0xFFB42318);
+  static const Color dangerSoft = Color(0xFFFEF3F2);
+  static const Color star = Color(0xFFF59E0B);
+}
+
+/// Spacing scale: everything in the app is a multiple of four.
+class AppSpacing {
+  const AppSpacing._();
+
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double xxl = 24;
+  static const double xxxl = 32;
+}
+
+class AppRadius {
+  const AppRadius._();
+
+  static const double card = 12;
+  static const double field = 10;
+  static const double button = 10;
+  static const double pill = 999;
+}
+
+/// IBM Plex Sans Arabic carries both scripts; the Latin family is the fallback so
+/// English text keeps its own letterforms.
+const String kFontFamily = 'IBMPlexSansArabic';
+const List<String> kFontFallback = <String>['IBMPlexSans'];
+
+ThemeData buildAppTheme() {
+  const scheme = ColorScheme.light(
+    primary: AppColors.primary,
+    onPrimary: Colors.white,
+    secondary: AppColors.primaryDark,
+    onSecondary: Colors.white,
+    surface: AppColors.background,
+    onSurface: AppColors.text,
+    error: AppColors.danger,
+    onError: Colors.white,
+    outline: AppColors.border,
+  );
+
+  final base = ThemeData(
+    useMaterial3: true,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: AppColors.background,
+    fontFamily: kFontFamily,
+    fontFamilyFallback: kFontFallback,
+    splashFactory: InkSparkle.splashFactory,
+  );
+
+  final textTheme = base.textTheme
+      .copyWith(
+        headlineSmall: const TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w600,
+          height: 1.3,
+          letterSpacing: -0.2,
+        ),
+        titleLarge: const TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.w600,
+          height: 1.35,
+        ),
+        titleMedium: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          height: 1.4,
+        ),
+        bodyLarge: const TextStyle(fontSize: 15, height: 1.5),
+        bodyMedium: const TextStyle(fontSize: 14, height: 1.5),
+        bodySmall: const TextStyle(
+          fontSize: 12,
+          height: 1.45,
+          color: AppColors.muted,
+        ),
+        labelLarge: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      )
+      .apply(
+        bodyColor: AppColors.text,
+        displayColor: AppColors.text,
+        fontFamily: kFontFamily,
+        fontFamilyFallback: kFontFallback,
+      );
+
+  return base.copyWith(
+    textTheme: textTheme,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: AppColors.text,
+      elevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(
+        fontFamily: kFontFamily,
+        fontFamilyFallback: kFontFallback,
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: AppColors.text,
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: AppColors.background,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.lg,
+      ),
+      hintStyle: const TextStyle(color: AppColors.subtle, fontSize: 14),
+      labelStyle: const TextStyle(color: AppColors.muted, fontSize: 13),
+      border: _fieldBorder(AppColors.border),
+      enabledBorder: _fieldBorder(AppColors.border),
+      focusedBorder: _fieldBorder(AppColors.primary, width: 1.6),
+      errorBorder: _fieldBorder(AppColors.danger),
+      focusedErrorBorder: _fieldBorder(AppColors.danger, width: 1.6),
+    ),
+    dividerTheme: const DividerThemeData(
+      color: AppColors.border,
+      thickness: 1,
+      space: 1,
+    ),
+    snackBarTheme: const SnackBarThemeData(
+      backgroundColor: AppColors.text,
+      contentTextStyle: TextStyle(
+        fontFamily: kFontFamily,
+        fontFamilyFallback: kFontFallback,
+        color: Colors.white,
+        fontSize: 14,
+      ),
+      behavior: SnackBarBehavior.floating,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(52),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.button),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: kFontFamily,
+          fontFamilyFallback: kFontFallback,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        minimumSize: const Size.fromHeight(52),
+        side: const BorderSide(color: AppColors.border),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.button),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: kFontFamily,
+          fontFamilyFallback: kFontFallback,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: AppColors.primary,
+        textStyle: const TextStyle(
+          fontFamily: kFontFamily,
+          fontFamilyFallback: kFontFallback,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: AppColors.primarySoft,
+      height: 64,
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+    ),
+  );
+}
+
+OutlineInputBorder _fieldBorder(Color color, {double width = 1}) {
+  return OutlineInputBorder(
+    borderRadius: BorderRadius.circular(AppRadius.field),
+    borderSide: BorderSide(color: color, width: width),
+  );
+}
