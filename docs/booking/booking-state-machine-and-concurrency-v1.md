@@ -1,7 +1,7 @@
 # ClinicFlow — Booking State Machine and Concurrency Plan v1
 
-**Status:** Design specification and test plan; no PostgreSQL prototype has been run yet.  
-**Source of truth:** PostgreSQL transaction + row locks + constraints. Redis/cache is never authoritative for capacity.
+**Status:** Design specification and test plan; no MySQL 8.4/InnoDB prototype has been run yet.  
+**Source of truth:** MySQL 8.4/InnoDB transaction + row locks + constraints. Redis/cache is never authoritative for capacity.
 
 ## 1. Distinguish the lifecycles
 
@@ -116,7 +116,7 @@ The v2 design allows either deriving active reservation count under lock or a si
 
 A slot lock prevents overselling one slot, but not booking two different overlapping slots for the same doctor.
 
-For capacity-one doctor occupancy, prototype a dedicated `doctor_time_reservations` table with `occupied_range tstzrange` and GiST exclusion constraint for overlapping blocking ranges. Model active/confirmed blocking rows so released/expired rows are removed from the blocking relation transactionally, or use a carefully validated partial constraint. Do not rely on application “check then insert” alone.
+For capacity-one doctor occupancy, prototype a dedicated `doctor_time_reservations` table with `occupied_range tstzrange` and GiST doctor guard-row serialization and indexed overlap check for overlapping blocking ranges. Model active/confirmed blocking rows so released/expired rows are removed from the blocking relation transactionally, or use a carefully validated partial constraint. Do not rely on application “check then insert” alone.
 
 For group sessions, use a session/resource capacity model; do not apply capacity-one exclusion to group capacity.
 
@@ -140,7 +140,7 @@ For group sessions, use a session/resource capacity model; do not apply capacity
 
 ## 9. Concurrency test plan
 
-These tests require a real PostgreSQL instance on the selected major version; SQLite is not an acceptable substitute for lock/exclusion behavior.
+These tests require a real MySQL 8.4/InnoDB instance on the selected major version; SQLite is not an acceptable substitute for lock/exclusion behavior.
 
 | Test | Parallel actors / setup | Expected invariant |
 |---|---|---|
@@ -163,7 +163,7 @@ These tests require a real PostgreSQL instance on the selected major version; SQ
 ## 10. Test instrumentation and acceptance
 
 For every concurrency test, record:
-- PostgreSQL version and isolation level.
+- MySQL 8.4/InnoDB version and isolation level.
 - Number of worker connections/processes.
 - Test seed and exact slot/doctor capacity.
 - Transaction outcome per worker.
@@ -182,7 +182,7 @@ Acceptance criteria:
 
 ## 11. Prototype gate before migrations
 
-Implement a disposable PostgreSQL prototype only after selecting the PostgreSQL major version. Validate:
+Implement a disposable MySQL 8.4/InnoDB prototype only after selecting the MySQL 8.4/InnoDB major version. Validate:
 - `SELECT FOR UPDATE` serialization.
 - Expiry under slot lock.
 - GiST range exclusion and exact status/blocking-row lifecycle.
