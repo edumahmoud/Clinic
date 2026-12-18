@@ -89,6 +89,8 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.branches.index');
 
             Route::middleware('provider.staff')->group(function (): void {
+                Route::post('providers/{provider}/status', [ProviderCatalogueController::class, 'updateStatus'])
+                    ->name('providers.status');
                 Route::post('providers/{provider}/branches', [ProviderCatalogueController::class, 'storeBranch'])
                     ->name('providers.branches.store');
                 Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])

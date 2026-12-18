@@ -20,6 +20,11 @@ declare(strict_types=1);
 
 return [
 
+    // Not a launch gate from the ERD: a provider can move its own status only when
+    // this is on, which is how a local or CI environment gets an active clinic
+    // without a platform console. Production leaves it off.
+    'provider_self_activation' => env('PROVIDER_SELF_ACTIVATION', false),
+
     'G-01' => [
         'name' => 'Merchant of record / collection ownership',
         'enabled' => env('GATE_G01_MERCHANT_OF_RECORD', false),
