@@ -37,3 +37,13 @@
 ## 4. Next
 
 Phase 3 (marketplace and scheduling) depends on providers, branches and doctor affiliation being readable through authorized endpoints, so the authentication transport decision is the immediate blocker for finishing Phase 2.
+
+## 5. Decisions recorded in this pass
+
+| # | Decision | Why |
+|---|---|---|
+| D-11 | Sanctum in both modes from the same endpoints: a stateful session cookie for the browser SPA and a personal access token for the Flutter client | Owner decision. One authentication path serves both clients; the `sessions` table stays for the web and `personal_access_tokens` carries mobile tokens. A token request has no session, so the controller only writes a session when one exists. |
+| D-12 | Sign-in is limited to 10 attempts per minute per client address, and 5 failures per minute per email+address | Credential stuffing and password spraying both start with volume. The per-email limit stops a distributed guess against one account; the per-address limit stops one host spraying many accounts. |
+| D-13 | Passwords must be at least 12 characters; hashing is bcrypt through Laravel's `hashed` cast | The design documents set no password policy. 12 is the smallest length that is defensible for a clinical product; changing it is one rule in the controller. |
+| D-14 | Self-registration creates an `active` account; provider membership is separate and never granted at registration | Release-one scope allows self-managed adult patient registration. Provider access requires a membership row, which registration cannot create. |
+| D-15 | The tenant gate is named `provider_access` and resolves through `ProviderAccess`; the `provider.access` middleware authorises it against the provider identifier in the route | One gate, one source of truth. A route cannot act on a provider the caller has no active membership in, and a member of one provider gets 403 on another. |
