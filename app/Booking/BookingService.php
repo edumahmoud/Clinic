@@ -453,8 +453,8 @@ final class BookingService
 
                 $offeringChanged = (string) $offeringRow['id'] !== (string) $old['offering_id'];
 
-                // The destination's own branch and offering decide whether this move is
-                // possible at all: a closed branch refuses the appointment either way.
+                // The destination slot owns the branch and the time, not the appointment
+                // being moved: a move between two branches is a move to the second one.
                 $destinationBranch = (string) $slotRow['branch_id'];
 
                 $blocked = $this->tenantBlockReason($providerId, $destinationBranch, (string) $offeringRow['id']);
@@ -463,7 +463,17 @@ final class BookingService
                     return new BookingResult('conflict', null, $blocked);
                 }
 
-                $timezone = BranchTime::timezone($providerId, (string) $old['branch_id']);
+                // An offering that belongs to a branch can only be sold at that branch.
+                $offeringBranch = $offeringRow['branch_id'];
+
+                if ($offeringBranch !== null && (string) $offeringBranch !== $destinationBranch) {
+                    return new BookingResult('conflict', null, 'slot_offering_branch_mismatch');
+                }
+
+                // A service date is a branch-local calendar day, so each end of the move
+                // is read in the timezone of the branch it happens in.
+                $oldTimezone = BranchTime::timezone($providerId, (string) $old['branch_id']);
+                $newTimezone = BranchTime::timezone($providerId, $destinationBranch);
 
                 $oldStartsAt = CarbonImmutable::parse((string) $old['starts_at'], 'UTC');
                 $newStartsAt = CarbonImmutable::parse((string) $slotRow['starts_at'], 'UTC');
@@ -471,8 +481,8 @@ final class BookingService
 
                 // Both dates, always in the same order for every writer.
                 GuardLock::lock([
-                    ['doctor' => $doctorId, 'date' => GuardLock::serviceDate($oldStartsAt, $timezone)],
-                    ['doctor' => $doctorId, 'date' => GuardLock::serviceDate($newStartsAt, $timezone)],
+                    ['doctor' => $doctorId, 'date' => GuardLock::serviceDate($oldStartsAt, $oldTimezone)],
+                    ['doctor' => $doctorId, 'date' => GuardLock::serviceDate($newStartsAt, $newTimezone)],
                 ]);
 
                 $locked = DB::table('appointments')
@@ -570,7 +580,7 @@ final class BookingService
                     'id' => $newAppointmentId,
                     'booking_reference' => $newReference,
                     'provider_id' => $providerId,
-                    'branch_id' => (string) $current['branch_id'],
+                    'branch_id' => $destinationBranch,
                     'patient_id' => (string) $current['patient_id'],
                     'doctor_profile_id' => $doctorId,
                     'offering_id' => (string) $offeringRow['id'],
