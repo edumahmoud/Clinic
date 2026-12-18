@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ApiError, apiFetch } from '@/lib/api';
-import { dictionary, formatDateTime, isLocale, type Locale } from '@/lib/i18n';
+import { dictionary, formatDate, formatDateTime, isLocale, type Locale } from '@/lib/i18n';
 import type { Slot } from '@/lib/types';
 
 type AvailabilityResponse = {
@@ -72,6 +72,11 @@ export default async function OfferingPage({
             <span className="muted">{t.to}</span>
             <input name="to" type="date" lang={active} defaultValue={to} />
           </label>
+          <p className="muted">
+            <bdi>
+              {formatDate(from, active)} — {formatDate(to, active)}
+            </bdi>
+          </p>
           <button className="button button-secondary" type="submit">
             {t.refresh}
           </button>
