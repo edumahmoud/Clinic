@@ -322,6 +322,57 @@ final class OnlinePaymentTest extends TestCase
         );
     }
 
+    public function test_a_refund_callback_on_the_same_transaction_is_not_a_duplicate(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $this->openTheGate();
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        // The payment and the refund of it share the provider's transaction id.
+        $this->postWebhook($this->paymentCallback($reference, 'txn-9'))->assertOk()->assertJsonPath('status', 'applied');
+
+        $this->postWebhook($this->paymentCallback($reference, 'txn-9', 25000, 'refund_succeeded'))
+            ->assertOk()
+            ->assertJsonPath('status', 'applied')
+            ->assertJsonPath('state', 'refunded');
+
+        $this->assertSame('refunded', $this->obligationState($context));
+        $this->assertSame(
+            1,
+            DB::table('payment_transactions')->where('obligation_id', $context['obligation'])->where('type', 'refund')->count()
+        );
+    }
+
+    public function test_a_webhook_that_died_before_finishing_is_applied_by_the_next_delivery(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $this->openTheGate();
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $callback = $this->paymentCallback($reference, 'evt-half');
+
+        // A previous attempt wrote its row and then died: the event is on record as
+        // received and never applied.
+        DB::table('online_payment_webhook_events')->insert([
+            'id' => (string) Str::uuid(),
+            'gateway' => 'test',
+            'event_id' => 'evt-half',
+            'kind' => 'payment_succeeded',
+            'status' => 'received',
+            'amount_minor' => 25000,
+            'currency' => 'EGP',
+            'payload' => '{}',
+            'received_at' => now()->subMinute(),
+        ]);
+
+        $this->postWebhook($callback)->assertOk()->assertJsonPath('status', 'applied');
+
+        $this->assertSame('paid', $this->obligationState($context));
+        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $context['obligation'])->count());
+    }
+
     /**
      * A gateway that only counts refund calls, so a test can prove one never happened.
      */
