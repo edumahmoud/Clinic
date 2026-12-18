@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Notifications\Channels;
 
-use Illuminate\Mail\Message;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
@@ -30,24 +29,6 @@ final class MailChannel implements Channel
             throw new RuntimeException('recipient_has_no_email');
         }
 
-        Mail::raw($this->body($eventType, $payload), static function (Message $message) use ($email, $eventType): void {
-            $message->to($email)->subject('ClinicFlow: '.$eventType);
-        });
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function body(string $eventType, array $payload): string
-    {
-        $lines = [$eventType];
-
-        foreach ($payload as $key => $value) {
-            if (is_scalar($value)) {
-                $lines[] = $key.': '.$value;
-            }
-        }
-
-        return implode(PHP_EOL, $lines);
+        Mail::to($email)->send(new NotificationMail($eventType, $payload));
     }
 }
