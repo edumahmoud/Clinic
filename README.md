@@ -8,6 +8,19 @@ centres. Egypt first (`EG`), designed for more countries later.
 (`scripts/smoke-journey/run.sh`) that walks the whole flow over real HTTP without
 seeding anything. No web or mobile client lives here.
 
+## Exports and their limits
+
+The three reports export as CSV and PDF from the same service the JSON uses, so a file
+can never disagree with the screen it came from.
+
+- **CSV** is UTF-8 with a byte-order mark, so a spreadsheet opens Arabic correctly, and it
+  carries every row of every section.
+- **PDF** is written by a small dependency-free writer (`app/Reports/ReportExporter.php`)
+  using the built-in Helvetica font. Helvetica is Latin-only, so a PDF renders non-Latin
+  text as `?`; the CSV is the format to use when Arabic values must be read. Rendering
+  Arabic in PDF needs an embedded font, which means a PDF library and a dependency we have
+  not added.
+
 ## What is built
 
 | Area | What works |
