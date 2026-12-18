@@ -154,6 +154,35 @@ final class ScheduleIntegrityTest extends TestCase
         $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $slot)->value('status'));
     }
 
+    public function test_creating_a_leave_locks_the_doctors_guard_rows_for_every_day_it_touches(): void
+    {
+        $context = $this->context();
+        $first = now()->addDays(6)->toDateString();
+        $last = now()->addDays(8)->toDateString();
+        $doctor = (string) DB::table('doctor_service_branches')
+            ->where('id', $context['offering'])
+            ->value('doctor_profile_id');
+
+        (new ScheduleLeaves)->create(
+            $context['provider'],
+            $context['offering'],
+            $context['staff'],
+            CarbonImmutable::parse($first.' 00:00:00', 'UTC'),
+            CarbonImmutable::parse($last.' 23:00:00', 'UTC'),
+            'conference',
+        );
+
+        foreach ([$first, now()->addDays(7)->toDateString(), $last] as $date) {
+            $this->assertTrue(
+                DB::table('doctor_schedule_guards')
+                    ->where('doctor_profile_id', $doctor)
+                    ->where('service_date', $date)
+                    ->exists(),
+                'no guard row was locked for '.$date,
+            );
+        }
+    }
+
     /**
      * @return array<string, string>
      */

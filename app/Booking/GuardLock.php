@@ -79,6 +79,30 @@ final class GuardLock
     }
 
     /**
+     * Lock every guard row a whole window touches, one per UTC date in it.
+     *
+     * `lockInterval` is enough for an appointment, which touches at most two dates. A
+     * leave spans days and has to exclude every booking inside it, so it locks each of
+     * them, in the same sorted order as every other writer.
+     */
+    public static function lockRange(string $doctorId, CarbonImmutable $start, CarbonImmutable $end): void
+    {
+        $dates = [];
+        $cursor = $start->utc()->startOfDay();
+        $last = $end->utc()->startOfDay();
+
+        while ($cursor->lessThanOrEqualTo($last)) {
+            $dates[] = $cursor->toDateString();
+            $cursor = $cursor->addDay();
+        }
+
+        self::lock(array_map(
+            static fn (string $date): array => ['doctor' => $doctorId, 'date' => $date],
+            $dates,
+        ));
+    }
+
+    /**
      * The branch-local calendar day an instant belongs to, for the daily limit and
      * the reports. Never for a lock key.
      */
