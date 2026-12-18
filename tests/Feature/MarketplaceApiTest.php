@@ -1,0 +1,165 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Booking\BookingService;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The patient-facing marketplace, and the reference a booking comes back with.
+ *
+ * A patient is not a member of the clinic they book at, so these routes carry a
+ * token and nothing else; what they must never do is show a provider that is not
+ * active.
+ */
+final class MarketplaceApiTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_patient_without_membership_sees_providers_and_offerings(): void
+    {
+        $context = $this->context();
+        $this->authenticate($this->makeUser());
+
+        $providers = $this->getJson('/api/v1/marketplace/providers');
+
+        $providers->assertOk();
+        $providers->assertJsonCount(1, 'data');
+        $providers->assertJsonPath('data.0.id', $context['provider']);
+        $providers->assertJsonPath('data.0.display_name', 'Fixture Clinic');
+
+        $offerings = $this->getJson('/api/v1/marketplace/providers/'.$context['provider'].'/offerings');
+
+        $offerings->assertOk();
+        $offerings->assertJsonCount(1, 'services');
+        $offerings->assertJsonCount(1, 'offerings');
+        $offerings->assertJsonPath('offerings.0.id', $context['offering']);
+        $offerings->assertJsonPath('offerings.0.price_minor', 25000);
+    }
+
+    public function test_the_marketplace_requires_a_token(): void
+    {
+        $context = $this->context();
+
+        $this->getJson('/api/v1/marketplace/providers')->assertUnauthorized();
+        $this->getJson('/api/v1/marketplace/providers/'.$context['provider'].'/offerings')->assertUnauthorized();
+    }
+
+    public function test_a_suspended_provider_is_not_listed_and_its_offerings_are_gone(): void
+    {
+        $context = $this->context();
+        DB::table('providers')->where('id', $context['provider'])->update(['status' => 'suspended']);
+
+        $this->authenticate($this->makeUser());
+
+        $providers = $this->getJson('/api/v1/marketplace/providers');
+        $providers->assertOk();
+        $providers->assertJsonCount(0, 'data');
+
+        $this->getJson('/api/v1/marketplace/providers/'.$context['provider'].'/offerings')->assertNotFound();
+
+        $this->getJson('/api/v1/marketplace/offerings/'.$context['offering'].'/availability?'.http_build_query([
+            'from' => '2027-06-01',
+            'to' => '2027-06-30',
+        ]))->assertNotFound();
+    }
+
+    public function test_availability_is_advisory_and_public_to_signed_in_patients(): void
+    {
+        $context = $this->context();
+        $this->authenticate($this->makeUser());
+
+        $response = $this->getJson('/api/v1/marketplace/offerings/'.$context['offering'].'/availability?'.http_build_query([
+            'from' => '2027-06-01',
+            'to' => '2027-06-30',
+        ]));
+
+        $response->assertOk();
+        $response->assertJsonCount(1, 'slots');
+        $response->assertJsonPath('slots.0.id', $context['slot']);
+        $response->assertJsonPath('timezone', 'Africa/Cairo');
+
+        $this->getJson('/api/v1/marketplace/offerings/'.$context['offering'].'/availability?'.http_build_query([
+            'from' => '2027-06-30',
+            'to' => '2027-06-01',
+        ]))->assertUnprocessable();
+    }
+
+    public function test_every_booking_returns_a_unique_readable_reference(): void
+    {
+        $context = $this->context();
+        $service = new BookingService;
+
+        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1');
+        $secondSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-04 09:00:00');
+        $second = $service->book($context['provider'], $secondSlot, $this->makePatient(), $context['member'], 'key-2');
+
+        // CF- plus six characters from an alphabet with no I, O, 0 or 1.
+        $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $first->reference);
+        $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $second->reference);
+        $this->assertNotSame($first->reference, $second->reference);
+
+        $this->assertSame(
+            (string) $first->reference,
+            DB::table('appointments')->where('id', $first->appointmentId)->value('booking_reference')
+        );
+
+        // A replay reports the same reference, not a new one.
+        $replay = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1');
+        $this->assertTrue($replay->replayed);
+        $this->assertSame($first->reference, $replay->reference);
+    }
+
+    public function test_the_booking_api_returns_the_reference(): void
+    {
+        $context = $this->context();
+        $userId = $this->makeUser();
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $userId]);
+        $this->authenticate($userId);
+
+        $response = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'key-api-ref']);
+
+        $response->assertCreated();
+        $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $response->json('booking_reference'));
+    }
+
+    /**
+     * @return array{provider: string, branch: string, doctor: string, offering: string, slot: string, patient: string, member: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'doctor' => $doctor,
+            'offering' => $offering,
+            'slot' => $this->makeSlot($provider, $branch, $offering, 1, '2027-06-01 09:00:00'),
+            'patient' => $this->makePatient(),
+            'member' => $this->makeUser(),
+        ];
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->withToken((string) $user->createToken('marketplace-api-test')->plainTextToken);
+    }
+}
