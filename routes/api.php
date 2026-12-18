@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\ProviderPatientController;
 use App\Http\Controllers\Api\ProviderStaffController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
+use App\Http\Controllers\Api\ScheduleEditController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -121,6 +122,13 @@ Route::prefix('v1')->group(function (): void {
             });
 
             // The clinic's catalogue: reads for any member, writes for staff.
+            // Leaves and single-slot edits: the two scheduling changes made by hand.
+            Route::get('providers/{provider}/offerings/{offering}/leaves', [ScheduleEditController::class, 'indexLeaves'])
+                ->name('providers.leaves.index');
+            Route::patch('providers/{provider}/slots/{slot}', [ScheduleEditController::class, 'updateSlot'])
+                ->middleware('provider.staff')
+                ->name('providers.slots.update');
+
             Route::get('providers/{provider}/branches', [ProviderCatalogueController::class, 'indexBranches'])
                 ->name('providers.branches.index');
 
@@ -141,6 +149,10 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.offerings.schedule');
                 Route::post('providers/{provider}/offerings/{offering}/slots', [ProviderCatalogueController::class, 'generateSlots'])
                     ->name('providers.offerings.slots');
+                Route::post('providers/{provider}/offerings/{offering}/leaves', [ScheduleEditController::class, 'storeLeave'])
+                    ->name('providers.leaves.store');
+                Route::delete('providers/{provider}/leaves/{leave}', [ScheduleEditController::class, 'destroyLeave'])
+                    ->name('providers.leaves.destroy');
             });
 
             // The provider's own patients, derived from its own appointments.

@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Scheduling;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * A doctor's leave: a window in which the doctor does not work.
+ *
+ * A leave is a schedule exception of type `leave`, so it rides the mechanism the
+ * generator already honours: generation skips the window, availability hides it, and
+ * a booking inside it is refused. Two leaves on the same offering may not overlap, and
+ * a leave that would cover an appointment already on the books is refused rather than
+ * silently stranding the patient.
+ */
+final class ScheduleLeaves
+{
+    public function create(
+        string $providerId,
+        string $offeringId,
+        string $actorId,
+        CarbonImmutable $startsAt,
+        CarbonImmutable $endsAt,
+        ?string $reason
+    ): array {
+        if ($endsAt <= $startsAt) {
+            throw new ScheduleRefused('leave_window_invalid', 422);
+        }
+
+        $schedule = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('status', 'published')
+            ->orderByDesc('schedule_version')
+            ->first();
+
+        if ($schedule === null) {
+            throw new ScheduleRefused('published_schedule_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $schedule;
+        $scheduleId = (string) $row['id'];
+
+        return DB::transaction(function () use ($providerId, $scheduleId, $actorId, $startsAt, $endsAt, $reason): array {
+            $overlap = DB::table('schedule_exceptions')
+                ->where('provider_id', $providerId)
+                ->where('schedule_id', $scheduleId)
+                ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
+                ->where('starts_at', '<', $endsAt->utc()->toDateTimeString())
+                ->where('ends_at', '>', $startsAt->utc()->toDateTimeString())
+                ->exists();
+
+            if ($overlap) {
+                throw new ScheduleRefused('leave_overlaps_existing', 409);
+            }
+
+            $booked = DB::table('appointments as a')
+                ->join('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+                ->where('a.provider_id', $providerId)
+                ->where('o.id', $this->offeringId($providerId, $scheduleId))
+                ->whereIn('a.status', ['confirmed', 'checked_in', 'in_progress'])
+                ->where('a.starts_at', '<', $endsAt->utc()->toDateTimeString())
+                ->where('a.ends_at', '>', $startsAt->utc()->toDateTimeString())
+                ->exists();
+
+            if ($booked) {
+                throw new ScheduleRefused('leave_would_strand_appointments', 409);
+            }
+
+            $id = (string) Str::uuid();
+
+            DB::table('schedule_exceptions')->insert([
+                'id' => $id,
+                'provider_id' => $providerId,
+                'schedule_id' => $scheduleId,
+                'exception_type' => 'leave',
+                'starts_at' => $startsAt->utc()->toDateTimeString(),
+                'ends_at' => $endsAt->utc()->toDateTimeString(),
+                'reason' => $reason,
+                'actor_user_id' => $actorId,
+                'approval_state' => 'approved',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            // The slots the leave covers stop being bookable in the same transaction:
+            // the booking path already refuses a slot that is not open, so this is the
+            // one place that has to be right.
+            DB::table('appointment_slots')
+                ->where('provider_id', $providerId)
+                ->where('offering_id', $this->offeringId($providerId, $scheduleId))
+                ->where('status', 'open')
+                ->where('starts_at', '<', $endsAt->utc()->toDateTimeString())
+                ->where('ends_at', '>', $startsAt->utc()->toDateTimeString())
+                ->update(['status' => 'blocked', 'updated_at' => now()]);
+
+            return $this->present($providerId, $id);
+        });
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function list(string $providerId, string $offeringId): array
+    {
+        $scheduleIds = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->pluck('id')
+            ->all();
+
+        if ($scheduleIds === []) {
+            return [];
+        }
+
+        return DB::table('schedule_exceptions')
+            ->where('provider_id', $providerId)
+            ->whereIn('schedule_id', $scheduleIds)
+            ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
+            ->orderBy('starts_at')
+            ->get()
+            ->map(fn (object $row): array => $this->presentRow((array) $row))
+            ->all();
+    }
+
+    public function delete(string $providerId, string $leaveId): void
+    {
+        $deleted = DB::table('schedule_exceptions')
+            ->where('provider_id', $providerId)
+            ->where('id', $leaveId)
+            ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
+            ->delete();
+
+        if ($deleted === 0) {
+            throw new ScheduleRefused('leave_not_found', 404);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function present(string $providerId, string $id): array
+    {
+        $row = DB::table('schedule_exceptions')
+            ->where('provider_id', $providerId)
+            ->where('id', $id)
+            ->first();
+
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        return $this->presentRow($data);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function presentRow(array $row): array
+    {
+        return [
+            'id' => (string) $row['id'],
+            'exception_type' => (string) $row['exception_type'],
+            'starts_at' => (string) $row['starts_at'],
+            'ends_at' => (string) $row['ends_at'],
+            'reason' => $row['reason'],
+        ];
+    }
+
+    private function offeringId(string $providerId, string $scheduleId): string
+    {
+        return (string) DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('id', $scheduleId)
+            ->value('offering_id');
+    }
+}
