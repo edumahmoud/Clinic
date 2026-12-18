@@ -29,10 +29,25 @@
                             <td>
                                 <span class="badge">{{ __('app.statuses.'.$entry['membership_status']) }}</span>
                             </td>
-                            <td>
+                            <td class="row">
                                 @if (in_array('operations', $entry['capabilities'], true) || in_array('provider_supervisor', $entry['roles'], true))
                                     <a href="{{ route('desk', ['provider' => $entry['provider_id'], 'branch' => $entry['branch_id']]) }}">
                                         {{ __('app.open_desk') }}
+                                    </a>
+                                @endif
+                                @if (in_array('doctor', $entry['roles'], true))
+                                    <a href="{{ route('doctor.panel', ['provider' => $entry['provider_id']]) }}">
+                                        {{ __('app.doctor.title') }}
+                                    </a>
+                                @endif
+                                @if (in_array('provider_supervisor', $entry['roles'], true))
+                                    <a href="{{ route('admin', ['provider' => $entry['provider_id']]) }}">
+                                        {{ __('app.admin.title') }}
+                                    </a>
+                                @endif
+                                @if (in_array('reports', $entry['capabilities'], true) || in_array('finance', $entry['capabilities'], true) || in_array('provider_supervisor', $entry['roles'], true))
+                                    <a href="{{ route('finance', ['provider' => $entry['provider_id'], 'branch' => $entry['branch_id']]) }}">
+                                        {{ __('app.finance.title') }}
                                     </a>
                                 @endif
                             </td>
