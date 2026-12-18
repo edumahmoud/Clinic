@@ -1,0 +1,280 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Booking\BookingService;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * Money owed and money recorded, over HTTP.
+ *
+ * There is no gateway in any of this: a payment is a cash fact a staff member
+ * records, the obligation's state is derived from the ledger, and a repeated request
+ * must never become a second entry.
+ */
+final class PaymentObligationApiTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_booking_creates_an_obligation_from_the_price_snapshot(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+
+        $obligation = (array) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->first();
+
+        $this->assertSame(25000, (int) $obligation['amount_minor']);
+        $this->assertSame(25000, (int) $obligation['price_minor']);
+        $this->assertSame('EGP', $obligation['currency']);
+        $this->assertSame('unpaid', $obligation['state']);
+    }
+
+    public function test_a_later_price_change_does_not_rewrite_an_existing_obligation(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+
+        DB::table('doctor_service_branches')->where('id', $context['offering'])->update(['price_minor' => 40000]);
+
+        $this->assertSame(
+            25000,
+            (int) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('amount_minor')
+        );
+
+        $later = $this->book(
+            $context,
+            $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-08-02 09:00:00')
+        );
+
+        $this->assertSame(
+            40000,
+            (int) DB::table('payment_obligations')->where('appointment_id', $later)->value('amount_minor')
+        );
+    }
+
+    public function test_a_cash_payment_marks_the_obligation_paid_with_one_ledger_entry(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        $this->actingAsMember($context);
+
+        $response = $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments',
+            ['amount_minor' => 25000, 'method' => 'cash'],
+            ['Idempotency-Key' => 'cash-1']
+        );
+
+        $response->assertCreated();
+        $response->assertJsonPath('state', 'paid');
+
+        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligationId)->count());
+        $this->assertSame(
+            'paid',
+            DB::table('payment_obligations')->where('id', $obligationId)->value('state')
+        );
+        $this->assertSame(
+            1,
+            DB::table('payment_obligation_status_history')
+                ->where('obligation_id', $obligationId)
+                ->where('to_status', 'paid')
+                ->count()
+        );
+    }
+
+    public function test_a_refund_marks_the_obligation_refunded_with_a_second_entry(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        $this->actingAsMember($context);
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments',
+            ['amount_minor' => 25000, 'method' => 'cash'],
+            ['Idempotency-Key' => 'cash-1']
+        )->assertCreated();
+
+        $refund = $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/refunds',
+            ['amount_minor' => 25000, 'method' => 'cash', 'reason' => 'visit cancelled'],
+            ['Idempotency-Key' => 'refund-1']
+        );
+
+        $refund->assertCreated();
+        $refund->assertJsonPath('state', 'refunded');
+        $this->assertSame(2, DB::table('payment_transactions')->where('obligation_id', $obligationId)->count());
+    }
+
+    public function test_the_same_idempotency_key_does_not_record_two_payments(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        $this->actingAsMember($context);
+
+        $url = '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments';
+        $payload = ['amount_minor' => 25000, 'method' => 'cash'];
+
+        $this->postJson($url, $payload, ['Idempotency-Key' => 'cash-1'])->assertCreated();
+        $second = $this->postJson($url, $payload, ['Idempotency-Key' => 'cash-1']);
+
+        $second->assertOk();
+        $second->assertJsonPath('replayed', true);
+        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligationId)->count());
+    }
+
+    public function test_a_patient_cannot_record_a_payment(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        $this->actingAsPatient($context);
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments',
+            ['amount_minor' => 25000, 'method' => 'cash'],
+            ['Idempotency-Key' => 'cash-1']
+        )->assertForbidden();
+
+        $this->assertSame(0, DB::table('payment_transactions')->count());
+    }
+
+    public function test_a_patient_reads_only_their_own_obligation(): void
+    {
+        $context = $this->context();
+        $mine = $this->book($context, $context['slot']);
+        $theirs = $this->book(
+            $context,
+            $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-08-03 09:00:00')
+        );
+
+        $this->actingAsPatient($context);
+
+        $this->getJson('/api/v1/me/appointments/'.$mine.'/obligation')
+            ->assertOk()
+            ->assertJsonPath('obligation.amount_minor', 25000);
+
+        $this->getJson('/api/v1/me/appointments/'.$theirs.'/obligation')->assertNotFound();
+    }
+
+    public function test_a_partially_paid_obligation_cannot_be_voided(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        $this->actingAsMember($context);
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments',
+            ['amount_minor' => 10000, 'method' => 'cash'],
+            ['Idempotency-Key' => 'part-1']
+        )->assertCreated()->assertJsonPath('state', 'partially_paid');
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/void',
+            ['reason' => 'should not work']
+        )->assertStatus(409)->assertJsonPath('reason', 'obligation_not_voidable');
+    }
+
+    public function test_an_unpaid_obligation_can_be_voided_and_the_ledger_refuses_updates(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        $this->actingAsMember($context);
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/void',
+            ['reason' => 'duplicate booking']
+        )->assertCreated()->assertJsonPath('state', 'void');
+
+        $this->expectException(QueryException::class);
+
+        DB::table('payment_transactions')->update(['amount_minor' => 1]);
+    }
+
+    /**
+     * @param  array<string, string>  $context
+     */
+    private function book(array $context, string $slotId): string
+    {
+        $result = (new BookingService)->book(
+            $context['provider'],
+            $slotId,
+            $context['patient'],
+            $context['member'],
+            (string) Str::uuid(),
+        );
+
+        return (string) $result->appointmentId;
+    }
+
+    private function obligationFor(string $appointmentId): string
+    {
+        return (string) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('id');
+    }
+
+    /**
+     * @return array{provider: string, branch: string, doctor: string, offering: string, slot: string, patient: string, member: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'doctor' => $doctor,
+            'offering' => $offering,
+            'slot' => $this->makeSlot($provider, $branch, $offering, 1, '2027-08-01 09:00:00'),
+            'patient' => $this->makePatient(),
+            'member' => $this->makeUser(),
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $context
+     */
+    private function actingAsMember(array $context): void
+    {
+        $this->makeMembership($context['provider'], $context['member']);
+        $this->authenticate($context['member']);
+    }
+
+    /**
+     * @param  array<string, string>  $context
+     */
+    private function actingAsPatient(array &$context): void
+    {
+        $userId = $this->makeUser();
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $userId]);
+        $this->authenticate($userId);
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->withToken((string) $user->createToken('payment-api-test')->plainTextToken);
+    }
+}
