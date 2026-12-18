@@ -91,6 +91,8 @@ final class MedicalRecords
             throw new MedicalRefused('clinical_capability_required', 403);
         }
 
+        $this->logAccess($providerId, (string) $appointment['id'], $actorId, $this->staffRole($appointment, $actorId));
+
         return $this->chain($providerId, (string) $appointment['id']);
     }
 
@@ -113,7 +115,39 @@ final class MedicalRecords
             throw new MedicalRefused('not_your_record', 403);
         }
 
+        $this->logAccess((string) $row['provider_id'], (string) $row['id'], $actorId, 'patient');
+
         return $this->chain((string) $row['provider_id'], (string) $row['id']);
+    }
+
+    /**
+     * The reading is recorded; the reading's content never is.
+     */
+    private function logAccess(string $providerId, string $appointmentId, string $actorId, string $role): void
+    {
+        DB::table('medical_record_access_log')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'appointment_id' => $appointmentId,
+            'actor_user_id' => $actorId,
+            'actor_role' => $role,
+            'occurred_at' => now(),
+        ]);
+    }
+
+    /**
+     * The appointment's own doctor reads as `doctor`; anyone else who may read at
+     * all reads as `staff`.
+     *
+     * @param  array<string, mixed>  $appointment
+     */
+    private function staffRole(array $appointment, string $actorId): string
+    {
+        $author = DB::table('doctor_profiles')
+            ->where('id', (string) $appointment['doctor_profile_id'])
+            ->value('user_id');
+
+        return $author !== null && (string) $author === $actorId ? 'doctor' : 'staff';
     }
 
     /**

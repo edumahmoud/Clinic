@@ -163,6 +163,15 @@ Anything still open is listed at the end.
 | P17-02 | `account.active` runs on every authenticated API route, right after `auth:sanctum`: an account that is not `active` gets 401 `account_not_active` and its tokens are deleted | sign-in already refuses a suspended account, but a token issued while it was active would otherwise outlive the check |
 | P17-03 | The same revocation also fires from the model when `account_status` changes to anything but `active` | any code path that saves the new status drops the tokens, not only the request path |
 
+## Phase 18 — the audit trail, the outbox and the gates
+
+| # | Decision | Why |
+|---|---|---|
+| P18-01 | Every read of a clinical note writes one row to `medical_record_access_log`: who, when, which appointment, which side (doctor, staff, patient, platform). The row holds no diagnosis, no notes and no record text | the question an audit answers is who looked, not what they read. Keeping the content out makes the log safe to retain and safe to export |
+| P18-02 | The access log is append-only, by trigger, like the note itself. A refused read writes nothing | a log that can be edited is not evidence, and a read that never happened must not appear in it |
+| P18-03 | An outbox event that fails is retried with a doubling delay (60s, 2m, 4m... capped at an hour), and after 5 attempts it is quarantined with `failed_at`. Each event is handled in its own transaction, so one failure never stops the batch | a poison event must not block every notification behind it, and a failure that repeats is a bug for a human, not a reason to retry forever |
+| P18-04 | G-05 is attached to clinical entry (writing the note, adding a correction) and G-06 to the appointment transition route. Both stay closed by default in `config/gates.php`; local and CI open them, and a deployment opens them only when the owner records the decision | the gates were configuration with no route behind them, which is why the review could not tell what they protected. A closed gate on a route that ships is 503 with the missing decision in the message |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |

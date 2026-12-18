@@ -18,11 +18,25 @@ Every gate is a switch, not a policy. `config/gates.php` holds the switch and th
 | G-06 Appointment/payment transition | recommended truth table written | owner confirmation of payment-first approval behaviour | booking transition routes (Phase 4) |
 | G-07 Capacity targets | open | workload definition and load-test evidence | not a route gate: a release gate, read by deployment checks |
 
-## 2. Why no live route is gated yet
+## 2. Which routes carry a gate today
 
-The gates exist and the middleware is registered, but none of the routes currently in the codebase belongs to a gated feature: there are no payment, commission, clinical-record, booking or dependent routes yet. Attaching a closed gate to a route that exists today would take the product down by default — gating patient registration on G-04, for example, would block every registration until the dependent rules are decided, which is not what that gate means.
+Two gates now sit on routes that exist. Everything else stays a decision with no route
+behind it yet, and is attached in the phase named above when its first route is written.
 
-Each gate is attached when its feature's first route is written, in the phase named above. The tests prove the boundary works today: closed refuses with 503 and a message, open lets the request through, an unknown gate is closed.
+| Gate | Routes it refuses while closed | Why it is on those routes |
+|---|---|---|
+| G-05 Clinical governance | `POST /providers/{provider}/appointments/{appointment}/medical-record` (write) and `POST /providers/{provider}/medical-records/{record}/corrections` | both are clinical entry: they create the note and the amendment. Reading a note is not clinical entry and is not gated |
+| G-06 Appointment/payment transition | `POST /providers/{provider}/appointments/{appointment}/{action}` (approve, reject, check-in, start, complete, no-show) | the transition truth table is what the owner still has to confirm, and this is the only route that moves an appointment through it |
+
+Both are open in local development and in CI (`.env.example` sets the two flags and
+`phpunit.xml` sets them for the suite), because the features behind them are the ones
+being built and tested. `config/gates.php` keeps every gate closed by default, so a
+deployment that does not set the flag serves 503 on those two routes and the message
+names the missing decision. `tests/Feature/LaunchGateRouteTest.php` closes each gate
+and proves the refusal, and that the rest of the provider surface still answers.
+
+G-01, G-02, G-03 and G-04 have no route of their own yet; G-07 is a release gate read
+by deployment checks, never a route.
 
 ## 3. Turning a gate on
 

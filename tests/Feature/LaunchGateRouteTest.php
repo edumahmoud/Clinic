@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The two gates that now sit on real routes.
+ *
+ * G-05 guards clinical entry and G-06 guards the appointment transition. Both are
+ * open in this environment; closing one refuses the request with 503 and the
+ * decision that is missing, and touches nothing else.
+ */
+final class LaunchGateRouteTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_closing_g06_refuses_the_appointment_transition_only(): void
+    {
+        $context = $this->context();
+
+        config(['gates.G-06.enabled' => false]);
+
+        $this->authenticate($context['supervisor']);
+
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve")
+            ->assertStatus(503);
+
+        // The rest of the provider surface is untouched.
+        $this->getJson("/api/v1/providers/{$context['provider']}/appointments")->assertOk();
+
+        config(['gates.G-06.enabled' => true]);
+
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve")
+            ->assertOk();
+    }
+
+    public function test_closing_g05_refuses_writing_a_clinical_note_but_not_reading_it(): void
+    {
+        $context = $this->context();
+
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
+
+        config(['gates.G-05.enabled' => false]);
+
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertStatus(503);
+        $this->postJson("/api/v1/providers/{$context['provider']}/medical-records/".Str::uuid().'/corrections', [
+            'notes' => 'Correction',
+        ])->assertStatus(503);
+
+        // Reading the note is not clinical entry.
+        $this->getJson($this->recordPath($context))->assertOk();
+    }
+
+    /**
+     * @return array{provider: string, appointment: string, doctor_user: string, supervisor: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $this->makeMembership($provider, $doctorUser);
+
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient();
+
+        $supervisor = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $supervisor);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return [
+            'provider' => $provider,
+            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
+            'doctor_user' => $doctorUser,
+            'supervisor' => $supervisor,
+        ];
+    }
+
+    /**
+     * @param  array{provider: string, appointment: string}  $context
+     */
+    private function recordPath(array $context): string
+    {
+        return "/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/medical-record";
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('launch-gate-test')->plainTextToken);
+    }
+}
