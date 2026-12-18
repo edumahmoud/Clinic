@@ -123,6 +123,14 @@ Anything still open is listed at the end.
 | P12-05 | A `branch_id` or `doctor_profile_id` outside the provider is a 404 | a filter must not become a way to read another tenant's rows |
 | P12-06 | Reports group by UTC hour in SQL and re-bucket into the branch's local day in PHP, using `branches.timezone` | owner decision on Q-12: a clinic's day is its own. MySQL's timezone tables cannot be assumed, and PHP applies Egyptian daylight saving correctly; the SQL window is widened by a day each side and the exact local range is applied after conversion |
 
+## Phase 13 — platform administration
+
+| # | Decision | Why |
+|---|---|---|
+| P13-01 | Platform authority is a grant on the account (`platform_role_assignments`), not a provider role | the matrix's Platform Admin is not a member of any clinic, so the authority cannot live inside a tenant |
+| P13-02 | The first platform grant is an operator command (`platform:grant-admin`), never an HTTP route | someone has to hold the authority before it can be delegated; an HTTP route would be a way to grant yourself the platform |
+| P13-03 | A provider becomes visible only when a platform admin sets it `active`, and `verified_at` follows that decision | owner decision: a clinic stays pending until the platform opens it. The self-activation switch was removed, so a clinic cannot open itself |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |

@@ -546,7 +546,30 @@ A rate is `null` when its denominator is zero.
 
 ---
 
-## 11. Not in this contract yet
+## 11. Platform administration
+
+Guard: `platform.admin`, an account-level grant (not a provider membership).
+
+### GET `/platform/providers?status=pending&per_page=20`
+
+```json
+{"data": [{"id": "…", "legal_name": "…", "display_name": "…", "provider_type": "clinic", "country_code": "EG", "status": "pending", "created_at": "…", "verified_at": null, "members": 1, "branches": 1}], "meta": {"total": 1, "per_page": 20, "current_page": 1, "last_page": 1}}
+```
+
+### POST `/providers/{provider}/status`
+
+```json
+{"status": "active"}
+```
+
+`pending`, `active`, `suspended` or `closed`. **200** `{"provider_id": "…", "status": "active"}`
+· **404** `provider_not_found` · **422** unknown status · **403** for anyone without the
+platform grant, including the provider's own supervisor. `verified_at` is stamped on
+`active` and cleared otherwise; the marketplace follows the status.
+
+---
+
+## 12. Not in this contract yet
 
 The front end, payment gateway sessions and webhooks, notifications, invitations to
 addresses without an account, staff management of services and schedules, and the

@@ -38,6 +38,24 @@ class AppServiceProvider extends ServiceProvider
             return (new ProviderAccess($user->id))->isMember($providerId);
         });
 
+        // Platform authority is granted to an account, not to a provider membership.
+        Gate::define('platform_admin', function (User $user): bool {
+            $now = now();
+
+            return DB::table('platform_role_assignments')
+                ->where('user_id', $user->id)
+                ->where('role', 'platform_admin')
+                ->where('status', 'active')
+                ->whereNull('revoked_at')
+                ->where(function ($query) use ($now): void {
+                    $query->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+                })
+                ->where(function ($query) use ($now): void {
+                    $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
+                })
+                ->exists();
+        });
+
         // Reports: a member holding the `reports` capability, or the supervisor.
         Gate::define('provider_reports', function (User $user, string $providerId): bool {
             $access = new ProviderAccess($user->id);

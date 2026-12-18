@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
@@ -37,6 +38,15 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+
+        // Platform operations: an account-level grant, never a provider membership.
+        Route::middleware('platform.admin')->prefix('platform')->group(function (): void {
+            Route::get('providers', [PlatformAdminController::class, 'providers'])->name('platform.providers');
+        });
+
+        Route::post('providers/{provider}/status', [PlatformAdminController::class, 'updateProviderStatus'])
+            ->middleware('platform.admin')
+            ->name('providers.status');
 
         // Self-service onboarding: any signed-in user may register a provider and
         // becomes its first supervisor in the same transaction.
@@ -89,8 +99,6 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.branches.index');
 
             Route::middleware('provider.staff')->group(function (): void {
-                Route::post('providers/{provider}/status', [ProviderCatalogueController::class, 'updateStatus'])
-                    ->name('providers.status');
                 Route::post('providers/{provider}/branches', [ProviderCatalogueController::class, 'storeBranch'])
                     ->name('providers.branches.store');
                 Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])

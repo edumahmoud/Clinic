@@ -20,6 +20,7 @@ SUFFIX="$(date -u +%H%M%S)$(printf '%04d' $((RANDOM % 10000)))"
 CLINIC_EMAIL="clinic.${SUFFIX}@example.test"
 DOCTOR_EMAIL="doctor.${SUFFIX}@example.test"
 PATIENT_EMAIL="patient.${SUFFIX}@example.test"
+ADMIN_EMAIL="admin.${SUFFIX}@example.test"
 PASSWORD='Smoke!Passw0rd2026'
 LICENCE="$(date -u +%s)${RANDOM:0:2}"
 
@@ -100,6 +101,14 @@ expect 201 "doctor profile"
 DOCTOR_PROFILE_ID="$(jqf '.doctor.id // empty')"
 field "doctor_profile_id" "$DOCTOR_PROFILE_ID"
 
+step "one account is granted platform authority (operator bootstrap)"
+call POST /api/v1/auth/register "" "{\"name\":\"Platform Admin\",\"email\":\"${ADMIN_EMAIL}\",\"password\":\"${PASSWORD}\"}"
+expect 201 "admin registration"
+call POST /api/v1/auth/token "" "{\"email\":\"${ADMIN_EMAIL}\",\"password\":\"${PASSWORD}\"}"
+expect 200 "admin sign-in"
+ADMIN_TOKEN="$(jqf '.token // .access_token // empty')"
+php artisan platform:grant-admin "$ADMIN_EMAIL" 2>&1 | sed 's/^/   /'
+
 step "the clinic registers a provider"
 call POST /api/v1/providers "$CLINIC_TOKEN" '{"provider_type":"clinic","legal_name":"Smoke Clinic LLC","display_name":"Smoke Clinic","country_code":"EG","default_currency":"EGP"}'
 expect 201 "provider onboarding"
@@ -108,11 +117,19 @@ field "provider_id" "$PROVIDER_ID"
 field "status" "$(jqf '.provider.status')"
 field "role" "$(jqf '.membership.role')"
 
-step "the clinic makes the provider active (local/CI switch) and creates a branch"
-call POST "/api/v1/providers/${PROVIDER_ID}/status" "$CLINIC_TOKEN" '{"status":"active"}'
-expect 200 "provider activation"
+step "the platform admin opens the provider; a clinic member cannot"
+call GET "/api/v1/platform/providers?status=pending" "$ADMIN_TOKEN"
+expect 200 "pending provider queue"
+field "pending" "$(printf '%s' "$BODY" | jq -r '.meta.total')"
+
+call POST "/api/v1/providers/${PROVIDER_ID}/status" "$ADMIN_TOKEN" '{"status":"active"}'
+expect 200 "activation by the platform"
 field "status" "$(jqf '.status')"
 
+call POST "/api/v1/providers/${PROVIDER_ID}/status" "$CLINIC_TOKEN" '{"status":"active"}'
+expect 403 "a clinic member cannot activate its own provider"
+
+step "the clinic creates a branch, then edits it"
 call POST "/api/v1/providers/${PROVIDER_ID}/branches" "$CLINIC_TOKEN" '{"code":"MAIN","name":"Main branch","city":"Cairo","timezone":"Africa/Cairo"}'
 expect 201 "branch creation"
 BRANCH_ID="$(jqf '.branch_id // empty')"
