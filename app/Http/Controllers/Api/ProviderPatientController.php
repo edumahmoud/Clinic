@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,18 +19,35 @@ use Illuminate\Support\Facades\DB;
  * list is derived from the provider's own appointments and never from the whole patients
  * table. Nothing clinical is returned: the name, the contact the front desk needs, and
  * how many visits link them to this provider.
+ *
+ * The branch rule is the appointment list's rule, because the list is the same rows: a
+ * member whose grant covers one branch reads that branch, and naming no branch is not a
+ * request for all of them.
  */
 final class ProviderPatientController extends Controller
 {
     public function index(Request $request, string $provider): JsonResponse
     {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
         $search = $request->query('q');
         $perPage = min(100, max(1, (int) $request->query('per_page', '25')));
+        $branch = $request->query('branch_id');
+
+        $access = new ProviderAccess((string) $user->id);
+        $providerWide = $access->hasRole($provider, 'provider_supervisor')
+            || $access->hasCapability($provider, 'operations');
+
+        if (! $providerWide && (! is_string($branch) || $branch === '')) {
+            return response()->json(['reason' => 'branch_scope_required'], 403);
+        }
 
         $page = DB::table('appointments as a')
             ->join('patients as pt', 'pt.id', '=', 'a.patient_id')
             ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
             ->where('a.provider_id', $provider)
+            ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
             ->when(is_string($search) && trim($search) !== '', function (Builder $query) use ($search): void {
                 $term = '%'.addcslashes(trim($search), '\\%_').'%';
                 $query->where(function (Builder $inner) use ($term): void {
