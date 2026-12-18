@@ -214,6 +214,16 @@ Anything still open is listed at the end.
 | Q-12 | Which day a report groups by | The branch's local day (P12-06). Owner decision 18 Dec 2026 |
 
 
+## Phase 22 — notifications leave the system
+
+| # | Decision | Why |
+|---|---|---|
+| P22-01 | In-app is not a channel that can be switched off: it is the `notifications` row the API already serves, written inside the delivery transaction | the record a clinic sees must not depend on a mail server being reachable |
+| P22-02 | Email and SMS are switched per deployment in `config/notifications.php` (`NOTIFICATIONS_EMAIL`, `NOTIFICATIONS_SMS`), both off by default | a deployment without SMTP or SMS credentials has to be able to say so in configuration rather than fail at the first event |
+| P22-03 | A queued channel row is `notification_deliveries`, keyed by (event, recipient, channel), sent after the delivery transaction commits | a channel failure cannot roll back the in-app notification, and a retry can never send the same message twice because only `pending` rows are attempted |
+| P22-04 | A recipient with no address or no phone is recorded as `failed` with `recipient_has_no_email` / `recipient_has_no_phone`, not skipped | a missing contact detail is a data problem someone should see, and it must not look like a successful send |
+| P22-05 | The default SMS gateway writes to the application log (`NOTIFICATIONS_SMS_GATEWAY=log`); a real gateway is a class behind `SmsGateway` and a configuration value | no provider contract or credentials exist yet, and the path has to be provable without them |
+
 ## Still open
 
 | # | Question | Current state |
