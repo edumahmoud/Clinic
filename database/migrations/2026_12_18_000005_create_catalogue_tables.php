@@ -23,8 +23,11 @@ return new class extends Migration
             $table->char('id', 36)->primary();
             $table->char('provider_id', 36);
             $table->string('service_code', 40);
-            $table->string('name', 255);
-            $table->string('description', 500)->nullable();
+            // Arabic-first content: both names are required and both are searched.
+            $table->string('name_ar', 255);
+            $table->string('name_en', 255);
+            $table->string('description_ar', 500)->nullable();
+            $table->string('description_en', 500)->nullable();
             $table->unsignedSmallInteger('default_duration_minutes');
             $table->string('status', 20)->default('active');
             $table->dateTime('created_at', 6)->nullable();
@@ -50,7 +53,9 @@ return new class extends Migration
         Schema::create('doctor_service_branches', function (Blueprint $table): void {
             $table->char('id', 36)->primary();
             $table->char('provider_id', 36);
-            $table->char('branch_id', 36);
+            // Nullable branch: an offering can be provider-wide and then be
+            // distributed to branches, which is the superset of both models.
+            $table->char('branch_id', 36)->nullable();
             $table->char('doctor_profile_id', 36);
             $table->char('provider_service_id', 36);
             $table->string('booking_mode', 20);

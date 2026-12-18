@@ -99,7 +99,8 @@ trait TenantFixtures
             'id' => $id,
             'provider_id' => $providerId,
             'service_code' => $code,
-            'name' => 'Consultation',
+            'name_ar' => 'استشارة',
+            'name_en' => 'Consultation',
             'default_duration_minutes' => 30,
             'status' => 'active',
         ]);
@@ -158,6 +159,100 @@ trait TenantFixtures
             'ends_at' => date('Y-m-d H:i:s', strtotime($startsAt) + 1800),
             'capacity' => 1,
             'status' => 'open',
+        ]);
+
+        return $id;
+    }
+
+    protected function makePatient(?string $userId = null): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('patients')->insert([
+            'id' => $id,
+            'user_id' => $userId,
+            'display_name' => 'Fixture Patient',
+            'locale' => 'ar',
+            'status' => 'active',
+        ]);
+
+        return $id;
+    }
+
+    protected function makeAppointment(
+        string $providerId,
+        string $branchId,
+        string $offeringId,
+        string $doctorId,
+        string $patientId,
+        ?string $slotId,
+        string $startsAt = '2027-02-01 09:00:00',
+        string $endsAt = '2027-02-01 09:30:00'
+    ): string {
+        $id = (string) Str::uuid();
+
+        DB::table('appointments')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'branch_id' => $branchId,
+            'patient_id' => $patientId,
+            'doctor_profile_id' => $doctorId,
+            'offering_id' => $offeringId,
+            'slot_id' => $slotId,
+            'booking_mode' => 'instant',
+            'booking_channel' => 'web',
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'duration_minutes' => 30,
+            'price_minor' => 25000,
+            'currency' => 'EGP',
+            'status' => 'confirmed',
+        ]);
+
+        return $id;
+    }
+
+    protected function makeReservation(
+        string $providerId,
+        string $appointmentId,
+        string $slotId,
+        string $patientId,
+        string $state = 'active_hold'
+    ): string {
+        $id = (string) Str::uuid();
+
+        DB::table('appointment_reservations')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'appointment_id' => $appointmentId,
+            'slot_id' => $slotId,
+            'patient_id' => $patientId,
+            'state' => $state,
+            'expires_at' => in_array($state, ['active_hold', 'active_approval_request'], true)
+                ? now()->addMinutes(10)
+                : null,
+        ]);
+
+        return $id;
+    }
+
+    protected function makeOccupancy(
+        string $providerId,
+        string $doctorId,
+        string $appointmentId,
+        string $start = '2027-02-01 09:00:00',
+        string $end = '2027-02-01 09:30:00'
+    ): string {
+        $id = (string) Str::uuid();
+
+        DB::table('doctor_occupancy_blocks')->insert([
+            'id' => $id,
+            'doctor_profile_id' => $doctorId,
+            'provider_id' => $providerId,
+            'appointment_id' => $appointmentId,
+            'occupied_start' => $start,
+            'occupied_end' => $end,
+            'status' => 'active',
         ]);
 
         return $id;

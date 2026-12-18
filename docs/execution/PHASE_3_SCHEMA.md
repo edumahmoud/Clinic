@@ -62,14 +62,17 @@ Because every writer locks the same guard row first, two concurrent bookings for
 | P3-01 | The bookable entity is `doctor_service_branches`, per the data dictionary, not a generic `offerings` table | the dictionary names it explicitly and the physical design's tenant matrix already uses it as the offering |
 | P3-02 | "Allowed payment channels" is modelled as `collection_policy` with `online_required / pay_at_clinic / either` | that is the vocabulary the data dictionary already uses for payment obligations; inventing a second vocabulary would split one concept |
 | P3-03 | Guard and slot identifier columns use the same `utf8mb4` charset as the tables they reference | the physical design sketch shows `ascii_bin` for these ids, but a foreign key requires matching charsets; consistency with `doctor_profiles.id` wins, and the ids are UUID strings either way |
-| P3-04 | `provider_services.name` is a single column, not a translation table | the dictionary says "localized name/description" without defining the translation structure; Arabic-first content modelling is an open question below |
+| P3-04 | Service content uses `name_ar` and `name_en`, both required, plus optional `description_ar` / `description_en` | owner decision (Q-06): two columns, both searchable, not a JSON translation blob |
+| P3-05 | An offering may be provider-wide: `doctor_service_branches.branch_id` is nullable, and a branch-specific row pins it | owner decision (Q-07): the provider-wide offering is the superset; branch distribution reuses the same table, so no later schema change is needed |
+| P3-06 | A schedule exception applies immediately unless `config('scheduling.schedule_exceptions_require_approval')` is on; `approval_state` defaults to `approved` | Q-08 is still open with the owner, so the default is the non-blocking one and the switch lives in one place |
+| P3-07 | A reservation blocks a slot only while its state is `active_hold`, `active_approval_request` or `confirmed`, enforced by a generated `active_slot_id` unique index | MySQL has no partial indexes; released, expired and completed history must not block the slot |
+| P3-08 | A reservation in a waiting state must carry `expires_at`; a terminal state must not | a hold without a deadline is an unbounded capacity claim |
 
 ## 5. Not delivered, and why
 
 | Item | Reason |
 |---|---|
-| `patients` table | defined in the data dictionary but not created yet; `appointments` cannot exist without it (patient, and the dependent workflow is gated by G-04) |
-| `appointments`, `appointment_reservations`, `doctor_occupancy_blocks` | all three depend on `patients`; they are the next migration in this phase |
+| `patients`, `appointments`, `appointment_reservations`, `doctor_occupancy_blocks` | delivered in `2026_12_18_000007_create_booking_tables.php` |
 | `specialties` / `doctor_specialties` | migration group 01 in the pre-migration spec; the specialty taxonomy source is undecided (Q-01 family) |
 | `schedule_generation_runs` | defined in the dictionary, but slot generation is Phase 3 logic, not schema; it lands with the generator |
 | Endpoints and booking logic | out of scope for this pass by instruction: schema first |
@@ -78,6 +81,6 @@ Because every writer locks the same guard row first, two concurrent bookings for
 
 | # | Question | Current state |
 |---|---|---|
-| Q-06 | How is the Arabic-first localisation of service names and descriptions stored (single column, JSON, or a translation table)? | single `name`/`description` columns for now; changing it is additive |
-| Q-07 | Should a branch be mandatory on an offering, or can a doctor offer a service provider-wide and choose the branch at booking time? | branch is required in the schema; the dictionary lists a branch on the offering, but the product question of provider-wide offerings is not answered |
-| Q-08 | `schedule_exceptions` approval: who approves an exception, and does an unapproved exception affect availability? | `approval_state` exists with `pending` as the default; no workflow is implemented |
+| Q-06 | Service content localisation | **answered**: `name_ar` + `name_en`, both required, both searched (P3-04) |
+| Q-07 | Provider-wide offering versus branch-bound offering | **answered**: provider-wide is allowed, branch is optional on the offering (P3-05) |
+| Q-08 | `schedule_exceptions` approval: who approves an exception, and does an unapproved exception affect availability? | **still open with the owner**. Schema stores `approval_state`; `config/scheduling.php` holds the switch; default is "applies immediately" (P3-06) |
