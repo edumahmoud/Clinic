@@ -235,6 +235,7 @@ Anything still open is listed at the end.
 | P23-05 | A callback whose amount or currency differs from its intent is recorded as `rejected` and moves nothing | the amount we asked for is ours to know, and a provider is not allowed to settle a different one |
 | P23-06 | The online routes carry the G-01 gate (merchant of record), closed by default and opened with `GATE_G01_MERCHANT_OF_RECORD=true`; the webhook route is not gated | each clinic collects on its own account, and that contracting is the owner's decision; but closing the gate must not strand a payment that was already started |
 | P23-07 | A refund asks the gateway first and writes the ledger entry only when the gateway accepted it | the ledger records money that actually moved, and a refused refund must leave no trace of one |
+| P23-08 | Adding a member still requires an existing account, so the endpoint answers whether an address has one; the staff routes are rate limited (30/min) as the interim bound, and the enumeration is closed only by member invitations | an invite-shaped answer needs a notification layer that does not exist yet, and inventing one here would be a feature the owner has not decided; the leak is bounded and stays inside supervisors |
 
 ## Still open
 
@@ -246,3 +247,4 @@ Anything still open is listed at the end.
 | — | Whether a cancelled or rescheduled appointment should notify anyone | no notification/outbox layer exists yet |
 | — | Refund policy on a cross-offering reschedule (partial, fees) | the ledger records what staff decide; no policy is coded |
 | — | Merchant of record (G-01), commission (G-02), and the other launch gates | configurable gates stay closed; no policy is invented in code |
+| — | Member invitations, which is what closes the account-enumeration answer (P23-08) | the staff add-member endpoint needs an existing account and says so; a real invite needs email delivery and a pending-membership state |
