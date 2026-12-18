@@ -134,6 +134,18 @@ final class HoldExpiry
                     return false;
                 }
 
+                // Money beats the clock: a hold whose obligation is paid must not be
+                // expired under the patient, whatever the sweep thinks.
+                $settled = DB::table('payment_obligations')
+                    ->where('provider_id', $providerId)
+                    ->where('appointment_id', $appointmentId)
+                    ->whereIn('state', ['paid', 'partially_paid'])
+                    ->exists();
+
+                if ($settled) {
+                    return false;
+                }
+
                 $now = now();
 
                 // The reservation records why the capacity came back (expired);

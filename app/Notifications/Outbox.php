@@ -158,6 +158,8 @@ final class Outbox
             // rules, and `confirmed` is also where an approval ends up.
             'confirmed' => match ($fromStatus) {
                 'pending_approval' => self::APPROVED,
+                // A booking that waited for its money is news when the money lands.
+                'awaiting_payment' => self::BOOKED,
                 null => self::BOOKED,
                 default => null,
             },

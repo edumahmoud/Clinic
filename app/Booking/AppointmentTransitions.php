@@ -20,6 +20,10 @@ final class AppointmentTransitions
         // the table for rows written before the decision, and no route offers them.
         'approve' => ['pending_approval' => 'confirmed'],
         'reject' => ['pending_approval' => 'rejected'],
+        // A verified online payment is what turns a paid-in-advance booking into a
+        // confirmed one. It is not a staff action: no route offers it, and it is applied
+        // by the payment path inside the same transaction as the ledger entry.
+        'payment_confirmed' => ['awaiting_payment' => 'confirmed'],
         'check-in' => ['confirmed' => 'checked_in'],
         'start' => ['checked_in' => 'in_progress'],
         'complete' => ['in_progress' => 'completed'],

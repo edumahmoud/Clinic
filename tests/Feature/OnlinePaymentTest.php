@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\BookingService;
+use App\Booking\HoldExpiry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
@@ -188,16 +189,99 @@ final class OnlinePaymentTest extends TestCase
         ])->assertNotFound();
     }
 
+    public function test_a_paid_online_booking_confirms_the_appointment(): void
+    {
+        $context = $this->context(waitingForPayment: true);
+        $this->actingAsMember($context);
+        $this->openTheGate();
+
+        $this->assertSame('awaiting_payment', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
+
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $this->postWebhook($this->paymentCallback($reference, 'evt-confirm'))
+            ->assertOk()
+            ->assertJsonPath('appointment_confirmed', true);
+
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
+        $this->assertSame(
+            'confirmed',
+            (string) DB::table('appointment_reservations')->where('appointment_id', $context['appointment'])->value('state')
+        );
+        $this->assertNull(
+            DB::table('appointment_reservations')->where('appointment_id', $context['appointment'])->value('expires_at')
+        );
+        $this->assertSame(
+            1,
+            DB::table('appointment_status_history')
+                ->where('appointment_id', $context['appointment'])
+                ->where('reason', 'payment_confirmed')
+                ->count()
+        );
+    }
+
+    public function test_the_sweep_leaves_a_booking_whose_money_arrived_alone(): void
+    {
+        $context = $this->context(waitingForPayment: true);
+        $this->actingAsMember($context);
+        $this->openTheGate();
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $this->postWebhook($this->paymentCallback($reference, 'evt-paid'))->assertOk();
+
+        // Pretend the sweep runs long after the original ten-minute hold would have died.
+        DB::table('appointment_reservations')
+            ->where('appointment_id', $context['appointment'])
+            ->update(['expires_at' => now()->subHour()]);
+
+        (new HoldExpiry)->releaseExpired();
+
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
+        $this->assertSame('paid', $this->obligationState($context));
+    }
+
+    public function test_a_payment_that_arrives_after_the_hold_is_flagged_for_review(): void
+    {
+        $context = $this->context(waitingForPayment: true);
+        $this->actingAsMember($context);
+        $this->openTheGate();
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        // The hold dies before the callback lands: the slot went back to the pool.
+        DB::table('appointment_reservations')
+            ->where('appointment_id', $context['appointment'])
+            ->update(['expires_at' => now()->subMinute()]);
+
+        $this->postWebhook($this->paymentCallback($reference, 'evt-late'))
+            ->assertOk()
+            ->assertJsonPath('appointment_confirmed', false);
+
+        // The money is recorded, the visit is not resurrected, and a human is told.
+        $this->assertSame('paid', $this->obligationState($context));
+        $this->assertSame('awaiting_payment', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
+        $this->assertSame(
+            'paid_after_hold_lost',
+            DB::table('online_payment_intents')->where('obligation_id', $context['obligation'])->value('review_required_reason')
+        );
+    }
+
     /**
      * @return array<string, mixed>
      */
-    private function context(): array
+    private function context(bool $waitingForPayment = false): array
     {
         $provider = $this->makeProvider();
         $branch = $this->makeBranch($provider);
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        if ($waitingForPayment) {
+            DB::table('doctor_service_branches')
+                ->where('id', $offering)
+                ->update(['collection_policy' => 'online_required']);
+        }
+
         $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-09-01 09:00:00');
         $patient = $this->makePatient();
         $member = $this->makeUser();
@@ -216,6 +300,7 @@ final class OnlinePaymentTest extends TestCase
             'patient' => $patient,
             'member' => $member,
             'obligation' => $obligation,
+            'appointment' => (string) $booking->appointmentId,
         ];
     }
 
