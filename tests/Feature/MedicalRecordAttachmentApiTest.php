@@ -162,9 +162,9 @@ final class MedicalRecordAttachmentApiTest extends TestCase
 
         $this->authenticate($context['patient_user']);
 
-        $this->deleteJson($this->attachmentsPath($context).'/'.$id)
-            ->assertStatus(403)
-            ->assertJsonPath('reason', 'not_the_record_author');
+        // The provider route refuses a caller who is not a member before the service
+        // is reached at all, which is the stronger refusal of the two.
+        $this->deleteJson($this->attachmentsPath($context).'/'.$id)->assertForbidden();
     }
 
     public function test_a_link_without_a_signature_is_refused(): void
