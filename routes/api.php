@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
+use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
@@ -52,6 +53,15 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->whereIn('action', ['approve', 'reject', 'check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
+        });
+
+        // Public marketplace: any signed-in patient, no provider membership needed.
+        Route::prefix('marketplace')->group(function (): void {
+            Route::get('providers', [MarketplaceController::class, 'providers'])->name('marketplace.providers');
+            Route::get('providers/{provider}/offerings', [MarketplaceController::class, 'offerings'])
+                ->name('marketplace.offerings');
+            Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
+                ->name('marketplace.availability');
         });
 
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
