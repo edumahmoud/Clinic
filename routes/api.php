@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PatientAppointmentController;
@@ -148,6 +149,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
         });
+
+        // Where the caller works: the memberships, roles and capabilities the web
+        // needs to open the right dashboard.
+        Route::get('me/memberships', [MeMembershipController::class, 'index'])->name('me.memberships.index');
 
         // The caller's own patient and doctor records: a booking needs a patient id
         // and an offering needs a doctor profile.
