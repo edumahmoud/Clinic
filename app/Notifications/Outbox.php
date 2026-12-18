@@ -152,7 +152,13 @@ final class Outbox
             'in_progress' => self::STARTED,
             'completed' => self::COMPLETED,
             'no_show' => self::NO_SHOW,
-            'confirmed' => $fromStatus === 'pending_approval' ? self::APPROVED : null,
+            // A booking lands in one of three states depending on the offering's
+            // rules, and `confirmed` is also where an approval ends up.
+            'confirmed' => match ($fromStatus) {
+                'pending_approval' => self::APPROVED,
+                null => self::BOOKED,
+                default => null,
+            },
             'pending_approval', 'awaiting_payment' => $fromStatus === null ? self::BOOKED : null,
             default => null,
         };
