@@ -115,12 +115,36 @@ final class ReportExporter
         $sections = [];
 
         foreach ($report as $key => $value) {
-            if (! is_array($value) || $value === [] || ! is_array(reset($value))) {
+            if (! is_array($value) || $value === []) {
                 continue;
             }
 
-            /** @var array<int, array<string, mixed>> $rows */
-            $rows = array_values(array_filter($value, 'is_array'));
+            $first = reset($value);
+
+            // A list of rows: one row per line, the row's own keys as the header.
+            if (is_array($first)) {
+                /** @var array<int, array<string, mixed>> $rows */
+                $rows = array_values(array_filter($value, 'is_array'));
+
+                if ($rows !== []) {
+                    $sections[$key] = $rows;
+                }
+
+                continue;
+            }
+
+            // A map of scalar values, such as a count per day: key and value.
+            /** @var array<string, mixed> $map */
+            $map = $value;
+            $rows = [];
+
+            foreach ($map as $mapKey => $mapValue) {
+                if (is_array($mapValue)) {
+                    continue;
+                }
+
+                $rows[] = ['key' => (string) $mapKey, 'value' => $mapValue];
+            }
 
             if ($rows !== []) {
                 $sections[$key] = $rows;
