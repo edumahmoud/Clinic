@@ -173,8 +173,9 @@ final class SeedSmokeJourney extends Command
             'doctor_email' => $doctorUser->email,
             'patient_id' => $patientId,
             'slot_ids' => $slotIds,
-            'first_slot' => $slotIds[0] ?? null,
-            'second_slot' => $slotIds[1] ?? null,
+            // At least one day and two times a day are always created.
+            'first_slot' => $slotIds[0],
+            'second_slot' => $slotIds[1],
             'first_starts_at' => $firstStartsAt,
             'timezone' => $timezone,
         ], JSON_THROW_ON_ERROR));
