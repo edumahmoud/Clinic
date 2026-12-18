@@ -142,6 +142,17 @@ final class ObligationService
                     }
                 }
 
+                // A payment is capped at what is still owed. Taking more than the visit
+                // costs is not a bigger payment, it is a mistake, and the ledger should say
+                // so rather than report the obligation paid with a surplus inside it.
+                if ($type === self::PAYMENT) {
+                    $outstanding = (int) $row['amount_minor'] - $this->netPaid($obligationId);
+
+                    if ($amountMinor > $outstanding) {
+                        return new PaymentOutcome('conflict', $obligationId, 'payment_exceeds_outstanding');
+                    }
+                }
+
                 $now = now();
 
                 DB::table('payment_transactions')->insert([

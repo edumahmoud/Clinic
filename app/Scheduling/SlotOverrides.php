@@ -55,13 +55,18 @@ final class SlotOverrides
 
             if ($startsAt !== null || $endsAt !== null) {
                 $this->assertNoOverlap($providerId, $row, $newStart, $newEnd);
-                $this->assertNoLeave($providerId, $row, $newStart, $newEnd);
             }
 
             $newStatus = $status ?? (string) $row['status'];
 
             if (! in_array($newStatus, ['open', 'blocked'], true)) {
                 throw new ScheduleRefused('slot_status_not_editable', 422);
+            }
+
+            // A slot reopened inside a leave is a slot the doctor is not working, so the
+            // leave check runs whenever the result is open, not only when the window moved.
+            if ($newStatus === 'open') {
+                $this->assertNoLeave($providerId, $row, $newStart, $newEnd);
             }
 
             DB::table('appointment_slots')
