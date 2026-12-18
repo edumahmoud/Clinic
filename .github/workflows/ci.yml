@@ -84,3 +84,106 @@ jobs:
           php artisan serve --port=8000 >/tmp/serve.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && break; sleep 1; done
           BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh | tee /tmp/smoke.log
+
+  web:
+    name: Web on Next.js
+    runs-on: ubuntu-24.04
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: clinicflow_test
+          MYSQL_USER: clinicflow
+          MYSQL_PASSWORD: clinicflow
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: clinicflow_test
+      DB_USERNAME: clinicflow
+      DB_PASSWORD: clinicflow
+      API_BASE_URL: http://127.0.0.1:8000
+      WEB_URL: http://127.0.0.1:3000
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, sodium, intl, bcmath, ctype, curl, dom, fileinfo, filter, hash, openssl, tokenizer, xml
+          coverage: none
+
+      - name: Allow the application user to create triggers
+        run: mysql -h 127.0.0.1 -P 3306 -uroot -proot -e 'SET GLOBAL log_bin_trust_function_creators = 1;'
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare the API
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          php artisan migrate --force
+          php artisan demo:seed
+
+      - name: Start the API
+        run: |
+          php artisan serve --port=8000 >/tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && break; sleep 1; done
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: web
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: web
+        run: npm run lint
+
+      - name: Build
+        working-directory: web
+        run: npm run build
+
+      - name: Start the web app
+        working-directory: web
+        run: |
+          npm run start >/tmp/web.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://127.0.0.1:3000/ar/sign-in >/dev/null && break; sleep 1; done
+
+      - name: Install the browser
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+
+      - name: Screenshots of the patient slice
+        working-directory: web
+        run: npm run screenshots
+
+      - name: Upload the screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-screenshots
+          path: web/screenshots
+          if-no-files-found: error
