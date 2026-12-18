@@ -127,13 +127,21 @@ final class ProviderStaff
     {
         DB::transaction(function () use ($providerId, $membershipId, $actorId, $attributes): void {
             $membership = $this->lockedMembership($providerId, $membershipId);
-
-            if ((string) $membership['user_id'] === $actorId) {
-                throw new StaffRefused('self_change', 403);
-            }
+            $isSelf = (string) $membership['user_id'] === $actorId;
 
             $role = $attributes['role'] ?? null;
             $capabilities = $attributes['capabilities'] ?? null;
+
+            // Granting yourself anything is out. Reducing your own role is a
+            // step-down, which is allowed only while someone else can still run
+            // the provider.
+            if ($isSelf && $capabilities !== null) {
+                throw new StaffRefused('self_change', 403);
+            }
+
+            if ($isSelf && $role === 'provider_supervisor') {
+                throw new StaffRefused('self_change', 403);
+            }
 
             if ($role !== null && $role !== 'provider_supervisor') {
                 $this->assertAnotherSupervisorRemains($providerId, $membershipId);
@@ -177,17 +185,15 @@ final class ProviderStaff
      */
     public function suspend(string $providerId, string $membershipId, string $actorId): array
     {
-        DB::transaction(function () use ($providerId, $membershipId, $actorId): void {
+        DB::transaction(function () use ($providerId, $membershipId): void {
             $membership = $this->lockedMembership($providerId, $membershipId);
-
-            if ((string) $membership['user_id'] === $actorId) {
-                throw new StaffRefused('self_change', 403);
-            }
 
             if ((string) $membership['status'] === 'suspended') {
                 return;
             }
 
+            // Suspension is a step-down, so it is allowed on your own membership
+            // as long as another active supervisor remains.
             $this->assertAnotherSupervisorRemains($providerId, $membershipId);
 
             DB::table('provider_memberships')
