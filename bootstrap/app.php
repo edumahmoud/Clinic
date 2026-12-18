@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\EnsureGate;
+use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureProviderAccess;
 use App\Http\Middleware\EnsureProviderReports;
 use App\Http\Middleware\EnsureProviderStaff;
@@ -27,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'provider.access' => EnsureProviderAccess::class,
             'provider.staff' => EnsureProviderStaff::class,
             'provider.reports' => EnsureProviderReports::class,
+            'platform.admin' => EnsurePlatformAdmin::class,
             'gate' => EnsureGate::class,
         ]);
     })
