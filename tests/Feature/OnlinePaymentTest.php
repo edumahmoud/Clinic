@@ -61,7 +61,7 @@ final class OnlinePaymentTest extends TestCase
         $this->actingAsMember($context);
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
-        $this->postWebhook($this->callback($reference, 'evt-1'))->assertOk()->assertJsonPath('status', 'applied');
+        $this->postWebhook($this->paymentCallback($reference, 'evt-1'))->assertOk()->assertJsonPath('status', 'applied');
 
         $this->assertSame('paid', $this->obligationState($context));
 
@@ -84,7 +84,7 @@ final class OnlinePaymentTest extends TestCase
         $this->actingAsMember($context);
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
-        $callback = $this->callback($reference, 'evt-1');
+        $callback = $this->paymentCallback($reference, 'evt-1');
 
         $this->postWebhook($callback)->assertOk()->assertJsonPath('status', 'applied');
         $this->postWebhook($callback)->assertOk()->assertJsonPath('status', 'duplicate');
@@ -99,7 +99,7 @@ final class OnlinePaymentTest extends TestCase
         $this->actingAsMember($context);
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
-        $body = $this->callback($reference, 'evt-bad');
+        $body = $this->paymentCallback($reference, 'evt-bad');
 
         $this->postWebhook($body, 'not-the-right-signature')
             ->assertStatus(400)
@@ -116,7 +116,7 @@ final class OnlinePaymentTest extends TestCase
         $this->actingAsMember($context);
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
-        $this->postWebhook($this->callback($reference, 'evt-amount', 100))
+        $this->postWebhook($this->paymentCallback($reference, 'evt-amount', 100))
             ->assertOk()
             ->assertJsonPath('status', 'rejected')
             ->assertJsonPath('reason', 'amount_or_currency_mismatch');
@@ -135,7 +135,7 @@ final class OnlinePaymentTest extends TestCase
         $this->actingAsMember($context);
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
-        $this->postWebhook($this->callback($reference, 'evt-failed', 25000, 'payment_failed'))
+        $this->postWebhook($this->paymentCallback($reference, 'evt-failed', 25000, 'payment_failed'))
             ->assertOk()
             ->assertJsonPath('status', 'applied');
 
@@ -153,7 +153,7 @@ final class OnlinePaymentTest extends TestCase
         $this->actingAsMember($context);
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
-        $this->postWebhook($this->callback($reference, 'evt-1'))->assertOk();
+        $this->postWebhook($this->paymentCallback($reference, 'evt-1'))->assertOk();
 
         $refund = $this->postJson(
             '/api/v1/providers/'.$context['provider'].'/obligations/'.$context['obligation'].'/online-refund',
@@ -175,8 +175,8 @@ final class OnlinePaymentTest extends TestCase
         $this->actingAsMember($context);
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
-        $this->postJson('/api/v1/payments/webhook/paymob', $this->callback($reference, 'evt-1'), [
-            'X-Test-Signature' => $this->sign($this->callback($reference, 'evt-1')),
+        $this->postJson('/api/v1/payments/webhook/paymob', $this->paymentCallback($reference, 'evt-1'), [
+            'X-Test-Signature' => $this->sign($this->paymentCallback($reference, 'evt-1')),
         ])->assertNotFound();
     }
 
@@ -246,7 +246,7 @@ final class OnlinePaymentTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function callback(
+    private function paymentCallback(
         string $reference,
         string $eventId,
         int $amountMinor = 25000,
