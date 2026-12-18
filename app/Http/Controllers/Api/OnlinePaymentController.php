@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Payments\Gateway\WebhookRejected;
@@ -11,6 +12,7 @@ use App\Payments\OnlinePaymentRefused;
 use App\Payments\OnlinePayments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Collecting online, and hearing back from the provider.
@@ -28,6 +30,7 @@ final class OnlinePaymentController extends Controller
     public function start(Request $request, string $provider, string $obligation): JsonResponse
     {
         $user = $this->user($request);
+        $this->authorizeBranch($provider, $obligation, $user);
 
         try {
             return response()->json($this->payments->start($provider, $obligation, $user), 201);
@@ -39,6 +42,7 @@ final class OnlinePaymentController extends Controller
     public function refund(Request $request, string $provider, string $obligation): JsonResponse
     {
         $user = $this->user($request);
+        $this->authorizeBranch($provider, $obligation, $user);
 
         $data = $request->validate([
             'amount_minor' => ['required', 'integer', 'min:1'],
@@ -78,6 +82,31 @@ final class OnlinePaymentController extends Controller
         } catch (OnlinePaymentRefused $refused) {
             return response()->json(['reason' => $refused->reason], $refused->status);
         }
+    }
+
+    /**
+     * The appointment's branch decides, not the branch in the query string.
+     */
+    private function authorizeBranch(string $provider, string $obligation, string $userId): void
+    {
+        $branchId = DB::table('payment_obligations as obligations')
+            ->join('appointments as appointments', function ($join): void {
+                $join->on('appointments.id', '=', 'obligations.appointment_id')
+                    ->on('appointments.provider_id', '=', 'obligations.provider_id');
+            })
+            ->where('obligations.provider_id', $provider)
+            ->where('obligations.id', $obligation)
+            ->value('appointments.branch_id');
+
+        if ($branchId === null) {
+            throw new OnlinePaymentRefused('obligation_not_found', 404);
+        }
+
+        abort_unless(
+            (new ProviderAccess($userId))->mayActOnBranch($provider, 'finance', (string) $branchId),
+            403,
+            'branch_scope_forbidden',
+        );
     }
 
     private function user(Request $request): string

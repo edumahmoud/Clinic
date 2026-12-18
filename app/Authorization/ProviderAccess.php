@@ -76,6 +76,23 @@ final class ProviderAccess
             ->exists();
     }
 
+    /**
+     * Whether this user may act on a resource that lives in one branch.
+     *
+     * The branch comes from the resource, never from the request: a grant made for branch
+     * A must not authorise a check-in, a payment or a pass on an appointment in branch B,
+     * however the client fills in its own query string. A supervisor is provider-wide by
+     * role, and a grant with no branch is provider-wide by definition.
+     */
+    public function mayActOnBranch(string $providerId, string $capability, ?string $branchId): bool
+    {
+        if ($this->hasRole($providerId, 'provider_supervisor')) {
+            return true;
+        }
+
+        return $this->hasCapability($providerId, $capability, $branchId);
+    }
+
     public function isMember(string $providerId): bool
     {
         return $this->hasActiveMembership($providerId);
