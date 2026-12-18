@@ -137,6 +137,7 @@ final class ProviderCatalogue
 
         $this->requireService($providerId, (string) $attributes['provider_service_id']);
         $this->requireDoctor($providerId, (string) $attributes['doctor_profile_id']);
+        $this->refuseRetiredBookingMode($attributes['booking_mode'] ?? null);
 
         $id = (string) Str::uuid();
         $now = now();
@@ -161,11 +162,24 @@ final class ProviderCatalogue
     }
 
     /**
+     * Every booking is confirmed on the spot: the clinic does not approve bookings
+     * any more, so an offering cannot ask for it.
+     */
+    private function refuseRetiredBookingMode(mixed $bookingMode): void
+    {
+        if ($bookingMode === 'approval') {
+            throw new InvalidArgumentException('approval_mode_retired');
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     public function updateOffering(string $providerId, string $offeringId, array $attributes): void
     {
         $this->requireOffering($providerId, $offeringId);
+
+        $this->refuseRetiredBookingMode($attributes['booking_mode'] ?? null);
 
         $update = array_intersect_key($attributes, array_flip([
             'booking_mode', 'duration_minutes', 'price_minor', 'collection_policy', 'status',

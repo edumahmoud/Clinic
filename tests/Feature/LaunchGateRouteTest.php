@@ -31,7 +31,7 @@ final class LaunchGateRouteTest extends TestCase
 
         $this->authenticate($context['supervisor']);
 
-        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve")
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in")
             ->assertStatus(503);
 
         // The rest of the provider surface is untouched.
@@ -39,7 +39,7 @@ final class LaunchGateRouteTest extends TestCase
 
         config(['gates.G-06.enabled' => true]);
 
-        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/approve")
+        $this->postJson("/api/v1/providers/{$context['provider']}/appointments/{$context['appointment']}/check-in")
             ->assertOk();
     }
 
@@ -92,8 +92,6 @@ final class LaunchGateRouteTest extends TestCase
         ]);
 
         $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null);
-        DB::table('appointments')->where('id', $appointment)->update(['status' => 'pending_approval']);
-
         // Reading a note needs the clinical capability, whoever is asking.
         $doctorMembership = (string) DB::table('provider_memberships')
             ->where('provider_id', $provider)

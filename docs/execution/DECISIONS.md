@@ -172,6 +172,15 @@ Anything still open is listed at the end.
 | P18-03 | An outbox event that fails is retried with a doubling delay (60s, 2m, 4m... capped at an hour), and after 5 attempts it is quarantined with `failed_at`. Each event is handled in its own transaction, so one failure never stops the batch | a poison event must not block every notification behind it, and a failure that repeats is a bug for a human, not a reason to retry forever |
 | P18-04 | G-05 is attached to clinical entry (writing the note, adding a correction) and G-06 to the appointment transition route. Both stay closed by default in `config/gates.php`; local and CI open them, and a deployment opens them only when the owner records the decision | the gates were configuration with no route behind them, which is why the review could not tell what they protected. A closed gate on a route that ships is 503 with the missing decision in the message |
 
+## Phase 19 — no approval, and a daily limit instead
+
+| # | Decision | Why |
+|---|---|---|
+| P19-01 | Approval is retired as a product: a booking is confirmed on the spot, and an offering that asks for `approval` is refused with `approval_mode_retired` (422) | the owner's decision on 18 December: the clinic does not approve bookings. The `approval` value stays in the schema so rows written before the decision keep their state, and the `approve`/`reject` actions are no longer on any route |
+| P19-02 | The control that replaces approval is a per-doctor daily limit: `doctor_profiles.daily_appointment_limit`, NULL meaning no limit, 1..200, set by the doctor through `PATCH /me/doctor` | the clinic asked to cap the day rather than vet each booking. NULL keeps every existing doctor exactly as they were |
+| P19-03 | The limit counts the doctor's appointments that occupy the day (`pending_approval`, `awaiting_payment`, `confirmed`, `checked_in`, `in_progress`, `completed`) in the branch's local calendar day, inside the booking transaction after the guard row | the same day the guard row uses, counted where two writers cannot both see the last place. A cancelled, rejected, no-show or rescheduled appointment does not count, and a reschedule does not count the appointment it is moving |
+| P19-04 | G-06 stays on the appointment transition route unchanged | the route still moves an appointment through its states; retiring approval removed two actions from it, not the gate |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |

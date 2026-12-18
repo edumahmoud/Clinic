@@ -66,7 +66,7 @@ final class AppointmentLifecycleApiTest extends TestCase
 
     public function test_staff_list_appointments_with_a_status_filter(): void
     {
-        $context = $this->context('approval');
+        $context = $this->context();
         $this->book($context, $context['slot'], $context['patient']);
         $this->book(
             $context,
@@ -82,34 +82,30 @@ final class AppointmentLifecycleApiTest extends TestCase
 
         $filtered = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?status=confirmed');
         $filtered->assertOk();
-        $filtered->assertJsonPath('meta.total', 0);
+        $filtered->assertJsonPath('meta.total', 2);
+
+        $other = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?status=completed');
+        $other->assertOk();
+        $other->assertJsonPath('meta.total', 0);
     }
 
-    public function test_staff_approve_a_pending_appointment(): void
+    public function test_approval_is_no_longer_an_available_action(): void
     {
-        $context = $this->context('approval');
+        $context = $this->context();
         $appointmentId = $this->book($context, $context['slot'], $context['patient']);
 
-        $this->assertSame('pending_approval', DB::table('appointments')->where('id', $appointmentId)->value('status'));
+        // A booking is confirmed on the spot: there is nothing to approve.
+        $this->assertSame('confirmed', DB::table('appointments')->where('id', $appointmentId)->value('status'));
 
         $this->actingAsMember($context);
 
-        $response = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/approve');
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/approve')
+            ->assertNotFound();
 
-        $response->assertOk();
-        $response->assertJsonPath('status', 'confirmed');
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/reject', ['reason' => 'x'])
+            ->assertNotFound();
+
         $this->assertSame('confirmed', DB::table('appointments')->where('id', $appointmentId)->value('status'));
-
-        $reservation = (array) DB::table('appointment_reservations')->where('appointment_id', $appointmentId)->first();
-        $this->assertSame('confirmed', $reservation['state']);
-        $this->assertNull($reservation['expires_at']);
-
-        $history = (array) DB::table('appointment_status_history')
-            ->where('appointment_id', $appointmentId)
-            ->where('to_status', 'confirmed')
-            ->first();
-        $this->assertSame('pending_approval', $history['from_status']);
-        $this->assertSame('provider', $history['actor_role']);
     }
 
     public function test_an_illegal_transition_is_a_conflict(): void
@@ -119,31 +115,29 @@ final class AppointmentLifecycleApiTest extends TestCase
 
         $this->actingAsMember($context);
 
-        // A confirmed appointment has nothing to approve.
-        $response = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/approve');
+        // A confirmed appointment cannot be completed before it starts.
+        $response = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/complete');
 
         $response->assertStatus(409);
         $response->assertJsonPath('reason', 'transition_not_allowed');
         $this->assertSame('confirmed', DB::table('appointments')->where('id', $appointmentId)->value('status'));
     }
 
-    public function test_reject_releases_the_slot_and_needs_a_reason(): void
+    public function test_cancelling_releases_the_slot_and_needs_a_reason(): void
     {
-        $context = $this->context('approval');
+        $context = $this->context();
         $appointmentId = $this->book($context, $context['slot'], $context['patient']);
         $this->actingAsMember($context);
 
-        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/reject')
+        $path = '/api/v1/appointments/'.$appointmentId.'/cancel';
+
+        $this->postJson($path)
             ->assertUnprocessable()
             ->assertJsonValidationErrors('reason');
 
-        $rejected = $this->postJson(
-            '/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/reject',
-            ['reason' => 'doctor unavailable']
-        );
+        $cancelled = $this->postJson($path, ['reason' => 'doctor unavailable']);
 
-        $rejected->assertOk();
-        $rejected->assertJsonPath('status', 'rejected');
+        $cancelled->assertOk();
         $this->assertSame('open', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
         $this->assertSame(
             'released',

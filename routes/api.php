@@ -76,7 +76,7 @@ Route::prefix('v1')->group(function (): void {
             // payment-first approval behaviour, so the route is gated.
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->middleware(['gate:G-06', 'provider.capability:operations'])
-                ->whereIn('action', ['approve', 'reject', 'check-in', 'start', 'complete', 'no-show'])
+                ->whereIn('action', ['check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
 
             // The clinical note of one visit: the appointment doctor writes and
@@ -155,6 +155,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('me/patient', [ProfileController::class, 'storePatient'])->name('me.patient.store');
         Route::get('me/doctor', [ProfileController::class, 'showDoctor'])->name('me.doctor.show');
         Route::post('me/doctor', [ProfileController::class, 'storeDoctor'])->name('me.doctor.store');
+        Route::patch('me/doctor', [ProfileController::class, 'updateDoctor'])->name('me.doctor.update');
 
         // The signed-in user's own inbox.
         Route::get('me/notifications', [NotificationController::class, 'index'])->name('me.notifications.index');

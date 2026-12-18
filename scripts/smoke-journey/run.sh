@@ -210,15 +210,15 @@ field "appointment_id" "$(jqf '.appointment_id // empty')"
 field "booking_reference" "$(jqf '.booking_reference // empty')"
 field "replayed" "$(jqf '.replayed')"
 
-step "the clinic reads the appointment and approves it"
+step "the clinic reads the appointment and checks the patient in"
 call GET "/api/v1/providers/${PROVIDER_ID}/appointments" "$CLINIC_TOKEN"
 expect 200 "provider appointment list"
 field "appointments" "$(printf '%s' "$BODY" | jq -r '.data | length')"
 field "first status" "$(printf '%s' "$BODY" | jq -r '.data[0].status')"
 field "reference in list" "$(printf '%s' "$BODY" | jq -r '.data[0].booking_reference')"
 
-call POST "/api/v1/providers/${PROVIDER_ID}/appointments/${APPOINTMENT_ID}/approve" "$CLINIC_TOKEN" '{}'
-expect 200 "approve"
+call POST "/api/v1/providers/${PROVIDER_ID}/appointments/${APPOINTMENT_ID}/check-in" "$CLINIC_TOKEN" '{}'
+expect 200 "check-in"
 field "status" "$(jqf '.status')"
 field "booking_reference" "$(jqf '.booking_reference')"
 

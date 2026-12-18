@@ -48,7 +48,7 @@ final class CatalogueWriteApiTest extends TestCase
             'branch_id' => $branchId,
             'doctor_profile_id' => $doctor,
             'provider_service_id' => $serviceId,
-            'booking_mode' => 'approval',
+            'booking_mode' => 'instant',
             'duration_minutes' => 30,
             'price_minor' => 25000,
             'currency' => 'egp',
@@ -142,6 +142,32 @@ final class CatalogueWriteApiTest extends TestCase
         ])->assertStatus(422);
     }
 
+    public function test_an_offering_cannot_ask_for_approval_any_more(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $this->postJson("/api/v1/providers/{$provider}/offerings", [
+            'branch_id' => $branch,
+            'doctor_profile_id' => $doctor,
+            'provider_service_id' => $service,
+            'booking_mode' => 'approval',
+            'duration_minutes' => 30,
+            'price_minor' => 25000,
+        ])->assertStatus(422)->assertJsonPath('reason', 'approval_mode_retired');
+
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $this->patchJson("/api/v1/providers/{$provider}/offerings/{$offering}", ['booking_mode' => 'approval'])
+            ->assertStatus(422)
+            ->assertJsonPath('reason', 'approval_mode_retired');
+
+        $this->assertSame('instant', DB::table('doctor_service_branches')->where('id', $offering)->value('booking_mode'));
+    }
+
     public function test_the_booking_reference_appears_on_every_appointment_response(): void
     {
         $provider = $this->makeProvider();
@@ -150,7 +176,6 @@ final class CatalogueWriteApiTest extends TestCase
         $doctor = $this->makeDoctorProfile();
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-08-02 09:00:00');
-        DB::table('doctor_service_branches')->where('id', $offering)->update(['booking_mode' => 'approval']);
 
         $supervisor = $this->supervisorFor($provider);
         $patientUser = $this->makeUser();

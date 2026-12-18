@@ -33,6 +33,16 @@ final class BookingService
 {
     private const OPERATION = 'appointment.book';
 
+    /** The states that occupy a place in the doctor's day. */
+    private const DAILY_LIMIT_STATUSES = [
+        'pending_approval',
+        'awaiting_payment',
+        'confirmed',
+        'checked_in',
+        'in_progress',
+        'completed',
+    ];
+
     /** Appointment statuses a cancellation or a reschedule may move away from. */
     private const LIVE_STATUSES = ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in'];
 
@@ -155,6 +165,12 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
+                $limitReached = $this->dailyLimitReached($providerId, $doctorId, $branchId, $startsAt);
+
+                if ($limitReached) {
+                    return new BookingResult('conflict', null, 'daily_limit_reached');
+                }
+
                 $overlap = DB::table('doctor_occupancy_blocks')
                     ->where('doctor_profile_id', $doctorId)
                     ->where('status', 'active')
@@ -166,7 +182,7 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'doctor_busy');
                 }
 
-                $bookingMode = (string) $offeringRow['booking_mode'];
+                $bookingMode = 'instant';
                 $collectionPolicy = (string) $offeringRow['collection_policy'];
 
                 [$status, $reservationState, $expiresAt] = $this->initialState($bookingMode, $collectionPolicy);
@@ -545,6 +561,18 @@ final class BookingService
                     return new BookingResult('conflict', null, 'slot_already_reserved');
                 }
 
+                $limitReached = $this->dailyLimitReached(
+                    $providerId,
+                    $doctorId,
+                    $destinationBranch,
+                    $newStartsAt,
+                    $appointmentId,
+                );
+
+                if ($limitReached) {
+                    return new BookingResult('conflict', null, 'daily_limit_reached');
+                }
+
                 $overlap = DB::table('doctor_occupancy_blocks')
                     ->where('doctor_profile_id', $doctorId)
                     ->where('status', 'active')
@@ -722,6 +750,48 @@ final class BookingService
     }
 
     /**
+     * Whether the doctor already has as many appointments as their day allows.
+     *
+     * The day is the branch's local calendar day, the same day the guard row uses,
+     * and the count is taken inside the caller's transaction after the guard row is
+     * held, so two writers cannot both see room for the last place.
+     */
+    private function dailyLimitReached(
+        string $providerId,
+        string $doctorProfileId,
+        string $branchId,
+        CarbonImmutable $startsAt,
+        ?string $exceptAppointmentId = null,
+    ): bool {
+        $limit = DB::table('doctor_profiles')
+            ->where('id', $doctorProfileId)
+            ->value('daily_appointment_limit');
+
+        if ($limit === null) {
+            return false;
+        }
+
+        $timezone = BranchTime::timezone($providerId, $branchId);
+        $dayStart = $startsAt->setTimezone($timezone)->startOfDay();
+
+        $counted = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorProfileId)
+            ->whereIn('status', self::DAILY_LIMIT_STATUSES)
+            // A move frees the place it leaves, so the appointment being moved is
+            // never counted against the day it is moving into.
+            ->when(
+                $exceptAppointmentId !== null,
+                fn ($query) => $query->where('id', '!=', $exceptAppointmentId)
+            )
+            ->where('starts_at', '>=', $dayStart->utc()->toDateTimeString())
+            ->where('starts_at', '<', $dayStart->addDay()->utc()->toDateTimeString())
+            ->count();
+
+        return $counted >= (int) $limit;
+    }
+
+    /**
      * Why this tenant cannot take a write right now, or `null` when it can.
      *
      * Read inside the caller's transaction, and again under a shared lock after the
@@ -812,10 +882,9 @@ final class BookingService
      */
     private function initialState(string $bookingMode, string $collectionPolicy): array
     {
-        if ($bookingMode === 'approval') {
-            return ['pending_approval', 'active_approval_request', now()->addMinutes(30)->toDateTimeString()];
-        }
-
+        // Approval is retired as a product: a booking is confirmed here and now. The
+        // `approval` value stays in the schema for rows written before that decision,
+        // and those rows keep their state.
         if ($collectionPolicy === 'online_required') {
             return ['awaiting_payment', 'active_hold', now()->addMinutes(10)->toDateTimeString()];
         }
