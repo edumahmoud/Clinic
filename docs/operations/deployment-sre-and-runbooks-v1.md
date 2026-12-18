@@ -11,7 +11,7 @@
 - CDN/WAF -> Next.js web and API ingress.
 - Stateless Laravel API replicas behind load balancer.
 - Separate queue worker pools by priority: booking/payment events, notifications, exports/reporting, file scanning.
-- PostgreSQL HA primary + standby + PITR/binary log archive; replicas only for stale-tolerant reads.
+- MySQL 8.4 LTS/InnoDB HA primary + replicas + point-in-time recovery using binary log archive; replicas only for stale-tolerant reads.
 - Redis HA for cache/queues/rate limiting; loss must not violate booking correctness.
 - Private object storage with quarantine and clean prefixes/buckets; malware scanning worker.
 - Central secrets manager/KMS; OpenTelemetry collector; metrics/logs/traces; immutable audit archive where approved.
@@ -53,7 +53,7 @@ Initial SLOs are provisional until load-tested: 99.9% monthly API availability; 
 1. Check slot-lock wait and DB connection saturation.
 2. Confirm no duplicate active reservation/occupancy invariant breach.
 3. Apply API admission control and queue non-critical workloads.
-4. Do not disable unique/exclusion constraints or switch booking authority to Redis.
+4. Do not disable unique constraints and doctor/date guard-row locking protocol or switch booking authority to Redis.
 5. Capture trace IDs, DB wait samples and affected slot/provider scope; resolve with forward fix.
 
 ### Payment mismatch / late capture
@@ -72,7 +72,7 @@ Initial SLOs are provisional until load-tested: 99.9% monthly API availability; 
 
 ### Database failover / restore
 1. Declare incident and freeze risky writes if consistency uncertain.
-2. Verify primary/failover timeline and WAL/replication position.
+2. Verify primary/failover timeline and binary-log/replication position.
 3. Restore to isolated environment first for PITR; validate journal balance, bookings, consent and file references.
 4. Promote only under documented failover protocol; prevent split-brain.
 5. Run post-failover integrity checks and reconcile PSP events after recovery.
@@ -84,7 +84,7 @@ Initial SLOs are provisional until load-tested: 99.9% monthly API availability; 
 4. Replay after root cause with audited operator action; verify dedupe and aggregate version.
 
 ## 9. Disaster recovery
-- Encrypted PITR and WAL archive; separate account/region only if residency and cross-border permissions allow.
+- Encrypted PITR and binary-log archive; separate account/region only if residency and cross-border permissions allow.
 - RPO/RTO planning targets <=5 min / <=60 min; business owners must sign.
 - Quarterly restore test; annual failover exercise; pre-release backup restore for risky migrations.
 - Restore checklist includes account/auth, booking invariants, doctor occupancy, payment dedupe, journal balance, consent versions, audit chain and object checksums.
