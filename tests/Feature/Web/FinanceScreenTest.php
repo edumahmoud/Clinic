@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Web;
 
+use App\Booking\BookingService;
 use App\Livewire\FinanceScreen;
 use App\Models\User;
 use App\Payments\ObligationService;
@@ -53,6 +54,8 @@ final class FinanceScreenTest extends TestCase
             ->where('appointment_id', $context['appointment'])
             ->value('id');
 
+        $this->assertNotSame('', $obligation, 'booking must have created an obligation');
+
         app(ObligationService::class)->record(
             $context['provider'],
             $obligation,
@@ -74,6 +77,7 @@ final class FinanceScreenTest extends TestCase
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $this->makeSchedule($provider, $offering, 1);
         $patient = $this->makePatient();
         $member = $this->makeUser();
         $membership = $this->makeMembership($provider, $member);
@@ -92,24 +96,19 @@ final class FinanceScreenTest extends TestCase
         }
 
         $dayStart = CarbonImmutable::now('Africa/Cairo')->startOfDay();
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, $dayStart->addHours(9)->utc()->toDateTimeString());
 
-        $appointment = $this->makeAppointment(
-            $provider,
-            $branch,
-            $offering,
-            $doctor,
-            $patient,
-            null,
-            $dayStart->addHours(9)->utc()->toDateTimeString(),
-            $dayStart->addHours(9)->addMinutes(30)->utc()->toDateTimeString(),
-        );
+        // Booked through the real path, so the obligation the payment is recorded against
+        // exists exactly as it does in production.
+        $booking = (new BookingService)->book($provider, $slot, $patient, $member, (string) Str::uuid());
+        $this->assertTrue($booking->isSuccess(), 'the fixture booking must succeed');
 
         $this->actingAs(User::query()->findOrFail($member));
 
         return [
             'provider' => $provider,
             'branch' => $branch,
-            'appointment' => $appointment,
+            'appointment' => (string) $booking->appointmentId,
             'member' => $member,
         ];
     }
