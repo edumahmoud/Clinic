@@ -207,12 +207,13 @@ final class MedicalRecordApiTest extends TestCase
 
         $this->assertCount(2, $rows);
 
-        $this->assertSame($context['doctor_user'], (string) $rows[0]->actor_user_id);
-        $this->assertSame('doctor', (string) $rows[0]->actor_role);
-        $this->assertSame($context['provider'], (string) $rows[0]->provider_id);
+        // Two reads in the same microsecond have no order, so the rows are read by
+        // the role they recorded.
+        $byRole = $rows->keyBy(static fn (object $row): string => (string) $row->actor_role);
 
-        $this->assertSame($context['patient_user'], (string) $rows[1]->actor_user_id);
-        $this->assertSame('patient', (string) $rows[1]->actor_role);
+        $this->assertSame($context['doctor_user'], (string) $byRole['doctor']->actor_user_id);
+        $this->assertSame($context['provider'], (string) $byRole['doctor']->provider_id);
+        $this->assertSame($context['patient_user'], (string) $byRole['patient']->actor_user_id);
 
         // The log holds no clinical content: nothing to leak, nothing to correct.
         $columns = Schema::getColumnListing('medical_record_access_log');
