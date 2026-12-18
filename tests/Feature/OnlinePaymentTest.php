@@ -40,6 +40,7 @@ final class OnlinePaymentTest extends TestCase
     {
         $context = $this->context();
         $this->actingAsMember($context);
+        $this->openTheGate();
 
         $response = $this->postJson($this->startUrl($context))->assertCreated();
 
@@ -59,6 +60,7 @@ final class OnlinePaymentTest extends TestCase
     {
         $context = $this->context();
         $this->actingAsMember($context);
+        $this->openTheGate();
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
         $this->postWebhook($this->paymentCallback($reference, 'evt-1'))->assertOk()->assertJsonPath('status', 'applied');
@@ -82,6 +84,7 @@ final class OnlinePaymentTest extends TestCase
     {
         $context = $this->context();
         $this->actingAsMember($context);
+        $this->openTheGate();
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
         $callback = $this->paymentCallback($reference, 'evt-1');
@@ -97,6 +100,7 @@ final class OnlinePaymentTest extends TestCase
     {
         $context = $this->context();
         $this->actingAsMember($context);
+        $this->openTheGate();
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
         $body = $this->paymentCallback($reference, 'evt-bad');
@@ -114,6 +118,7 @@ final class OnlinePaymentTest extends TestCase
     {
         $context = $this->context();
         $this->actingAsMember($context);
+        $this->openTheGate();
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
         $this->postWebhook($this->paymentCallback($reference, 'evt-amount', 100))
@@ -133,6 +138,7 @@ final class OnlinePaymentTest extends TestCase
     {
         $context = $this->context();
         $this->actingAsMember($context);
+        $this->openTheGate();
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
         $this->postWebhook($this->paymentCallback($reference, 'evt-failed', 25000, 'payment_failed'))
@@ -151,6 +157,7 @@ final class OnlinePaymentTest extends TestCase
     {
         $context = $this->context();
         $this->actingAsMember($context);
+        $this->openTheGate();
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
         $this->postWebhook($this->paymentCallback($reference, 'evt-1'))->assertOk();
@@ -173,6 +180,7 @@ final class OnlinePaymentTest extends TestCase
     {
         $context = $this->context();
         $this->actingAsMember($context);
+        $this->openTheGate();
         $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
 
         $this->postJson('/api/v1/payments/webhook/paymob', $this->paymentCallback($reference, 'evt-1'), [
@@ -216,8 +224,6 @@ final class OnlinePaymentTest extends TestCase
      */
     private function actingAsMember(array $context): void
     {
-        Config::set('gates.G-01.enabled', true);
-
         $membershipId = $this->makeMembership($context['provider'], $context['member']);
         $this->makeCapabilityGrant($context['provider'], $membershipId, 'finance');
         $this->makeCapabilityGrant($context['provider'], $membershipId, 'operations');
@@ -225,6 +231,14 @@ final class OnlinePaymentTest extends TestCase
         $user = User::query()->findOrFail($context['member']);
 
         $this->withToken((string) $user->createToken('online-payment-test')->plainTextToken);
+    }
+
+    /**
+     * The owner's decision to collect online, as configuration.
+     */
+    private function openTheGate(): void
+    {
+        Config::set('gates.G-01.enabled', true);
     }
 
     /**
