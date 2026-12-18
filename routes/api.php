@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
+use App\Http\Controllers\Api\ProviderPatientController;
 use App\Http\Controllers\Api\ProviderStaffController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
@@ -144,7 +145,12 @@ Route::prefix('v1')->group(function (): void {
 
             // Staff management: supervisor only, on top of active membership.
             Route::middleware('provider.staff')->group(function (): void {
-                Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
+                // The provider's own patients, derived from its own appointments.
+            Route::get('providers/{provider}/patients', [ProviderPatientController::class, 'index'])
+                ->middleware('provider.capability:operations')
+                ->name('providers.patients.index');
+
+            Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
                     ->name('providers.members.index');
                 Route::post('providers/{provider}/members', [ProviderStaffController::class, 'store'])
                     ->name('providers.members.store');
