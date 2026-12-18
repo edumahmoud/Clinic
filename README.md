@@ -3,11 +3,10 @@
 Healthcare marketplace connecting patients with independent doctors, clinics and medical
 centres. Egypt first (`EG`), designed for more countries later.
 
-**Status:** the backend is built and running. The API is complete under `/api/v1` with
-**161 tests / 653 assertions** green on MySQL 8.4 in CI, and a scripted end-to-end
-journey (`scripts/smoke-journey/run.sh`) that walks the whole flow over real HTTP
-without seeding anything. **The front end is not built yet** — no web or mobile client
-exists in this repository.
+**Status:** this repository is the backend API only. The API is complete under
+`/api/v1`, green on MySQL 8.4 in CI, with a scripted end-to-end journey
+(`scripts/smoke-journey/run.sh`) that walks the whole flow over real HTTP without
+seeding anything. No web or mobile client lives here.
 
 ## What is built
 
@@ -130,4 +129,4 @@ Design package:
 | Booking consistency | transactions, guard rows, generated-column unique constraints, idempotency keys |
 | Authorization | RBAC + ABAC, enforced server-side from the database |
 | Events | transactional outbox |
-| Web and mobile | Next.js and Flutter — not built yet |
+| Clients | none in this repository — the API is the deliverable |
