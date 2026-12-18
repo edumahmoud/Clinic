@@ -59,6 +59,20 @@ final class ProviderStaffApiTest extends TestCase
             ->assertJsonMissing(['id' => $providerId]);
     }
 
+    public function test_the_staff_routes_are_rate_limited(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        // Adding a member answers whether an address has an account (P23-08), so the
+        // endpoint is bounded: the count is the interim limit until invitations exist.
+        for ($attempt = 0; $attempt < 30; $attempt++) {
+            $this->getJson('/api/v1/providers/'.$provider.'/members')->assertOk();
+        }
+
+        $this->getJson('/api/v1/providers/'.$provider.'/members')->assertStatus(429);
+    }
+
     public function test_adding_a_doctor_makes_them_affiliated_with_the_provider(): void
     {
         $provider = $this->makeProvider();

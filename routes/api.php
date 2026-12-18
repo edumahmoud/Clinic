@@ -198,8 +198,10 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('provider.capability:operations')
                 ->name('providers.patients.index');
 
-            // Staff management: supervisor only, on top of active membership.
-            Route::middleware('provider.staff')->group(function (): void {
+            // Staff management: supervisor only, on top of active membership, and rate
+            // limited because adding a member answers whether an address has an account
+            // (P23-08): a throttle is the interim bound until invitations exist.
+            Route::middleware(['provider.staff', 'throttle:30,1'])->group(function (): void {
                 Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
                     ->name('providers.members.index');
                 Route::post('providers/{provider}/members', [ProviderStaffController::class, 'store'])
