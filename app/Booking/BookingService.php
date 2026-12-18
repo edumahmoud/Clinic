@@ -162,6 +162,11 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
+                // A slot the clock has passed is not bookable, whatever its status says.
+                if (CarbonImmutable::parse((string) $lockedRow['starts_at'], 'UTC')->lessThanOrEqualTo(now())) {
+                    return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
+                }
+
                 // The slot's own schedule version has to be the published one: republishing
                 // a doctor's week retires the old slots, and a stale id must not book a time
                 // the clinic no longer works.
