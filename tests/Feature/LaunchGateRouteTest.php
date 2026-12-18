@@ -14,18 +14,20 @@ use Tests\TestCase;
 /**
  * The two gates that now sit on real routes.
  *
- * G-05 guards clinical entry and G-06 guards the appointment transition. Both are
- * open in this environment; closing one refuses the request with 503 and the
- * decision that is missing, and touches nothing else.
+ * G-05 guards clinical entry and G-06 guards the appointment transition. Both ship
+ * closed and are opened by environment variable; this suite opens them, as .env.example
+ * does for local and CI. Closing one refuses the request with 503 and the decision that
+ * is missing, and touches nothing else.
  */
 final class LaunchGateRouteTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_both_gates_are_open_by_default(): void
+    public function test_both_gates_are_open_in_this_environment(): void
     {
-        // No config override: this is what the product ships with.
+        // No override here: phpunit.xml opens them, exactly as .env.example does. The
+        // shipped default in config/gates.php is closed.
         $this->assertTrue((bool) config('gates.G-05.enabled'));
         $this->assertTrue((bool) config('gates.G-06.enabled'));
         $this->assertFalse((bool) config('gates.G-01.enabled'));

@@ -46,16 +46,18 @@ return [
 
     'G-05' => [
         'name' => 'Clinical governance',
-        // Opened by the owner on 18 December 2026. The flag stays so a deployment can
-        // close it again with one variable, but the default is open in every environment.
-        'enabled' => env('GATE_G05_CLINICAL_GOVERNANCE', true),
+        // The owner's decision to ship clinical entry is recorded, but a gate that ships
+        // open by default is not a gate: it opens with GATE_G05_CLINICAL_GOVERNANCE=true,
+        // which .env.example sets for local and CI.
+        'enabled' => env('GATE_G05_CLINICAL_GOVERNANCE', false),
         'message' => 'Clinical records are not enabled: the clinical lead has not approved the typed facts, terminology and amendment rules.',
     ],
 
     'G-06' => [
         'name' => 'Appointment and payment transition',
-        // Opened by the owner on 18 December 2026, on the same terms as G-05.
-        'enabled' => env('GATE_G06_BOOKING_TRANSITIONS', true),
+        // Same terms as G-05: the decision is recorded, the default stays closed, and the
+        // environment that wants the routes opens the gate explicitly.
+        'enabled' => env('GATE_G06_BOOKING_TRANSITIONS', false),
         'message' => 'Booking transitions are not enabled: the appointment/payment truth table still needs the owner to confirm payment-first approval behaviour.',
     ],
 
