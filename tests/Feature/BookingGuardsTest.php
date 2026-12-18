@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Payments\ObligationService;
 use App\Scheduling\ScheduleRefused;
@@ -15,9 +16,9 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * Three ways the system used to accept something it should have refused: a slot the clock
- * had already passed, a payment larger than the visit, and a single slot reopened inside a
- * doctor's leave.
+ * Four ways the system used to accept something it should have refused: a slot the clock
+ * had already passed, a payment larger than the visit, a single slot reopened inside a
+ * doctor's leave, and a patient who had already arrived being moved to another day.
  */
 final class BookingGuardsTest extends TestCase
 {
@@ -84,6 +85,45 @@ final class BookingGuardsTest extends TestCase
         $this->expectException(ScheduleRefused::class);
 
         (new SlotOverrides)->update($context['provider'], $slot, 'open', null, null);
+    }
+
+    public function test_a_patient_who_has_already_arrived_cannot_be_rescheduled(): void
+    {
+        $context = $this->context();
+        $date = now()->addDays(2)->toDateString();
+        $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, $date.' 09:00:00');
+        $newSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, $date.' 10:00:00');
+        $doctor = (string) DB::table('doctor_service_branches')
+            ->where('id', $context['offering'])
+            ->value('doctor_profile_id');
+
+        $appointment = $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $doctor,
+            $context['patient'],
+            $slot,
+            $date.' 09:00:00',
+            $date.' 09:30:00',
+        );
+
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
+
+        $result = (new BookingService)->reschedule(
+            $context['provider'],
+            $appointment,
+            $newSlot,
+            $context['staff'],
+            AppointmentHistory::PROVIDER,
+        );
+
+        // The old appointment stays where it is, checked in, and no future visit is born
+        // already checked in.
+        $this->assertFalse($result->isSuccess());
+        $this->assertSame('appointment_not_reschedulable', $result->reason);
+        $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+        $this->assertSame(1, DB::table('appointments')->count());
     }
 
     /**
