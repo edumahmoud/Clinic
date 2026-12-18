@@ -109,7 +109,7 @@ final class MedicalRecordAttachmentApiTest extends TestCase
 
         $this->authenticate($context['patient_user']);
 
-        $list = $this->getJson($this->attachmentsPath($context));
+        $list = $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/medical-record/attachments');
         $list->assertOk();
         $list->assertJsonCount(1, 'data');
         $list->assertJsonPath('data.0.filename', 'scan.pdf');
@@ -191,7 +191,7 @@ final class MedicalRecordAttachmentApiTest extends TestCase
     }
 
     /**
-     * @return array{provider: string, record: string, doctor_user: string, patient_user: string}
+     * @return array{provider: string, record: string, appointment: string, doctor_user: string, patient_user: string}
      */
     private function context(): array
     {
@@ -199,6 +199,17 @@ final class MedicalRecordAttachmentApiTest extends TestCase
         $branch = $this->makeBranch($provider);
         $doctorUser = $this->makeUser();
         $doctor = $this->makeDoctorProfile($doctorUser);
+        $doctorMembership = $this->makeMembership($provider, $doctorUser);
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $doctorMembership,
+            'role' => 'doctor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $service = $this->makeService($provider);
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
 
@@ -231,6 +242,7 @@ final class MedicalRecordAttachmentApiTest extends TestCase
         return [
             'provider' => $provider,
             'record' => $record,
+            'appointment' => $appointment,
             'doctor_user' => $doctorUser,
             'patient_user' => $patientUser,
         ];

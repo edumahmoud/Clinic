@@ -180,6 +180,28 @@ final class MedicalRecordAttachments
     }
 
     /**
+     * The newest record of an appointment, for the patient's own route.
+     *
+     * @return array{id: string, provider_id: string}
+     */
+    public function recordIdForAppointment(string $appointmentId): array
+    {
+        $row = DB::table('medical_records')
+            ->where('appointment_id', $appointmentId)
+            ->orderByDesc('created_at')
+            ->first();
+
+        if ($row === null) {
+            throw new MedicalRefused('medical_record_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        return ['id' => (string) $data['id'], 'provider_id' => (string) $data['provider_id']];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function record(string $providerId, string $recordId): array

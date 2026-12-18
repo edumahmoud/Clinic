@@ -193,6 +193,11 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
             ->name('me.appointments.medical-record');
 
+        // A patient reads the attachments of their own record through their own
+        // appointment: no provider membership is involved.
+        Route::get('me/appointments/{appointment}/medical-record/attachments', [MedicalRecordAttachmentController::class, 'forPatient'])
+            ->name('me.appointments.medical-record.attachments');
+
         // Booking routes carry the provider inside the slot or the appointment, not
         // in the URL: the patient on the record has no provider membership, and the
         // controller authorises either that patient or an active member.
