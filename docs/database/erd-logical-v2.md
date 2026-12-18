@@ -64,8 +64,11 @@ erDiagram
   PROVIDERS ||--o{ FINANCIAL_ACCOUNTS : owns
   FINANCIAL_JOURNALS ||--|{ FINANCIAL_JOURNAL_LINES : lines
   FINANCIAL_ACCOUNTS ||--o{ FINANCIAL_JOURNAL_LINES : posted_to
-  PROVIDERS ||--o{ PROVIDER_SETTLEMENTS : settles
-  PROVIDER_SETTLEMENTS ||--o{ PROVIDER_PAYOUTS : payouts
+  PROVIDERS ||--o{ COMMISSION_AGREEMENTS : contracts
+  COMMISSION_AGREEMENTS ||--o{ COMMISSION_AGREEMENT_VERSIONS : versions
+  COMMISSION_AGREEMENT_VERSIONS ||--o{ COMMISSION_ASSESSMENTS : assesses
+  COMMISSION_ASSESSMENTS ||--o{ COMMISSION_RECEIVABLES : creates
+  PROVIDERS ||--o{ PROVIDER_MERCHANT_ACCOUNTS : collects_directly
 ```
 
 ## Domain rules and relationships
@@ -136,3 +139,8 @@ erDiagram
 Group bookings, dependents/minors, insurance, telemedicine, external lab/imaging integrations, automated waitlist promotion, cross-border providers and multi-currency settlement.
 
 Egypt PDPL, CBE/PSP, medical confidentiality and ETA implications are documented in [Egypt Regulatory & Commercial Design Research v1](../compliance/egypt-regulatory-commercial-research-v1.md). This is a logical model, not executable SQL or proof of production readiness. Physical schema requires PostgreSQL prototype, threat model, legal/clinical review and load tests.
+
+
+## Physical design precedence and release-one overrides
+
+See [Physical Database Design v1](physical-database-design-v1.md) for the normative tenant key matrix, PostgreSQL constraints, slot lock protocol, doctor occupancy exclusion, consent authority, journal posting, payment/commission semantics, indexes and migration order. Provider settlements and payouts are excluded from release one because clinics collect directly. Canonical patient consent evidence is the source for effective record-access projections. Blocking reservation states are held, pending_approval and confirmed. Online hold defaults to 10 minutes; approval request hold to 30 minutes. Partial payments, dependents/minors and emergency break-glass remain disabled in release one. The physical design governs if any earlier logical text conflicts; update the logical ERD before migrations if further discrepancies are found.
