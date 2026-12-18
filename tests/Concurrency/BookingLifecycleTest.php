@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Concurrency;
 
 use App\Booking\BookingService;
+use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,13 +55,15 @@ final class BookingLifecycleTest extends TestCase
         $this->assertSame('released', DB::table('doctor_occupancy_blocks')->where('appointment_id', $booked->appointmentId)->value('status'));
         $this->assertSame('open', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
 
+        // Two transitions in the same second share a timestamp, so select the
+        // transition itself rather than relying on recency.
         $history = (array) DB::table('appointment_status_history')
             ->where('appointment_id', $booked->appointmentId)
-            ->orderByDesc('occurred_at')
+            ->where('to_status', 'expired')
             ->first();
 
-        $this->assertSame('expired', $history['to_status']);
         $this->assertSame('system', $history['actor_role']);
+        $this->assertSame('reservation_expired', $history['reason']);
 
         // Released capacity is really available: someone else can take the slot.
         $rebooked = $service->book(
@@ -192,7 +195,7 @@ final class BookingLifecycleTest extends TestCase
         $this->assertSame($booked->appointmentId, $new['rescheduled_from_id']);
         $this->assertSame($newSlot, $new['slot_id']);
         $this->assertSame('confirmed', $new['status']);
-        $this->assertSame('2027-06-02 09:00:00', (string) $new['starts_at']);
+        $this->assertSame('2027-06-02 09:00:00', CarbonImmutable::parse((string) $new['starts_at'], 'UTC')->toDateTimeString());
 
         $this->assertSame('rescheduled', DB::table('appointments')->where('id', $booked->appointmentId)->value('status'));
         $this->assertSame('open', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
