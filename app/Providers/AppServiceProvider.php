@@ -33,6 +33,14 @@ class AppServiceProvider extends ServiceProvider
         // Migrations that drop or truncate tables must never run in production.
         DB::prohibitDestructiveCommands($this->app->environment('production'));
 
+        // A status change is not a hint: the account's tokens are gone the moment it
+        // stops being active, however the row was updated.
+        User::updated(function (User $user): void {
+            if ($user->wasChanged('account_status') && $user->account_status !== 'active') {
+                $user->tokens()->delete();
+            }
+        });
+
         // One tenant gate, resolved from the database through ProviderAccess.
         Gate::define('provider_access', function (User $user, string $providerId): bool {
             return (new ProviderAccess($user->id))->isMember($providerId);

@@ -155,6 +155,14 @@ Anything still open is listed at the end.
 | P16-03 | A slot whose offering belongs to a different branch is refused with `slot_offering_branch_mismatch` | that row is inconsistent, and a move into it would write an appointment at a branch the offering is not sold at |
 | P16-04 | A cross-branch move usually changes the offering, so it follows the existing re-pricing path: the old obligation is voided and a new one opens at the destination price. Money already taken still refuses the move | the amount belongs to the service sold, not to the appointment id |
 
+## Phase 17 — token life
+
+| # | Decision | Why |
+|---|---|---|
+| P17-01 | A personal access token expires 30 days after issue (`SANCTUM_EXPIRATION`, default 43200 minutes) | a token with no expiry is a password that never changes. 30 days is short enough to matter and long enough not to log the Flutter client out weekly |
+| P17-02 | `account.active` runs on every authenticated API route, right after `auth:sanctum`: an account that is not `active` gets 401 `account_not_active` and its tokens are deleted | sign-in already refuses a suspended account, but a token issued while it was active would otherwise outlive the check |
+| P17-03 | The same revocation also fires from the model when `account_status` changes to anything but `active` | any code path that saves the new status drops the tokens, not only the request path |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
