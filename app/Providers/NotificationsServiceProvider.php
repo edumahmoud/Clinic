@@ -20,7 +20,7 @@ final class NotificationsServiceProvider extends ServiceProvider
     {
         $this->app->bind(SmsGateway::class, static function (): SmsGateway {
             return match ((string) config('notifications.sms.gateway', 'log')) {
-                default => new LogSmsGateway(),
+                default => new LogSmsGateway,
             };
         });
     }

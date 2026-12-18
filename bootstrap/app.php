@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureGate;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureProviderAccess;
+use App\Http\Middleware\EnsureProviderAudit;
 use App\Http\Middleware\EnsureProviderCapability;
 use App\Http\Middleware\EnsureProviderReports;
 use App\Http\Middleware\EnsureProviderStaff;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'provider.staff' => EnsureProviderStaff::class,
             'provider.capability' => EnsureProviderCapability::class,
             'provider.reports' => EnsureProviderReports::class,
+            'provider.audit' => EnsureProviderAudit::class,
             'platform.admin' => EnsurePlatformAdmin::class,
             'gate' => EnsureGate::class,
         ]);
