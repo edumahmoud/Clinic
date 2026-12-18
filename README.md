@@ -1,0 +1,56 @@
+# ClinicFlow
+
+Healthcare marketplace connecting patients with independent doctors, clinics, and medical centers.
+
+**Status:** Architecture and database design phase. This repository currently contains design documentation only; it does not contain application code or production database migrations.
+
+## Product scope
+
+- Marketplace discovery for doctors, clinics, branches, specialties, and services.
+- One Flutter application with role- and membership-aware experiences.
+- Web portal using Next.js and TypeScript.
+- Laravel API backed by PostgreSQL.
+- Instant and clinic-approval appointment booking.
+- Patient medical records, encounters, diagnoses, and prescriptions in the initial product scope.
+- Multi-provider operations with strict tenant and membership boundaries.
+
+## Architecture direction
+
+| Area | Decision |
+|---|---|
+| Backend | Laravel modular monolith |
+| Database | PostgreSQL |
+| Web | Next.js + TypeScript |
+| Mobile | Flutter, one app for all roles |
+| Cache and queues | Redis + Laravel Queues / Horizon |
+| API | Versioned REST under `/api/v1`, documented with OpenAPI |
+| Booking consistency | PostgreSQL transactions, row locks, constraints, idempotency |
+| Authorization | RBAC + ABAC, enforced server-side |
+| Events | Transactional Outbox and idempotent consumers |
+| Observability | OpenTelemetry, metrics, structured logs, error monitoring |
+| File storage | Private S3-compatible object storage |
+
+Start with a modular monolith and explicit module boundaries. Extract services only when measured operational needs justify the additional distributed-systems complexity.
+
+## Documentation
+
+- [Database Blueprint v1](docs/database/database-blueprint-v1.md)
+- [Architecture Decisions](docs/architecture/architecture-decisions.md)
+- [Security and Privacy Baseline](docs/security/security-and-privacy-baseline.md)
+
+## Non-negotiable engineering guardrails
+
+1. A booking must never be confirmed twice for the same capacity.
+2. PostgreSQL is the source of truth for appointment availability and booking.
+3. Payment, webhook, and booking workflows must be idempotent and race-safe.
+4. Tenant scope and authorization must be checked on every server-side operation.
+5. Medical records are private clinical data; platform administration does not imply unrestricted clinical access.
+6. Sensitive reads and writes must be auditable.
+7. Never commit real patient data, secrets, access tokens, OTPs, or production credentials.
+8. Do not claim high-scale readiness without workload definition, load tests, and measured SLOs.
+
+## Current phase
+
+**Phase 1 — Database Blueprint and architecture documentation.**
+
+The schema documented here is a proposed design baseline, not an executable migration or production-ready schema. Before implementation, each module requires reviewed migrations, authorization rules, data-retention decisions, and automated tests.
