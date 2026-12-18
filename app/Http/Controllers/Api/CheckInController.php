@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ProviderAccess;
 use App\Booking\CheckInCodes;
 use App\Booking\CheckInRefused;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The QR pass, and the two ends of it.
@@ -28,6 +30,22 @@ final class CheckInController extends Controller
         $user = $request->user();
 
         abort_unless($user instanceof User, 401);
+
+        $branchId = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->value('branch_id');
+
+        if ($branchId === null) {
+            return response()->json(['reason' => 'appointment_not_found'], 404);
+        }
+
+        // A pass for a visit in another branch is not this member's to issue.
+        abort_unless(
+            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'operations', (string) $branchId),
+            403,
+            'branch_scope_forbidden',
+        );
 
         try {
             $pass = $this->codes->issue($provider, $appointment, (string) $user->id);
