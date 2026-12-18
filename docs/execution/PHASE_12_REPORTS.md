@@ -38,12 +38,17 @@ period and per currency. Currencies are never added together. The obligation's
 Both definitions are returned with the numbers, and both are recorded as decisions
 (P12-03).
 
-## Days are UTC
+## Days are the branch's local days
 
-Each response says `"day_basis": "UTC"`. Grouping by a branch's local day needs either
-MySQL's timezone tables (not loaded in the CI service) or a per-branch offset applied
-per row, and neither is a decision this phase could make on its own. Counts and money
-are exact; only the day bucket follows UTC. Open as Q-12.
+A clinic's day is its own, not UTC. The aggregate runs per **UTC hour** in SQL, and
+each hour is turned into a date in PHP through the branch's IANA `branches.timezone`
+(default `Africa/Cairo`), so no MySQL timezone tables are needed and Egyptian daylight
+saving is applied correctly. Each response reports `"day_basis": "branch local day"`
+and the `timezone` it used (`per branch` when the report spans several).
+
+The SQL window is widened by a day on each side and the exact local range is applied
+after the conversion, so an appointment at 23:30 Cairo counts on that local day and
+one at 00:30 on the next. That case is a test.
 
 ## Tests
 

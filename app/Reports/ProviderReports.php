@@ -4,38 +4,45 @@ declare(strict_types=1);
 
 namespace App\Reports;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * One provider's numbers, read with grouped queries.
+ * One provider's numbers, read with grouped queries and bucketed into the days the
+ * clinic actually lives in.
  *
- * Every report is one aggregate query over the provider's own rows: no per-row
- * lookups, and the provider id is in every WHERE clause, so a report can never
- * reach another tenant. Money comes from the payment ledger — the rows that record
- * what was actually collected and refunded — never from a computed field.
+ * The database stores UTC, and MySQL's timezone tables are not something a
+ * deployment can be assumed to have loaded. So the aggregate runs per **UTC hour**
+ * in SQL, and each hour is turned into a branch-local date in PHP through the
+ * branch's own IANA timezone. That keeps daylight saving correct (Egypt observes it
+ * again) and costs one query per report.
  *
- * Days are UTC days, and each response says so. Grouping by the branch's local day
- * needs either MySQL's timezone tables or a per-branch offset, and that is an open
- * decision (Q-12) rather than something to guess.
+ * Money comes from the payment ledger — the rows that record what was actually
+ * collected and refunded — never from a computed field.
  */
 final class ProviderReports
 {
+    private const FALLBACK_TIMEZONE = 'Africa/Cairo';
+
     /**
      * @param  array{from: string, to: string, branch_id?: string|null, doctor_profile_id?: string|null}  $filters
      * @return array<string, mixed>
      */
     public function appointments(string $providerId, array $filters): array
     {
+        $timezones = $this->branchTimezones($providerId);
+
         $rows = $this->appointmentRows($providerId, $filters)
-            ->selectRaw('date(starts_at) as day')
+            ->selectRaw("date_format(starts_at, '%Y-%m-%d %H') as utc_hour")
+            ->selectRaw('branch_id')
             ->selectRaw('doctor_profile_id')
             ->selectRaw('status')
             ->selectRaw('count(*) as appointments')
-            ->groupByRaw('date(starts_at), doctor_profile_id, status')
-            ->orderByRaw('date(starts_at)')
+            ->groupByRaw("date_format(starts_at, '%Y-%m-%d %H'), branch_id, doctor_profile_id, status")
             ->get();
 
+        $cells = [];
         $byStatus = [];
         $byDay = [];
         $byDoctor = [];
@@ -44,10 +51,19 @@ final class ProviderReports
         foreach ($rows as $row) {
             /** @var array<string, mixed> $cell */
             $cell = (array) $row;
+            $day = $this->localDay((string) $cell['utc_hour'], $timezones[(string) $cell['branch_id']] ?? self::FALLBACK_TIMEZONE);
+
+            if ($this->outsideRange($day, $filters)) {
+                continue;
+            }
+
             $count = (int) $cell['appointments'];
-            $day = (string) $cell['day'];
             $doctor = (string) $cell['doctor_profile_id'];
             $status = (string) $cell['status'];
+            $key = $day.'|'.$doctor.'|'.$status;
+
+            $cells[$key] ??= ['day' => $day, 'doctor_profile_id' => $doctor, 'status' => $status, 'appointments' => 0];
+            $cells[$key]['appointments'] += $count;
 
             $total += $count;
             $byStatus[$status] = ($byStatus[$status] ?? 0) + $count;
@@ -55,12 +71,13 @@ final class ProviderReports
             $byDoctor[$doctor] = ($byDoctor[$doctor] ?? 0) + $count;
         }
 
+        ksort($cells);
         ksort($byStatus);
         ksort($byDay);
         ksort($byDoctor);
 
         return [
-            'range' => ['from' => $filters['from'], 'to' => $filters['to'], 'day_basis' => 'UTC'],
+            'range' => $this->range($filters, $timezones),
             'filters' => [
                 'branch_id' => $filters['branch_id'] ?? null,
                 'doctor_profile_id' => $filters['doctor_profile_id'] ?? null,
@@ -68,29 +85,22 @@ final class ProviderReports
             'totals' => ['appointments' => $total, 'by_status' => $byStatus],
             'by_day' => $byDay,
             'by_doctor' => $byDoctor,
-            'rows' => array_map(static function (object $row): array {
-                /** @var array<string, mixed> $cell */
-                $cell = (array) $row;
-
-                return [
-                    'day' => (string) $cell['day'],
-                    'doctor_profile_id' => (string) $cell['doctor_profile_id'],
-                    'status' => (string) $cell['status'],
-                    'appointments' => (int) $cell['appointments'],
-                ];
-            }, $rows->all()),
+            'rows' => array_values($cells),
         ];
     }
 
     /**
-     * What the ledger recorded: collected, refunded and the difference, per period,
-     * branch and currency. Currencies are never added together.
+     * What the ledger recorded: collected, refunded and the difference, per local
+     * day, branch and currency. Currencies are never added together.
      *
      * @param  array{from: string, to: string, branch_id?: string|null}  $filters
      * @return array<string, mixed>
      */
     public function revenue(string $providerId, array $filters): array
     {
+        $timezones = $this->branchTimezones($providerId);
+        [$fromUtc, $toUtc] = $this->utcBounds($filters);
+
         $rows = DB::table('payment_transactions as t')
             ->join('payment_obligations as o', function ($join): void {
                 $join->on('o.id', '=', 't.obligation_id')->on('o.provider_id', '=', 't.provider_id');
@@ -99,19 +109,19 @@ final class ProviderReports
                 $join->on('a.id', '=', 'o.appointment_id')->on('a.provider_id', '=', 'o.provider_id');
             })
             ->where('t.provider_id', $providerId)
-            ->whereBetween('t.occurred_at', [$filters['from'].' 00:00:00', $filters['to'].' 23:59:59'])
+            ->where('t.occurred_at', '>=', $fromUtc)
+            ->where('t.occurred_at', '<', $toUtc)
             ->when(
                 isset($filters['branch_id']),
                 static fn (Builder $query): Builder => $query->where('a.branch_id', $filters['branch_id'])
             )
-            ->selectRaw('date(t.occurred_at) as day')
+            ->selectRaw("date_format(t.occurred_at, '%Y-%m-%d %H') as utc_hour")
             ->selectRaw('a.branch_id')
             ->selectRaw('t.currency')
             ->selectRaw('t.type')
             ->selectRaw('sum(t.amount_minor) as amount')
             ->selectRaw('count(*) as entries')
-            ->groupByRaw('date(t.occurred_at), a.branch_id, t.currency, t.type')
-            ->orderByRaw('date(t.occurred_at)')
+            ->groupByRaw("date_format(t.occurred_at, '%Y-%m-%d %H'), a.branch_id, t.currency, t.type")
             ->get();
 
         $periods = [];
@@ -120,13 +130,19 @@ final class ProviderReports
         foreach ($rows as $row) {
             /** @var array<string, mixed> $cell */
             $cell = (array) $row;
-            $key = $cell['day'].'|'.$cell['branch_id'].'|'.$cell['currency'];
+            $day = $this->localDay((string) $cell['utc_hour'], $timezones[(string) $cell['branch_id']] ?? self::FALLBACK_TIMEZONE);
+
+            if ($this->outsideRange($day, $filters)) {
+                continue;
+            }
+
             $amount = (int) $cell['amount'];
             $currency = (string) $cell['currency'];
             $isRefund = (string) $cell['type'] === 'refund';
+            $key = $day.'|'.$cell['branch_id'].'|'.$currency;
 
             $periods[$key] ??= [
-                'day' => (string) $cell['day'],
+                'day' => $day,
                 'branch_id' => $cell['branch_id'],
                 'currency' => $currency,
                 'collected_minor' => 0,
@@ -158,10 +174,11 @@ final class ProviderReports
             $totals[$currency]['net_minor'] = $total['collected_minor'] - $total['refunded_minor'];
         }
 
+        ksort($periods);
         ksort($totals);
 
         return [
-            'range' => ['from' => $filters['from'], 'to' => $filters['to'], 'day_basis' => 'UTC'],
+            'range' => $this->range($filters, $timezones),
             'filters' => ['branch_id' => $filters['branch_id'] ?? null],
             'totals' => array_values($totals),
             'rows' => array_values($periods),
@@ -182,10 +199,14 @@ final class ProviderReports
      */
     public function rates(string $providerId, array $filters): array
     {
+        $timezones = $this->branchTimezones($providerId);
+
         $rows = $this->appointmentRows($providerId, $filters)
+            ->selectRaw("date_format(starts_at, '%Y-%m-%d %H') as utc_hour")
+            ->selectRaw('branch_id')
             ->selectRaw('status')
             ->selectRaw('count(*) as appointments')
-            ->groupBy('status')
+            ->groupByRaw("date_format(starts_at, '%Y-%m-%d %H'), branch_id, status")
             ->get();
 
         $counts = ['total' => 0, 'completed' => 0, 'no_show' => 0, 'cancelled' => 0, 'other' => 0];
@@ -193,6 +214,12 @@ final class ProviderReports
         foreach ($rows as $row) {
             /** @var array<string, mixed> $cell */
             $cell = (array) $row;
+            $day = $this->localDay((string) $cell['utc_hour'], $timezones[(string) $cell['branch_id']] ?? self::FALLBACK_TIMEZONE);
+
+            if ($this->outsideRange($day, $filters)) {
+                continue;
+            }
+
             $status = (string) $cell['status'];
             $count = (int) $cell['appointments'];
 
@@ -212,7 +239,7 @@ final class ProviderReports
         $attendance = $counts['completed'] + $counts['no_show'];
 
         return [
-            'range' => ['from' => $filters['from'], 'to' => $filters['to'], 'day_basis' => 'UTC'],
+            'range' => $this->range($filters, $timezones),
             'filters' => [
                 'branch_id' => $filters['branch_id'] ?? null,
                 'doctor_profile_id' => $filters['doctor_profile_id'] ?? null,
@@ -228,13 +255,89 @@ final class ProviderReports
     }
 
     /**
+     * The branch timezones of this provider, in one query.
+     *
+     * @return array<string, string>
+     */
+    private function branchTimezones(string $providerId): array
+    {
+        $map = [];
+
+        foreach (DB::table('branches')->where('provider_id', $providerId)->get(['id', 'timezone']) as $branch) {
+            /** @var array<string, mixed> $row */
+            $row = (array) $branch;
+            $timezone = $row['timezone'];
+
+            $map[(string) $row['id']] = is_string($timezone) && $timezone !== '' ? $timezone : self::FALLBACK_TIMEZONE;
+        }
+
+        return $map;
+    }
+
+    /**
+     * A UTC hour bucket, as the branch-local calendar day it belongs to.
+     */
+    private function localDay(string $utcHour, string $timezone): string
+    {
+        return CarbonImmutable::parse($utcHour.':00:00', 'UTC')
+            ->setTimezone($timezone)
+            ->toDateString();
+    }
+
+    /**
+     * @param  array{from: string, to: string}  $filters
+     */
+    private function outsideRange(string $day, array $filters): bool
+    {
+        return $day < $filters['from'] || $day > $filters['to'];
+    }
+
+    /**
+     * The SQL window, widened by a day on each side so that no branch's local day
+     * falls outside it; the exact local range is applied after the conversion.
+     *
+     * @param  array{from: string, to: string}  $filters
+     * @return array{0: string, 1: string}
+     */
+    private function utcBounds(array $filters): array
+    {
+        return [
+            CarbonImmutable::parse($filters['from'], 'UTC')->subDay()->startOfDay()->toDateTimeString(),
+            CarbonImmutable::parse($filters['to'], 'UTC')->addDays(2)->startOfDay()->toDateTimeString(),
+        ];
+    }
+
+    /**
+     * @param  array{from: string, to: string, branch_id?: string|null}  $filters
+     * @param  array<string, string>  $timezones
+     * @return array<string, mixed>
+     */
+    private function range(array $filters, array $timezones): array
+    {
+        $branchId = $filters['branch_id'] ?? null;
+        $timezone = $branchId !== null
+            ? ($timezones[$branchId] ?? self::FALLBACK_TIMEZONE)
+            : 'per branch';
+
+        return [
+            'from' => $filters['from'],
+            'to' => $filters['to'],
+            'day_basis' => 'branch local day',
+            'timezone' => $timezone,
+        ];
+    }
+
+    /**
      * @param  array{from: string, to: string, branch_id?: string|null, doctor_profile_id?: string|null}  $filters
      */
     private function appointmentRows(string $providerId, array $filters): Builder
     {
+        [$fromUtc, $toUtc] = $this->utcBounds($filters);
+
         return DB::table('appointments')
             ->where('provider_id', $providerId)
-            ->whereBetween('starts_at', [$filters['from'].' 00:00:00', $filters['to'].' 23:59:59'])
+            ->where('starts_at', '>=', $fromUtc)
+            ->where('starts_at', '<', $toUtc)
             ->when(
                 isset($filters['branch_id']),
                 static fn (Builder $query): Builder => $query->where('branch_id', $filters['branch_id'])

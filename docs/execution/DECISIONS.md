@@ -121,6 +121,7 @@ Anything still open is listed at the end.
 | P12-03 | `no_show_rate` = no-show / (completed + no-show); `cancellation_rate` = cancelled / all appointments in the range | attendance has to be measured against the visits that were supposed to happen, while a cancellation is measured against bookings; both definitions ship with the numbers |
 | P12-04 | Every report is a single grouped query with the provider id in the WHERE clause, and the totals are folded in PHP from those rows | no N+1 and no cross-tenant read: a report is one query per report, and the provider is always part of it |
 | P12-05 | A `branch_id` or `doctor_profile_id` outside the provider is a 404 | a filter must not become a way to read another tenant's rows |
+| P12-06 | Reports group by UTC hour in SQL and re-bucket into the branch's local day in PHP, using `branches.timezone` | owner decision on Q-12: a clinic's day is its own. MySQL's timezone tables cannot be assumed, and PHP applies Egyptian daylight saving correctly; the SQL window is widened by a day each side and the exact local range is applied after conversion |
 
 ## Open questions the owner answered
 
@@ -132,7 +133,8 @@ Anything still open is listed at the end.
 | Q-09 | Whether staff management needs its own capability | Yes: a `staff` capability the supervisor grants, on top of the supervisor role itself (P9-01, P9-07). Owner decision 18 Dec 2026 |
 | Q-10 | Medical record: edit on the same day, or an immutable record with corrections | Immutable, corrections as new records, allowed at any time (P10-01, P10-02). Owner decision 18 Dec 2026 |
 | Q-11 | Who receives each notification | Approved as built (P11-03): the patient for their own appointment, the desk for patient-initiated changes and no-shows. Owner decision 18 Dec 2026 |
-| Q-12 | Which day a report groups by: UTC or the branch's local day | currently UTC, and every response says so. Branch-local days need MySQL's timezone tables or a per-branch offset; open |
+| Q-12 | Which day a report groups by | The branch's local day (P12-06). Owner decision 18 Dec 2026 |
+
 
 ## Still open
 
