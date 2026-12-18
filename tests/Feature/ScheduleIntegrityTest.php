@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Scheduling\ScheduleLeaves;
+use App\Scheduling\ScheduleRefused;
 use App\Scheduling\SlotGenerator;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -110,6 +111,47 @@ final class ScheduleIntegrityTest extends TestCase
         $this->assertNotContains($local('13:00:00'), $starts);
         $this->assertNotContains($local('13:30:00'), $starts);
         $this->assertContains($local('14:00:00'), $starts);
+    }
+
+    public function test_a_leave_is_refused_over_a_patient_still_holding_the_slot(): void
+    {
+        $context = $this->context();
+        $date = now()->addDays(5)->toDateString();
+        $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, $date.' 09:00:00');
+        $patient = $this->makePatient();
+        $doctor = (string) DB::table('doctor_service_branches')
+            ->where('id', $context['offering'])
+            ->value('doctor_profile_id');
+
+        $appointment = $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $doctor,
+            $patient,
+            $slot,
+            $date.' 09:00:00',
+            $date.' 09:30:00',
+        );
+
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'awaiting_payment']);
+
+        try {
+            (new ScheduleLeaves)->create(
+                $context['provider'],
+                $context['offering'],
+                $context['staff'],
+                CarbonImmutable::parse($date.' 00:00:00', 'UTC'),
+                CarbonImmutable::parse($date.' 23:00:00', 'UTC'),
+                'conference',
+            );
+
+            $this->fail('a leave was created over a patient holding the slot for payment');
+        } catch (ScheduleRefused $refused) {
+            $this->assertSame('leave_would_strand_appointments', $refused->reason);
+        }
+
+        $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $slot)->value('status'));
     }
 
     /**

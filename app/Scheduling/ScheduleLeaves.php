@@ -15,7 +15,9 @@ use Illuminate\Support\Str;
  * generator already honours: generation skips the window, availability hides it, and
  * a booking inside it is refused. Two leaves on the same offering may not overlap, and
  * a leave that would cover an appointment already on the books is refused rather than
- * silently stranding the patient.
+ * silently stranding the patient: a patient still holding the slot for payment counts,
+ * because blocking the slot under them is how a paying patient ends up on a day the
+ * doctor is not working.
  */
 final class ScheduleLeaves
 {
@@ -66,7 +68,7 @@ final class ScheduleLeaves
                 ->join('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
                 ->where('a.provider_id', $providerId)
                 ->where('o.id', $this->offeringId($providerId, $scheduleId))
-                ->whereIn('a.status', ['confirmed', 'checked_in', 'in_progress'])
+                ->whereIn('a.status', ['confirmed', 'checked_in', 'in_progress', 'awaiting_payment', 'pending_approval'])
                 ->where('a.starts_at', '<', $endsAt->utc()->toDateTimeString())
                 ->where('a.ends_at', '>', $startsAt->utc()->toDateTimeString())
                 ->exists();
