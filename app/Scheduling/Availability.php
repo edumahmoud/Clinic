@@ -38,6 +38,22 @@ final class Availability
                     ->whereColumn('reservations.slot_id', 'slots.id')
                     ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
             })
+            // A leave, closure or holiday blocks the slot even when nothing is booked
+            // in it: the doctor is not working, so the slot is not bookable.
+            ->whereNotExists(function ($query): void {
+                $query->select(DB::raw('1'))
+                    ->from('schedule_exceptions as ex')
+                    ->join('doctor_schedules as sch', function ($join): void {
+                        $join->on('sch.id', '=', 'ex.schedule_id')
+                            ->on('sch.provider_id', '=', 'ex.provider_id');
+                    })
+                    ->whereColumn('sch.offering_id', 'slots.offering_id')
+                    ->whereColumn('sch.schedule_version', 'slots.schedule_version')
+                    ->where('ex.approval_state', 'approved')
+                    ->whereIn('ex.exception_type', ['leave', 'closure', 'holiday'])
+                    ->whereColumn('ex.starts_at', '<', 'slots.ends_at')
+                    ->whereColumn('ex.ends_at', '>', 'slots.starts_at');
+            })
             ->orderBy('slots.starts_at')
             ->get()
             ->map(fn (object $row): array => [
