@@ -1,6 +1,6 @@
 # ClinicFlow — Complete System Architecture v1
 
-**Product:** Egypt-first healthcare marketplace. **Architecture:** Laravel modular monolith, PostgreSQL, Next.js web, one Flutter app for all roles, Redis queues/cache, private S3-compatible storage.
+**Product:** Egypt-first healthcare marketplace. **Architecture:** Laravel modular monolith, MySQL 8.4 LTS / InnoDB, Next.js web, one Flutter app for all roles, Redis queues/cache, private S3-compatible storage.
 
 ## 1. Product actors and interfaces
 - Public visitor: discover providers/doctors/services/availability.
@@ -59,7 +59,7 @@ Each module owns its tables and application services; cross-module writes go thr
 
 ## 4. Core flows
 ### Booking
-Client -> API auth/policy -> BookingService -> PostgreSQL transaction: idempotency claim, slot lock, schedule check, expire stale claims, unique reservation, doctor occupancy exclusion, appointment/payment obligation/history/outbox -> commit. Worker then contacts PSP or sends notification. No external network call inside transaction. Cache can display availability but booking revalidates in PostgreSQL.
+Client -> API auth/policy -> BookingService -> PostgreSQL transaction: idempotency claim, slot lock, schedule check, expire stale claims, unique reservation, doctor occupancy guard-row serialization and overlap check, appointment/payment obligation/history/outbox -> commit. Worker then contacts PSP or sends notification. No external network call inside transaction. Cache can display availability but booking revalidates in PostgreSQL.
 
 ### Clinic approval
 Pending request reserves capacity for bounded 30 minutes. Authorized branch approver approves/rejects. Approval transaction updates appointment/reservation, histories and outbox. If online payment selected, checkout begins after approval with 10-minute hold. Rejection/expiry releases slot atomically.
