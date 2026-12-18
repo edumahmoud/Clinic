@@ -1,0 +1,64 @@
+# Phase 9 — Staff management and provider onboarding
+
+Scope: a provider that exists but has nobody in it cannot operate, and the only
+membership the platform could create was the founder's. This pass adds the routes a
+supervisor needs to build a team, and the route that lets a signed-in user register a
+provider at all.
+
+## Routes
+
+| Method | Route | Guard |
+| --- | --- | --- |
+| POST | `/api/v1/providers` | `auth:sanctum` |
+| GET | `/api/v1/providers/{provider}/members` | `auth:sanctum` + `provider.access` + `provider.staff` |
+| POST | `/api/v1/providers/{provider}/members` | same |
+| PATCH | `/api/v1/providers/{provider}/members/{membership}` | same |
+| POST | `/api/v1/providers/{provider}/members/{membership}/suspend` | same |
+| POST | `/api/v1/providers/{provider}/members/{membership}/activate` | same |
+
+`provider.staff` is a new gate: an active `provider_supervisor` role grant in that
+provider, resolved through `ProviderAccess` from the database. It runs after
+`provider.access`, so the caller is already an active member; the gate is the
+authorization matrix's row "Provider staff assignments: Provider Supervisor, assigned
+provider". A booking employee who is a member of the provider still gets 403.
+
+## Invariants
+
+1. **No self-granting.** A supervisor cannot change their own role or capabilities,
+   suspend themselves, or reactivate themselves — 403 `self_change`. The matrix says
+   no user may grant themselves roles or scope, and an administrator editing their own
+   row is exactly that.
+2. **The last supervisor stays.** Demoting or suspending the provider's only active
+   supervisor is refused with 409 `last_supervisor`. The check runs inside the
+   transaction after the membership row is locked, so two concurrent demotions cannot
+   both observe a second supervisor. Promoting a second supervisor is how a provider
+   hands over.
+3. **Suspension is immediate.** `ProviderAccess` resolves membership status on every
+   request, so a suspended member's existing token gets 403 on the next call — no
+   cache, no expiry to wait for.
+4. **Tenant isolation.** Every read and write is scoped by `provider_id`; a membership
+   identifier from another provider is a 404, and reaching another provider's staff
+   routes is 403 at the gate.
+
+## Onboarding
+
+`POST /api/v1/providers` reuses the existing `ProviderOnboarding` service: provider,
+membership and `provider_supervisor` grant in one transaction, so the founder can call
+the staff routes immediately. The provider starts `pending`, which keeps it out of the
+public marketplace until it is verified. `country_code` and `default_currency` are
+upper-cased before validation, because the schema's CHECK constraints would otherwise
+reject a lower-case input as a database error.
+
+Adding a member requires an account that already exists (`email` or `user_id`):
+inviting an address that has never signed up needs the notification layer, which is
+not built.
+
+## Not built
+
+- Invitations to addresses without an account, and any email or in-app notice.
+- Removing a membership entirely (suspend covers the operational need; a revoked
+  membership row is kept for history).
+- Branch-scoped staff lists: a grant may carry a branch, but the list returns every
+  membership of the provider.
+- Linking a `doctor` role to a `doctor_profiles` row. The role alone is granted here;
+  the affiliation workflow is separate.

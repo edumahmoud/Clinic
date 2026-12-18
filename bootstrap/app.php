@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\EnsureGate;
 use App\Http\Middleware\EnsureProviderAccess;
+use App\Http\Middleware\EnsureProviderStaff;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'provider.access' => EnsureProviderAccess::class,
+            'provider.staff' => EnsureProviderStaff::class,
             'gate' => EnsureGate::class,
         ]);
     })

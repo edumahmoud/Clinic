@@ -1,0 +1,449 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Staff of one provider: who is a member, what role each holds, and the two
+ * invariants the authorization matrix makes non-negotiable — nobody grants
+ * themselves anything, and a provider never loses its last active supervisor.
+ *
+ * Every read and write is scoped by provider_id, so a membership identifier from
+ * another tenant is a 404 rather than a cross-tenant edit.
+ */
+final class ProviderStaff
+{
+    /** The branch key MySQL cannot express as a partial index. */
+    private const PROVIDER_WIDE = '00000000-0000-0000-0000-000000000000';
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function members(string $providerId): array
+    {
+        $memberships = DB::table('provider_memberships as m')
+            ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->where('m.provider_id', $providerId)
+            ->orderBy('u.name')
+            ->get([
+                'm.id',
+                'm.user_id',
+                'm.status',
+                'm.starts_at',
+                'm.ends_at',
+                'u.name',
+                'u.email',
+            ]);
+
+        $ids = $memberships->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $roles = $this->activeGrants($providerId, 'provider_role_assignments', 'role', $ids);
+        $capabilities = $this->activeGrants($providerId, 'provider_capability_assignments', 'capability', $ids);
+
+        return $memberships->map(static function (object $row) use ($roles, $capabilities): array {
+            /** @var array<string, mixed> $member */
+            $member = (array) $row;
+            $id = (string) $member['id'];
+
+            return [
+                'membership_id' => $id,
+                'user' => [
+                    'id' => (string) $member['user_id'],
+                    'name' => (string) $member['name'],
+                    'email' => (string) $member['email'],
+                ],
+                'status' => (string) $member['status'],
+                'roles' => $roles[$id] ?? [],
+                'capabilities' => $capabilities[$id] ?? [],
+                'starts_at' => $member['starts_at'],
+                'ends_at' => $member['ends_at'],
+            ];
+        })->all();
+    }
+
+    /**
+     * @param  array{email?: string|null, user_id?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null}  $attributes
+     * @return array<string, mixed>
+     */
+    public function add(string $providerId, string $actorId, array $attributes): array
+    {
+        $userId = $this->resolveUser($attributes);
+        $branchId = $this->resolveBranch($providerId, $attributes['branch_id'] ?? null);
+        $role = $attributes['role'];
+        $capabilities = array_values(array_unique($attributes['capabilities'] ?? []));
+
+        $membershipId = DB::transaction(function () use ($providerId, $actorId, $userId, $branchId, $role, $capabilities): string {
+            $existing = DB::table('provider_memberships')
+                ->where('provider_id', $providerId)
+                ->where('user_id', $userId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing !== null) {
+                throw new StaffRefused('membership_exists', 409);
+            }
+
+            $membershipId = (string) Str::uuid();
+            $now = now();
+
+            DB::table('provider_memberships')->insert([
+                'id' => $membershipId,
+                'provider_id' => $providerId,
+                'user_id' => $userId,
+                'status' => 'active',
+                'starts_at' => $now,
+                'invited_by_user_id' => $actorId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $this->grantRole($providerId, $membershipId, $role, $branchId, $actorId);
+            $this->grantCapabilities($providerId, $membershipId, $capabilities, $branchId, $actorId);
+
+            return $membershipId;
+        });
+
+        return $this->member($providerId, $membershipId);
+    }
+
+    /**
+     * Replaces the role and the capability set. A role the member already holds is
+     * reactivated in place: the schema's unique key covers revoked rows too, so a
+     * re-grant updates rather than inserts.
+     *
+     * @param  array{role?: string|null, capabilities?: array<int, string>|null}  $attributes
+     * @return array<string, mixed>
+     */
+    public function update(string $providerId, string $membershipId, string $actorId, array $attributes): array
+    {
+        DB::transaction(function () use ($providerId, $membershipId, $actorId, $attributes): void {
+            $membership = $this->lockedMembership($providerId, $membershipId);
+
+            if ((string) $membership['user_id'] === $actorId) {
+                throw new StaffRefused('self_change', 403);
+            }
+
+            $role = $attributes['role'] ?? null;
+            $capabilities = $attributes['capabilities'] ?? null;
+
+            if ($role !== null && $role !== 'provider_supervisor') {
+                $this->assertAnotherSupervisorRemains($providerId, $membershipId);
+            }
+
+            if ($role !== null) {
+                DB::table('provider_role_assignments')
+                    ->where('provider_id', $providerId)
+                    ->where('membership_id', $membershipId)
+                    ->where('status', 'active')
+                    ->where('role', '<>', $role)
+                    ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
+
+                $this->grantRole($providerId, $membershipId, $role, null, $actorId);
+            }
+
+            if ($capabilities !== null) {
+                DB::table('provider_capability_assignments')
+                    ->where('provider_id', $providerId)
+                    ->where('membership_id', $membershipId)
+                    ->where('status', 'active')
+                    ->when(
+                        $capabilities !== [],
+                        static fn (Builder $query): Builder => $query->whereNotIn('capability', $capabilities)
+                    )
+                    ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
+
+                $this->grantCapabilities($providerId, $membershipId, $capabilities, null, $actorId);
+            }
+        });
+
+        return $this->member($providerId, $membershipId);
+    }
+
+    /**
+     * Suspension takes effect on the next request: the membership status is what
+     * ProviderAccess resolves, so the same token that worked a moment ago now gets
+     * 403 without waiting for anything to expire.
+     *
+     * @return array<string, mixed>
+     */
+    public function suspend(string $providerId, string $membershipId, string $actorId): array
+    {
+        DB::transaction(function () use ($providerId, $membershipId, $actorId): void {
+            $membership = $this->lockedMembership($providerId, $membershipId);
+
+            if ((string) $membership['user_id'] === $actorId) {
+                throw new StaffRefused('self_change', 403);
+            }
+
+            if ((string) $membership['status'] === 'suspended') {
+                return;
+            }
+
+            $this->assertAnotherSupervisorRemains($providerId, $membershipId);
+
+            DB::table('provider_memberships')
+                ->where('provider_id', $providerId)
+                ->where('id', $membershipId)
+                ->update(['status' => 'suspended', 'updated_at' => now()]);
+        });
+
+        return $this->member($providerId, $membershipId);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function activate(string $providerId, string $membershipId, string $actorId): array
+    {
+        DB::transaction(function () use ($providerId, $membershipId, $actorId): void {
+            $membership = $this->lockedMembership($providerId, $membershipId);
+
+            if ((string) $membership['user_id'] === $actorId) {
+                throw new StaffRefused('self_change', 403);
+            }
+
+            $now = now();
+
+            DB::table('provider_memberships')
+                ->where('provider_id', $providerId)
+                ->where('id', $membershipId)
+                ->update([
+                    'status' => 'active',
+                    'starts_at' => $membership['starts_at'] ?? $now,
+                    'ends_at' => null,
+                    'updated_at' => $now,
+                ]);
+        });
+
+        return $this->member($providerId, $membershipId);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function member(string $providerId, string $membershipId): array
+    {
+        foreach ($this->members($providerId) as $member) {
+            if ($member['membership_id'] === $membershipId) {
+                return $member;
+            }
+        }
+
+        throw new StaffRefused('membership_not_found', 404);
+    }
+
+    /**
+     * @param  array{email?: string|null, user_id?: string|null}  $attributes
+     */
+    private function resolveUser(array $attributes): string
+    {
+        $query = DB::table('users')->select('id');
+
+        if (isset($attributes['user_id'])) {
+            $id = $query->where('id', $attributes['user_id'])->value('id');
+        } else {
+            $email = Str::lower((string) ($attributes['email'] ?? ''));
+            $id = $query->where('email', $email)->value('id');
+        }
+
+        if ($id === null) {
+            throw new StaffRefused('user_not_found', 404);
+        }
+
+        return (string) $id;
+    }
+
+    private function resolveBranch(string $providerId, ?string $branchId): ?string
+    {
+        if ($branchId === null) {
+            return null;
+        }
+
+        $exists = DB::table('branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $branchId)
+            ->exists();
+
+        if ($exists === false) {
+            throw new StaffRefused('branch_not_found', 404);
+        }
+
+        return $branchId;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function lockedMembership(string $providerId, string $membershipId): array
+    {
+        $membership = DB::table('provider_memberships')
+            ->where('provider_id', $providerId)
+            ->where('id', $membershipId)
+            ->lockForUpdate()
+            ->first();
+
+        if ($membership === null) {
+            throw new StaffRefused('membership_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $membership;
+
+        return $row;
+    }
+
+    /**
+     * Refuses the change when this membership is the provider's only active
+     * supervisor. Called inside the transaction, after the row is locked, so two
+     * concurrent demotions cannot both see a second supervisor.
+     */
+    private function assertAnotherSupervisorRemains(string $providerId, string $membershipId): void
+    {
+        $others = DB::table('provider_role_assignments as r')
+            ->join('provider_memberships as m', function ($join): void {
+                $join->on('m.id', '=', 'r.membership_id')->on('m.provider_id', '=', 'r.provider_id');
+            })
+            ->where('r.provider_id', $providerId)
+            ->where('r.role', 'provider_supervisor')
+            ->where('r.status', 'active')
+            ->whereNull('r.revoked_at')
+            ->where('m.status', 'active')
+            ->where('r.membership_id', '<>', $membershipId)
+            ->lockForUpdate()
+            ->count();
+
+        if ($others === 0) {
+            throw new StaffRefused('last_supervisor', 409);
+        }
+    }
+
+    private function grantRole(string $providerId, string $membershipId, string $role, ?string $branchId, string $actorId): void
+    {
+        $scopeKey = $branchId ?? self::PROVIDER_WIDE;
+        $now = now();
+
+        $existing = DB::table('provider_role_assignments')
+            ->where('provider_id', $providerId)
+            ->where('membership_id', $membershipId)
+            ->where('role', $role)
+            ->where('branch_scope_key', $scopeKey)
+            ->value('id');
+
+        if ($existing !== null) {
+            DB::table('provider_role_assignments')
+                ->where('provider_id', $providerId)
+                ->where('id', $existing)
+                ->update([
+                    'status' => 'active',
+                    'starts_at' => $now,
+                    'ends_at' => null,
+                    'revoked_at' => null,
+                    'granted_by_user_id' => $actorId,
+                    'updated_at' => $now,
+                ]);
+
+            return;
+        }
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => $role,
+            'branch_id' => $branchId,
+            'status' => 'active',
+            'starts_at' => $now,
+            'granted_by_user_id' => $actorId,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+    }
+
+    /**
+     * @param  array<int, string>  $capabilities
+     */
+    private function grantCapabilities(string $providerId, string $membershipId, array $capabilities, ?string $branchId, string $actorId): void
+    {
+        foreach ($capabilities as $capability) {
+            $scopeKey = $branchId ?? self::PROVIDER_WIDE;
+            $now = now();
+
+            $existing = DB::table('provider_capability_assignments')
+                ->where('provider_id', $providerId)
+                ->where('membership_id', $membershipId)
+                ->where('capability', $capability)
+                ->where('branch_scope_key', $scopeKey)
+                ->value('id');
+
+            if ($existing !== null) {
+                DB::table('provider_capability_assignments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $existing)
+                    ->update([
+                        'status' => 'active',
+                        'starts_at' => $now,
+                        'ends_at' => null,
+                        'revoked_at' => null,
+                        'granted_by_user_id' => $actorId,
+                        'updated_at' => $now,
+                    ]);
+
+                continue;
+            }
+
+            DB::table('provider_capability_assignments')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'membership_id' => $membershipId,
+                'capability' => $capability,
+                'branch_id' => $branchId,
+                'status' => 'active',
+                'starts_at' => $now,
+                'granted_by_user_id' => $actorId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<int, string>  $membershipIds
+     * @return array<string, array<int, string>>
+     */
+    private function activeGrants(string $providerId, string $table, string $column, array $membershipIds): array
+    {
+        $now = now();
+
+        $rows = DB::table($table)
+            ->where('provider_id', $providerId)
+            ->whereIn('membership_id', $membershipIds)
+            ->where('status', 'active')
+            ->whereNull('revoked_at')
+            ->where(function (Builder $query) use ($now): void {
+                $query->whereNull('starts_at')->orWhere('starts_at', '<=', $now);
+            })
+            ->where(function (Builder $query) use ($now): void {
+                $query->whereNull('ends_at')->orWhere('ends_at', '>', $now);
+            })
+            ->get(['membership_id', $column]);
+
+        $grouped = [];
+
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $grant */
+            $grant = (array) $row;
+            $grouped[(string) $grant['membership_id']][] = (string) $grant[$column];
+        }
+
+        return $grouped;
+    }
+}

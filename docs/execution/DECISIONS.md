@@ -80,6 +80,17 @@ Anything still open is listed at the end.
 | P7-03 | Same-offering reschedule keeps the original amount; cross-offering reschedule closes the old obligation and opens a new one at the new price | the same service is the same agreement; a different service is a different price, and the old row stays as history |
 | P7-04 | A cross-offering reschedule is refused with `obligation_settled` once money was taken | the refund for the old service is a human decision |
 
+## Phase 9 — staff management and provider onboarding
+
+| # | Decision | Why |
+|---|---|---|
+| P9-01 | Staff management is gated on the active `provider_supervisor` role, through a new `provider.staff` gate, not on a capability | the authorization matrix gives staff assignments to the Provider Supervisor and reserves capabilities (`finance`, `collection`, `clinical`) for money and clinical work; there is no staff capability to reuse |
+| P9-02 | A supervisor may not change their own role, capabilities or membership status | the matrix's "no user can grant themselves roles, memberships, clinical scope" rule; a self-edit is the shortest path around it |
+| P9-03 | The last active supervisor cannot be demoted or suspended (409 `last_supervisor`) | a provider with no supervisor is unreachable: nobody could add staff, and recovery would need platform support |
+| P9-04 | Adding a member requires an existing user account (`email` or `user_id`); there is no invitation to an unknown address | an invite without a notification layer is a row nobody ever sees; the account must exist first |
+| P9-05 | A re-granted role or capability reactivates the existing row instead of inserting a new one | the schema's unique key covers revoked rows too (MySQL has no partial index), so a second insert would collide |
+| P9-06 | `POST /providers` is open to any signed-in user and leaves the provider `pending` | self-service onboarding is the matrix's "own provider request/status" for a supervisor; `pending` keeps an unverified provider out of the marketplace |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
@@ -92,6 +103,7 @@ Anything still open is listed at the end.
 
 | # | Question | Current state |
 |---|---|---|
+| Q-09 | Whether staff management should need an explicit capability (`staff`) instead of the supervisor role | currently the supervisor role alone (P9-01); a capability would let a provider delegate hiring without delegating everything else |
 | Q-01 | `provider_type` has no `CHECK` constraint | the taxonomy is not fixed yet, so the column accepts any value rather than freezing a wrong list |
 | — | Whether a cancelled or rescheduled appointment should notify anyone | no notification/outbox layer exists yet |
 | — | Refund policy on a cross-offering reschedule (partial, fees) | the ledger records what staff decide; no policy is coded |

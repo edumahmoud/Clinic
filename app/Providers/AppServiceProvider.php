@@ -38,6 +38,12 @@ class AppServiceProvider extends ServiceProvider
             return (new ProviderAccess($user->id))->isMember($providerId);
         });
 
+        // Staff assignments belong to the provider supervisor alone
+        // (authorization-matrix-v1, "Provider staff assignments").
+        Gate::define('provider_staff', function (User $user, string $providerId): bool {
+            return (new ProviderAccess($user->id))->hasRole($providerId, 'provider_supervisor');
+        });
+
         // Credential attempts are limited per client address; the controller
         // adds a tighter per-email limit on top of this.
         RateLimiter::for('auth', function (Request $request): Limit {
