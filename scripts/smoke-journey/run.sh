@@ -37,7 +37,9 @@ field() { printf '   %-22s %s\n' "$1" "$2"; }
 # call METHOD PATH TOKEN BODY [extra curl args...] -> sets STATUS and BODY
 call() {
   local method="$1" path="$2" token="$3" body="${4:-}"
-  shift 4 || true
+  local shift_by=4
+  [ "$#" -lt 4 ] && shift_by="$#"
+  shift "$shift_by" 
   local args=(-sS -o /tmp/smoke-body.json -w '%{http_code}' -X "$method" "${BASE_URL}${path}")
   [ -n "$token" ] && args+=(-H "Authorization: Bearer ${token}")
   args+=(-H 'Accept: application/json')
