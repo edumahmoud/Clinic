@@ -35,7 +35,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('auth/token', [AuthController::class, 'token'])->name('auth.token');
     });
 
-    Route::middleware('auth:sanctum')->group(function (): void {
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
 
