@@ -11,7 +11,6 @@ use App\Payments\OnlinePaymentRefused;
 use App\Payments\OnlinePayments;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 /**
  * Collecting online, and hearing back from the provider.
@@ -45,12 +44,12 @@ final class OnlinePaymentController extends Controller
             'amount_minor' => ['required', 'integer', 'min:1'],
         ]);
 
-        // A refund is money leaving, so it needs a key: a retried request must not refund
-        // twice. The caller supplies one, as with the cash endpoints.
+        // A refund is money leaving through a third party, so the key is not optional:
+        // inventing one here would make every retry look like a new refund.
         $key = $request->header('Idempotency-Key');
 
         if (! is_string($key) || trim($key) === '') {
-            $key = (string) Str::uuid();
+            return response()->json(['reason' => 'idempotency_key_required'], 422);
         }
 
         try {

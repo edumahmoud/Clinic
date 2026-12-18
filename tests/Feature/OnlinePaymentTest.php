@@ -8,6 +8,7 @@ use App\Booking\BookingService;
 use App\Booking\HoldExpiry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -263,6 +264,95 @@ final class OnlinePaymentTest extends TestCase
             'paid_after_hold_lost',
             DB::table('online_payment_intents')->where('obligation_id', $context['obligation'])->value('review_required_reason')
         );
+    }
+
+    public function test_a_refund_without_an_idempotency_key_is_refused(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $this->openTheGate();
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/obligations/'.$context['obligation'].'/online-refund', [
+            'amount_minor' => 25000,
+        ])->assertStatus(422)->assertJsonPath('reason', 'idempotency_key_required');
+    }
+
+    public function test_a_refund_larger_than_what_was_paid_never_reaches_the_gateway(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $this->openTheGate();
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+        $this->postWebhook($this->paymentCallback($reference, 'evt-cap'))->assertOk();
+
+        $gateway = $this->countingGateway();
+        $this->app->instance(PaymentGateway::class, $gateway);
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$context['obligation'].'/online-refund',
+            ['amount_minor' => 50000],
+            ['Idempotency-Key' => 'too-much'],
+        )->assertStatus(409)->assertJsonPath('reason', 'refund_exceeds_paid');
+
+        $this->assertSame(0, $gateway->refunds, 'the gateway was asked to refund money the ledger never had');
+        $this->assertSame('paid', $this->obligationState($context));
+    }
+
+    public function test_a_retried_refund_is_answered_from_the_ledger_without_calling_the_gateway_again(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $this->openTheGate();
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+        $this->postWebhook($this->paymentCallback($reference, 'evt-retry'))->assertOk();
+
+        $gateway = $this->countingGateway();
+        $this->app->instance(PaymentGateway::class, $gateway);
+
+        $url = '/api/v1/providers/'.$context['provider'].'/obligations/'.$context['obligation'].'/online-refund';
+
+        $this->postJson($url, ['amount_minor' => 25000], ['Idempotency-Key' => 'refund-once'])->assertCreated();
+        $second = $this->postJson($url, ['amount_minor' => 25000], ['Idempotency-Key' => 'refund-once']);
+
+        $second->assertOk()->assertJsonPath('replayed', true);
+        $this->assertSame(1, $gateway->refunds, 'the retry asked the gateway for a second refund');
+        $this->assertSame(
+            1,
+            DB::table('payment_transactions')->where('obligation_id', $context['obligation'])->where('type', 'refund')->count()
+        );
+    }
+
+    /**
+     * A gateway that only counts refund calls, so a test can prove one never happened.
+     */
+    private function countingGateway(): object
+    {
+        return new class implements PaymentGateway
+        {
+            public int $refunds = 0;
+
+            public function name(): string
+            {
+                return 'test';
+            }
+
+            public function start(PaymentIntent $intent): GatewayCheckout
+            {
+                return new GatewayCheckout('test-'.$intent->reference, 'https://sandbox.invalid/checkout');
+            }
+
+            public function parseWebhook(Request $request): GatewayEvent
+            {
+                throw new WebhookRejected('not_used');
+            }
+
+            public function refund(string $externalTransactionId, int $amountMinor, string $currency): bool
+            {
+                $this->refunds++;
+
+                return true;
+            }
+        };
     }
 
     /**
