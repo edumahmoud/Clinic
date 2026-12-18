@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Payments;
 
+use App\Booking\AppointmentHistory;
 use App\Payments\Gateway\GatewayEvent;
 use App\Payments\Gateway\PaymentGateway;
 use App\Payments\Gateway\PaymentIntent;
@@ -256,35 +257,127 @@ final class OnlinePayments
      */
     private function applyPayment(string $providerId, string $obligationId, array $intent, GatewayEvent $event, string $eventRowId): array
     {
-        $outcome = $this->obligations->record(
-            $providerId,
-            $obligationId,
-            ObligationService::PAYMENT,
-            $event->amountMinor,
-            $this->gateway->name(),
-            null,
-            'psp:'.$event->eventId,
-            'gateway_settled',
-        );
+        // The money and the appointment move together or not at all: a ledger entry that
+        // does not confirm the visit is a patient who paid for a slot the sweep will
+        // take away from them.
+        return DB::transaction(function () use ($providerId, $obligationId, $intent, $event, $eventRowId): array {
+            $outcome = $this->obligations->record(
+                $providerId,
+                $obligationId,
+                ObligationService::PAYMENT,
+                $event->amountMinor,
+                $this->gateway->name(),
+                null,
+                'psp:'.$event->eventId.':'.$event->kind,
+                'gateway_settled',
+            );
 
-        if (! $outcome->isSuccess()) {
-            $this->markEvent($eventRowId, 'rejected', $providerId, (string) $intent['id'], (string) $outcome->reason);
+            if (! $outcome->isSuccess()) {
+                $this->markEvent($eventRowId, 'rejected', $providerId, (string) $intent['id'], (string) $outcome->reason);
 
-            return ['status' => 'rejected', 'reason' => (string) $outcome->reason];
+                return ['status' => 'rejected', 'reason' => (string) $outcome->reason];
+            }
+
+            $appointmentId = (string) DB::table('payment_obligations')
+                ->where('id', $obligationId)
+                ->value('appointment_id');
+
+            $confirmed = $this->confirmPaidAppointment($providerId, $appointmentId, (string) $intent['id']);
+
+            DB::table('online_payment_intents')
+                ->where('id', (string) $intent['id'])
+                ->update([
+                    'status' => 'succeeded',
+                    'external_transaction_id' => $event->transactionId,
+                    'settled_at' => now(),
+                    'updated_at' => now(),
+                    // Paid, but the visit could not be confirmed: a human has to give the
+                    // money back. The payment is never dropped on the floor.
+                    'review_required_reason' => $confirmed ? null : 'paid_after_hold_lost',
+                ]);
+
+            $this->markEvent($eventRowId, 'applied', $providerId, (string) $intent['id'], $confirmed ? null : 'paid_after_hold_lost');
+
+            return [
+                'status' => 'applied',
+                'state' => $outcome->state,
+                'replayed' => $outcome->replayed,
+                'appointment_confirmed' => $confirmed,
+            ];
+        });
+    }
+
+    /**
+     * Turn a paid booking into a confirmed one, under the row locks the rest of the
+     * booking path uses.
+     *
+     * Returns false when the hold is gone, which means the money arrived too late: the
+     * caller records that on the intent instead of resurrecting a slot that has already
+     * been given to someone else.
+     */
+    private function confirmPaidAppointment(string $providerId, string $appointmentId, string $correlationId): bool
+    {
+        $appointment = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->lockForUpdate()
+            ->first();
+
+        if ($appointment === null) {
+            return false;
         }
 
-        DB::table('online_payment_intents')
-            ->where('id', (string) $intent['id'])
-            ->update([
-                'status' => 'succeeded',
-                'external_transaction_id' => $event->transactionId,
-                'settled_at' => now(),
-                'updated_at' => now(),
-            ]);
+        /** @var array<string, mixed> $row */
+        $row = (array) $appointment;
 
-        $this->markEvent($eventRowId, 'applied', $providerId, (string) $intent['id'], null);
+        if ((string) $row['status'] !== 'awaiting_payment') {
+            // Already confirmed (a second callback, or a staff member got there first):
+            // the visit is not lost, so there is nothing to review.
+            return (string) $row['status'] === 'confirmed';
+        }
 
-        return ['status' => 'applied', 'state' => $outcome->state, 'replayed' => $outcome->replayed];
+        $reservation = DB::table('appointment_reservations')
+            ->where('provider_id', $providerId)
+            ->where('appointment_id', $appointmentId)
+            ->whereIn('state', ['active_hold', 'active_approval_request'])
+            ->lockForUpdate()
+            ->first();
+
+        if ($reservation === null) {
+            return false;
+        }
+
+        /** @var array<string, mixed> $held */
+        $held = (array) $reservation;
+
+        if ($held['expires_at'] !== null && now()->greaterThan($held['expires_at'])) {
+            return false;
+        }
+
+        $now = now();
+
+        DB::table('appointment_reservations')
+            ->where('provider_id', $providerId)
+            ->where('id', (string) $held['id'])
+            ->update(['state' => 'confirmed', 'expires_at' => null, 'updated_at' => $now]);
+
+        DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->update(['status' => 'confirmed', 'updated_at' => $now]);
+
+        AppointmentHistory::record(
+            $providerId,
+            $appointmentId,
+            'awaiting_payment',
+            'confirmed',
+            null,
+            AppointmentHistory::SYSTEM,
+            'payment_confirmed',
+            $correlationId,
+        );
+
+        return true;
     }
 
     /**
