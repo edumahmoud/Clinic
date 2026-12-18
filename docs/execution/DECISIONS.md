@@ -146,6 +146,15 @@ Anything still open is listed at the end.
 | P15-02 | Public booking requires the provider `active` and re-reads the provider, branch and offering inside the transaction, under a shared lock after the guard row, before it writes | a suspension that commits while a booking waits for the guard row must not be overtaken by that booking. Shared locks block the suspension's update without serializing bookings against each other |
 | P15-03 | A refused booking returns 409 with a reason code - `provider_not_active`, `branch_not_active`, `offering_not_active`, `offering_not_effective` - rather than 404 | the slot exists and the request was well formed; the state of the tenant is what changed, and the patient can read that |
 
+## Phase 16 — moving an appointment to another branch
+
+| # | Decision | Why |
+|---|---|---|
+| P16-01 | A cross-branch reschedule is allowed: the destination slot owns the branch, the offering and the time, and the new appointment carries the destination's `branch_id` | slots, occupancy blocks and guard days are already branch-scoped, and a doctor who works at two branches is a normal chain. Refusing it would need a rule nothing in the data model asks for |
+| P16-02 | Each end of a move is assigned its service date in the timezone of the branch it happens in, so a move that crosses midnight between two timezones holds both days | a guard day is a branch-local calendar day. One timezone for both ends would serialize the wrong day and let two writers into the same capacity |
+| P16-03 | A slot whose offering belongs to a different branch is refused with `slot_offering_branch_mismatch` | that row is inconsistent, and a move into it would write an appointment at a branch the offering is not sold at |
+| P16-04 | A cross-branch move usually changes the offering, so it follows the existing re-pricing path: the old obligation is voided and a new one opens at the destination price. Money already taken still refuses the move | the amount belongs to the service sold, not to the appointment id |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
