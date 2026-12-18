@@ -116,7 +116,7 @@ The v2 design allows either deriving active reservation count under lock or a si
 
 A slot lock prevents overselling one slot, but not booking two different overlapping slots for the same doctor.
 
-For capacity-one doctor occupancy, prototype a dedicated `doctor_time_reservations` table with `occupied_range tstzrange` and GiST doctor guard-row serialization and indexed overlap check for overlapping blocking ranges. Model active/confirmed blocking rows so released/expired rows are removed from the blocking relation transactionally, or use a carefully validated partial constraint. Do not rely on application “check then insert” alone.
+For capacity-one doctor occupancy, prototype a dedicated `doctor_time_reservations` table with MySQL 8.4/InnoDB doctor/date guard rows locked with SELECT ... FOR UPDATE in deterministic order, then indexed half-open interval overlap queries over active occupancy rows. Use generated nullable columns plus unique indexes for conditional active-slot uniqueness; MySQL has no range type, GiST or partial indexes. Do not rely on application “check then insert” alone.
 
 For group sessions, use a session/resource capacity model; do not apply capacity-one exclusion to group capacity.
 
@@ -140,7 +140,7 @@ For group sessions, use a session/resource capacity model; do not apply capacity
 
 ## 9. Concurrency test plan
 
-These tests require a real MySQL 8.4/InnoDB instance on the selected major version; SQLite is not an acceptable substitute for lock/exclusion behavior.
+These tests require a real MySQL 8.4/InnoDB instance on the selected major version; SQLite is not an acceptable substitute for InnoDB row-lock and generated-column uniqueness behavior.
 
 | Test | Parallel actors / setup | Expected invariant |
 |---|---|---|
@@ -168,7 +168,7 @@ For every concurrency test, record:
 - Test seed and exact slot/doctor capacity.
 - Transaction outcome per worker.
 - Final count of blocking reservations and doctor occupancy rows.
-- Deadlocks, serialization failures, unique/exclusion violations.
+- Deadlocks, serialization failures, unique-key violations and doctor-overlap guard conflicts.
 - Query plan and lock wait observations for representative contention.
 
 Acceptance criteria:
@@ -185,7 +185,7 @@ Acceptance criteria:
 Implement a disposable MySQL 8.4/InnoDB prototype only after selecting the MySQL 8.4/InnoDB major version. Validate:
 - `SELECT FOR UPDATE` serialization.
 - Expiry under slot lock.
-- GiST range exclusion and exact status/blocking-row lifecycle.
+- doctor/date guard-row locking and indexed interval overlap enforcement and exact status/blocking-row lifecycle.
 - Deterministic multi-row lock order for reschedule.
 - Isolation-level behavior and retry policy for deadlocks/serialization failures.
 
