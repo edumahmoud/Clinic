@@ -21,4 +21,9 @@ return [
 
     'schedule_exceptions_require_approval' => env('SCHEDULE_EXCEPTIONS_REQUIRE_APPROVAL', false),
 
+    // A no-show can only be recorded once the appointment start has passed by this
+    // many minutes. The owner sets the real value; the default is the appointment
+    // time itself.
+    'no_show_grace_minutes' => (int) env('NO_SHOW_GRACE_MINUTES', 0),
+
 ];

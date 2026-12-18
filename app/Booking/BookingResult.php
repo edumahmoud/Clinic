@@ -21,13 +21,11 @@ final readonly class BookingResult
         'cancelled_by_provider',
         'cancelled_by_platform',
         'rescheduled',
-    ];
-
-    private const CREATED_STATUSES = [
-        'confirmed',
-        'pending_approval',
-        'awaiting_payment',
-        'rescheduled',
+        'rejected',
+        'checked_in',
+        'in_progress',
+        'completed',
+        'no_show',
     ];
 
     public function __construct(
@@ -35,6 +33,7 @@ final readonly class BookingResult
         public ?string $appointmentId = null,
         public ?string $reason = null,
         public bool $replayed = false,
+        public bool $created = false,
     ) {}
 
     public function isSuccess(): bool
@@ -48,10 +47,10 @@ final readonly class BookingResult
             return 409;
         }
 
-        if ($this->replayed) {
+        if ($this->replayed || ! $this->created) {
             return 200;
         }
 
-        return in_array($this->status, self::CREATED_STATUSES, true) ? 201 : 200;
+        return 201;
     }
 }

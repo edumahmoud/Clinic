@@ -228,7 +228,7 @@ final class BookingService
                     'updated_at' => $now,
                 ]);
 
-                return new BookingResult($status, $appointmentId);
+                return new BookingResult($status, $appointmentId, null, false, true);
             });
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, $keyHash, $fingerprint);
@@ -571,7 +571,7 @@ final class BookingService
                     $correlationId,
                 );
 
-                return new BookingResult('rescheduled', $newAppointmentId);
+                return new BookingResult('rescheduled', $newAppointmentId, null, false, true);
             });
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, '', '');
