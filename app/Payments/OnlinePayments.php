@@ -203,6 +203,24 @@ final class OnlinePayments
 
         $this->obligation($providerId, $obligationId);
 
+        // Nothing leaves the building until the ledger agrees there is something to send
+        // back and this key has not been spent.
+        $precheck = $this->obligations->refundPrecheck($providerId, $obligationId, $amountMinor, $idempotencyKey);
+
+        if ($precheck !== null) {
+            if ($precheck->replayed) {
+                return [
+                    'state' => $precheck->state,
+                    'obligation_id' => $obligationId,
+                    'amount_minor' => $amountMinor,
+                    'gateway' => $this->gateway->name(),
+                    'replayed' => true,
+                ];
+            }
+
+            throw new OnlinePaymentRefused((string) $precheck->reason);
+        }
+
         $intent = DB::table('online_payment_intents')
             ->where('provider_id', $providerId)
             ->where('obligation_id', $obligationId)
