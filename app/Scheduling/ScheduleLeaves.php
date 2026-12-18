@@ -133,15 +133,44 @@ final class ScheduleLeaves
 
     public function delete(string $providerId, string $leaveId): void
     {
-        $deleted = DB::table('schedule_exceptions')
-            ->where('provider_id', $providerId)
-            ->where('id', $leaveId)
-            ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
-            ->delete();
+        DB::transaction(function () use ($providerId, $leaveId): void {
+            $leave = DB::table('schedule_exceptions')
+                ->where('provider_id', $providerId)
+                ->where('id', $leaveId)
+                ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
+                ->first();
 
-        if ($deleted === 0) {
-            throw new ScheduleRefused('leave_not_found', 404);
-        }
+            if ($leave === null) {
+                throw new ScheduleRefused('leave_not_found', 404);
+            }
+
+            /** @var array<string, mixed> $row */
+            $row = (array) $leave;
+
+            DB::table('schedule_exceptions')
+                ->where('provider_id', $providerId)
+                ->where('id', $leaveId)
+                ->delete();
+
+            // Deleting a leave means the doctor is working again: the slots it blocked go
+            // back to open, except the ones another leave still covers.
+            DB::table('appointment_slots')
+                ->where('provider_id', $providerId)
+                ->where('offering_id', $this->offeringId($providerId, (string) $row['schedule_id']))
+                ->where('status', 'blocked')
+                ->where('starts_at', '<', (string) $row['ends_at'])
+                ->where('ends_at', '>', (string) $row['starts_at'])
+                ->whereNotExists(function ($query) use ($providerId): void {
+                    $query->select(DB::raw('1'))
+                        ->from('schedule_exceptions as other')
+                        ->where('other.provider_id', $providerId)
+                        ->whereIn('other.exception_type', ['leave', 'closure', 'holiday'])
+                        ->where('other.approval_state', 'approved')
+                        ->whereColumn('other.starts_at', '<', 'appointment_slots.ends_at')
+                        ->whereColumn('other.ends_at', '>', 'appointment_slots.starts_at');
+                })
+                ->update(['status' => 'open', 'updated_at' => now()]);
+        });
     }
 
     /**

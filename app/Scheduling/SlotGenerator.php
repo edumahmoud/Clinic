@@ -126,10 +126,12 @@ final class SlotGenerator
 
         // Upsert on the natural key: the primary key stays stable for existing
         // slots, so a re-run refreshes instead of duplicating.
+        // `status` is deliberately not in the update list: regenerating a week must not
+        // reopen a slot that is held, booked or cancelled. Only the window is refreshed.
         DB::table('appointment_slots')->upsert(
             $rows,
             ['provider_id', 'offering_id', 'schedule_version', 'starts_at'],
-            ['ends_at', 'status', 'updated_at']
+            ['ends_at', 'updated_at']
         );
 
         return count($rows);
