@@ -39,7 +39,7 @@ Initial rollout country is Egypt (`EG`), default currency `EGP`, locale `ar`, an
 
 ## 5. Architecture and delivery guardrails
 
-- Laravel modular monolith + PostgreSQL transactional source of truth.
+- Laravel modular monolith + MySQL 8.4 LTS/InnoDB transactional source of truth.
 - One Flutter application for all roles; web application uses the same versioned API.
 - Redis for cache/queues/rate limiting, never sole booking authority.
 - Transactional outbox for reliable asynchronous side effects.
