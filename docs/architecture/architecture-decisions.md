@@ -11,9 +11,9 @@ ClinicFlow is a marketplace connecting patients with independent doctors, clinic
 
 Use Laravel with PHP versions supported by the selected Laravel release. Organize the backend by business domain and enforce module boundaries. Avoid putting business rules in controllers.
 
-## ADR-003 — PostgreSQL
+## ADR-003 — MySQL 8.4 LTS/InnoDB
 
-PostgreSQL is the transactional source of truth. Use foreign keys, explicit constraints, appropriate composite/partial indexes, and transactions. Consider partitioning only after measured table growth and query patterns justify it.
+MySQL 8.4 LTS/InnoDB is the transactional source of truth. Use foreign keys, explicit constraints, appropriate composite/partial indexes, and transactions. Consider partitioning only after measured table growth and query patterns justify it.
 
 ## ADR-004 — Unified Flutter application
 
@@ -29,9 +29,9 @@ Start with a modular monolith. Define module ownership, internal interfaces, and
 
 ## ADR-007 — Atomic appointment booking
 
-PostgreSQL controls final availability and booking. Lock the relevant capacity/slot row inside a short transaction, validate availability, create the appointment, and update capacity atomically. Add database constraints as a final integrity barrier. Redis may accelerate reads but is never the booking authority.
+MySQL 8.4 LTS/InnoDB controls final availability and booking. Lock the relevant capacity/slot row inside a short transaction, validate availability, create the appointment, and update capacity atomically. Add database constraints as a final integrity barrier. Redis may accelerate reads but is never the booking authority.
 
-For variable-duration appointments, model time ranges and evaluate PostgreSQL range/exclusion constraints to prevent overlapping active appointments.
+For variable-duration appointments, model time ranges and evaluate MySQL 8.4 LTS/InnoDB range/exclusion constraints to prevent overlapping active appointments.
 
 ## ADR-008 — RBAC plus ABAC
 
@@ -55,13 +55,13 @@ Instrument API requests, database operations, queue jobs, and external integrati
 
 ## ADR-013 — Provider and tenant isolation
 
-Provider-owned resources must carry explicit ownership and scope. Every query and mutation must enforce tenant/provider membership and resource-level authorization. Evaluate PostgreSQL Row-Level Security as defense in depth; it does not replace application authorization.
+Provider-owned resources must carry explicit ownership and scope. Every query and mutation must enforce tenant/provider membership and resource-level authorization. Evaluate MySQL 8.4 LTS/InnoDB Row-Level Security as defense in depth; it does not replace application authorization.
 
 ## Cross-cutting decisions
 
 - REST API version prefix: `/api/v1`; publish OpenAPI contracts.
 - Use private S3-compatible storage and short-lived signed access URLs.
-- Use PostgreSQL/PostGIS for initial geographic discovery; evaluate a dedicated search engine only when justified by measured requirements.
+- Use MySQL 8.4 LTS/InnoDB/PostGIS for initial geographic discovery; evaluate a dedicated search engine only when justified by measured requirements.
 - Use a payment state machine, idempotency keys, verified webhooks, and reconciliation.
 - Use immutable financial events and auditable clinical corrections rather than silent mutation.
 - Define workload assumptions and SLOs before capacity claims. Validate with load and concurrency tests.
