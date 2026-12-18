@@ -12,7 +12,7 @@ Nothing in this phase adds frontend code, product endpoints, seed data or mock b
 
 | Path | Purpose |
 |---|---|
-| `artisan`, `bootstrap/`, `config/`, `public/`, `routes/`, `storage/` | Laravel 11 application skeleton |
+| `artisan`, `bootstrap/`, `config/`, `public/`, `routes/`, `storage/` | Laravel 13 application skeleton (PHP 8.4) |
 | `config/database.php` | MySQL connection only; SQLite, PostgreSQL and SQL Server are deliberately absent |
 | `app/Models/User.php` | Global identity model, UUID keys, `account_status` |
 | `app/Providers/AppServiceProvider.php` | Strict models outside production; destructive migrations refused in production |
@@ -81,6 +81,7 @@ These are choices the design documents left open or named inconsistently. Each i
 | D-07 | `users.email` must equal `LOWER(users.email)`; `phone` must start with `+` and be 8–16 characters | Login identifiers are stored normalised, so two rows cannot differ only by case. Full E.164 validation stays in the application layer. |
 | D-08 | `config/database.php` defines only the `mysql` connection | The engine decision is final. Removing the other drivers turns an accidental misconfiguration into a hard failure instead of a green test on the wrong engine. |
 | D-09 | Framework infrastructure tables (`cache`, `jobs`) keep the framework migration names; domain tables start at `2026_12_18_000001` | Domain migrations must run in the order set by `PRE_MIGRATION_SPEC.md` §2, and infrastructure has no foreign keys to domain tables. |
+| D-10 | The application framework is Laravel 13 on PHP 8.4, not Laravel 11 | Laravel 11 is out of support and Composer refuses every 11.x release because of published security advisories (the first CI run failed exactly there). Laravel 13 is the current stable line and requires PHP 8.3+, so `composer.json` pins `php: ^8.4` to match the CI image. |
 
 ## 5. Open questions (not invented here)
 

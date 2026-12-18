@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Str;
+use Pdo\Mysql;
 
 /*
 |--------------------------------------------------------------------------
@@ -10,9 +11,9 @@ use Illuminate\Support\Str;
 |--------------------------------------------------------------------------
 |
 | MySQL 8.4 LTS / InnoDB is the only supported engine (see
-| docs/architecture/database-engine-decision-mysql-84.md). SQLite, PostgreSQL
-| and SQL Server connections are deliberately absent: a test or deployment that
-| points at another engine must fail loudly instead of silently passing.
+| docs/architecture/database-engine-decision-mysql-84.md). SQLite, PostgreSQL,
+| MariaDB and SQL Server connections are deliberately absent: an environment
+| that points at another engine must fail loudly instead of silently passing.
 |
 */
 
@@ -24,6 +25,7 @@ return [
 
         'mysql' => [
             'driver' => 'mysql',
+            'url' => env('DB_URL'),
             'host' => env('DB_HOST', '127.0.0.1'),
             'port' => env('DB_PORT', '3306'),
             'database' => env('DB_DATABASE', 'clinicflow'),
@@ -37,9 +39,9 @@ return [
             'strict' => true,
             'engine' => 'InnoDB',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
-            // Every stored DATETIME is UTC; branch timezones are stored as IANA names.
+                Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+            ], fn ($value) => $value !== null) : [],
+            // Every stored DATETIME is UTC; branch timezones are IANA names.
             'timezone' => env('DB_TIMEZONE', '+00:00'),
         ],
 
