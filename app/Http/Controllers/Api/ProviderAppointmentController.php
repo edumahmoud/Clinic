@@ -112,6 +112,7 @@ final class ProviderAppointmentController extends Controller
             'starts_at' => (string) $row['starts_at'],
             'ends_at' => (string) $row['ends_at'],
             'booking_mode' => (string) $row['booking_mode'],
+            'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
         ];
     }
 
