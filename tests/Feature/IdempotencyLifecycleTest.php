@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Booking\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -15,7 +16,9 @@ use Tests\TestCase;
  *
  * While the record is alive the same key replays the same answer. Once it expires the
  * key is free again: the old record must not block a new booking, and housekeeping
- * removes it.
+ * removes it. A retry that arrives while its own first attempt is still committing reads
+ * no record yet, meets the reservation that attempt created, and has to replay rather
+ * than answer 409 for a booking that exists.
  */
 final class IdempotencyLifecycleTest extends TestCase
 {
@@ -75,6 +78,65 @@ final class IdempotencyLifecycleTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame(0, DB::table('booking_idempotency_records')->count());
+        $this->assertSame(1, DB::table('appointments')->count());
+    }
+
+    public function test_a_retry_that_lost_the_race_replays_instead_of_answering_409(): void
+    {
+        $context = $this->context();
+        $doctor = (string) DB::table('doctor_service_branches')
+            ->where('id', $context['offering'])
+            ->value('doctor_profile_id');
+
+        // What the first attempt left behind: an appointment holding the slot, and the
+        // idempotency record written in the same transaction.
+        $appointment = $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $doctor,
+            $context['patient'],
+            $context['slot'],
+            '2027-11-10 09:00:00',
+            '2027-11-10 09:30:00',
+        );
+        $this->makeReservation($context['provider'], $appointment, $context['slot'], $context['patient']);
+
+        $keyHash = hash('sha256', 'key-race');
+        $fingerprint = hash('sha256', $context['provider'].'|'.$context['slot'].'|'.$context['patient']);
+
+        // The retry's own read happens before that transaction commits, so it misses the
+        // record; the record lands immediately afterwards, which is the race.
+        $armed = true;
+        DB::listen(function ($query) use (&$armed, $context, $appointment, $keyHash, $fingerprint): void {
+            $sql = strtolower(trim($query->sql));
+
+            if (! $armed || ! str_contains($sql, 'booking_idempotency_records') || ! str_starts_with($sql, 'select')) {
+                return;
+            }
+
+            $armed = false;
+
+            DB::table('booking_idempotency_records')->insert([
+                'id' => (string) Str::uuid(),
+                'actor_user_id' => $context['actor'],
+                'operation' => 'appointment.book',
+                'key_hash' => $keyHash,
+                'request_fingerprint' => $fingerprint,
+                'result_reference' => $appointment,
+                'result_status' => 'confirmed',
+                'expires_at' => now()->addDays(90),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        $result = (new BookingService)->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-race');
+
+        $this->assertTrue($result->replayed);
+        $this->assertTrue($result->isSuccess());
+        $this->assertSame($appointment, $result->appointmentId);
+        $this->assertSame(200, $result->httpStatus());
         $this->assertSame(1, DB::table('appointments')->count());
     }
 

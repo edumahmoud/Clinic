@@ -80,7 +80,7 @@ final class BookingService
         }
 
         try {
-            return DB::transaction(function () use (
+            $result = DB::transaction(function () use (
                 $providerId,
                 $slotId,
                 $patientId,
@@ -314,6 +314,16 @@ final class BookingService
 
                 return new BookingResult($status, $appointmentId, null, false, true, $reference);
             });
+
+            // A retry that arrives while its own first attempt is still committing sees
+            // the reservation the first attempt created and would answer 409 for a
+            // booking that exists. The first transaction has committed by now, so one
+            // re-read of the idempotency record turns the refusal into the replay.
+            if ($result->reason === 'slot_already_reserved') {
+                return $this->findIdempotentResult($actorUserId, $keyHash, $fingerprint) ?? $result;
+            }
+
+            return $result;
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, $keyHash, $fingerprint);
         }
