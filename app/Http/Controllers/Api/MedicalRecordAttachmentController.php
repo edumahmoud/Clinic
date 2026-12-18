@@ -31,6 +31,21 @@ final class MedicalRecordAttachmentController extends Controller
         ]));
     }
 
+    /**
+     * The patient's own view: the appointment is theirs, so the record is found from
+     * it and the service's read rule does the rest.
+     */
+    public function forPatient(Request $request, string $appointment): JsonResponse
+    {
+        return $this->attempt(function () use ($request, $appointment): JsonResponse {
+            $record = $this->attachments->recordIdForAppointment($appointment);
+
+            return response()->json([
+                'data' => $this->attachments->list($record['provider_id'], $record['id'], $this->user($request)),
+            ]);
+        });
+    }
+
     public function store(Request $request, string $provider, string $record): JsonResponse
     {
         $file = $request->file('file');
