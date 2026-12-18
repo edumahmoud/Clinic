@@ -112,6 +112,16 @@ Anything still open is listed at the end.
 | P11-04 | In-app delivery is idempotent through `(user_id, outbox_event_id)`; the dispatcher locks the row and marks it processed in the same transaction | running the sweep twice, or two sweeps at once, must not duplicate a notification |
 | P11-05 | The appointment-event mapping lives in `Outbox::eventForTransition`, fed by `AppointmentHistory::record` | every accepted transition already passes through that one method, so a new transition cannot silently stop notifying |
 
+## Phase 12 — provider reports
+
+| # | Decision | Why |
+|---|---|---|
+| P12-01 | Reports are gated by a new `reports` capability, and the provider supervisor keeps access without it | owner decision: reports have their own permission. The supervisor is included because the person who grants it is the provider's administrator, the same pattern as `staff` (P9-01) |
+| P12-02 | Revenue is read from the payment ledger, per currency, never from the obligation state | the ledger is the fact and the state is a summary of it; adding two currencies together would be a wrong number, not a rounding |
+| P12-03 | `no_show_rate` = no-show / (completed + no-show); `cancellation_rate` = cancelled / all appointments in the range | attendance has to be measured against the visits that were supposed to happen, while a cancellation is measured against bookings; both definitions ship with the numbers |
+| P12-04 | Every report is a single grouped query with the provider id in the WHERE clause, and the totals are folded in PHP from those rows | no N+1 and no cross-tenant read: a report is one query per report, and the provider is always part of it |
+| P12-05 | A `branch_id` or `doctor_profile_id` outside the provider is a 404 | a filter must not become a way to read another tenant's rows |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
@@ -121,13 +131,15 @@ Anything still open is listed at the end.
 | Q-08 | `schedule_exceptions` approval | Applies immediately, no admin approval step (P3-06) |
 | Q-09 | Whether staff management needs its own capability | Yes: a `staff` capability the supervisor grants, on top of the supervisor role itself (P9-01, P9-07). Owner decision 18 Dec 2026 |
 | Q-10 | Medical record: edit on the same day, or an immutable record with corrections | Immutable, corrections as new records, allowed at any time (P10-01, P10-02). Owner decision 18 Dec 2026 |
+| Q-11 | Who receives each notification | Approved as built (P11-03): the patient for their own appointment, the desk for patient-initiated changes and no-shows. Owner decision 18 Dec 2026 |
+| Q-12 | Which day a report groups by: UTC or the branch's local day | currently UTC, and every response says so. Branch-local days need MySQL's timezone tables or a per-branch offset; open |
 
 ## Still open
 
 | # | Question | Current state |
 |---|---|---|
 
-| Q-11 | Who receives each notification (patient only, desk only, both) | currently: patient for their own appointment, desk for patient-initiated changes and no-shows (P11-03). Owner to confirm the set |
+
 | Q-01 | `provider_type` has no `CHECK` constraint | the taxonomy is not fixed yet, so the column accepts any value rather than freezing a wrong list |
 | — | Whether a cancelled or rescheduled appointment should notify anyone | no notification/outbox layer exists yet |
 | — | Refund policy on a cross-offering reschedule (partial, fees) | the ledger records what staff decide; no policy is coded |
