@@ -203,8 +203,19 @@ final class AppointmentLifecycleApiTest extends TestCase
     {
         $context = $this->context();
         $future = $this->book($context, $context['slot'], $context['patient']);
-        $pastSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2026-12-17 09:00:00');
-        $past = $this->book($context, $pastSlot, $this->makePatient());
+        // Booked in the past on purpose: booking a past slot is refused now, so the row is
+        // written directly, which is what a visit that has already happened looks like.
+        $pastPatient = $this->makePatient();
+        $past = $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $pastPatient,
+            null,
+            '2026-12-17 09:00:00',
+            '2026-12-17 09:30:00',
+        );
 
         $this->actingAsMember($context);
 

@@ -135,7 +135,16 @@ final class SchedulingIntegrityTest extends TestCase
 
         $this->expectException(QueryException::class);
 
-        $this->makeSchedule($provider, $offering, 1);
+        // Inserted directly: the fixture returns the existing row for a version, so the
+        // schema's own constraint is what this test is about.
+        DB::table('doctor_schedules')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'offering_id' => $offering,
+            'schedule_version' => 1,
+            'timezone' => 'Africa/Cairo',
+            'status' => 'published',
+        ]);
     }
 
     /**
