@@ -131,7 +131,8 @@ final class MedicalRecords
             'diagnosis' => $attributes['diagnosis'] ?? null,
             'notes' => $attributes['notes'] ?? null,
             'corrects_record_id' => $correctsRecordId,
-            'created_at' => now(),
+            // Microseconds, so two rows written in the same second keep their order.
+            'created_at' => now()->format('Y-m-d H:i:s.u'),
         ]);
     }
 
@@ -179,6 +180,9 @@ final class MedicalRecords
         $records = DB::table('medical_records')
             ->where('provider_id', $providerId)
             ->where('appointment_id', $appointmentId)
+            // The original comes first, then the corrections in the order they were
+            // written: the chain reads as the story of the note.
+            ->orderByRaw('`corrects_record_id` is not null')
             ->orderBy('created_at')
             ->orderBy('id')
             ->get()
