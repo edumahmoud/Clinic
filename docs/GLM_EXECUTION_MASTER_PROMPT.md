@@ -50,7 +50,7 @@ Read and follow:
 - `docs/operations/deployment-sre-and-runbooks-v1.md`
 - `docs/planning/end-to-end-delivery-plan-v1.md`
 
-If an earlier logical document conflicts with the physical database design's release-one rules, the physical design governs. Record and resolve discrepancies in docs before writing migrations.
+If an earlier logical document conflicts with the MySQL 8.4/InnoDB physical database design's release-one rules, the physical design governs. Before writing migrations, audit the entire repository for PostgreSQL-specific syntax, assumptions, packages, Docker images, CI services, environment variables and test drivers. Update or explicitly mark superseded every conflicting document (including legacy ERDs/data dictionaries/booking plans); do not carry PostgreSQL UUID/timestamptz/jsonb/partial-index/exclusion/RLS/extension/deferred-trigger syntax into Laravel migrations. Record the reconciliation in docs/execution/REPOSITORY_AUDIT.md.
 
 ### Stack baseline
 - **Database is fixed: MySQL 8.4 LTS with InnoDB only.** Do not introduce MySQL, SQLite or a second transactional database for application behavior. SQLite may be used only for isolated unit tests that do not validate database semantics; all integration/concurrency tests must run on MySQL 8.4.
@@ -211,7 +211,7 @@ Set up:
 Execute in this order; do not skip ahead leaving foundations broken:
 
 **Phase 0 — Repository reconnaissance**
-Inspect all current files, branch, status and existing implementation. Summarize findings in `docs/execution/REPOSITORY_AUDIT.md`. Create feature branch. Confirm actual available toolchains.
+Inspect all current files, branch, status and existing implementation. Summarize findings in `docs/execution/REPOSITORY_AUDIT.md`. Create feature branch. Confirm actual available toolchains. Include a repository-wide database-engine migration audit and list every legacy PostgreSQL reference with its disposition.
 
 **Phase 1 — Foundation**
 Repository structure, Laravel app, MySQL/InnoDB schema foundation, Docker/local environment, CI, env examples, OpenAPI skeleton, architecture decision records.
