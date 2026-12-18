@@ -95,16 +95,20 @@ erDiagram
 
 ### Payments and marketplace finance
 - One payment obligation per appointment in release one; installments/additional charges excluded.
-- Payment attempts represent gateway sessions; transactions represent verified external facts; clinic collections represent in-person receipts.
-- Double-entry journals and journal lines are accounting source of truth. Commission rules are versioned and snapshotted. Settlements and payouts reference journal postings.
-- Refunds, chargebacks, gateway fees, taxes and corrections are compensating postings, never edits.
-- Merchant-of-record and collection responsibility remain launch gates requiring Egyptian legal/accounting review.
+- **Collection ownership:** each clinic collects its own appointment payments directly. The platform does not collect clinic funds for later distribution.
+- Payment attempts and verified transactions are scoped to the collecting provider/clinic and its gateway merchant account; clinic collections represent in-person receipts. Provider-specific gateway onboarding/KYC and support for direct provider collection must be validated.
+- Commission terms are configurable per doctor agreement, effective-dated, versioned and snapshotted against the relevant charge/booking. Do not assume a single platform-wide rate.
+- Commission calculation base, liable party, invoice issuer, collection mechanism and refund/chargeback treatment remain open. Do not assume commission can be netted from clinic proceeds or automate commission collection before approval.
+- Double-entry journals and journal lines are the accounting source of truth. Refunds, chargebacks, gateway fees, taxes and corrections are compensating postings, never edits.
+- No platform-to-clinic payout workflow is needed for clinic-collected appointment funds; any future platform-held funds flow requires a separate decision and legal/accounting review.
 
 ### Clinical record
 - Encounters may be linked to appointments or represent walk-ins.
 - Medical record entries hold metadata, origin, visibility and sensitivity. Version rows hold narrative/document content and signatures.
 - Diagnoses, allergies, medication statements, prescriptions, observations and reports are typed tables linked to source entry/version and encounter. Typed facts are authoritative; JSON is not a duplicate source of truth.
-- Record grants are one authorization input, not a permission bypass. Consent/legal basis and guardian authority are distinct.
+- Prior explicit patient permission is required before a doctor can access the patient's pre-existing medical history. Model permission as patient-controlled, recipient/purpose-scoped, time-bounded and revocable; enforce it server-side for reads and exports.
+- Booking, employment, clinic membership or doctor affiliation alone never grants access to prior history. Record grants do not bypass consent/authorization checks; consent and any other lawful basis are distinct.
+- Current-encounter documentation and emergency/break-glass access need separately approved clinical/legal rules; do not infer them from the general sharing decision.
 - Every sensitive read, write, export and break-glass action is audited.
 
 ### Reliability and communications
