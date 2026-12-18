@@ -24,15 +24,17 @@ provider". A booking employee who is a member of the provider still gets 403.
 
 ## Invariants
 
-1. **No self-granting.** A supervisor cannot change their own role or capabilities,
-   suspend themselves, or reactivate themselves — 403 `self_change`. The matrix says
-   no user may grant themselves roles or scope, and an administrator editing their own
-   row is exactly that.
+1. **No self-granting.** A supervisor cannot grant themselves a capability, nor the
+   supervisor role, nor reactivate themselves — 403 `self_change`. The matrix says no
+   user may grant themselves roles or scope, and editing your own row is exactly that.
+   Reducing your own role or suspending yourself is a step-down rather than a grant,
+   so it is allowed while someone else can still run the provider.
 2. **The last supervisor stays.** Demoting or suspending the provider's only active
-   supervisor is refused with 409 `last_supervisor`. The check runs inside the
-   transaction after the membership row is locked, so two concurrent demotions cannot
-   both observe a second supervisor. Promoting a second supervisor is how a provider
-   hands over.
+   supervisor is refused with 409 `last_supervisor`, and because a step-down is only
+   allowed while another supervisor remains, this is the rule that stops a provider
+   emptying its own administration. The check runs inside the transaction after the
+   membership row is locked, so two concurrent demotions cannot both observe a second
+   supervisor. Promoting a second supervisor is how a provider hands over.
 3. **Suspension is immediate.** `ProviderAccess` resolves membership status on every
    request, so a suspended member's existing token gets 403 on the next call — no
    cache, no expiry to wait for.

@@ -160,9 +160,10 @@ final class ProviderStaffApiTest extends TestCase
             'capabilities' => ['finance'],
         ])->assertForbidden()->assertJsonPath('reason', 'self_change');
 
-        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$ownMembership.'/suspend')
-            ->assertForbidden()
-            ->assertJsonPath('reason', 'self_change');
+        // Granting yourself the supervisor role is the same forbidden move.
+        $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$ownMembership, [
+            'role' => 'provider_supervisor',
+        ])->assertForbidden()->assertJsonPath('reason', 'self_change');
 
         $this->assertSame('active', DB::table('provider_memberships')->where('id', $ownMembership)->value('status'));
         $this->assertSame($second, (string) DB::table('provider_memberships')
@@ -180,11 +181,16 @@ final class ProviderStaffApiTest extends TestCase
 
         $this->authenticate($supervisor);
 
+        // The only supervisor cannot demote themselves: nobody would be left.
         $this->patchJson('/api/v1/providers/'.$provider.'/members/'.$membershipId, [
             'role' => 'booking_employee',
         ])->assertStatus(409)->assertJsonPath('reason', 'last_supervisor');
 
-        // A second supervisor is added by the first, so the demotion is allowed.
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/suspend')
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'last_supervisor');
+
+        // With a second supervisor in place, stepping down is allowed.
         $second = $this->makeUser();
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
             'user_id' => $second,
@@ -195,10 +201,10 @@ final class ProviderStaffApiTest extends TestCase
             'role' => 'booking_employee',
         ])->assertOk()->assertJsonPath('roles', ['booking_employee']);
 
-        // Now the second one is the last, and the first can no longer reach staff.
-        $this->authenticate($supervisor);
+        // The first one is no longer a supervisor, so staff routes close on them.
         $this->getJson('/api/v1/providers/'.$provider.'/members')->assertForbidden();
 
+        // And the new sole supervisor is protected the same way.
         $secondMembership = (string) DB::table('provider_memberships')
             ->where('provider_id', $provider)
             ->where('user_id', $second)
@@ -282,6 +288,10 @@ final class ProviderStaffApiTest extends TestCase
     private function authenticate(string $userId): void
     {
         $user = User::query()->findOrFail($userId);
+
+        // The request guard caches the user it resolved, so switching accounts
+        // inside one test needs the guards forgotten first.
+        $this->app['auth']->forgetGuards();
 
         $this->withToken((string) $user->createToken('provider-staff-api-test')->plainTextToken);
     }

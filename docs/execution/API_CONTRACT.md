@@ -424,15 +424,16 @@ empty array clears it). Either field may be omitted.
 
 | Code | `reason` |
 | --- | --- |
-| 403 | `self_change` — the caller's own membership |
-| 409 | `last_supervisor` — the provider would be left without a supervisor |
+| 403 | `self_change` — a capability change or the supervisor role on the caller's own membership |
+| 409 | `last_supervisor` — the provider would be left without a supervisor (demoting yourself is allowed only while another supervisor remains) |
 | 404 | `membership_not_found` |
 
 ### POST `/providers/{provider}/members/{membership}/suspend` · `…/activate`
 
 Supervisor only, no body. **200** the member object with the new `status`. A suspended
-member's existing token gets **403** on the next provider request. `403 self_change`
-on your own membership, `409 last_supervisor` when the target is the only supervisor.
+member's existing token gets **403** on the next provider request. `409 last_supervisor`
+when the target is the provider's only supervisor, including when you suspend yourself.
+`activate` on your own membership is `403 self_change`.
 
 ---
 
