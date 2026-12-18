@@ -167,6 +167,27 @@ trait TenantFixtures
     {
         $id = (string) Str::uuid();
 
+        // A slot belongs to a published schedule version; the fixture says so, because the
+        // availability list and the booking path both refuse a slot whose week is not
+        // published.
+        $published = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('schedule_version', $version)
+            ->where('status', 'published')
+            ->exists();
+
+        if (! $published) {
+            DB::table('doctor_schedules')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'offering_id' => $offeringId,
+                'schedule_version' => $version,
+                'timezone' => 'Africa/Cairo',
+                'status' => 'published',
+            ]);
+        }
+
         DB::table('appointment_slots')->insert([
             'id' => $id,
             'provider_id' => $providerId,
