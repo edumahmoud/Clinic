@@ -398,15 +398,37 @@ final class BookingService
                 /** @var array<string, mixed> $slotRow */
                 $slotRow = (array) $slot;
 
-                if ((string) $slotRow['offering_id'] !== (string) $old['offering_id']) {
-                    return new BookingResult('conflict', null, 'reschedule_across_offerings');
-                }
-
                 if ($old['slot_id'] !== null && (string) $old['slot_id'] === $newSlotId) {
                     return new BookingResult('conflict', null, 'reschedule_same_slot');
                 }
 
                 $doctorId = (string) $old['doctor_profile_id'];
+
+                $offering = DB::table('doctor_service_branches')
+                    ->where('provider_id', $providerId)
+                    ->where('id', (string) $slotRow['offering_id'])
+                    ->first();
+
+                if ($offering === null) {
+                    return new BookingResult('conflict', null, 'offering_not_found');
+                }
+
+                /** @var array<string, mixed> $offeringRow */
+                $offeringRow = (array) $offering;
+
+                // A different doctor is a new booking, not a move.
+                if ((string) $offeringRow['doctor_profile_id'] !== $doctorId) {
+                    return new BookingResult('conflict', null, 'reschedule_across_doctors');
+                }
+
+                // A different service may carry different rules; moving into it is a
+                // re-pricing, which this phase supports for the same booking mode only.
+                if ((string) $offeringRow['booking_mode'] !== (string) $old['booking_mode']) {
+                    return new BookingResult('conflict', null, 'reschedule_across_booking_modes');
+                }
+
+                $offeringChanged = (string) $offeringRow['id'] !== (string) $old['offering_id'];
+
                 $timezone = BranchTime::timezone($providerId, (string) $old['branch_id']);
 
                 $oldStartsAt = CarbonImmutable::parse((string) $old['starts_at'], 'UTC');
@@ -435,6 +457,21 @@ final class BookingService
 
                 if (! in_array($status, self::LIVE_STATUSES, true)) {
                     return new BookingResult('conflict', null, 'appointment_not_cancellable');
+                }
+
+                $oldObligation = DB::table('payment_obligations')
+                    ->where('provider_id', $providerId)
+                    ->where('appointment_id', $appointmentId)
+                    ->lockForUpdate()
+                    ->first();
+
+                /** @var array<string, mixed>|null $obligationRow */
+                $obligationRow = $oldObligation === null ? null : (array) $oldObligation;
+
+                // Money already taken for the old service is a refund decision for a
+                // human, not something a reschedule may quietly rewrite.
+                if ($offeringChanged && $obligationRow !== null && (string) $obligationRow['state'] !== 'unpaid') {
+                    return new BookingResult('conflict', null, 'obligation_settled');
                 }
 
                 $lockedSlot = DB::table('appointment_slots')
@@ -500,16 +537,21 @@ final class BookingService
                     'branch_id' => (string) $current['branch_id'],
                     'patient_id' => (string) $current['patient_id'],
                     'doctor_profile_id' => $doctorId,
-                    'offering_id' => (string) $current['offering_id'],
+                    'offering_id' => (string) $offeringRow['id'],
                     'slot_id' => $newSlotId,
-                    'booking_mode' => (string) $current['booking_mode'],
+                    'booking_mode' => (string) $offeringRow['booking_mode'],
                     'booking_channel' => (string) $current['booking_channel'],
                     'starts_at' => $newStartsAt->toDateTimeString(),
                     'ends_at' => $newEndsAt->toDateTimeString(),
                     'duration_minutes' => (int) $newStartsAt->diffInMinutes($newEndsAt),
-                    // The price snapshot the patient agreed to travels with the move.
-                    'price_minor' => (int) $current['price_minor'],
-                    'currency' => (string) $current['currency'],
+                    // Same offering: the price the patient agreed to travels with the
+                    // move. Different offering: the new service's price applies.
+                    'price_minor' => $offeringChanged
+                        ? (int) $offeringRow['price_minor']
+                        : (int) $current['price_minor'],
+                    'currency' => $offeringChanged
+                        ? (string) $offeringRow['currency']
+                        : (string) $current['currency'],
                     'status' => $status,
                     'cancellation_policy' => $current['cancellation_policy'],
                     'actor_user_id' => $actorUserId,
@@ -557,12 +599,47 @@ final class BookingService
                     $now,
                 );
 
-                // The money follows the appointment: moving a visit must not leave
-                // the obligation pointing at the appointment it replaced.
-                DB::table('payment_obligations')
-                    ->where('provider_id', $providerId)
-                    ->where('appointment_id', $appointmentId)
-                    ->update(['appointment_id' => $newAppointmentId, 'updated_at' => $now]);
+                if ($offeringChanged) {
+                    // A different service is a different amount: close the old
+                    // obligation and open a new one at the new price.
+                    if ($obligationRow !== null) {
+                        DB::table('payment_obligations')
+                            ->where('provider_id', $providerId)
+                            ->where('id', (string) $obligationRow['id'])
+                            ->update(['state' => 'void', 'updated_at' => $now]);
+
+                        DB::table('payment_obligation_status_history')->insert([
+                            'id' => (string) Str::uuid(),
+                            'provider_id' => $providerId,
+                            'obligation_id' => (string) $obligationRow['id'],
+                            'from_status' => (string) $obligationRow['state'],
+                            'to_status' => 'void',
+                            'reason' => 'superseded_by_reschedule',
+                            'actor_user_id' => $actorUserId,
+                            'actor_role' => $actorRole,
+                            'occurred_at' => $now,
+                            'correlation_id' => $correlationId,
+                            'created_at' => $now,
+                        ]);
+                    }
+
+                    ObligationService::createForAppointment(
+                        $providerId,
+                        $newAppointmentId,
+                        (int) $offeringRow['price_minor'],
+                        (string) $offeringRow['currency'],
+                        (string) $offeringRow['collection_policy'],
+                        $actorUserId,
+                        $correlationId,
+                    );
+                } else {
+                    // Same service: the money follows the appointment, so the
+                    // obligation must not keep pointing at the one it replaced.
+                    DB::table('payment_obligations')
+                        ->where('provider_id', $providerId)
+                        ->where('appointment_id', $appointmentId)
+                        ->update(['appointment_id' => $newAppointmentId, 'updated_at' => $now]);
+                }
 
                 DB::table('appointments')
                     ->where('provider_id', $providerId)

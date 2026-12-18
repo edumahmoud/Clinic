@@ -227,6 +227,89 @@ final class PaymentObligationApiTest extends TestCase
         DB::table('payment_transactions')->update(['amount_minor' => 1]);
     }
 
+    public function test_a_reschedule_to_another_offering_reopens_the_obligation_at_the_new_price(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $oldObligation = $this->obligationFor($appointmentId);
+
+        $otherOffering = $this->makeOffering(
+            $context['provider'],
+            $context['branch'],
+            $context['doctor'],
+            $this->makeService($context['provider'], 'SECOND'),
+        );
+        DB::table('doctor_service_branches')->where('id', $otherOffering)->update(['price_minor' => 40000]);
+        $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $otherOffering, 1, '2027-08-05 09:00:00');
+
+        $moved = (new BookingService)->reschedule(
+            $context['provider'],
+            $appointmentId,
+            $otherSlot,
+            $context['member'],
+            'provider',
+        );
+
+        $this->assertTrue($moved->isSuccess());
+
+        $newAppointment = (array) DB::table('appointments')->where('id', (string) $moved->appointmentId)->first();
+        $this->assertSame($otherOffering, $newAppointment['offering_id']);
+        $this->assertSame(40000, (int) $newAppointment['price_minor']);
+
+        // The old obligation is closed, not deleted, and the new one carries the
+        // price of the service the patient is actually moving to.
+        $this->assertSame('void', DB::table('payment_obligations')->where('id', $oldObligation)->value('state'));
+        $this->assertSame(
+            1,
+            DB::table('payment_obligation_status_history')
+                ->where('obligation_id', $oldObligation)
+                ->where('reason', 'superseded_by_reschedule')
+                ->count()
+        );
+
+        $newObligation = (array) DB::table('payment_obligations')
+            ->where('appointment_id', (string) $moved->appointmentId)
+            ->first();
+
+        $this->assertSame(40000, (int) $newObligation['amount_minor']);
+        $this->assertSame('unpaid', $newObligation['state']);
+    }
+
+    public function test_a_reschedule_to_another_offering_is_refused_once_money_was_taken(): void
+    {
+        $context = $this->context();
+        $appointmentId = $this->book($context, $context['slot']);
+        $obligationId = $this->obligationFor($appointmentId);
+
+        $this->actingAsMember($context);
+
+        $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments',
+            ['amount_minor' => 25000, 'method' => 'cash'],
+            ['Idempotency-Key' => 'cash-1']
+        )->assertCreated();
+
+        $otherOffering = $this->makeOffering(
+            $context['provider'],
+            $context['branch'],
+            $context['doctor'],
+            $this->makeService($context['provider'], 'SECOND'),
+        );
+        $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $otherOffering, 1, '2027-08-06 09:00:00');
+
+        $refused = (new BookingService)->reschedule(
+            $context['provider'],
+            $appointmentId,
+            $otherSlot,
+            $context['member'],
+            'provider',
+        );
+
+        $this->assertFalse($refused->isSuccess());
+        $this->assertSame('obligation_settled', $refused->reason);
+        $this->assertSame('confirmed', DB::table('appointments')->where('id', $appointmentId)->value('status'));
+    }
+
     /**
      * @param  array<string, string>  $context
      */
