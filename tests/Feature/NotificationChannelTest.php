@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Notifications\Channels\NotificationMail;
 use App\Notifications\Outbox;
 use App\Notifications\OutboxDispatcher;
 use App\Notifications\Sms\SmsGateway;
@@ -53,7 +54,7 @@ final class NotificationChannelTest extends TestCase
 
         app(OutboxDispatcher::class)->dispatch();
 
-        Mail::assertSentCount(1);
+        Mail::assertSent(NotificationMail::class, 1);
 
         $delivery = DB::table('notification_deliveries')->where('user_id', $user)->first();
         $this->assertNotNull($delivery);

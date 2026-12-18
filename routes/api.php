@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
+use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
@@ -46,6 +47,13 @@ Route::prefix('v1')->group(function (): void {
     Route::get('providers/{provider}/medical-records/{record}/attachments/{attachment}/download', [MedicalRecordAttachmentController::class, 'download'])
         ->middleware('signed')
         ->name('medical-records.attachments.download');
+
+    // Redeeming a QR pass. The pass is the credential: it belongs to one appointment,
+    // works once and expires, so this route needs no session. G-06 covers it because
+    // redeeming a pass is the check-in transition.
+    Route::post('check-in/{code}', [CheckInController::class, 'redeem'])
+        ->middleware(['gate:G-06', 'throttle:120,1'])
+        ->name('check-in.redeem');
 
     // The gateway's callback. It carries no session and no token: the signature over
     // the body is what authenticates it, and it is checked before anything is read.
@@ -102,6 +110,10 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.obligations.online-refund');
             // G-06: the transition truth table still needs the owner's confirmation of
             // payment-first approval behaviour, so the route is gated.
+            // The QR pass for one visit: staff issue it, the patient redeems it.
+            Route::post('providers/{provider}/appointments/{appointment}/check-in-code', [CheckInController::class, 'issue'])
+                ->middleware(['gate:G-06', 'provider.capability:operations'])
+                ->name('providers.appointments.check-in-code');
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->middleware(['gate:G-06', 'provider.capability:operations'])
                 ->whereIn('action', ['check-in', 'start', 'complete', 'no-show'])
