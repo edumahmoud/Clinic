@@ -84,14 +84,23 @@ final class AuthController extends Controller
 
         abort_unless($user instanceof User, 401);
 
-        $token = $user->currentAccessToken();
-        $tokenId = $token instanceof PersonalAccessToken ? $token->getKey() : null;
+        // Revoke the presented bearer token. Sanctum's plain-text token is
+        // "<id>|<hash>", so the id in the header identifies the row to delete even
+        // when the guard hands back a transient token for a session request.
+        $presented = $request->bearerToken();
 
-        if ($tokenId !== null) {
-            // Delete by key rather than through the model instance: the guard may
-            // hand back a transient token for session-authenticated requests, and
-            // the row must go either way.
-            DB::table('personal_access_tokens')->where('id', $tokenId)->delete();
+        if ($presented !== null) {
+            $tokenId = explode('|', $presented, 2)[0];
+
+            if (ctype_digit($tokenId)) {
+                DB::table('personal_access_tokens')->where('id', (int) $tokenId)->delete();
+            }
+        }
+
+        $token = $user->currentAccessToken();
+
+        if ($token instanceof PersonalAccessToken) {
+            DB::table('personal_access_tokens')->where('id', $token->getKey())->delete();
         }
 
         /** @var SessionGuard $guard */
