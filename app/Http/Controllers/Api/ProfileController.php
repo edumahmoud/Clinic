@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Audit\AuditLog;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -153,12 +154,55 @@ final class ProfileController extends Controller
             'daily_appointment_limit' => ['present', 'nullable', 'integer', 'min:1', 'max:200'],
         ]);
 
-        DB::table('doctor_profiles')->where('id', (string) $doctorId)->update([
-            'daily_appointment_limit' => $data['daily_appointment_limit'],
-            'updated_at' => now(),
-        ]);
+        $limit = $data['daily_appointment_limit'];
+        $before = DB::table('doctor_profiles')->where('id', (string) $doctorId)->value('daily_appointment_limit');
+        $providerIds = $this->providersOf($userId);
+
+        DB::transaction(function () use ($doctorId, $limit, $before, $providerIds, $userId, $request): void {
+            DB::table('doctor_profiles')->where('id', (string) $doctorId)->update([
+                'daily_appointment_limit' => $limit,
+                'updated_at' => now(),
+            ]);
+
+            // The limit decides how many patients the doctor takes in a day. It is the
+            // doctor's own setting, and its effect is each clinic's, so the change is
+            // recorded at every clinic the doctor works at.
+            foreach ($providerIds as $providerId) {
+                app(AuditLog::class)->record(
+                    $providerId,
+                    $userId,
+                    null,
+                    'doctor.daily_limit_changed',
+                    'doctor_profile',
+                    (string) $doctorId,
+                    ['daily_appointment_limit' => $before],
+                    ['daily_appointment_limit' => $limit],
+                    null,
+                    $request->ip(),
+                );
+            }
+        });
 
         return $this->showDoctor($request);
+    }
+
+    /**
+     * The providers where the doctor actually works, which is where a capacity rule is felt.
+     *
+     * @return list<string>
+     */
+    private function providersOf(string $userId): array
+    {
+        return DB::table('provider_memberships as m')
+            ->join('provider_role_assignments as r', 'r.membership_id', '=', 'm.id')
+            ->where('m.user_id', $userId)
+            ->where('m.status', 'active')
+            ->where('r.role', 'doctor')
+            ->where('r.status', 'active')
+            ->distinct()
+            ->pluck('m.provider_id')
+            ->map(static fn (mixed $value): string => (string) $value)
+            ->all();
     }
 
     private function user(Request $request): string
