@@ -49,14 +49,34 @@ final class ProviderAppointmentController extends Controller
             return response()->json(['reason' => 'branch_scope_required'], 403);
         }
 
-        $page = DB::table('appointments')
-            ->where('provider_id', $provider)
-            ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('status', $status))
-            ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('doctor_profile_id', $doctor))
-            ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('branch_id', $branch))
-            ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('starts_at', '>=', $from.' 00:00:00'))
-            ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('starts_at', '<=', $to.' 23:59:59'))
-            ->orderBy('starts_at')
+        // The list is what the front desk works from, so it carries the names behind
+        // the identifiers: a row of UUIDs cannot be read at a counter. The joins are
+        // left joins on the same provider's own rows; the money columns are not read
+        // here, so this cannot disagree with the ledger.
+        $page = DB::table('appointments as a')
+            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+            ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
+            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->where('a.provider_id', $provider)
+            ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
+            ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
+            ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
+            ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
+            ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
+            ->orderBy('a.starts_at')
+            ->select([
+                'a.*',
+                'pt.display_name as patient_name',
+                DB::raw('COALESCE(pt.phone, pu.phone) as patient_phone'),
+                'du.name as doctor_name',
+                'b.name as branch_name',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+            ])
             ->paginate($perPage);
 
         return response()->json([
@@ -128,6 +148,14 @@ final class ProviderAppointmentController extends Controller
             'ends_at' => (string) $row['ends_at'],
             'booking_mode' => (string) $row['booking_mode'],
             'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
+            // Display fields: Arabic-first, the same rule the catalogue follows.
+            'patient_name' => $row['patient_name'] === null ? null : (string) $row['patient_name'],
+            'patient_phone' => $row['patient_phone'] === null ? null : (string) $row['patient_phone'],
+            'doctor_name' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
+            'branch_name' => $row['branch_name'] === null ? null : (string) $row['branch_name'],
+            'service_name' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
+            'service_name_ar' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
+            'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
         ];
     }
 
