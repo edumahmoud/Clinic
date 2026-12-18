@@ -37,7 +37,10 @@ final class EnsureProviderCapability
 
         if ($branchId === null && is_string($userId)
             && (new ProviderAccess($userId))->hasCapabilityOnAnyBranch($providerId, $capability)) {
-            abort(403, 'branch_scope_required');
+            return response()->json([
+                'message' => 'This capability is granted per branch: name the branch.',
+                'reason' => 'branch_scope_required',
+            ], 403);
         }
 
         abort(403);
