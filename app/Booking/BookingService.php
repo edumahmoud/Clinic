@@ -101,11 +101,28 @@ final class BookingService
                 $offeringRow = (array) $offering;
                 $doctorId = (string) $offeringRow['doctor_profile_id'];
 
+                // A suspended provider, a closed branch or a withdrawn offering is a
+                // conflict a patient can read, not a slot that happens to be taken.
+                $blocked = $this->tenantBlockReason($providerId, $branchId, $offeringId);
+
+                if ($blocked !== null) {
+                    return new BookingResult('conflict', null, $blocked);
+                }
+
                 $timezone = BranchTime::timezone($providerId, $branchId);
                 $serviceDate = GuardLock::serviceDate($startsAt, $timezone);
 
                 // 2. Serialize every writer for this doctor and date.
                 GuardLock::lock([['doctor' => $doctorId, 'date' => $serviceDate]]);
+
+                // 2b. The tenant may have closed while this transaction waited for the
+                // guard row, so the same three rows are read again under a shared lock:
+                // a suspension cannot commit between this check and our commit.
+                $blocked = $this->tenantBlockReason($providerId, $branchId, $offeringId, shared: true);
+
+                if ($blocked !== null) {
+                    return new BookingResult('conflict', null, $blocked);
+                }
 
                 // 3. Re-read under the lock; the world may have moved since the read above.
                 $lockedSlot = DB::table('appointment_slots')
@@ -436,6 +453,16 @@ final class BookingService
 
                 $offeringChanged = (string) $offeringRow['id'] !== (string) $old['offering_id'];
 
+                // The destination's own branch and offering decide whether this move is
+                // possible at all: a closed branch refuses the appointment either way.
+                $destinationBranch = (string) $slotRow['branch_id'];
+
+                $blocked = $this->tenantBlockReason($providerId, $destinationBranch, (string) $offeringRow['id']);
+
+                if ($blocked !== null) {
+                    return new BookingResult('conflict', null, $blocked);
+                }
+
                 $timezone = BranchTime::timezone($providerId, (string) $old['branch_id']);
 
                 $oldStartsAt = CarbonImmutable::parse((string) $old['starts_at'], 'UTC');
@@ -682,6 +709,74 @@ final class BookingService
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, '', '');
         }
+    }
+
+    /**
+     * Why this tenant cannot take a write right now, or `null` when it can.
+     *
+     * Read inside the caller's transaction, and again under a shared lock after the
+     * guard row is held: the provider must be open for business, the branch active and
+     * the offering active and inside its effective window. The reason codes are the
+     * ones the API returns, so a refusal is explainable without reading the logs.
+     */
+    private function tenantBlockReason(
+        string $providerId,
+        string $branchId,
+        string $offeringId,
+        bool $shared = false,
+    ): ?string {
+        $provider = DB::table('providers')->where('id', $providerId)->first();
+
+        if ($provider === null) {
+            return 'provider_not_found';
+        }
+
+        if ((string) ((array) $provider)['status'] !== 'active') {
+            return 'provider_not_active';
+        }
+
+        $branchQuery = DB::table('branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $branchId);
+
+        $branch = ($shared ? $branchQuery->sharedLock() : $branchQuery)->first();
+
+        if ($branch === null) {
+            return 'branch_not_found';
+        }
+
+        if ((string) ((array) $branch)['status'] !== 'active') {
+            return 'branch_not_active';
+        }
+
+        $offeringQuery = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId);
+
+        $offering = ($shared ? $offeringQuery->sharedLock() : $offeringQuery)->first();
+
+        if ($offering === null) {
+            return 'offering_not_found';
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $offering;
+
+        if ((string) $row['status'] !== 'active') {
+            return 'offering_not_active';
+        }
+
+        $now = now();
+
+        if ($row['effective_from'] !== null && CarbonImmutable::parse((string) $row['effective_from']) > $now) {
+            return 'offering_not_effective';
+        }
+
+        if ($row['effective_to'] !== null && CarbonImmutable::parse((string) $row['effective_to']) <= $now) {
+            return 'offering_not_effective';
+        }
+
+        return null;
     }
 
     /**

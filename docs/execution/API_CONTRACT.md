@@ -327,6 +327,13 @@ otherwise.
 Rejection frees the slot. Completion and no-show close the reservation and the
 occupancy block; the slot is not reopened because its time has passed.
 
+### Booking refusals
+
+`409` with `reason` in `provider_not_active`, `branch_not_active`, `offering_not_active`,
+`offering_not_effective`, `slot_already_reserved`, `slot_not_open`, `doctor_busy`.
+A provider that is `suspended` or `closed` also denies its own staff on every route
+under `/providers/{provider}` (403).
+
 ### POST `/providers/{provider}/obligations/{obligation}/payments`
 
 Guard: the `finance` capability (or the supervisor).
