@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Payments;
 
 use App\Booking\DatabaseErrors;
+use App\Notifications\Outbox;
+use App\Notifications\Recipients;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -173,6 +175,8 @@ final class ObligationService
                     $this->history($providerId, $obligationId, $state, $next, $actorUserId, $reason, $keyHash);
                 }
 
+                $this->notifyLedgerEntry($providerId, $row, $type, $amountMinor, $next);
+
                 return new PaymentOutcome($next, $obligationId);
             });
         } catch (Throwable $exception) {
@@ -188,6 +192,41 @@ final class ObligationService
 
             throw $exception;
         }
+    }
+
+    /**
+     * A payment or a refund is news to the patient: it changes what they owe.
+     *
+     * @param  array<string, mixed>  $obligation
+     */
+    private function notifyLedgerEntry(string $providerId, array $obligation, string $type, int $amountMinor, string $state): void
+    {
+        $appointmentId = $obligation['appointment_id'] ?? null;
+
+        if (! is_string($appointmentId)) {
+            return;
+        }
+
+        $patientId = DB::table('appointments')->where('id', $appointmentId)->value('patient_id');
+
+        if ($patientId === null) {
+            return;
+        }
+
+        Outbox::record(
+            $type === self::REFUND ? Outbox::PAYMENT_REFUNDED : Outbox::PAYMENT_RECORDED,
+            'obligation',
+            (string) ($obligation['id'] ?? ''),
+            [
+                'appointment_id' => $appointmentId,
+                'obligation_id' => $obligation['id'] ?? null,
+                'amount_minor' => $amountMinor,
+                'currency' => $obligation['currency'] ?? null,
+                'state' => $state,
+            ],
+            [Recipients::patientUser((string) $patientId)],
+            $providerId,
+        );
     }
 
     public function void(

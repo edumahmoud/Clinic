@@ -38,6 +38,23 @@ class AppServiceProvider extends ServiceProvider
             return (new ProviderAccess($user->id))->isMember($providerId);
         });
 
+        // Reports: a member holding the `reports` capability, or the supervisor.
+        Gate::define('provider_reports', function (User $user, string $providerId): bool {
+            $access = new ProviderAccess($user->id);
+
+            return $access->hasRole($providerId, 'provider_supervisor')
+                || $access->hasCapability($providerId, 'reports');
+        });
+
+        // Staff assignments: the supervisor, or a member the supervisor handed the
+        // `staff` capability to (owner decision on Q-09).
+        Gate::define('provider_staff', function (User $user, string $providerId): bool {
+            $access = new ProviderAccess($user->id);
+
+            return $access->hasRole($providerId, 'provider_supervisor')
+                || $access->hasCapability($providerId, 'staff');
+        });
+
         // Credential attempts are limited per client address; the controller
         // adds a tighter per-email limit on top of this.
         RateLimiter::for('auth', function (Request $request): Limit {

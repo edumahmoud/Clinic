@@ -121,6 +121,7 @@ final class AppointmentController extends Controller
         $body = [
             'status' => $result->status,
             'appointment_id' => $result->appointmentId,
+            'booking_reference' => $result->reference,
             'reason' => $result->reason,
             'replayed' => $result->replayed,
         ];

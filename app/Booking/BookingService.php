@@ -152,10 +152,12 @@ final class BookingService
                 [$status, $reservationState, $expiresAt] = $this->initialState($bookingMode, $collectionPolicy);
 
                 $appointmentId = (string) Str::uuid();
+                $reference = BookingReference::generate();
                 $now = now();
 
                 DB::table('appointments')->insert([
                     'id' => $appointmentId,
+                    'booking_reference' => $reference,
                     'provider_id' => $providerId,
                     'branch_id' => $branchId,
                     'patient_id' => $patientId,
@@ -241,7 +243,7 @@ final class BookingService
                     'updated_at' => $now,
                 ]);
 
-                return new BookingResult($status, $appointmentId, null, false, true);
+                return new BookingResult($status, $appointmentId, null, false, true, $reference);
             });
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, $keyHash, $fingerprint);
@@ -304,8 +306,10 @@ final class BookingService
                 $status = (string) $current['status'];
                 $target = 'cancelled_by_'.$actorRole;
 
+                $reference = (string) $current['booking_reference'];
+
                 if ($status === $target) {
-                    return new BookingResult($target, $appointmentId, null, true);
+                    return new BookingResult($target, $appointmentId, null, true, false, $reference);
                 }
 
                 if (! in_array($status, self::LIVE_STATUSES, true)) {
@@ -339,7 +343,7 @@ final class BookingService
                     $correlationId,
                 );
 
-                return new BookingResult($target, $appointmentId);
+                return new BookingResult($target, $appointmentId, null, false, false, $reference);
             });
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, '', '');
@@ -529,10 +533,12 @@ final class BookingService
 
                 $now = now();
                 $newAppointmentId = (string) Str::uuid();
+                $newReference = BookingReference::generate();
 
                 // Reserve the new capacity first; release the old one after it.
                 DB::table('appointments')->insert([
                     'id' => $newAppointmentId,
+                    'booking_reference' => $newReference,
                     'provider_id' => $providerId,
                     'branch_id' => (string) $current['branch_id'],
                     'patient_id' => (string) $current['patient_id'],
@@ -668,7 +674,7 @@ final class BookingService
                     $correlationId,
                 );
 
-                return new BookingResult('rescheduled', $newAppointmentId, null, false, true);
+                return new BookingResult('rescheduled', $newAppointmentId, null, false, true, $newReference);
             });
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, '', '');
@@ -768,11 +774,18 @@ final class BookingService
             return new BookingResult('conflict', null, 'idempotency_key_reused_with_different_payload');
         }
 
+        $appointmentId = $row['result_reference'] === null ? null : (string) $row['result_reference'];
+        $reference = $appointmentId === null
+            ? null
+            : DB::table('appointments')->where('id', $appointmentId)->value('booking_reference');
+
         return new BookingResult(
             (string) $row['result_status'],
-            $row['result_reference'] === null ? null : (string) $row['result_reference'],
+            $appointmentId,
             null,
             true,
+            false,
+            is_string($reference) ? $reference : null,
         );
     }
 }

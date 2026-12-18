@@ -6,10 +6,16 @@ use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
+use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MedicalRecordController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderController;
+use App\Http\Controllers\Api\ProviderOnboardingController;
+use App\Http\Controllers\Api\ProviderStaffController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +35,10 @@ Route::prefix('v1')->group(function (): void {
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+
+        // Self-service onboarding: any signed-in user may register a provider and
+        // becomes its first supervisor in the same transaction.
+        Route::post('providers', [ProviderOnboardingController::class, 'store'])->name('providers.store');
 
         Route::middleware('provider.access')->group(function (): void {
             Route::get('providers/{provider}', [ProviderController::class, 'show'])->name('providers.show');
@@ -52,13 +62,64 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->whereIn('action', ['approve', 'reject', 'check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
+
+            // The clinical note of one visit: the appointment doctor writes and
+            // corrects it, staff with the clinical capability read it.
+            Route::post('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'store'])
+                ->name('providers.medical-record.store');
+            Route::get('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForStaff'])
+                ->name('providers.medical-record.show');
+            Route::post('providers/{provider}/medical-records/{record}/corrections', [MedicalRecordController::class, 'correct'])
+                ->name('providers.medical-record.correct');
+
+            // The provider's own numbers: `reports` capability or supervisor.
+            Route::middleware('provider.reports')->group(function (): void {
+                Route::get('providers/{provider}/reports/appointments', [ReportController::class, 'appointments'])
+                    ->name('providers.reports.appointments');
+                Route::get('providers/{provider}/reports/revenue', [ReportController::class, 'revenue'])
+                    ->name('providers.reports.revenue');
+                Route::get('providers/{provider}/reports/rates', [ReportController::class, 'rates'])
+                    ->name('providers.reports.rates');
+            });
+
+            // Staff management: supervisor only, on top of active membership.
+            Route::middleware('provider.staff')->group(function (): void {
+                Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
+                    ->name('providers.members.index');
+                Route::post('providers/{provider}/members', [ProviderStaffController::class, 'store'])
+                    ->name('providers.members.store');
+                Route::patch('providers/{provider}/members/{membership}', [ProviderStaffController::class, 'update'])
+                    ->name('providers.members.update');
+                Route::post('providers/{provider}/members/{membership}/suspend', [ProviderStaffController::class, 'suspend'])
+                    ->name('providers.members.suspend');
+                Route::post('providers/{provider}/members/{membership}/activate', [ProviderStaffController::class, 'activate'])
+                    ->name('providers.members.activate');
+            });
         });
+
+        // Public marketplace: any signed-in patient, no provider membership needed.
+        Route::prefix('marketplace')->group(function (): void {
+            Route::get('providers', [MarketplaceController::class, 'providers'])->name('marketplace.providers');
+            Route::get('providers/{provider}/offerings', [MarketplaceController::class, 'offerings'])
+                ->name('marketplace.offerings');
+            Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
+                ->name('marketplace.availability');
+        });
+
+        // The signed-in user's own inbox.
+        Route::get('me/notifications', [NotificationController::class, 'index'])->name('me.notifications.index');
+        Route::post('me/notifications/read-all', [NotificationController::class, 'markAllRead'])
+            ->name('me.notifications.read-all');
+        Route::post('me/notifications/{notification}/read', [NotificationController::class, 'markRead'])
+            ->name('me.notifications.read');
 
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])
             ->name('me.appointments.show');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
             ->name('me.appointments.obligation');
+        Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
+            ->name('me.appointments.medical-record');
 
         // Booking routes carry the provider inside the slot or the appointment, not
         // in the URL: the patient on the record has no provider membership, and the

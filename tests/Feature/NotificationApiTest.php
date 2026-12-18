@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Booking\BookingService;
+use App\Models\User;
+use App\Notifications\Outbox;
+use App\Payments\ObligationService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The outbox and the in-app inbox.
+ *
+ * The event is written in the same transaction as the change it describes, so a
+ * rolled-back change leaves nothing to deliver. Delivery is idempotent: the same
+ * outbox row dispatched twice produces one notification.
+ */
+final class NotificationApiTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_booking_queues_one_event_and_the_patient_reads_it(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['patient_user']);
+
+        $booking = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'notify-1']);
+
+        $booking->assertCreated();
+
+        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
+
+        // Nothing is in the inbox until the dispatcher runs.
+        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
+
+        $this->artisan('outbox:dispatch')->assertSuccessful();
+
+        $inbox = $this->getJson('/api/v1/me/notifications');
+        $inbox->assertOk();
+        $inbox->assertJsonCount(1, 'data');
+        $inbox->assertJsonPath('data.0.event_type', 'appointment.booked');
+        $inbox->assertJsonPath('data.0.payload.booking_reference', $booking->json('booking_reference'));
+        $inbox->assertJsonPath('meta.unread', 1);
+    }
+
+    public function test_a_rolled_back_booking_leaves_no_event(): void
+    {
+        $context = $this->context();
+
+        try {
+            DB::transaction(function () use ($context): void {
+                (new BookingService)->book($context['provider'], $context['slot'], $context['patient'], $context['patient_user'], 'notify-rollback');
+                throw new \RuntimeException('the request failed after the booking');
+            });
+        } catch (\RuntimeException) {
+            // The transaction is gone, and so is everything it wrote.
+        }
+
+        $this->assertSame(0, DB::table('outbox_events')->count());
+        $this->assertSame(0, DB::table('appointments')->count());
+    }
+
+    public function test_dispatching_twice_delivers_one_notification(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['patient_user']);
+
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'notify-2'])->assertCreated();
+
+        $this->artisan('outbox:dispatch')->assertSuccessful();
+        $this->artisan('outbox:dispatch')->assertSuccessful();
+
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $context['patient_user'])->count());
+        $this->assertSame(1, DB::table('notifications')->where('user_id', $context['supervisor'])->count());
+    }
+
+    public function test_a_cancellation_reaches_the_patient_and_the_desk(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['patient_user']);
+
+        $appointmentId = (string) $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'notify-3'])->json('appointment_id');
+
+        $this->postJson('/api/v1/appointments/'.$appointmentId.'/cancel', ['reason' => 'Travel plans changed'])
+            ->assertOk();
+
+        $this->artisan('outbox:dispatch')->assertSuccessful();
+
+        $patient = $this->getJson('/api/v1/me/notifications?unread=1');
+        $patient->assertOk();
+        $patient->assertJsonPath('data.0.event_type', 'appointment.cancelled');
+        $patient->assertJsonPath('data.0.payload.status', 'cancelled_by_patient');
+
+        $this->authenticate($context['supervisor']);
+
+        $desk = $this->getJson('/api/v1/me/notifications?unread=1');
+        $desk->assertOk();
+        $this->assertContains('appointment.cancelled', array_column($desk->json('data'), 'event_type'));
+    }
+
+    public function test_the_inbox_is_the_callers_own_and_reading_it_is_private(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['patient_user']);
+
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'notify-4'])->assertCreated();
+
+        $this->artisan('outbox:dispatch')->assertSuccessful();
+
+        $notificationId = (string) DB::table('notifications')->where('user_id', $context['patient_user'])->value('id');
+
+        $this->authenticate($context['supervisor']);
+
+        // A notification id from someone else's inbox is simply not there.
+        $this->postJson('/api/v1/me/notifications/'.$notificationId.'/read')
+            ->assertNotFound()
+            ->assertJsonPath('reason', 'notification_not_found');
+
+        $this->assertNull(DB::table('notifications')->where('id', $notificationId)->value('read_at'));
+
+        $this->authenticate($context['patient_user']);
+
+        $this->postJson('/api/v1/me/notifications/'.$notificationId.'/read')
+            ->assertOk()
+            ->assertJsonPath('changed', true);
+
+        $this->assertNotNull(DB::table('notifications')->where('id', $notificationId)->value('read_at'));
+
+        $this->postJson('/api/v1/me/notifications/read-all')->assertOk()->assertJsonPath('marked', 0);
+        $this->getJson('/api/v1/me/notifications')->assertJsonPath('meta.unread', 0);
+    }
+
+    public function test_a_recorded_payment_notifies_the_patient(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['patient_user']);
+
+        $appointmentId = (string) $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'notify-5'])->json('appointment_id');
+
+        $obligationId = (string) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('id');
+
+        // The desk takes a cash payment at the clinic.
+        (new ObligationService)->record($context['provider'], $obligationId, 'payment', 25000, 'cash', $context['supervisor'], 'notify-cash-1', 'paid at the desk');
+
+        $this->artisan('outbox:dispatch')->assertSuccessful();
+
+        $types = array_column($this->getJson('/api/v1/me/notifications')->json('data'), 'event_type');
+
+        $this->assertContains('payment.recorded', $types);
+    }
+
+    public function test_a_sweep_status_maps_to_no_event(): void
+    {
+        // A sweep that expires a hold is not news to a person.
+        $this->assertNull(Outbox::eventForTransition('awaiting_payment', 'expired'));
+        $this->assertSame(Outbox::BOOKED, Outbox::eventForTransition(null, 'confirmed'));
+        $this->assertSame(Outbox::APPROVED, Outbox::eventForTransition('pending_approval', 'confirmed'));
+        $this->assertSame(Outbox::CANCELLED, Outbox::eventForTransition('confirmed', 'cancelled_by_patient'));
+    }
+
+    public function test_the_dispatcher_is_registered_with_the_scheduler(): void
+    {
+        $this->artisan('schedule:list')
+            ->expectsOutputToContain('outbox:dispatch')
+            ->assertSuccessful();
+    }
+
+    /**
+     * @return array{provider: string, branch: string, doctor: string, slot: string, patient: string, patient_user: string, supervisor: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+
+        $supervisor = $this->makeUser();
+        $membership = $this->makeMembership($provider, $supervisor);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'doctor' => $doctor,
+            'slot' => $this->makeSlot($provider, $branch, $offering, 1, '2027-07-01 09:00:00'),
+            'patient' => $patient,
+            'patient_user' => $patientUser,
+            'supervisor' => $supervisor,
+        ];
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('notification-api-test')->plainTextToken);
+    }
+}

@@ -1,0 +1,216 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Medical;
+
+use App\Authorization\ProviderAccess;
+use App\Notifications\Outbox;
+use App\Notifications\Recipients;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * The clinical note of one visit.
+ *
+ * Only the doctor on the appointment writes it, only that same doctor adds a
+ * correction, the patient reads their own record, and staff read it only with the
+ * `clinical` capability. Nothing here updates a row: a correction is a new record
+ * that points at the one it corrects, so the original stays exactly as written.
+ */
+final class MedicalRecords
+{
+    /**
+     * @param  array{diagnosis?: string|null, notes?: string|null}  $attributes
+     * @return array<string, mixed>
+     */
+    public function write(string $providerId, string $appointmentId, string $actorId, array $attributes): array
+    {
+        $appointment = $this->appointment($providerId, $appointmentId);
+
+        $this->assertAuthor($appointment, $actorId);
+
+        $exists = DB::table('medical_records')
+            ->where('provider_id', $providerId)
+            ->where('appointment_id', $appointmentId)
+            ->whereNull('corrects_record_id')
+            ->exists();
+
+        if ($exists) {
+            throw new MedicalRefused('medical_record_exists', 409);
+        }
+
+        $this->insert($providerId, $appointment, null, $attributes);
+
+        Outbox::record(
+            Outbox::MEDICAL_RECORD_WRITTEN,
+            'appointment',
+            $appointmentId,
+            ['appointment_id' => $appointmentId, 'doctor_profile_id' => $appointment['doctor_profile_id']],
+            [Recipients::patientUser((string) $appointment['patient_id'])],
+            $providerId,
+        );
+
+        return $this->chain($providerId, $appointmentId);
+    }
+
+    /**
+     * @param  array{diagnosis?: string|null, notes?: string|null}  $attributes
+     * @return array<string, mixed>
+     */
+    public function correct(string $providerId, string $recordId, string $actorId, array $attributes): array
+    {
+        $record = DB::table('medical_records')
+            ->where('provider_id', $providerId)
+            ->where('id', $recordId)
+            ->first();
+
+        if ($record === null) {
+            throw new MedicalRefused('medical_record_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $record;
+        $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
+
+        $this->assertAuthor($appointment, $actorId);
+
+        $this->insert($providerId, $appointment, $recordId, $attributes);
+
+        return $this->chain($providerId, (string) $row['appointment_id']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function forStaff(string $providerId, string $appointmentId, string $actorId): array
+    {
+        $appointment = $this->appointment($providerId, $appointmentId);
+
+        if ((new ProviderAccess($actorId))->hasCapability($providerId, 'clinical') === false) {
+            throw new MedicalRefused('clinical_capability_required', 403);
+        }
+
+        return $this->chain($providerId, (string) $appointment['id']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function forPatient(string $appointmentId, string $actorId): array
+    {
+        $appointment = DB::table('appointments')->where('id', $appointmentId)->first();
+
+        if ($appointment === null) {
+            throw new MedicalRefused('appointment_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $appointment;
+        $owner = DB::table('patients')->where('id', (string) $row['patient_id'])->value('user_id');
+
+        if ($owner === null || (string) $owner !== $actorId) {
+            throw new MedicalRefused('not_your_record', 403);
+        }
+
+        return $this->chain((string) $row['provider_id'], (string) $row['id']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $appointment
+     * @param  array{diagnosis?: string|null, notes?: string|null}  $attributes
+     */
+    private function insert(string $providerId, array $appointment, ?string $correctsRecordId, array $attributes): void
+    {
+        DB::table('medical_records')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'appointment_id' => (string) $appointment['id'],
+            'patient_id' => (string) $appointment['patient_id'],
+            'doctor_profile_id' => (string) $appointment['doctor_profile_id'],
+            'diagnosis' => $attributes['diagnosis'] ?? null,
+            'notes' => $attributes['notes'] ?? null,
+            'corrects_record_id' => $correctsRecordId,
+            // Microseconds, so two rows written in the same second keep their order.
+            'created_at' => now()->format('Y-m-d H:i:s.u'),
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function appointment(string $providerId, string $appointmentId): array
+    {
+        $appointment = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->first();
+
+        if ($appointment === null) {
+            throw new MedicalRefused('appointment_not_found', 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $appointment;
+
+        return $row;
+    }
+
+    /**
+     * @param  array<string, mixed>  $appointment
+     */
+    private function assertAuthor(array $appointment, string $actorId): void
+    {
+        $author = DB::table('doctor_profiles')
+            ->where('id', (string) $appointment['doctor_profile_id'])
+            ->value('user_id');
+
+        if ($author === null || (string) $author !== $actorId) {
+            throw new MedicalRefused('not_the_appointment_doctor', 403);
+        }
+    }
+
+    /**
+     * The record and its corrections, oldest first, with the newest as `current`.
+     *
+     * @return array<string, mixed>
+     */
+    private function chain(string $providerId, string $appointmentId): array
+    {
+        $records = DB::table('medical_records')
+            ->where('provider_id', $providerId)
+            ->where('appointment_id', $appointmentId)
+            // The original comes first, then the corrections in the order they were
+            // written: the chain reads as the story of the note.
+            ->orderByRaw('`corrects_record_id` is not null')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get()
+            ->map(static function (object $record): array {
+                /** @var array<string, mixed> $row */
+                $row = (array) $record;
+
+                return [
+                    'id' => (string) $row['id'],
+                    'appointment_id' => (string) $row['appointment_id'],
+                    'patient_id' => (string) $row['patient_id'],
+                    'doctor_profile_id' => (string) $row['doctor_profile_id'],
+                    'diagnosis' => $row['diagnosis'],
+                    'notes' => $row['notes'],
+                    'corrects_record_id' => $row['corrects_record_id'],
+                    'created_at' => $row['created_at'],
+                ];
+            })
+            ->all();
+
+        if ($records === []) {
+            throw new MedicalRefused('medical_record_not_found', 404);
+        }
+
+        return [
+            'appointment_id' => $appointmentId,
+            'current' => $records[count($records) - 1],
+            'records' => $records,
+        ];
+    }
+}
