@@ -110,6 +110,25 @@ final class BranchScopeEnforcementTest extends TestCase
         ];
     }
 
+    public function test_a_branch_grant_reads_the_patients_of_its_own_branch_only(): void
+    {
+        $context = $this->context();
+        $this->actingAsBranchMember($context, $context['home_branch']);
+
+        // Naming no branch is not a request for every branch.
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/patients')
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'branch_scope_required');
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/patients?branch_id='.$context['home_branch'])
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/patients?branch_id='.$context['other_branch'])
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+    }
+
     /**
      * @param  array<string, string>  $context
      */
