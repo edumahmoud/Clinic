@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
+use App\Livewire\BookingPage;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
 use App\Livewire\FinanceScreen;
@@ -64,6 +65,10 @@ Route::middleware(['auth', 'account.active'])->group(function (): void {
 
     // The money, from the ledger. Opening it is the `provider_reports` gate's decision.
     Route::get('app/finance/{provider}/{branch?}', FinanceScreen::class)->name('finance');
+
+    // A patient books their own visit: the page lists the marketplace's active offerings
+    // and books through BookingService, the same path the API takes.
+    Route::get('book/{provider}', BookingPage::class)->name('book');
 
     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
