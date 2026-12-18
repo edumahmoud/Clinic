@@ -39,7 +39,10 @@ final class Login extends Component
         $guard = Auth::guard('web');
         $guard->login($user);
 
-        request()->session()->regenerate();
+        // A Livewire update request carries the session; a component test does not.
+        if (request()->hasSession()) {
+            request()->session()->regenerate();
+        }
 
         $user->forceFill(['last_authenticated_at' => now()])->save();
 
