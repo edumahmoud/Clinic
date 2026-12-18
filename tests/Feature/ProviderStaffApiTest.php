@@ -59,6 +59,33 @@ final class ProviderStaffApiTest extends TestCase
             ->assertJsonMissing(['id' => $providerId]);
     }
 
+    public function test_adding_a_doctor_makes_them_affiliated_with_the_provider(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $supervisor = $this->supervisorFor($provider);
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $email = (string) DB::table('users')->where('id', $doctorUser)->value('email');
+
+        $this->authenticate($supervisor);
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'email' => $email,
+            'role' => 'doctor',
+            'branch_id' => $branch,
+        ])->assertCreated();
+
+        $affiliation = (array) DB::table('doctor_affiliations')
+            ->where('provider_id', $provider)
+            ->where('doctor_profile_id', $doctor)
+            ->first();
+
+        $this->assertNotEmpty($affiliation);
+        $this->assertSame('active', (string) $affiliation['status']);
+        $this->assertSame($branch, (string) $affiliation['branch_id']);
+    }
+
     public function test_a_supervisor_adds_a_member_and_changes_their_role(): void
     {
         $provider = $this->makeProvider();

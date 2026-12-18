@@ -373,23 +373,29 @@ final class ProviderCatalogue
         }
     }
 
+    /**
+     * A provider may only sell an offering for a doctor who actually works there.
+     *
+     * The affiliation row is that link, and it is written when the provider adds the
+     * doctor as staff (ProviderStaff::add), so a provider can no longer attach any
+     * doctor profile in the country to its own price list.
+     */
     private function requireDoctor(string $providerId, string $doctorProfileId): void
     {
-        $affiliated = DB::table('doctor_affiliations')
-            ->where('provider_id', $providerId)
-            ->where('doctor_profile_id', $doctorProfileId)
-            ->exists();
-
         $exists = DB::table('doctor_profiles')->where('id', $doctorProfileId)->exists();
 
         if ($exists === false) {
             throw new InvalidArgumentException('doctor_not_found');
         }
 
-        // An affiliation row is the documented link between a doctor and a provider.
-        // A provider that has not recorded one yet can still build its own offering.
+        $affiliated = DB::table('doctor_affiliations')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorProfileId)
+            ->where('status', 'active')
+            ->exists();
+
         if ($affiliated === false) {
-            return;
+            throw new InvalidArgumentException('doctor_not_affiliated');
         }
     }
 }
