@@ -27,7 +27,7 @@ final class BookingPageTest extends TestCase
         $context = $this->context();
 
         Livewire::test(BookingPage::class, ['provider' => $context['provider']])
-            ->assertSee($context['service_en'])
+            ->assertSee($context['service_ar'])
             ->call('selectOffering', $context['offering'])
             ->assertSee(__('app.booking.times'))
             ->call('book', $context['slot'])
@@ -94,7 +94,7 @@ final class BookingPageTest extends TestCase
             'offering' => $offering,
             'slot' => $slot,
             'patient' => $patient,
-            'service_en' => (string) DB::table('provider_services')->where('id', $service)->value('name_en'),
+            'service_ar' => (string) DB::table('provider_services')->where('id', $service)->value('name_ar'),
         ];
     }
 }
