@@ -89,7 +89,12 @@ final class AuthController extends Controller
 
         $token = $user->currentAccessToken();
 
-        if ($token !== null && ! $token instanceof TransientToken) {
+        if ($token instanceof TransientToken) {
+            // Session-authenticated logout: there is no bearer token to revoke.
+            $token = null;
+        }
+
+        if ($token !== null) {
             $token->delete();
         }
 
