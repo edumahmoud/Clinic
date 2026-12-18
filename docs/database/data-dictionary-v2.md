@@ -68,8 +68,7 @@
 | commission_invoices / commission_payments | invoice and settlement references for separately billed/collected platform service fees; tax fields reference reviewed tax determination |
 | provider_merchant_accounts | id, provider/clinic, PSP, merchant/submerchant reference, KYC state, settlement destination token/reference, enabled status, verification timestamps; no raw bank/card credentials |
 | commission_rules (legacy conceptual alias) | replace with signed agreement versions; do not use an unsigned mutable global rate as the source of truth |
-| provider_settlements | id, provider, currency, period, gross/commission/fees/tax/refunds/adjustments/net payable, status, journal reference and lifecycle timestamps; derived from journal |
-| provider_payouts | id, settlement, provider, amount/currency, tokenized destination reference, transfer provider/reference, status, timestamps and reconciliation evidence |
+| provider_settlements / provider_payouts | **Deferred / not release one.** Clinic appointment proceeds settle directly from PSP to clinic merchant account; ClinicFlow does not create clinic payable balances or payout instructions. Any later platform-held funds product requires separate regulatory, contractual and architecture approval. |
 
 Posted journals/lines are immutable. Refunds, chargebacks and fee corrections are compensating postings. Clinic appointment proceeds are not platform payout liabilities in release one. Commission is separately assessed and collected under signed agreement versions; no universal rate is assumed. See [Egypt Regulatory & Commercial Design Research v1](../compliance/egypt-regulatory-commercial-research-v1.md).
 
@@ -81,9 +80,10 @@ Posted journals/lines are immutable. Refunds, chargebacks and fee corrections ar
 | medical_record_entries | id, patient, origin provider/branch/encounter, entry type, visibility, sensitivity, status, author; metadata only |
 | medical_record_entry_versions | id, entry, version_number, narrative/document content validated against versioned schema, author, signed_at, supersedes_version, amendment_reason; signed versions immutable |
 | typed clinical facts | diagnoses, allergies, conditions, medication statements, prescriptions, observations, lab/imaging reports and immunizations; each references patient, encounter, source entry and source version; typed facts authoritative |
-| provider_record_access_grants | id, patient, named doctor, provider/clinic, grantor, allow-listed record categories, stated purpose, status, granted_at, starts/expires/revoked; patient-controlled authorization required for prior history |
-| consent_evidence | id, consent version, patient, named recipient, capture channel, timestamp, policy version, evidence hash/reference, language, withdrawal reference; immutable evidence, no reusable blanket consent |
-| consent_records / consent_versions | patient/data subject, provider, purpose, scope, legal-basis category, policy version, evidence, represented person if valid, effective/withdrawal times, actor, immutable versions |
+| patient_consents / consent_versions | **Canonical consent source:** patient, named doctor, provider, purpose, data-category allow-list, legal-basis reference, policy version, effective/expiry/revocation, actor; versions immutable |
+| consent_evidence | immutable proof of the specific consent version: capture channel, timestamp, language, notice version, evidence hash/reference, withdrawal evidence; no reusable blanket consent |
+| effective_record_grants | derived projection only, source consent version/scope ID, recipient/provider/purpose/category/period; never an independent authority and discarded/rebuilt from canonical consent |
+| provider_record_access_grants | legacy conceptual name only; do not create a second independent grant authority in release one |
 | patient_relationships (deferred) | patient, guardian user, relationship, authority scope, verification evidence, effective/expiry/revocation; no implicit unrestricted access |
 | clinical_access_audit | actor, patient, provider, named doctor, resource, action, purpose, policy decision, consent/grant reference, break-glass reason, reviewer, request/trace ID, timestamp; no clinical payload in telemetry |
 
@@ -118,3 +118,8 @@ Posted journals/lines are immutable. Refunds, chargebacks and fee corrections ar
 
 ## Deferred scope and gates
 Group bookings, minors/dependents, insurance, telemedicine, external lab/imaging, waitlist automation and cross-border/multi-currency settlement are excluded from release one. Before migrations and before real patient data, confirm PDPC licensing/permits, DPO, consent capture approval, retention, data-subject rights, breach workflows, cross-border hosting/transfer permissions, clinic PSP merchant onboarding, commission contracts and tax invoice treatment, guardian policy and clinical terminology. This document does not claim legal compliance or production readiness.
+
+
+## Physical design precedence and release-one overrides
+
+The [Physical Database Design v1](physical-database-design-v1.md) is the implementation-level precedence for constraints and transaction behavior. In particular, provider_settlements/provider_payouts are deferred; consent evidence is canonical and effective grants are projections only; capacity-blocking states are held/pending_approval/confirmed; online holds are 10 minutes and approval holds 30 minutes; partial payments are excluded; adults only are supported; clinic-direct PSP collections never become platform payout liabilities. If a logical row above conflicts with this precedence section or physical design, the physical design governs and the dictionary must be updated before migrations.
