@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class SlotOverrides
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function update(
         string $providerId,
         string $slotId,
