@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ProviderAccess;
+use App\Notifications\Outbox;
+use App\Notifications\Recipients;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -39,6 +41,15 @@ final class MedicalRecords
         }
 
         $this->insert($providerId, $appointment, null, $attributes);
+
+        Outbox::record(
+            Outbox::MEDICAL_RECORD_WRITTEN,
+            'appointment',
+            $appointmentId,
+            ['appointment_id' => $appointmentId, 'doctor_profile_id' => $appointment['doctor_profile_id']],
+            [Recipients::patientUser((string) $appointment['patient_id'])],
+            $providerId,
+        );
 
         return $this->chain($providerId, $appointmentId);
     }

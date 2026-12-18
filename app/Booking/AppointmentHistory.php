@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Booking;
 
+use App\Notifications\Outbox;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -48,5 +49,9 @@ final class AppointmentHistory
             'correlation_id' => $correlationId,
             'created_at' => $now,
         ]);
+
+        // The event that tells people about the transition is written here, in the
+        // same transaction: an appointment that did not move produces no event.
+        Outbox::recordTransition($providerId, $appointmentId, $fromStatus, $toStatus, $actorRole);
     }
 }

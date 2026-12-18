@@ -483,7 +483,36 @@ The patient on the appointment. **200** the chain · **403** `not_your_record` �
 
 ---
 
-## 9. Not in this contract yet
+## 9. The signed-in user's inbox
+
+Notifications are written by the outbox dispatcher from events recorded in the same
+transaction as the change. Every route is scoped to the authenticated account; no user
+id is accepted from the client.
+
+### GET `/me/notifications?unread=1&per_page=20`
+
+```json
+{"data": [{"id": "…", "event_type": "appointment.booked", "provider_id": "…", "payload": {"appointment_id": "…", "booking_reference": "CF-7K3M9A", "status": "confirmed"}, "read_at": null, "created_at": "…"}], "meta": {"total": 1, "per_page": 20, "current_page": 1, "last_page": 1, "unread": 1}}
+```
+
+`event_type` is one of `appointment.booked`, `appointment.cancelled`,
+`appointment.rescheduled`, `appointment.approved`, `appointment.rejected`,
+`appointment.checked_in`, `appointment.started`, `appointment.completed`,
+`appointment.no_show`, `payment.recorded`, `payment.refunded`, `obligation.voided`,
+`medical_record.written`. The payload is data, not rendered text.
+
+### POST `/me/notifications/{notification}/read`
+
+**200** `{"id": "…", "read_at": "…", "changed": true}` · **404** `notification_not_found`
+when the notification is not the caller's.
+
+### POST `/me/notifications/read-all`
+
+**200** `{"marked": 3}`.
+
+---
+
+## 10. Not in this contract yet
 
 The front end, payment gateway sessions and webhooks, notifications, invitations to
 addresses without an account, staff management of services and schedules, and the

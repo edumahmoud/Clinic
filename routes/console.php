@@ -16,3 +16,9 @@ use Illuminate\Support\Facades\Schedule;
 Schedule::command('bookings:release-expired-holds')
     ->everyMinute()
     ->withoutOverlapping();
+
+// Committed events become in-app notifications within a minute. The row is the
+// record of the change; this only decides when it is read out.
+Schedule::command('outbox:dispatch')
+    ->everyMinute()
+    ->withoutOverlapping();
