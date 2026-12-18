@@ -64,7 +64,7 @@ Because every writer locks the same guard row first, two concurrent bookings for
 | P3-03 | Guard and slot identifier columns use the same `utf8mb4` charset as the tables they reference | the physical design sketch shows `ascii_bin` for these ids, but a foreign key requires matching charsets; consistency with `doctor_profiles.id` wins, and the ids are UUID strings either way |
 | P3-04 | Service content uses `name_ar` and `name_en`, both required, plus optional `description_ar` / `description_en` | owner decision (Q-06): two columns, both searchable, not a JSON translation blob |
 | P3-05 | An offering may be provider-wide: `doctor_service_branches.branch_id` is nullable, and a branch-specific row pins it | owner decision (Q-07): the provider-wide offering is the superset; branch distribution reuses the same table, so no later schema change is needed |
-| P3-06 | A schedule exception applies immediately unless `config('scheduling.schedule_exceptions_require_approval')` is on; `approval_state` defaults to `approved` | Q-08 is still open with the owner, so the default is the non-blocking one and the switch lives in one place |
+| P3-06 | A schedule exception applies immediately. There is no admin approval step: the generator honours every exception whose `approval_state` is not `rejected`, `approval_state` defaults to `approved`, and `config('scheduling.schedule_exceptions_require_approval')` stays off | owner decision on Q-08 (18 Dec 2026): exceptions take effect as soon as they are written; the flag survives only as the one place that boundary could move |
 | P3-07 | A reservation blocks a slot only while its state is `active_hold`, `active_approval_request` or `confirmed`, enforced by a generated `active_slot_id` unique index | MySQL has no partial indexes; released, expired and completed history must not block the slot |
 | P3-08 | A reservation in a waiting state must carry `expires_at`; a terminal state must not | a hold without a deadline is an unbounded capacity claim |
 
@@ -83,4 +83,4 @@ Because every writer locks the same guard row first, two concurrent bookings for
 |---|---|---|
 | Q-06 | Service content localisation | **answered**: `name_ar` + `name_en`, both required, both searched (P3-04) |
 | Q-07 | Provider-wide offering versus branch-bound offering | **answered**: provider-wide is allowed, branch is optional on the offering (P3-05) |
-| Q-08 | `schedule_exceptions` approval: who approves an exception, and does an unapproved exception affect availability? | **still open with the owner**. Schema stores `approval_state`; `config/scheduling.php` holds the switch; default is "applies immediately" (P3-06) |
+| Q-08 | `schedule_exceptions` approval: who approves an exception, and does an unapproved exception affect availability? | **answered** (18 Dec 2026): no approval step, an exception applies immediately (P3-06). Schema keeps `approval_state` so a workflow can be added later without a migration |
