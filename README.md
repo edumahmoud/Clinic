@@ -4,6 +4,8 @@ Healthcare marketplace connecting patients with independent doctors, clinics, an
 
 **Status:** Architecture and database design phase. This repository currently contains design documentation only; it does not contain application code or production database migrations.
 
+**Initial market:** Egypt (`EG`), with an extensible design for future countries. See [Egypt-First Rollout Baseline](docs/product/egypt-first-rollout.md).
+
 ## Product scope
 
 - Marketplace discovery for doctors, clinics, branches, specialties, and services.
@@ -37,6 +39,7 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Database Blueprint v1](docs/database/database-blueprint-v1.md)
 - [Architecture Decisions](docs/architecture/architecture-decisions.md)
 - [Security and Privacy Baseline](docs/security/security-and-privacy-baseline.md)
+- [Egypt-First Rollout Baseline](docs/product/egypt-first-rollout.md)
 
 ## Non-negotiable engineering guardrails
 
