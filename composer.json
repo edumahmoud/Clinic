@@ -1,11 +1,10 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
     "name": "clinicflow/api",
-    "description": "ClinicFlow — Egypt-first healthcare marketplace API (Laravel modular monolith)",
+    "description": "ClinicFlow \u2014 Egypt-first healthcare marketplace API (Laravel modular monolith)",
     "type": "project",
     "license": "proprietary",
     "require": {
-        "php": "^8.4",
         "ext-ctype": "*",
         "ext-curl": "*",
         "ext-dom": "*",
@@ -21,7 +20,9 @@
         "ext-tokenizer": "*",
         "ext-xml": "*",
         "laravel/framework": "^13.17",
-        "laravel/tinker": "^3.0"
+        "laravel/sanctum": "^4.5",
+        "laravel/tinker": "^3.0",
+        "php": "^8.4"
     },
     "require-dev": {
         "laravel/pint": "^1.27",
