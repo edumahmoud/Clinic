@@ -30,7 +30,6 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=12
-          --log-bin-trust-function-creators=1
 
     env:
       DB_CONNECTION: mysql
@@ -59,6 +58,9 @@ jobs:
             8.4.*) echo "MySQL $version" ;;
             *) echo "Expected MySQL 8.4, got $version" >&2; exit 1 ;;
           esac
+
+      - name: Allow the application user to create triggers
+        run: mysql -h 127.0.0.1 -P 3306 -uroot -proot -e 'SET GLOBAL log_bin_trust_function_creators = 1;'
 
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
