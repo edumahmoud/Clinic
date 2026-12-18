@@ -19,9 +19,7 @@ use Illuminate\Support\Str;
  */
 final class ProviderAccess
 {
-    public function __construct(private readonly string $userId)
-    {
-    }
+    public function __construct(private readonly string $userId) {}
 
     /**
      * @return array{roles: array<int, string>, capabilities: array<int, string>}
