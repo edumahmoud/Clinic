@@ -40,6 +40,8 @@ Operate autonomously for routine technical decisions. Do not repeatedly ask the 
 
 ## 2. Normative technical decisions
 
+Read and follow the final database decision first: `docs/architecture/database-engine-decision-mysql-84.md`.
+
 Read and follow:
 - `docs/architecture/system-architecture-v1.md`
 - `docs/database/physical-database-design-v1.md`
