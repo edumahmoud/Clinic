@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
+use App\Livewire\FinanceScreen;
 use App\Livewire\Login;
 use App\Livewire\MedicalRecordScreen;
 use App\Livewire\ReceptionDesk;
@@ -60,6 +61,9 @@ Route::middleware(['auth', 'account.active'])->group(function (): void {
     // The clinic's setup. Opening it is the `provider_staff` gate's decision, the same
     // one the API's staff routes carry.
     Route::get('app/admin/{provider}', ClinicAdmin::class)->name('admin');
+
+    // The money, from the ledger. Opening it is the `provider_reports` gate's decision.
+    Route::get('app/finance/{provider}/{branch?}', FinanceScreen::class)->name('finance');
 
     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
