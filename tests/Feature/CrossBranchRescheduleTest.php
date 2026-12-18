@@ -63,9 +63,10 @@ final class CrossBranchRescheduleTest extends TestCase
         $this->assertSame('2027-11-01 20:30:00', substr((string) $new['starts_at'], 0, 19));
         $this->assertSame('rescheduled', DB::table('appointments')->where('id', $appointmentId)->value('status'));
 
-        // The day it left, in Cairo, and the day it entered, in Dubai.
-        $this->assertTrue($this->guardExists($doctor, '2027-11-01'), 'the day it left was not held');
-        $this->assertTrue($this->guardExists($doctor, '2027-11-02'), 'the Dubai day was not held');
+        // Guard rows are UTC dates now, so the move holds the date of each end of the
+        // interval it enters and leaves. The branch timezone decides the day for the
+        // daily limit, not for the lock.
+        $this->assertTrue($this->guardExists($doctor, '2027-11-01'), 'the UTC date of the move was not held');
 
         // A different service at a different branch is a different amount.
         $this->assertSame('void', DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('state'));
