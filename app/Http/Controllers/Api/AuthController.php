@@ -123,7 +123,7 @@ final class AuthController extends Controller
 
         $user = User::query()->where('email', Str::lower($data['email']))->first();
 
-        if ($user === null || ! Hash::check($data['password'], (string) $user->password)) {
+        if ($user === null || Hash::check($data['password'], (string) $user->password) === false) {
             RateLimiter::hit($key, 60);
 
             throw ValidationException::withMessages([
