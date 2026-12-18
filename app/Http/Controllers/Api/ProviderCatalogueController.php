@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\ProviderCatalogue;
@@ -23,6 +24,8 @@ use InvalidArgumentException;
  */
 final class ProviderCatalogueController extends Controller
 {
+    use RecordsAudit;
+
     public function __construct(private readonly ProviderCatalogue $catalogue) {}
 
     public function storeBranch(Request $request, string $provider): JsonResponse
@@ -37,9 +40,13 @@ final class ProviderCatalogueController extends Controller
             'status' => ['nullable', 'in:active,suspended,closed'],
         ]);
 
-        return $this->attempt(fn (): JsonResponse => response()->json([
-            'branch_id' => $this->catalogue->createBranch($provider, $data),
-        ], 201));
+        return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
+            $branchId = $this->catalogue->createBranch($provider, $data);
+
+            $this->audit($request, $provider, 'branch.created', 'branch', $branchId, [], $data);
+
+            return response()->json(['branch_id' => $branchId], 201);
+        });
     }
 
     public function updateBranch(Request $request, string $provider, string $branch): JsonResponse
@@ -54,8 +61,14 @@ final class ProviderCatalogueController extends Controller
             'status' => ['sometimes', 'in:active,suspended,closed'],
         ]);
 
-        return $this->attempt(function () use ($provider, $branch, $data): JsonResponse {
+        return $this->attempt(function () use ($request, $provider, $branch, $data): JsonResponse {
+            $before = $this->snapshot('branches', $provider, $branch, self::BRANCH_COLUMNS);
+
             $this->catalogue->updateBranch($provider, $branch, $data);
+
+            $after = $this->snapshot('branches', $provider, $branch, self::BRANCH_COLUMNS);
+
+            $this->audit($request, $provider, 'branch.updated', 'branch', $branch, $before, $after);
 
             return response()->json(['branch_id' => $branch, 'updated' => true]);
         });
@@ -73,9 +86,13 @@ final class ProviderCatalogueController extends Controller
             'status' => ['nullable', 'in:active,inactive'],
         ]);
 
-        return $this->attempt(fn (): JsonResponse => response()->json([
-            'service_id' => $this->catalogue->createService($provider, $data),
-        ], 201));
+        return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
+            $serviceId = $this->catalogue->createService($provider, $data);
+
+            $this->audit($request, $provider, 'service.created', 'provider_service', $serviceId, [], $data);
+
+            return response()->json(['service_id' => $serviceId], 201);
+        });
     }
 
     public function updateService(Request $request, string $provider, string $service): JsonResponse
@@ -90,8 +107,14 @@ final class ProviderCatalogueController extends Controller
             'status' => ['sometimes', 'in:active,inactive'],
         ]);
 
-        return $this->attempt(function () use ($provider, $service, $data): JsonResponse {
+        return $this->attempt(function () use ($request, $provider, $service, $data): JsonResponse {
+            $before = $this->snapshot('provider_services', $provider, $service, self::SERVICE_COLUMNS);
+
             $this->catalogue->updateService($provider, $service, $data);
+
+            $after = $this->snapshot('provider_services', $provider, $service, self::SERVICE_COLUMNS);
+
+            $this->audit($request, $provider, 'service.updated', 'provider_service', $service, $before, $after);
 
             return response()->json(['service_id' => $service, 'updated' => true]);
         });
@@ -111,9 +134,22 @@ final class ProviderCatalogueController extends Controller
             'status' => ['nullable', 'in:active,inactive'],
         ]);
 
-        return $this->attempt(fn (): JsonResponse => response()->json([
-            'offering_id' => $this->catalogue->createOffering($provider, $data),
-        ], 201));
+        return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
+            $offeringId = $this->catalogue->createOffering($provider, $data);
+
+            $this->audit(
+                $request,
+                $provider,
+                'offering.created',
+                'offering',
+                $offeringId,
+                [],
+                $data,
+                isset($data['branch_id']) && is_string($data['branch_id']) ? $data['branch_id'] : null,
+            );
+
+            return response()->json(['offering_id' => $offeringId], 201);
+        });
     }
 
     public function updateOffering(Request $request, string $provider, string $offering): JsonResponse
@@ -128,8 +164,14 @@ final class ProviderCatalogueController extends Controller
             'status' => ['sometimes', 'in:active,inactive'],
         ]);
 
-        return $this->attempt(function () use ($provider, $offering, $data): JsonResponse {
+        return $this->attempt(function () use ($request, $provider, $offering, $data): JsonResponse {
+            $before = $this->snapshot('doctor_service_branches', $provider, $offering, self::OFFERING_COLUMNS);
+
             $this->catalogue->updateOffering($provider, $offering, $data);
+
+            $after = $this->snapshot('doctor_service_branches', $provider, $offering, self::OFFERING_COLUMNS);
+
+            $this->audit($request, $provider, 'offering.updated', 'offering', $offering, $before, $after);
 
             return response()->json(['offering_id' => $offering, 'updated' => true]);
         });
@@ -161,7 +203,7 @@ final class ProviderCatalogueController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 401);
 
-        return $this->attempt(function () use ($provider, $offering, $user, $data, $rules): JsonResponse {
+        return $this->attempt(function () use ($request, $provider, $offering, $user, $data, $rules): JsonResponse {
             $result = $this->catalogue->publishSchedule(
                 $provider,
                 $offering,
@@ -169,6 +211,13 @@ final class ProviderCatalogueController extends Controller
                 (string) ($data['timezone'] ?? 'Africa/Cairo'),
                 $rules,
             );
+
+            // The rules themselves are the change, so they go in the entry: a schedule
+            // that was republished is only explicable with what it was republished to.
+            $this->audit($request, $provider, 'schedule.published', 'offering', $offering, [], [
+                'timezone' => (string) ($data['timezone'] ?? 'Africa/Cairo'),
+                'rules' => $rules,
+            ]);
 
             return response()->json($result, 201);
         });
@@ -181,9 +230,42 @@ final class ProviderCatalogueController extends Controller
             'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
 
-        return $this->attempt(fn (): JsonResponse => response()->json(
-            $this->catalogue->generateSlots($provider, $offering, (string) $data['from'], (string) $data['to'])
-        ));
+        return $this->attempt(function () use ($request, $provider, $offering, $data): JsonResponse {
+            $result = $this->catalogue->generateSlots($provider, $offering, (string) $data['from'], (string) $data['to']);
+
+            $this->audit($request, $provider, 'slots.generated', 'offering', $offering, [], [
+                'from' => (string) $data['from'],
+                'to' => (string) $data['to'],
+                'result' => $result,
+            ]);
+
+            return response()->json($result);
+        });
+    }
+
+    /** The branch fields an audit entry keeps. */
+    private const BRANCH_COLUMNS = ['code', 'name', 'address_line', 'city', 'country_code', 'timezone', 'status'];
+
+    /** The service fields an audit entry keeps. */
+    private const SERVICE_COLUMNS = ['service_code', 'name_ar', 'name_en', 'default_duration_minutes', 'status'];
+
+    /** The offering fields an audit entry keeps. */
+    private const OFFERING_COLUMNS = [
+        'branch_id', 'booking_mode', 'duration_minutes', 'price_minor', 'currency', 'collection_policy', 'status',
+    ];
+
+    /**
+     * One row's audited columns, read live. Empty when the row is already gone, which
+     * is what a delete looks like from here.
+     *
+     * @param  array<int, string>  $columns
+     * @return array<string, mixed>
+     */
+    private function snapshot(string $table, string $providerId, string $id, array $columns): array
+    {
+        $row = DB::table($table)->where('provider_id', $providerId)->where('id', $id)->first($columns);
+
+        return $row === null ? [] : (array) $row;
     }
 
     /**

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Audit\AuditLog;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +82,7 @@ final class PlatformAdminController extends Controller
         }
 
         $status = (string) $data['status'];
+        $previous = DB::table('providers')->where('id', $provider)->value('status');
         $now = now();
 
         DB::table('providers')->where('id', $provider)->update([
@@ -87,6 +90,23 @@ final class PlatformAdminController extends Controller
             'verified_at' => $status === 'active' ? $now : null,
             'updated_at' => $now,
         ]);
+
+        // Opening or closing a clinic is the largest change this API can make, so it is
+        // audited against the provider even though the actor is not a member of it.
+        $user = $request->user();
+
+        app(AuditLog::class)->record(
+            $provider,
+            $user instanceof User ? (string) $user->id : null,
+            'platform',
+            'provider.status_changed',
+            'provider',
+            $provider,
+            ['status' => $previous === null ? null : (string) $previous],
+            ['status' => $status],
+            null,
+            $request->ip(),
+        );
 
         return response()->json(['provider_id' => $provider, 'status' => $status]);
     }

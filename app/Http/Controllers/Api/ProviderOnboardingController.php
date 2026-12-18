@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Audit\AuditLog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RegisterProviderRequest;
 use App\Models\User;
@@ -30,6 +31,19 @@ final class ProviderOnboardingController extends Controller
         $attributes = $request->validated();
 
         $providerId = $this->onboarding->register($user->id, $attributes);
+
+        app(AuditLog::class)->record(
+            $providerId,
+            $user->id,
+            'provider_supervisor',
+            'provider.created',
+            'provider',
+            $providerId,
+            [],
+            $attributes,
+            null,
+            $request->ip(),
+        );
 
         return response()->json([
             'provider' => [

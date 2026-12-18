@@ -97,6 +97,12 @@ class AppServiceProvider extends ServiceProvider
                 || $access->hasCapability($providerId, 'reports');
         });
 
+        // The clinic's audit trail: the supervisor only. Staff and doctors make the
+        // audited changes; reading who changed what belongs to the provider's admin.
+        Gate::define('provider_audit', function (User $user, string $providerId): bool {
+            return (new ProviderAccess($user->id))->hasRole($providerId, 'provider_supervisor');
+        });
+
         // Staff assignments: the supervisor, or a member the supervisor handed the
         // `staff` capability to (owner decision on Q-09).
         Gate::define('provider_staff', function (User $user, string $providerId): bool {

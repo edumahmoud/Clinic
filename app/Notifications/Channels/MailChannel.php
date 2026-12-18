@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Notifications\Channels;
 
-use Illuminate\Support\Facades\DB;
 use Illuminate\Mail\Message;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 
