@@ -19,9 +19,9 @@ class AppServiceProvider extends ServiceProvider
     {
         // Lazy loading and silently discarded attributes hide bugs; fail loudly
         // outside production so they are fixed before they reach it.
-        Model::shouldBeStrict(! $this->app->isProduction());
+        Model::shouldBeStrict(! $this->app->environment('production'));
 
         // Migrations that drop or truncate tables must never run in production.
-        DB::prohibitDestructiveCommands($this->app->isProduction());
+        DB::prohibitDestructiveCommands($this->app->environment('production'));
     }
 }
