@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Web\LocaleController;
+use App\Http\Controllers\Web\LogoutController;
+use App\Livewire\Login;
+use App\Livewire\ReceptionDesk;
+use App\Livewire\WorkspaceHome;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
-| The only HTTP surface in Phase 1 is the readiness endpoint. It proves the
-| process can reach MySQL 8.4 and reports the engine it is actually talking to,
-| so a misconfigured environment fails visibly instead of silently.
+| The web surface: the health page, one sign-in screen for every role, and the
+| screens behind it. The API stays the client contract for the Flutter app; the
+| web screens call the same services and the same authorisation, never a copy.
 */
 
 Route::get('/', function () {
@@ -31,3 +36,19 @@ Route::get('/', function () {
 
     return response()->json($payload);
 })->name('health');
+
+Route::get('locale/{locale}', LocaleController::class)->name('locale.switch');
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('login', Login::class)->name('login');
+});
+
+Route::middleware(['auth', 'account.active'])->group(function (): void {
+    Route::post('logout', LogoutController::class)->name('logout');
+
+    Route::get('app', WorkspaceHome::class)->name('app.home');
+
+    // The desk: one branch's day. Which branch a person may open is decided by
+    // ProviderAccess inside the component, from the grant, not from the URL.
+    Route::get('app/desk/{provider}/{branch?}', ReceptionDesk::class)->name('desk');
+});
