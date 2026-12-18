@@ -1,7 +1,7 @@
 # ClinicFlow — Logical ERD v2
 
 **Status:** Corrected logical design proposal; not SQL migrations. Supersedes ERD v1 after approval.
-**Baseline:** Egypt-first marketplace, Laravel modular monolith, PostgreSQL.
+**Baseline:** Egypt-first marketplace, Laravel modular monolith, MySQL 8.4 LTS/InnoDB.
 
 ## Canonical modeling decisions
 1. Provider is tenant; branches belong to providers.
@@ -91,7 +91,7 @@ erDiagram
 - Appointment references patient, provider, branch, doctor, offering and optional slot. Composite FKs enforce consistency.
 - Reservation references appointment and slot. States: held, pending_approval, confirmed, released, expired, completed. Expiry is required only for held and pending approval.
 - Appointment may have multiple historical reservations across reschedules; at most one blocking reservation per appointment.
-- Doctor occupancy blocks are separate active rows containing doctor and occupied time range. PostgreSQL GiST exclusion prevents overlap across slots, branches and providers. Release removes active block transactionally and appends immutable occupancy history.
+- Doctor occupancy blocks are separate active rows with doctor_id, occupied_start_utc and occupied_end_utc. MySQL/InnoDB has no native range/GiST exclusion constraint: every mutation first locks stable doctor/date guard rows in deterministic order, then checks indexed active half-open intervals (including buffers) and writes within the same transaction. Release removes the active block transactionally and appends immutable occupancy history.
 - Group sessions are not supported in release one. Later group sessions require a separate session-capacity resource, not weakened doctor overlap rules.
 - Reschedule locks old and target resources in deterministic order and commits all-or-nothing.
 - Idempotency key scope is actor + operation + key hash; same key with different request fingerprint is a conflict.
@@ -123,7 +123,7 @@ erDiagram
 ## Mandatory integrity invariants
 1. Composite FKs prevent cross-provider branch, doctor, service, offering and slot combinations.
 2. Slots accept claims only while active and valid under schedule/exception state.
-3. Slot capacity is serialized in PostgreSQL; cache is never booking authority.
+3. Slot capacity is serialized with MySQL/InnoDB row locks and unique constraints; cache is never booking authority.
 4. A doctor cannot have overlapping active occupancy blocks.
 5. All appointment/reservation transitions pass through one domain service and append-only history.
 6. Reschedule and payment/booking races are transactionally safe and idempotent.
@@ -132,15 +132,15 @@ erDiagram
 9. Signed clinical versions cannot be updated/deleted.
 10. Tenant authorization requires server-verified membership, capability and resource scope.
 11. Outbox insert occurs in the same transaction as domain state change.
-12. All instants use timestamptz; schedules retain local timezone and wall-clock rules.
+12. All instants use UTC DATETIME(6); schedules retain IANA timezone and local wall-clock rules.
 13. Clinical, financial, consent and audit history is never cascade-deleted.
 
 ## Release-one exclusions
 Group bookings, dependents/minors, insurance, telemedicine, external lab/imaging integrations, automated waitlist promotion, cross-border providers and multi-currency settlement.
 
-Egypt PDPL, CBE/PSP, medical confidentiality and ETA implications are documented in [Egypt Regulatory & Commercial Design Research v1](../compliance/egypt-regulatory-commercial-research-v1.md). This is a logical model, not executable SQL or proof of production readiness. Physical schema requires PostgreSQL prototype, threat model, legal/clinical review and load tests.
+Egypt PDPL, CBE/PSP, medical confidentiality and ETA implications are documented in [Egypt Regulatory & Commercial Design Research v1](../compliance/egypt-regulatory-commercial-research-v1.md). This is a logical model, not executable SQL or proof of production readiness. Physical schema requires MySQL 8.4/InnoDB prototype, threat model, legal/clinical review and load tests.
 
 
 ## Physical design precedence and release-one overrides
 
-See [Physical Database Design v1](physical-database-design-v1.md) for the normative tenant key matrix, PostgreSQL constraints, slot lock protocol, doctor occupancy exclusion, consent authority, journal posting, payment/commission semantics, indexes and migration order. Provider settlements and payouts are excluded from release one because clinics collect directly. Canonical patient consent evidence is the source for effective record-access projections. Blocking reservation states are held, pending_approval and confirmed. Online hold defaults to 10 minutes; approval request hold to 30 minutes. Partial payments, dependents/minors and emergency break-glass remain disabled in release one. The physical design governs if any earlier logical text conflicts; update the logical ERD before migrations if further discrepancies are found.
+See [Physical Database Design v1](physical-database-design-v1.md) for the normative tenant key matrix, MySQL 8.4/InnoDB constraints, slot lock protocol, doctor/date guard-row occupancy protocol, consent authority, journal posting, payment/commission semantics, indexes and migration order. Provider settlements and payouts are excluded from release one because clinics collect directly. Canonical patient consent evidence is the source for effective record-access projections. Blocking reservation states are held, pending_approval and confirmed. Online hold defaults to 10 minutes; approval request hold to 30 minutes. Partial payments, dependents/minors and emergency break-glass remain disabled in release one. The physical design governs if any earlier logical text conflicts. This ERD is superseded wherever it describes PostgreSQL-only features; update it before migrations if further discrepancies are found.
