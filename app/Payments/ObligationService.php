@@ -1,0 +1,294 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Payments;
+
+use App\Booking\DatabaseErrors;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use Throwable;
+
+/**
+ * Money owed, and the ledger of money taken and given back.
+ *
+ * No gateway is involved: a payment is a cash fact a staff member records, and the
+ * obligation's state is derived from the ledger rather than set by hand. Every write
+ * runs in one transaction that locks the obligation row first, so two people taking
+ * money for the same visit cannot interleave, and a retried request with the same
+ * idempotency key returns the first outcome instead of recording a second entry.
+ */
+final class ObligationService
+{
+    public const PAYMENT = 'payment';
+
+    public const REFUND = 'refund';
+
+    /**
+     * Snapshot what the patient owes, at booking time.
+     *
+     * The amount and the collection terms are copied from the offering as it was
+     * when the appointment was made: a later price change never rewrites history.
+     */
+    public static function createForAppointment(
+        string $providerId,
+        string $appointmentId,
+        int $amountMinor,
+        string $currency,
+        string $collectionPolicy,
+        string $actorUserId,
+        ?string $correlationId = null,
+    ): string {
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('payment_obligations')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'appointment_id' => $appointmentId,
+            'amount_minor' => $amountMinor,
+            'currency' => $currency,
+            'collection_policy' => $collectionPolicy,
+            'price_minor' => $amountMinor,
+            'state' => 'unpaid',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        DB::table('payment_obligation_status_history')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'obligation_id' => $id,
+            'from_status' => null,
+            'to_status' => 'unpaid',
+            'reason' => 'created_with_appointment',
+            'actor_user_id' => $actorUserId,
+            'actor_role' => 'system',
+            'occurred_at' => $now,
+            'correlation_id' => $correlationId,
+            'created_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    public function record(
+        string $providerId,
+        string $obligationId,
+        string $type,
+        int $amountMinor,
+        string $method,
+        string $actorUserId,
+        string $idempotencyKey,
+        ?string $reason = null,
+    ): PaymentOutcome {
+        if (! in_array($type, [self::PAYMENT, self::REFUND], true)) {
+            throw new InvalidArgumentException('Unknown ledger entry type: '.$type);
+        }
+
+        if ($amountMinor <= 0) {
+            throw new InvalidArgumentException('A ledger entry must be a positive amount in minor units.');
+        }
+
+        $keyHash = hash('sha256', $idempotencyKey);
+
+        try {
+            return DB::transaction(function () use (
+                $providerId,
+                $obligationId,
+                $type,
+                $amountMinor,
+                $method,
+                $actorUserId,
+                $keyHash,
+                $reason
+            ): PaymentOutcome {
+                $obligation = DB::table('payment_obligations')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $obligationId)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($obligation === null) {
+                    return new PaymentOutcome('conflict', $obligationId, 'obligation_not_found');
+                }
+
+                /** @var array<string, mixed> $row */
+                $row = (array) $obligation;
+                $state = (string) $row['state'];
+
+                if ($state === 'void') {
+                    return new PaymentOutcome('conflict', $obligationId, 'obligation_void');
+                }
+
+                // A retried request returns the first outcome, never a second entry.
+                $existing = DB::table('payment_transactions')
+                    ->where('obligation_id', $obligationId)
+                    ->where('idempotency_key_hash', $keyHash)
+                    ->exists();
+
+                if ($existing) {
+                    return new PaymentOutcome($state, $obligationId, null, true);
+                }
+
+                if ($type === self::REFUND) {
+                    $net = $this->netPaid($obligationId);
+
+                    if ($amountMinor > $net) {
+                        return new PaymentOutcome('conflict', $obligationId, 'refund_exceeds_paid');
+                    }
+                }
+
+                $now = now();
+
+                DB::table('payment_transactions')->insert([
+                    'id' => (string) Str::uuid(),
+                    'provider_id' => $providerId,
+                    'obligation_id' => $obligationId,
+                    'type' => $type,
+                    'amount_minor' => $amountMinor,
+                    'currency' => (string) $row['currency'],
+                    'method' => $method,
+                    'idempotency_key_hash' => $keyHash,
+                    'actor_user_id' => $actorUserId,
+                    'reason' => $reason,
+                    'occurred_at' => $now,
+                    'created_at' => $now,
+                ]);
+
+                $hasRefund = DB::table('payment_transactions')
+                    ->where('obligation_id', $obligationId)
+                    ->where('type', self::REFUND)
+                    ->exists();
+
+                $next = $this->stateFrom((int) $row['amount_minor'], $this->netPaid($obligationId), $hasRefund);
+
+                if ($next !== $state) {
+                    DB::table('payment_obligations')
+                        ->where('provider_id', $providerId)
+                        ->where('id', $obligationId)
+                        ->update(['state' => $next, 'updated_at' => $now]);
+
+                    $this->history($providerId, $obligationId, $state, $next, $actorUserId, $reason, $keyHash);
+                }
+
+                return new PaymentOutcome($next, $obligationId);
+            });
+        } catch (Throwable $exception) {
+            if ($this->isDuplicateKey($exception)) {
+                // Two requests with the same key raced; the other one committed.
+                $state = (string) DB::table('payment_obligations')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $obligationId)
+                    ->value('state');
+
+                return new PaymentOutcome($state === '' ? 'unpaid' : $state, $obligationId, null, true);
+            }
+
+            throw $exception;
+        }
+    }
+
+    public function void(
+        string $providerId,
+        string $obligationId,
+        string $actorUserId,
+        string $reason,
+    ): PaymentOutcome {
+        return DB::transaction(function () use ($providerId, $obligationId, $actorUserId, $reason): PaymentOutcome {
+            $obligation = DB::table('payment_obligations')
+                ->where('provider_id', $providerId)
+                ->where('id', $obligationId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($obligation === null) {
+                return new PaymentOutcome('conflict', $obligationId, 'obligation_not_found');
+            }
+
+            /** @var array<string, mixed> $row */
+            $row = (array) $obligation;
+            $state = (string) $row['state'];
+
+            if ($state === 'void') {
+                return new PaymentOutcome('void', $obligationId, null, true);
+            }
+
+            // Money already taken has to be refunded first; voiding it would
+            // leave the ledger and the obligation disagreeing.
+            if ($state !== 'unpaid') {
+                return new PaymentOutcome('conflict', $obligationId, 'obligation_not_voidable');
+            }
+
+            $now = now();
+
+            DB::table('payment_obligations')
+                ->where('provider_id', $providerId)
+                ->where('id', $obligationId)
+                ->update(['state' => 'void', 'updated_at' => $now]);
+
+            $this->history($providerId, $obligationId, $state, 'void', $actorUserId, $reason, null);
+
+            return new PaymentOutcome('void', $obligationId);
+        });
+    }
+
+    private function netPaid(string $obligationId): int
+    {
+        $payments = (int) DB::table('payment_transactions')
+            ->where('obligation_id', $obligationId)
+            ->where('type', self::PAYMENT)
+            ->sum('amount_minor');
+
+        $refunds = (int) DB::table('payment_transactions')
+            ->where('obligation_id', $obligationId)
+            ->where('type', self::REFUND)
+            ->sum('amount_minor');
+
+        return $payments - $refunds;
+    }
+
+    /**
+     * The obligation state the ledger implies. Money is derived, never set by hand.
+     */
+    private function stateFrom(int $amountMinor, int $netPaid, bool $hasRefund): string
+    {
+        if ($netPaid <= 0) {
+            return $hasRefund ? 'refunded' : 'unpaid';
+        }
+
+        return $netPaid >= $amountMinor ? 'paid' : 'partially_paid';
+    }
+
+    private function history(
+        string $providerId,
+        string $obligationId,
+        string $from,
+        string $to,
+        string $actorUserId,
+        ?string $reason,
+        ?string $correlationId,
+    ): void {
+        $now = now();
+
+        DB::table('payment_obligation_status_history')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'obligation_id' => $obligationId,
+            'from_status' => $from,
+            'to_status' => $to,
+            'reason' => $reason,
+            'actor_user_id' => $actorUserId,
+            'actor_role' => 'provider',
+            'occurred_at' => $now,
+            'correlation_id' => $correlationId,
+            'created_at' => $now,
+        ]);
+    }
+
+    private function isDuplicateKey(Throwable $exception): bool
+    {
+        return DatabaseErrors::driverCode($exception) === DatabaseErrors::DUPLICATE_ENTRY;
+    }
+}

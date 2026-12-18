@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests;
+
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * A booking request. The tenant is resolved from the slot, and the caller's right
+ * to act for that patient is checked in the controller before the service runs.
+ */
+final class CreateAppointmentRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        return [
+            'slot_id' => ['required', 'uuid', 'exists:appointment_slots,id'],
+            'patient_id' => ['required', 'uuid', 'exists:patients,id'],
+        ];
+    }
+
+    /**
+     * The idempotency key is a header, not a body field, so it is checked here.
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $key = (string) $this->header('Idempotency-Key');
+
+                if ($key === '' || mb_strlen($key) > 255) {
+                    $validator->errors()->add(
+                        'idempotency_key',
+                        'An Idempotency-Key header between 1 and 255 characters is required.',
+                    );
+                }
+            },
+        ];
+    }
+
+    public function idempotencyKey(): string
+    {
+        return (string) $this->header('Idempotency-Key');
+    }
+}
