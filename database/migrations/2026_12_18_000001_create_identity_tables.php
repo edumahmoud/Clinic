@@ -44,7 +44,7 @@ return new class extends Migration
         // anything that is not lower-case so two rows can never differ by case.
         DB::statement(
             'ALTER TABLE `users` ADD CONSTRAINT `users_email_normalised_chk`
-             CHECK (`email` IS NULL OR `email` = LOWER(`email`))'
+             CHECK (`email` IS NULL OR CAST(`email` AS BINARY) = CAST(LOWER(`email`) AS BINARY))'
         );
         DB::statement(
             "ALTER TABLE `users` ADD CONSTRAINT `users_phone_shape_chk`
