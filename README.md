@@ -54,7 +54,7 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Database Architecture Review v2](docs/reviews/database-architecture-review-v2.md) — severity-ranked integrity, tenant isolation, booking concurrency, finance, consent, performance and pre-migration gates.
 - [Independent ERD & Data Dictionary Review v1](docs/reviews/erd-data-dictionary-independent-review-v1.md) — findings, severity, consistency corrections, and migration approval gates.
 - [Complete System Architecture v1](docs/architecture/system-architecture-v1.md) — modules, web/mobile clients, core flows, scalability and SLOs.
-- [Physical Database Design v1](docs/database/physical-database-design-v1.md) — MySQL/InnoDB integrity, tenant key matrix, booking atomicity, ledger, consent, indexes and migration order.
+- [Physical Database Design v2](docs/database/physical-database-design-v1.md) — MySQL/InnoDB integrity, tenant key matrix, booking atomicity, ledger, consent, indexes and migration order.
 - [API Contract Catalogue v1](docs/api/api-contract-catalogue-v1.md) — endpoint families, authorization and idempotency requirements.
 - [Threat Model and Security Go-Live Gate v1](docs/security/threat-model-and-go-live-gate-v1.md) — STRIDE/abuse cases, security controls and release blockers.
 - [Deployment, SRE and Runbooks v1](docs/operations/deployment-sre-and-runbooks-v1.md) — environments, CI/CD, monitoring, recovery and incident procedures.
@@ -74,7 +74,7 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 
 ## Current phase
 
-**Phase 1 — Database Blueprint and architecture documentation.**
+**Phase 1 — MySQL 8.4/InnoDB foundation and architecture documentation.**
 
 The schema documented here is a proposed design baseline, not an executable migration or production-ready schema. Before implementation, each module requires reviewed migrations, authorization rules, data-retention decisions, and automated tests.
 
