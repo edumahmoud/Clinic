@@ -99,6 +99,27 @@ final class ProviderAppointmentListApiTest extends TestCase
         $byBranch->assertJsonCount(2, 'data');
     }
 
+    public function test_the_search_matches_the_patient_name_or_the_booking_reference(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['user']);
+
+        $reference = (string) DB::table('appointments')->value('booking_reference');
+
+        $byName = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?q=Fixture');
+        $byName->assertOk();
+        $byName->assertJsonCount(1, 'data');
+
+        $byReference = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?q='.$reference);
+        $byReference->assertOk();
+        $byReference->assertJsonCount(1, 'data');
+        $byReference->assertJsonPath('data.0.booking_reference', $reference);
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?q=Nobody')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+    }
+
     public function test_a_member_of_another_provider_never_sees_these_rows(): void
     {
         $context = $this->context();

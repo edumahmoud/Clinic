@@ -36,6 +36,7 @@ final class ProviderAppointmentController extends Controller
         $from = $request->query('from');
         $to = $request->query('to');
         $branch = $request->query('branch_id');
+        $search = $request->query('q');
 
         $user = $this->user($request);
         $access = new ProviderAccess((string) $user->id);
@@ -67,6 +68,15 @@ final class ProviderAppointmentController extends Controller
             ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
             ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
             ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
+            // A counter search: the patient's name, or the booking reference they
+            // read out. Wildcards in the term are escaped so a name cannot widen it.
+            ->when(is_string($search) && trim($search) !== '', function (Builder $query) use ($search): void {
+                $term = '%'.addcslashes(trim($search), '\\%_').'%';
+                $query->where(function (Builder $inner) use ($term): void {
+                    $inner->where('pt.display_name', 'like', $term)
+                        ->orWhere('a.booking_reference', 'like', $term);
+                });
+            })
             ->orderBy('a.starts_at')
             ->select([
                 'a.*',
