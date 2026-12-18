@@ -28,7 +28,7 @@ final class OutboxDispatcher
         $ids = DB::table('outbox_events')
             ->whereNull('processed_at')
             ->where('available_at', '<=', now())
-            ->orderBy('sequence')
+            ->orderBy('occurred_at')
             ->limit($limit)
             ->pluck('id')
             ->all();

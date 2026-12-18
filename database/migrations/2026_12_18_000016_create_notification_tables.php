@@ -32,11 +32,8 @@ return new class extends Migration
             // Resolved inside the writing transaction: who the event is for is a
             // fact of the moment it happened, not of when it is dispatched.
             $table->json('recipients');
-            // The commit order of the events. Two events written in the same second
-            // would otherwise have no order at all, and the inbox has to be newest
-            // first.
-            $table->unsignedBigInteger('sequence')->autoIncrement();
-            $table->unique('sequence', 'outbox_sequence_unique');
+            // Microsecond precision, written by the application: two events in the
+            // same second still have an order, and the inbox has to be newest first.
             $table->dateTime('occurred_at', 6);
             $table->dateTime('available_at', 6);
             $table->unsignedSmallInteger('attempts')->default(0);

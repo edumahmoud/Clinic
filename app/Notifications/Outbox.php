@@ -74,8 +74,10 @@ final class Outbox
             'aggregate_id' => $aggregateId,
             'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
             'recipients' => json_encode($recipients, JSON_THROW_ON_ERROR),
-            'occurred_at' => $now,
-            'available_at' => $now,
+            // Written with microseconds so two events in the same second keep their
+            // order; availability stays whole-second so a "due now" check is exact.
+            'occurred_at' => $now->format('Y-m-d H:i:s.u'),
+            'available_at' => $now->format('Y-m-d H:i:s'),
             'attempts' => 0,
             'created_at' => $now,
         ]);
