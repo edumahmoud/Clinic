@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AvailabilityController;
+use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\ProviderController;
+use App\Http\Controllers\Api\ScheduleController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -25,6 +29,23 @@ Route::prefix('v1')->group(function (): void {
 
         Route::middleware('provider.access')->group(function (): void {
             Route::get('providers/{provider}', [ProviderController::class, 'show'])->name('providers.show');
+            Route::get('providers/{provider}/services', [CatalogueController::class, 'index'])
+                ->name('providers.services.index');
+            Route::get('providers/{provider}/doctors/{doctor}/schedule', [ScheduleController::class, 'show'])
+                ->name('providers.doctors.schedule');
+            Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
+                ->name('providers.availability');
+        });
+
+        // Booking routes carry the provider inside the slot or the appointment, not
+        // in the URL: the patient on the record has no provider membership, and the
+        // controller authorises either that patient or an active member.
+        Route::middleware('throttle:bookings')->group(function (): void {
+            Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+            Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
+                ->name('appointments.cancel');
+            Route::post('appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule'])
+                ->name('appointments.reschedule');
         });
     });
 });

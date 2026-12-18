@@ -171,7 +171,7 @@ those rows must be committed to be visible to another session. `ConcurrencyFixtu
 removes them in `tearDown`, after the framework rolls its transaction back, so
 nothing leaks into later tests.
 
-## Decisions recorded here
+## Decisions recorded here (approved by the owner, 18 December 2026)
 
 | # | Decision | Why |
 |---|---|---|
