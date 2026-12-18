@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -99,9 +100,9 @@ final class MeMembershipController extends Controller
 
     /**
      * @param  array<int, string>  $membershipIds
-     * @return \Illuminate\Support\Collection<int, object>
+     * @return Collection<int, object>
      */
-    private function effectiveGrants(string $table, string $column, array $membershipIds): \Illuminate\Support\Collection
+    private function effectiveGrants(string $table, string $column, array $membershipIds): Collection
     {
         $now = now();
 
@@ -119,10 +120,10 @@ final class MeMembershipController extends Controller
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, object>  $grants
+     * @param  Collection<int, object>  $grants
      * @return array<int, string>
      */
-    private function values(\Illuminate\Support\Collection $grants, string $membershipId, ?string $branchId, string $column): array
+    private function values(Collection $grants, string $membershipId, ?string $branchId, string $column): array
     {
         return $grants
             ->where('membership_id', $membershipId)
