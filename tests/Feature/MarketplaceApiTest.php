@@ -122,6 +122,7 @@ final class MarketplaceApiTest extends TestCase
         $service = new BookingService;
 
         $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1');
+        $this->makeSchedule($context['provider'], $context['offering'], 1);
         $secondSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-04 09:00:00');
         $second = $service->book($context['provider'], $secondSlot, $this->makePatient(), $context['member'], 'key-2');
 
@@ -167,6 +168,7 @@ final class MarketplaceApiTest extends TestCase
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $this->makeSchedule($provider, $offering, 1);
 
         return [
             'provider' => $provider,
