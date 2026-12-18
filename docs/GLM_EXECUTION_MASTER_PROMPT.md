@@ -276,4 +276,4 @@ The product is not "complete" merely because the UI renders or the server starts
 - CI, monitoring, backup/restore and operational runbooks are present.
 - All known blockers and legal/clinical/PSP launch gates are clearly disclosed.
 
-**Your first response should be a short repository audit summary, followed immediately by implementation. Do not ask the owner to re-approve the already-set product decisions.**
+**Database engine decision is final: MySQL 8.4 LTS with InnoDB. PostgreSQL is not approved for this project.** Before coding, reconcile every normative and legacy document against this decision; treat the MySQL physical design as authoritative. Do not create PostgreSQL services, extensions, migrations, packages, SQL or CI jobs. For any old PostgreSQL-only design, either update it or label it superseded and point to the MySQL replacement. All booking concurrency and migration tests must execute against MySQL 8.4/InnoDB.\n\n**Your first response should be a short repository audit summary, followed immediately by implementation. Do not ask the owner to re-approve the already-set product decisions.**
