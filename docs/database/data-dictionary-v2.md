@@ -1,6 +1,6 @@
 # ClinicFlow — Data Dictionary v2
 
-**Status:** Logical contract aligned to ERD v2; not SQL migrations. UUID identifiers; UTC instants as timestamptz; money as integer minor units plus ISO currency; closed, version-controlled enums.
+**Status:** Logical contract aligned to MySQL 8.4 LTS/InnoDB physical design; not SQL migrations. UUID identifiers stored as CHAR(36) ASCII/binary collation (or documented BINARY(16) strategy); UTC instants as DATETIME(6); money as BIGINT minor units plus ISO currency; closed, version-controlled enums.
 
 ## Shared conventions
 - Provider-owned rows carry provider_id or are tenant-scoped by a composite FK to a provider-owned parent.
@@ -45,7 +45,7 @@
 |---|---|
 | appointments | id, patient, provider, branch, doctor, offering, optional slot, booking mode/channel snapshot, starts/ends, duration and price snapshots, status, cancellation policy snapshot, actor, rescheduled_from; **no reservation_id** |
 | appointment_reservations | id, appointment_id, slot_id, patient, requester, state held/pending_approval/confirmed/released/expired/completed, expires_at only for held/pending approval; history retained |
-| doctor_occupancy_blocks | id, doctor, appointment unique, occupied tstzrange; only currently blocking rows; GiST exclusion by doctor + overlapping range |
+| doctor_occupancy_blocks | id, doctor, appointment unique, occupied_start_utc, occupied_end_utc, status; indexed active occupancy rows; overlap prevented by locked doctor/date guard rows and transactional overlap check (MySQL has no range/GiST exclusion constraint) |
 | doctor_occupancy_history | id, doctor, appointment, range, outcome, release time/reason/actor; append-only |
 | appointment_status_history | id, appointment, from/to status, reason, actor, occurred_at, correlation_id; append-only |
 | booking_idempotency_records | id, actor, operation, key_hash, request_fingerprint, result reference/snapshot, expiry; unique actor + operation + key hash |
@@ -101,7 +101,7 @@ Posted journals/lines are immutable. Refunds, chargebacks and fee corrections ar
 - Composite unique keys/FKs for provider-branch, provider-service, doctor-provider-branch and offering consistency.
 - Unique provider membership per provider/user; scoped effective role assignments.
 - Partial unique constraints for active blocking reservation per appointment and active slot capacity claim.
-- PostgreSQL GiST exclusion using btree_gist on doctor_id equality + occupied_range overlap, verified in a concurrency prototype.
+- MySQL 8.4/InnoDB doctor/date guard-row protocol: create stable guard rows for every affected doctor/service date, lock in deterministic order, then check indexed active half-open intervals (including buffers) before insert/update. No concurrency prototype is claimed until it is actually run.
 - Index appointment lists by provider/branch + starts_at + status; patient + starts_at; doctor + starts_at.
 - Index active holds by state + expires_at; outbox by publish state + available_at; reconciliation by state + created_at.
 - Gateway external references unique by gateway + merchant account + reference kind/value.
