@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { LocaleSwitch } from '@/components/LocaleSwitch';
 import { ApiError, apiFetch } from '@/lib/api';
 import { dictionary, formatDateTime, isLocale, type Locale } from '@/lib/i18n';
 
@@ -38,14 +37,15 @@ export default async function ConfirmedPage({
   }
 
   return (
-    <main className="stack">
-      <header className="topbar">
-        <Link href={`/${active}/providers`} className="pill">
-          ←
+    <>
+      <aside className="sidebar">
+        <h1 className="page-title">{t.confirmedTitle}</h1>
+        <Link href={`/${active}/providers`} className="button button-secondary">
+          {t.backToProviders}
         </Link>
-        <LocaleSwitch locale={active} />
-      </header>
+      </aside>
 
+      <section className="main">
       {error !== null || data === null ? (
         <p className="card error" role="alert">
           {error ?? loadError}
@@ -66,6 +66,7 @@ export default async function ConfirmedPage({
           <p className="muted">{t.confirmedBody}</p>
         </>
       )}
-    </main>
+      </section>
+    </>
   );
 }

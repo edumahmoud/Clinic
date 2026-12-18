@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { ApiError, apiFetch } from '@/lib/api';
-import { LocaleSwitch } from '@/components/LocaleSwitch';
 import { dictionary, formatDateTime, isLocale, type Locale } from '@/lib/i18n';
 import type { Slot } from '@/lib/types';
 
 type AvailabilityResponse = {
   offering_id: string;
+  doctor_name: string | null;
+  branch_name: string | null;
   timezone: string;
   from: string;
   to: string;
@@ -46,55 +47,57 @@ export default async function OfferingPage({
       `/api/v1/marketplace/offerings/${offering}/availability?from=${from}&to=${to}`,
     );
   } catch (caught) {
-    error = caught instanceof ApiError ? `API ${caught.status}` : 'Network error';
+    error = caught instanceof ApiError ? (t.loadError ?? 'error') : (t.loadError ?? 'error');
   }
 
   return (
-    <main className="stack">
-      <header className="topbar">
-        <Link href={`/${active}/providers`} className="pill">
-          ←
-        </Link>
-        <LocaleSwitch locale={active} />
-      </header>
-      <h1 className="title">{t.availability}</h1>
+    <>
+      <aside className="sidebar">
+        <h1 className="page-title">{t.availability}</h1>
+        <div className="card stack">
+          <strong>{data?.doctor_name ?? t.doctor}</strong>
+          <span className="muted">{data?.branch_name ?? ''}</span>
+          <span className="pill">{data?.timezone ?? ''}</span>
+        </div>
+        <form className="card stack" method="get">
+          <label className="field">
+            <span className="muted">{t.from}</span>
+            <input name="from" type="date" defaultValue={from} />
+          </label>
+          <label className="field">
+            <span className="muted">{t.to}</span>
+            <input name="to" type="date" defaultValue={to} />
+          </label>
+          <button className="button button-secondary" type="submit">
+            {t.refresh}
+          </button>
+        </form>
+      </aside>
 
-      <form className="card stack" method="get">
-        <label>
-          <span className="muted">{t.from}</span>
-          <input name="from" type="date" defaultValue={from} />
-        </label>
-        <label>
-          <span className="muted">{t.to}</span>
-          <input name="to" type="date" defaultValue={to} />
-        </label>
-        <button className="button" type="submit">
-          ⟳
-        </button>
-      </form>
-
-      {error !== null ? (
-        <p className="card muted" role="alert">
-          {error}
-        </p>
-      ) : data === null || data.slots.length === 0 ? (
-        <p className="card muted">{t.noSlots}</p>
-      ) : (
-        <ul className="stack" style={{ listStyle: 'none', padding: 0 }}>
-          {data.slots.map((slot) => (
-            <li key={slot.id}>
-              <Link
-                className="card"
-                href={`/${active}/book/${slot.id}?offering=${offering}`}
-                style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none' }}
-              >
-                <span>{formatDateTime(slot.starts_at, active, data?.timezone)}</span>
-                <span className="pill">{data?.timezone}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+      <section className="main">
+        {error !== null ? (
+          <p className="card error" role="alert">
+            {error}
+          </p>
+        ) : data === null || data.slots.length === 0 ? (
+          <p className="card muted">{t.noSlots}</p>
+        ) : (
+          <ul className="slot-list">
+            {data.slots.map((slot) => (
+              <li key={slot.id}>
+                <Link
+                  className="card row-between"
+                  href={`/${active}/book/${slot.id}?offering=${offering}`}
+                  style={{ textDecoration: 'none' }}
+                >
+                  <span>{formatDateTime(slot.starts_at, active, data?.timezone)}</span>
+                  <span className="pill">{t.book}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
   );
 }

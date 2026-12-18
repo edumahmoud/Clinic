@@ -23,9 +23,17 @@ export type Offering = {
   price_minor: number;
   currency: string;
   collection_policy: string;
+  doctor_name: string | null;
+  branch_name: string | null;
 };
 
-export type Slot = { id: string; starts_at: string; ends_at: string };
+export type Slot = {
+  id: string;
+  starts_at: string;
+  ends_at: string;
+  branch_id?: string | null;
+  branch_name?: string | null;
+};
 
 export type Paginated<T> = {
   data: T[];

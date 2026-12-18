@@ -1,0 +1,77 @@
+import { chromium } from 'playwright';
+import { mkdir } from 'node:fs/promises';
+
+/**
+ * Screenshots of the patient slice, at the two web widths and in both locales.
+ *
+ * It signs in through the real BFF, walks the real screens and books a real slot, so
+ * every image is the product talking to the API - nothing is stubbed.
+ */
+const BASE = process.env.WEB_URL ?? 'http://127.0.0.1:3000';
+const OUT = process.env.SCREENSHOT_DIR ?? 'screenshots';
+const EMAIL = process.env.DEMO_EMAIL ?? 'patient@demo.clinicflow.test';
+const PASSWORD = process.env.DEMO_PASSWORD ?? 'Demo!Passw0rd2026';
+
+const widths = [1440, 1024];
+const locales = ['ar', 'en'];
+
+const shots = [
+  ['01-sign-in', async () => {}],
+  ['02-clinics', async (page, locale) => {
+    await page.goto(`${BASE}/${locale}/sign-in`, { waitUntil: 'networkidle' });
+    await page.fill('input[name=email]', EMAIL);
+    await page.fill('input[name=password]', PASSWORD);
+    await page.click('button[type=submit]');
+    await page.waitForURL(`**/${locale}/providers`, { timeout: 30000 });
+    await page.waitForLoadState('networkidle');
+  }],
+  ['03-services', async (page) => {
+    await page.click('ul.grid li a');
+    await page.waitForLoadState('networkidle');
+  }],
+  ['04-slots', async (page) => {
+    await page.click('ul.grid li a');
+    await page.waitForLoadState('networkidle');
+  }],
+  ['05-confirm', async (page) => {
+    await page.click('ul.slot-list li a');
+    await page.waitForLoadState('networkidle');
+  }],
+  ['06-confirmed', async (page) => {
+    await page.click('button.button');
+    await page.waitForURL('**/confirmed/**', { timeout: 30000 });
+    await page.waitForLoadState('networkidle');
+  }],
+];
+
+async function run() {
+  await mkdir(OUT, { recursive: true });
+
+  const browser = await chromium.launch();
+
+  for (const width of widths) {
+    for (const locale of locales) {
+      const context = await browser.newContext({ viewport: { width, height: 900 }, locale });
+      const page = await context.newPage();
+
+      // The first step only needs the sign-in screen; the rest build on it.
+      await page.goto(`${BASE}/${locale}/sign-in`, { waitUntil: 'networkidle' });
+      await page.screenshot({ path: `${OUT}/01-sign-in-${locale}-${width}.png`, fullPage: true });
+
+      for (const [name, action] of shots.slice(1)) {
+        await action(page, locale);
+        await page.screenshot({ path: `${OUT}/${name}-${locale}-${width}.png`, fullPage: true });
+      }
+
+      await context.close();
+    }
+  }
+
+  await browser.close();
+  console.log(`Screenshots written to ${OUT}`);
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
