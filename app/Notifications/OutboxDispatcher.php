@@ -90,6 +90,13 @@ final class OutboxDispatcher
             $written = 0;
 
             foreach ($recipients as $userId) {
+                // insertOrIgnore is for the same event arriving twice, not for a
+                // recipient id that could never be a user: that is a defect in the
+                // event, and it must fail loudly rather than deliver to nobody.
+                if (! is_string($userId) || Str::isUuid($userId) === false) {
+                    throw new \RuntimeException('outbox event has a recipient id that is not a user id');
+                }
+
                 $written += DB::table('notifications')->insertOrIgnore([
                     'id' => (string) Str::uuid(),
                     'user_id' => $userId,

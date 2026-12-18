@@ -91,9 +91,19 @@ final class LaunchGateRouteTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null);
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'pending_approval']);
+
+        // Reading a note needs the clinical capability, whoever is asking.
+        $doctorMembership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $doctorUser)
+            ->value('id');
+        $this->makeCapabilityGrant($provider, $doctorMembership, 'clinical');
+
         return [
             'provider' => $provider,
-            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
+            'appointment' => $appointment,
             'doctor_user' => $doctorUser,
             'supervisor' => $supervisor,
         ];

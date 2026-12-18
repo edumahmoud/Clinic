@@ -190,6 +190,12 @@ final class MedicalRecordApiTest extends TestCase
         ])->assertCreated();
 
         // The doctor reads their own note, then the patient reads theirs.
+        $doctorMembership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $context['provider'])
+            ->where('user_id', $context['doctor_user'])
+            ->value('id');
+        $this->makeCapabilityGrant($context['provider'], $doctorMembership, 'clinical');
+
         $this->getJson($this->recordPath($context))->assertOk();
         $this->authenticate($context['patient_user']);
         $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/medical-record')->assertOk();

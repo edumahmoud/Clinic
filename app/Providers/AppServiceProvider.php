@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -32,6 +33,18 @@ class AppServiceProvider extends ServiceProvider
 
         // Migrations that drop or truncate tables must never run in production.
         DB::prohibitDestructiveCommands($this->app->environment('production'));
+
+        // Sanctum's config only treats a token as expired once its age passes the
+        // expiration; writing expires_at makes the expiry visible on the row itself.
+        PersonalAccessToken::creating(function (PersonalAccessToken $token): void {
+            if ($token->expires_at === null) {
+                $minutes = (int) config('sanctum.expiration', 60 * 24 * 30);
+
+                if ($minutes > 0) {
+                    $token->expires_at = now()->addMinutes($minutes);
+                }
+            }
+        });
 
         // A status change is not a hint: the account's tokens are gone the moment it
         // stops being active, however the row was updated.
