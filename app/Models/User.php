@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -21,9 +22,9 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $phone
  * @property string|null $password
  * @property string $account_status
- * @property \Illuminate\Support\Carbon|null $last_authenticated_at
- * @property \Illuminate\Support\Carbon|null $email_verified_at
- * @property \Illuminate\Support\Carbon|null $phone_verified_at
+ * @property Carbon|null $last_authenticated_at
+ * @property Carbon|null $email_verified_at
+ * @property Carbon|null $phone_verified_at
  */
 #[Fillable(['name', 'email', 'phone', 'password', 'account_status'])]
 #[Hidden(['password', 'remember_token'])]
