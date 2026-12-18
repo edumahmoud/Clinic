@@ -63,7 +63,9 @@ final class DoctorPanelTest extends TestCase
             ->assertSee(__('app.record.saved'));
 
         $this->assertSame(1, DB::table('medical_records')->where('appointment_id', $context['appointment'])->count());
-        $this->assertSame(1, DB::table('medical_record_access_log')->where('appointment_id', $context['appointment'])->count());
+
+        // Two reads are recorded: opening the screen, and the reload after the write.
+        $this->assertSame(2, DB::table('medical_record_access_log')->where('appointment_id', $context['appointment'])->count());
     }
 
     public function test_a_doctor_cannot_write_another_doctors_visit(): void
