@@ -26,7 +26,7 @@ final class TenancyIntegrityTest extends TestCase
 
         foreach ($tables as $table) {
             $row = DB::selectOne(
-                'select engine, table_collation from information_schema.tables
+                'select ENGINE as engine, TABLE_COLLATION as table_collation from information_schema.tables
                  where table_schema = database() and table_name = ?',
                 [$table]
             );
