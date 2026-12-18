@@ -74,10 +74,11 @@ run finds the state already moved and skips. It is also what makes it safe again
 payment confirming the same booking at the same moment, because both go through the
 same guard row.
 
-Expiry writes: reservation → `expired`, occupancy block → `expired`, appointment →
+Expiry writes: reservation → `expired`, occupancy block → `released`, appointment →
 `expired`, the slot back to `open` (only when no other blocking reservation claims
 it), and one history row with `actor_role = system` and reason
-`reservation_expired`.
+`reservation_expired`. The reservation is what records why the capacity came back;
+the occupancy block only records that the doctor is no longer held.
 
 The deadline is compared against the application clock in UTC, which is the clock
 that wrote `expires_at`; the MySQL session timezone is pinned to `+00:00` in
@@ -174,7 +175,7 @@ nothing leaks into later tests.
 
 | # | Decision | Why |
 |---|---|---|
-| P4-01 | `rescheduled` is the terminal status of the appointment a reschedule replaces | the state machine lists no reschedule status, but the replaced appointment must be terminal and must not read as a cancellation; the dictionary keeps `rescheduled_from` for lineage |
+| P4-01 | `rescheduled` is the terminal status of the appointment a reschedule replaces, added to the `appointments` check constraint | the state machine lists no reschedule status, but the replaced appointment must be terminal and must not read as a cancellation; the dictionary keeps `rescheduled_from` for lineage |
 | P4-02 | History carries `actor_role` (`patient` / `provider` / `platform` / `system`) next to `actor_user_id` | the expiry sweep has no user, and a cancellation's actor has to stay explicit even when the account is later deleted |
 | P4-03 | The history table is append-only through database triggers | acceptance criterion 6 of the booking state machine asks for exactly one history record per accepted transition; a row that can be edited cannot prove that |
 | P4-04 | Expiry compares `expires_at` against the application clock in UTC, with the MySQL session timezone pinned to `+00:00` | `expires_at` is written by the application in UTC; comparing it against a differently configured server clock would expire holds early or late |

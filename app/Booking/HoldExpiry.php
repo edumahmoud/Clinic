@@ -137,12 +137,14 @@ final class HoldExpiry
 
                 $now = now();
 
+                // The reservation records why the capacity came back (expired);
+                // the occupancy block only records that it is no longer held.
                 CapacityRelease::forAppointment(
                     $providerId,
                     $appointmentId,
                     $slotId,
                     'expired',
-                    'expired',
+                    'released',
                     $now,
                 );
 
