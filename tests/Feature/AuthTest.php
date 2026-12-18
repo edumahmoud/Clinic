@@ -102,14 +102,28 @@ final class AuthTest extends TestCase
             ->assertJsonPath('user.email', 'me@example.test');
     }
 
-    public function test_logout_revokes_the_token(): void
+    public function test_logout_removes_the_token_row(): void
     {
         $token = $this->tokenFor('leaving@example.test', 'correct-horse-battery');
+
+        $this->assertSame(1, DB::table('personal_access_tokens')->count());
 
         $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/v1/auth/logout')
             ->assertOk()
             ->assertJsonPath('status', 'signed_out');
+
+        // The revocation is asserted on the row itself: the test client keeps the
+        // session cookie from the same request, so a follow-up call could be
+        // authenticated by the session even after the token is gone.
+        $this->assertSame(0, DB::table('personal_access_tokens')->count());
+    }
+
+    public function test_a_revoked_token_no_longer_authenticates(): void
+    {
+        $token = $this->tokenFor('revoked@example.test', 'correct-horse-battery');
+
+        DB::table('personal_access_tokens')->delete();
 
         $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/v1/auth/me')
