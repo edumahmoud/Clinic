@@ -89,6 +89,8 @@ return [
         ],
     ],
     'admin' => [
+        'offerings' => 'Services offered by doctors',
+        'no_offerings' => 'Nothing is offered yet.',
         'staff' => 'Team',
         'no_staff' => 'No members besides you.',
         'add_member' => 'Add a member',
