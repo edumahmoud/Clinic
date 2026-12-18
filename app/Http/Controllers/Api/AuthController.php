@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -87,7 +88,7 @@ final class AuthController extends Controller
 
         $user->currentAccessToken()?->delete();
 
-        /** @var \Illuminate\Auth\SessionGuard $guard */
+        /** @var SessionGuard $guard */
         $guard = Auth::guard('web');
         $guard->logout();
 
@@ -142,7 +143,7 @@ final class AuthController extends Controller
         // A browser SPA gets the stateful cookie; a token client has no session
         // to write and simply keeps the bearer token from this response.
         if ($request->hasSession()) {
-            /** @var \Illuminate\Auth\SessionGuard $guard */
+            /** @var SessionGuard $guard */
             $guard = Auth::guard('web');
             $guard->login($user);
             $request->session()->regenerate();
