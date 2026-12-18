@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\TransientToken;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Registration and sign-in for both clients.
@@ -84,14 +85,13 @@ final class AuthController extends Controller
         abort_unless($user instanceof User, 401);
 
         $token = $user->currentAccessToken();
+        $tokenId = $token instanceof PersonalAccessToken ? $token->getKey() : null;
 
-        if ($token instanceof TransientToken) {
-            // Session-authenticated logout: there is no bearer token to revoke.
-            $token = null;
-        }
-
-        if ($token !== null) {
-            $token->delete();
+        if ($tokenId !== null) {
+            // Delete by key rather than through the model instance: the guard may
+            // hand back a transient token for session-authenticated requests, and
+            // the row must go either way.
+            DB::table('personal_access_tokens')->where('id', $tokenId)->delete();
         }
 
         /** @var SessionGuard $guard */
