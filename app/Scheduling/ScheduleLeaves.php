@@ -19,6 +19,9 @@ use Illuminate\Support\Str;
  */
 final class ScheduleLeaves
 {
+    /**
+     * @return array<string, mixed>
+     */
     public function create(
         string $providerId,
         string $offeringId,
