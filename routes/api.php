@@ -143,14 +143,14 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.offerings.slots');
             });
 
-            // Staff management: supervisor only, on top of active membership.
-            Route::middleware('provider.staff')->group(function (): void {
-                // The provider's own patients, derived from its own appointments.
+            // The provider's own patients, derived from its own appointments.
             Route::get('providers/{provider}/patients', [ProviderPatientController::class, 'index'])
                 ->middleware('provider.capability:operations')
                 ->name('providers.patients.index');
 
-            Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
+            // Staff management: supervisor only, on top of active membership.
+            Route::middleware('provider.staff')->group(function (): void {
+                Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
                     ->name('providers.members.index');
                 Route::post('providers/{provider}/members', [ProviderStaffController::class, 'store'])
                     ->name('providers.members.store');
