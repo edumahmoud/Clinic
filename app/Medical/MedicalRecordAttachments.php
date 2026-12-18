@@ -158,12 +158,12 @@ final class MedicalRecordAttachments
 
         $row = $this->row($providerId, $attachmentId, $recordId);
 
-        DB::transaction(function () use ($providerId, $attachmentId, $row): void {
+        DB::transaction(function () use ($providerId, $attachmentId, $row, $actorId): void {
             DB::table('medical_record_attachments')
                 ->where('provider_id', $providerId)
                 ->where('id', $attachmentId)
                 ->whereNull('deleted_at')
-                ->update(['deleted_at' => now()]);
+                ->update(['deleted_at' => now(), 'deleted_by_user_id' => $actorId]);
 
             Storage::disk((string) $row['disk'])->delete((string) $row['path']);
         });
