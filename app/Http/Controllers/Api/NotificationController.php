@@ -23,11 +23,16 @@ final class NotificationController extends Controller
         $perPage = min(50, max(1, (int) $request->query('per_page', '20')));
         $unreadOnly = $request->boolean('unread');
 
-        $page = DB::table('notifications')
-            ->where('user_id', $userId)
-            ->when($unreadOnly, static fn ($query) => $query->whereNull('read_at'))
-            ->orderByDesc('created_at')
-            ->paginate($perPage);
+        // Ordered by when the event happened, not when it was delivered: two
+        // notifications written by the same sweep would otherwise come back in an
+        // arbitrary order.
+        $page = DB::table('notifications as n')
+            ->join('outbox_events as e', 'e.id', '=', 'n.outbox_event_id')
+            ->where('n.user_id', $userId)
+            ->when($unreadOnly, static fn ($query) => $query->whereNull('n.read_at'))
+            ->orderByDesc('e.occurred_at')
+            ->orderByDesc('n.created_at')
+            ->paginate($perPage, ['n.*']);
 
         return response()->json([
             'data' => array_map(static function (object $row): array {
