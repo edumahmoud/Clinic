@@ -51,7 +51,7 @@ final class BookingLifecycleTest extends TestCase
             'expired',
             DB::table('appointment_reservations')->where('appointment_id', $booked->appointmentId)->value('state')
         );
-        $this->assertSame('expired', DB::table('doctor_occupancy_blocks')->where('appointment_id', $booked->appointmentId)->value('status'));
+        $this->assertSame('released', DB::table('doctor_occupancy_blocks')->where('appointment_id', $booked->appointmentId)->value('status'));
         $this->assertSame('open', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
 
         $history = (array) DB::table('appointment_status_history')
