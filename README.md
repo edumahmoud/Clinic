@@ -2,7 +2,7 @@
 
 Healthcare marketplace connecting patients with independent doctors, clinics, and medical centers.
 
-**Status:** Architecture and database design phase. This repository currently contains design documentation only; it does not contain application code or production database migrations.
+**Status:** Complete design package drafted; implementation, executable PostgreSQL prototype, security/load testing, legal approvals and production deployment remain separate phases. This repository currently contains design documentation only; it does not contain application code or production database migrations.
 
 **Initial market:** Egypt (`EG`), with an extensible design for future countries. See [Egypt-First Rollout Baseline](docs/product/egypt-first-rollout.md).
 
@@ -43,11 +43,22 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Database Blueprint v2 Review](docs/database/database-blueprint-v2-review.md) — approved booking, payment, hybrid medical record, tenant integrity, performance, and observability corrections.
 - [Approved Product Decisions](docs/architecture/approved-product-decisions.md) — instant/approval booking, online/in-clinic payment, and hybrid medical record.
 - [Hybrid Medical Record Access Model](docs/security/hybrid-medical-record-access-model.md) — visibility scopes, authorization dimensions, role boundaries, and audit requirements.
-- [Logical ERD v1](docs/database/erd-logical-v1.md) — domain entities, relationships, and integrity constraints.
-- [Data Dictionary v1](docs/database/data-dictionary-v1.md) — logical purpose and field inventory for core entities.
+- [Logical ERD v2](docs/database/erd-logical-v2.md) — corrected tenant, schedule, booking, occupancy, clinical and finance relationships.
+- [Data Dictionary v2](docs/database/data-dictionary-v2.md) — canonical logical entities, fields, constraints and index requirements.
+- [ERD v2 Decisions and Open Gates](docs/architecture/erd-v2-decisions-and-open-gates.md) — adopted decisions and unresolved legal/business/clinical launch gates.
+- [Egypt Regulatory & Commercial Research v1](docs/compliance/egypt-regulatory-commercial-research-v1.md) — PDPL, medical confidentiality, CBE/PSP, ETA, commission policy and go-live blockers.
+- [Logical ERD v1](docs/database/erd-logical-v1.md) — superseded draft; retained for audit history.
+- [Data Dictionary v1](docs/database/data-dictionary-v1.md) — superseded draft; retained for audit history.
 - [Authorization Matrix v1](docs/security/authorization-matrix-v1.md) — role boundaries and ABAC requirements.
 - [Booking State Machine and Concurrency Plan v1](docs/booking/booking-state-machine-and-concurrency-v1.md) — lifecycle transitions, locking protocol, and PostgreSQL test plan.
+- [Database Architecture Review v2](docs/reviews/database-architecture-review-v2.md) — severity-ranked integrity, tenant isolation, booking concurrency, finance, consent, performance and pre-migration gates.
 - [Independent ERD & Data Dictionary Review v1](docs/reviews/erd-data-dictionary-independent-review-v1.md) — findings, severity, consistency corrections, and migration approval gates.
+- [Complete System Architecture v1](docs/architecture/system-architecture-v1.md) — modules, web/mobile clients, core flows, scalability and SLOs.
+- [Physical Database Design v1](docs/database/physical-database-design-v1.md) — PostgreSQL integrity, tenant key matrix, booking atomicity, ledger, consent, indexes and migration order.
+- [API Contract Catalogue v1](docs/api/api-contract-catalogue-v1.md) — endpoint families, authorization and idempotency requirements.
+- [Threat Model and Security Go-Live Gate v1](docs/security/threat-model-and-go-live-gate-v1.md) — STRIDE/abuse cases, security controls and release blockers.
+- [Deployment, SRE and Runbooks v1](docs/operations/deployment-sre-and-runbooks-v1.md) — environments, CI/CD, monitoring, recovery and incident procedures.
+- [End-to-End Delivery Plan v1](docs/planning/end-to-end-delivery-plan-v1.md) — phased execution, team workstreams and acceptance gates.
 
 
 ## Non-negotiable engineering guardrails
