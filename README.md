@@ -43,6 +43,10 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Database Blueprint v2 Review](docs/database/database-blueprint-v2-review.md) — approved booking, payment, hybrid medical record, tenant integrity, performance, and observability corrections.
 - [Approved Product Decisions](docs/architecture/approved-product-decisions.md) — instant/approval booking, online/in-clinic payment, and hybrid medical record.
 - [Hybrid Medical Record Access Model](docs/security/hybrid-medical-record-access-model.md) — visibility scopes, authorization dimensions, role boundaries, and audit requirements.
+- [Logical ERD v1](docs/database/erd-logical-v1.md) — domain entities, relationships, and integrity constraints.
+- [Data Dictionary v1](docs/database/data-dictionary-v1.md) — logical purpose and field inventory for core entities.
+- [Authorization Matrix v1](docs/security/authorization-matrix-v1.md) — role boundaries and ABAC requirements.
+- [Booking State Machine and Concurrency Plan v1](docs/booking/booking-state-machine-and-concurrency-v1.md) — lifecycle transitions, locking protocol, and PostgreSQL test plan.
 
 
 ## Non-negotiable engineering guardrails
