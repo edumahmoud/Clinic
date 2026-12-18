@@ -149,7 +149,7 @@ expect 201 "service creation"
 SERVICE_ID="$(jqf '.service_id // empty')"
 field "service_id" "$SERVICE_ID"
 
-call POST "/api/v1/providers/${PROVIDER_ID}/offerings" "$CLINIC_TOKEN" "{\"branch_id\":\"${BRANCH_ID}\",\"doctor_profile_id\":\"${DOCTOR_PROFILE_ID}\",\"provider_service_id\":\"${SERVICE_ID}\",\"booking_mode\":\"approval\",\"duration_minutes\":30,\"price_minor\":25000,\"currency\":\"EGP\",\"collection_policy\":\"pay_at_clinic\"}"
+call POST "/api/v1/providers/${PROVIDER_ID}/offerings" "$CLINIC_TOKEN" "{\"branch_id\":\"${BRANCH_ID}\",\"doctor_profile_id\":\"${DOCTOR_PROFILE_ID}\",\"provider_service_id\":\"${SERVICE_ID}\",\"booking_mode\":\"instant\",\"duration_minutes\":30,\"price_minor\":25000,\"currency\":\"EGP\",\"collection_policy\":\"pay_at_clinic\"}"
 expect 201 "offering creation"
 OFFERING_ID="$(jqf '.offering_id // empty')"
 field "offering_id" "$OFFERING_ID"
