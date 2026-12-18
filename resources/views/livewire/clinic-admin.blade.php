@@ -70,6 +70,59 @@
     </div>
 
     <div class="card">
+        <h2>{{ __('app.admin.staff') }}</h2>
+
+        @if ($members === [])
+            <p class="empty">{{ __('app.admin.no_staff') }}</p>
+        @else
+            <table>
+                <thead>
+                    <tr>
+                        <th>{{ __('app.admin.member') }}</th>
+                        <th>{{ __('app.admin.email') }}</th>
+                        <th>{{ __('app.role') }}</th>
+                        <th>{{ __('app.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($members as $member)
+                        <tr wire:key="member-{{ $member['membership_id'] }}">
+                            <td>{{ $member['user']['name'] }}</td>
+                            <td>{{ $member['user']['email'] }}</td>
+                            <td>
+                                @foreach ($member['roles'] as $role)
+                                    <span class="badge">{{ __('app.roles.'.$role) }}</span>
+                                @endforeach
+                            </td>
+                            <td><span class="badge">{{ __('app.statuses.'.$member['status']) }}</span></td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+
+        <h2>{{ __('app.admin.add_member') }}</h2>
+        <form wire:submit="addMember" novalidate>
+            <div class="row">
+                <div>
+                    <label for="memberEmail">{{ __('app.admin.email') }}</label>
+                    <input id="memberEmail" type="email" wire:model="memberEmail">
+                    @error('memberEmail') <span class="error">{{ $message }}</span> @enderror
+                </div>
+                <div>
+                    <label for="memberRole">{{ __('app.role') }}</label>
+                    <select id="memberRole" wire:model="memberRole">
+                        <option value="booking_employee">{{ __('app.roles.booking_employee') }}</option>
+                        <option value="doctor">{{ __('app.roles.doctor') }}</option>
+                        <option value="provider_supervisor">{{ __('app.roles.provider_supervisor') }}</option>
+                    </select>
+                </div>
+            </div>
+            <button type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
+        </form>
+    </div>
+
+    <div class="card">
         <h2>{{ __('app.admin.services') }}</h2>
 
         @if ($services === [])

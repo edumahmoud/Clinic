@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Models\User;
 use App\Services\ProviderCatalogue;
+use App\Services\ProviderStaff;
+use App\Services\StaffRefused;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
@@ -48,6 +52,12 @@ final class ClinicAdmin extends Component
 
     #[Validate('required|integer|min:5|max:240')]
     public int $serviceDuration = 30;
+
+    #[Validate('required|string|email:rfc|max:254')]
+    public string $memberEmail = '';
+
+    #[Validate('required|string|in:provider_supervisor,doctor,booking_employee')]
+    public string $memberRole = 'booking_employee';
 
     public ?string $notice = null;
 
@@ -120,6 +130,42 @@ final class ClinicAdmin extends Component
         $this->serviceNameEn = '';
     }
 
+    /**
+     * Adding a member is the staff service's decision, not this screen's: it checks what
+     * the caller may grant, refuses a duplicate membership and records the affiliation
+     * when the role is `doctor`.
+     */
+    public function addMember(ProviderStaff $staff): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+
+        $this->validate([
+            'memberEmail' => ['required', 'string', 'email:rfc', 'max:254'],
+            'memberRole' => ['required', 'string', 'in:provider_supervisor,doctor,booking_employee'],
+        ]);
+
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        try {
+            $staff->add($this->provider, (string) $user->id, [
+                'email' => $this->memberEmail,
+                'role' => $this->memberRole,
+            ]);
+        } catch (StaffRefused $refused) {
+            $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
+
+            return;
+        }
+
+        $this->notice = __('app.admin.member_added');
+        $this->memberEmail = '';
+    }
+
     public function render(): mixed
     {
         $branches = DB::table('branches')
@@ -150,9 +196,12 @@ final class ClinicAdmin extends Component
             ])
             ->all();
 
+        $members = (new ProviderStaff)->members($this->provider);
+
         return view('livewire.clinic-admin', [
             'branches' => $branches,
             'services' => $services,
+            'members' => $members,
         ]);
     }
 }
