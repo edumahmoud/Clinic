@@ -1,0 +1,184 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Authorization\ProviderAccess;
+use App\Booking\AppointmentHistory;
+use App\Booking\BookingResult;
+use App\Booking\BookingService;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\CancelAppointmentRequest;
+use App\Http\Requests\CreateAppointmentRequest;
+use App\Http\Requests\RescheduleAppointmentRequest;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * Booking, cancellation and reschedule over HTTP.
+ *
+ * The provider is resolved from the slot or the appointment rather than from the
+ * URL, because these are the routes a patient uses and a patient has no provider
+ * membership. The tenant is still enforced: the caller must be either the patient
+ * on the record or an active member of the provider that owns it, and anything
+ * else is a 403. The service owns every conflict, so the response codes here are
+ * the service's own.
+ */
+final class AppointmentController extends Controller
+{
+    public function __construct(private readonly BookingService $bookings) {}
+
+    public function store(CreateAppointmentRequest $request): JsonResponse
+    {
+        $user = $this->user($request);
+        $slotId = (string) $request->string('slot_id');
+        $patientId = (string) $request->string('patient_id');
+
+        $slot = DB::table('appointment_slots')->where('id', $slotId)->first();
+
+        if ($slot === null) {
+            throw new NotFoundHttpException('Slot not found.');
+        }
+
+        /** @var array<string, mixed> $slotRow */
+        $slotRow = (array) $slot;
+        $providerId = (string) $slotRow['provider_id'];
+
+        $patient = DB::table('patients')->where('id', $patientId)->first();
+
+        if ($patient === null) {
+            throw new NotFoundHttpException('Patient not found.');
+        }
+
+        /** @var array<string, mixed> $patientRow */
+        $patientRow = (array) $patient;
+        $actorRole = $this->actorRole(
+            $user,
+            $providerId,
+            $patientRow['user_id'] === null ? null : (string) $patientRow['user_id'],
+        );
+
+        $result = $this->bookings->book(
+            $providerId,
+            $slotId,
+            $patientId,
+            (string) $user->id,
+            $request->idempotencyKey(),
+            'api',
+            $actorRole,
+        );
+
+        return $this->respond($result);
+    }
+
+    public function cancel(CancelAppointmentRequest $request, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        /** @var array<string, mixed> $row */
+        $row = $this->appointment($appointment);
+
+        $actorRole = $this->actorRole($user, (string) $row['provider_id'], $this->patientUserId((string) $row['patient_id']));
+
+        $result = $this->bookings->cancel(
+            (string) $row['provider_id'],
+            $appointment,
+            (string) $user->id,
+            $actorRole,
+            $request->reason(),
+            $request->correlationId(),
+        );
+
+        return $this->respond($result);
+    }
+
+    public function reschedule(RescheduleAppointmentRequest $request, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        /** @var array<string, mixed> $row */
+        $row = $this->appointment($appointment);
+
+        $actorRole = $this->actorRole($user, (string) $row['provider_id'], $this->patientUserId((string) $row['patient_id']));
+
+        $result = $this->bookings->reschedule(
+            (string) $row['provider_id'],
+            $appointment,
+            $request->slotId(),
+            (string) $user->id,
+            $actorRole,
+            $request->correlationId(),
+        );
+
+        return $this->respond($result);
+    }
+
+    private function respond(BookingResult $result): JsonResponse
+    {
+        $body = [
+            'status' => $result->status,
+            'appointment_id' => $result->appointmentId,
+            'reason' => $result->reason,
+            'replayed' => $result->replayed,
+        ];
+
+        return response()->json(
+            array_filter($body, static fn (mixed $value): bool => $value !== null),
+            $result->httpStatus(),
+        );
+    }
+
+    private function user(object $request): User
+    {
+        /** @var User|null $user */
+        $user = $request->user();
+
+        abort_if($user === null, 401);
+
+        return $user;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function appointment(string $appointmentId): array
+    {
+        $record = DB::table('appointments')->where('id', $appointmentId)->first();
+
+        if ($record === null) {
+            throw new NotFoundHttpException('Appointment not found.');
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $record;
+
+        return $row;
+    }
+
+    private function patientUserId(string $patientId): ?string
+    {
+        $userId = DB::table('patients')->where('id', $patientId)->value('user_id');
+
+        return is_string($userId) ? $userId : null;
+    }
+
+    /**
+     * The role the caller acts in, or a 403 when they may act in none.
+     *
+     * The patient on the record may act for themselves; anyone else must be an
+     * active member of the provider that owns the appointment.
+     */
+    private function actorRole(User $user, string $providerId, ?string $patientUserId): string
+    {
+        if ($patientUserId !== null && $patientUserId === (string) $user->id) {
+            return AppointmentHistory::PATIENT;
+        }
+
+        abort_unless((new ProviderAccess((string) $user->id))->isMember($providerId), 403);
+
+        return AppointmentHistory::PROVIDER;
+    }
+}

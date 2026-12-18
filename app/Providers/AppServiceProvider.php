@@ -43,5 +43,13 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth', function (Request $request): Limit {
             return Limit::perMinute(10)->by((string) $request->ip());
         });
+
+        // Booking writes are per-user, not per-address: a whole clinic shares one
+        // address, and one patient retrying should not throttle the front desk.
+        RateLimiter::for('bookings', function (Request $request): Limit {
+            $user = $request->user();
+
+            return Limit::perMinute(20)->by($user === null ? (string) $request->ip() : (string) $user->getAuthIdentifier());
+        });
     }
 }
