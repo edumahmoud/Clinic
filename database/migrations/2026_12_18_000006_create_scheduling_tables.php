@@ -101,7 +101,10 @@ return new class extends Migration
             $table->dateTime('ends_at', 6);
             $table->string('reason', 255)->nullable();
             $table->char('actor_user_id', 36)->nullable();
-            $table->string('approval_state', 20)->default('pending');
+            // Default is "applies immediately": whether an exception needs approval
+            // is a configuration decision (config/scheduling.php), and the schema
+            // keeps the state so the workflow can change without a migration.
+            $table->string('approval_state', 20)->default('approved');
             $table->dateTime('created_at', 6)->nullable();
             $table->dateTime('updated_at', 6)->nullable();
 
