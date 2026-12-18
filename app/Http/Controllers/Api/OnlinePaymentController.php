@@ -33,7 +33,11 @@ final class OnlinePaymentController extends Controller
         $this->authorizeBranch($provider, $obligation, $user);
 
         try {
-            return response()->json($this->payments->start($provider, $obligation, $user), 201);
+            $payload = $this->payments->start($provider, $obligation, $user);
+
+            // A second click inside the checkout window gets the live checkout back: that
+            // is a 200 replay, not a second intent.
+            return response()->json($payload, ($payload['reused'] ?? false) === true ? 200 : 201);
         } catch (OnlinePaymentRefused $refused) {
             return response()->json(['reason' => $refused->reason], $refused->status);
         }

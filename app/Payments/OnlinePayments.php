@@ -9,6 +9,7 @@ use App\Payments\Gateway\GatewayEvent;
 use App\Payments\Gateway\PaymentGateway;
 use App\Payments\Gateway\PaymentIntent;
 use App\Payments\Gateway\WebhookRejected;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,6 +30,13 @@ use Throwable;
  */
 final class OnlinePayments
 {
+    /**
+     * How long a started checkout stays the one a second click gets back.
+     *
+     * Past this the link is presumed dead at the provider and a fresh intent replaces it.
+     */
+    private const CHECKOUT_WINDOW_MINUTES = 30;
+
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly ObligationService $obligations,
@@ -55,9 +63,52 @@ final class OnlinePayments
             throw new OnlinePaymentRefused('nothing_outstanding');
         }
 
+        $currency = (string) $obligation['currency'];
+
+        // One open checkout per obligation. A second click while a checkout is still live
+        // gets that same checkout back instead of a second payable intent for the same
+        // money; an intent whose amount no longer matches what is owed (or one older than
+        // the checkout window) is expired first, so it can never settle next to the new
+        // one and be recorded as a second payment on the same obligation.
+        $open = DB::table('online_payment_intents')
+            ->where('provider_id', $providerId)
+            ->where('obligation_id', $obligationId)
+            ->where('status', 'started')
+            ->orderByDesc('created_at')
+            ->get();
+
+        foreach ($open as $existing) {
+            /** @var array<string, mixed> $openRow */
+            $openRow = (array) $existing;
+
+            $stillCurrent = (int) $openRow['amount_minor'] === $outstanding
+                && (string) $openRow['currency'] === $currency
+                && (string) $openRow['gateway'] === $this->gateway->name()
+                && $openRow['checkout_url'] !== null
+                && CarbonImmutable::parse((string) $openRow['created_at'], 'UTC')
+                    ->greaterThan(now()->subMinutes(self::CHECKOUT_WINDOW_MINUTES));
+
+            if ($stillCurrent) {
+                return [
+                    'intent_id' => (string) $openRow['id'],
+                    'gateway' => (string) $openRow['gateway'],
+                    'reference' => (string) $openRow['reference'],
+                    'checkout_url' => (string) $openRow['checkout_url'],
+                    'amount_minor' => (int) $openRow['amount_minor'],
+                    'currency' => (string) $openRow['currency'],
+                    'reused' => true,
+                ];
+            }
+        }
+
+        if ($open->isNotEmpty()) {
+            DB::table('online_payment_intents')
+                ->whereIn('id', $open->map(fn (object $row): string => (string) ((array) $row)['id'])->all())
+                ->update(['status' => 'expired', 'updated_at' => now()]);
+        }
+
         $intentId = (string) Str::uuid();
         $reference = (string) Str::uuid();
-        $currency = (string) $obligation['currency'];
 
         DB::table('online_payment_intents')->insert([
             'id' => $intentId,
@@ -110,6 +161,7 @@ final class OnlinePayments
             'checkout_url' => $checkout->checkoutUrl,
             'amount_minor' => $outstanding,
             'currency' => $currency,
+            'reused' => false,
         ];
     }
 

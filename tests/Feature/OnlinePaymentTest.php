@@ -378,6 +378,48 @@ final class OnlinePaymentTest extends TestCase
         $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $context['obligation'])->count());
     }
 
+    public function test_a_second_click_gets_the_live_checkout_instead_of_a_second_intent(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $this->openTheGate();
+
+        $first = $this->postJson($this->startUrl($context))->assertCreated();
+        $second = $this->postJson($this->startUrl($context))->assertOk();
+
+        // One obligation, one payable intent: the patient who clicked twice sees the same
+        // checkout, and there is no second intent that could settle the same money again.
+        $this->assertSame($first->json('reference'), $second->json('reference'));
+        $this->assertTrue($second->json('reused'));
+        $this->assertSame(1, DB::table('online_payment_intents')->where('obligation_id', $context['obligation'])->count());
+    }
+
+    public function test_a_checkout_older_than_the_window_is_expired_and_replaced(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $this->openTheGate();
+
+        $first = $this->postJson($this->startUrl($context))->assertCreated();
+
+        // The patient came back long after the link died.
+        DB::table('online_payment_intents')
+            ->where('obligation_id', $context['obligation'])
+            ->update(['created_at' => now()->subHours(2)]);
+
+        $second = $this->postJson($this->startUrl($context))->assertCreated();
+
+        $this->assertNotSame($first->json('reference'), $second->json('reference'));
+        $this->assertSame(
+            1,
+            DB::table('online_payment_intents')->where('obligation_id', $context['obligation'])->where('status', 'started')->count()
+        );
+        $this->assertSame(
+            1,
+            DB::table('online_payment_intents')->where('obligation_id', $context['obligation'])->where('status', 'expired')->count()
+        );
+    }
+
     /**
      * A gateway that only counts refund calls, so a test can prove one never happened.
      */
