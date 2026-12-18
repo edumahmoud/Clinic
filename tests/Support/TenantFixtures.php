@@ -74,4 +74,92 @@ trait TenantFixtures
 
         return $id;
     }
+
+    protected function makeDoctorProfile(?string $userId = null): string
+    {
+        $userId ??= $this->makeUser();
+        $id = (string) Str::uuid();
+
+        DB::table('doctor_profiles')->insert([
+            'id' => $id,
+            'user_id' => $userId,
+            'license_number' => (string) random_int(1000000, 9999999),
+            'verification_status' => 'verified',
+            'verified_at' => now(),
+        ]);
+
+        return $id;
+    }
+
+    protected function makeService(string $providerId, string $code = 'CONSULT'): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('provider_services')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'service_code' => $code,
+            'name' => 'Consultation',
+            'default_duration_minutes' => 30,
+            'status' => 'active',
+        ]);
+
+        return $id;
+    }
+
+    protected function makeOffering(string $providerId, string $branchId, string $doctorId, string $serviceId): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('doctor_service_branches')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'branch_id' => $branchId,
+            'doctor_profile_id' => $doctorId,
+            'provider_service_id' => $serviceId,
+            'booking_mode' => 'instant',
+            'duration_minutes' => 30,
+            'price_minor' => 25000,
+            'currency' => 'EGP',
+            'collection_policy' => 'pay_at_clinic',
+            'status' => 'active',
+        ]);
+
+        return $id;
+    }
+
+    protected function makeSchedule(string $providerId, string $offeringId, int $version = 1): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('doctor_schedules')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'offering_id' => $offeringId,
+            'schedule_version' => $version,
+            'timezone' => 'Africa/Cairo',
+            'status' => 'published',
+        ]);
+
+        return $id;
+    }
+
+    protected function makeSlot(string $providerId, string $branchId, string $offeringId, int $version, string $startsAt): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('appointment_slots')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'branch_id' => $branchId,
+            'offering_id' => $offeringId,
+            'schedule_version' => $version,
+            'starts_at' => $startsAt,
+            'ends_at' => date('Y-m-d H:i:s', strtotime($startsAt) + 1800),
+            'capacity' => 1,
+            'status' => 'open',
+        ]);
+
+        return $id;
+    }
 }
