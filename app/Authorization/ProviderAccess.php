@@ -28,7 +28,7 @@ final class ProviderAccess
      */
     public function grantsFor(string $providerId, ?string $branchId = null): array
     {
-        if (! $this->hasActiveMembership($providerId)) {
+        if ($this->hasActiveMembership($providerId) === false) {
             return ['roles' => [], 'capabilities' => []];
         }
 
