@@ -108,7 +108,16 @@ field "provider_id" "$PROVIDER_ID"
 field "status" "$(jqf '.provider.status')"
 field "role" "$(jqf '.membership.role')"
 
-step "the clinic creates a branch, then edits it"
+step "the clinic makes the provider active (local/CI switch) and creates a branch"
+call POST "/api/v1/providers/${PROVIDER_ID}/status" "$CLINIC_TOKEN" '{"status":"active"}'
+expect 200 "provider activation"
+field "status" "$(jqf '.status')"
+
+call POST "/api/v1/providers/${PROVIDER_ID}/branches" "$CLINIC_TOKEN" '{"code":"MAIN","name":"Main branch","city":"Cairo","timezone":"Africa/Cairo"}'
+expect 201 "branch creation"
+BRANCH_ID="$(jqf '.branch_id // empty')"
+field "branch_id" "$BRANCH_ID"
+
 call POST "/api/v1/providers/${PROVIDER_ID}/branches" "$CLINIC_TOKEN" '{"code":"MAIN","name":"Main branch","city":"Cairo","timezone":"Africa/Cairo"}'
 expect 201 "branch creation"
 BRANCH_ID="$(jqf '.branch_id // empty')"
