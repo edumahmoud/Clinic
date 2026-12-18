@@ -80,6 +80,49 @@ Anything still open is listed at the end.
 | P7-03 | Same-offering reschedule keeps the original amount; cross-offering reschedule closes the old obligation and opens a new one at the new price | the same service is the same agreement; a different service is a different price, and the old row stays as history |
 | P7-04 | A cross-offering reschedule is refused with `obligation_settled` once money was taken | the refund for the old service is a human decision |
 
+## Phase 9 — staff management and provider onboarding
+
+| # | Decision | Why |
+|---|---|---|
+| P9-01 | Staff management sits behind the `provider.staff` gate: the active `provider_supervisor` role, or a member granted the `staff` capability | owner decision on Q-09 (18 Dec 2026): a provider can delegate hiring without handing over finance, collection or clinical work; the supervisor always keeps it |
+| P9-02 | A supervisor may not grant themselves a capability or the supervisor role, nor reactivate themselves (403 `self_change`). Demoting or suspending themselves is allowed, but only while another active supervisor remains | the matrix's "no user can grant themselves roles, memberships, clinical scope" rule forbids the grant; a step-down is a reduction, and forbidding it would leave a departing supervisor with no way out except platform support |
+| P9-03 | The last active supervisor cannot be demoted or suspended (409 `last_supervisor`), including by themselves | a provider with no supervisor is unreachable: nobody could add staff, and recovery would need platform support. Since a step-down is only permitted while another supervisor remains, this is also what keeps a provider from emptying its own administration |
+| P9-04 | Adding a member requires an existing user account (`email` or `user_id`); there is no invitation to an unknown address | an invite without a notification layer is a row nobody ever sees; the account must exist first |
+| P9-05 | A re-granted role or capability reactivates the existing row instead of inserting a new one | the schema's unique key covers revoked rows too (MySQL has no partial index), so a second insert would collide |
+| P9-06 | `POST /providers` is open to any signed-in user and leaves the provider `pending` | self-service onboarding is the matrix's "own provider request/status" for a supervisor; `pending` keeps an unverified provider out of the marketplace |
+| P9-07 | Only a supervisor may grant the `provider_supervisor` role or the `staff` capability, and only a supervisor may demote, suspend or reactivate a supervisor's membership (403 `supervisor_required`) | a delegate holding `staff` alone must not be able to widen its own authority or remove the administrator who delegated to it |
+
+## Phase 10 — the clinical note of one visit
+
+| # | Decision | Why |
+|---|---|---|
+| P10-01 | The record is immutable; a correction is a new row pointing at the one it corrects (`corrects_record_id`), and reads return the chain with the newest as `current` | owner decision (18 Dec 2026): a note that changes silently cannot be trusted as a record; the original stays exactly as written and the correction is visible |
+| P10-02 | Corrections are allowed at any time, with no same-day window | owner decision: the author's own correction is the audit trail; a time limit would push corrections outside the system |
+| P10-03 | Only the appointment's doctor writes and only the same doctor corrects; a supervisor cannot write or correct on their behalf | the note belongs to the clinician who saw the patient, and the matrix gives a supervisor no default clinical access |
+| P10-04 | Staff read the note only with the `clinical` capability; the patient reads their own through `/me/appointments/{id}/medical-record` | the matrix's "clinical record read: care scope / own record" rows |
+| P10-05 | The database enforces the shape: composite FK to the appointment, a trigger requiring the appointment's doctor and patient, one original record per appointment via a generated key, and append-only triggers | the same standard as the booking and ledger tables: an invariant the application can break is not an invariant |
+
+## Phase 11 — outbox and in-app notifications
+
+| # | Decision | Why |
+|---|---|---|
+| P11-01 | The event is written in the domain transaction, and delivery happens later from the outbox | an event must exist exactly when the change committed: a rolled-back booking that still notified someone is a lie, and a committed one that notified nobody is a lost promise |
+| P11-02 | Recipients are resolved at write time and stored on the event | the person to tell is who was entitled at the moment it happened, not who holds a role when the dispatcher runs |
+| P11-03 | The patient hears about their own appointment; the desk (active supervisors and `staff` holders) hears about what the patient did, plus no-shows | the desk has to act on new bookings and cancellations, and its own actions are already in front of it. The exact recipient set is open for the owner to confirm (Q-11) |
+| P11-04 | In-app delivery is idempotent through `(user_id, outbox_event_id)`; the dispatcher locks the row and marks it processed in the same transaction | running the sweep twice, or two sweeps at once, must not duplicate a notification |
+| P11-05 | The appointment-event mapping lives in `Outbox::eventForTransition`, fed by `AppointmentHistory::record` | every accepted transition already passes through that one method, so a new transition cannot silently stop notifying |
+
+## Phase 12 — provider reports
+
+| # | Decision | Why |
+|---|---|---|
+| P12-01 | Reports are gated by a new `reports` capability, and the provider supervisor keeps access without it | owner decision: reports have their own permission. The supervisor is included because the person who grants it is the provider's administrator, the same pattern as `staff` (P9-01) |
+| P12-02 | Revenue is read from the payment ledger, per currency, never from the obligation state | the ledger is the fact and the state is a summary of it; adding two currencies together would be a wrong number, not a rounding |
+| P12-03 | `no_show_rate` = no-show / (completed + no-show); `cancellation_rate` = cancelled / all appointments in the range | attendance has to be measured against the visits that were supposed to happen, while a cancellation is measured against bookings; both definitions ship with the numbers |
+| P12-04 | Every report is a single grouped query with the provider id in the WHERE clause, and the totals are folded in PHP from those rows | no N+1 and no cross-tenant read: a report is one query per report, and the provider is always part of it |
+| P12-05 | A `branch_id` or `doctor_profile_id` outside the provider is a 404 | a filter must not become a way to read another tenant's rows |
+| P12-06 | Reports group by UTC hour in SQL and re-bucket into the branch's local day in PHP, using `branches.timezone` | owner decision on Q-12: a clinic's day is its own. MySQL's timezone tables cannot be assumed, and PHP applies Egyptian daylight saving correctly; the SQL window is widened by a day each side and the exact local range is applied after conversion |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
@@ -87,11 +130,18 @@ Anything still open is listed at the end.
 | Q-06 | Service content localisation | `name_ar` and `name_en`, both required, both searched. Not a JSON translation blob (P3-04) |
 | Q-07 | Provider-wide offering versus branch-bound offering | Provider-wide is allowed; the branch is optional on the offering (P3-05) |
 | Q-08 | `schedule_exceptions` approval | Applies immediately, no admin approval step (P3-06) |
+| Q-09 | Whether staff management needs its own capability | Yes: a `staff` capability the supervisor grants, on top of the supervisor role itself (P9-01, P9-07). Owner decision 18 Dec 2026 |
+| Q-10 | Medical record: edit on the same day, or an immutable record with corrections | Immutable, corrections as new records, allowed at any time (P10-01, P10-02). Owner decision 18 Dec 2026 |
+| Q-11 | Who receives each notification | Approved as built (P11-03): the patient for their own appointment, the desk for patient-initiated changes and no-shows. Owner decision 18 Dec 2026 |
+| Q-12 | Which day a report groups by | The branch's local day (P12-06). Owner decision 18 Dec 2026 |
+
 
 ## Still open
 
 | # | Question | Current state |
 |---|---|---|
+
+
 | Q-01 | `provider_type` has no `CHECK` constraint | the taxonomy is not fixed yet, so the column accepts any value rather than freezing a wrong list |
 | — | Whether a cancelled or rescheduled appointment should notify anyone | no notification/outbox layer exists yet |
 | — | Refund policy on a cross-offering reschedule (partial, fees) | the ledger records what staff decide; no policy is coded |

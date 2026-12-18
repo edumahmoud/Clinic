@@ -1,0 +1,32 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * A patch carries the fields it changes: `role` replaces the member's role,
+ * `capabilities` replaces the whole capability set (an empty array clears it).
+ */
+final class UpdateProviderMemberRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        return [
+            'role' => ['sometimes', Rule::in(['provider_supervisor', 'doctor', 'booking_employee'])],
+            'capabilities' => ['sometimes', 'array'],
+            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff'])],
+        ];
+    }
+}

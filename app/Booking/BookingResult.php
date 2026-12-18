@@ -34,6 +34,7 @@ final readonly class BookingResult
         public ?string $reason = null,
         public bool $replayed = false,
         public bool $created = false,
+        public ?string $reference = null,
     ) {}
 
     public function isSuccess(): bool

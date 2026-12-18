@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Booking\BranchTime;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\MarketplaceAvailabilityRequest;
+use App\Scheduling\Availability;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * The public marketplace, as seen by a signed-in patient.
+ *
+ * No provider membership is needed here — a patient is not a member of the clinic
+ * they book at — so these routes carry authentication only. What they never do is
+ * show a provider that is not active: a suspended provider is a 404, not a hidden
+ * row with partial data.
+ */
+final class MarketplaceController extends Controller
+{
+    public function providers(Request $request): JsonResponse
+    {
+        $perPage = min(50, max(1, (int) $request->query('per_page', '20')));
+
+        $page = DB::table('providers')
+            ->where('status', 'active')
+            ->orderBy('display_name')
+            ->paginate($perPage);
+
+        return response()->json([
+            'data' => array_map(static function (object $row): array {
+                /** @var array<string, mixed> $provider */
+                $provider = (array) $row;
+
+                return [
+                    'id' => (string) $provider['id'],
+                    'display_name' => (string) $provider['display_name'],
+                    'provider_type' => (string) $provider['provider_type'],
+                    'country_code' => (string) $provider['country_code'],
+                    'default_currency' => (string) $provider['default_currency'],
+                ];
+            }, $page->items()),
+            'meta' => [
+                'total' => $page->total(),
+                'per_page' => $page->perPage(),
+                'current_page' => $page->currentPage(),
+                'last_page' => $page->lastPage(),
+            ],
+        ]);
+    }
+
+    public function offerings(string $provider): JsonResponse
+    {
+        $this->assertActiveProvider($provider);
+
+        $services = DB::table('provider_services')
+            ->where('provider_id', $provider)
+            ->where('status', 'active')
+            ->orderBy('name_en')
+            ->get()
+            ->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name_ar' => (string) ((array) $row)['name_ar'],
+                'name_en' => (string) ((array) $row)['name_en'],
+                'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
+            ]);
+
+        $offerings = DB::table('doctor_service_branches')
+            ->where('provider_id', $provider)
+            ->where('status', 'active')
+            ->orderBy('created_at')
+            ->get()
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $offering */
+                $offering = (array) $row;
+
+                return [
+                    'id' => (string) $offering['id'],
+                    'service_id' => (string) $offering['provider_service_id'],
+                    'doctor_profile_id' => (string) $offering['doctor_profile_id'],
+                    'branch_id' => $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
+                    'booking_mode' => (string) $offering['booking_mode'],
+                    'duration_minutes' => (int) $offering['duration_minutes'],
+                    'price_minor' => (int) $offering['price_minor'],
+                    'currency' => (string) $offering['currency'],
+                    'collection_policy' => (string) $offering['collection_policy'],
+                ];
+            });
+
+        return response()->json([
+            'provider_id' => $provider,
+            'services' => $services,
+            'offerings' => $offerings,
+        ]);
+    }
+
+    public function availability(
+        MarketplaceAvailabilityRequest $request,
+        Availability $availability,
+        string $offering,
+    ): JsonResponse {
+        $record = DB::table('doctor_service_branches')->where('id', $offering)->first();
+
+        if ($record === null) {
+            throw new NotFoundHttpException('Offering not found.');
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $record;
+        $providerId = (string) $row['provider_id'];
+
+        $this->assertActiveProvider($providerId);
+
+        $timezone = $row['branch_id'] === null
+            ? $this->scheduleTimezone($providerId, $offering)
+            : BranchTime::timezone($providerId, (string) $row['branch_id']);
+
+        $from = CarbonImmutable::createFromFormat('Y-m-d', $request->from(), $timezone)?->startOfDay()->utc();
+        $to = CarbonImmutable::createFromFormat('Y-m-d', $request->to(), $timezone)?->endOfDay()->utc();
+
+        abort_if($from === null || $to === null, 422);
+
+        return response()->json([
+            'offering_id' => $offering,
+            'timezone' => $timezone,
+            'from' => $request->from(),
+            'to' => $request->to(),
+            'slots' => $availability->forOffering($providerId, $offering, $from, $to)->values()->all(),
+        ]);
+    }
+
+    private function assertActiveProvider(string $providerId): void
+    {
+        $exists = DB::table('providers')
+            ->where('id', $providerId)
+            ->where('status', 'active')
+            ->exists();
+
+        abort_unless($exists, 404);
+    }
+
+    private function scheduleTimezone(string $providerId, string $offeringId): string
+    {
+        $timezone = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->orderByDesc('schedule_version')
+            ->value('timezone');
+
+        return is_string($timezone) && $timezone !== '' ? $timezone : 'Africa/Cairo';
+    }
+}
