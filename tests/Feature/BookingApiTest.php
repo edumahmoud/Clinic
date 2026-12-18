@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -126,14 +127,14 @@ final class BookingApiTest extends TestCase
         $context = $this->context();
         $this->actingAsPatient($context);
 
-        $this->postJson('/api/v1/appointments', [
-            'slot_id' => $context['slot'],
-            'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'key-api-3'])->assertCreated();
+        // Someone already holds the slot.
+        (new BookingService)->book(
+            $context['provider'], $context['slot'], $this->makePatient(), $this->makeUser(), 'key-seed'
+        );
 
         $conflict = $this->postJson('/api/v1/appointments', [
             'slot_id' => $context['slot'],
-            'patient_id' => $this->makePatient($this->makeUser()),
+            'patient_id' => $context['patient'],
         ], ['Idempotency-Key' => 'key-api-4']);
 
         $conflict->assertStatus(409);
@@ -166,13 +167,12 @@ final class BookingApiTest extends TestCase
     public function test_someone_else_cannot_cancel_an_appointment(): void
     {
         $context = $this->context();
-        $this->actingAsPatient($context);
 
-        $appointmentId = $this->postJson('/api/v1/appointments', [
-            'slot_id' => $context['slot'],
-            'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'key-api-6'])->json('appointment_id');
+        $appointmentId = (new BookingService)->book(
+            $context['provider'], $context['slot'], $context['patient'], $this->makeUser(), 'key-seed'
+        )->appointmentId;
 
+        // A stranger with a valid token, and no membership in the provider.
         $this->authenticate($this->makeUser());
 
         $this->postJson('/api/v1/appointments/'.$appointmentId.'/cancel', [
@@ -193,19 +193,19 @@ final class BookingApiTest extends TestCase
         $free = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-02 09:00:00');
         $taken = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-03 09:00:00');
 
-        $this->postJson('/api/v1/appointments', [
-            'slot_id' => $taken,
-            'patient_id' => $this->makePatient($this->makeUser()),
-        ], ['Idempotency-Key' => 'key-api-8'])->assertCreated();
+        (new BookingService)->book(
+            $context['provider'], $taken, $this->makePatient(), $this->makeUser(), 'key-seed'
+        );
+
+        // A slot someone else holds is refused, and nothing moves.
+        $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $taken])
+            ->assertStatus(409);
 
         $moved = $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $free]);
 
         $moved->assertCreated();
         $moved->assertJsonPath('status', 'rescheduled');
         $this->assertNotSame($appointmentId, $moved->json('appointment_id'));
-
-        $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $taken])
-            ->assertStatus(409);
     }
 
     public function test_the_doctor_schedule_lists_published_versions_only(): void
