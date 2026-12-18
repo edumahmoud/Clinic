@@ -44,6 +44,30 @@ final class MarketplaceApiTest extends TestCase
         $offerings->assertJsonPath('offerings.0.price_minor', 25000);
     }
 
+    public function test_the_marketplace_names_the_doctor_and_the_branch(): void
+    {
+        $context = $this->context();
+        $patientUser = $this->makeUser();
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $patientUser]);
+        $doctorUser = (string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id');
+        DB::table('users')->where('id', $doctorUser)->update(['name' => 'Dr. Salma Fathy']);
+
+        $this->authenticate($patientUser);
+
+        $offerings = $this->getJson("/api/v1/marketplace/providers/{$context['provider']}/offerings");
+        $offerings->assertOk();
+        $offerings->assertJsonPath('offerings.0.doctor_name', 'Dr. Salma Fathy');
+        $offerings->assertJsonPath('offerings.0.branch_name', 'Fixture Branch');
+
+        $availability = $this->getJson(
+            "/api/v1/marketplace/offerings/{$context['offering']}/availability?from=2027-06-01&to=2027-06-30"
+        );
+        $availability->assertOk();
+        $availability->assertJsonPath('doctor_name', 'Dr. Salma Fathy');
+        $availability->assertJsonPath('branch_name', 'Fixture Branch');
+        $availability->assertJsonPath('slots.0.branch_name', 'Fixture Branch');
+    }
+
     public function test_the_marketplace_requires_a_token(): void
     {
         $context = $this->context();

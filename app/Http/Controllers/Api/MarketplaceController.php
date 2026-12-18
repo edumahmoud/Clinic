@@ -71,14 +71,31 @@ final class MarketplaceController extends Controller
                 'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
             ]);
 
+        // Names, not just ids: a patient chooses a doctor by name, and the branch is
+        // where they will go. Neither is secret; the speciality is still open (Q-01).
+        $doctorNames = DB::table('doctor_profiles as d')
+            ->join('users as u', 'u.id', '=', 'd.user_id')
+            ->whereIn('d.id', DB::table('doctor_service_branches')
+                ->where('provider_id', $provider)
+                ->where('status', 'active')
+                ->pluck('doctor_profile_id'))
+            ->pluck('u.name', 'd.id');
+
+        $branchNames = DB::table('branches')
+            ->where('provider_id', $provider)
+            ->pluck('name', 'id');
+
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
             ->where('status', 'active')
             ->orderBy('created_at')
             ->get()
-            ->map(static function (object $row): array {
+            ->map(static function (object $row) use ($doctorNames, $branchNames): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
+
+                $doctorId = (string) $offering['doctor_profile_id'];
+                $branchId = $offering['branch_id'] === null ? null : (string) $offering['branch_id'];
 
                 return [
                     'id' => (string) $offering['id'],
@@ -90,6 +107,8 @@ final class MarketplaceController extends Controller
                     'price_minor' => (int) $offering['price_minor'],
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
+                    'doctor_name' => $doctorNames[$doctorId] ?? null,
+                    'branch_name' => $branchId === null ? null : ($branchNames[$branchId] ?? null),
                 ];
             });
 
@@ -126,12 +145,33 @@ final class MarketplaceController extends Controller
 
         abort_if($from === null || $to === null, 422);
 
+        $doctorName = DB::table('doctor_profiles as d')
+            ->join('users as u', 'u.id', '=', 'd.user_id')
+            ->where('d.id', (string) $row['doctor_profile_id'])
+            ->value('u.name');
+
+        $branchId = $row['branch_id'] === null ? null : (string) $row['branch_id'];
+        $branchName = $branchId === null
+            ? null
+            : DB::table('branches')->where('id', $branchId)->value('name');
+
+        $slots = $availability->forOffering($providerId, $offering, $from, $to)
+            ->map(static fn (array $slot): array => $slot + [
+                'branch_id' => $branchId,
+                'branch_name' => $branchName === null ? null : (string) $branchName,
+            ])
+            ->values()
+            ->all();
+
         return response()->json([
             'offering_id' => $offering,
+            'doctor_name' => $doctorName === null ? null : (string) $doctorName,
+            'branch_id' => $branchId,
+            'branch_name' => $branchName === null ? null : (string) $branchName,
             'timezone' => $timezone,
             'from' => $request->from(),
             'to' => $request->to(),
-            'slots' => $availability->forOffering($providerId, $offering, $from, $to)->values()->all(),
+            'slots' => $slots,
         ]);
     }
 

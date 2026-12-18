@@ -1,5 +1,4 @@
 :root {
-  /* Design tokens: teal green, white cards, one mobile frame (390 x 844). */
   --color-teal-900: #0b4f4a;
   --color-teal-700: #0f766e;
   --color-teal-500: #14b8a6;
@@ -17,16 +16,15 @@
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --space-7: 48px;
   --font-sans: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 6%), 0 8px 24px rgb(15 23 42 / 6%);
+  --content-max: 1440px;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
-html,
-body {
+html, body {
   margin: 0;
   padding: 0;
   background: var(--color-page);
@@ -35,13 +33,68 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.frame {
-  width: 100%;
-  max-width: 390px;
-  min-height: 844px;
-  margin: 0 auto;
-  padding: var(--space-5) var(--space-4) var(--space-6);
+a { color: inherit; }
+
+/* The web shell: a header across the top and a content column that grows with the
+   screen, with a sidebar from 1024px up. Never a scaled phone. */
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
+
+.shell-header {
+  background: var(--color-surface);
+  border-block-end: 1px solid var(--color-border);
+  padding: var(--space-4) var(--space-6);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--color-teal-900);
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--color-teal-700);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.shell-body {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-6);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-5);
+}
+
+@media (min-width: 1024px) {
+  .shell-body { grid-template-columns: 320px 1fr; padding: var(--space-6) var(--space-7); }
+}
+
+.sidebar { display: flex; flex-direction: column; gap: var(--space-4); }
+
+.main { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+
+.page-title { font-size: 28px; line-height: 1.2; margin: 0; }
+@media (min-width: 1440px) { .page-title { font-size: 32px; } }
 
 .card {
   background: var(--color-surface);
@@ -51,21 +104,9 @@ body {
   padding: var(--space-5);
 }
 
-.stack > * + * {
-  margin-block-start: var(--space-3);
-}
+.stack > * + * { margin-block-start: var(--space-3); }
 
-.title {
-  font-size: 24px;
-  line-height: 1.25;
-  margin: 0;
-}
-
-.muted {
-  color: var(--color-muted);
-  font-size: 14px;
-  margin: 0;
-}
+.muted { color: var(--color-muted); font-size: 14px; margin: 0; }
 
 .pill {
   display: inline-block;
@@ -74,31 +115,88 @@ body {
   color: var(--color-teal-900);
   font-size: 12px;
   padding: var(--space-1) var(--space-3);
-}
-
-.button {
-  display: block;
-  width: 100%;
-  border: 0;
-  border-radius: var(--radius-pill);
-  background: var(--color-teal-700);
-  color: #ffffff;
-  font-size: 16px;
-  padding: var(--space-3) var(--space-4);
-  text-align: center;
   text-decoration: none;
 }
 
-.locale-switch {
-  display: flex;
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: var(--space-2);
-  justify-content: flex-end;
-  font-size: 13px;
+  background: var(--color-teal-700);
+  color: #fff;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: var(--space-3) var(--space-5);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
 }
 
-.topbar { display: flex; align-items: center; justify-content: space-between; margin-block-end: var(--space-3); }
-.topbar a { text-decoration: none; }
-.error { color: #b42318; background: #fef3f2; border: 1px solid #fecdca; border-radius: var(--radius-card); padding: var(--space-3) var(--space-4); font-size: 14px; margin: 0; }
-.reference { font-size: 28px; font-weight: 700; letter-spacing: 0.06em; color: var(--color-teal-900); margin: 0; }
-.row { display: flex; justify-content: space-between; gap: var(--space-3); }
-.skeleton { background: #eef2f1; border-radius: var(--radius-card); height: 72px; }
+.button:disabled { opacity: 0.6; cursor: progress; }
+
+.button-secondary {
+  background: var(--color-surface);
+  color: var(--color-teal-900);
+  border: 1px solid var(--color-border);
+}
+
+/* Lists of things become a grid as soon as there is room for one. */
+.grid {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: 1fr;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (min-width: 768px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1440px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.tile { display: block; text-decoration: none; color: inherit; height: 100%; }
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--color-teal-100);
+  color: var(--color-teal-900);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+
+.row { display: flex; align-items: center; gap: var(--space-3); }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+
+.error {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: var(--radius-card);
+  padding: var(--space-3) var(--space-4);
+  font-size: 14px;
+  margin: 0;
+}
+
+.reference { font-size: 32px; font-weight: 700; letter-spacing: 0.06em; color: var(--color-teal-900); margin: 0; }
+
+.skeleton { background: #eef2f1; border-radius: var(--radius-card); height: 96px; }
+
+.slot-list { display: grid; gap: var(--space-3); grid-template-columns: 1fr; list-style: none; margin: 0; padding: 0; }
+@media (min-width: 768px) { .slot-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1440px) { .slot-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.field { display: block; }
+.field input {
+  width: 100%;
+  padding: 12px;
+  margin-block-start: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  font-size: 15px;
+}
+
+.auth { max-width: 440px; margin: var(--space-7) auto; }

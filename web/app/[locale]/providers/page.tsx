@@ -1,8 +1,15 @@
 import Link from 'next/link';
 import { ApiError, apiFetch } from '@/lib/api';
-import { LocaleSwitch } from '@/components/LocaleSwitch';
 import { dictionary, isLocale, type Locale } from '@/lib/i18n';
 import type { Paginated, Provider } from '@/lib/types';
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0))
+    .join('');
+}
 
 export default async function ProvidersPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -16,37 +23,48 @@ export default async function ProvidersPage({ params }: { params: Promise<{ loca
     const page = await apiFetch<Paginated<Provider>>('/api/v1/marketplace/providers');
     providers = page.data;
   } catch (caught) {
-    error = caught instanceof ApiError ? `API ${caught.status}` : 'Network error';
+    error = caught instanceof ApiError ? (t.loadError ?? 'error') : (t.loadError ?? 'error');
   }
 
   return (
-    <main className="stack">
-      <header className="topbar">
-        <Link href={`/${active}`} className="pill">
-          ←
-        </Link>
-        <LocaleSwitch locale={active} />
-      </header>
-      <h1 className="title">{t.providers}</h1>
+    <>
+      <aside className="sidebar">
+        <h1 className="page-title">{t.providers}</h1>
+        <p className="muted">{t.tagline}</p>
+        <div className="card stack">
+          <p className="muted">{providers.length}</p>
+          <span className="pill">{t.providers}</span>
+        </div>
+      </aside>
 
-      {error !== null ? (
-        <p className="card muted" role="alert">
-          {error}
-        </p>
-      ) : providers.length === 0 ? (
-        <p className="card muted">—</p>
-      ) : (
-        <ul className="stack" style={{ listStyle: 'none', padding: 0 }}>
-          {providers.map((provider) => (
-            <li key={provider.id}>
-              <Link className="card stack" href={`/${active}/providers/${provider.id}`} style={{ display: 'block', textDecoration: 'none' }}>
-                <strong>{provider.display_name}</strong>
-                <span className="pill">{provider.default_currency}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </main>
+      <section className="main">
+        {error !== null ? (
+          <p className="card error" role="alert">
+            {error}
+          </p>
+        ) : providers.length === 0 ? (
+          <p className="card muted">{t.noProviders}</p>
+        ) : (
+          <ul className="grid">
+            {providers.map((provider) => (
+              <li key={provider.id}>
+                <Link className="card tile stack" href={`/${active}/providers/${provider.id}`}>
+                  <span className="row">
+                    <span className="avatar" aria-hidden="true">
+                      {initials(provider.display_name)}
+                    </span>
+                    <strong>{provider.display_name}</strong>
+                  </span>
+                  <span className="row-between">
+                    <span className="muted">{provider.provider_type}</span>
+                    <span className="pill">{provider.default_currency}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
   );
 }
