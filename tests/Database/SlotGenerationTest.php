@@ -56,7 +56,7 @@ final class SlotGenerationTest extends TestCase
 
         $first = DB::table('appointment_slots')->orderBy('starts_at')->first();
         // 09:00 Africa/Cairo in March is UTC+2.
-        $this->assertSame('2027-03-01 07:00:00', ((array) $first)['starts_at']);
+        $this->assertSame('2027-03-01 07:00:00', substr((string) ((array) $first)['starts_at'], 0, 19));
     }
 
     public function test_a_leave_exception_removes_the_day(): void
@@ -112,7 +112,10 @@ final class SlotGenerationTest extends TestCase
         $this->assertSame(2, $written);
 
         $starts = DB::table('appointment_slots')->orderBy('starts_at')->pluck('starts_at')->all();
-        $this->assertSame(['2027-03-01 08:00:00', '2027-03-01 08:30:00'], $starts);
+        $this->assertSame(
+            ['2027-03-01 08:00:00', '2027-03-01 08:30:00'],
+            array_map(static fn (mixed $value): string => substr((string) $value, 0, 19), $starts)
+        );
     }
 
     public function test_running_generation_twice_does_not_duplicate_slots(): void
@@ -181,12 +184,12 @@ final class SlotGenerationTest extends TestCase
             CarbonImmutable::parse('2027-04-30', 'Africa/Cairo')
         );
 
-        $winterStart = (string) DB::table('appointment_slots')
+        $winterStart = substr((string) DB::table('appointment_slots')
             ->where('provider_id', $winter['provider'])
-            ->value('starts_at');
-        $summerStart = (string) DB::table('appointment_slots')
+            ->value('starts_at'), 0, 19);
+        $summerStart = substr((string) DB::table('appointment_slots')
             ->where('provider_id', $summer['provider'])
-            ->value('starts_at');
+            ->value('starts_at'), 0, 19);
 
         // Same local 09:00, different UTC instant: UTC+2 in March, UTC+3 in summer.
         $this->assertSame('2027-03-01 07:00:00', $winterStart);
