@@ -1,82 +1,133 @@
 # ClinicFlow
 
-Healthcare marketplace connecting patients with independent doctors, clinics, and medical centers.
+Healthcare marketplace connecting patients with independent doctors, clinics and medical
+centres. Egypt first (`EG`), designed for more countries later.
 
-**Status:** Complete design package drafted; implementation, executable MySQL prototype, security/load testing, legal approvals and production deployment remain separate phases. This repository currently contains design documentation only; it does not contain application code or production database migrations.
+**Status:** the backend is built and running. The API is complete under `/api/v1` with
+**161 tests / 653 assertions** green on MySQL 8.4 in CI, and a scripted end-to-end
+journey (`scripts/smoke-journey/run.sh`) that walks the whole flow over real HTTP
+without seeding anything. **The front end is not built yet** — no web or mobile client
+exists in this repository.
 
-**Initial market:** Egypt (`EG`), with an extensible design for future countries. See [Egypt-First Rollout Baseline](docs/product/egypt-first-rollout.md).
+## What is built
 
-## Product scope
+| Area | What works |
+| --- | --- |
+| Identity | register, sign in, bearer token and SPA session from the same endpoints, `me`, logout; patient and doctor self-service profiles (`/me/patient`, `/me/doctor`) |
+| Tenancy | providers, branches, memberships, role and capability grants, tenant integrity through composite foreign keys |
+| Staff | add a member, change role and capabilities, suspend and activate; `staff` capability delegation; nobody edits their own authority and the last supervisor is protected |
+| Catalogue | branches, services, offerings (price, duration, booking mode, collection policy), weekly doctor schedules and idempotent slot generation |
+| Scheduling | slot generation from a schedule version, availability reads, DST-safe branch-local service dates |
+| Booking | atomic booking under per-doctor/per-date guard rows, idempotency keys, holds and expiry sweep, cancel and reschedule, short readable booking reference (`CF-7K3M9A`) |
+| Lifecycle | approve, reject, check-in, start, complete, no-show, with an append-only status history |
+| Payments | obligations derived from an append-only cash ledger, payments, refunds, void before money |
+| Marketplace | public provider directory, offerings and availability for any signed-in patient |
+| Medical record | one diagnosis/notes note per visit, immutable, corrected by new rows, with database-enforced author and patient |
+| Notifications | transactional outbox, in-app inbox, read state; the delivery channel is not built |
+| Reports | appointments by day/doctor/status, revenue from the ledger per branch and currency, no-show and cancellation rates — all in the branch's local days |
+| Platform | platform-admin grant, pending-provider queue, activation and suspension of providers |
 
-- Marketplace discovery for doctors, clinics, branches, specialties, and services.
-- One Flutter application with role- and membership-aware experiences.
-- Web portal using Next.js and TypeScript.
-- Laravel API backed by MySQL 8.4 LTS (InnoDB).
-- Instant and clinic-approval appointment booking.
-- Patient medical records, encounters, diagnoses, and prescriptions in the initial product scope.
-- Multi-provider operations with strict tenant and membership boundaries.
+Design decisions and their reasons are in [docs/execution/DECISIONS.md](docs/execution/DECISIONS.md);
+the API shape is in [docs/execution/API_CONTRACT.md](docs/execution/API_CONTRACT.md).
+
+## Running it locally
+
+You need PHP 8.4, Composer, and MySQL 8.4.
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+
+# create the databases first, for example:
+#   CREATE DATABASE clinicflow CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+#   CREATE DATABASE clinicflow_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+
+php artisan migrate
+php artisan serve            # http://127.0.0.1:8000
+```
+
+`DB_*` in `.env` points at your MySQL 8.4 instance; `DB_TEST_DATABASE` is the database
+the test suite uses. Triggers are created by the migrations, so the database user needs
+`TRIGGER` (on a managed MySQL that means `SET GLOBAL log_bin_trust_function_creators = 1`
+or the equivalent grant).
+
+Background work runs from the scheduler:
+
+```bash
+php artisan schedule:work    # releases expired holds and drains the outbox every minute
+```
+
+To make an account a platform administrator (the first grant is deliberately not an
+HTTP route):
+
+```bash
+php artisan platform:grant-admin you@example.com
+```
+
+## Checks
+
+```bash
+./vendor/bin/pint --test          # code style
+./vendor/bin/phpstan analyse      # static analysis
+php artisan test                  # the whole suite, on MySQL 8.4
+```
+
+CI runs the same three steps plus the smoke journey:
+
+```bash
+BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh
+```
+
+That script registers accounts, onboards a provider, builds its catalogue, publishes a
+schedule, generates slots, books as a patient, races a duplicate booking, replays an
+idempotency key, approves as the clinic, reads both inboxes and reads the reports —
+printing every status code and the fields that matter.
+
+## Not built
+
+- The web and mobile front ends. Nothing in this repository renders a screen.
+- Any external notification channel (email, SMS, push). The outbox is the seam.
+- Payment gateways and webhooks: the ledger records what staff take at the desk.
+- Provider self-verification: a provider stays `pending` until a platform admin opens it.
+- The launch gates G-01..G-07 in [docs/execution/OPEN_GATES.md](docs/execution/OPEN_GATES.md),
+  which wait on commercial, legal and clinical decisions.
+
+## Documentation
+
+Execution records (start here):
+
+- [API Contract](docs/execution/API_CONTRACT.md) — every route, its guard and its errors.
+- [Decisions](docs/execution/DECISIONS.md) — the choices made while building, with reasons.
+- [GLM Final Review](docs/execution/GLM_FINAL_REVIEW.md) — the ordered review list and the open questions.
+- [Open Gates](docs/execution/OPEN_GATES.md) — what still needs an owner decision.
+- Phase notes: `docs/execution/PHASE_1..PHASE_13`.
+
+Design package:
+
+- [Database Engine Decision — MySQL 8.4 LTS/InnoDB](docs/architecture/database-engine-decision-mysql-84.md)
+- [Physical Database Design v2](docs/database/physical-database-design-v2.md)
+- [Data Dictionary v2](docs/database/data-dictionary-v2.md)
+- [Authorization Matrix v1](docs/security/authorization-matrix-v1.md)
+- [Booking State Machine and Concurrency Plan v1](docs/booking/booking-state-machine-and-concurrency-v1.md)
+- [API Contract Catalogue v1](docs/api/api-contract-catalogue-v1.md)
+- [Hybrid Medical Record Access Model](docs/security/hybrid-medical-record-access-model-v1.md)
+- [Threat Model and Security Go-Live Gate v1](docs/security/threat-model-and-go-live-gate-v1.md)
+- [Architecture Decisions](docs/architecture/architecture-decisions.md)
+- [Egypt-First Rollout Baseline](docs/product/egypt-first-rollout.md)
+- [Egypt Regulatory & Commercial Research v1](docs/compliance/egypt-regulatory-commercial-research-v1.md)
+- [Deployment, SRE and Runbooks v1](docs/operations/deployment-sre-and-runbooks-v1.md)
+- [End-to-End Delivery Plan v1](docs/planning/end-to-end-delivery-plan-v1.md)
+- [Complete System Architecture v1](docs/architecture/system-architecture-v1.md)
 
 ## Architecture direction
 
 | Area | Decision |
-|---|---|
-| Backend | Laravel modular monolith |
+| --- | --- |
+| Backend | Laravel modular monolith, PHP 8.4 |
 | Database | MySQL 8.4 LTS (InnoDB) |
-| Web | Next.js + TypeScript |
-| Mobile | Flutter, one app for all roles |
-| Cache and queues | Redis + Laravel Queues / Horizon |
-| API | Versioned REST under `/api/v1`, documented with OpenAPI |
-| Booking consistency | InnoDB transactions, row locks, generated-column unique constraints, idempotency |
-| Authorization | RBAC + ABAC, enforced server-side |
-| Events | Transactional Outbox and idempotent consumers |
-| Observability | OpenTelemetry, metrics, structured logs, error monitoring |
-| File storage | Private S3-compatible object storage |
-
-Start with a modular monolith and explicit module boundaries. Extract services only when measured operational needs justify the additional distributed-systems complexity.
-
-## Documentation
-
-- [Database Engine Decision — MySQL 8.4 LTS/InnoDB](docs/architecture/database-engine-decision-mysql-84.md) — final engine decision and MySQL-specific booking/integrity rules.
-- [Architecture Decisions](docs/architecture/architecture-decisions.md)
-- [Security and Privacy Baseline](docs/security/security-and-privacy-baseline.md)
-- [Egypt-First Rollout Baseline](docs/product/egypt-first-rollout.md)
-- [Database Blueprint v2 Review](docs/database/database-blueprint-v2-review.md) — approved booking, payment, hybrid medical record, tenant integrity, performance, and observability corrections.
-- [Approved Product Decisions](docs/architecture/approved-product-decisions.md) — instant/approval booking, online/in-clinic payment, and hybrid medical record.
-- [Hybrid Medical Record Access Model](docs/security/hybrid-medical-record-access-model.md) — visibility scopes, authorization dimensions, role boundaries, and audit requirements.
-- [Logical ERD v2](docs/database/erd-logical-v2.md) — corrected tenant, schedule, booking, occupancy, clinical and finance relationships.
-- [Data Dictionary v2](docs/database/data-dictionary-v2.md) — canonical logical entities, fields, constraints and index requirements.
-- [Archived Database Architecture Review v2](docs/reviews/database-architecture-review-v2.md) — preserved P0/P1 findings and implementation gates from the historical review.
-- [Archived Independent ERD & Data Dictionary Review v1](docs/reviews/erd-data-dictionary-independent-review-v1.md) — preserved independent findings and severity-ranked review record.
-- [ERD v2 Decisions and Open Gates](docs/architecture/erd-v2-decisions-and-open-gates.md) — adopted decisions and unresolved legal/business/clinical launch gates.
-- [Egypt Regulatory & Commercial Research v1](docs/compliance/egypt-regulatory-commercial-research-v1.md) — PDPL, medical confidentiality, CBE/PSP, ETA, commission policy and go-live blockers.
-- [Authorization Matrix v1](docs/security/authorization-matrix-v1.md) — role boundaries and ABAC requirements.
-- [Booking State Machine and Concurrency Plan v1](docs/booking/booking-state-machine-and-concurrency-v1.md) — lifecycle transitions, locking protocol, and MySQL/InnoDB test plan.
-- [Complete System Architecture v1](docs/architecture/system-architecture-v1.md) — modules, web/mobile clients, core flows, scalability and SLOs.
-- [Physical Database Design v2](docs/database/physical-database-design-v2.md) — MySQL/InnoDB integrity, tenant key matrix, booking atomicity, ledger, consent, indexes and migration order.
-- [API Contract Catalogue v1](docs/api/api-contract-catalogue-v1.md) — endpoint families, authorization and idempotency requirements.
-- [Threat Model and Security Go-Live Gate v1](docs/security/threat-model-and-go-live-gate-v1.md) — STRIDE/abuse cases, security controls and release blockers.
-- [Deployment, SRE and Runbooks v1](docs/operations/deployment-sre-and-runbooks-v1.md) — environments, CI/CD, monitoring, recovery and incident procedures.
-- [End-to-End Delivery Plan v1](docs/planning/end-to-end-delivery-plan-v1.md) — phased execution, team workstreams and acceptance gates.
-
-
-## Non-negotiable engineering guardrails
-
-1. A booking must never be confirmed twice for the same capacity.
-2. MySQL/InnoDB is the source of truth for appointment availability and booking.
-3. Payment, webhook, and booking workflows must be idempotent and race-safe.
-4. Tenant scope and authorization must be checked on every server-side operation.
-5. Medical records are private clinical data; platform administration does not imply unrestricted clinical access.
-6. Sensitive reads and writes must be auditable.
-7. Never commit real patient data, secrets, access tokens, OTPs, or production credentials.
-8. Do not claim high-scale readiness without workload definition, load tests, and measured SLOs.
-
-## Current phase
-
-**Phase 1 — MySQL 8.4/InnoDB foundation and architecture documentation.**
-
-The schema documented here is a proposed design baseline, not an executable migration or production-ready schema. Before implementation, each module requires reviewed migrations, authorization rules, data-retention decisions, and automated tests.
-
-
-## Implementation handoff
-
-- [GLM Execution Master Prompt](docs/GLM_EXECUTION_MASTER_PROMPT.md) — the single authoritative execution brief for GLM to implement the system in this repository. Read it before making code changes.
+| API | versioned REST under `/api/v1` |
+| Booking consistency | transactions, guard rows, generated-column unique constraints, idempotency keys |
+| Authorization | RBAC + ABAC, enforced server-side from the database |
+| Events | transactional outbox |
+| Web and mobile | Next.js and Flutter — not built yet |
