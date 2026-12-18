@@ -44,7 +44,7 @@ Read and follow the final database decision first: `docs/architecture/database-e
 
 Read and follow:
 - `docs/architecture/system-architecture-v1.md`
-- `docs/database/physical-database-design-v1.md`
+- `docs/database/physical-database-design-v2.md`
 - `docs/database/data-dictionary-v2.md`
 - `docs/database/erd-logical-v2.md`
 - `docs/api/api-contract-catalogue-v1.md`
