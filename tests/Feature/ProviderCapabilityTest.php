@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -120,22 +121,16 @@ final class ProviderCapabilityTest extends TestCase
         ]);
 
         foreach ($capabilities as $capability) {
-            DB::table('provider_capability_assignments')->insert([
-                'id' => (string) Str::uuid(),
-                'provider_id' => $providerId,
-                'membership_id' => $membershipId,
-                'capability' => $capability,
-                'status' => 'active',
-                'starts_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
+            $this->makeCapabilityGrant($providerId, $membershipId, $capability);
         }
 
         return $userId;
     }
 
     /**
+     * A real booking, so the obligation and the appointment are the rows the product
+     * itself would have written.
+     *
      * @return array{provider: string, appointment: string, obligation: string}
      */
     private function context(): array
@@ -147,25 +142,25 @@ final class ProviderCapabilityTest extends TestCase
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         DB::table('doctor_service_branches')->where('id', $offering)->update(['booking_mode' => 'approval']);
 
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-09-01 09:00:00');
         $patient = $this->makePatient();
-        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null);
-        DB::table('appointments')->where('id', $appointment)->update(['status' => 'pending_approval']);
+        $bookedBy = $this->makeUser();
 
-        $obligation = (string) Str::uuid();
-        DB::table('payment_obligations')->insert([
-            'id' => $obligation,
-            'provider_id' => $provider,
-            'appointment_id' => $appointment,
-            'amount_minor' => 25000,
-            'currency' => 'EGP',
-            'collection_policy' => 'pay_at_clinic',
-            'price_minor' => 25000,
-            'state' => 'unpaid',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        $result = (new BookingService)->book($provider, $slot, $patient, $bookedBy, (string) Str::uuid());
+        $appointmentId = (string) $result->appointmentId;
 
-        return ['provider' => $provider, 'appointment' => $appointment, 'obligation' => $obligation];
+        $this->assertSame(
+            'pending_approval',
+            DB::table('appointments')->where('id', $appointmentId)->value('status')
+        );
+
+        return [
+            'provider' => $provider,
+            'appointment' => $appointmentId,
+            'obligation' => (string) DB::table('payment_obligations')
+                ->where('appointment_id', $appointmentId)
+                ->value('id'),
+        ];
     }
 
     private function authenticate(string $userId): void

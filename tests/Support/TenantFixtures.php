@@ -76,6 +76,23 @@ trait TenantFixtures
         return $id;
     }
 
+    /**
+     * A capability the provider actually granted, with the window a real grant has.
+     */
+    protected function makeCapabilityGrant(string $providerId, string $membershipId, string $capability): void
+    {
+        DB::table('provider_capability_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'capability' => $capability,
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
     protected function makeDoctorProfile(?string $userId = null): string
     {
         $userId ??= $this->makeUser();
