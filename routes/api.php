@@ -119,6 +119,9 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.reports.revenue');
                 Route::get('providers/{provider}/reports/rates', [ReportController::class, 'rates'])
                     ->name('providers.reports.rates');
+                Route::get('providers/{provider}/reports/{report}/export', [ReportController::class, 'export'])
+                    ->whereIn('report', ['appointments', 'revenue', 'rates'])
+                    ->name('providers.reports.export');
             });
 
             // The clinic's catalogue: reads for any member, writes for staff.
