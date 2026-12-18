@@ -34,7 +34,7 @@ Do not use a client-writable `booked_count` as the source of truth. Prefer deriv
 - `requested_by_user_id CHAR(36) NOT NULL FK users.id`
 - `appointment_id CHAR(36) NULL UNIQUE FK appointments.id`
 - `reservation_kind varchar(24) NOT NULL` — hold, approval_request, confirmed
-- `status varchar(24) NOT NULL` — active, consumed, released, expired
+- `status VARCHAR(24) NOT NULL` — active, consumed, released, expired
 - `expires_at DATETIME(6) UTC NULL`
 - `idempotency_key_hash varchar(128) NOT NULL`
 - `request_fingerprint varchar(128) NOT NULL`
@@ -86,7 +86,8 @@ For capacity-one doctor schedules, create a `doctor_time_reservations` table wit
 - `provider_id CHAR(36) NOT NULL`
 - `branch_id CHAR(36) NOT NULL`
 - `appointment_id CHAR(36) NOT NULL UNIQUE`
-- `occupied_range tstzrange NOT NULL`
+- `occupied_start DATETIME(6) NOT NULL` — UTC, inclusive start.
+- `occupied_end DATETIME(6) NOT NULL` — UTC, exclusive end; enforce `occupied_end > occupied_start`.
 - `status varchar(24) NOT NULL`
 - `expires_at DATETIME(6) UTC NULL`
 
