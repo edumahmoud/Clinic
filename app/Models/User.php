@@ -14,6 +14,16 @@ use Laravel\Sanctum\HasApiTokens;
 /**
  * A person who can authenticate. Identity is global, not tenant-owned: the same
  * user can hold memberships in several providers.
+ *
+ * @property string $id
+ * @property string $name
+ * @property string|null $email
+ * @property string|null $phone
+ * @property string|null $password
+ * @property string $account_status
+ * @property \Illuminate\Support\Carbon|null $last_authenticated_at
+ * @property \Illuminate\Support\Carbon|null $email_verified_at
+ * @property \Illuminate\Support\Carbon|null $phone_verified_at
  */
 #[Fillable(['name', 'email', 'phone', 'password', 'account_status'])]
 #[Hidden(['password', 'remember_token'])]

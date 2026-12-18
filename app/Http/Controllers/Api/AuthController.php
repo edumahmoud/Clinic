@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Registration and sign-in for both clients.
@@ -86,13 +85,11 @@ final class AuthController extends Controller
             abort(401);
         }
 
-        $token = $user->currentAccessToken();
+        $user->currentAccessToken()?->delete();
 
-        if ($token instanceof PersonalAccessToken) {
-            $token->delete();
-        }
-
-        Auth::guard('web')->logout();
+        /** @var \Illuminate\Auth\SessionGuard $guard */
+        $guard = Auth::guard('web');
+        $guard->logout();
 
         if ($request->hasSession()) {
             $request->session()->invalidate();
@@ -145,7 +142,9 @@ final class AuthController extends Controller
         // A browser SPA gets the stateful cookie; a token client has no session
         // to write and simply keeps the bearer token from this response.
         if ($request->hasSession()) {
-            Auth::guard('web')->login($user);
+            /** @var \Illuminate\Auth\SessionGuard $guard */
+            $guard = Auth::guard('web');
+            $guard->login($user);
             $request->session()->regenerate();
         }
 
