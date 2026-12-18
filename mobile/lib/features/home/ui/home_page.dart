@@ -1,0 +1,441 @@
+import 'package:flutter/material.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/format.dart';
+import '../../../core/i18n/l10n.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/initials_avatar.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../appointments/data/appointment_view.dart';
+import '../../appointments/models/appointment.dart';
+import '../../appointments/ui/booking_details_page.dart';
+import '../../auth/models/user.dart';
+import '../../marketplace/models/marketplace.dart';
+import '../../marketplace/ui/clinic_page.dart';
+import '../../marketplace/ui/search_page.dart';
+import '../../profile/ui/notifications_page.dart';
+
+/// Where a patient lands: who they are, what is next, and which clinics exist.
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  AppointmentView? _next;
+  List<ClinicProvider> _clinics = const <ClinicProvider>[];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final scope = AppScope.of(context);
+    try {
+      final upcoming = await scope.appointments.list();
+      final clinics = await scope.marketplace.providers();
+      final presenter = AppointmentPresenter(scope.marketplace);
+      AppointmentView? next;
+      if (upcoming.value.isNotEmpty) {
+        final Appointment first = upcoming.value.first;
+        next = await presenter.resolve(first);
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _next = next;
+        _clinics = clinics.value.take(4).toList(growable: false);
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final user = AppScope.of(context).session.user;
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.xxxl,
+            ),
+            children: <Widget>[
+              _Header(user: user),
+              const SizedBox(height: AppSpacing.lg),
+              _SearchField(
+                hint: l10n.t('home.searchHint'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const SearchPage()),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+                )
+              else if (_error != null)
+                ErrorView(error: _error!, onRetry: _load)
+              else ...<Widget>[
+                _NextAppointmentCard(
+                  view: _next,
+                  onOpen: _next == null
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => BookingDetailsPage(
+                              appointmentId: _next!.appointment.id,
+                            ),
+                            ),
+                          ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                _SectionHeader(
+                  title: l10n.t('home.clinicsNearYou'),
+                  action: l10n.t('home.viewAll'),
+                  onAction: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const SearchPage()),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                if (_clinics.isEmpty)
+                  EmptyView(
+                    title: l10n.t('clinics.empty'),
+                    body: l10n.t('clinics.emptyBody'),
+                    icon: Icons.local_hospital_outlined,
+                  )
+                else
+                  ..._clinics.map(
+                    (clinic) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: _ClinicRow(
+                        clinic: clinic,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ClinicPage(
+                              providerId: clinic.id,
+                              providerName: clinic.displayName,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.user});
+
+  final User? user;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final name = user?.name ?? '';
+    return Row(
+      children: <Widget>[
+        InitialsAvatar(initials: name.isEmpty ? '?' : initialsOf(name), size: 44),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                l10n.t('home.welcome'),
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
+              ),
+            ],
+          ),
+        ),
+        IconButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const NotificationsPage()),
+          ),
+          icon: const Icon(Icons.notifications_none_rounded),
+          color: AppColors.text,
+        ),
+      ],
+    );
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.hint, required this.onTap});
+
+  final String hint;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.pill),
+      child: Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceAlt,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.search_rounded, size: 20, color: AppColors.muted),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Text(
+                hint,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, color: AppColors.subtle),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NextAppointmentCard extends StatelessWidget {
+  const _NextAppointmentCard({required this.view, this.onOpen});
+
+  final AppointmentView? view;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+
+    if (view == null) {
+      return Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceAlt,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.event_available_outlined, color: AppColors.muted),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Text(
+                l10n.t('home.noUpcoming'),
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final appointment = view!.appointment;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(Icons.event_note_rounded, size: 16, color: Colors.white70),
+              const SizedBox(width: AppSpacing.sm),
+              Text(
+                l10n.t('home.nextAppointment'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: Colors.white70,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            view!.doctorName ?? view!.serviceName ?? l10n.t('appointments.details'),
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            <String>[
+              if (view!.serviceName != null) view!.serviceName!,
+              if (view!.providerName != null) view!.providerName!,
+            ].join(' · '),
+            style: const TextStyle(fontSize: 12, color: Colors.white70),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: <Widget>[
+              const Icon(Icons.schedule_rounded, size: 16, color: Colors.white70),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  formatDayTime(appointment.startsAt, locale),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: onOpen,
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.16),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(l10n.t('home.reschedule')),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, this.action, this.onAction});
+
+  final String title;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+            ),
+          ),
+        ),
+        if (action != null)
+          TextButton(onPressed: onAction, child: Text(action!)),
+      ],
+    );
+  }
+}
+
+class _ClinicRow extends StatelessWidget {
+  const _ClinicRow({required this.clinic, required this.onTap});
+
+  final ClinicProvider clinic;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: <Widget>[
+              InitialsAvatar(initials: clinic.initials, size: 40),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      clinic.displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      clinic.providerType,
+                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,307 @@
+import 'package:flutter/material.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/format.dart';
+import '../../../core/i18n/l10n.dart';
+import '../../../core/net/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../appointments/models/appointment.dart';
+import '../../marketplace/models/marketplace.dart';
+import 'confirm_booking_page.dart';
+
+/// Pick a free slot. The API answers with UTC instants and the branch timezone;
+/// the app groups them by the branch's own calendar day.
+class SlotPickerPage extends StatefulWidget {
+  const SlotPickerPage({
+    required this.offering,
+    required this.providerName,
+    required this.serviceName,
+    this.rescheduleFor,
+    super.key,
+  });
+
+  final Offering offering;
+  final String providerName;
+  final String serviceName;
+  final Appointment? rescheduleFor;
+
+  @override
+  State<SlotPickerPage> createState() => _SlotPickerPageState();
+}
+
+class _SlotPickerPageState extends State<SlotPickerPage> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  Availability? _availability;
+  String? _selectedDay;
+  Slot? _selected;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final availability = await AppScope.of(context)
+          .marketplace
+          .availability(widget.offering.id);
+      if (!mounted) {
+        return;
+      }
+      final days = _groupByDay(availability.slots).keys.toList();
+      setState(() {
+        _availability = availability;
+        _selectedDay = days.isEmpty ? null : days.first;
+        _selected = null;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  Map<String, List<Slot>> _groupByDay(List<Slot> slots) {
+    final grouped = <String, List<Slot>>{};
+    for (final slot in slots) {
+      final key = _dayKey(slot.startsAt);
+      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
+    }
+    for (final list in grouped.values) {
+      list.sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    }
+    return grouped;
+  }
+
+  String _dayKey(DateTime value) {
+    final month = value.month.toString().padLeft(2, '0');
+    final day = value.day.toString().padLeft(2, '0');
+    return '${value.year}-$month-$day';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final isReschedule = widget.rescheduleFor != null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          isReschedule ? l10n.t('appointments.rescheduleTitle') : l10n.t('booking.chooseTime'),
+        ),
+      ),
+      body: SafeArea(
+        child: _loading
+            ? const LoadingView()
+            : _error != null
+                ? ErrorView(error: _error!, onRetry: _load)
+                : _buildSlots(l10n, isReschedule),
+      ),
+      bottomNavigationBar: _selected == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: FilledButton(
+                  onPressed: () => _continue(l10n, isReschedule),
+                  child: Text(
+                    isReschedule
+                        ? l10n.t('appointments.rescheduleTitle')
+                        : l10n.t('booking.continueCta'),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildSlots(L10n l10n, bool isReschedule) {
+    final availability = _availability;
+    if (availability == null || availability.slots.isEmpty) {
+      return EmptyView(
+        title: l10n.t('booking.noSlots'),
+        body: l10n.t('booking.noSlotsBody'),
+        icon: Icons.event_busy_outlined,
+        actionLabel: l10n.t('common.retry'),
+        onAction: _load,
+      );
+    }
+
+    final grouped = _groupByDay(availability.slots);
+    final days = grouped.keys.toList();
+    final daySlots = grouped[_selectedDay] ?? const <Slot>[];
+    final locale = Localizations.localeOf(context).languageCode;
+    final today = DateTime.now();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.lg,
+        AppSpacing.xxxl,
+      ),
+      children: <Widget>[
+        Text(
+          <String>[
+            if (widget.offering.doctorName != null) widget.offering.doctorName!,
+            widget.providerName,
+          ].join(' · '),
+          style: const TextStyle(fontSize: 13, color: AppColors.muted),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        SizedBox(
+          height: 72,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: days.length,
+            separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
+            itemBuilder: (BuildContext context, int index) {
+              final key = days[index];
+              final date = grouped[key]!.first.startsAt;
+              final selected = key == _selectedDay;
+              return GestureDetector(
+                onTap: () => setState(() {
+                  _selectedDay = key;
+                  _selected = null;
+                }),
+                child: Container(
+                  width: 84,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xs,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? AppColors.primary : AppColors.background,
+                    borderRadius: BorderRadius.circular(AppRadius.field),
+                    border: Border.all(
+                      color: selected ? AppColors.primary : AppColors.border,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        formatStripDay(
+                          date,
+                          today,
+                          locale,
+                          todayLabel: l10n.t('common.today'),
+                          tomorrowLabel: l10n.t('common.tomorrow'),
+                        ),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                          color: selected ? Colors.white : AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${grouped[key]!.length}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: selected ? Colors.white70 : AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        Wrap(
+          spacing: AppSpacing.sm,
+          runSpacing: AppSpacing.sm,
+          children: daySlots.map((slot) {
+            final selected = _selected?.id == slot.id;
+            return GestureDetector(
+              onTap: () => setState(() => _selected = slot),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.lg,
+                  vertical: AppSpacing.md,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.primarySoft : AppColors.background,
+                  borderRadius: BorderRadius.circular(AppRadius.field),
+                  border: Border.all(
+                    color: selected ? AppColors.primary : AppColors.border,
+                    width: selected ? 1.4 : 1,
+                  ),
+                ),
+                child: Text(
+                  formatTime(slot.startsAt, locale),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: selected ? AppColors.primaryDark : AppColors.text,
+                  ),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _continue(L10n l10n, bool isReschedule) async {
+    final slot = _selected;
+    if (slot == null) {
+      return;
+    }
+
+    if (!isReschedule) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ConfirmBookingPage(
+            offering: widget.offering,
+            slot: slot,
+            providerName: widget.providerName,
+            serviceName: widget.serviceName,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final scope = AppScope.of(context);
+    try {
+      await scope.appointments.reschedule(widget.rescheduleFor!.id, slot.id);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.t('appointments.rescheduled'))),
+      );
+      Navigator.of(context).pop(true);
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    }
+  }
+}

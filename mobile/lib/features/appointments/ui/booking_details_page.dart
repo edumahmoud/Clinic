@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/format.dart';
+import '../../../core/i18n/l10n.dart';
+import '../../../core/net/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../booking/ui/slot_picker_page.dart';
+import '../../marketplace/models/marketplace.dart';
+import '../data/appointment_view.dart';
+import 'appointment_card.dart';
+import 'medical_record_page.dart';
+
+/// One booking, with the two things a patient can do to a live one.
+class BookingDetailsPage extends StatefulWidget {
+  const BookingDetailsPage({required this.appointmentId, super.key});
+
+  final String appointmentId;
+
+  @override
+  State<BookingDetailsPage> createState() => _BookingDetailsPageState();
+}
+
+class _BookingDetailsPageState extends State<BookingDetailsPage> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  AppointmentView? _view;
+  Offering? _offering;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final scope = AppScope.of(context);
+    try {
+      final appointment = await scope.appointments.show(widget.appointmentId);
+      final view = await AppointmentPresenter(scope.marketplace).resolve(appointment);
+      Offering? offering;
+      try {
+        final catalogue = (await scope.marketplace.catalogue(appointment.providerId)).value;
+        for (final candidate in catalogue.offerings) {
+          if (candidate.id == appointment.offeringId) {
+            offering = candidate;
+            break;
+          }
+        }
+      } catch (_) {
+        // The reschedule button stays hidden when the offering cannot be read.
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _view = view;
+        _offering = offering;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.t('appointments.details'))),
+      body: SafeArea(
+        child: _loading
+            ? const LoadingView(rows: 3)
+            : _error != null
+                ? ErrorView(error: _error!, onRetry: _load)
+                : _buildDetails(l10n),
+      ),
+    );
+  }
+
+  Widget _buildDetails(L10n l10n) {
+    final view = _view!;
+    final appointment = view.appointment;
+    final locale = Localizations.localeOf(context).languageCode;
+
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      children: <Widget>[
+        AppointmentCard(view: view),
+        const SizedBox(height: AppSpacing.lg),
+        Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            children: <Widget>[
+              _Row(
+                label: l10n.t('appointments.status'),
+                value: l10n.status(appointment.status),
+              ),
+              if (view.serviceName != null)
+                _Row(label: l10n.t('clinics.offering'), value: view.serviceName!),
+              if (view.providerName != null)
+                _Row(label: l10n.t('clinics.title'), value: view.providerName!),
+              if (view.branchName != null)
+                _Row(label: l10n.t('clinics.branch'), value: view.branchName!),
+              _Row(
+                label: l10n.t('appointments.duration'),
+                value: l10n.t(
+                  'clinics.minutes',
+                  <String, Object?>{'count': appointment.durationMinutes},
+                ),
+              ),
+              _Row(
+                label: l10n.t('appointments.price'),
+                value: formatMoney(appointment.priceMinor, appointment.currency, locale),
+              ),
+              if (appointment.bookingReference != null)
+                _Row(
+                  label: l10n.t('booking.reference'),
+                  value: appointment.bookingReference!,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        if (appointment.status == 'completed')
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => MedicalRecordPage(view: view),
+              ),
+            ),
+            child: Text(l10n.t('appointments.viewRecord')),
+          ),
+        if (appointment.isLive) ...<Widget>[
+          if (_offering != null)
+            OutlinedButton(
+              onPressed: () async {
+                final changed = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => SlotPickerPage(
+                      offering: _offering!,
+                      providerName: view.providerName ?? '',
+                      serviceName: view.serviceName ?? l10n.t('clinics.offering'),
+                      rescheduleFor: appointment,
+                    ),
+                  ),
+                );
+                if (changed == true) {
+                  await _load();
+                }
+              },
+              child: Text(l10n.t('appointments.rescheduleTitle')),
+            ),
+          const SizedBox(height: AppSpacing.sm),
+          TextButton(
+            onPressed: _cancel,
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: Text(l10n.t('appointments.cancel')),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _cancel() async {
+    final l10n = L10n.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) => AlertDialog(
+        title: Text(l10n.t('appointments.cancelConfirm')),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.t('appointments.keep')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+            child: Text(l10n.t('appointments.cancelYes')),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    try {
+      await AppScope.of(context).appointments.cancel(widget.appointmentId);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.t('appointments.cancelled'))),
+      );
+      await _load();
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+    }
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Row(
+        children: <Widget>[
+          SizedBox(
+            width: 110,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 12, color: AppColors.muted),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

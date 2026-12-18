@@ -1,0 +1,80 @@
+import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/models/marketplace.dart';
+import '../models/appointment.dart';
+
+/// An appointment with the names a patient recognises.
+///
+/// The API's appointment carries ids only, because the booking service does not
+/// join the catalogue. The names come from the clinic's catalogue, which the app
+/// already caches, and a lookup that fails leaves them empty rather than blocking
+/// the screen.
+class AppointmentView {
+  const AppointmentView({
+    required this.appointment,
+    this.providerName,
+    this.doctorName,
+    this.branchName,
+    this.serviceName,
+  });
+
+  final Appointment appointment;
+  final String? providerName;
+  final String? doctorName;
+  final String? branchName;
+  final String? serviceName;
+}
+
+class AppointmentPresenter {
+  AppointmentPresenter(this._marketplace);
+
+  final MarketplaceRepository _marketplace;
+
+  Future<AppointmentView> resolve(Appointment appointment) async {
+    Offering? offering;
+    ProviderService? service;
+    String? providerName;
+
+    try {
+      final catalogue = (await _marketplace.catalogue(appointment.providerId)).value;
+      for (final candidate in catalogue.offerings) {
+        if (candidate.id == appointment.offeringId) {
+          offering = candidate;
+          break;
+        }
+      }
+      if (offering != null) {
+        service = catalogue.serviceFor(offering);
+      }
+    } catch (_) {
+      // A name is a nicety; the appointment itself is already in hand.
+    }
+
+    try {
+      final providers = (await _marketplace.providers()).value;
+      for (final provider in providers) {
+        if (provider.id == appointment.providerId) {
+          providerName = provider.displayName;
+          break;
+        }
+      }
+    } catch (_) {
+      // Same: the card still shows the time and the status.
+    }
+
+    return AppointmentView(
+      appointment: appointment,
+      providerName: providerName,
+      doctorName: offering?.doctorName,
+      branchName: offering?.branchName,
+      serviceName: service?.nameAr,
+    );
+  }
+
+  Future<List<AppointmentView>> resolveAll(List<Appointment> appointments) async {
+    final views = <AppointmentView>[];
+    for (final appointment in appointments) {
+      views.add(await resolve(appointment));
+    }
+    return views;
+  }
+}
