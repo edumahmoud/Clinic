@@ -43,8 +43,17 @@ final class BookingService
         'completed',
     ];
 
-    /** Appointment statuses a cancellation or a reschedule may move away from. */
+    /** Appointment statuses a cancellation may move away from. */
     private const LIVE_STATUSES = ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in'];
+
+    /**
+     * Appointment statuses a reschedule may move away from.
+     *
+     * `checked_in` is deliberately absent: a patient who is already in the building is
+     * not moved to another day, and copying `checked_in` onto the new appointment would
+     * let `start` and `complete` run on a future visit with no arrival at all.
+     */
+    private const RESCHEDULABLE_STATUSES = ['pending_approval', 'awaiting_payment', 'confirmed'];
 
     private const ACTOR_ROLES = [
         AppointmentHistory::PATIENT,
@@ -555,8 +564,8 @@ final class BookingService
                 $current = (array) $locked;
                 $status = (string) $current['status'];
 
-                if (! in_array($status, self::LIVE_STATUSES, true)) {
-                    return new BookingResult('conflict', null, 'appointment_not_cancellable');
+                if (! in_array($status, self::RESCHEDULABLE_STATUSES, true)) {
+                    return new BookingResult('conflict', null, 'appointment_not_reschedulable');
                 }
 
                 $oldObligation = DB::table('payment_obligations')
