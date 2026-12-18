@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Laravel\Sanctum\Sanctum;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -51,7 +50,7 @@ final class BookingApiTest extends TestCase
         $outsider = $this->makeUser();
         $otherProvider = $this->makeProvider();
         $this->makeMembership($otherProvider, $outsider);
-        Sanctum::actingAs(User::query()->findOrFail($outsider));
+        $this->authenticate($outsider);
 
         $this->getJson('/api/v1/providers/'.$context['provider'].'/services')->assertForbidden();
     }
@@ -174,7 +173,7 @@ final class BookingApiTest extends TestCase
             'patient_id' => $context['patient'],
         ], ['Idempotency-Key' => 'key-api-6'])->json('appointment_id');
 
-        Sanctum::actingAs(User::query()->findOrFail($this->makeUser()));
+        $this->authenticate($this->makeUser());
 
         $this->postJson('/api/v1/appointments/'.$appointmentId.'/cancel', [
             'reason' => 'not mine to cancel',
@@ -268,7 +267,17 @@ final class BookingApiTest extends TestCase
     private function actingAsMember(array $context): void
     {
         $this->makeMembership($context['provider'], $context['member']);
-        Sanctum::actingAs(User::query()->findOrFail($context['member']));
+        $this->authenticate($context['member']);
+    }
+
+    /**
+     * A real personal access token, the same path the Flutter client uses.
+     */
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->withToken((string) $user->createToken('booking-api-test')->plainTextToken);
     }
 
     /**
@@ -280,6 +289,6 @@ final class BookingApiTest extends TestCase
     {
         $userId = $this->makeUser();
         DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $userId]);
-        Sanctum::actingAs(User::query()->findOrFail($userId));
+        $this->authenticate($userId);
     }
 }
