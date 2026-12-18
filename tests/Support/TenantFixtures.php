@@ -149,6 +149,18 @@ trait TenantFixtures
 
     protected function makeSchedule(string $providerId, string $offeringId, int $version = 1): string
     {
+        // Idempotent: a test may ask for the same week twice, and the schema has one row
+        // per (provider, offering, version).
+        $existing = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('schedule_version', $version)
+            ->value('id');
+
+        if (is_string($existing)) {
+            return $existing;
+        }
+
         $id = (string) Str::uuid();
 
         DB::table('doctor_schedules')->insert([
@@ -166,27 +178,6 @@ trait TenantFixtures
     protected function makeSlot(string $providerId, string $branchId, string $offeringId, int $version, string $startsAt): string
     {
         $id = (string) Str::uuid();
-
-        // A slot belongs to a published schedule version; the fixture says so, because the
-        // availability list and the booking path both refuse a slot whose week is not
-        // published.
-        $published = DB::table('doctor_schedules')
-            ->where('provider_id', $providerId)
-            ->where('offering_id', $offeringId)
-            ->where('schedule_version', $version)
-            ->where('status', 'published')
-            ->exists();
-
-        if (! $published) {
-            DB::table('doctor_schedules')->insert([
-                'id' => (string) Str::uuid(),
-                'provider_id' => $providerId,
-                'offering_id' => $offeringId,
-                'schedule_version' => $version,
-                'timezone' => 'Africa/Cairo',
-                'status' => 'published',
-            ]);
-        }
 
         DB::table('appointment_slots')->insert([
             'id' => $id,
