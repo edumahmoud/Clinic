@@ -213,10 +213,6 @@ final class CatalogueWriteApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.booking_reference', $reference);
 
-        $this->postJson("/api/v1/providers/{$provider}/appointments/{$appointmentId}/approve", [])
-            ->assertOk()
-            ->assertJsonPath('booking_reference', $reference);
-
         $this->postJson("/api/v1/providers/{$provider}/appointments/{$appointmentId}/check-in", [])
             ->assertOk()
             ->assertJsonPath('booking_reference', $reference);

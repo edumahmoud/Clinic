@@ -69,19 +69,21 @@ final class DailyAppointmentLimitTest extends TestCase
     {
         $context = $this->context(limit: 1);
 
-        // All three slots share the UTC date 2027-09-03.
-        // 21:00 UTC is 23:00 in Cairo; 21:30 UTC is 23:30 in Cairo (same local day);
-        // 22:30 UTC is 00:30 the next day in Cairo (a different local day).
-        $evening = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-03 21:00:00');
-        $sameLocalDay = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-03 21:30:00');
-        $afterMidnight = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-03 22:30:00');
+        // A branch in Dubai (UTC+4, no daylight saving), so the arithmetic is fixed:
+        // 19:00 UTC is 23:00 locally, 19:30 UTC is 23:30 (same local day), and
+        // 20:30 UTC is 00:30 the next day. All three share the UTC date 2027-09-03.
+        DB::table('branches')->where('id', $context['branch'])->update(['timezone' => 'Asia/Dubai']);
+
+        $evening = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-03 19:00:00');
+        $sameLocalDay = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-03 19:30:00');
+        $afterMidnight = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-09-03 20:30:00');
 
         $this->assertTrue($this->book($context, $evening)->isSuccess());
 
-        // Same Cairo day: refused, although the UTC date is the same for both.
+        // Same local day: refused, although the UTC date is the same for both.
         $this->assertSame('daily_limit_reached', $this->book($context, $sameLocalDay)->reason);
 
-        // Next Cairo day: allowed, although the UTC date is still the same.
+        // Next local day: allowed, although the UTC date is still the same.
         $this->assertTrue($this->book($context, $afterMidnight)->isSuccess());
     }
 
