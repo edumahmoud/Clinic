@@ -40,6 +40,10 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Architecture Decisions](docs/architecture/architecture-decisions.md)
 - [Security and Privacy Baseline](docs/security/security-and-privacy-baseline.md)
 - [Egypt-First Rollout Baseline](docs/product/egypt-first-rollout.md)
+- [Database Blueprint v2 Review](docs/database/database-blueprint-v2-review.md) — approved booking, payment, hybrid medical record, tenant integrity, performance, and observability corrections.
+- [Approved Product Decisions](docs/architecture/approved-product-decisions.md) — instant/approval booking, online/in-clinic payment, and hybrid medical record.
+- [Hybrid Medical Record Access Model](docs/security/hybrid-medical-record-access-model.md) — visibility scopes, authorization dimensions, role boundaries, and audit requirements.
+
 
 ## Non-negotiable engineering guardrails
 
