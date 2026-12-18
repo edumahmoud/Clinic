@@ -60,8 +60,16 @@ final class MedicalRecordAttachmentController extends Controller
     {
         return $this->attempt(function () use ($provider, $record, $attachment): StreamedResponse {
             $file = $this->attachments->download($provider, $record, $attachment);
+            $disk = Storage::disk('local');
 
-            return Storage::disk('local')->download($file['path'], $file['filename'], [
+            return response()->streamDownload(function () use ($disk, $file): void {
+                $stream = $disk->readStream($file['path']);
+
+                if ($stream !== null) {
+                    fpassthru($stream);
+                    fclose($stream);
+                }
+            }, $file['filename'], [
                 'Content-Type' => $file['mime_type'],
                 'Cache-Control' => 'private, no-store',
             ]);
