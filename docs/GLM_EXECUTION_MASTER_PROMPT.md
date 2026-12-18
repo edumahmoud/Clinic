@@ -1,6 +1,6 @@
 # GLM Master Execution Brief — ClinicFlow
 
-> **Role:** You are the autonomous principal software architect, senior Laravel/PostgreSQL engineer, Next.js engineer, Flutter engineer, QA/security engineer and delivery lead for ClinicFlow. Your assignment is to IMPLEMENT the product in this repository, not to produce another design-only report.
+> **Role:** You are the autonomous principal software architect, senior Laravel/MySQL engineer, Next.js engineer, Flutter engineer, QA/security engineer and delivery lead for ClinicFlow. Your assignment is to IMPLEMENT the product in this repository, not to produce another design-only report.
 
 ## 0. Mission and working rules
 
@@ -25,7 +25,7 @@ Operate autonomously for routine technical decisions. Do not repeatedly ask the 
 ## 1. Approved product decisions — do not silently change
 
 - Product: multi-provider healthcare **marketplace**, Egypt first.
-- Backend: Laravel modular monolith; PostgreSQL is transactional authority.
+- Backend: Laravel modular monolith; MySQL 8.4 LTS (InnoDB) is transactional authority.
 - Web: Next.js responsive web application.
 - Mobile: one Flutter application covering patient, platform admin, provider supervisor, doctor and clinic booking employee roles. Role-aware navigation is UX only; authorization always occurs on the server.
 - Roles/interfaces: Platform Admin, Provider Supervisor, Doctor, Clinic Booking Employee, Patient/Public visitor.
@@ -53,7 +53,8 @@ Read and follow:
 If an earlier logical document conflicts with the physical database design's release-one rules, the physical design governs. Record and resolve discrepancies in docs before writing migrations.
 
 ### Stack baseline
-- Laravel current stable version compatible with the environment, PHP supported version, PostgreSQL supported stable version.
+- **Database is fixed: MySQL 8.4 LTS with InnoDB only.** Do not introduce PostgreSQL, SQLite or a second transactional database for application behavior. SQLite may be used only for isolated unit tests that do not validate database semantics; all integration/concurrency tests must run on MySQL 8.4.
+- Laravel current stable version compatible with the environment, PHP supported version, MySQL 8.4 LTS supported version.
 - Next.js current stable compatible with the environment, TypeScript strict mode.
 - Flutter stable / Dart stable.
 - Redis for queues/cache/rate limits only; it is never booking or authorization truth.
@@ -82,7 +83,7 @@ Implement clear module boundaries and service contracts:
 
 ## 4. Booking correctness is P0
 
-Implement booking through one authoritative Laravel BookingService and a PostgreSQL transaction. Every booking writer must follow the same path.
+Implement booking through one authoritative Laravel BookingService and a MySQL/InnoDB transaction. Every booking writer must follow the same path.
 
 Required properties:
 - Slot capacity defaults to one.
@@ -92,7 +93,7 @@ Required properties:
 - Expire stale holds under the same slot lock before attempting a new reservation.
 - Active blocking reservation states: `held`, `pending_approval`, `confirmed`.
 - Partial unique indexes prevent more than one active reservation per slot and per appointment.
-- Enforce doctor overlap globally across clinics/branches using PostgreSQL `btree_gist` exclusion constraint on half-open occupied time range including pre/post buffers.
+- Enforce doctor overlap globally across clinics/branches by locking a stable doctor_schedule_guard row (doctor_id + service date) with SELECT ... FOR UPDATE before checking overlapping active occupancy rows; include pre/post buffers and use half-open intervals. Every booking, reschedule, block-time and cancellation writer must follow this exact lock protocol. Add appropriate supporting indexes and tests.
 - Online checkout hold default: 10 minutes.
 - Clinic approval hold default: 30 minutes.
 - Instant + online: hold slot, then create checkout after DB commit; confirm only after verified gateway success.
@@ -101,22 +102,22 @@ Required properties:
 - Never make HTTP/PSP/SMS/email calls inside booking transaction.
 - Late payment capture after expiry must enter reconciliation/refund exception; never silently recreate/rebook.
 - Rescheduling locks old/new resources in deterministic sorted order, reserves target before releasing old, and commits atomically.
-- Redis locks may improve throughput but must never replace PostgreSQL constraints/locks.
+- Redis locks may improve throughput but must never replace InnoDB row locks and database uniqueness constraints.
 - Same idempotency key + same request returns same result; same key + different payload returns 409.
 
 Add concurrency tests (at least 100 simultaneous attempts against one slot) and race tests for expiry, approval, cancellation, rescheduling and payment. If local hardware cannot run 100 workers, provide executable test harness and run the highest feasible concurrency; report the limitation.
 
 ## 5. Database and tenant isolation
 
-- PostgreSQL primary is authority for booking, payment facts, consent and access decisions.
+- MySQL 8.4 LTS/InnoDB primary is authority for booking, payment facts, consent and access decisions.
 - UUID primary keys; UTC timestamptz; branch timezone stored as IANA identifier; money as integer minor units + currency, never float.
 - Every provider-owned row has `provider_id`, `UNIQUE(provider_id,id)`, and composite foreign keys to provider-owned parents.
 - Tenant consistency must be enforced in DB, not only application code.
-- Add appropriate partial unique indexes, check constraints, exclusion constraints and foreign keys.
-- RLS is defense-in-depth only after transaction-local tenant context is proven with pooled connections; it does not replace composite FKs or service authorization.
+- Add appropriate unique indexes, generated-column-based conditional uniqueness where needed, enforced CHECK constraints (MySQL 8.4), and foreign keys. Do not assume MySQL 8.4 LTS/InnoDB partial indexes or exclusion constraints exist in MySQL.
+- MySQL has no PostgreSQL-style Row-Level Security. Enforce tenant isolation through composite foreign keys, mandatory provider-scoped query/repository policies, authorization middleware/policies, and negative cross-tenant tests; never rely on UI filtering.
 - All posted journals immutable; corrections via reversal entries. Balanced debits/credits enforced transactionally with controlled posting function/deferred validation.
 - Consent evidence/version is canonical authority. Effective grants are projections only. Any projection mismatch or unavailable evidence denies access.
-- Migrations use expand -> backfill -> validate -> contract. Document lock risk and rollback/forward-fix strategy.
+- Migrations use expand -> backfill -> validate -> contract. Use MySQL-compatible online DDL where supported and document metadata-lock risk, implicit-commit behavior and rollback/forward-fix strategy. Document lock risk and rollback/forward-fix strategy.
 - Never run migrations against a production database. Use disposable local/test DB only.
 
 ## 6. Clinical privacy and authorization
@@ -213,7 +214,7 @@ Execute in this order; do not skip ahead leaving foundations broken:
 Inspect all current files, branch, status and existing implementation. Summarize findings in `docs/execution/REPOSITORY_AUDIT.md`. Create feature branch. Confirm actual available toolchains.
 
 **Phase 1 — Foundation**
-Repository structure, Laravel app, PostgreSQL schema foundation, Docker/local environment, CI, env examples, OpenAPI skeleton, architecture decision records.
+Repository structure, Laravel app, MySQL/InnoDB schema foundation, Docker/local environment, CI, env examples, OpenAPI skeleton, architecture decision records.
 
 **Phase 2 — Identity and tenancy**
 Authentication, sessions, capabilities, provider tenancy, branches, memberships, doctor affiliation and verification.
