@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
@@ -35,6 +36,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('auth/token', [AuthController::class, 'token'])->name('auth.token');
     });
+
+    // A signed link is the whole authorisation for this one route: it is minted for a
+    // reader who may already see the record, and it expires in minutes.
+    Route::get('providers/{provider}/medical-records/{record}/attachments/{attachment}/download', [MedicalRecordAttachmentController::class, 'download'])
+        ->middleware('signed')
+        ->name('medical-records.attachments.download');
 
     Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
@@ -92,6 +99,15 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/medical-records/{record}/corrections', [MedicalRecordController::class, 'correct'])
                 ->middleware('gate:G-05')
                 ->name('providers.medical-record.correct');
+
+            // Attachments: the author uploads and deletes, readers read, and the bytes
+            // leave through a signed link that expires in minutes.
+            Route::get('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'index'])
+                ->name('medical-records.attachments.index');
+            Route::post('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'store'])
+                ->name('medical-records.attachments.store');
+            Route::delete('providers/{provider}/medical-records/{record}/attachments/{attachment}', [MedicalRecordAttachmentController::class, 'destroy'])
+                ->name('medical-records.attachments.destroy');
 
             // The provider's own numbers: `reports` capability or supervisor.
             Route::middleware('provider.reports')->group(function (): void {
