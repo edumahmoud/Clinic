@@ -11,7 +11,7 @@ Excluded: minors/dependents, group sessions, insurance, telemedicine, installmen
 | Phase | Deliverables | Exit criteria |
 |---|---|---|
 | 0. Governance | Product scope, decision log, legal/DPO/clinical/PSP/tax owners | Signed launch-gate register; no unresolved ownerless decisions |
-| 1. Physical DB proof | PostgreSQL prototype, tenant key matrix, DDL, state transitions | P0 tests pass; concurrency evidence attached |
+| 1. Physical DB proof | MySQL 8.4/InnoDB prototype, tenant key matrix, DDL, state transitions | P0 tests pass; concurrency evidence attached |
 | 2. Identity/provider | Auth, MFA, sessions, provider tenancy, memberships, capabilities, branches, doctor verification | BOLA/tenant negative tests pass |
 | 3. Catalogue/scheduling | Services, offerings, versioned schedules, exceptions, slot generation | Idempotent generation; timezone and overlap tests pass |
 | 4. Booking | Atomic booking, approval, expiry, cancel, reschedule, histories, outbox | 100+ concurrent same-slot requests: one winner; no doctor overlap |
