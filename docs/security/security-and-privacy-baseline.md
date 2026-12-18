@@ -40,7 +40,7 @@ Medical records are sensitive clinical data.
 
 ## 4. Provider isolation
 
-Every provider-owned entity must have an explicit provider/tenant scope or a documented path to one. Enforce scope in repository/query patterns and policies. Add cross-tenant negative tests. PostgreSQL RLS may provide defense in depth after its connection/session model is designed and tested.
+Every provider-owned entity must have an explicit provider/tenant scope or a documented path to one. Enforce scope in repository/query patterns and policies. Add cross-tenant negative tests. Enforce tenant isolation through MySQL composite foreign keys, scoped repository/query policies, server-side authorization, and negative cross-tenant tests.
 
 ## 5. API and infrastructure security
 
