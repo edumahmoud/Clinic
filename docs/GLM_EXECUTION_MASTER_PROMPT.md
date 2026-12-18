@@ -53,8 +53,8 @@ Read and follow:
 If an earlier logical document conflicts with the physical database design's release-one rules, the physical design governs. Record and resolve discrepancies in docs before writing migrations.
 
 ### Stack baseline
-- **Database is fixed: MySQL 8.4 LTS with InnoDB only.** Do not introduce PostgreSQL, SQLite or a second transactional database for application behavior. SQLite may be used only for isolated unit tests that do not validate database semantics; all integration/concurrency tests must run on MySQL 8.4.
-- Laravel current stable version compatible with the environment, PHP supported version, MySQL 8.4 LTS supported version.
+- **Database is fixed: MySQL 8.4 LTS with InnoDB only.** Do not introduce MySQL, SQLite or a second transactional database for application behavior. SQLite may be used only for isolated unit tests that do not validate database semantics; all integration/concurrency tests must run on MySQL 8.4.
+- Laravel current stable version compatible with the environment, PHP supported version, MySQL 8.4 LTS supported version. All integration, migration and concurrency tests MUST use MySQL 8.4/InnoDB, not SQLite.
 - Next.js current stable compatible with the environment, TypeScript strict mode.
 - Flutter stable / Dart stable.
 - Redis for queues/cache/rate limits only; it is never booking or authorization truth.
@@ -89,11 +89,11 @@ Required properties:
 - Slot capacity defaults to one.
 - Lock the slot row with `SELECT ... FOR UPDATE` inside the transaction.
 - Claim idempotency key in the same transaction.
-- Check provider, branch, offering, schedule version, slot status and time using database time.
+- Check provider, branch, offering, schedule version, slot status and time using UTC database time.
 - Expire stale holds under the same slot lock before attempting a new reservation.
 - Active blocking reservation states: `held`, `pending_approval`, `confirmed`.
-- Partial unique indexes prevent more than one active reservation per slot and per appointment.
-- Enforce doctor overlap globally across clinics/branches by locking a stable doctor_schedule_guard row (doctor_id + service date) with SELECT ... FOR UPDATE before checking overlapping active occupancy rows; include pre/post buffers and use half-open intervals. Every booking, reschedule, block-time and cancellation writer must follow this exact lock protocol. Add appropriate supporting indexes and tests.
+- MySQL has no generated-column-backed conditional unique indexes: enforce conditional uniqueness with stored generated nullable columns (active_slot_id / active_appointment_id) and unique indexes, in addition to locking the slot row.
+- Enforce doctor overlap globally across clinics/branches using the normative guard-row protocol in the physical DB design: ensure stable doctor_schedule_guards rows for every affected service date, then SELECT ... FOR UPDATE in deterministic (doctor_id, date) order before checking indexed active occupancy intervals. Use half-open intervals including pre/post buffers. Every booking, reschedule, block-time, cancellation and expiry writer must follow this protocol. Lock all dates touched by cross-midnight appointments.
 - Online checkout hold default: 10 minutes.
 - Clinic approval hold default: 30 minutes.
 - Instant + online: hold slot, then create checkout after DB commit; confirm only after verified gateway success.
@@ -110,14 +110,14 @@ Add concurrency tests (at least 100 simultaneous attempts against one slot) and 
 ## 5. Database and tenant isolation
 
 - MySQL 8.4 LTS/InnoDB primary is authority for booking, payment facts, consent and access decisions.
-- UUID primary keys; UTC timestamptz; branch timezone stored as IANA identifier; money as integer minor units + currency, never float.
+- UUID primary keys represented as CHAR(36) ASCII/binary collation for Laravel interoperability unless a documented BINARY(16) strategy is adopted; UTC DATETIME(6) for instants; branch timezone stored as IANA identifier; money as BIGINT minor units + currency, never float.
 - Every provider-owned row has `provider_id`, `UNIQUE(provider_id,id)`, and composite foreign keys to provider-owned parents.
 - Tenant consistency must be enforced in DB, not only application code.
-- Add appropriate unique indexes, generated-column-based conditional uniqueness where needed, enforced CHECK constraints (MySQL 8.4), and foreign keys. Do not assume MySQL 8.4 LTS/InnoDB partial indexes or exclusion constraints exist in MySQL.
-- MySQL has no PostgreSQL-style Row-Level Security. Enforce tenant isolation through composite foreign keys, mandatory provider-scoped query/repository policies, authorization middleware/policies, and negative cross-tenant tests; never rely on UI filtering.
-- All posted journals immutable; corrections via reversal entries. Balanced debits/credits enforced transactionally with controlled posting function/deferred validation.
+- Add appropriate unique indexes, generated-column-based conditional uniqueness where needed, enforced CHECK constraints (MySQL 8.4), and foreign keys. Do not assume partial indexes, range types, doctor guard-row serialization and indexed overlap querys, deferred constraint triggers or RLS exist in MySQL.
+- MySQL has no database-native Row-Level Security. Enforce tenant isolation through composite foreign keys, mandatory provider-scoped query/repository policies, authorization middleware/policies, and negative cross-tenant tests; never rely on UI filtering.
+- All posted journals immutable; corrections via reversal entries. Balanced debits/credits enforced by one narrowly privileged transactional posting service/procedure, explicit DB privileges/triggers and negative tests; MySQL has no deferred constraint triggers.
 - Consent evidence/version is canonical authority. Effective grants are projections only. Any projection mismatch or unavailable evidence denies access.
-- Migrations use expand -> backfill -> validate -> contract. Use MySQL-compatible online DDL where supported and document metadata-lock risk, implicit-commit behavior and rollback/forward-fix strategy. Document lock risk and rollback/forward-fix strategy.
+- Migrations use expand -> backfill -> validate -> contract. MySQL DDL may implicitly commit and acquire metadata locks; document online DDL support, lock risk, deploy order and forward-fix strategy for every migration.
 - Never run migrations against a production database. Use disposable local/test DB only.
 
 ## 6. Clinical privacy and authorization
