@@ -76,6 +76,48 @@ final class ClinicAdminTest extends TestCase
         $this->assertSame(1, DB::table('branches')->where('provider_id', $provider)->count());
     }
 
+    public function test_a_supervisor_adds_a_member_through_the_staff_service(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $employee = $this->makeUser();
+        $email = (string) DB::table('users')->where('id', $employee)->value('email');
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->set('memberEmail', $email)
+            ->set('memberRole', 'booking_employee')
+            ->call('addMember')
+            ->assertSee(__('app.admin.member_added'));
+
+        $membership = DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $employee)
+            ->value('id');
+
+        $this->assertIsString($membership);
+        $this->assertSame(
+            'booking_employee',
+            (string) DB::table('provider_role_assignments')
+                ->where('membership_id', $membership)
+                ->where('status', 'active')
+                ->value('role'),
+        );
+    }
+
+    public function test_adding_an_address_with_no_account_is_refused(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->set('memberEmail', 'nobody@example.test')
+            ->call('addMember')
+            ->assertSee(__('app.admin.member_refusals.user_not_found'));
+
+        $this->assertSame(1, DB::table('provider_memberships')->where('provider_id', $provider)->count());
+    }
+
     private function supervisorFor(string $providerId): string
     {
         $userId = $this->makeUser();
