@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\PatientAppointmentController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ScheduleController;
@@ -39,6 +40,15 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.availability');
             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])
                 ->name('providers.appointments.index');
+            Route::post('providers/{provider}/obligations/{obligation}/payments', [PaymentController::class, 'pay'])
+                ->middleware('throttle:bookings')
+                ->name('providers.obligations.payments');
+            Route::post('providers/{provider}/obligations/{obligation}/refunds', [PaymentController::class, 'refund'])
+                ->middleware('throttle:bookings')
+                ->name('providers.obligations.refunds');
+            Route::post('providers/{provider}/obligations/{obligation}/void', [PaymentController::class, 'void'])
+                ->middleware('throttle:bookings')
+                ->name('providers.obligations.void');
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->whereIn('action', ['approve', 'reject', 'check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
@@ -47,6 +57,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])
             ->name('me.appointments.show');
+        Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
+            ->name('me.appointments.obligation');
 
         // Booking routes carry the provider inside the slot or the appointment, not
         // in the URL: the patient on the record has no provider membership, and the

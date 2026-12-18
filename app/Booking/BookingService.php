@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Booking;
 
+use App\Payments\ObligationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -212,6 +213,18 @@ final class BookingService
                     $actorUserId,
                     $actorRole,
                     null,
+                    $keyHash,
+                );
+
+                // What the patient owes, snapshotted from the offering as it is now:
+                // a later price change must never rewrite this row.
+                ObligationService::createForAppointment(
+                    $providerId,
+                    $appointmentId,
+                    (int) $offeringRow['price_minor'],
+                    (string) $offeringRow['currency'],
+                    $collectionPolicy,
+                    $actorUserId,
                     $keyHash,
                 );
 
@@ -543,6 +556,13 @@ final class BookingService
                     'released',
                     $now,
                 );
+
+                // The money follows the appointment: moving a visit must not leave
+                // the obligation pointing at the appointment it replaced.
+                DB::table('payment_obligations')
+                    ->where('provider_id', $providerId)
+                    ->where('appointment_id', $appointmentId)
+                    ->update(['appointment_id' => $newAppointmentId, 'updated_at' => $now]);
 
                 DB::table('appointments')
                     ->where('provider_id', $providerId)
