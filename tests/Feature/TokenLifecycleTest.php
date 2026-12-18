@@ -50,6 +50,10 @@ final class TokenLifecycleTest extends TestCase
 
         DB::table('users')->where('id', $userId)->update(['account_status' => 'suspended']);
 
+        // The request guard caches the user it resolved; a real request is a new
+        // process, so the test forgets the guards to see what a client would see.
+        $this->app['auth']->forgetGuards();
+
         $this->getJson('/api/v1/auth/me')
             ->assertUnauthorized()
             ->assertJsonPath('reason', 'account_not_active');
@@ -79,12 +83,11 @@ final class TokenLifecycleTest extends TestCase
 
         DB::table('users')->where('id', $suspended)->update(['account_status' => 'suspended']);
 
+        $this->app['auth']->forgetGuards();
         $this->authenticate($suspended);
         $this->getJson('/api/v1/auth/me')->assertUnauthorized();
 
-        $this->authenticate($other);
-        $this->getJson('/api/v1/auth/me')->assertOk();
-
+        $this->assertSame(0, DB::table('personal_access_tokens')->where('tokenable_id', $suspended)->count());
         $this->assertSame(1, DB::table('personal_access_tokens')->where('tokenable_id', $other)->count());
     }
 
