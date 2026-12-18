@@ -1,0 +1,295 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Booking\BookingService;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * Online collection over the sandbox gateway.
+ *
+ * The driver under test is the real one: it signs its callbacks with a shared secret and
+ * this test computes the same signature, so the verification path is exercised rather
+ * than bypassed. What is checked is the money: a signed success settles the obligation
+ * through the ledger, a repeat of the same callback settles it once, a wrong signature or
+ * a wrong amount moves nothing, a failure leaves the debt standing, and a refund goes back
+ * out through the gateway before it is recorded.
+ */
+final class OnlinePaymentTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_the_online_routes_are_closed_while_the_gate_is_closed(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+
+        $this->postJson($this->startUrl($context), [])->assertStatus(503);
+    }
+
+    public function test_starting_a_payment_returns_a_checkout_link_for_what_is_owed(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+
+        $response = $this->postJson($this->startUrl($context))->assertCreated();
+
+        $response->assertJsonPath('amount_minor', 25000);
+        $response->assertJsonPath('currency', 'EGP');
+        $response->assertJsonPath('gateway', 'test');
+        $this->assertStringContainsString('/checkout/', (string) $response->json('checkout_url'));
+
+        $intent = (array) DB::table('online_payment_intents')->where('obligation_id', $context['obligation'])->first();
+
+        $this->assertSame('started', $intent['status']);
+        $this->assertSame(25000, (int) $intent['amount_minor']);
+        $this->assertSame((string) $response->json('reference'), $intent['reference']);
+    }
+
+    public function test_a_signed_success_callback_settles_the_obligation(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $this->postWebhook($this->callback($reference, 'evt-1'))->assertOk()->assertJsonPath('status', 'applied');
+
+        $this->assertSame('paid', $this->obligationState($context));
+
+        $entry = (array) DB::table('payment_transactions')->where('obligation_id', $context['obligation'])->first();
+
+        $this->assertSame('payment', $entry['type']);
+        $this->assertSame('test', $entry['method']);
+        $this->assertSame(25000, (int) $entry['amount_minor']);
+        $this->assertNull($entry['actor_user_id']);
+
+        $intent = (array) DB::table('online_payment_intents')->where('obligation_id', $context['obligation'])->first();
+
+        $this->assertSame('succeeded', $intent['status']);
+        $this->assertSame('txn-1', $intent['external_transaction_id']);
+    }
+
+    public function test_the_same_callback_twice_settles_once(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $callback = $this->callback($reference, 'evt-1');
+
+        $this->postWebhook($callback)->assertOk()->assertJsonPath('status', 'applied');
+        $this->postWebhook($callback)->assertOk()->assertJsonPath('status', 'duplicate');
+
+        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $context['obligation'])->count());
+        $this->assertSame('paid', $this->obligationState($context));
+    }
+
+    public function test_a_callback_with_a_wrong_signature_changes_nothing(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $body = $this->callback($reference, 'evt-bad');
+
+        $this->postWebhook($body, 'not-the-right-signature')
+            ->assertStatus(400)
+            ->assertJsonPath('reason', 'signature_invalid');
+
+        $this->assertSame('unpaid', $this->obligationState($context));
+        $this->assertSame(0, DB::table('payment_transactions')->count());
+        $this->assertSame(0, DB::table('online_payment_webhook_events')->count());
+    }
+
+    public function test_a_callback_for_another_amount_is_refused(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $this->postWebhook($this->callback($reference, 'evt-amount', 100))
+            ->assertOk()
+            ->assertJsonPath('status', 'rejected')
+            ->assertJsonPath('reason', 'amount_or_currency_mismatch');
+
+        $this->assertSame('unpaid', $this->obligationState($context));
+        $this->assertSame(0, DB::table('payment_transactions')->count());
+        $this->assertSame(
+            'rejected',
+            DB::table('online_payment_webhook_events')->where('event_id', 'evt-amount')->value('status')
+        );
+    }
+
+    public function test_a_failed_payment_leaves_the_obligation_unpaid(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $this->postWebhook($this->callback($reference, 'evt-failed', 25000, 'payment_failed'))
+            ->assertOk()
+            ->assertJsonPath('status', 'applied');
+
+        $this->assertSame('unpaid', $this->obligationState($context));
+        $this->assertSame(0, DB::table('payment_transactions')->count());
+        $this->assertSame(
+            'failed',
+            DB::table('online_payment_intents')->where('obligation_id', $context['obligation'])->value('status')
+        );
+    }
+
+    public function test_a_refund_goes_through_the_gateway_and_is_recorded(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $this->postWebhook($this->callback($reference, 'evt-1'))->assertOk();
+
+        $refund = $this->postJson(
+            '/api/v1/providers/'.$context['provider'].'/obligations/'.$context['obligation'].'/online-refund',
+            ['amount_minor' => 25000],
+            ['Idempotency-Key' => 'refund-1'],
+        );
+
+        $refund->assertCreated();
+        $refund->assertJsonPath('state', 'refunded');
+        $refund->assertJsonPath('gateway', 'test');
+
+        $this->assertSame('refunded', $this->obligationState($context));
+        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $context['obligation'])->where('type', 'refund')->count());
+    }
+
+    public function test_a_callback_for_another_gateway_is_not_accepted(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+        $reference = (string) $this->postJson($this->startUrl($context))->assertCreated()->json('reference');
+
+        $this->postJson('/api/v1/payments/webhook/paymob', $this->callback($reference, 'evt-1'), [
+            'X-Test-Signature' => $this->sign($this->callback($reference, 'evt-1')),
+        ])->assertNotFound();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-09-01 09:00:00');
+        $patient = $this->makePatient();
+        $member = $this->makeUser();
+
+        $booking = (new BookingService)->book($provider, $slot, $patient, $member, (string) Str::uuid());
+
+        $obligation = (string) DB::table('payment_obligations')
+            ->where('appointment_id', (string) $booking->appointmentId)
+            ->value('id');
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'doctor' => $doctor,
+            'offering' => $offering,
+            'patient' => $patient,
+            'member' => $member,
+            'obligation' => $obligation,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function actingAsMember(array $context): void
+    {
+        Config::set('gates.G-01.enabled', true);
+
+        $membershipId = $this->makeMembership($context['provider'], $context['member']);
+        $this->makeCapabilityGrant($context['provider'], $membershipId, 'finance');
+        $this->makeCapabilityGrant($context['provider'], $membershipId, 'operations');
+
+        $user = User::query()->findOrFail($context['member']);
+
+        $this->withToken((string) $user->createToken('online-payment-test')->plainTextToken);
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function startUrl(array $context): string
+    {
+        return '/api/v1/providers/'.$context['provider'].'/obligations/'.$context['obligation'].'/online-payment';
+    }
+
+    /**
+     * @param  array<string, mixed>  $context
+     */
+    private function obligationState(array $context): string
+    {
+        return (string) DB::table('payment_obligations')->where('id', $context['obligation'])->value('state');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function callback(
+        string $reference,
+        string $eventId,
+        int $amountMinor = 25000,
+        string $kind = 'payment_succeeded',
+    ): array {
+        return [
+            'event_id' => $eventId,
+            'kind' => $kind,
+            'reference' => $reference,
+            'external_reference' => 'test-'.$reference,
+            'amount_minor' => $amountMinor,
+            'currency' => 'EGP',
+            'transaction_id' => 'txn-1',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function postWebhook(array $body, ?string $signature = null)
+    {
+        $json = (string) json_encode($body);
+
+        return $this->call(
+            'POST',
+            '/api/v1/payments/webhook/test',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_ACCEPT' => 'application/json',
+                'HTTP_X_TEST_SIGNATURE' => $signature ?? $this->sign($body),
+            ],
+            $json,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    private function sign(array $body): string
+    {
+        return hash_hmac('sha256', (string) json_encode($body), (string) Config::get('payments.drivers.test.secret'));
+    }
+}

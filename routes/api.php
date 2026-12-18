@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
@@ -45,6 +46,13 @@ Route::prefix('v1')->group(function (): void {
     Route::get('providers/{provider}/medical-records/{record}/attachments/{attachment}/download', [MedicalRecordAttachmentController::class, 'download'])
         ->middleware('signed')
         ->name('medical-records.attachments.download');
+
+    // The gateway's callback. It carries no session and no token: the signature over
+    // the body is what authenticates it, and it is checked before anything is read.
+    // Not gated: closing G-01 must not strand a payment that was already started.
+    Route::post('payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])
+        ->middleware('throttle:120,1')
+        ->name('payments.webhook');
 
     Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
@@ -83,6 +91,15 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/obligations/{obligation}/void', [PaymentController::class, 'void'])
                 ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.void');
+            // Online collection. G-01 is the merchant-of-record gate: each clinic
+            // collects on its own account, and that contracting is the owner's decision,
+            // so the routes stay behind the gate and the switch stays in configuration.
+            Route::post('providers/{provider}/obligations/{obligation}/online-payment', [OnlinePaymentController::class, 'start'])
+                ->middleware(['gate:G-01', 'provider.capability:finance', 'throttle:bookings'])
+                ->name('providers.obligations.online-payment');
+            Route::post('providers/{provider}/obligations/{obligation}/online-refund', [OnlinePaymentController::class, 'refund'])
+                ->middleware(['gate:G-01', 'provider.capability:finance', 'throttle:bookings'])
+                ->name('providers.obligations.online-refund');
             // G-06: the transition truth table still needs the owner's confirmation of
             // payment-first approval behaviour, so the route is gated.
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])

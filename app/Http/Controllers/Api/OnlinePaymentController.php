@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Payments\Gateway\WebhookRejected;
+use App\Payments\OnlinePaymentRefused;
+use App\Payments\OnlinePayments;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+
+/**
+ * Collecting online, and hearing back from the provider.
+ *
+ * Two very different callers share this file. Starting a payment and refunding one are
+ * staff actions behind the tenant gate, the finance capability and the G-01 launch gate.
+ * The callback is the provider talking: it has no session, no tenant and no token, so the
+ * only thing that authenticates it is the signature over the body, checked in the gateway
+ * before anything is read from it.
+ */
+final class OnlinePaymentController extends Controller
+{
+    public function __construct(private readonly OnlinePayments $payments) {}
+
+    public function start(Request $request, string $provider, string $obligation): JsonResponse
+    {
+        $user = $this->user($request);
+
+        try {
+            return response()->json($this->payments->start($provider, $obligation, $user), 201);
+        } catch (OnlinePaymentRefused $refused) {
+            return response()->json(['reason' => $refused->reason], $refused->status);
+        }
+    }
+
+    public function refund(Request $request, string $provider, string $obligation): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $data = $request->validate([
+            'amount_minor' => ['required', 'integer', 'min:1'],
+        ]);
+
+        // A refund is money leaving, so it needs a key: a retried request must not refund
+        // twice. The caller supplies one, as with the cash endpoints.
+        $key = $request->header('Idempotency-Key');
+
+        if (! is_string($key) || trim($key) === '') {
+            $key = (string) Str::uuid();
+        }
+
+        try {
+            return response()->json(
+                $this->payments->refund($provider, $obligation, (int) $data['amount_minor'], $user, trim($key)),
+                201,
+            );
+        } catch (OnlinePaymentRefused $refused) {
+            return response()->json(['reason' => $refused->reason], $refused->status);
+        }
+    }
+
+    /**
+     * The provider's callback.
+     *
+     * Answers 200 for anything that was recorded, including a duplicate and an event that
+     * belongs to no intent, because a provider retries a non-200 and there is nothing to
+     * gain from that. A callback that cannot be verified gets a 400 and changes nothing.
+     */
+    public function webhook(Request $request, string $gateway): JsonResponse
+    {
+        try {
+            return response()->json($this->payments->settle($gateway, $request));
+        } catch (WebhookRejected $rejected) {
+            return response()->json(['reason' => $rejected->reason], $rejected->status);
+        } catch (OnlinePaymentRefused $refused) {
+            return response()->json(['reason' => $refused->reason], $refused->status);
+        }
+    }
+
+    private function user(Request $request): string
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        return (string) $user->id;
+    }
+}

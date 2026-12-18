@@ -224,6 +224,18 @@ Anything still open is listed at the end.
 | P22-04 | A recipient with no address or no phone is recorded as `failed` with `recipient_has_no_email` / `recipient_has_no_phone`, not skipped | a missing contact detail is a data problem someone should see, and it must not look like a successful send |
 | P22-05 | The default SMS gateway writes to the application log (`NOTIFICATIONS_SMS_GATEWAY=log`); a real gateway is a class behind `SmsGateway` and a configuration value | no provider contract or credentials exist yet, and the path has to be provable without them |
 
+## Phase 23 — online collection
+
+| # | Decision | Why |
+|---|---|---|
+| P23-01 | The gateway is a driver behind `App\Payments\Gateway\PaymentGateway`, chosen by `PSP_DRIVER`; `test` is the default and `paymob` is the live one | the domain must not know a provider's name, and a second provider (Kashier) is one class and one config value away |
+| P23-02 | The sandbox driver is a real driver, not a mock: it returns a real intent, a real checkout link and a genuinely signed callback that is genuinely verified | it lets CI prove settlement, a duplicate callback, a wrong signature and a wrong amount with no account, and it keeps the production path the same shape |
+| P23-03 | Settlement is recorded through `ObligationService` like every other payment, so the obligation state stays derived from the ledger | one writer for money; a gateway callback is evidence, not an authority |
+| P23-04 | The provider's event id is the idempotency key: unique in `online_payment_webhook_events` and the ledger's idempotency key | a redelivered callback cannot become a second payment, whatever path it arrives by |
+| P23-05 | A callback whose amount or currency differs from its intent is recorded as `rejected` and moves nothing | the amount we asked for is ours to know, and a provider is not allowed to settle a different one |
+| P23-06 | The online routes carry the G-01 gate (merchant of record), closed by default and opened with `GATE_G01_MERCHANT_OF_RECORD=true`; the webhook route is not gated | each clinic collects on its own account, and that contracting is the owner's decision; but closing the gate must not strand a payment that was already started |
+| P23-07 | A refund asks the gateway first and writes the ledger entry only when the gateway accepted it | the ledger records money that actually moved, and a refused refund must leave no trace of one |
+
 ## Still open
 
 | # | Question | Current state |
