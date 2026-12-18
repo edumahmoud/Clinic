@@ -88,14 +88,24 @@ final class MedicalRecordAttachments
     public function list(string $providerId, string $recordId, string $actorId): array
     {
         $record = $this->record($providerId, $recordId);
-        $this->assertMayRead($providerId, $record, $actorId);
+        $role = $this->assertMayRead($providerId, $record, $actorId);
 
-        return DB::table('medical_record_attachments')
+        $rows = DB::table('medical_record_attachments')
             ->where('provider_id', $providerId)
             ->where('medical_record_id', $recordId)
             ->whereNull('deleted_at')
             ->orderBy('created_at')
-            ->get()
+            ->get();
+
+        // The list hands out a signed link per attachment, so each one is a read of that
+        // attachment and is recorded as one, at the moment the link is minted.
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $row;
+            $this->logRead($providerId, $record, $actorId, $role, (string) $data['id']);
+        }
+
+        return $rows
             ->map(fn (object $row): array => $this->present($providerId, $recordId, (array) $row))
             ->all();
     }
@@ -107,8 +117,10 @@ final class MedicalRecordAttachments
     public function link(string $providerId, string $recordId, string $attachmentId, string $actorId): string
     {
         $record = $this->record($providerId, $recordId);
-        $this->assertMayRead($providerId, $record, $actorId);
+        $role = $this->assertMayRead($providerId, $record, $actorId, $attachmentId);
         $this->row($providerId, $attachmentId, $recordId);
+
+        $this->logRead($providerId, $record, $actorId, $role, $attachmentId);
 
         return $this->signedUrl($providerId, $recordId, $attachmentId);
     }
@@ -261,26 +273,50 @@ final class MedicalRecordAttachments
     }
 
     /**
+     * The role the actor reads under, or a refusal. The role is the one the access log
+     * records, so it is decided here, once, and used by every read path.
+     *
      * @param  array<string, mixed>  $record
      */
-    private function assertMayRead(string $providerId, array $record, string $actorId): void
+    private function assertMayRead(string $providerId, array $record, string $actorId, ?string $attachmentId = null): string
     {
         if ($this->author($record) === $actorId) {
-            return;
+            return 'doctor';
         }
 
         $owner = DB::table('patients')->where('id', (string) $record['patient_id'])->value('user_id');
 
         if ($owner !== null && (string) $owner === $actorId) {
-            return;
+            return 'patient';
         }
 
         $access = new ProviderAccess($actorId);
 
         if ($access->hasCapability($providerId, 'clinical')) {
-            return;
+            return 'staff';
         }
 
         throw new MedicalRefused('not_allowed_to_read_record', 403);
+    }
+
+    /**
+     * Reading an attachment is recorded where the note's own read is recorded.
+     *
+     * The download route carries no token because the signature is the authorisation, so
+     * the trace has to exist by the time the link is minted, while the actor is known.
+     *
+     * @param  array<string, mixed>  $record
+     */
+    private function logRead(string $providerId, array $record, string $actorId, string $role, ?string $attachmentId): void
+    {
+        DB::table('medical_record_access_log')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'appointment_id' => (string) $record['appointment_id'],
+            'attachment_id' => $attachmentId,
+            'actor_user_id' => $actorId,
+            'actor_role' => $role,
+            'occurred_at' => now(),
+        ]);
     }
 }
