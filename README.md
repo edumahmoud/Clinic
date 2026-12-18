@@ -47,6 +47,7 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Data Dictionary v1](docs/database/data-dictionary-v1.md) — logical purpose and field inventory for core entities.
 - [Authorization Matrix v1](docs/security/authorization-matrix-v1.md) — role boundaries and ABAC requirements.
 - [Booking State Machine and Concurrency Plan v1](docs/booking/booking-state-machine-and-concurrency-v1.md) — lifecycle transitions, locking protocol, and PostgreSQL test plan.
+- [Independent ERD & Data Dictionary Review v1](docs/reviews/erd-data-dictionary-independent-review-v1.md) — findings, severity, consistency corrections, and migration approval gates.
 
 
 ## Non-negotiable engineering guardrails
