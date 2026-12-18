@@ -45,9 +45,9 @@ export default async function ProviderPage({
     <>
       <aside className="sidebar">
         <h1 className="page-title">{t.services}</h1>
-        <p className="muted">{t.doctor}</p>
         <div className="card stack">
-          <span className="pill">{t.availableSlots}</span>
+          <strong>{data?.offerings.length ?? 0}</strong>
+          <span className="muted">{t.services}</span>
         </div>
       </aside>
 
@@ -68,8 +68,12 @@ export default async function ProviderPage({
                       {initials(offering.doctor_name ?? '—')}
                     </span>
                     <span className="stack" style={{ marginBlockStart: 0 }}>
-                      <strong>{offering.doctor_name ?? t.doctor}</strong>
-                      <span className="muted">{offering.branch_name ?? ''}</span>
+                      <strong>
+                        <bdi>{offering.doctor_name ?? t.doctor}</bdi>
+                      </strong>
+                      <span className="muted" dir="auto">
+                        <bdi>{offering.branch_name ?? ''}</bdi>
+                      </span>
                     </span>
                   </span>
                   <strong>{serviceName(offering.service_id)}</strong>

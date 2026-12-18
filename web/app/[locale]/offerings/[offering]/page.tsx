@@ -55,18 +55,22 @@ export default async function OfferingPage({
       <aside className="sidebar">
         <h1 className="page-title">{t.availability}</h1>
         <div className="card stack">
-          <strong>{data?.doctor_name ?? t.doctor}</strong>
-          <span className="muted">{data?.branch_name ?? ''}</span>
+          <strong>
+            <bdi>{data?.doctor_name ?? t.doctor}</bdi>
+          </strong>
+          <span className="muted" dir="auto">
+            <bdi>{data?.branch_name ?? ''}</bdi>
+          </span>
           <span className="pill">{data?.timezone ?? ''}</span>
         </div>
         <form className="card stack" method="get">
           <label className="field">
             <span className="muted">{t.from}</span>
-            <input name="from" type="date" defaultValue={from} />
+            <input name="from" type="date" lang={active} defaultValue={from} />
           </label>
           <label className="field">
             <span className="muted">{t.to}</span>
-            <input name="to" type="date" defaultValue={to} />
+            <input name="to" type="date" lang={active} defaultValue={to} />
           </label>
           <button className="button button-secondary" type="submit">
             {t.refresh}

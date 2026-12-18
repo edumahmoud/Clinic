@@ -52,7 +52,6 @@ export default async function ConfirmedPage({
         </p>
       ) : (
         <>
-          <h1 className="title">{t.confirmedTitle}</h1>
           <section className="card stack">
             <p className="muted">{t.reference}</p>
             <p className="reference">{data.appointment.booking_reference ?? '—'}</p>
