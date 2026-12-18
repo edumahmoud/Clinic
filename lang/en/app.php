@@ -67,6 +67,27 @@ return [
         'lock_wait_timeout' => 'The system is busy, try again.',
         'deadlock' => 'A conflict occurred, try again.',
     ],
+    'doctor' => [
+        'title' => 'My appointments',
+        'hint' => 'From today onwards.',
+        'empty' => 'No upcoming appointments.',
+        'open_record' => 'Medical record',
+    ],
+    'record' => [
+        'title' => 'Visit medical record',
+        'written_at' => 'Written',
+        'diagnosis' => 'Diagnosis',
+        'notes' => 'Notes',
+        'write' => 'Write the record',
+        'saved' => 'Saved.',
+        'refusals' => [
+            'clinical_capability_required' => 'Reading clinical records needs the clinical capability.',
+            'not_the_appointment_doctor' => "Only the appointment's doctor writes this record.",
+            'medical_record_exists' => 'This visit already has a record; a change is a correction.',
+            'medical_record_not_found' => 'This visit has no record yet.',
+            'not_allowed_to_read_record' => 'You may not read this record.',
+        ],
+    ],
     'statuses' => [
         'active' => 'Active',
         'invited' => 'Invited',

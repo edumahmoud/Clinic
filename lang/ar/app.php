@@ -67,6 +67,27 @@ return [
         'lock_wait_timeout' => 'النظام مشغول، جرّب تاني.',
         'deadlock' => 'حصل تعارض، جرّب تاني.',
     ],
+    'doctor' => [
+        'title' => 'مواعيدي',
+        'hint' => 'المواعيد من النهارده ورايح.',
+        'empty' => 'مفيش مواعيد جاية.',
+        'open_record' => 'السجل الطبي',
+    ],
+    'record' => [
+        'title' => 'السجل الطبي للزيارة',
+        'written_at' => 'مكتوب',
+        'diagnosis' => 'التشخيص',
+        'notes' => 'ملاحظات',
+        'write' => 'اكتب السجل',
+        'saved' => 'اتسجل.',
+        'refusals' => [
+            'clinical_capability_required' => 'محتاج صلاحية الوصول للسجلات الطبية.',
+            'not_the_appointment_doctor' => 'السجل ده بيكتبه دكتور الميعاد بس.',
+            'medical_record_exists' => 'في سجل للزيارة دي بالفعل؛ التعديل بيكون بتصحيح.',
+            'medical_record_not_found' => 'مفيش سجل للزيارة دي.',
+            'not_allowed_to_read_record' => 'مش مسموح لك تقرا السجل ده.',
+        ],
+    ],
     'statuses' => [
         'active' => 'نشط',
         'invited' => 'دعوة',

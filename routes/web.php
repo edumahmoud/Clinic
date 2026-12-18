@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
+use App\Livewire\DoctorPanel;
 use App\Livewire\Login;
+use App\Livewire\MedicalRecordScreen;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\WorkspaceHome;
 use Illuminate\Support\Facades\DB;
@@ -51,4 +53,9 @@ Route::middleware(['auth', 'account.active'])->group(function (): void {
     // The desk: one branch's day. Which branch a person may open is decided by
     // ProviderAccess inside the component, from the grant, not from the URL.
     Route::get('app/desk/{provider}/{branch?}', ReceptionDesk::class)->name('desk');
+
+    // The doctor's own list and one visit's note. The list is the caller's own profile;
+    // the note's read and write rules are the medical record service's.
+    Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
+    Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
 });

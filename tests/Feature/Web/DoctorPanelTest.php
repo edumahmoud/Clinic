@@ -1,0 +1,170 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Web;
+
+use App\Livewire\DoctorPanel;
+use App\Livewire\MedicalRecordScreen;
+use App\Models\User;
+use App\Support\FeatureGate;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The doctor's own screens: their appointments, and the note of one visit.
+ *
+ * The list is filtered by the profile that belongs to the signed-in account, so another
+ * doctor's patients never appear; the note is read and written through the medical
+ * record service, so the clinical capability, the authorship rule and the G-05 gate are
+ * the same ones the API applies.
+ */
+final class DoctorPanelTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_doctor_sees_only_their_own_appointments(): void
+    {
+        $context = $this->context();
+        $otherDoctor = $this->makeDoctorProfile();
+        $this->makeAffiliation($context['provider'], $otherDoctor);
+        $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $otherDoctor,
+            $context['other_patient'],
+            null,
+            $this->todayAt(14),
+            $this->todayAt(14, 30),
+        );
+
+        Livewire::test(DoctorPanel::class, ['provider' => $context['provider']])
+            ->assertOk()
+            ->assertSee($context['reference'])
+            ->assertDontSee($context['other_reference']);
+    }
+
+    public function test_a_doctor_writes_the_note_of_their_own_visit(): void
+    {
+        $context = $this->context();
+
+        Livewire::test(MedicalRecordScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
+            ->set('diagnosis', 'Acute pharyngitis')
+            ->set('notes', 'Rest and fluids; review in a week.')
+            ->call('save')
+            ->assertSee(__('app.record.saved'));
+
+        $this->assertSame(1, DB::table('medical_records')->where('appointment_id', $context['appointment'])->count());
+        $this->assertSame(1, DB::table('medical_record_access_log')->where('appointment_id', $context['appointment'])->count());
+    }
+
+    public function test_a_doctor_cannot_write_another_doctors_visit(): void
+    {
+        $context = $this->context();
+        $intruder = $this->makeUser();
+        $intruderDoctor = $this->makeDoctorProfile($intruder);
+        $this->makeAffiliation($context['provider'], $intruderDoctor);
+        $membership = $this->makeMembership($context['provider'], $intruder);
+        $this->grant($context['provider'], $membership, 'clinical');
+        $this->actingAs(User::query()->findOrFail($intruder));
+
+        Livewire::test(MedicalRecordScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
+            ->set('diagnosis', 'Not mine')
+            ->call('save')
+            ->assertSee(__('app.record.refusals.not_the_appointment_doctor'));
+
+        $this->assertSame(0, DB::table('medical_records')->count());
+    }
+
+    public function test_the_closed_gate_refuses_the_write_the_same_way_it_refuses_the_api(): void
+    {
+        $context = $this->context();
+        Config::set('gates.G-05.enabled', false);
+
+        Livewire::test(MedicalRecordScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
+            ->set('diagnosis', 'Anything')
+            ->call('save')
+            ->assertSee(FeatureGate::message('G-05'));
+
+        $this->assertSame(0, DB::table('medical_records')->count());
+    }
+
+    private function todayAt(int $hour, int $minute = 0): string
+    {
+        return CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime($hour, $minute)->utc()->toDateTimeString();
+    }
+
+    private function grant(string $providerId, string $membershipId, string $capability): void
+    {
+        DB::table('provider_capability_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'capability' => $capability,
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $membership = $this->makeMembership($provider, $doctorUser);
+        $this->grant($provider, $membership, 'clinical');
+
+        $patient = $this->makePatient();
+        $otherPatient = $this->makePatient();
+
+        $appointment = $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $patient,
+            null,
+            $this->todayAt(9),
+            $this->todayAt(9, 30),
+        );
+
+        $otherAppointment = $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $this->makeDoctorProfile(),
+            $otherPatient,
+            null,
+            $this->todayAt(10),
+            $this->todayAt(10, 30),
+        );
+
+        $this->actingAs(User::query()->findOrFail($doctorUser));
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'offering' => $offering,
+            'appointment' => $appointment,
+            'other_patient' => $otherPatient,
+            'reference' => (string) DB::table('appointments')->where('id', $appointment)->value('booking_reference'),
+            'other_reference' => (string) DB::table('appointments')->where('id', $otherAppointment)->value('booking_reference'),
+        ];
+    }
+}
