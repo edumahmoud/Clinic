@@ -31,6 +31,9 @@ final class MedicalRecordAttachments
 
     private const LINK_MINUTES = 5;
 
+    /**
+     * @return array<string, mixed>
+     */
     public function store(string $providerId, string $recordId, string $actorId, UploadedFile $file): array
     {
         $record = $this->record($providerId, $recordId);
