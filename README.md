@@ -46,6 +46,7 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Logical ERD v2](docs/database/erd-logical-v2.md) — corrected tenant, schedule, booking, occupancy, clinical and finance relationships.
 - [Data Dictionary v2](docs/database/data-dictionary-v2.md) — canonical logical entities, fields, constraints and index requirements.
 - [ERD v2 Decisions and Open Gates](docs/architecture/erd-v2-decisions-and-open-gates.md) — adopted decisions and unresolved legal/business/clinical launch gates.
+- [Egypt Regulatory & Commercial Research v1](docs/compliance/egypt-regulatory-commercial-research-v1.md) — PDPL, medical confidentiality, CBE/PSP, ETA, commission policy and go-live blockers.
 - [Logical ERD v1](docs/database/erd-logical-v1.md) — superseded draft; retained for audit history.
 - [Data Dictionary v1](docs/database/data-dictionary-v1.md) — superseded draft; retained for audit history.
 - [Authorization Matrix v1](docs/security/authorization-matrix-v1.md) — role boundaries and ABAC requirements.
