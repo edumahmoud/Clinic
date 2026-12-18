@@ -441,7 +441,49 @@ when the target is the provider's only supervisor, including when you suspend yo
 
 ---
 
-## 8. Not in this contract yet
+## 8. The clinical note of one visit
+
+One note per visit: a diagnosis, notes, or both. A correction is a new record that
+points at the one it corrects; nothing is ever edited in place. Every read returns the
+chain oldest-first with the newest as `current`.
+
+### POST `/providers/{provider}/appointments/{appointment}/medical-record`
+
+The appointment's doctor, who must be an active member of the provider.
+
+```json
+{"diagnosis": "Acute pharyngitis", "notes": "Rest and fluids; review in a week."}
+```
+
+**201** `{"appointment_id": "…", "current": {"id": "…", "diagnosis": "…", "notes": "…", "corrects_record_id": null, "created_at": "…", "doctor_profile_id": "…", "patient_id": "…"}, "records": [ … ]}`
+
+| Code | `reason` |
+| --- | --- |
+| 403 | `not_the_appointment_doctor` |
+| 409 | `medical_record_exists` — one original record per appointment |
+| 404 | `appointment_not_found` |
+| 422 | neither `diagnosis` nor `notes` has content |
+
+### GET `/providers/{provider}/appointments/{appointment}/medical-record`
+
+Staff only, with the `clinical` capability. **200** the same chain object ·
+**403** `clinical_capability_required` · **404** `appointment_not_found`,
+`medical_record_not_found`.
+
+### POST `/providers/{provider}/medical-records/{record}/corrections`
+
+The doctor who wrote the record, at any time. Same body as the write. **201** the chain
+including the new correction · **403** `not_the_appointment_doctor` · **404**
+`medical_record_not_found`.
+
+### GET `/me/appointments/{appointment}/medical-record`
+
+The patient on the appointment. **200** the chain · **403** `not_your_record` ·
+**404** `appointment_not_found`, `medical_record_not_found`.
+
+---
+
+## 9. Not in this contract yet
 
 The front end, payment gateway sessions and webhooks, notifications, invitations to
 addresses without an account, staff management of services and schedules, and the

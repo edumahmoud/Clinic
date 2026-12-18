@@ -92,6 +92,16 @@ Anything still open is listed at the end.
 | P9-06 | `POST /providers` is open to any signed-in user and leaves the provider `pending` | self-service onboarding is the matrix's "own provider request/status" for a supervisor; `pending` keeps an unverified provider out of the marketplace |
 | P9-07 | Only a supervisor may grant the `provider_supervisor` role or the `staff` capability, and only a supervisor may demote, suspend or reactivate a supervisor's membership (403 `supervisor_required`) | a delegate holding `staff` alone must not be able to widen its own authority or remove the administrator who delegated to it |
 
+## Phase 10 — the clinical note of one visit
+
+| # | Decision | Why |
+|---|---|---|
+| P10-01 | The record is immutable; a correction is a new row pointing at the one it corrects (`corrects_record_id`), and reads return the chain with the newest as `current` | owner decision (18 Dec 2026): a note that changes silently cannot be trusted as a record; the original stays exactly as written and the correction is visible |
+| P10-02 | Corrections are allowed at any time, with no same-day window | owner decision: the author's own correction is the audit trail; a time limit would push corrections outside the system |
+| P10-03 | Only the appointment's doctor writes and only the same doctor corrects; a supervisor cannot write or correct on their behalf | the note belongs to the clinician who saw the patient, and the matrix gives a supervisor no default clinical access |
+| P10-04 | Staff read the note only with the `clinical` capability; the patient reads their own through `/me/appointments/{id}/medical-record` | the matrix's "clinical record read: care scope / own record" rows |
+| P10-05 | The database enforces the shape: composite FK to the appointment, a trigger requiring the appointment's doctor and patient, one original record per appointment via a generated key, and append-only triggers | the same standard as the booking and ledger tables: an invariant the application can break is not an invariant |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
@@ -100,6 +110,7 @@ Anything still open is listed at the end.
 | Q-07 | Provider-wide offering versus branch-bound offering | Provider-wide is allowed; the branch is optional on the offering (P3-05) |
 | Q-08 | `schedule_exceptions` approval | Applies immediately, no admin approval step (P3-06) |
 | Q-09 | Whether staff management needs its own capability | Yes: a `staff` capability the supervisor grants, on top of the supervisor role itself (P9-01, P9-07). Owner decision 18 Dec 2026 |
+| Q-10 | Medical record: edit on the same day, or an immutable record with corrections | Immutable, corrections as new records, allowed at any time (P10-01, P10-02). Owner decision 18 Dec 2026 |
 
 ## Still open
 
