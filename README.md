@@ -36,7 +36,6 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 
 ## Documentation
 
-- [Database Blueprint v1](docs/database/database-blueprint-v1.md)
 - [Database Engine Decision — MySQL 8.4 LTS/InnoDB](docs/architecture/database-engine-decision-mysql-84.md) — final engine decision and MySQL-specific booking/integrity rules.
 - [Architecture Decisions](docs/architecture/architecture-decisions.md)
 - [Security and Privacy Baseline](docs/security/security-and-privacy-baseline.md)
@@ -48,12 +47,8 @@ Start with a modular monolith and explicit module boundaries. Extract services o
 - [Data Dictionary v2](docs/database/data-dictionary-v2.md) — canonical logical entities, fields, constraints and index requirements.
 - [ERD v2 Decisions and Open Gates](docs/architecture/erd-v2-decisions-and-open-gates.md) — adopted decisions and unresolved legal/business/clinical launch gates.
 - [Egypt Regulatory & Commercial Research v1](docs/compliance/egypt-regulatory-commercial-research-v1.md) — PDPL, medical confidentiality, CBE/PSP, ETA, commission policy and go-live blockers.
-- [Logical ERD v1](docs/database/erd-logical-v1.md) — superseded draft; retained for audit history.
-- [Data Dictionary v1](docs/database/data-dictionary-v1.md) — superseded draft; retained for audit history.
 - [Authorization Matrix v1](docs/security/authorization-matrix-v1.md) — role boundaries and ABAC requirements.
 - [Booking State Machine and Concurrency Plan v1](docs/booking/booking-state-machine-and-concurrency-v1.md) — lifecycle transitions, locking protocol, and MySQL/InnoDB test plan.
-- [Database Architecture Review v2](docs/reviews/database-architecture-review-v2.md) — severity-ranked integrity, tenant isolation, booking concurrency, finance, consent, performance and pre-migration gates.
-- [Independent ERD & Data Dictionary Review v1](docs/reviews/erd-data-dictionary-independent-review-v1.md) — findings, severity, consistency corrections, and migration approval gates.
 - [Complete System Architecture v1](docs/architecture/system-architecture-v1.md) — modules, web/mobile clients, core flows, scalability and SLOs.
 - [Physical Database Design v2](docs/database/physical-database-design-v2.md) — MySQL/InnoDB integrity, tenant key matrix, booking atomicity, ledger, consent, indexes and migration order.
 - [API Contract Catalogue v1](docs/api/api-contract-catalogue-v1.md) — endpoint families, authorization and idempotency requirements.
