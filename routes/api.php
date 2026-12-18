@@ -72,18 +72,24 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/obligations/{obligation}/void', [PaymentController::class, 'void'])
                 ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.void');
+            // G-06: the transition truth table still needs the owner's confirmation of
+            // payment-first approval behaviour, so the route is gated.
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
-                ->middleware('provider.capability:operations')
+                ->middleware(['gate:G-06', 'provider.capability:operations'])
                 ->whereIn('action', ['approve', 'reject', 'check-in', 'start', 'complete', 'no-show'])
                 ->name('providers.appointments.transition');
 
             // The clinical note of one visit: the appointment doctor writes and
             // corrects it, staff with the clinical capability read it.
+            // G-05: clinical entry waits for the clinical lead's approval of the typed
+            // facts, terminology and amendment rules. Reading is not clinical entry.
             Route::post('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'store'])
+                ->middleware('gate:G-05')
                 ->name('providers.medical-record.store');
             Route::get('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForStaff'])
                 ->name('providers.medical-record.show');
             Route::post('providers/{provider}/medical-records/{record}/corrections', [MedicalRecordController::class, 'correct'])
+                ->middleware('gate:G-05')
                 ->name('providers.medical-record.correct');
 
             // The provider's own numbers: `reports` capability or supervisor.

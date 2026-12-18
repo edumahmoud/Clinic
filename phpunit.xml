@@ -45,5 +45,9 @@
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <!-- The suite tests the features behind the launch gates; the closed path
+             has its own test that flips the flag back off. -->
+        <env name="GATE_G05_CLINICAL_GOVERNANCE" value="true"/>
+        <env name="GATE_G06_BOOKING_TRANSITIONS" value="true"/>
     </php>
 </phpunit>

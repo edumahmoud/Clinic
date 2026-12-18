@@ -26,10 +26,12 @@ final class DispatchOutbox extends Command
         $result = $dispatcher->dispatch($limit > 0 ? $limit : 200);
 
         $this->info(sprintf(
-            'Examined %d events, delivered %d, skipped %d.',
+            'Examined %d events, delivered %d, skipped %d, failed %d, quarantined %d.',
             $result['examined'],
             $result['delivered'],
             $result['skipped'],
+            $result['failed'],
+            $result['quarantined'],
         ));
 
         return self::SUCCESS;

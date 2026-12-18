@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -177,6 +178,82 @@ final class MedicalRecordApiTest extends TestCase
         $this->getJson($this->recordPath($context))
             ->assertOk()
             ->assertJsonPath('current.diagnosis', 'Pharyngitis');
+    }
+
+    public function test_every_read_is_logged_without_the_clinical_text(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->recordPath($context), [
+            'diagnosis' => 'Acute pharyngitis',
+            'notes' => 'Rest and fluids.',
+        ])->assertCreated();
+
+        // The doctor reads their own note, then the patient reads theirs.
+        $this->getJson($this->recordPath($context))->assertOk();
+        $this->authenticate($context['patient_user']);
+        $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/medical-record')->assertOk();
+
+        $rows = DB::table('medical_record_access_log')
+            ->where('appointment_id', $context['appointment'])
+            ->orderBy('occurred_at')
+            ->get();
+
+        $this->assertCount(2, $rows);
+
+        $this->assertSame($context['doctor_user'], (string) $rows[0]->actor_user_id);
+        $this->assertSame('doctor', (string) $rows[0]->actor_role);
+        $this->assertSame($context['provider'], (string) $rows[0]->provider_id);
+
+        $this->assertSame($context['patient_user'], (string) $rows[1]->actor_user_id);
+        $this->assertSame('patient', (string) $rows[1]->actor_role);
+
+        // The log holds no clinical content: nothing to leak, nothing to correct.
+        $columns = Schema::getColumnListing('medical_record_access_log');
+        $this->assertSame(
+            ['id', 'provider_id', 'appointment_id', 'actor_user_id', 'actor_role', 'occurred_at'],
+            $columns
+        );
+    }
+
+    public function test_a_refused_read_is_not_logged_as_a_read(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
+
+        $stranger = $this->makeUser();
+        $this->authenticate($stranger);
+        $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/medical-record')
+            ->assertForbidden();
+
+        $supervisor = $this->makeUser();
+        $this->makeMembership($context['provider'], $supervisor);
+        $this->authenticate($supervisor);
+        $this->getJson($this->recordPath($context))->assertForbidden();
+
+        $this->assertSame(0, DB::table('medical_record_access_log')->count());
+    }
+
+    public function test_staff_reads_are_logged_as_staff_and_the_log_cannot_be_edited(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Pharyngitis'])->assertCreated();
+
+        $nurse = $this->makeUser();
+        $membershipId = $this->makeMembership($context['provider'], $nurse);
+        $this->makeCapabilityGrant($context['provider'], $membershipId, 'clinical');
+
+        $this->authenticate($nurse);
+        $this->getJson($this->recordPath($context))->assertOk();
+
+        $this->assertSame('staff', DB::table('medical_record_access_log')->value('actor_role'));
+
+        $id = (string) DB::table('medical_record_access_log')->value('id');
+
+        $this->expectException(QueryException::class);
+        DB::table('medical_record_access_log')->where('id', $id)->update(['actor_role' => 'patient']);
     }
 
     public function test_one_original_record_per_appointment_and_the_row_never_changes(): void
