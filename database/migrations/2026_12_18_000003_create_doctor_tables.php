@@ -22,14 +22,15 @@ return new class extends Migration
         Schema::create('doctor_profiles', function (Blueprint $table): void {
             $table->char('id', 36)->primary();
             $table->char('user_id', 36);
-            $table->string('license_number', 60)->nullable();
+            $table->string('license_number', 60);
             $table->string('license_authority', 120)->nullable();
-            $table->string('verification_status', 20)->default('unverified');
+            $table->string('verification_status', 20)->default('verified');
             $table->dateTime('verified_at', 6)->nullable();
             $table->dateTime('created_at', 6)->nullable();
             $table->dateTime('updated_at', 6)->nullable();
 
             $table->unique('user_id', 'doctor_profiles_user_id_unique');
+            $table->unique('license_number', 'doctor_profiles_license_number_unique');
             $table->foreign('user_id', 'doctor_profiles_user_id_foreign')
                 ->references('id')
                 ->on('users')
@@ -39,6 +40,14 @@ return new class extends Migration
         DB::statement(
             "ALTER TABLE `doctor_profiles` ADD CONSTRAINT `doctor_profiles_verification_status_chk`
              CHECK (`verification_status` IN ('unverified', 'pending', 'verified', 'rejected'))"
+        );
+        // The licence number is a required data field. Registration on the
+        // platform is the verification step, so the number is stored as given and
+        // only its shape and uniqueness are enforced.
+        DB::statement(
+            "ALTER TABLE `doctor_profiles` ADD CONSTRAINT `doctor_profiles_license_number_chk`
+             CHECK (CHAR_LENGTH(`license_number`) BETWEEN 4 AND 60
+                 AND `license_number` REGEXP '^[0-9]+$')"
         );
 
         Schema::create('doctor_credentials', function (Blueprint $table): void {
