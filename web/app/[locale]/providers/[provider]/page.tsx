@@ -68,10 +68,10 @@ export default async function ProviderPage({
                       {initials(offering.doctor_name ?? '—')}
                     </span>
                     <span className="stack" style={{ marginBlockStart: 0 }}>
-                      <strong>
+                      <strong className="block">
                         <bdi>{offering.doctor_name ?? t.doctor}</bdi>
                       </strong>
-                      <span className="muted" dir="auto">
+                      <span className="muted block" dir="auto">
                         <bdi>{offering.branch_name ?? ''}</bdi>
                       </span>
                     </span>
