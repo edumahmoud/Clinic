@@ -10,7 +10,7 @@
 | Tenant | Provider is tenant; branches are child scopes |
 | Identity | User, patient, doctor profile, provider membership are separate |
 | Provider authorization | Active membership + effective scoped role/capability |
-| Booking authority | PostgreSQL transactions and constraints; Redis is not lock authority |
+| Booking authority | MySQL 8.4/InnoDB transactions and constraints; Redis is not lock authority |
 | Reservation | One canonical state machine; FK points from reservation to appointment |
 | Doctor overlap | Separate active occupancy ranges with database exclusion |
 | Scheduling | Versioned recurring rules, exceptions, generation runs and immutable slots |
@@ -19,7 +19,7 @@
 | Clinical record | Typed facts + versioned narrative/document entries |
 | Finance | Immutable double-entry journals; settlements derived from postings |
 | Outbox | Transactional aggregate-linked events; actor optional |
-| Application architecture | Laravel modular monolith, PostgreSQL, Redis queues/cache, Next.js web, Flutter app for all roles |
+| Application architecture | Laravel modular monolith, MySQL 8.4/InnoDB, Redis queues/cache, Next.js web, Flutter app for all roles |
 
 ## Release-one scope
 Egypt-first, EGP, Arabic-first, Africa/Cairo branch timezone; provider/doctor/branch/service marketplace; individual appointments; instant and approval modes; online and pay-at-clinic options; self-managed adult patient accounts only; hybrid clinical record with explicit sharing and audited access.
@@ -75,7 +75,7 @@ Define peak concurrent booking attempts, active providers/branches, daily appoin
 See [Egypt Regulatory & Commercial Design Research v1](../compliance/egypt-regulatory-commercial-research-v1.md) for source links, research date, proposed commission template, legal limitations and go-live blockers.
 
 ## Engineering gates before migrations
-1. Select PostgreSQL major version and prototype btree_gist exclusion constraints.
+1. Validate MySQL 8.4/InnoDB guard-row booking concurrency and transactional constraints.
 2. Concurrent tests: slot oversell, cross-slot doctor overlap, expiry/payment race, reschedule race, idempotency replay and webhook duplicates.
 3. Finalize composite FK strategy and migration dependency order.
 4. Define API read models and query budgets; test for N+1.
