@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalRecordController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
@@ -93,6 +94,13 @@ Route::prefix('v1')->group(function (): void {
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
         });
+
+        // The signed-in user's own inbox.
+        Route::get('me/notifications', [NotificationController::class, 'index'])->name('me.notifications.index');
+        Route::post('me/notifications/read-all', [NotificationController::class, 'markAllRead'])
+            ->name('me.notifications.read-all');
+        Route::post('me/notifications/{notification}/read', [NotificationController::class, 'markRead'])
+            ->name('me.notifications.read');
 
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])

@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Notifications;
+
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Who hears about an event, resolved from the database at the moment it happens.
+ *
+ * The patient on the appointment hears about their own visit. The front desk — the
+ * provider's supervisors and the members holding the `staff` capability — hears
+ * about what the patient did, because someone has to see a new booking or a
+ * cancellation land.
+ */
+final class Recipients
+{
+    public static function patientUser(string $patientId): ?string
+    {
+        $userId = DB::table('patients')->where('id', $patientId)->value('user_id');
+
+        return $userId === null ? null : (string) $userId;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function desk(string $providerId): array
+    {
+        $now = now();
+
+        $supervisors = DB::table('provider_role_assignments as r')
+            ->join('provider_memberships as m', function ($join): void {
+                $join->on('m.id', '=', 'r.membership_id')->on('m.provider_id', '=', 'r.provider_id');
+            })
+            ->where('r.provider_id', $providerId)
+            ->where('r.role', 'provider_supervisor')
+            ->where('r.status', 'active')
+            ->whereNull('r.revoked_at')
+            ->where('m.status', 'active')
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('r.starts_at')->orWhere('r.starts_at', '<=', $now);
+            })
+            ->where(function ($query) use ($now): void {
+                $query->whereNull('r.ends_at')->orWhere('r.ends_at', '>', $now);
+            })
+            ->pluck('m.user_id')
+            ->all();
+
+        $delegates = DB::table('provider_capability_assignments as c')
+            ->join('provider_memberships as m', function ($join): void {
+                $join->on('m.id', '=', 'c.membership_id')->on('m.provider_id', '=', 'c.provider_id');
+            })
+            ->where('c.provider_id', $providerId)
+            ->where('c.capability', 'staff')
+            ->where('c.status', 'active')
+            ->whereNull('c.revoked_at')
+            ->where('m.status', 'active')
+            ->pluck('m.user_id')
+            ->all();
+
+        return array_values(array_unique(array_map(
+            static fn ($id): string => (string) $id,
+            array_merge($supervisors, $delegates)
+        )));
+    }
+}

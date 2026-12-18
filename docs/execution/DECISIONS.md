@@ -102,6 +102,16 @@ Anything still open is listed at the end.
 | P10-04 | Staff read the note only with the `clinical` capability; the patient reads their own through `/me/appointments/{id}/medical-record` | the matrix's "clinical record read: care scope / own record" rows |
 | P10-05 | The database enforces the shape: composite FK to the appointment, a trigger requiring the appointment's doctor and patient, one original record per appointment via a generated key, and append-only triggers | the same standard as the booking and ledger tables: an invariant the application can break is not an invariant |
 
+## Phase 11 — outbox and in-app notifications
+
+| # | Decision | Why |
+|---|---|---|
+| P11-01 | The event is written in the domain transaction, and delivery happens later from the outbox | an event must exist exactly when the change committed: a rolled-back booking that still notified someone is a lie, and a committed one that notified nobody is a lost promise |
+| P11-02 | Recipients are resolved at write time and stored on the event | the person to tell is who was entitled at the moment it happened, not who holds a role when the dispatcher runs |
+| P11-03 | The patient hears about their own appointment; the desk (active supervisors and `staff` holders) hears about what the patient did, plus no-shows | the desk has to act on new bookings and cancellations, and its own actions are already in front of it. The exact recipient set is open for the owner to confirm (Q-11) |
+| P11-04 | In-app delivery is idempotent through `(user_id, outbox_event_id)`; the dispatcher locks the row and marks it processed in the same transaction | running the sweep twice, or two sweeps at once, must not duplicate a notification |
+| P11-05 | The appointment-event mapping lives in `Outbox::eventForTransition`, fed by `AppointmentHistory::record` | every accepted transition already passes through that one method, so a new transition cannot silently stop notifying |
+
 ## Open questions the owner answered
 
 | # | Question | Answer |
@@ -117,6 +127,7 @@ Anything still open is listed at the end.
 | # | Question | Current state |
 |---|---|---|
 
+| Q-11 | Who receives each notification (patient only, desk only, both) | currently: patient for their own appointment, desk for patient-initiated changes and no-shows (P11-03). Owner to confirm the set |
 | Q-01 | `provider_type` has no `CHECK` constraint | the taxonomy is not fixed yet, so the column accepts any value rather than freezing a wrong list |
 | — | Whether a cancelled or rescheduled appointment should notify anyone | no notification/outbox layer exists yet |
 | — | Refund policy on a cross-offering reschedule (partial, fees) | the ledger records what staff decide; no policy is coded |

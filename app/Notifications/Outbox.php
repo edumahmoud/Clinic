@@ -1,0 +1,160 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Notifications;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * Records what happened, inside the transaction that made it happen.
+ *
+ * Nothing is delivered here: the row is a promise that the event committed, and the
+ * dispatcher turns it into in-app notifications. That is why a rolled-back booking
+ * leaves no notification behind, and why a retry cannot deliver one twice.
+ */
+final class Outbox
+{
+    public const BOOKED = 'appointment.booked';
+
+    public const CANCELLED = 'appointment.cancelled';
+
+    public const RESCHEDULED = 'appointment.rescheduled';
+
+    public const APPROVED = 'appointment.approved';
+
+    public const REJECTED = 'appointment.rejected';
+
+    public const CHECKED_IN = 'appointment.checked_in';
+
+    public const STARTED = 'appointment.started';
+
+    public const COMPLETED = 'appointment.completed';
+
+    public const NO_SHOW = 'appointment.no_show';
+
+    public const PAYMENT_RECORDED = 'payment.recorded';
+
+    public const PAYMENT_REFUNDED = 'payment.refunded';
+
+    public const OBLIGATION_VOIDED = 'obligation.voided';
+
+    public const MEDICAL_RECORD_WRITTEN = 'medical_record.written';
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<int, string|null>  $recipients
+     */
+    public static function record(
+        string $eventType,
+        string $aggregateType,
+        string $aggregateId,
+        array $payload,
+        array $recipients,
+        ?string $providerId = null,
+    ): void {
+        $recipients = array_values(array_unique(array_filter(
+            $recipients,
+            static fn ($id): bool => is_string($id) && $id !== ''
+        )));
+
+        // Nobody to tell is not an event worth queueing.
+        if ($recipients === []) {
+            return;
+        }
+
+        $now = now();
+
+        DB::table('outbox_events')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'event_type' => $eventType,
+            'aggregate_type' => $aggregateType,
+            'aggregate_id' => $aggregateId,
+            'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+            'recipients' => json_encode($recipients, JSON_THROW_ON_ERROR),
+            'occurred_at' => $now,
+            'available_at' => $now,
+            'attempts' => 0,
+            'created_at' => $now,
+        ]);
+    }
+
+    /**
+     * The appointment events, derived from the transition that just happened. The
+     * history table is the one place every accepted transition passes through, so
+     * this is the one place that has to know the mapping.
+     */
+    public static function recordTransition(
+        string $providerId,
+        string $appointmentId,
+        ?string $fromStatus,
+        string $toStatus,
+        string $actorRole,
+    ): void {
+        $eventType = self::eventForTransition($fromStatus, $toStatus);
+
+        if ($eventType === null) {
+            return;
+        }
+
+        $appointment = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->first();
+
+        if ($appointment === null) {
+            return;
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $appointment;
+
+        $recipients = [Recipients::patientUser((string) $row['patient_id'])];
+
+        // The desk hears about what the patient did, and about a no-show it has to
+        // act on. Its own actions are already in front of it.
+        if ($actorRole === 'patient' || $eventType === self::NO_SHOW) {
+            $recipients = array_merge($recipients, Recipients::desk($providerId));
+        }
+
+        self::record(
+            $eventType,
+            'appointment',
+            $appointmentId,
+            [
+                'appointment_id' => $appointmentId,
+                'booking_reference' => $row['booking_reference'] ?? null,
+                'status' => $toStatus,
+                'previous_status' => $fromStatus,
+                'starts_at' => $row['starts_at'] ?? null,
+                'ends_at' => $row['ends_at'] ?? null,
+                'branch_id' => $row['branch_id'] ?? null,
+                'doctor_profile_id' => $row['doctor_profile_id'] ?? null,
+                'actor_role' => $actorRole,
+            ],
+            $recipients,
+            $providerId,
+        );
+    }
+
+    public static function eventForTransition(?string $fromStatus, string $toStatus): ?string
+    {
+        if (str_starts_with($toStatus, 'cancelled_by_')) {
+            return self::CANCELLED;
+        }
+
+        return match ($toStatus) {
+            'rescheduled' => self::RESCHEDULED,
+            'rejected' => self::REJECTED,
+            'checked_in' => self::CHECKED_IN,
+            'in_progress' => self::STARTED,
+            'completed' => self::COMPLETED,
+            'no_show' => self::NO_SHOW,
+            'confirmed' => $fromStatus === 'pending_approval' ? self::APPROVED : null,
+            'pending_approval', 'awaiting_payment' => $fromStatus === null ? self::BOOKED : null,
+            default => null,
+        };
+    }
+}
