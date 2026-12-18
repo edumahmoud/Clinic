@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire;
+
+use App\Services\ProviderCatalogue;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Validate;
+use Livewire\Component;
+
+/**
+ * The clinic's own setup: its branches and the services it sells.
+ *
+ * Both lists are the provider's own rows, and both writes go through
+ * ProviderCatalogue, the service the API uses, so a branch or a service created here
+ * is the same row the marketplace and the desk read. Opening the screen is the
+ * `provider_staff` gate's decision, exactly as the API's staff routes are.
+ */
+#[Layout('components.layouts.app')]
+final class ClinicAdmin extends Component
+{
+    public string $provider = '';
+
+    #[Validate('required|string|min:2|max:20')]
+    public string $branchCode = '';
+
+    #[Validate('required|string|min:2|max:120')]
+    public string $branchName = '';
+
+    #[Validate('nullable|string|max:120')]
+    public string $branchCity = '';
+
+    #[Validate('required|string|max:64')]
+    public string $branchTimezone = 'Africa/Cairo';
+
+    #[Validate('required|string|min:2|max:30')]
+    public string $serviceCode = '';
+
+    #[Validate('required|string|min:2|max:120')]
+    public string $serviceNameAr = '';
+
+    #[Validate('required|string|min:2|max:120')]
+    public string $serviceNameEn = '';
+
+    #[Validate('required|integer|min:5|max:240')]
+    public int $serviceDuration = 30;
+
+    public ?string $notice = null;
+
+    public ?string $refusal = null;
+
+    public function mount(string $provider): void
+    {
+        $this->provider = $provider;
+
+        Gate::authorize('provider_staff', [$provider]);
+    }
+
+    public function addBranch(ProviderCatalogue $catalogue): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+        $this->validate([
+            'branchCode' => ['required', 'string', 'min:2', 'max:20'],
+            'branchName' => ['required', 'string', 'min:2', 'max:120'],
+            'branchCity' => ['nullable', 'string', 'max:120'],
+            'branchTimezone' => ['required', 'string', 'max:64'],
+        ]);
+
+        try {
+            $catalogue->createBranch($this->provider, [
+                'code' => $this->branchCode,
+                'name' => $this->branchName,
+                'city' => $this->branchCity === '' ? null : $this->branchCity,
+                'timezone' => $this->branchTimezone,
+            ]);
+        } catch (QueryException) {
+            $this->refusal = __('app.admin.duplicate');
+
+            return;
+        }
+
+        $this->notice = __('app.admin.branch_added');
+        $this->branchCode = '';
+        $this->branchName = '';
+        $this->branchCity = '';
+    }
+
+    public function addService(ProviderCatalogue $catalogue): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+        $this->validate([
+            'serviceCode' => ['required', 'string', 'min:2', 'max:30'],
+            'serviceNameAr' => ['required', 'string', 'min:2', 'max:120'],
+            'serviceNameEn' => ['required', 'string', 'min:2', 'max:120'],
+            'serviceDuration' => ['required', 'integer', 'min:5', 'max:240'],
+        ]);
+
+        try {
+            $catalogue->createService($this->provider, [
+                'service_code' => $this->serviceCode,
+                'name_ar' => $this->serviceNameAr,
+                'name_en' => $this->serviceNameEn,
+                'default_duration_minutes' => $this->serviceDuration,
+            ]);
+        } catch (QueryException) {
+            $this->refusal = __('app.admin.duplicate');
+
+            return;
+        }
+
+        $this->notice = __('app.admin.service_added');
+        $this->serviceCode = '';
+        $this->serviceNameAr = '';
+        $this->serviceNameEn = '';
+    }
+
+    public function render(): mixed
+    {
+        $branches = DB::table('branches')
+            ->where('provider_id', $this->provider)
+            ->orderBy('code')
+            ->get(['id', 'code', 'name', 'city', 'timezone', 'status'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'code' => (string) $row->code,
+                'name' => (string) $row->name,
+                'city' => $row->city === null ? null : (string) $row->city,
+                'timezone' => (string) $row->timezone,
+                'status' => (string) $row->status,
+            ])
+            ->all();
+
+        $services = DB::table('provider_services')
+            ->where('provider_id', $this->provider)
+            ->orderBy('service_code')
+            ->get(['id', 'service_code', 'name_ar', 'name_en', 'default_duration_minutes', 'status'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'code' => (string) $row->service_code,
+                'name_ar' => (string) $row->name_ar,
+                'name_en' => (string) $row->name_en,
+                'duration' => (int) $row->default_duration_minutes,
+                'status' => (string) $row->status,
+            ])
+            ->all();
+
+        return view('livewire.clinic-admin', [
+            'branches' => $branches,
+            'services' => $services,
+        ]);
+    }
+}
