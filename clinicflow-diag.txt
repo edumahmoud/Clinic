@@ -15,14 +15,14 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-  [32;1m✓[39;22m[90m [39m[90mchecking in moves the appointment through the state machine[39m[90m         [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mchecking in moves the appointment through the state machine[39m[90m         [39m [90m0.05s[39m  
   [32;1m✓[39;22m[90m [39m[90man action on an appointment in another branch is refused[39m[90m            [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe gate closes the actions the same way it closes the api[39m[90m          [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe gate closes the actions the same way it closes the api[39m[90m          [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90ma visit whose time has passed leaves the desk list[39m[90m                  [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe day boundary is the branchs midnight and not utcs[39m[90m               [39m [90m0.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
-  [32;1m✓[39;22m[90m [39m[90mpublishing a week opens the slots it describes[39m[90m                      [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90mpublishing a week opens the slots it describes[39m[90m                      [39m [90m0.08s[39m  
   [32;1m✓[39;22m[90m [39m[90ma day off over a booked patient is refused[39m[90m                          [39m [90m0.04s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SignInTest[39m
@@ -41,7 +41,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
   [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.06s[39m  
   [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
   [32;1m✓[39;22m[90m [39m[90mit lists the clinics and branches the caller belongs to[39m[90m             [39m [90m0.02s[39m  
@@ -57,7 +57,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma patient row can exist without a login[39m[90m                             [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
-  [32;1m✓[39;22m[90m [39m[90mregistration activates the doctor immediately[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregistration activates the doctor immediately[39m[90m                       [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma non numeric licence number is refused[39m[90m                             [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe same licence number cannot be registered twice[39m[90m                  [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mone user cannot hold two doctor profiles[39m[90m                            [39m [90m0.01s[39m  
@@ -85,14 +85,14 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
   [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
@@ -108,32 +108,32 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
-  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.05s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
   [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
 
   [90mTests:[39m    [32;1m467 passed[39;22m[90m (2009 assertions)[39m
-  [90mDuration:[39m [39m31.07s[39m
+  [90mDuration:[39m [39m35.03s[39m
 
 === smoke log (tail) ===
    replayed               null
@@ -145,7 +145,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
    reference in list      null
    status 404 — expected 200 (check-in)
    body: {
-    "message": "The route api/v1/providers/8d628111-f2ca-4353-906e-d1929a7bf305/appointments//check-in could not be found.",
+    "message": "The route api/v1/providers/b7f1bc51-0574-4a84-8e6e-0a78506312a1/appointments//check-in could not be found.",
     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
     "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
     "line": 47,
@@ -185,25 +185,25 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
    cancellation_rate      null
 
 == STEP 17: twenty callers race for one slot (patient app, front desk, same phone twice)
-      provider 711068de-8956-4a97-b345-0cf023bc3869
-      slot     1dbfb1b0-8d3f-4ddf-ba4d-d0f4f464b52e
+      provider dd4cafed-c69e-4654-9505-cb094acf982d
+      slot     b22c0c86-6e91-4ce9-ac8e-f5ebf96bbb75
       #   source       http   reason                     appointment
-      1   same-phone   409    slot_not_open              -
-      2   same-phone   409    slot_already_reserved      -
-      3   front-desk   201    -                          ed394a39-8936-47ff-ae76-fa0216236e7f
-      4   patient-app  409    deadlock                   -
+      1   same-phone   201    -                          d2b42171-b8f2-4aaa-8f8b-e1cd1f24a0af
+      2   same-phone   409    slot_not_open              -
+      3   front-desk   409    slot_already_reserved      -
+      4   patient-app  409    slot_already_reserved      -
       5   front-desk   409    slot_already_reserved      -
       6   patient-app  409    slot_already_reserved      -
       7   front-desk   409    slot_already_reserved      -
       8   patient-app  409    slot_already_reserved      -
-      9   front-desk   409    deadlock                   -
+      9   front-desk   409    slot_already_reserved      -
       10  patient-app  409    slot_already_reserved      -
       11  front-desk   409    slot_already_reserved      -
       12  patient-app  409    slot_already_reserved      -
-      13  front-desk   409    slot_already_reserved      -
+      13  front-desk   409    deadlock                   -
       14  patient-app  409    slot_already_reserved      -
-      15  front-desk   409    slot_already_reserved      -
-      16  patient-app  409    slot_already_reserved      -
+      15  front-desk   409    deadlock                   -
+      16  patient-app  409    deadlock                   -
       17  front-desk   409    slot_already_reserved      -
       18  patient-app  409    slot_already_reserved      -
       19  front-desk   409    slot_already_reserved      -
@@ -215,4 +215,4 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            8d628111-f2ca-4353-906e-d1929a7bf305
+   provider_id            b7f1bc51-0574-4a84-8e6e-0a78506312a1
