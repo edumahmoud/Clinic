@@ -1,0 +1,1531 @@
+diff --git a/app/Livewire/ChangePassword.php b/app/Livewire/ChangePassword.php
+index 9552ed5..5f3b5c9 100644
+--- a/app/Livewire/ChangePassword.php
++++ b/app/Livewire/ChangePassword.php
+@@ -4,6 +4,7 @@
+ 
+ namespace App\Livewire;
+ 
++use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use Illuminate\Support\Facades\Auth;
+ use Illuminate\Support\Facades\DB;
+@@ -23,6 +24,8 @@
+ #[Layout('components.layouts.app')]
+ final class ChangePassword extends Component
+ {
++    use GuardsRepeatedSubmission;
++
+     #[Validate('required|string')]
+     public string $currentPassword = '';
+ 
+@@ -38,6 +41,10 @@ final class ChangePassword extends Component
+ 
+     public function save(): void
+     {
++        if (! $this->claimOnce('change-password')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
+index 4bce132..76a57da 100644
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -4,6 +4,7 @@
+ 
+ namespace App\Livewire;
+ 
++use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use App\Services\ProviderCatalogue;
+ use App\Services\ProviderStaff;
+@@ -28,6 +29,8 @@
+ #[Layout('components.layouts.app')]
+ final class ClinicAdmin extends Component
+ {
++    use GuardsRepeatedSubmission;
++
+     use WithFileUploads;
+ 
+     public string $provider = '';
+@@ -84,6 +87,10 @@ public function mount(string $provider): void
+ 
+     public function addBranch(ProviderCatalogue $catalogue): void
+     {
++        if (! $this->claimOnce('add-branch')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+         $this->validate([
+@@ -114,6 +121,10 @@ public function addBranch(ProviderCatalogue $catalogue): void
+ 
+     public function addService(ProviderCatalogue $catalogue): void
+     {
++        if (! $this->claimOnce('add-service')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+         $this->validate([
+@@ -149,6 +160,10 @@ public function addService(ProviderCatalogue $catalogue): void
+      */
+     public function addMember(ProviderStaff $staff): void
+     {
++        if (! $this->claimOnce('add-member')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+@@ -191,6 +206,10 @@ public function addMember(ProviderStaff $staff): void
+      */
+     public function saveLogo(): void
+     {
++        if (! $this->claimOnce('save-logo')) {
++            return;
++        }
++
+         $this->validate(['logo' => ['required', 'image', 'max:2048']]);
+         $this->notice = null;
+ 
+diff --git a/app/Livewire/Concerns/GuardsRepeatedSubmission.php b/app/Livewire/Concerns/GuardsRepeatedSubmission.php
+new file mode 100644
+index 0000000..0345c5a
+--- /dev/null
++++ b/app/Livewire/Concerns/GuardsRepeatedSubmission.php
+@@ -0,0 +1,61 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Livewire\Concerns;
++
++use App\Support\SubmissionGuard;
++use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Str;
++
++/**
++ * The screen half of "one press, one change".
++ *
++ * `$submission` travels with the component: the page is rendered with one token, every
++ * request that page sends carries it, and the token is replaced the moment a press has
++ * been claimed. Two presses from the same rendered page therefore carry the same token,
++ * the second one finds the claim taken, and nothing runs twice - which is what a thumb
++ * that hit the button twice, on a connection slow enough to keep the button live, gets.
++ *
++ * One line at the top of an action is the whole contract:
++ *
++ *     if (! $this->claimOnce('add-branch')) {
++ *         return;
++ *     }
++ */
++trait GuardsRepeatedSubmission
++{
++    /** The token this rendered page submits under. Empty until the first press. */
++    public string $submission = '';
++
++    /** True when this press was a repeat of one already claimed, so nothing ran. */
++    public bool $repeatIgnored = false;
++
++    /**
++     * Claim this press. False means somebody already claimed it and the work must not run.
++     */
++    protected function claimOnce(string $action): bool
++    {
++        $this->repeatIgnored = false;
++
++        $actor = Auth::guard('web')->user();
++        $actorId = $actor === null ? null : (string) $actor->getAuthIdentifier();
++
++        // The first press of a freshly rendered page has no token yet, and every press
++        // from that page carries the same absence: it is one press, however many times
++        // the browser sends it.
++        $token = $this->submission === '' ? 'first-press' : $this->submission;
++        $key = SubmissionGuard::key($action, $actorId, $token);
++
++        if (! SubmissionGuard::claim($key, $action, $actorId)) {
++            $this->repeatIgnored = true;
++
++            return false;
++        }
++
++        // Answered from here on: the next deliberate press is a new press.
++        $this->submission = (string) Str::uuid();
++
++        return true;
++    }
++}
+diff --git a/app/Livewire/MedicalRecordScreen.php b/app/Livewire/MedicalRecordScreen.php
+index 7b18b51..79854f6 100644
+--- a/app/Livewire/MedicalRecordScreen.php
++++ b/app/Livewire/MedicalRecordScreen.php
+@@ -5,6 +5,7 @@
+ namespace App\Livewire;
+ 
+ use App\Authorization\ProviderAccess;
++use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Medical\MedicalRecords;
+ use App\Medical\MedicalRefused;
+ use App\Models\User;
+@@ -28,6 +29,8 @@
+ #[Layout('components.layouts.app')]
+ final class MedicalRecordScreen extends Component
+ {
++    use GuardsRepeatedSubmission;
++
+     public string $provider = '';
+ 
+     public string $appointment = '';
+@@ -139,6 +142,10 @@ private function mayReadVisit(string $provider, array $row): bool
+ 
+     public function save(MedicalRecords $records): void
+     {
++        if (! $this->claimOnce('save-record')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+diff --git a/app/Livewire/Patient/PatientAppointments.php b/app/Livewire/Patient/PatientAppointments.php
+index 23e006f..2f75b5e 100644
+--- a/app/Livewire/Patient/PatientAppointments.php
++++ b/app/Livewire/Patient/PatientAppointments.php
+@@ -5,6 +5,7 @@
+ namespace App\Livewire\Patient;
+ 
+ use App\Booking\PatientCancellation;
++use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Support\Facades\Auth;
+@@ -21,6 +22,8 @@
+ #[Layout('components.layouts.app')]
+ final class PatientAppointments extends Component
+ {
++    use GuardsRepeatedSubmission;
++
+     public ?string $selectedId = null;
+ 
+     public ?string $notice = null;
+@@ -36,6 +39,10 @@ public function select(string $appointmentId): void
+ 
+     public function cancel(string $appointmentId, PatientCancellation $cancellation): void
+     {
++        if (! $this->claimOnce('patient-cancel')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+diff --git a/app/Livewire/Patient/PatientBook.php b/app/Livewire/Patient/PatientBook.php
+index 144ba9a..8fbf264 100644
+--- a/app/Livewire/Patient/PatientBook.php
++++ b/app/Livewire/Patient/PatientBook.php
+@@ -7,6 +7,7 @@
+ use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Booking\BranchTime;
++use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use App\Patient\PatientContactRefused;
+ use App\Patient\PatientProfile;
+@@ -29,6 +30,8 @@
+ #[Layout('components.layouts.app')]
+ final class PatientBook extends Component
+ {
++    use GuardsRepeatedSubmission;
++
+     public ?string $offeringId = null;
+ 
+     public ?string $slotId = null;
+@@ -93,6 +96,10 @@ public function chooseSlot(string $slotId): void
+ 
+     public function book(BookingService $bookings, PatientProfile $profiles): void
+     {
++        if (! $this->claimOnce('patient-book')) {
++            return;
++        }
++
+         $this->validate();
+         $this->notice = null;
+         $this->refusal = null;
+diff --git a/app/Livewire/Patient/PatientLogin.php b/app/Livewire/Patient/PatientLogin.php
+index 737952f..2d7f84e 100644
+--- a/app/Livewire/Patient/PatientLogin.php
++++ b/app/Livewire/Patient/PatientLogin.php
+@@ -6,6 +6,7 @@
+ 
+ use App\Auth\PatientLogin as Codes;
+ use App\Auth\PatientLoginRefused;
++use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use Illuminate\Auth\SessionGuard;
+ use Illuminate\Support\Facades\Auth;
+ use Livewire\Attributes\Layout;
+@@ -25,6 +26,8 @@
+ #[Layout('components.layouts.guest')]
+ final class PatientLogin extends Component
+ {
++    use GuardsRepeatedSubmission;
++
+     #[Validate('required|string|max:20')]
+     public string $phone = '';
+ 
+@@ -52,6 +55,10 @@ public function submit(Codes $codes): void
+ 
+     public function send(Codes $codes): void
+     {
++        if (! $this->claimOnce('code-send')) {
++            return;
++        }
++
+         $this->validateOnly('phone');
+         $this->refusal = null;
+ 
+@@ -78,6 +85,10 @@ public function send(Codes $codes): void
+ 
+     public function verify(Codes $codes): void
+     {
++        if (! $this->claimOnce('code-verify')) {
++            return;
++        }
++
+         $this->validate();
+         $this->refusal = null;
+ 
+diff --git a/app/Livewire/ReceptionDesk.php b/app/Livewire/ReceptionDesk.php
+index 5b3350a..fd34f25 100644
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -9,6 +9,7 @@
+ use App\Booking\AppointmentLifecycle;
+ use App\Booking\AppointmentTransitions;
+ use App\Booking\BranchTime;
++use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use App\Payments\ObligationService;
+ use App\Support\Display;
+@@ -31,6 +32,8 @@
+ #[Layout('components.layouts.app')]
+ final class ReceptionDesk extends Component
+ {
++    use GuardsRepeatedSubmission;
++
+     /** Staff actions the desk may offer. `approve`, `reject` and `payment_confirmed` are not staff actions. */
+     private const DESK_ACTIONS = ['check-in', 'start', 'complete', 'no-show'];
+ 
+@@ -61,6 +64,10 @@ public function mount(string $provider, ?string $branch = null): void
+ 
+     public function act(string $appointmentId, string $action, AppointmentLifecycle $lifecycle): void
+     {
++        if (! $this->claimOnce('desk-act')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+@@ -122,6 +129,10 @@ public function act(string $appointmentId, string $action, AppointmentLifecycle
+      */
+     public function collect(string $appointmentId, ObligationService $obligations): void
+     {
++        if (! $this->claimOnce('desk-collect')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+diff --git a/app/Livewire/ScheduleEditor.php b/app/Livewire/ScheduleEditor.php
+index aa86086..a84d399 100644
+--- a/app/Livewire/ScheduleEditor.php
++++ b/app/Livewire/ScheduleEditor.php
+@@ -5,6 +5,7 @@
+ namespace App\Livewire;
+ 
+ use App\Booking\BranchTime;
++use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use App\Scheduling\ScheduleLeaves;
+ use App\Scheduling\ScheduleRefused;
+@@ -27,6 +28,8 @@
+ #[Layout('components.layouts.app')]
+ final class ScheduleEditor extends Component
+ {
++    use GuardsRepeatedSubmission;
++
+     public string $provider = '';
+ 
+     public string $offering = '';
+@@ -70,6 +73,10 @@ public function mount(string $provider, string $offering): void
+ 
+     public function publish(ProviderCatalogue $catalogue): void
+     {
++        if (! $this->claimOnce('publish-schedule')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+@@ -121,6 +128,10 @@ public function publish(ProviderCatalogue $catalogue): void
+ 
+     public function addLeave(ScheduleLeaves $leaves): void
+     {
++        if (! $this->claimOnce('add-leave')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+@@ -152,6 +163,10 @@ public function addLeave(ScheduleLeaves $leaves): void
+ 
+     public function deleteLeave(ScheduleLeaves $leaves, string $leaveId): void
+     {
++        if (! $this->claimOnce('delete-leave')) {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+ 
+diff --git a/app/Support/SubmissionGuard.php b/app/Support/SubmissionGuard.php
+new file mode 100644
+index 0000000..1edbc5e
+--- /dev/null
++++ b/app/Support/SubmissionGuard.php
+@@ -0,0 +1,82 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Support;
++
++use Illuminate\Database\QueryException;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * One press, one change.
++ *
++ * A button on the web is not a single event: a double tap, a slow connection that keeps
++ * the button live, or a browser that retries a request can all deliver the same press
++ * twice. The client hides the button while the request is open, but the client is a
++ * suggestion - the promise is kept here, by a unique row in the database. The first
++ * press inserts the key and does the work; every repeat hits the unique index and is
++ * answered without touching anything.
++ *
++ * The key is the action, the person and the token the page was rendered with. Two
++ * different actions are never the same press, and a page that has been answered carries
++ * a new token, so the next deliberate press is a new row.
++ */
++final class SubmissionGuard
++{
++    /** A claim older than this is stale: the response it belonged to never arrived. */
++    private const WINDOW_SECONDS = 120;
++
++    /**
++     * Claim one press. True when this call is the one that should run the work.
++     */
++    public static function claim(string $key, string $action, ?string $actorId): bool
++    {
++        try {
++            // A retry after the window is a new press: the first attempt is not in flight
++            // any more, whatever happened to it.
++            DB::table('submission_tokens')
++                ->where('created_at', '<', now()->subSeconds(self::WINDOW_SECONDS))
++                ->delete();
++
++            DB::table('submission_tokens')->insert([
++                'key' => $key,
++                'action' => $action,
++                'actor_id' => $actorId,
++                'created_at' => now(),
++            ]);
++
++            return true;
++        } catch (QueryException $exception) {
++            // The unique key is the answer: somebody already claimed this press.
++            if (self::isDuplicate($exception)) {
++                return false;
++            }
++
++            // Anything else (a table that is not there yet, a database that blinked) must
++            // not turn a working screen into a broken one. The button is still guarded on
++            // the client; this layer simply has nothing to say.
++            report($exception);
++
++            return true;
++        }
++    }
++
++    /** Release a claim whose work threw: the press did not happen, so it may be retried. */
++    public static function release(string $key): void
++    {
++        DB::table('submission_tokens')->where('key', $key)->delete();
++    }
++
++    /** The key a press is claimed under: one action, one person, one rendered token. */
++    public static function key(string $action, ?string $actorId, string $token): string
++    {
++        return hash('sha256', $action.'|'.($actorId ?? 'guest').'|'.$token);
++    }
++
++    private static function isDuplicate(QueryException $exception): bool
++    {
++        $errorInfo = $exception->errorInfo;
++
++        return ($errorInfo[1] ?? null) === 1062 || $exception->getCode() === '23000';
++    }
++}
+diff --git a/database/migrations/2026_12_19_000042_create_submission_tokens_table.php b/database/migrations/2026_12_19_000042_create_submission_tokens_table.php
+new file mode 100644
+index 0000000..b26f1e4
+--- /dev/null
++++ b/database/migrations/2026_12_19_000042_create_submission_tokens_table.php
+@@ -0,0 +1,34 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * One row per press that changed something.
++ *
++ * The web's action buttons are the same button a thumb can hit twice: a slow connection
++ * keeps it under the finger for a second, and Livewire queues the second press instead of
++ * dropping it. This table is what makes the second press a no-op - the key is unique, so
++ * the insert that wins is the only one that runs the work.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('submission_tokens', function (Blueprint $table): void {
++            $table->char('key', 64)->primary();
++            $table->string('action', 64);
++            $table->char('actor_id', 36)->nullable();
++            $table->timestamp('created_at')->nullable();
++            $table->index('created_at');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('submission_tokens');
++    }
++};
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index f6b9b70..aa8c7ad 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -8,6 +8,7 @@
+     'sign_in_hint' => 'الحساب نفسه للعيادة والطبيب والاستقبال. استخدم البريد الإلكتروني الذي أضافه مدير العيادة.',
+     'email' => 'البريد الإلكتروني',
+     'password' => 'كلمة المرور',
++    'menu' => 'القائمة',
+     'sign_out' => 'خروج',
+     'workspace' => 'مساحة العمل',
+     'workspace_hint' => 'اختر العيادة والفرع اللذين ستعمل فيهما اليوم.',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 5c5cc7b..d59c02c 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -8,6 +8,7 @@
+     'sign_in_hint' => 'One account for the clinic, the doctor and the front desk. Use the email the clinic manager added.',
+     'email' => 'Email',
+     'password' => 'Password',
++    'menu' => 'Menu',
+     'sign_out' => 'Sign out',
+     'workspace' => 'Workspace',
+     'workspace_hint' => 'Choose the clinic and the branch you will work in today.',
+diff --git a/public/css/clinicflow.css b/public/css/clinicflow.css
+index f32654f..a236707 100644
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -1,32 +1,35 @@
+ /* ClinicFlow — نظام التصميم. كل قيمة هنا مستخدمة في الشاشات الخمس. */
+ :root {
+-  /* المسافات: 4 / 8 / 12 / 16 / 24 / 32 / 48 */
+-  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px;
++  /* المسافات: 4 / 8 / 12 / 16 / 20 / 24 / 32 — سلّم التطبيق نفسه */
++  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s7: 32px;
+ 
+-  /* الألوان */
+-  --ink: #0F1B21; --ink-2: #3D4E55; --muted: #66787F; --line: #E3E9EA; --line-2: #EEF2F3;
+-  --surface: #FFFFFF; --bg: #F5F8F8; --brand: #0E6E62; --brand-2: #0A544B; --brand-tint: #E8F3F1;
+-  --ok: #0F7B4F; --ok-tint: #E7F4EE; --warn: #A15C07; --warn-tint: #FBF0DF;
+-  --danger: #B42318; --danger-tint: #FBEBEA; --info: #1D5F8A; --info-tint: #E8F1F7;
++  /* الألوان: لوحة التطبيق بالحرف */
++  --ink: #111827; --ink-2: #374151; --muted: #6B7280; --line: #E5E7EB; --line-2: #F3F4F6;
++  --surface: #FFFFFF; --bg: #F7F8F9; --brand: #0F7355; --brand-2: #0A5740; --brand-tint: #E7F2EC;
++  --ok: #0F7355; --ok-tint: #E7F2EC; --warn: #A15C07; --warn-tint: #FDF3E3;
++  --danger: #B42318; --danger-tint: #FEF3F2; --info: #1D5F8A; --info-tint: #EAF2F8;
+ 
+-  /* نصف القطر */
+-  --r1: 6px; --r2: 10px; --r3: 14px;
++  /* نصف القطر: بطاقة 12، حقل 10، زر 10 */
++  --r1: 10px; --r2: 12px; --r3: 16px;
+ 
+-  /* الظلال */
+-  --sh1: 0 1px 2px rgba(15, 27, 33, .06);
+-  --sh2: 0 10px 28px rgba(15, 27, 33, .10);
++  /* الظلال: خط شعرة، لا ظل ثقيل */
++  --sh1: 0 1px 2px rgba(17, 24, 39, .05);
++  --sh2: 0 12px 32px rgba(17, 24, 39, .12);
+ 
+   /* أحجام الخط */
+   --t-xs: 12px; --t-sm: 13px; --t-md: 14px; --t-lg: 16px; --t-xl: 20px; --t-2xl: 24px; --t-3xl: 30px;
+ 
+   --sidebar: 248px; --header: 64px; --content: 1180px;
++
++  /* ما يقبل الإصبع: 44 بكسل، نفس هدف اللمس في التطبيق */
++  --tap: 44px;
+ }
+ 
+ * { box-sizing: border-box; }
+ html { -webkit-text-size-adjust: 100%; }
+ body {
+   margin: 0; background: var(--bg); color: var(--ink);
+-  font-family: "Segoe UI", "Noto Naskh Arabic", "Dubai", Tahoma, system-ui, sans-serif;
++  font-family: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+   font-size: var(--t-md); line-height: 1.6;
+ }
+ a { color: var(--brand); text-decoration: none; }
+@@ -267,17 +270,6 @@ .list-item .n { width: 22px; height: 22px; border-radius: 50%; background: var(-
+ .list-item p { font-size: var(--t-sm); }
+ .list-item small { color: var(--muted); font-size: var(--t-xs); }
+ 
+-@media (max-width: 1100px) {
+-  .shell { grid-template-columns: 1fr; }
+-  .sidebar { position: static; height: auto; flex-direction: row; overflow-x: auto; gap: var(--s3); align-items: center; }
+-  .sidebar .nav-title, .sidebar-foot { display: none; }
+-  .nav { flex-direction: row; }
+-  .split, .grid-2, .stats, .form-grid { grid-template-columns: 1fr; }
+-  .form-grid .span-2 { grid-column: span 1; }
+-  .day-row, .week-head { grid-template-columns: 1fr 1fr; }
+-  .auth { grid-template-columns: 1fr; }
+-  .auth-panel { display: none; }
+-}
+ 
+ /* The centre's logo, from the one place that answers which logo it is. */
+ .brand-logo {
+@@ -285,3 +277,122 @@ .brand-logo {
+     width: auto;
+     display: block;
+ }
++
++/* ==========================================================================
++   الإحساس: نفس التطبيق — خط واحد، أزرار 44، وحالة تُرى قبل ما الشبكة ترد
++   ========================================================================== */
++
++/* الحقول */
++.field input, .field select { height: var(--tap); border-radius: var(--r1); }
++.field textarea { border-radius: var(--r1); padding: var(--s3); }
++.field input:focus, .field select:focus, .field textarea:focus {
++  border-color: var(--brand); box-shadow: 0 0 0 3px rgba(15, 115, 85, .14);
++}
++.field .error { font-weight: 600; }
++
++/* الأزرار */
++.btn { height: var(--tap); border-radius: var(--r1); font-weight: 600; letter-spacing: 0; }
++.btn-sm { height: 36px; }
++.btn-primary { box-shadow: none; }
++.btn-primary:hover { background: var(--brand-2); }
++.btn-secondary { border-color: var(--line); }
++.btn:active { transform: translateY(1px); }
++.btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
++.btn[disabled] { background: var(--line-2); color: var(--muted); border-color: var(--line); }
++
++/* الزر أثناء الطلب: خيط دوّار، لون باهت، ولا يقبل لمسة ثانية */
++.btn[data-busy="1"], .btn[aria-busy="true"] {
++  cursor: progress; opacity: .72; pointer-events: none; transform: none;
++}
++.btn[data-busy="1"]::after, .btn[aria-busy="true"]::after {
++  content: ""; width: 14px; height: 14px; flex: 0 0 auto; margin-inline-start: var(--s2);
++  border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent;
++  animation: btn-spin .7s linear infinite;
++}
++@keyframes btn-spin { to { transform: rotate(360deg); } }
++@media (prefers-reduced-motion: reduce) {
++  .btn[data-busy="1"]::after, .btn[aria-busy="true"]::after { animation-duration: 2.4s; }
++}
++
++/* البطاقات والشرائح */
++.card { border-radius: var(--r2); box-shadow: var(--sh1); }
++.card-head { padding: var(--s4) var(--s5); }
++.card-body { padding: var(--s5); }
++.chip, .badge { border-radius: 999px; }
++.stat { border-radius: var(--r2); }
++
++/* زر القائمة (يظهر على الشاشات الضيقة فقط) */
++.nav-toggle {
++  display: none; width: var(--tap); height: var(--tap); padding: 0; cursor: pointer;
++  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r1);
++  align-items: center; justify-content: center; flex-direction: column; gap: 4px;
++}
++.nav-toggle span { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--ink); }
++.nav-backdrop { display: none; }
++
++/* الجداول تنزلق أفقياً بدل ما تمدّ البطاقة */
++.table-wrap { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
++.table-wrap .table { min-width: 100%; }
++
++/* الأزرار تبقى في مكانها وهي بتتحرك: العمود الأخير ملزوق بالحافة */
++.table-wrap .table td.cell-actions, .table-wrap .table th.cell-actions {
++  position: sticky; inset-inline-end: 0; background: var(--surface); z-index: 1;
++}
++.table-wrap .table tbody tr:hover td.cell-actions { background: #FAFCFC; }
++
++/* --------------------------------------------------------------------------
++   الشاشات الضيقة: الشريط الجانبي درج، والشبكات عمود واحد
++   -------------------------------------------------------------------------- */
++@media (max-width: 960px) {
++  .shell { grid-template-columns: 1fr; }
++  .nav-toggle { display: inline-flex; }
++
++  .sidebar {
++    position: fixed; inset-block: 0; inset-inline-start: 0; z-index: 40;
++    width: 280px; max-width: 86vw; height: 100%; overflow-y: auto;
++    flex-direction: column; gap: var(--s5); align-items: stretch;
++    transform: translateX(-102%); transition: transform .18s ease;
++    box-shadow: var(--sh2); border-left: 1px solid var(--line);
++  }
++  [dir="rtl"] .sidebar { transform: translateX(102%); }
++  .shell.is-nav-open .sidebar { transform: none; }
++  .shell.is-nav-open .nav-backdrop {
++    display: block; position: fixed; inset: 0; z-index: 30; background: rgba(17, 24, 39, .42);
++  }
++
++  .topbar { padding: 0 var(--s4); gap: var(--s3); }
++  .content { padding: var(--s4); gap: var(--s4); }
++  .split, .grid-2, .stats, .form-grid, .auth { grid-template-columns: 1fr; }
++  .form-grid .span-2, .modal-body .span-2 { grid-column: span 1; }
++  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
++  .day-row, .week-head { grid-template-columns: 1fr 1fr; }
++  .auth-panel { display: none; }
++  .table-wrap .table { min-width: 640px; }
++  .modal-body { grid-template-columns: 1fr; }
++  .record { grid-template-columns: 1fr; }
++}
++
++@media (max-width: 640px) {
++  :root { --t-2xl: 20px; --t-xl: 18px; --s7: 24px; }
++  .content { padding: var(--s3); }
++  .card-body, .card-head { padding: var(--s4); }
++  .page-head { flex-direction: column; align-items: stretch; gap: var(--s3); }
++  .page-head .actions { margin-inline-start: 0; flex-wrap: wrap; }
++  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
++  .form-actions, .inline-form { flex-direction: column; align-items: stretch; }
++  .form-actions .btn, .inline-form .btn, .auth-card .btn { width: 100%; }
++  .field, .inline-form .field, .form-grid .field { max-width: none; }
++  .user-meta, .context-chip { display: none; }
++  .crumbs { font-size: var(--t-xs); }
++  .table-wrap .table { min-width: 560px; }
++  .modal-backdrop { align-items: end; }
++  .modal { width: 100%; max-width: 100%; border-radius: var(--r3) var(--r3) 0 0; }
++  .modal-foot { flex-direction: column-reverse; }
++  .modal-foot .btn { width: 100%; }
++}
++
++/* الإصبع لا يحتاج 44 على الفأرة، ويحتاجها على الشاشة */
++@media (pointer: coarse) {
++  .btn, .btn-sm { height: var(--tap); }
++  .nav a { padding: 12px var(--s3); }
++}
+diff --git a/public/js/clinicflow.js b/public/js/clinicflow.js
+new file mode 100644
+index 0000000..b2250aa
+--- /dev/null
++++ b/public/js/clinicflow.js
+@@ -0,0 +1,140 @@
++(() => {
++  'use strict';
++
++  const RELEASE_AFTER = 15000;
++
++  function lock(button) {
++    if (!button || button.dataset.busy === '1') {
++      return;
++    }
++
++    button.dataset.busy = '1';
++    button.setAttribute('aria-busy', 'true');
++    button.dataset.releaseTimer = String(window.setTimeout(() => unlock(button), RELEASE_AFTER));
++
++    // The press that locked the button must still reach Livewire, so the attribute
++    // that stops the browser from sending it again goes on a tick later.
++    window.setTimeout(() => {
++      if (button.dataset.busy === '1') {
++        button.disabled = true;
++      }
++    }, 0);
++  }
++
++  function unlock(button) {
++    if (!button) {
++      return;
++    }
++
++    window.clearTimeout(Number(button.dataset.releaseTimer || 0));
++    delete button.dataset.releaseTimer;
++    delete button.dataset.busy;
++    button.removeAttribute('aria-busy');
++    button.disabled = false;
++  }
++
++  function unlockAll(scope) {
++    (scope || document).querySelectorAll('[data-guard][data-busy]').forEach(unlock);
++  }
++
++  // A thumb on a slow connection presses before the screen answers. The first press
++  // locks the button; every press after it is dropped here, and the server drops it
++  // again if it ever arrives.
++  document.addEventListener('pointerdown', (event) => {
++    const button = event.target.closest('[data-guard]');
++
++    if (!button || button.disabled) {
++      return;
++    }
++
++    if (button.dataset.busy === '1') {
++      event.preventDefault();
++      event.stopImmediatePropagation();
++      return;
++    }
++
++    lock(button);
++  }, true);
++
++  document.addEventListener('click', (event) => {
++    const button = event.target.closest('[data-guard]');
++
++    if (button && button.dataset.busy === '1' && button.disabled) {
++      event.preventDefault();
++      event.stopImmediatePropagation();
++    }
++  }, true);
++
++  // Every press ends when the component answers: the button comes back whether the
++  // work succeeded, was refused, or was itself the repeat.
++  function watchCommits() {
++    window.Livewire.hook('commit', ({ component, succeed, fail }) => {
++      const done = () => unlockAll(component.el);
++      succeed(done);
++      fail(done);
++    });
++  }
++
++  // Livewire boots from a script at the end of the body, which may already have run by
++  // the time this file does.
++  if (window.Livewire && typeof window.Livewire.hook === 'function') {
++    watchCommits();
++  } else {
++    document.addEventListener('livewire:init', watchCommits);
++  }
++
++  // A form that is not Livewire (sign out, language) still ends.
++  document.addEventListener('submit', (event) => {
++    const form = event.target;
++
++    if (!(form instanceof HTMLFormElement) || form.closest('[wire\\:id]')) {
++      return;
++    }
++
++    const button = form.querySelector('[data-guard]');
++
++    if (button) {
++      lock(button);
++    }
++  }, true);
++
++  // The navigation drawer below 960px.
++  function toggleNav() {
++    const shell = document.querySelector('.shell');
++
++    if (!shell) {
++      return;
++    }
++
++    const open = shell.classList.toggle('is-nav-open');
++    const button = document.querySelector('[data-nav-toggle]');
++    const backdrop = document.querySelector('[data-nav-close]');
++
++    if (button) {
++      button.setAttribute('aria-expanded', open ? 'true' : 'false');
++    }
++
++    if (backdrop) {
++      backdrop.hidden = !open;
++    }
++  }
++
++  document.addEventListener('click', (event) => {
++    if (event.target.closest('[data-nav-toggle]') || event.target.closest('[data-nav-close]')) {
++      event.preventDefault();
++      toggleNav();
++    }
++  });
++
++  document.addEventListener('keydown', (event) => {
++    if (event.key !== 'Escape') {
++      return;
++    }
++
++    const shell = document.querySelector('.shell');
++
++    if (shell && shell.classList.contains('is-nav-open')) {
++      toggleNav();
++    }
++  });
++})();
+diff --git a/resources/views/components/layouts/app.blade.php b/resources/views/components/layouts/app.blade.php
+index ebbbfac..52835eb 100644
+--- a/resources/views/components/layouts/app.blade.php
++++ b/resources/views/components/layouts/app.blade.php
+@@ -6,7 +6,14 @@
+     <meta charset="utf-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <title>{{ $title ?? __('app.name') }}</title>
++    {{-- The app's own typeface, so the web and the app read the same. --}}
++    <link rel="preconnect" href="https://fonts.googleapis.com">
++    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
++    <link rel="stylesheet"
++          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+     <link rel="stylesheet" href="{{ asset('css/clinicflow.css') }}?v={{ $cssVersion }}">
++    @php($jsVersion = @filemtime(public_path('js/clinicflow.js')) ?: 1)
++    <script src="{{ asset('js/clinicflow.js') }}?v={{ $jsVersion }}" defer></script>
+     {{-- The icon is the same file the screens show, so a centre that uploads a logo
+          changes its favicon and its launcher icon with it. --}}
+     @php($brandIcon = \App\Support\Branding::iconUrl())
+diff --git a/resources/views/components/shell.blade.php b/resources/views/components/shell.blade.php
+index 5cd1bb3..c241639 100644
+--- a/resources/views/components/shell.blade.php
++++ b/resources/views/components/shell.blade.php
+@@ -36,7 +36,7 @@
+ @endphp
+ 
+ <div class="shell">
+-    <aside class="sidebar">
++    <aside class="sidebar" id="app-nav">
+         <div class="brand">
+             <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl($providerId) }}"
+                  alt="{{ __('app.name') }}">
+@@ -64,8 +64,14 @@
+         </div>
+     </aside>
+ 
++    <div class="nav-backdrop" data-nav-close hidden></div>
++
+     <div class="main">
+         <header class="topbar">
++            <button type="button" class="nav-toggle" data-nav-toggle
++                    aria-label="{{ __('app.menu') }}" aria-expanded="false" aria-controls="app-nav">
++                <span></span><span></span><span></span>
++            </button>
+             <div class="crumbs">
+                 @foreach ($crumbs as $crumb)
+                     @if (! $loop->first)<span class="sep">/</span>@endif
+diff --git a/resources/views/livewire/booking-page.blade.php b/resources/views/livewire/booking-page.blade.php
+index 8b23a83..8265722 100644
+--- a/resources/views/livewire/booking-page.blade.php
++++ b/resources/views/livewire/booking-page.blade.php
+@@ -26,7 +26,7 @@
+                     :text="__('app.booking.hint')"
+                 />
+             @else
+-                <table class="table">
++                <div class="table-wrap"><table class="table">
+                     <thead>
+                         <tr>
+                             <th>{{ __('app.booking.service') }}</th>
+@@ -46,7 +46,7 @@
+                                 <td class="num">{{ $offering['duration'] ?? '—' }}</td>
+                                 <td class="money">{{ $offering['price'] ?? '—' }} @if (isset($offering['currency']))<span class="muted small">{{ $offering['currency'] }}</span>@endif</td>
+                                 <td class="cell-actions">
+-                                    <button
++                                    <button data-guard wire:target="selectOffering"
+                                         type="button"
+                                         class="btn btn-primary btn-sm"
+                                         wire:click="selectOffering('{{ $offering['id'] }}')"
+@@ -56,7 +56,7 @@ class="btn btn-primary btn-sm"
+                             </tr>
+                         @endforeach
+                     </tbody>
+-                </table>
++                </table></div>
+             @endif
+         </div>
+ 
+@@ -88,7 +88,7 @@ class="btn btn-primary btn-sm"
+                     <div class="card-body">
+                         <div class="chips">
+                             @foreach ($slots as $slot)
+-                                <button
++                                <button data-guard wire:target="book"
+                                     type="button"
+                                     class="chip"
+                                     wire:key="slot-{{ $slot['id'] }}"
+diff --git a/resources/views/livewire/change-password.blade.php b/resources/views/livewire/change-password.blade.php
+index 6d2edc3..f8a1837 100644
+--- a/resources/views/livewire/change-password.blade.php
++++ b/resources/views/livewire/change-password.blade.php
+@@ -34,7 +34,7 @@
+                 </div>
+ 
+                 <div class="inline-form">
+-                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.password_change.save') }}</button>
++                    <button data-guard wire:target="save" class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.password_change.save') }}</button>
+                     <a class="btn btn-secondary" href="{{ route('app.home') }}">{{ __('app.back_to_workspace') }}</a>
+                 </div>
+             </form>
+diff --git a/resources/views/livewire/clinic-admin.blade.php b/resources/views/livewire/clinic-admin.blade.php
+index 4a2571b..7603627 100644
+--- a/resources/views/livewire/clinic-admin.blade.php
++++ b/resources/views/livewire/clinic-admin.blade.php
+@@ -21,7 +21,7 @@
+                 <form wire:submit="saveLogo" class="row">
+                     <input type="file" wire:model="logo" accept="image/*">
+                     @error('logo') <span class="field-error">{{ $message }}</span> @enderror
+-                    <button type="submit" class="btn">{{ __('app.admin.logo_upload') }}</button>
++                    <button data-guard wire:target="saveLogo" type="submit" class="btn">{{ __('app.admin.logo_upload') }}</button>
+                 </form>
+             </div>
+         </div>
+@@ -32,7 +32,7 @@
+             @if ($branches === [])
+                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_branches') }}</p></div>
+             @else
+-                <table class="table">
++                <div class="table-wrap"><table class="table">
+                     <thead>
+                         <tr>
+                             <th>{{ __('app.admin.code') }}</th>
+@@ -57,7 +57,7 @@
+                             </tr>
+                         @endforeach
+                     </tbody>
+-                </table>
++                </table></div>
+             @endif
+ 
+             <form class="card-body" wire:submit="addBranch" novalidate>
+@@ -84,7 +84,7 @@
+                     </div>
+                 </div>
+                 <div class="form-actions">
+-                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_branch') }}</button>
++                    <button data-guard wire:target="addBranch" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_branch') }}</button>
+                 </div>
+             </form>
+         </div>
+@@ -95,7 +95,7 @@
+             @if ($services === [])
+                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_services') }}</p></div>
+             @else
+-                <table class="table">
++                <div class="table-wrap"><table class="table">
+                     <thead>
+                         <tr>
+                             <th>{{ __('app.admin.code') }}</th>
+@@ -120,7 +120,7 @@
+                             </tr>
+                         @endforeach
+                     </tbody>
+-                </table>
++                </table></div>
+             @endif
+ 
+             <form class="card-body" wire:submit="addService" novalidate>
+@@ -147,7 +147,7 @@
+                     </div>
+                 </div>
+                 <div class="form-actions">
+-                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_service') }}</button>
++                    <button data-guard wire:target="addService" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_service') }}</button>
+                 </div>
+             </form>
+         </div>
+@@ -158,7 +158,7 @@
+             @if ($offerings === [])
+                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_offerings') }}</p></div>
+             @else
+-                <table class="table">
++                <div class="table-wrap"><table class="table">
+                     <thead>
+                         <tr>
+                             <th>{{ __('app.booking.service') }}</th>
+@@ -194,7 +194,7 @@
+                             </tr>
+                         @endforeach
+                     </tbody>
+-                </table>
++                </table></div>
+             @endif
+         </div>
+ 
+@@ -204,7 +204,7 @@
+             @if ($members === [])
+                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_staff') }}</p></div>
+             @else
+-                <table class="table">
++                <div class="table-wrap"><table class="table">
+                     <thead>
+                         <tr>
+                             <th>{{ __('app.admin.member') }}</th>
+@@ -233,7 +233,7 @@
+                             </tr>
+                         @endforeach
+                     </tbody>
+-                </table>
++                </table></div>
+             @endif
+ 
+             <form class="card-body" wire:submit="addMember" novalidate>
+@@ -263,7 +263,7 @@
+                         </select>
+                         @error('memberRole') <span class="error">{{ $message }}</span> @enderror
+                     </div>
+-                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
++                    <button data-guard wire:target="addMember" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
+                 </div>
+             </form>
+         </div>
+diff --git a/resources/views/livewire/finance.blade.php b/resources/views/livewire/finance.blade.php
+index 3c36e82..ec3c9c0 100644
+--- a/resources/views/livewire/finance.blade.php
++++ b/resources/views/livewire/finance.blade.php
+@@ -17,7 +17,7 @@
+                     <input id="to" type="text" dir="ltr" maxlength="10" placeholder="YYYY-MM-DD" wire:model="to">
+                     @error('to') <span class="error">{{ $message }}</span> @enderror
+                 </div>
+-                <button class="btn btn-primary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.finance.show') }}</button>
++                <button data-guard wire:target="refresh" class="btn btn-primary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.finance.show') }}</button>
+             </form>
+         </x-slot:actions>
+ 
+@@ -40,7 +40,7 @@
+ 
+             <div class="card">
+                 <div class="card-head"><h2>{{ __('app.finance.totals') }}</h2></div>
+-                <table class="table">
++                <div class="table-wrap"><table class="table">
+                     <thead>
+                         <tr>
+                             <th>{{ __('app.finance.currency') }}</th>
+@@ -61,13 +61,13 @@
+                             </tr>
+                         @endforeach
+                     </tbody>
+-                </table>
++                </table></div>
+             </div>
+ 
+             @if ($rows !== [])
+                 <div class="card">
+                     <div class="card-head"><h2>{{ __('app.finance.by_day') }}</h2></div>
+-                    <table class="table">
++                    <div class="table-wrap"><table class="table">
+                         <thead>
+                             <tr>
+                                 <th>{{ __('app.finance.day') }}</th>
+@@ -90,7 +90,7 @@
+                                 </tr>
+                             @endforeach
+                         </tbody>
+-                    </table>
++                    </table></div>
+                 </div>
+             @endif
+             <div class="card">
+@@ -99,7 +99,7 @@
+                 @if ($entries === [])
+                     <div class="card-body"><p class="muted small">{{ __('app.finance.empty') }}</p></div>
+                 @else
+-                    <table class="table">
++                    <div class="table-wrap"><table class="table">
+                         <thead>
+                             <tr>
+                                 <th>{{ __('app.desk.time') }}</th>
+@@ -127,7 +127,7 @@
+                                 </tr>
+                             @endforeach
+                         </tbody>
+-                    </table>
++                    </table></div>
+                 @endif
+             </div>
+         @endif
+diff --git a/resources/views/livewire/login.blade.php b/resources/views/livewire/login.blade.php
+index e492f8d..6d4928a 100644
+--- a/resources/views/livewire/login.blade.php
++++ b/resources/views/livewire/login.blade.php
+@@ -24,7 +24,7 @@
+                 @error('password') <span class="error">{{ $message }}</span> @enderror
+             </div>
+ 
+-            <button class="btn btn-primary" type="submit" wire:loading.attr="disabled" wire:target="signIn">
++            <button data-guard wire:target="signIn" class="btn btn-primary" type="submit" wire:loading.attr="disabled" wire:target="signIn">
+                 {{ __('app.sign_in') }}
+             </button>
+ 
+diff --git a/resources/views/livewire/medical-record.blade.php b/resources/views/livewire/medical-record.blade.php
+index 3626ea0..f9a27cb 100644
+--- a/resources/views/livewire/medical-record.blade.php
++++ b/resources/views/livewire/medical-record.blade.php
+@@ -36,7 +36,7 @@
+                                 </div>
+                             </div>
+                             <div class="form-actions">
+-                                <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">
++                                <button data-guard wire:target="save" class="btn btn-primary" type="submit" wire:loading.attr="disabled">
+                                     {{ $record === null ? __('app.record.write') : __('app.record.correct') }}
+                                 </button>
+                             </div>
+diff --git a/resources/views/livewire/patient/appointments.blade.php b/resources/views/livewire/patient/appointments.blade.php
+index 3cf7ce8..7b5f99d 100644
+--- a/resources/views/livewire/patient/appointments.blade.php
++++ b/resources/views/livewire/patient/appointments.blade.php
+@@ -46,7 +46,7 @@
+ 
+                     @if ($selected['cancellable'])
+                         <div class="form-actions">
+-                            <button class="btn btn-danger btn-sm" type="button" wire:click="cancel('{{ $selected['id'] }}')" wire:loading.attr="disabled">
++                            <button data-guard wire:target="cancel" class="btn btn-danger btn-sm" type="button" wire:click="cancel('{{ $selected['id'] }}')" wire:loading.attr="disabled">
+                                 {{ __('app.patient.cancel_visit') }}
+                             </button>
+                         </div>
+@@ -67,7 +67,7 @@
+                             </x-slot:action>
+                         </x-ui.empty>
+                     @else
+-                        <table class="table">
++                        <div class="table-wrap"><table class="table">
+                             <thead>
+                                 <tr>
+                                     <th>{{ __('app.finance.day') }}</th>
+@@ -98,12 +98,12 @@
+                                             }">{{ __('app.appointment_status.'.$row['status']) }}</x-ui.badge>
+                                         </td>
+                                         <td class="cell-actions">
+-                                            <button class="btn btn-secondary btn-sm" type="button" wire:click="select('{{ $row['id'] }}')">{{ __('app.patient.details') }}</button>
++                                            <button data-guard wire:target="select" class="btn btn-secondary btn-sm" type="button" wire:click="select('{{ $row['id'] }}')">{{ __('app.patient.details') }}</button>
+                                         </td>
+                                     </tr>
+                                 @endforeach
+                             </tbody>
+-                        </table>
++                        </table></div>
+                     @endif
+                 </div>
+ 
+@@ -113,7 +113,7 @@
+                     @if ($past === [])
+                         <div class="card-body"><p class="muted small">{{ __('app.patient.no_past') }}</p></div>
+                     @else
+-                        <table class="table">
++                        <div class="table-wrap"><table class="table">
+                             <thead>
+                                 <tr>
+                                     <th>{{ __('app.finance.day') }}</th>
+@@ -137,12 +137,12 @@
+                                         <td class="num nowrap">{{ $row['reference'] }}</td>
+                                         <td><x-ui.badge variant="neutral">{{ __('app.appointment_status.'.$row['status']) }}</x-ui.badge></td>
+                                         <td class="cell-actions">
+-                                            <button class="btn btn-ghost btn-sm" type="button" wire:click="select('{{ $row['id'] }}')">{{ __('app.patient.details') }}</button>
++                                            <button data-guard wire:target="select" class="btn btn-ghost btn-sm" type="button" wire:click="select('{{ $row['id'] }}')">{{ __('app.patient.details') }}</button>
+                                         </td>
+                                     </tr>
+                                 @endforeach
+                             </tbody>
+-                        </table>
++                        </table></div>
+                     @endif
+                 </div>
+             </div>
+diff --git a/resources/views/livewire/patient/book.blade.php b/resources/views/livewire/patient/book.blade.php
+index 125fd4b..7cb6b52 100644
+--- a/resources/views/livewire/patient/book.blade.php
++++ b/resources/views/livewire/patient/book.blade.php
+@@ -42,7 +42,7 @@
+                                         </div>
+                                         <div style="text-align:end;white-space:nowrap;">
+                                             <p class="money" style="font-weight:600;">{{ $offering['price'] }}</p>
+-                                            <button class="btn btn-ghost btn-sm" type="button" wire:click="selectOffering('{{ $offering['id'] }}')">
++                                            <button data-guard wire:target="selectOffering" class="btn btn-ghost btn-sm" type="button" wire:click="selectOffering('{{ $offering['id'] }}')">
+                                                 {{ $offeringId === $offering['id'] ? __('app.patient.chosen') : __('app.patient.choose') }}
+                                             </button>
+                                         </div>
+@@ -61,7 +61,7 @@
+                                 @else
+                                     <div class="chips" style="margin-bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));">
+                                         @foreach ($slots as $day)
+-                                            <button type="button" class="chip @if ($activeDay !== null && $activeDay['day'] === $day['day']) is-on @endif"
++                                            <button data-guard wire:target="chooseDay" type="button" class="chip @if ($activeDay !== null && $activeDay['day'] === $day['day']) is-on @endif"
+                                                     style="white-space:nowrap;justify-content:center;"
+                                                     wire:key="day-{{ $day['day'] }}"
+                                                     wire:click="chooseDay('{{ $day['day'] }}')">
+@@ -72,7 +72,7 @@
+                                     @if ($activeDay !== null)
+                                         <div class="chips" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));">
+                                             @foreach ($activeDay['slots'] as $candidate)
+-                                                <button type="button" class="chip @if ($slotId === $candidate['id']) is-on @endif"
++                                                <button data-guard wire:target="chooseSlot" type="button" class="chip @if ($slotId === $candidate['id']) is-on @endif"
+                                                         style="justify-content:center;"
+                                                         wire:key="slot-{{ $candidate['id'] }}"
+                                                         wire:click="chooseSlot('{{ $candidate['id'] }}')">
+@@ -103,7 +103,7 @@
+                                     </div>
+                                 </div>
+                                 <div class="form-actions">
+-                                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.patient.confirm') }}</button>
++                                    <button data-guard wire:target="book" class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.patient.confirm') }}</button>
+                                 </div>
+                             </form>
+                         </div>
+diff --git a/resources/views/livewire/patient/login.blade.php b/resources/views/livewire/patient/login.blade.php
+index ddc6dfc..27983c1 100644
+--- a/resources/views/livewire/patient/login.blade.php
++++ b/resources/views/livewire/patient/login.blade.php
+@@ -34,7 +34,7 @@
+                 @endif
+             @endif
+ 
+-            <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">
++            <button data-guard wire:target="submit" class="btn btn-primary" type="submit" wire:loading.attr="disabled">
+                 {{ $codeSent ? __('app.patient.verify') : __('app.patient.send_code') }}
+             </button>
+ 
+diff --git a/resources/views/livewire/reception-desk.blade.php b/resources/views/livewire/reception-desk.blade.php
+index 76756cf..07644e8 100644
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -57,7 +57,7 @@
+                         </x-slot:action>
+                     </x-ui.empty>
+                 @else
+-                    <table class="table">
++                    <div class="table-wrap"><table class="table">
+                         <thead>
+                             <tr>
+                                 <th>{{ __('app.desk.time') }}</th>
+@@ -117,7 +117,7 @@
+ 
+                                         <span class="row" style="justify-content: flex-end;">
+                                             @if ($appointment['can_collect'])
+-                                                <button
++                                                <button data-guard
+                                                     type="button"
+                                                     class="btn btn-secondary btn-sm"
+                                                     wire:click="collect('{{ $appointment['id'] }}')"
+@@ -127,7 +127,7 @@ class="btn btn-secondary btn-sm"
+                                             @endif
+ 
+                                             @foreach ($appointment['actions'] as $action)
+-                                                <button
++                                                <button data-guard
+                                                     type="button"
+                                                     class="btn {{ $action === 'no-show' ? 'btn-secondary' : 'btn-primary' }} btn-sm"
+                                                     wire:click="act('{{ $appointment['id'] }}', '{{ $action }}')"
+@@ -140,7 +140,7 @@ class="btn {{ $action === 'no-show' ? 'btn-secondary' : 'btn-primary' }} btn-sm"
+                                 </tr>
+                             @endforeach
+                         </tbody>
+-                    </table>
++                    </table></div>
+                 @endif
+             </section>
+ 
+diff --git a/resources/views/livewire/schedule-editor.blade.php b/resources/views/livewire/schedule-editor.blade.php
+index 4df4454..44e4336 100644
+--- a/resources/views/livewire/schedule-editor.blade.php
++++ b/resources/views/livewire/schedule-editor.blade.php
+@@ -22,7 +22,7 @@
+                 }
+             @endphp
+ 
+-            <table class="table">
++            <div class="table-wrap"><table class="table">
+                 <thead>
+                     <tr>
+                         <th>{{ __('app.schedule.weekday') }}</th>
+@@ -54,7 +54,7 @@
+                         </tr>
+                     @endfor
+                 </tbody>
+-            </table>
++            </table></div>
+         </div>
+ 
+         <div class="card">
+@@ -103,7 +103,7 @@
+                 </div>
+ 
+                 <div class="form-actions">
+-                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.publish') }}</button>
++                    <button data-guard wire:target="publish" class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.publish') }}</button>
+                 </div>
+             </form>
+         </div>
+@@ -114,7 +114,7 @@
+             @if ($leaves === [])
+                 <div class="card-body"><p class="muted small">{{ __('app.schedule.no_leaves') }}</p></div>
+             @else
+-                <table class="table">
++                <div class="table-wrap"><table class="table">
+                     <thead>
+                         <tr>
+                             <th>{{ __('app.schedule.from') }}</th>
+@@ -130,7 +130,7 @@
+                                 <td class="num nowrap">{{ $leave['to'] }}</td>
+                                 <td>{{ $leave['reason'] ?? '—' }}</td>
+                                 <td class="cell-actions">
+-                                    <button
++                                    <button data-guard wire:target="publish"
+                                         type="button"
+                                         class="btn btn-danger btn-sm"
+                                         wire:click="deleteLeave('{{ $leave['id'] }}')"
+@@ -140,7 +140,7 @@ class="btn btn-danger btn-sm"
+                             </tr>
+                         @endforeach
+                     </tbody>
+-                </table>
++                </table></div>
+             @endif
+ 
+             <form class="card-body" wire:submit="addLeave" novalidate>
+@@ -155,7 +155,7 @@ class="btn btn-danger btn-sm"
+                         <input id="leaveReason" type="text" wire:model="leaveReason">
+                         @error('leaveReason') <span class="error">{{ $message }}</span> @enderror
+                     </div>
+-                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.add_leave') }}</button>
++                    <button data-guard wire:target="addLeave" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.add_leave') }}</button>
+                 </div>
+             </form>
+         </div>
+diff --git a/tests/Feature/Web/RepeatedSubmissionTest.php b/tests/Feature/Web/RepeatedSubmissionTest.php
+new file mode 100644
+index 0000000..6b528ee
+--- /dev/null
++++ b/tests/Feature/Web/RepeatedSubmissionTest.php
+@@ -0,0 +1,109 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Web;
++
++use App\Livewire\ClinicAdmin;
++use App\Models\User;
++use App\Support\SubmissionGuard;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * One press, one change.
++ *
++ * A button on a slow connection stays live under the thumb, and Livewire queues the
++ * second press instead of dropping it. These tests are the server's side of that
++ * promise: the same rendered page cannot write twice, and the next deliberate press
++ * still can.
++ */
++final class RepeatedSubmissionTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_same_press_is_claimed_once(): void
++    {
++        $key = SubmissionGuard::key('add-branch', 'actor-1', 'page-1');
++
++        $this->assertTrue(SubmissionGuard::claim($key, 'add-branch', 'actor-1'));
++        $this->assertFalse(SubmissionGuard::claim($key, 'add-branch', 'actor-1'));
++
++        // A different press is a different key, even a second later.
++        $this->assertTrue(SubmissionGuard::claim(SubmissionGuard::key('add-branch', 'actor-1', 'page-2'), 'add-branch', 'actor-1'));
++    }
++
++    public function test_a_released_claim_may_be_claimed_again(): void
++    {
++        $key = SubmissionGuard::key('add-branch', 'actor-1', 'page-1');
++
++        $this->assertTrue(SubmissionGuard::claim($key, 'add-branch', 'actor-1'));
++        SubmissionGuard::release($key);
++
++        $this->assertTrue(SubmissionGuard::claim($key, 'add-branch', 'actor-1'));
++    }
++
++    public function test_a_second_press_from_the_same_page_adds_no_second_branch(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        $screen = Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('branchCode', 'giza')
++            ->set('branchName', 'Giza branch')
++            ->set('branchCity', 'Giza')
++            ->set('submission', 'page-1');
++
++        $screen->call('addBranch');
++
++        // The same rendered page presses again: same token, same action.
++        $screen->set('submission', 'page-1')->call('addBranch');
++
++        $this->assertSame(1, DB::table('branches')->where('provider_id', $provider)->count());
++        $this->assertSame(1, DB::table('submission_tokens')->where('action', 'add-branch')->count());
++    }
++
++    public function test_the_next_deliberate_press_after_an_answer_still_writes(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('branchCode', 'giza')
++            ->set('branchName', 'Giza branch')
++            ->set('branchCity', 'Giza')
++            ->call('addBranch')
++            ->set('branchCode', 'maadi')
++            ->set('branchName', 'Maadi branch')
++            ->set('branchCity', 'Cairo')
++            ->call('addBranch');
++
++        $this->assertSame(2, DB::table('branches')->where('provider_id', $provider)->count());
++    }
++
++    public function test_two_different_actions_from_the_same_page_are_two_presses(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('submission', 'page-1')
++            ->set('branchCode', 'giza')
++            ->set('branchName', 'Giza branch')
++            ->set('branchCity', 'Giza')
++            ->call('addBranch')
++            ->set('submission', 'page-1')
++            ->set('serviceCode', 'followup')
++            ->set('serviceNameAr', 'متابعة')
++            ->set('serviceNameEn', 'Follow-up')
++            ->set('serviceDuration', 20)
++            ->call('addService');
++
++        $this->assertSame(1, DB::table('branches')->where('provider_id', $provider)->count());
++        $this->assertSame(1, DB::table('provider_services')->where('provider_id', $provider)->count());
++    }
++}
