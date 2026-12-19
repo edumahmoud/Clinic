@@ -6,28 +6,25 @@
     'role' => null,
     'provider' => null,
     'branch' => null,
-    'nav' => [],
 ])
 
 @php
     $user = auth()->user();
     $locale = app()->getLocale();
-    $items = [
-        'workspace' => ['label' => __('app.nav.workspace'), 'route' => route('app.home'), 'active' => request()->routeIs('app.home'), 'group' => 'daily'],
-    ];
+    $userId = $user === null ? null : (string) $user->id;
 
-    if ($provider !== null && in_array('desk', $nav, true)) {
-        $items['desk'] = ['label' => __('app.nav.desk'), 'route' => route('desk', ['provider' => $provider, 'branch' => $branch]), 'active' => request()->routeIs('desk'), 'group' => 'daily'];
-    }
-    if ($provider !== null && in_array('doctor', $nav, true)) {
-        $items['doctor'] = ['label' => __('app.nav.doctor'), 'route' => route('doctor.panel', ['provider' => $provider]), 'active' => request()->routeIs('doctor.*'), 'group' => 'daily'];
-    }
-    if ($provider !== null && in_array('admin', $nav, true)) {
-        $items['admin'] = ['label' => __('app.nav.admin'), 'route' => route('admin', ['provider' => $provider]), 'active' => request()->routeIs('admin'), 'group' => 'admin'];
-    }
-    if ($provider !== null && in_array('finance', $nav, true)) {
-        $items['finance'] = ['label' => __('app.nav.finance'), 'route' => route('finance', ['provider' => $provider, 'branch' => $branch]), 'active' => request()->routeIs('finance'), 'group' => 'admin'];
-    }
+    // A screen that names no clinic still shows the person's first one, so the sidebar
+    // carries every section their grants open from every screen.
+    $providerId = $provider ?? ($userId === null ? null : \App\Support\ShellContext::defaultProvider($userId));
+    $names = \App\Support\ShellContext::names($providerId, $branch);
+
+    $clinic = $clinic ?? $names['clinic'];
+    $branchName = $branchName ?? $names['branch'];
+    $role = $role ?? ($userId === null ? null : \App\Support\ShellContext::roleLabel($userId, $providerId));
+
+    $navItems = $userId === null
+        ? ['daily' => [], 'admin' => []]
+        : \App\Support\ShellContext::nav($userId, $providerId, $branch);
 
     $groups = ['daily' => __('app.nav.group_daily'), 'admin' => __('app.nav.group_admin')];
     $crumbs = array_values(array_filter([$clinic, $branchName, $heading]));
@@ -41,7 +38,7 @@
         </div>
         <nav class="nav">
             @foreach ($groups as $key => $label)
-                @php($groupItems = array_filter($items, static fn (array $item): bool => $item['group'] === $key))
+                @php($groupItems = $navItems[$key] ?? [])
                 @if ($groupItems !== [])
                     <span class="nav-title">{{ $label }}</span>
                     @foreach ($groupItems as $item)

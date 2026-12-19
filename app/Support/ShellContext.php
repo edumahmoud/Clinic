@@ -8,10 +8,12 @@ use App\Membership\Workspace;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The names the shell shows: the clinic and the branch a screen belongs to.
+ * What the shell shows: the clinic and branch names, and the sections this person may
+ * open in this clinic.
  *
- * This is presentation only. It reads the same rows the screens already read and
- * decides nothing; every link the shell offers is authorised again by the route.
+ * This is presentation only. It reads the same rows the screens already read and decides
+ * nothing: a section is offered where the caller holds the grant its route checks again
+ * on the way in.
  */
 final class ShellContext
 {
@@ -52,5 +54,110 @@ final class ShellContext
         }
 
         return null;
+    }
+
+    /** The clinic a screen belongs to when the URL names none: the person's first one. */
+    public static function defaultProvider(string $userId): ?string
+    {
+        $entries = (new Workspace)->forUser($userId);
+
+        return $entries === [] ? null : (string) $entries[0]['provider_id'];
+    }
+
+    /**
+     * The sections to show, grouped, with the one whose route is open marked.
+     *
+     * The conditions are the ones the destinations already enforce: the desk needs
+     * `operations` on the branch, the doctor's list needs the doctor role, setup needs
+     * `provider_supervisor`, and finance needs `reports`, `finance` or the supervisor role.
+     *
+     * @return array<string, array<int, array{label: string, route: string, active: bool}>>
+     */
+    public static function nav(string $userId, ?string $providerId, ?string $branchId): array
+    {
+        $entry = self::entryFor($userId, $providerId);
+
+        $daily = [[
+            'label' => __('app.nav.workspace'),
+            'route' => route('app.home'),
+            'active' => request()->routeIs('app.home'),
+        ]];
+
+        $admin = [];
+
+        if ($entry === null) {
+            return ['daily' => $daily, 'admin' => []];
+        }
+
+        $provider = (string) $entry['provider_id'];
+        $branch = $branchId ?? ($entry['branch_id'] ?? null);
+        $roles = $entry['roles'];
+        $capabilities = $entry['capabilities'];
+        $supervisor = in_array('provider_supervisor', $roles, true);
+
+        if (in_array('operations', $capabilities, true) || $supervisor) {
+            $daily[] = [
+                'label' => __('app.nav.desk'),
+                'route' => route('desk', ['provider' => $provider, 'branch' => $branch]),
+                'active' => request()->routeIs('desk'),
+            ];
+        }
+
+        if (in_array('doctor', $roles, true)) {
+            $daily[] = [
+                'label' => __('app.nav.doctor'),
+                'route' => route('doctor.panel', ['provider' => $provider]),
+                'active' => request()->routeIs('doctor.*'),
+            ];
+        }
+
+        if ($supervisor) {
+            $admin[] = [
+                'label' => __('app.nav.admin'),
+                'route' => route('admin', ['provider' => $provider]),
+                'active' => request()->routeIs('admin') && request()->query('view') !== 'team',
+            ];
+            $admin[] = [
+                'label' => __('app.nav.team'),
+                'route' => route('admin', ['provider' => $provider, 'view' => 'team']).'#team',
+                'active' => request()->routeIs('admin') && request()->query('view') === 'team',
+            ];
+        }
+
+        if ($supervisor || in_array('reports', $capabilities, true) || in_array('finance', $capabilities, true)) {
+            $admin[] = [
+                'label' => __('app.nav.finance'),
+                'route' => route('finance', ['provider' => $provider, 'branch' => $branch]),
+                'active' => request()->routeIs('finance'),
+            ];
+        }
+
+        return ['daily' => $daily, 'admin' => $admin];
+    }
+
+    /**
+     * The membership row a screen works from: the named clinic's, or the first one.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function entryFor(string $userId, ?string $providerId): ?array
+    {
+        $entries = (new Workspace)->forUser($userId);
+
+        if ($entries === []) {
+            return null;
+        }
+
+        if ($providerId === null) {
+            return $entries[0];
+        }
+
+        foreach ($entries as $entry) {
+            if ((string) $entry['provider_id'] === $providerId) {
+                return $entry;
+            }
+        }
+
+        return $entries[0];
     }
 }
