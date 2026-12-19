@@ -62,6 +62,10 @@ class FakeBackend {
 
   /// How many times a picture was uploaded, for the tests that watch the wire.
   int photoUploads = 0;
+  /// When false, the upload answers with an address the profile read does not
+  /// carry yet: the state that left the circle on the letters.
+  bool photoInProfile = true;
+  String? uploadedPhotoUrl;
 
   static const String previewProviderId = 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760';
 
@@ -109,6 +113,7 @@ class FakeBackend {
             'collection_policy': 'at_clinic',
             'doctor_name': 'د. هالة منصور',
             'doctor_gender': 'female',
+            'photo_url': 'https://example.test/hala.jpg',
             'branch_name': 'فرع مدينة نصر',
           },
         ],
@@ -162,6 +167,7 @@ class FakeBackend {
           'collection_policy': 'at_clinic',
           'doctor_name': names[entry.key],
           'doctor_gender': genders[entry.key],
+          'photo_url': 'https://example.test/${entry.key}.jpg',
           'branch_name': 'فرع مدينة نصر',
         });
       }
@@ -301,10 +307,13 @@ class FakeBackend {
     // The photo contract: one file in, its address out.
     if (path == '/auth/patient/photo' && request.method == 'POST') {
       photoUploads++;
-      patient['photo_url'] = 'https://cdn.example.test/patient/'
+      uploadedPhotoUrl = 'https://cdn.example.test/patient/'
           'photo-$photoUploads.jpg';
-      user['photo_url'] = patient['photo_url'];
-      return _json(<String, dynamic>{'photo_url': patient['photo_url']}, 201);
+      if (photoInProfile) {
+        patient['photo_url'] = uploadedPhotoUrl;
+        user['photo_url'] = uploadedPhotoUrl;
+      }
+      return _json(<String, dynamic>{'photo_url': uploadedPhotoUrl}, 201);
     }
     if (path == '/auth/patient/photo' && request.method == 'DELETE') {
       patient['photo_url'] = null;

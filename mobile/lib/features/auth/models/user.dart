@@ -30,7 +30,7 @@ class User {
       lastAuthenticatedAt: DateTime.tryParse(
         '${json['last_authenticated_at'] ?? ''}',
       ),
-      photoUrl: json['photo_url'] as String?,
+      photoUrl: _photoUrl(json),
     );
   }
 
@@ -43,6 +43,18 @@ class User {
     'last_authenticated_at': lastAuthenticatedAt?.toIso8601String(),
     'photo_url': photoUrl,
   };
+
+  /// The same person with a different picture: used when the upload's own
+  /// answer carries the new address before the profile does.
+  User withPhoto(String url) => User(
+        id: id,
+        name: name,
+        email: email,
+        phone: phone,
+        accountStatus: accountStatus,
+        lastAuthenticatedAt: lastAuthenticatedAt,
+        photoUrl: url,
+      );
 
   /// Two letters for the avatar circle: first letter of the first two words.
   String get initials => initialsOf(name);
@@ -79,7 +91,7 @@ class Patient {
       status: json['status'] as String?,
       email: json['email'] as String?,
       dateOfBirth: DateTime.tryParse('${json['date_of_birth'] ?? ''}'),
-      photoUrl: json['photo_url'] as String?,
+      photoUrl: _photoUrl(json),
     );
   }
 
@@ -126,4 +138,15 @@ class PatientProfile {
     'user': user.toJson(),
     'patient': patient.toJson(),
   };
+}
+
+/// The photo's address, whichever of the API's names carries it.
+String? _photoUrl(Map<String, dynamic> json) {
+  for (final String key in <String>['photo_url', 'avatar_url']) {
+    final Object? value = json[key];
+    if (value is String && value.trim().isNotEmpty) {
+      return value.trim();
+    }
+  }
+  return null;
 }

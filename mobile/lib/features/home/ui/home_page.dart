@@ -359,7 +359,9 @@ class NextAppointmentCard extends StatelessWidget {
     // drawn when there is not: a placeholder at this size crowds the time.
     final hasFace = (view!.doctorPhotoUrl ?? '').isNotEmpty;
     return Container(
-      height: kNextAppointmentCardHeight,
+      // The face rides on the header line; the card takes the extra height it
+      // needs only when there is one, so an empty card stays compact.
+      height: kNextAppointmentCardHeight + (hasFace ? 24 : 0),
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         // The palette's own coral. Every word on it is white: dark ink on
@@ -367,115 +369,105 @@ class NextAppointmentCard extends StatelessWidget {
         color: AppColors.coral,
         borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
-        // The face sits in the middle of the card's height, beside the words.
-        crossAxisAlignment: CrossAxisAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    const Icon(
-                      Icons.event_note_rounded,
-                      size: 16,
-                      color: Color(0xEBFFFFFF),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      l10n.t('home.nextAppointment'),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xEBFFFFFF),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  view!.doctorName ??
-                      view!.serviceName ??
-                      l10n.t('appointments.details'),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  // The clinic, not the service: every doctor here does the same
-                  // work, and the date and time have their own line below.
-                  view!.providerName ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          Row(
+            children: <Widget>[
+              const Icon(
+                Icons.event_note_rounded,
+                size: 16,
+                color: Color(0xEBFFFFFF),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  l10n.t('home.nextAppointment'),
                   style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
                     color: Color(0xEBFFFFFF),
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: AppSpacing.lg),
-                Row(
-                  children: <Widget>[
-                    const Icon(
-                      Icons.schedule_rounded,
-                      size: 16,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          formatDayTime(appointment.startsAt, locale),
-                          maxLines: 1,
-                          // White, like every other word on this surface.
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    // The action shares the date's row, at the card's own end:
-                    // the left in Arabic, the right in English.
-                    TextButton(
-                      onPressed: onOpen,
-                      style: TextButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: AppColors.primary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.xs,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      child: Text(actionLabel ?? l10n.t('home.reschedule')),
-                    ),
-                  ],
+              ),
+              // The doctor's face rides on the card's own edge, round and
+              // inside it: a square picture hanging off the corner was
+              // neither. It shares the header's line, so the date row
+              // keeps the card's full width for its action.
+              if (hasFace)
+                DoctorAvatar(
+                  name: view!.doctorName ?? '',
+                  id: view!.doctorId,
+                  gender: view!.doctorGender,
+                  photoUrl: view!.doctorPhotoUrl,
+                  size: 44,
                 ),
-              ],
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            view!.doctorName ??
+                view!.serviceName ??
+                l10n.t('appointments.details'),
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
             ),
           ),
-          // The doctor's face, round and inside the card, in its own seat:
-          // a square photo hanging off the corner was neither.
-          if (hasFace) ...<Widget>[
-            const SizedBox(width: AppSpacing.md),
-            DoctorAvatar(
-              name: view!.doctorName ?? '',
-              id: view!.doctorId,
-              gender: view!.doctorGender,
-              photoUrl: view!.doctorPhotoUrl,
-              size: 64,
+          const SizedBox(height: 2),
+          Text(
+            // The clinic, not the service: every doctor here does the same
+            // work, and the date and time have their own line below.
+            view!.providerName ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xEBFFFFFF),
             ),
-          ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: <Widget>[
+              const Icon(Icons.schedule_rounded, size: 16, color: Colors.white),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    formatDayTime(appointment.startsAt, locale),
+                    maxLines: 1,
+                    // White, like every other word on this surface.
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              // The action shares the date's row, at the card's own end:
+              // the left in Arabic, the right in English.
+              TextButton(
+                onPressed: onOpen,
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(actionLabel ?? l10n.t('home.reschedule')),
+              ),
+            ],
+          ),
         ],
       ),
     );

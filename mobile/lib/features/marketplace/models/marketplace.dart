@@ -140,7 +140,12 @@ class Offering {
     doctorName: json['doctor_name'] as String?,
     branchName: json['branch_name'] as String?,
     doctorSpecialty: json['doctor_specialty'] as String?,
-    doctorPhotoUrl: json['doctor_photo_url'] as String?,
+    doctorPhotoUrl: _firstUrl(json, <String>[
+      'doctor_photo_url',
+      'doctor_avatar_url',
+      'photo_url',
+      'avatar_url',
+    ]),
     doctorGender: json['doctor_gender'] as String?,
     doctorCardColor:
         (json['doctor_card_color'] as String?) ??
@@ -274,6 +279,16 @@ class ServiceCategory {
     'sort_order': sortOrder,
     'services_count': servicesCount,
   };
+}
+
+String? _firstUrl(Map<String, dynamic> json, List<String> keys) {
+  for (final String key in keys) {
+    final Object? value = json[key];
+    if (value is String && value.trim().isNotEmpty) {
+      return value.trim();
+    }
+  }
+  return null;
 }
 
 /// A bookable slot. The API sends UTC instants with the branch timezone beside

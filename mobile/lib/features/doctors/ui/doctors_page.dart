@@ -642,7 +642,20 @@ class _DoctorPageState extends State<DoctorPage> {
           children: <Widget>[
             // No name and no centre's name above the calendar: the name is in
             // the app bar, and the centre is on the logo the patient came
-            // through. A second copy only pushed the calendar down.
+            // through. The face stays, because it is the one thing the bar
+            // cannot carry.
+            if ((doctor.photoUrl ?? '').isNotEmpty) ...<Widget>[
+              Center(
+                child: DoctorAvatar(
+                  name: doctor.name,
+                  id: doctor.id,
+                  gender: doctor.gender,
+                  photoUrl: doctor.photoUrl,
+                  size: 72,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             Text(l10n.t('booking.freeDays'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
             if (_loading)

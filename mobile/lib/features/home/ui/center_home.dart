@@ -609,6 +609,31 @@ class _DepartmentRow extends StatelessWidget {
   static const double _captionGap = 6;
   static const double _captionHeight = 36;
 
+  /// The department's picture: the app's own photograph for the category its
+  /// name falls in, and a fixed icon when the name is one the app cannot place
+  /// or the picture is missing. The API sends no image of its own.
+  Widget _disc(ServiceCategory department) {
+    final Widget icon = Container(
+      color: AppColors.primarySoft,
+      child: Icon(
+        categoryIconFor(department.name),
+        size: 30,
+        color: AppColors.primaryDark,
+      ),
+    );
+    final String? category = matchCategoryName(department.name);
+    final String? image = category == null ? null : categoryImage(category);
+    return ClipOval(
+      child: image == null
+          ? icon
+          : Image.asset(
+              image,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => icon,
+            ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -636,18 +661,10 @@ class _DepartmentRow extends StatelessWidget {
                       color: Color(0x3388D5C9),
                     ),
                     child: Center(
-                      child: Container(
+                      child: SizedBox(
                         width: _size,
                         height: _size,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.primarySoft,
-                        ),
-                        child: Icon(
-                          categoryIconFor(department.name),
-                          size: 30,
-                          color: AppColors.primaryDark,
-                        ),
+                        child: _disc(department),
                       ),
                     ),
                   ),

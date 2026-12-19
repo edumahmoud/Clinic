@@ -23,13 +23,26 @@ class PhotoAvatar extends StatelessWidget {
       return InitialsAvatar(initials: initials, size: size);
     }
     return ClipOval(
-      child: Image.network(
-        url,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) =>
-            InitialsAvatar(initials: initials, size: size),
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          // The letters stay under the picture: the circle shows a face while
+          // the file arrives instead of a hole, and keeps them if it never does.
+          InitialsAvatar(initials: initials, size: size),
+          Image.network(
+            url,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            loadingBuilder: (
+              BuildContext context,
+              Widget child,
+              ImageChunkEvent? progress,
+            ) =>
+                progress == null ? child : const SizedBox.shrink(),
+          ),
+        ],
       ),
     );
   }

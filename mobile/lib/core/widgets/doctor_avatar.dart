@@ -58,12 +58,27 @@ class DoctorAvatar extends StatelessWidget {
     );
 
     if (url.isNotEmpty) {
-      final photo = Image.network(
-        url,
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => placeholder,
+      // The initials sit under the picture: while the photo downloads the
+      // circle shows a face of its own instead of a hole, and if the photo
+      // never arrives they stay.
+      final photo = Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          placeholder,
+          Image.network(
+            url,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            loadingBuilder: (
+              BuildContext context,
+              Widget child,
+              ImageChunkEvent? progress,
+            ) =>
+                progress == null ? child : const SizedBox.shrink(),
+          ),
+        ],
       );
       return circle ? ClipOval(child: photo) : photo;
     }

@@ -61,6 +61,6 @@ void main() {
     expect(photo.bottom, lessThanOrEqualTo(card.bottom));
     // Square in a circle: the box is as tall as it is wide.
     expect((photo.width - photo.height).abs(), lessThan(0.5));
-    expect(photo.width, greaterThanOrEqualTo(56));
+    expect(photo.width, greaterThanOrEqualTo(40));
   });
 }

@@ -18,7 +18,7 @@ const List<String> serviceCategories = <String>[
 
 const Map<String, List<String>> _hints = <String, List<String>>{
   'exam': <String>['كشف', 'فحص', 'استشار', 'exam', 'checkup', 'consult'],
-  'filling': <String>['حشو', 'تسوس', 'filling', 'caries'],
+  'filling': <String>['حشو', 'تسوس', 'تركيب', 'filling', 'caries'],
   'surgery': <String>['جراح', 'خلع', 'زرع', 'surgery', 'extract', 'implant'],
   'ortho': <String>['تقويم', 'ortho', 'align'],
   'cosmetic': <String>[
@@ -43,6 +43,22 @@ const Map<String, List<String>> _hints = <String, List<String>>{
     'clean',
   ],
 };
+
+/// The category whose words appear in [name], or null when none does.
+///
+/// The departments row asks this of the name the API sent: a department the app
+/// can place wears that category's picture, and one it cannot keeps its icon.
+String? matchCategoryName(String name) {
+  final String text = name.toLowerCase();
+  for (final String category in serviceCategories) {
+    for (final String hint in _hints[category] ?? const <String>[]) {
+      if (text.contains(hint)) {
+        return category;
+      }
+    }
+  }
+  return null;
+}
 
 /// Which chip a service belongs under.
 String categoryOf(ProviderService service) {

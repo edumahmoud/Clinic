@@ -35,6 +35,7 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'support/fake_backend.dart';
 import 'support/harness.dart';
+import 'support/network_images.dart';
 
 const Map<String, List<String>> _fonts = <String, List<String>>{
   'IBMPlexSansArabic': <String>[
@@ -136,6 +137,18 @@ void main() {
   });
 
   Future<Harness> harnessFor(WidgetTester tester, {String locale = 'ar'}) async {
+    // Every doctor in the fixtures has a picture, so every golden serves one
+    // for any network address: the screen photographs the photo the phone
+    // would draw, not the letters that stand in for it.
+    final Uint8List face =
+        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+            .buffer
+            .asUint8List();
+    HttpOverrides.global = ImageHttpOverrides(face);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -989,6 +1002,15 @@ void main() {
   // way the live centre's data does, so the golden shows the client collapsing
   // the repeat, and the days strip shows only days that have a free time.
   testWidgets('golden: doctor page, Arabic', (tester) async {
+    final Uint8List face =
+        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+            .buffer
+            .asUint8List();
+    HttpOverrides.global = ImageHttpOverrides(face);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
     final harness = await harnessFor(tester, locale: 'ar');
     final catalogue = ClinicCatalogue.fromJson(_doctorCatalogue(arabic: true));
     await tester.pumpWidget(
@@ -1008,6 +1030,15 @@ void main() {
   });
 
   testWidgets('golden: doctor page, English', (tester) async {
+    final Uint8List face =
+        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+            .buffer
+            .asUint8List();
+    HttpOverrides.global = ImageHttpOverrides(face);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
     final harness = await harnessFor(tester, locale: 'en');
     final catalogue = ClinicCatalogue.fromJson(_doctorCatalogue(arabic: false));
     await tester.pumpWidget(
@@ -1030,6 +1061,17 @@ void main() {
   // network photo, so the seat shows the initials disc; on a phone the same
   // circle holds the photo, cropped to it.
   testWidgets('golden: next appointment with a face, Arabic', (tester) async {
+    // A real photo, served by the test's own HTTP client: the same code path
+    // the phone takes, so the golden shows the picture and not a placeholder.
+    final Uint8List face =
+        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+            .buffer
+            .asUint8List();
+    HttpOverrides.global = ImageHttpOverrides(face);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
     final harness = await harnessFor(tester);
     await tester.pumpWidget(
       harness.screen(
@@ -1051,16 +1093,42 @@ void main() {
         ),
       ),
     );
-    // The photo cannot load here, so the frame is pumped by hand and the failed
-    // request is taken off the record; the card itself falls back to the disc.
-    for (int i = 0; i < 8; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-    tester.takeException();
-    await tester.pump(const Duration(milliseconds: 120));
+    // A real photo, served by the test's own HTTP client: the same code path
+    // the phone takes, so the golden shows the picture and not a placeholder.
+    await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/46_next_appointment_face_ar.png'),
+    );
+  });
+
+  // The patient's own picture after an upload: the circle draws the address the
+  // server answers with, not the letters.
+  testWidgets('golden: the profile with a photo, Arabic', (tester) async {
+    final Uint8List face =
+        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+            .buffer
+            .asUint8List();
+    HttpOverrides.global = ImageHttpOverrides(face);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
+    final backend = FakeBackend();
+    backend.patient['photo_url'] = 'https://cdn.example.test/patient/me.jpg';
+    backend.user['photo_url'] = 'https://cdn.example.test/patient/me.jpg';
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/47_profile_photo_ar.png'),
     );
   });
 
@@ -1130,6 +1198,7 @@ Map<String, dynamic> _doctorCatalogue({required bool arabic}) {
         'currency': 'EGP',
         'collection_policy': 'at_clinic',
         'doctor_name': doctor,
+        'photo_url': 'https://example.test/rania.jpg',
         'branch_name': service[5],
       });
     }

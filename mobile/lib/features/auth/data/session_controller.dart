@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
 
 import '../../../core/net/api_exception.dart';
 import '../../../core/net/token_holder.dart';
@@ -189,23 +190,49 @@ class SessionController extends ChangeNotifier {
     required List<int> bytes,
     required String filename,
   }) async {
-    await _auth.uploadPhoto(bytes: bytes, filename: filename);
+    final String? before = _user?.photoUrl ?? _patient?.photoUrl;
+    final String? uploaded = await _auth.uploadPhoto(
+      bytes: bytes,
+      filename: filename,
+    );
     final profile = await _auth.profile();
     if (profile != null) {
+      // The upload's own answer is the freshest address there is: if the
+      // profile it is read back from has not caught up yet, this keeps the new
+      // picture on screen instead of dropping back to the letters.
+      final User user = profile.user.photoUrl == null && uploaded != null
+          ? profile.user.withPhoto(uploaded)
+          : profile.user;
       _profile = profile;
-      _user = profile.user;
+      _user = user;
       _patient = profile.patient;
+      await _evictPhotos(<String?>[before, user.photoUrl]);
       notifyListeners();
     }
   }
 
+  /// A picture's address often stays the same between uploads, so the image the
+  /// app already holds is the old face. Dropping it here makes the circle draw
+  /// the file the server now serves.
+  Future<void> _evictPhotos(List<String?> urls) async {
+    for (final String? url in urls) {
+      final String address = (url ?? '').trim();
+      if (address.isEmpty) {
+        continue;
+      }
+      await NetworkImage(address).evict();
+    }
+  }
+
   Future<void> removePhoto() async {
+    final String? before = _user?.photoUrl ?? _patient?.photoUrl;
     await _auth.removePhoto();
     final profile = await _auth.profile();
     if (profile != null) {
       _profile = profile;
       _user = profile.user;
       _patient = profile.patient;
+      await _evictPhotos(<String?>[before]);
       notifyListeners();
     }
   }
