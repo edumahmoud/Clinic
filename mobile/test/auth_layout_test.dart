@@ -5,6 +5,7 @@ import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/register_page.dart';
 import 'package:clinicflow/features/auth/ui/registration_verification_page.dart';
 import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
+import 'package:clinicflow/features/roles/ui/web_only_screen.dart';
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -80,6 +81,22 @@ void main() {
     );
     expect(find.byType(AuthFooter), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the web-only notice sits in the middle of its page', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const WebOnlyScreen()));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    // The notice is one block, centred: what is above it and what is below it
+    // are the same, so there is no dead band at either end.
+    final Rect block = tester.getRect(find.byType(SingleChildScrollView));
+    expect((block.top - (844 - block.bottom)).abs(), lessThan(2),
+        reason: 'the notice is centred, not pushed to the top');
+    expect(block.top, greaterThan(80));
   });
 
   testWidgets('every auth page fills the page, footer or not', (tester) async {
