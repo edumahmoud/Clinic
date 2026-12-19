@@ -18,6 +18,7 @@ class SlotPickerPage extends StatefulWidget {
     required this.providerName,
     required this.serviceName,
     this.rescheduleFor,
+    this.initialDay,
     super.key,
   });
 
@@ -25,6 +26,9 @@ class SlotPickerPage extends StatefulWidget {
   final String providerName;
   final String serviceName;
   final Appointment? rescheduleFor;
+
+  /// A day to open on, when the patient already chose it in the doctor's page.
+  final String? initialDay;
 
   @override
   State<SlotPickerPage> createState() => _SlotPickerPageState();
@@ -61,7 +65,9 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       final days = _groupByDay(availability.slots).keys.toList();
       setState(() {
         _availability = availability;
-        _selectedDay = days.isEmpty ? null : days.first;
+        _selectedDay = widget.initialDay != null && days.contains(widget.initialDay)
+            ? widget.initialDay
+            : (days.isEmpty ? null : days.first);
         _selected = null;
         _loading = false;
       });

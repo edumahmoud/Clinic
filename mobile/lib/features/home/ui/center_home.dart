@@ -678,6 +678,9 @@ class _BranchCard extends StatelessWidget {
   }
 }
 
+/// The centre's categories: a row of round pictures with the name written on
+/// them, "all" first. Choosing one filters the grid below without moving the
+/// page.
 class _CategoryChips extends StatelessWidget {
   const _CategoryChips({
     required this.categories,
@@ -689,7 +692,67 @@ class _CategoryChips extends StatelessWidget {
   final String? selected;
   final ValueChanged<String?> onSelect;
 
-  static const Color _active = Color(0xFF3FB6B0);
+  static const double _size = 76;
+
+  /// A category's own picture, and a plain green disc for anything the API
+  /// sends that is not one of the centre's seven.
+  Widget _disc(String? category, String label, bool active) {
+    // The chips use the client's word for the category; the pictures are named
+    // after the work.
+    const Map<String, String> files = <String, String>{
+      'exam': 'checkup',
+      'filling': 'filling',
+      'surgery': 'surgery',
+      'ortho': 'ortho',
+      'cosmetic': 'cosmetic',
+      'kids': 'kids',
+      'gum': 'gum',
+    };
+    final file = category == null ? null : files[category];
+    final image = file == null ? null : 'assets/categories/img-$file.png';
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontSize: 12.5,
+        height: 1.15,
+        fontWeight: FontWeight.w700,
+        color: Colors.white,
+        shadows: <Shadow>[
+          Shadow(blurRadius: 4, color: Color(0x59000000), offset: Offset(0, 1)),
+        ],
+      ),
+    );
+
+    return ClipOval(
+      child: SizedBox(
+        width: _size,
+        height: _size,
+        child: Stack(
+          fit: StackFit.expand,
+          children: <Widget>[
+            if (image == null)
+              const ColoredBox(color: AppColors.primary)
+            else
+              Image.asset(
+                image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    const ColoredBox(color: AppColors.primary),
+              ),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: text,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -701,32 +764,36 @@ class _CategoryChips extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: 34,
+      height: 88,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
         itemCount: entries.length,
-        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
         itemBuilder: (BuildContext context, int index) {
           final entry = entries[index];
           final active = entry.key == selected;
           return GestureDetector(
             onTap: () => onSelect(entry.key),
-            child: AnimatedContainer(
+            child: AnimatedScale(
+              scale: active ? 1.04 : 1,
               duration: const Duration(milliseconds: 200),
               curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: active ? _active : AppColors.background,
-                borderRadius: BorderRadius.circular(17),
-                border: Border.all(color: active ? _active : AppColors.border),
-              ),
-              child: Text(
-                entry.value,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                  color: active ? Colors.white : AppColors.muted,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                width: _size,
+                height: _size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: active ? AppColors.primary : Colors.transparent,
+                    width: active ? 2.5 : 1,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(2.5),
+                  child: _disc(entry.key, entry.value, active),
                 ),
               ),
             ),

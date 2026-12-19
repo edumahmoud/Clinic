@@ -50,6 +50,7 @@ flutter:
     # ships in the repo is the neutral mark, used only when nothing is passed.
     - assets/branding/
     - assets/doctors/
+    - assets/categories/
   fonts:
     - family: IBMPlexSansArabic
       fonts:

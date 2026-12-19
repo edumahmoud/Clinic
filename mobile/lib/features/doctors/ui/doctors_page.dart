@@ -304,8 +304,12 @@ class _DoctorCard extends StatelessWidget {
   }
 }
 
-/// One doctor's services, each with the door into booking.
-class DoctorPage extends StatelessWidget {
+/// One doctor's page: the days they have free, and the services they give.
+///
+/// The availability endpoint answers per offering, so the strip at the top is
+/// the first service's calendar; choosing a day there opens that service's
+/// times with the day already picked.
+class DoctorPage extends StatefulWidget {
   const DoctorPage({
     required this.doctor,
     required this.providerName,
@@ -318,9 +322,82 @@ class DoctorPage extends StatelessWidget {
   final ClinicCatalogue catalogue;
 
   @override
+  State<DoctorPage> createState() => _DoctorPageState();
+}
+
+class _DoctorPageState extends State<DoctorPage> {
+  bool _started = false;
+  bool _loading = false;
+  Availability? _availability;
+  Offering? _calendarOffering;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _loadCalendar();
+    }
+  }
+
+  Future<void> _loadCalendar() async {
+    final offerings = widget.doctor.offerings;
+    if (offerings.isEmpty) {
+      return;
+    }
+    final offering = offerings.reduce(
+      (Offering a, Offering b) => a.priceMinor <= b.priceMinor ? a : b,
+    );
+    setState(() {
+      _loading = true;
+      _calendarOffering = offering;
+    });
+    try {
+      final availability = await AppScope.of(context).marketplace
+          .availability(offering.id);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _availability = availability;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _loading = false);
+    }
+  }
+
+  Map<String, List<Slot>> _byDay() {
+    final grouped = <String, List<Slot>>{};
+    for (final Slot slot in _availability?.slots ?? const <Slot>[]) {
+      final day = slot.startsAt;
+      final key =
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}';
+      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
+    }
+    return grouped;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final locale = Localizations.localeOf(context).languageCode;
+    final doctor = widget.doctor;
+    final grouped = _byDay();
+    final today = DateTime.now();
+    final first = DateTime(today.year, today.month, today.day);
+    final days = <String>[
+      for (int i = 0; i < 14; i++)
+        () {
+          final value = first.add(Duration(days: i));
+          return '${value.year}-${value.month.toString().padLeft(2, '0')}-'
+              '${value.day.toString().padLeft(2, '0')}';
+        }(),
+    ];
 
     return Scaffold(
       appBar: AppBar(title: Text(doctor.name)),
@@ -357,7 +434,7 @@ class DoctorPage extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        providerName,
+                        widget.providerName,
                         style: const TextStyle(
                           fontSize: 12,
                           color: AppColors.muted,
@@ -369,17 +446,98 @@ class DoctorPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
-            Text(
-              l10n.t('doctors.services'),
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.text,
-              ),
+            Text(l10n.t('booking.freeDays'), style: _sectionTitle),
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              height: 66,
+              child: _loading
+                  ? const Center(child: LoadingView(rows: 1))
+                  : ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: days.length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(width: AppSpacing.sm),
+                      itemBuilder: (BuildContext context, int index) {
+                        final key = days[index];
+                        final slots = grouped[key] ?? const <Slot>[];
+                        final open = slots.isNotEmpty;
+                        final date = DateTime.parse(key);
+                        return Opacity(
+                          opacity: open ? 1 : 0.45,
+                          child: GestureDetector(
+                            onTap: open
+                                ? () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => SlotPickerPage(
+                                        offering: _calendarOffering!,
+                                        providerName: widget.providerName,
+                                        serviceName:
+                                            widget.catalogue
+                                                .serviceFor(_calendarOffering!)
+                                                ?.name(locale) ??
+                                            l10n.t('clinics.offering'),
+                                        initialDay: key,
+                                      ),
+                                    ),
+                                  )
+                                : null,
+                            child: Container(
+                              width: 74,
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xs,
+                                vertical: AppSpacing.xs,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.field,
+                                ),
+                                border: Border.all(color: AppColors.border),
+                                color: AppColors.background,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: <Widget>[
+                                  Text(
+                                    formatStripDay(
+                                      date,
+                                      today,
+                                      locale,
+                                      todayLabel: l10n.t('common.today'),
+                                      tomorrowLabel: l10n.t('common.tomorrow'),
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.2,
+                                      color: AppColors.text,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    open
+                                        ? '${slots.length}'
+                                        : l10n.t('common.none'),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
             ),
+            const SizedBox(height: AppSpacing.xl),
+            Text(l10n.t('doctors.services'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
             ...doctor.offerings.map((Offering offering) {
-              final service = catalogue.serviceFor(offering);
+              final service = widget.catalogue.serviceFor(offering);
               final serviceName =
                   service?.name(locale) ?? l10n.t('clinics.offering');
               return Padding(
@@ -442,7 +600,7 @@ class DoctorPage extends StatelessWidget {
                             MaterialPageRoute<void>(
                               builder: (_) => SlotPickerPage(
                                 offering: offering,
-                                providerName: providerName,
+                                providerName: widget.providerName,
                                 serviceName: serviceName,
                               ),
                             ),
@@ -461,3 +619,9 @@ class DoctorPage extends StatelessWidget {
     );
   }
 }
+
+const TextStyle _sectionTitle = TextStyle(
+  fontSize: 14,
+  fontWeight: FontWeight.w600,
+  color: AppColors.text,
+);
