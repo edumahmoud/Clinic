@@ -79,7 +79,7 @@ jobs:
           git checkout -B work "origin/${{ steps.params.outputs.target_branch }}"
 
       - name: Apply the patch
-        if: ${{ steps.params.outputs.cleanup != 'true' }}
+        if: ${{ steps.params.outputs.cleanup != 'true' && steps.params.outputs.patch_file != '' }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin design/web-mockups
@@ -169,6 +169,13 @@ jobs:
           php artisan serve --port=8000 >/tmp/serve.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && break; sleep 1; done
           BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh | tee /tmp/smoke.log
+
+      - name: Record the results
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        run: |
+          set -uo pipefail
+          { grep -E 'Tests:|FAILED|PASS ' /tmp/tests.log | tail -40 || true; echo "--- smoke ---"; tail -25 /tmp/smoke.log || true; } > clinicflow-results.txt
+          cat clinicflow-results.txt
 
       - name: Set up Flutter
         if: ${{ steps.params.outputs.mobile_checks == 'true' }}
