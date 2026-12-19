@@ -31,18 +31,28 @@ index 9552ed5..5f3b5c9 100644
          $this->refusal = null;
  
 diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
-index 4bce132..76a57da 100644
+index 4bce132..7624bce 100644
 --- a/app/Livewire/ClinicAdmin.php
 +++ b/app/Livewire/ClinicAdmin.php
-@@ -4,6 +4,7 @@
+@@ -4,7 +4,9 @@
  
  namespace App\Livewire;
  
 +use App\Livewire\Concerns\GuardsRepeatedSubmission;
  use App\Models\User;
++use App\Services\DoctorRegistration;
  use App\Services\ProviderCatalogue;
  use App\Services\ProviderStaff;
-@@ -28,6 +29,8 @@
+ use App\Services\StaffRefused;
+@@ -12,6 +14,7 @@
+ use Illuminate\Support\Facades\Auth;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Gate;
++use Illuminate\Support\Str;
+ use Livewire\Attributes\Layout;
+ use Livewire\Attributes\Validate;
+ use Livewire\Component;
+@@ -28,6 +31,8 @@
  #[Layout('components.layouts.app')]
  final class ClinicAdmin extends Component
  {
@@ -51,7 +61,34 @@ index 4bce132..76a57da 100644
      use WithFileUploads;
  
      public string $provider = '';
-@@ -84,6 +87,10 @@ public function mount(string $provider): void
+@@ -59,12 +64,16 @@ final class ClinicAdmin extends Component
+     #[Validate('required|string|email:rfc|max:254')]
+     public string $memberEmail = '';
+ 
+-    #[Validate('nullable|string|min:2|max:255|required_with:memberPassword')]
++    #[Validate('required|string|min:2|max:255')]
+     public string $memberName = '';
+ 
+-    #[Validate('nullable|string|min:12|required_with:memberName')]
++    #[Validate('required|string|min:12')]
+     public string $memberPassword = '';
+ 
++    /** The syndicate number, which is what makes a doctor a doctor. */
++    #[Validate('nullable|string|min:4|max:60')]
++    public string $memberLicense = '';
++
+     #[Validate('required|string|in:provider_supervisor,doctor,booking_employee')]
+     public string $memberRole = 'booking_employee';
+ 
+@@ -75,6 +84,7 @@ final class ClinicAdmin extends Component
+ 
+     public ?string $refusal = null;
+ 
++
+     public function mount(string $provider): void
+     {
+         $this->provider = $provider;
+@@ -84,6 +94,10 @@ public function mount(string $provider): void
  
      public function addBranch(ProviderCatalogue $catalogue): void
      {
@@ -62,7 +99,7 @@ index 4bce132..76a57da 100644
          $this->notice = null;
          $this->refusal = null;
          $this->validate([
-@@ -114,6 +121,10 @@ public function addBranch(ProviderCatalogue $catalogue): void
+@@ -114,6 +128,10 @@ public function addBranch(ProviderCatalogue $catalogue): void
  
      public function addService(ProviderCatalogue $catalogue): void
      {
@@ -73,8 +110,19 @@ index 4bce132..76a57da 100644
          $this->notice = null;
          $this->refusal = null;
          $this->validate([
-@@ -149,6 +160,10 @@ public function addService(ProviderCatalogue $catalogue): void
+@@ -147,18 +165,30 @@ public function addService(ProviderCatalogue $catalogue): void
+      * the caller may grant, refuses a duplicate membership and records the affiliation
+      * when the role is `doctor`.
       */
++    /**
++     * The administration registers the person, so this always creates the account.
++     *
++     * There is no linking here on purpose: a typed address is not proof of who holds it,
++     * so an address that already has an account stops the hire with one line instead of
++     * attaching somebody else's login to this clinic. A doctor arrives with the syndicate
++     * number that makes the profile, and the temporary password the administration
++     * chooses is the one they replace at first sign-in.
++     */
      public function addMember(ProviderStaff $staff): void
      {
 +        if (! $this->claimOnce('add-member')) {
@@ -84,8 +132,76 @@ index 4bce132..76a57da 100644
          $this->notice = null;
          $this->refusal = null;
  
-@@ -191,6 +206,10 @@ public function addMember(ProviderStaff $staff): void
-      */
+         $this->validate([
++            'memberName' => ['required', 'string', 'min:2', 'max:255'],
+             'memberEmail' => ['required', 'string', 'email:rfc', 'max:254'],
++            'memberPassword' => ['required', 'string', 'min:12'],
+             'memberRole' => ['required', 'string', 'in:provider_supervisor,doctor,booking_employee'],
+-            // Both, or neither: a name and a password are what create the account an
+-            // address with no account needs.
+-            'memberName' => ['nullable', 'string', 'min:2', 'max:255', 'required_with:memberPassword'],
+-            'memberPassword' => ['nullable', 'string', 'min:12', 'required_with:memberName'],
++            'memberLicense' => ['nullable', 'string', 'digits_between:4,60', 'required_if:memberRole,doctor'],
+         ]);
+ 
+         $user = Auth::guard('web')->user();
+@@ -167,11 +197,29 @@ public function addMember(ProviderStaff $staff): void
+             abort(403);
+         }
+ 
++        $email = Str::lower(trim($this->memberEmail));
++
++        // One account per address. A used address is a stop, not a merge.
++        if (DB::table('users')->where('email', $email)->exists()) {
++            $this->refusal = __('app.admin.member_refusals.email_taken');
++
++            return;
++        }
++
++        $license = trim($this->memberLicense);
++
++        if ($this->memberRole === 'doctor'
++            && DB::table('doctor_profiles')->where('license_number', $license)->exists()) {
++            $this->refusal = __('app.admin.member_refusals.license_taken');
++
++            return;
++        }
++
+         try {
+             $staff->add($this->provider, (string) $user->id, [
+-                'email' => $this->memberEmail,
+-                'name' => $this->memberName === '' ? null : $this->memberName,
+-                'password' => $this->memberPassword === '' ? null : $this->memberPassword,
++                'email' => $email,
++                'name' => $this->memberName,
++                'password' => $this->memberPassword,
+                 'role' => $this->memberRole,
+             ]);
+         } catch (StaffRefused $refused) {
+@@ -180,17 +228,28 @@ public function addMember(ProviderStaff $staff): void
+             return;
+         }
+ 
++        if ($this->memberRole === 'doctor') {
++            $doctorUserId = (string) DB::table('users')->where('email', $email)->value('id');
++
++            if ($doctorUserId !== ''
++                && DB::table('doctor_profiles')->where('user_id', $doctorUserId)->doesntExist()) {
++                (new DoctorRegistration)->register($doctorUserId, $license);
++            }
++        }
++
+         $this->notice = __('app.admin.member_added');
+-        $this->memberEmail = '';
+         $this->memberName = '';
++        $this->memberEmail = '';
+         $this->memberPassword = '';
++        $this->memberLicense = '';
+     }
+ 
+-    /**
+-     * The centre uploads its logo once; every screen and the favicon read it from there.
+-     */
      public function saveLogo(): void
      {
 +        if (! $this->claimOnce('save-logo')) {
@@ -398,6 +514,87 @@ index aa86086..a84d399 100644
          $this->notice = null;
          $this->refusal = null;
  
+diff --git a/app/Services/ProviderStaff.php b/app/Services/ProviderStaff.php
+index 472f5ee..ee3a0f5 100644
+--- a/app/Services/ProviderStaff.php
++++ b/app/Services/ProviderStaff.php
+@@ -4,6 +4,7 @@
+ 
+ namespace App\Services;
+ 
++use App\Audit\AuditLog;
+ use App\Authorization\ProviderAccess;
+ use Illuminate\Database\Query\Builder;
+ use Illuminate\Database\QueryException;
+@@ -89,6 +90,13 @@ public function add(string $providerId, string $actorId, array $attributes): arr
+         // and a refused membership leaves no account behind.
+         $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities);
+ 
++        // Whether this request names the account it attaches, or is only an address that
++        // happens to match one.
++        $address = Str::lower(trim((string) ($attributes['email'] ?? '')));
++        $addressHasAccount = $address !== ''
++            && DB::table('users')->where('email', $address)->exists();
++        $linksExplicitly = isset($attributes['user_id']) || ! empty($attributes['confirm_link']);
++
+         $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
+ 
+         // A delegate attaches an account that already exists. Only a supervisor may
+@@ -111,7 +119,7 @@ public function add(string $providerId, string $actorId, array $attributes): arr
+             }
+         }
+ 
+-        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities): string {
++        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly): string {
+             $userId = $this->resolveOrCreateUser($attributes);
+ 
+             // Nobody grants themselves anything, including by pointing a grant at the
+@@ -120,6 +128,13 @@ public function add(string $providerId, string $actorId, array $attributes): arr
+                 throw new StaffRefused('self_change', 403);
+             }
+ 
++            // The administration registers people; it does not attach them. An address
++            // that already carries an account is somebody's login, so the hire stops
++            // here and says so rather than reusing a stranger's account.
++            if ($addressHasAccount && ! $linksExplicitly) {
++                throw new StaffRefused('email_taken', 409);
++            }
++
+             $existing = DB::table('provider_memberships')
+                 ->where('provider_id', $providerId)
+                 ->where('user_id', $userId)
+@@ -154,9 +169,30 @@ public function add(string $providerId, string $actorId, array $attributes): arr
+             return $membershipId;
+         });
+ 
+-        return $this->member($providerId, $membershipId);
++        $member = $this->member($providerId, $membershipId);
++
++        // Who joined, as whom, and on whose word: the log answers the question after
++        // the fact, including for a link that attached somebody who already existed.
++        (new AuditLog)->record(
++            $providerId,
++            $actorId,
++            null,
++            'member.added',
++            'provider_membership',
++            $membershipId,
++            [],
++            [
++                'user_id' => (string) DB::table('provider_memberships')
++                    ->where('id', $membershipId)
++                    ->value('user_id'),
++                'role' => $role,
++            ],
++        );
++
++        return $member;
+     }
+ 
++
+     /**
+      * Replaces the role and the capability set. A role the member already holds is
+      * reactivated in place: the schema's unique key covers revoked rows too, so a
 diff --git a/app/Support/SubmissionGuard.php b/app/Support/SubmissionGuard.php
 new file mode 100644
 index 0000000..1edbc5e
@@ -527,7 +724,7 @@ index 0000000..b26f1e4
 +    }
 +};
 diff --git a/lang/ar/app.php b/lang/ar/app.php
-index f6b9b70..aa8c7ad 100644
+index f6b9b70..e7d908b 100644
 --- a/lang/ar/app.php
 +++ b/lang/ar/app.php
 @@ -8,6 +8,7 @@
@@ -538,8 +735,27 @@ index f6b9b70..aa8c7ad 100644
      'sign_out' => 'خروج',
      'workspace' => 'مساحة العمل',
      'workspace_hint' => 'اختر العيادة والفرع اللذين ستعمل فيهما اليوم.',
+@@ -260,11 +261,15 @@
+         'email' => 'البريد الإلكتروني',
+         'name' => 'الاسم',
+         'temporary_password' => 'كلمة مرور مؤقتة',
+-        'member_hint' => 'لو البريد مالوش حساب، يتعمل الحساب بكلمة المرور دي، والعضو يغيّرها أول دخول. سيبهم فاضيين لو الحساب موجود بالفعل.',
++        'member_hint' => 'الإدارة هي اللي بتعمل الحساب: الاسم والبريد وكلمة مرور مؤقتة، والعضو بيغيّرها أول دخول. رقم النقابة مطلوب للدكتور.',
+         'member_added' => 'أُضيف العضو.',
++        'member_created_hint' => 'الحساب اتعمل بكلمة المرور المؤقتة دي، والعضو بيغيّرها أول دخول.',
++        'license_hint' => 'أرقام فقط، للدكتور',
++        'license_number' => 'رقم النقابة',
+         'member_refusals' => [
+-            'user_not_found' => 'لا يوجد حساب بهذا البريد الإلكتروني. اكتب الاسم وكلمة مرور مؤقتة لعمل حساب.',
+-            'email_taken' => 'اتعمل حساب بنفس البريد في نفس اللحظة. جرّب تاني.',
++            'user_not_found' => 'مفيش حساب بالبريد ده. اكتب الاسم وكلمة مرور مؤقتة لعمل حساب جديد.',
++            'license_taken' => 'رقم النقابة ده مسجل لدكتور تاني.',
++            'email_taken' => 'البريد ده مستخدم في حساب تاني. مش هينفع نعمل حساب جديد بيه.',
+             'membership_exists' => 'هذا العضو موجود بالفعل.',
+             'self_change' => 'لا يجوز تعديل صلاحياتك بنفسك.',
+             'branch_not_found' => 'الفرع غير موجود.',
 diff --git a/lang/en/app.php b/lang/en/app.php
-index 5c5cc7b..d59c02c 100644
+index 5c5cc7b..0852670 100644
 --- a/lang/en/app.php
 +++ b/lang/en/app.php
 @@ -8,6 +8,7 @@
@@ -550,6 +766,20 @@ index 5c5cc7b..d59c02c 100644
      'sign_out' => 'Sign out',
      'workspace' => 'Workspace',
      'workspace_hint' => 'Choose the clinic and the branch you will work in today.',
+@@ -262,9 +263,12 @@
+         'temporary_password' => 'Temporary password',
+         'member_hint' => 'An address with no account is created with this password, and the member replaces it on first sign-in. Leave both empty to add an account that already exists.',
+         'member_added' => 'The member was added.',
++        'license_number' => 'Syndicate number',
++        'license_hint' => 'Digits only, doctors',
++        'member_created_hint' => 'The account was created with this temporary password; the member replaces it at first sign-in.',
+         'member_refusals' => [
+             'user_not_found' => 'No account with that email. Give a name and a password to create one.',
+-            'email_taken' => 'An account with that email was created at the same moment. Try again.',
++            'email_taken' => 'That address already belongs to an account, so a new one cannot be created with it.',
+             'membership_exists' => 'That member already exists.',
+             'self_change' => 'You may not change your own permissions.',
+             'branch_not_found' => 'The branch does not exist.',
 diff --git a/public/css/clinicflow.css b/public/css/clinicflow.css
 index f32654f..a236707 100644
 --- a/public/css/clinicflow.css
@@ -991,7 +1221,7 @@ index 6d2edc3..f8a1837 100644
                  </div>
              </form>
 diff --git a/resources/views/livewire/clinic-admin.blade.php b/resources/views/livewire/clinic-admin.blade.php
-index 4a2571b..7603627 100644
+index 4a2571b..07363d1 100644
 --- a/resources/views/livewire/clinic-admin.blade.php
 +++ b/resources/views/livewire/clinic-admin.blade.php
 @@ -21,7 +21,7 @@
@@ -1093,11 +1323,25 @@ index 4a2571b..7603627 100644
              @endif
  
              <form class="card-body" wire:submit="addMember" novalidate>
-@@ -263,7 +263,7 @@
+@@ -256,14 +256,20 @@
+                     </div>
+                     <div class="field @error('memberRole') has-error @enderror">
+                         <label for="memberRole">{{ __('app.role') }}</label>
+-                        <select id="memberRole" wire:model="memberRole">
++                        <select id="memberRole" wire:model.live="memberRole">
+                             <option value="booking_employee">{{ __('app.roles.booking_employee') }}</option>
+                             <option value="doctor">{{ __('app.roles.doctor') }}</option>
+                             <option value="provider_supervisor">{{ __('app.roles.provider_supervisor') }}</option>
                          </select>
                          @error('memberRole') <span class="error">{{ $message }}</span> @enderror
                      </div>
 -                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
++                    <div class="field @error('memberLicense') has-error @enderror">
++                        <label for="memberLicense">{{ __('app.admin.license_number') }}</label>
++                        <input id="memberLicense" type="text" dir="ltr" inputmode="numeric"
++                               wire:model="memberLicense" placeholder="{{ __('app.admin.license_hint') }}">
++                        @error('memberLicense') <span class="error">{{ $message }}</span> @enderror
++                    </div>
 +                    <button data-guard wire:target="addMember" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
                  </div>
              </form>
@@ -1414,12 +1658,225 @@ index 4df4454..44e4336 100644
                  </div>
              </form>
          </div>
+diff --git a/tests/Feature/StaffAccountCreationTest.php b/tests/Feature/StaffAccountCreationTest.php
+index e8b77cc..0d6ec95 100644
+--- a/tests/Feature/StaffAccountCreationTest.php
++++ b/tests/Feature/StaffAccountCreationTest.php
+@@ -104,7 +104,7 @@ public function test_the_new_member_can_sign_in_and_is_held_to_the_password_scre
+             ->assertJsonPath('user.password_change_required', false);
+     }
+ 
+-    public function test_an_existing_address_is_attached_and_its_password_is_left_alone(): void
++    public function test_an_address_that_already_has_an_account_is_refused_not_attached(): void
+     {
+         $provider = $this->makeProvider();
+         $this->authenticate($this->supervisorFor($provider));
+@@ -119,15 +119,17 @@ public function test_an_existing_address_is_attached_and_its_password_is_left_al
+             'name' => 'A Name That Is Ignored',
+             'password' => self::TEMPORARY,
+             'role' => 'booking_employee',
+-        ])->assertCreated();
++        ])->assertStatus(409)->assertJsonPath('reason', 'email_taken');
+ 
+         $user = User::query()->findOrFail($existing);
+ 
+         $this->assertSame('Fixture User', $user->name);
+         $this->assertTrue(Hash::check('TheirOwn!Passw0rd', (string) $user->password));
+-        $this->assertFalse((bool) $user->password_change_required);
++        $this->assertSame(0, DB::table('provider_memberships')
++            ->where('provider_id', $provider)
++            ->where('user_id', $existing)
++            ->count());
+     }
+-
+     public function test_a_delegate_cannot_create_a_supervisor_and_leaves_no_account_behind(): void
+     {
+         $provider = $this->makeProvider();
+diff --git a/tests/Feature/Web/ClinicAdminTest.php b/tests/Feature/Web/ClinicAdminTest.php
+index 1b6abb6..a5be28d 100644
+--- a/tests/Feature/Web/ClinicAdminTest.php
++++ b/tests/Feature/Web/ClinicAdminTest.php
+@@ -8,6 +8,7 @@
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Hash;
+ use Illuminate\Support\Str;
+ use Livewire\Livewire;
+ use Tests\Support\TenantFixtures;
+@@ -76,48 +77,153 @@ public function test_a_duplicate_branch_code_is_refused_without_a_second_row():
+         $this->assertSame(1, DB::table('branches')->where('provider_id', $provider)->count());
+     }
+ 
+-    public function test_a_supervisor_adds_a_member_through_the_staff_service(): void
++    public function test_the_administration_creates_the_account_with_a_temporary_password(): void
+     {
+         $provider = $this->makeProvider();
+         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+ 
+-        $employee = $this->makeUser();
+-        $email = (string) DB::table('users')->where('id', $employee)->value('email');
+-
+         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+-            ->set('memberEmail', $email)
++            ->set('memberName', 'Reception One')
++            ->set('memberEmail', 'reception.one@clinic.test')
++            ->set('memberPassword', 'Temporary!Pass123')
+             ->set('memberRole', 'booking_employee')
+             ->call('addMember')
+             ->assertSee(__('app.admin.member_added'));
+ 
+-        $membership = DB::table('provider_memberships')
++        $member = User::query()->where('email', 'reception.one@clinic.test')->first();
++
++        $this->assertNotNull($member);
++        $this->assertSame('Reception One', $member->name);
++        $this->assertTrue((bool) $member->password_change_required);
++        $this->assertTrue(Hash::check('Temporary!Pass123', (string) $member->password));
++
++        $membershipId = DB::table('provider_memberships')
+             ->where('provider_id', $provider)
+-            ->where('user_id', $employee)
++            ->where('user_id', (string) $member->id)
+             ->value('id');
+ 
+-        $this->assertIsString($membership);
++        $this->assertIsString($membershipId);
+         $this->assertSame(
+             'booking_employee',
+             (string) DB::table('provider_role_assignments')
+-                ->where('membership_id', $membership)
++                ->where('membership_id', $membershipId)
+                 ->where('status', 'active')
+                 ->value('role'),
+         );
+     }
+ 
+-    public function test_adding_an_address_with_no_account_is_refused(): void
++    public function test_an_address_that_already_has_an_account_stops_the_hire(): void
+     {
+         $provider = $this->makeProvider();
+         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+ 
++        $existing = $this->makeUser();
++        $email = (string) DB::table('users')->where('id', $existing)->value('email');
++        $before = (array) DB::table('users')->where('id', $existing)->first();
++
+         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+-            ->set('memberEmail', 'nobody@example.test')
++            ->set('memberName', 'Somebody Else')
++            ->set('memberEmail', $email)
++            ->set('memberPassword', 'Temporary!Pass123')
++            ->set('memberRole', 'booking_employee')
++            ->call('addMember')
++            ->assertSee(__('app.admin.member_refusals.email_taken'));
++
++        // Nothing was attached and nothing was overwritten.
++        $this->assertSame(0, DB::table('provider_memberships')
++            ->where('provider_id', $provider)
++            ->where('user_id', $existing)
++            ->count());
++        $this->assertSame($before, (array) DB::table('users')->where('id', $existing)->first());
++    }
++
++    public function test_a_doctor_arrives_with_a_syndicate_number_and_gets_a_profile(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('memberName', 'Doctor One')
++            ->set('memberEmail', 'doctor.one@clinic.test')
++            ->set('memberPassword', 'Temporary!Pass123')
++            ->set('memberRole', 'doctor')
++            ->set('memberLicense', '123456')
++            ->call('addMember')
++            ->assertSee(__('app.admin.member_added'));
++
++        $userId = (string) DB::table('users')->where('email', 'doctor.one@clinic.test')->value('id');
++
++        $this->assertSame(
++            '123456',
++            (string) DB::table('doctor_profiles')->where('user_id', $userId)->value('license_number'),
++        );
++    }
++
++    public function test_a_syndicate_number_already_held_is_refused(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('memberName', 'Doctor One')
++            ->set('memberEmail', 'doctor.one@clinic.test')
++            ->set('memberPassword', 'Temporary!Pass123')
++            ->set('memberRole', 'doctor')
++            ->set('memberLicense', '123456')
++            ->call('addMember');
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('memberName', 'Doctor Two')
++            ->set('memberEmail', 'doctor.two@clinic.test')
++            ->set('memberPassword', 'Temporary!Pass123')
++            ->set('memberRole', 'doctor')
++            ->set('memberLicense', '123456')
+             ->call('addMember')
+-            ->assertSee(__('app.admin.member_refusals.user_not_found'));
++            ->assertSee(__('app.admin.member_refusals.license_taken'));
++
++        $this->assertSame(0, DB::table('users')->where('email', 'doctor.two@clinic.test')->count());
++    }
++
++    public function test_the_created_account_is_recorded_in_the_audit_trail(): void
++    {
++        $provider = $this->makeProvider();
++        $supervisor = $this->supervisorFor($provider);
++        $this->actingAs(User::query()->findOrFail($supervisor));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('memberName', 'Reception Two')
++            ->set('memberEmail', 'reception.two@clinic.test')
++            ->set('memberPassword', 'Temporary!Pass123')
++            ->set('memberRole', 'booking_employee')
++            ->call('addMember');
+ 
+-        $this->assertSame(1, DB::table('provider_memberships')->where('provider_id', $provider)->count());
++        $userId = (string) DB::table('users')->where('email', 'reception.two@clinic.test')->value('id');
++        $row = (array) DB::table('provider_audit_log')
++            ->where('provider_id', $provider)
++            ->where('action', 'member.added')
++            ->latest('occurred_at')
++            ->first();
++
++        $this->assertNotEmpty($row);
++        $this->assertSame($supervisor, (string) $row['actor_user_id']);
++        $this->assertSame('provider_membership', (string) $row['entity_type']);
++        $this->assertStringContainsString($userId, (string) $row['after_state']);
+     }
+ 
++    public function test_an_address_with_no_account_is_refused_when_no_password_is_typed(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('memberName', 'Nobody')
++            ->set('memberEmail', 'nobody@example.test')
++            ->set('memberRole', 'booking_employee')
++            ->call('addMember')
++            ->assertHasErrors(['memberPassword']);
++
++        $this->assertSame(0, DB::table('users')->where('email', 'nobody@example.test')->count());
++    }
+     private function supervisorFor(string $providerId): string
+     {
+         $userId = $this->makeUser();
 diff --git a/tests/Feature/Web/RepeatedSubmissionTest.php b/tests/Feature/Web/RepeatedSubmissionTest.php
 new file mode 100644
-index 0000000..6b528ee
+index 0000000..fc9a5c9
 --- /dev/null
 +++ b/tests/Feature/Web/RepeatedSubmissionTest.php
-@@ -0,0 +1,109 @@
+@@ -0,0 +1,129 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -1431,6 +1888,7 @@ index 0000000..6b528ee
 +use App\Support\SubmissionGuard;
 +use Illuminate\Foundation\Testing\RefreshDatabase;
 +use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
 +use Livewire\Livewire;
 +use Tests\Support\TenantFixtures;
 +use Tests\TestCase;
@@ -1527,5 +1985,24 @@ index 0000000..6b528ee
 +
 +        $this->assertSame(1, DB::table('branches')->where('provider_id', $provider)->count());
 +        $this->assertSame(1, DB::table('provider_services')->where('provider_id', $provider)->count());
++    }
++
++    private function supervisorFor(string $providerId): string
++    {
++        $userId = $this->makeUser();
++        $membershipId = $this->makeMembership($providerId, $userId);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membershipId,
++            'role' => 'provider_supervisor',
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $userId;
 +    }
 +}
