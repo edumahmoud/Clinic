@@ -632,6 +632,35 @@ void main() {
     );
   });
 
+  testWidgets('golden: the centre home in English', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'Neama Dental Centre',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'Neama Dental Centre',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('en'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _precacheCategories(tester);
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/33_center_home_en.png'),
+    );
+  });
+
   testWidgets('golden: the splash carries the app name, Arabic', (tester) async {
     AppConfig.overrideCenter();
     addTearDown(() => AppConfig.overrideCenter());

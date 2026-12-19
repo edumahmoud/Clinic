@@ -41,6 +41,7 @@ class InitialsAvatar extends StatelessWidget {
     this.size = 40,
     this.background = AppColors.primarySoft,
     this.foreground = AppColors.primary,
+    this.icon,
     super.key,
   });
 
@@ -49,6 +50,9 @@ class InitialsAvatar extends StatelessWidget {
   final Color background;
   final Color foreground;
 
+  /// Drawn instead of the letters when there is no name to take letters from.
+  final IconData? icon;
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -56,14 +60,16 @@ class InitialsAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: background, shape: BoxShape.circle),
-      child: Text(
-        initials,
-        style: TextStyle(
-          fontSize: size * 0.34,
-          fontWeight: FontWeight.w600,
-          color: foreground,
-        ),
-      ),
+      child: icon != null
+          ? Icon(icon, size: size * 0.55, color: foreground)
+          : Text(
+              initials,
+              style: TextStyle(
+                fontSize: size * 0.34,
+                fontWeight: FontWeight.w600,
+                color: foreground,
+              ),
+            ),
     );
   }
 }

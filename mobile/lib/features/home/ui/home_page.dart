@@ -297,15 +297,9 @@ class NextAppointmentCard extends StatelessWidget {
     }
 
     final appointment = view!.appointment;
-    // Only a real face or an illustration belongs on the card; a circle of
-    // initials at this size would be a wall between the patient and the time.
-    final hasFace =
-        (view!.doctorPhotoUrl ?? '').isNotEmpty ||
-        DoctorAvatar.illustrationFor(
-              gender: view!.doctorGender,
-              seed: view!.doctorId ?? view!.doctorName,
-            ) !=
-            null;
+    // The card carries the doctor's own photo when there is one, and nothing
+    // drawn when there is not: a placeholder at this size crowds the time.
+    final hasFace = (view!.doctorPhotoUrl ?? '').isNotEmpty;
     return Stack(
       clipBehavior: Clip.none,
       children: <Widget>[
@@ -373,7 +367,7 @@ class NextAppointmentCard extends StatelessWidget {
                   const Icon(
                     Icons.schedule_rounded,
                     size: 16,
-                    color: Color(0xEBFFFFFF),
+                    color: Colors.white,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
@@ -383,29 +377,36 @@ class NextAppointmentCard extends StatelessWidget {
                       child: Text(
                         formatDayTime(appointment.startsAt, locale),
                         maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                          color: Color(0xF21F2A33),
+                        // White, like every other word on this surface.
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
                         ),
                       ),
                     ),
                   ),
-                  TextButton(
-                    onPressed: onOpen,
-                    style: TextButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.xs,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: Text(actionLabel ?? l10n.t('home.reschedule')),
-                  ),
                 ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              // The action sits at the card's own end: the left in Arabic, the
+              // right in English. Nothing here picks a side by hand.
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: onOpen,
+                  style: TextButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: AppColors.primary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(actionLabel ?? l10n.t('home.reschedule')),
+                ),
               ),
             ],
           ),

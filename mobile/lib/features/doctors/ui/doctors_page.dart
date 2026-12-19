@@ -330,8 +330,6 @@ class DoctorCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -376,21 +374,6 @@ class DoctorCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      l10n.t('doctors.fromPrice', <String, Object?>{
-                        'price': formatMoney(
-                          doctor.lowestPrice,
-                          doctor.currency,
-                          locale,
-                        ),
-                      }),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
                       ),
                     ),
                   ],

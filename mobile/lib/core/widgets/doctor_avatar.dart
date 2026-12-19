@@ -31,73 +31,46 @@ class DoctorAvatar extends StatelessWidget {
   /// where the illustration stands on the card's edge.
   final bool circle;
 
-  static String? illustrationFor({String? gender, String? seed}) {
-    final sex = (gender ?? '').trim().toLowerCase();
-    if (!sex.startsWith('m') && !sex.startsWith('f')) {
-      return null;
-    }
-    final key = (seed ?? '').trim().isEmpty
+  /// A soft tint of the palette for this record: the same person always gets
+  /// the same colour, and it never moves between builds.
+  static Color tintFor(String seed) {
+    const List<Color> palette = <Color>[
+      AppColors.teal,
+      AppColors.peach,
+      AppColors.lime,
+      AppColors.coralLight,
+    ];
+    final int key = seed.isEmpty
         ? 0
-        : (seed ?? '').codeUnits.fold<int>(0, (int sum, int unit) => sum + unit);
-    final variant = key % 3 + 1;
-    final who = sex.startsWith('f') ? 'female' : 'male';
-    return 'assets/doctors/doc-$who-$variant-cut.png';
+        : seed.codeUnits.fold<int>(0, (int sum, int unit) => sum + unit);
+    return palette[key % palette.length];
   }
 
   @override
   Widget build(BuildContext context) {
     final url = (photoUrl ?? '').trim();
+    final Widget placeholder = InitialsAvatar(
+      initials: initialsOf(name),
+      size: size,
+      background: tintFor(id ?? name),
+      foreground: Colors.white,
+      icon: name.trim().isEmpty ? Icons.person_rounded : null,
+    );
+
     if (url.isNotEmpty) {
       final photo = Image.network(
         url,
         width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) =>
-            InitialsAvatar(
-            initials: initialsOf(name),
-            size: size,
-            background: AppColors.primary,
-            foreground: Colors.white,
-          ),
+        errorBuilder: (_, __, ___) => placeholder,
       );
       return circle ? ClipOval(child: photo) : photo;
     }
 
-    final asset = illustrationFor(gender: gender, seed: id ?? name);
-    if (asset == null) {
-      return InitialsAvatar(
-            initials: initialsOf(name),
-            size: size,
-            background: AppColors.primary,
-            foreground: Colors.white,
-          );
-    }
-
-    final image = Image.asset(
-      asset,
-      height: size,
-      fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) =>
-          InitialsAvatar(
-            initials: initialsOf(name),
-            size: size,
-            background: AppColors.primary,
-            foreground: Colors.white,
-          ),
-    );
-
     if (!circle) {
-      return image;
+      return placeholder;
     }
-    return ClipOval(
-      child: Container(
-        width: size,
-        height: size,
-        color: AppColors.primarySoft,
-        alignment: Alignment.bottomCenter,
-        child: SizedBox(height: size * 0.94, child: image),
-      ),
-    );
+    return ClipOval(child: placeholder);
   }
 }

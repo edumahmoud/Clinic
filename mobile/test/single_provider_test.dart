@@ -121,7 +121,8 @@ void main() {
 
     // The fake catalogue gives one doctor one service: one card, one name.
     expect(find.text('Dr. Hala Mansour'), findsOneWidget);
-    expect(find.textContaining('ج.م'), findsOneWidget);
+    // No price on a doctor's card: it belongs to the booking, not the listing.
+    expect(find.textContaining('ج.م'), findsNothing);
   });
 
   testWidgets('the medical record sits inside the account in a centre build', (
