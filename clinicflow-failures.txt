@@ -1,16 +1,25 @@
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+
+  [90mTests:[39m    [32;1m438 passed[39;22m[90m (1878 assertions)[39m
+  [90mDuration:[39m [39m25.17s[39m
+
 === targeted rerun of the login suite ===
 
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m4.22s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.02s[39m  
 
-An error occurred inside PHPUnit.
+  [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
+  [90mDuration:[39m [39m4.61s[39m
 
-Message:  syntax error, unexpected token "<<"
-Location: /home/runner/work/Clinic/Clinic/tests/Feature/PatientCodeDeliveryTimingTest.php:41
-
-#0 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Runner/TestSuiteLoader.php(49): PHPUnit\Runner\TestSuiteLoader->loadSuiteClassFile()
-#1 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(242): PHPUnit\Runner\TestSuiteLoader->load()
-#2 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Configuration/Xml/TestSuiteMapper.php(104): PHPUnit\Framework\TestSuite->addTestFile()
-#3 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Configuration/TestSuiteBuilder.php(75): PHPUnit\TextUI\XmlConfiguration\TestSuiteMapper->map()
-#4 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Application.php(387): PHPUnit\TextUI\Configuration\TestSuiteBuilder->build()
-#5 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Application.php(196): PHPUnit\TextUI\Application->buildTestSuite()
-#6 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
-#7 {main}
