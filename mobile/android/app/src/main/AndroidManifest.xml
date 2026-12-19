@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app is a client: every screen talks to the API. Flutter's template
+         only declares this for debug and profile, so a release build would have
+         no network at all. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="clinicflow"
         android:name="${applicationName}"

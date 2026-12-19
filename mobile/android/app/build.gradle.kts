@@ -29,11 +29,23 @@ android {
         versionName = flutter.versionName
     }
 
+    // Native libs are stored compressed inside the APK so the file stays small
+    // enough to hand over in one piece; Android extracts them at install time.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // R8 shrinking is off on purpose: this build box has one CPU and R8 alone
+            // outruns the build window, so the review APK ships unshrunk.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
