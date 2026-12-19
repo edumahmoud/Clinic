@@ -22,6 +22,17 @@ if (! is_file($bootstrap.'/providers.php') && is_file($root.'/bootstrap/provider
     @copy($root.'/bootstrap/providers.php', $bootstrap.'/providers.php');
 }
 
+// The platform hands every request to this function and drops the "/api" prefix on
+// the way in, so the versioned API would arrive as "/v1/...". Put the prefix back:
+// the routes are registered under /api/v1 and every client calls them there.
+$uri = (string) ($_SERVER['REQUEST_URI'] ?? '/');
+$path = (string) (parse_url($uri, PHP_URL_PATH) ?? '/');
+
+if ($path === '/v1' || str_starts_with($path, '/v1/')) {
+    $query = (string) ($_SERVER['QUERY_STRING'] ?? '');
+    $_SERVER['REQUEST_URI'] = '/api'.$path.($query !== '' ? '?'.$query : '');
+}
+
 require $root.'/vendor/autoload.php';
 
 $app = require $root.'/bootstrap/app.php';
