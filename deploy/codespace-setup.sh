@@ -14,12 +14,14 @@ if ! command -v mysqld >/dev/null 2>&1; then
   sudo apt-get update -qq
   sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mysql-server
 fi
-sudo service mysql start || sudo mysqld_safe --skip-grant-tables=0 &
-sleep 5
+sudo service mysql start || true
+for i in $(seq 1 30); do sudo mysqladmin ping >/dev/null 2>&1 && break; sleep 2; done
 sudo mysql -e "CREATE DATABASE IF NOT EXISTS ${DB_NAME} CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
-sudo mysql -e "CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}'; GRANT ALL PRIVILEGES ON ${DB_NAME}.* TO '${DB_USER}'@'localhost'; FLUSH PRIVILEGES;"
+sudo mysql -e "CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';"
+sudo mysql -e "ALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';"
+sudo mysql -e "GRANT ALL PRIVILEGES ON ${DB_NAME}.* TO '${DB_USER}'@'localhost'; FLUSH PRIVILEGES;"
 
-# 2) PHP 8.4 (static build, no apt needed)
+# 2) PHP 8.4 static build
 if [ ! -x ./php ]; then
   curl -sL https://dl.static-php.dev/static-php-cli/common/php-8.4.23-cli-linux-x86_64.tar.gz | tar xz
   chmod +x ./php
@@ -27,41 +29,50 @@ fi
 ./php -v
 
 # 3) Composer dependencies
-if [ ! -d vendor ] || [ ! -f vendor/autoload.php ]; then
+if [ ! -f vendor/autoload.php ]; then
   curl -sL -o composer.phar https://getcomposer.org/composer-stable.phar
   ./php composer.phar install --no-dev --prefer-dist --no-interaction --ignore-platform-reqs --no-scripts
 fi
 
-# 4) .env
-[ -f .env ] || cp .env.example .env
-./php artisan key:generate --force >/dev/null 2>&1 || true
-python3 - <<PY
-import re
-p='.env'
-s=open(p).read()
-vals={'APP_NAME':'ClinicFlow','APP_ENV':'production','APP_DEBUG':'false','APP_URL':'${APP_URL}','APP_LOCALE':'ar',
-'TRUSTED_PROXIES':'*','DB_CONNECTION':'mysql','DB_HOST':'127.0.0.1','DB_PORT':'3306','DB_DATABASE':'${DB_NAME}',
-'DB_USERNAME':'${DB_USER}','DB_PASSWORD':'${DB_PASS}','DB_CHARSET':'utf8mb4','DB_COLLATION':'utf8mb4_0900_ai_ci',
-'DB_TIMEZONE':'+00:00','SESSION_DRIVER':'database','SESSION_SECURE_COOKIE':'true','CACHE_STORE':'file',
-'QUEUE_CONNECTION':'database','LOG_CHANNEL':'stderr','LOG_LEVEL':'info'}
-for k,v in vals.items():
-    if re.search(r'^%s=.*$' % re.escape(k), s, flags=re.M):
-        s=re.sub(r'^%s=.*$' % re.escape(k), '%s=%s' % (k,v), s, flags=re.M)
-    else:
-        s += '\n%s=%s\n' % (k,v)
-open(p,'w').write(s)
-PY
+# 4) .env (written in full every run)
+cat > .env <<ENVEOF
+APP_NAME=ClinicFlow
+APP_ENV=production
+APP_KEY=
+APP_DEBUG=false
+APP_TIMEZONE=UTC
+APP_URL=${APP_URL}
+APP_LOCALE=ar
+APP_FALLBACK_LOCALE=en
+APP_MAINTENANCE_DRIVER=file
+TRUSTED_PROXIES=*
+SESSION_SECURE_COOKIE=true
+BCRYPT_ROUNDS=12
+LOG_CHANNEL=stderr
+LOG_LEVEL=error
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=${DB_NAME}
+DB_USERNAME=${DB_USER}
+DB_PASSWORD=${DB_PASS}
+SESSION_DRIVER=file
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
+FILESYSTEM_DISK=local
+MAIL_MAILER=log
+ENVEOF
 
-# 5) Migrations + admin
+./php artisan key:generate --force
 ./php artisan config:clear >/dev/null 2>&1 || true
 ./php artisan migrate --force --no-interaction
 ./php artisan tinker --execute="if (!App\Models\User::where('email','${ADMIN_EMAIL}')->exists()) { App\Models\User::create(['name'=>'ClinicFlow Admin','email'=>'${ADMIN_EMAIL}','password'=>Illuminate\Support\Facades\Hash::make('${ADMIN_PASS}'),'account_status'=>'active']); echo 'admin created'; } else { echo 'admin exists'; }"
 ./php artisan platform:grant-admin "${ADMIN_EMAIL}" || true
 
-# 6) Serve
+# 5) Serve detached so it survives this task ending
 pkill -f "artisan serve" >/dev/null 2>&1 || true
-nohup ./php artisan serve --host=0.0.0.0 --port=8000 > /tmp/clinicflow-serve.log 2>&1 &
-sleep 4
-curl -s -o /dev/null -w "health=%{http_code}\n" http://127.0.0.1:8000/ || true
+setsid nohup ./php artisan serve --host=0.0.0.0 --port=8000 > /tmp/clinicflow-serve.log 2>&1 < /dev/null &
+sleep 5
 curl -s -o /dev/null -w "login=%{http_code}\n" http://127.0.0.1:8000/login || true
-echo "DONE"
+gh codespace ports visibility 8000:public -c "${CODESPACE_NAME}" || true
+echo DONE
