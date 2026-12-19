@@ -453,12 +453,12 @@ final class PatientLogin
      * the table cannot be turned back into codes by trying the ten thousand values a
      * short numeric code has.
      */
-    private function hash(string $code): string
+    public function hash(string $code): string
     {
         return hash_hmac('sha256', $code, (string) config('app.key'));
     }
 
-    private function generateCode(): string
+    public function generateCode(): string
     {
         $digits = max(4, min(8, (int) config('patient_login.code_digits', 6)));
 
@@ -513,7 +513,7 @@ final class PatientLogin
     /**
      * @return array<int, string>
      */
-    private function demoPhones(): array
+    public function demoPhones(): array
     {
         $raw = (string) config('patient_login.demo_phones', '');
 
@@ -530,7 +530,7 @@ final class PatientLogin
         return array_values(array_unique($phones));
     }
 
-    private function ttlMinutes(): int
+    public function ttlMinutes(): int
     {
         return max(1, (int) config('patient_login.ttl_minutes', 5));
     }

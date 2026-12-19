@@ -197,6 +197,31 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
     }
 
+    public function test_a_second_collection_after_a_refund_is_recorded_again(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        $obligation = $this->obligationFor($appointment);
+        $obligations = app(ObligationService::class);
+
+        $desk = $this->desk($context);
+        $desk->collect($appointment, $obligations);
+        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+
+        // The clinic gives the money back and takes it again. The second collection is a
+        // new ledger entry: the idempotency key moved with the collection, so it is not
+        // swallowed as a replay of the first.
+        $obligations->record($context['provider'], $obligation, ObligationService::REFUND, 25000, 'cash', $context['member'], 'refund-'.$appointment);
+
+        $desk->collect($appointment, $obligations);
+
+        $this->assertSame(3, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state'));
+    }
+
     public function test_a_member_without_the_finance_grant_cannot_collect_at_the_desk(): void
     {
         $context = $this->context();

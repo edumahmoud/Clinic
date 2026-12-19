@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureGate;
 use App\Http\Middleware\EnsurePasswordIsFresh;
 use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Http\Middleware\EnsureProviderAccess;
 use App\Http\Middleware\EnsureProviderAudit;
 use App\Http\Middleware\EnsureProviderCapability;
@@ -54,6 +55,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // route, so the user is resolved before the account is checked.
         $middleware->alias([
             'account.active' => EnsureAccountIsActive::class,
+            'phone.verified' => EnsurePhoneIsVerified::class,
             'password.fresh' => EnsurePasswordIsFresh::class,
             'provider.access' => EnsureProviderAccess::class,
             'provider.staff' => EnsureProviderStaff::class,

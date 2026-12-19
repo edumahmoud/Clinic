@@ -42,6 +42,15 @@ final class ReceptionDesk extends Component
 
     public ?string $refusal = null;
 
+    /**
+     * A counter that changes after every collection.
+     *
+     * The idempotency key is built from it, so a double click is one ledger entry while
+     * a second collection later - after a refund, say - is a new entry rather than a
+     * replay the ledger silently swallows.
+     */
+    public int $collectNonce = 0;
+
     public function mount(string $provider, ?string $branch = null): void
     {
         $this->provider = $provider;
@@ -167,7 +176,7 @@ final class ReceptionDesk extends Component
             $outstanding,
             'cash',
             $this->actorId(),
-            'desk:'.$obligationId.':'.$outstanding,
+            'desk:'.$obligationId.':'.$outstanding.':'.$this->collectNonce,
             'collected_at_desk',
         );
 
@@ -177,6 +186,15 @@ final class ReceptionDesk extends Component
             return;
         }
 
+        // A replay means this press added nothing: it is reported as such, never as a
+        // fresh collection.
+        if ($outcome->replayed) {
+            $this->notice = __('app.desk.already_paid');
+
+            return;
+        }
+
+        $this->collectNonce++;
         $this->notice = __('app.desk.collected');
     }
 
@@ -222,6 +240,9 @@ final class ReceptionDesk extends Component
                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
                     'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
+                    // Whether this visit's time is behind the desk: such a row is not
+                    // work still waiting, and it leaves the working list below.
+                    'past' => $endsAt->isPast(),
                     'actions' => array_values(array_filter(
                         self::DESK_ACTIONS,
                         static fn (string $action): bool => AppointmentTransitions::target($action, (string) $data['status']) !== null,
@@ -299,6 +320,24 @@ final class ReceptionDesk extends Component
             return $appointment;
         }, $appointments);
 
+        // A visit whose time has passed is not work the desk still has to do: it leaves
+        // the list (a visit in progress stays until it is closed), and the count is kept
+        // so the day does not silently shrink.
+        $pastCount = 0;
+        $appointments = array_values(array_filter($appointments, static function (array $appointment) use (&$pastCount): bool {
+            if ($appointment['status'] === 'in_progress') {
+                return true;
+            }
+
+            if ($appointment['past']) {
+                $pastCount++;
+
+                return false;
+            }
+
+            return true;
+        }));
+
         $counts = ['expected' => 0, 'arrived' => 0, 'waiting' => 0, 'done' => 0];
 
         foreach ($appointments as $appointment) {
@@ -320,6 +359,7 @@ final class ReceptionDesk extends Component
             'timezone' => $timezone,
             'gateOpen' => FeatureGate::enabled('G-06'),
             'counts' => $counts,
+            'pastCount' => $pastCount,
             'clinic' => $names['clinic'],
             'branchName' => $names['branch'],
             'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,

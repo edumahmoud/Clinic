@@ -96,6 +96,29 @@ final class ReceptionDeskTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
     }
 
+    public function test_a_visit_whose_time_has_passed_leaves_the_desk_list(): void
+    {
+        $context = $this->context();
+
+        // 00:05 today: the desk is open, the visit's half hour is behind it.
+        $passed = $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $context['patient'],
+            null,
+            $this->todayAt(0, 5),
+            $this->todayAt(0, 35),
+        );
+
+        $reference = (string) DB::table('appointments')->where('id', $passed)->value('booking_reference');
+
+        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
+            ->assertDontSee($reference)
+            ->assertSee(__('app.desk.past_note', ['count' => \App\Support\Display::number(1)]));
+    }
+
     public function test_the_day_boundary_is_the_branchs_midnight_and_not_utcs(): void
     {
         $context = $this->context();

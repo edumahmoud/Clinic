@@ -89,6 +89,28 @@ final class ProviderStaff
         // and a refused membership leaves no account behind.
         $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities);
 
+        $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
+
+        // A delegate attaches an account that already exists. Only a supervisor may
+        // bring a new account into being, because the password of a new account is
+        // typed by the person creating it - which would let a delegate mint a login of
+        // their own and hand it authority.
+        if (! $isSupervisor && $this->wouldCreateAccount($attributes)) {
+            throw new StaffRefused('supervisor_required', 403);
+        }
+
+        // And nobody hands out authority they do not hold: a delegate may pass on only
+        // what they themselves have.
+        if (! $isSupervisor) {
+            $access = new ProviderAccess($actorId);
+
+            foreach ($capabilities as $capability) {
+                if (! $access->hasCapability($providerId, $capability)) {
+                    throw new StaffRefused('capability_not_held', 403);
+                }
+            }
+        }
+
         $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities): string {
             $userId = $this->resolveOrCreateUser($attributes);
 
@@ -276,6 +298,26 @@ final class ProviderStaff
         }
 
         throw new StaffRefused('membership_not_found', 404);
+    }
+
+    /**
+     * Whether this request would create an account rather than attach an existing one.
+     *
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null}  $attributes
+     */
+    private function wouldCreateAccount(array $attributes): bool
+    {
+        if (isset($attributes['user_id'])) {
+            return false;
+        }
+
+        $email = Str::lower(trim((string) ($attributes['email'] ?? '')));
+
+        if ($email === '') {
+            return false;
+        }
+
+        return DB::table('users')->where('email', $email)->doesntExist();
     }
 
     /**

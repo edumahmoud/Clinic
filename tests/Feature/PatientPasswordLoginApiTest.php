@@ -29,12 +29,19 @@ final class PatientPasswordLoginApiTest extends TestCase
 
     private const PASSWORD = 'Patient!Passw0rd2026';
 
+    /** Registering is two steps: the code comes back to the number, then it is used. */
     private function register(string $phone = '0100 123 4567'): TestResponse
     {
-        return $this->postJson('/api/v1/auth/patient/register', [
+        $started = $this->postJson('/api/v1/auth/patient/register', [
             'name' => 'منى فؤاد',
             'phone' => $phone,
             'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])->assertAccepted();
+
+        return $this->postJson('/api/v1/auth/patient/register/verify', [
+            'phone' => $phone,
+            'code' => (string) $started->json('demo_code'),
         ]);
     }
 

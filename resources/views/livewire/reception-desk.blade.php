@@ -34,6 +34,12 @@
                     </div>
                 @endif
 
+                @if ($pastCount > 0)
+                    <div class="card-body tight">
+                        <p class="muted">{{ __('app.desk.past_note', ['count' => \App\Support\Display::number($pastCount)]) }}</p>
+                    </div>
+                @endif
+
                 @unless ($gateOpen)
                     <div class="card-body tight">
                         <p class="gate">{{ __('app.desk.gate_closed') }}</p>

@@ -53,9 +53,16 @@ Route::prefix('v1')->group(function (): void {
         // A patient creates their own account: a name, a number and a password. This
         // is the one door that answers whether a number is already registered, so it
         // carries a tighter limit of its own on top of the group's.
+        // Registering is two steps: the number asks for a code, and the code creates
+        // the account. The first step is the one that answers whether a number is
+        // already registered, so it carries a tighter limit of its own on top of the
+        // group's; the second proves the number before anything is written.
         Route::post('auth/patient/register', [PatientAuthController::class, 'register'])
             ->middleware('throttle:patient-register')
             ->name('auth.patient.register');
+        Route::post('auth/patient/register/verify', [PatientAuthController::class, 'registerVerify'])
+            ->middleware('throttle:patient-register')
+            ->name('auth.patient.register.verify');
 
         // The same account, back again with the password it chose. No email is
         // involved: a patient's identity is the number the clinic will call.
@@ -269,7 +276,9 @@ Route::prefix('v1')->group(function (): void {
         // The caller's own patient and doctor records: a booking needs a patient id
         // and an offering needs a doctor profile.
         Route::get('me/patient', [ProfileController::class, 'showPatient'])->name('me.patient.show');
-        Route::post('me/patient', [ProfileController::class, 'storePatient'])->name('me.patient.store');
+        Route::post('me/patient', [ProfileController::class, 'storePatient'])
+            ->middleware('phone.verified')
+            ->name('me.patient.store');
         Route::get('me/doctor', [ProfileController::class, 'showDoctor'])->name('me.doctor.show');
         Route::post('me/doctor', [ProfileController::class, 'storeDoctor'])->name('me.doctor.store');
         Route::patch('me/doctor', [ProfileController::class, 'updateDoctor'])->name('me.doctor.update');
@@ -310,7 +319,9 @@ Route::prefix('v1')->group(function (): void {
         // Booking routes carry the provider inside the slot or the appointment, not
         // in the URL: the patient on the record has no provider membership, and the
         // controller authorises either that patient or an active member.
-        Route::middleware('throttle:bookings')->group(function (): void {
+        // Booking and the profile it books with both need a number that proved
+        // itself: registration sets phone_verified_at when the WhatsApp code comes back.
+        Route::middleware(['throttle:bookings', 'phone.verified'])->group(function (): void {
             Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
             Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
                 ->name('appointments.cancel');

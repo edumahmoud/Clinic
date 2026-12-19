@@ -67,20 +67,48 @@ final class PatientAuthController extends Controller
         return response()->json($payload);
     }
 
+    /**
+     * Step one of registering: the number asks for a code.
+     *
+     * The password is confirmed here, on the server, because a client that forgets to
+     * compare the two fields must not be able to create an account with a password the
+     * patient did not mean to type. Nothing is created yet: the account exists only
+     * when the code comes back.
+     */
     public function register(Request $request, PatientRegistration $registration): JsonResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'phone' => ['required', 'string', 'max:20'],
-            'password' => ['required', 'string', Password::min(12)],
+            'password' => ['required', 'string', Password::min(12), 'confirmed'],
         ]);
 
         try {
-            $registered = $registration->register(
+            $started = $registration->start(
                 (string) $data['name'],
                 (string) $data['phone'],
                 (string) $data['password'],
+                $request->ip(),
             );
+        } catch (PatientLoginRefused $refused) {
+            return $this->refused($refused);
+        }
+
+        return response()->json($started, 202);
+    }
+
+    /**
+     * Step two: the code creates the account, and the session is handed over.
+     */
+    public function registerVerify(Request $request, PatientRegistration $registration): JsonResponse
+    {
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:20'],
+            'code' => ['required', 'string', 'max:8'],
+        ]);
+
+        try {
+            $registered = $registration->verify((string) $data['phone'], (string) $data['code']);
         } catch (PatientLoginRefused $refused) {
             return $this->refused($refused);
         }
