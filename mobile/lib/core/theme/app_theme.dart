@@ -5,13 +5,22 @@ import 'package:flutter/material.dart';
 class AppColors {
   const AppColors._();
 
-  static const Color primary = Color(0xFF0F7355);
-  static const Color primaryDark = Color(0xFF0A5740);
-  static const Color primarySoft = Color(0xFFE7F2EC);
+  // The centre's own palette: a warm coral for what you press, teal and lime
+  // for what you read. The palette's coral is 3.3:1 against white, under AA, so
+  // the button colour is its darker step at 4.9:1; the palette's own coral
+  // stays for accents.
+  static const Color primary = Color(0xFFC9452F);
+  static const Color primaryDark = Color(0xFFA83824);
+  static const Color primarySoft = Color(0xFFFCEAE5);
+  static const Color coral = Color(0xFFE25845);
+  static const Color coralLight = Color(0xFFF18357);
+  static const Color peach = Color(0xFFFAC372);
+  static const Color teal = Color(0xFF88D5C9);
+  static const Color lime = Color(0xFFADC865);
   static const Color background = Color(0xFFFFFFFF);
-  static const Color surfaceAlt = Color(0xFFF7F8F9);
-  static const Color border = Color(0xFFE5E7EB);
-  static const Color text = Color(0xFF111827);
+  static const Color surfaceAlt = Color(0xFFF7F9F9);
+  static const Color border = Color(0xFFB9E4DD);
+  static const Color text = Color(0xFF1F2A33);
   static const Color muted = Color(0xFF6B7280);
   static const Color subtle = Color(0xFF9CA3AF);
   static const Color danger = Color(0xFFB42318);
