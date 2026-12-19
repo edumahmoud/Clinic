@@ -95,7 +95,9 @@ final class FinanceScreenTest extends TestCase
             ]);
         }
 
-        $dayStart = CarbonImmutable::now('Africa/Cairo')->startOfDay();
+        // Two days out, so the booking is never a slot the clock has passed: the payment
+        // is what the report is about, and it is recorded now either way.
+        $dayStart = CarbonImmutable::now('Africa/Cairo')->addDays(2)->startOfDay();
         $slot = $this->makeSlot($provider, $branch, $offering, 1, $dayStart->addHours(9)->utc()->toDateTimeString());
 
         // Booked through the real path, so the obligation the payment is recorded against
