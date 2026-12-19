@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-web3.patch",
-  "commit_message": "The administration creates the account, never links one",
+  "patch_file": "clinicflow-acc1.patch",
+  "commit_message": "Tell the analyser about the confirmation flag",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 102
+  "attempt": 103
 }
