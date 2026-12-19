@@ -19,5 +19,5 @@ Failed asserting that 429 is identical to 422.[39;22m
     161▕                 $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => '999999'])
 --
   [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m423 passed[39;22m[90m (1822 assertions)[39m
-  [90mDuration:[39m [39m17.20s[39m
+  [90mDuration:[39m [39m24.21s[39m
 
