@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-acc1.patch",
-  "commit_message": "Tell the analyser about the confirmation flag",
+  "patch_file": "clinicflow-acc2.patch",
+  "commit_message": "One press per page, one account per address",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 103
+  "attempt": 104
 }
