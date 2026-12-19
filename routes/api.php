@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PatientAuthController;
+use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\ProfileController;
@@ -234,6 +235,11 @@ Route::prefix('v1')->group(function (): void {
         // Where the caller works: the memberships, roles and capabilities the web
         // needs to open the right dashboard.
         Route::get('me/memberships', [MeMembershipController::class, 'index'])->name('me.memberships.index');
+
+        // The patient's own profile for the mobile app: read it, and update the name,
+        // the sign-in phone, the date of birth and the email.
+        Route::get('patient/profile', [PatientProfileController::class, 'show'])->name('patient.profile.show');
+        Route::patch('patient/profile', [PatientProfileController::class, 'update'])->name('patient.profile.update');
 
         // The caller's own patient and doctor records: a booking needs a patient id
         // and an offering needs a doctor profile.
