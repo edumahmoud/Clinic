@@ -1,0 +1,1165 @@
+{
+  "generated_at_utc": "2026-12-19T22:59:52.718462Z",
+  "base_url": "https://clinic-azure-eta.vercel.app",
+  "token_expires_in": "1h",
+  "token_account": {
+    "user_id": "01a29080-c547-7d95-a921-3caba3142b8f",
+    "phone": "+201555614624",
+    "name": "Mahmoud Ramadan"
+  },
+  "endpoints": {
+    "/api/v1/marketplace/providers/d5eb2c1a-3d0f-4217-81fd-cd028ebe1760/categories": {
+      "status": 200,
+      "ms": 260,
+      "headers": {
+        "content-type": "application/json",
+        "x-vercel-id": "pdx1::fra1::r9fbp-1797721198314-6c0963f6ceee",
+        "cache-control": "no-cache, private",
+        "x-vercel-cache": "BYPASS"
+      },
+      "body": {
+        "data": [
+          {
+            "id": "26f6f082-0476-4b5a-b1ec-1d2ad24083e5",
+            "name": "تقويم",
+            "sort_order": 1,
+            "services_count": 2
+          },
+          {
+            "id": "2c88468f-5d14-450b-8987-4e9d7ff0d4f6",
+            "name": "جراحة فم",
+            "sort_order": 2,
+            "services_count": 2
+          },
+          {
+            "id": "388bece3-824d-4614-ab27-db26650a009d",
+            "name": "علاج جذور",
+            "sort_order": 3,
+            "services_count": 2
+          },
+          {
+            "id": "f4c864c7-2f2c-444c-af53-2565b538d577",
+            "name": "تركيبات",
+            "sort_order": 4,
+            "services_count": 2
+          },
+          {
+            "id": "72a28d01-ccff-4bd4-a73a-fa27aeae6497",
+            "name": "أسنان أطفال",
+            "sort_order": 5,
+            "services_count": 2
+          },
+          {
+            "id": "2e5a8fe2-fdd5-4aa3-9a05-508312483c8b",
+            "name": "أمراض لثة",
+            "sort_order": 6,
+            "services_count": 2
+          },
+          {
+            "id": "0ec1bfbc-6ca4-4de3-b0a5-1402ba4b9fcb",
+            "name": "حشو تجميلي",
+            "sort_order": 7,
+            "services_count": 2
+          }
+        ]
+      }
+    },
+    "/api/v1/marketplace/providers/d5eb2c1a-3d0f-4217-81fd-cd028ebe1760/offerings": {
+      "status": 200,
+      "ms": 862,
+      "headers": {
+        "content-type": "application/json",
+        "x-vercel-id": "pdx1::fra1::nlvd9-1797721198624-3ca2029cca5d",
+        "cache-control": "no-cache, private",
+        "x-vercel-cache": "BYPASS"
+      },
+      "body": {
+        "provider_id": "d5eb2c1a-3d0f-4217-81fd-cd028ebe1760",
+        "categories": [
+          {
+            "id": "26f6f082-0476-4b5a-b1ec-1d2ad24083e5",
+            "name": "تقويم",
+            "sort_order": 1
+          },
+          {
+            "id": "2c88468f-5d14-450b-8987-4e9d7ff0d4f6",
+            "name": "جراحة فم",
+            "sort_order": 2
+          },
+          {
+            "id": "388bece3-824d-4614-ab27-db26650a009d",
+            "name": "علاج جذور",
+            "sort_order": 3
+          },
+          {
+            "id": "f4c864c7-2f2c-444c-af53-2565b538d577",
+            "name": "تركيبات",
+            "sort_order": 4
+          },
+          {
+            "id": "72a28d01-ccff-4bd4-a73a-fa27aeae6497",
+            "name": "أسنان أطفال",
+            "sort_order": 5
+          },
+          {
+            "id": "2e5a8fe2-fdd5-4aa3-9a05-508312483c8b",
+            "name": "أمراض لثة",
+            "sort_order": 6
+          },
+          {
+            "id": "0ec1bfbc-6ca4-4de3-b0a5-1402ba4b9fcb",
+            "name": "حشو تجميلي",
+            "sort_order": 7
+          }
+        ],
+        "services": [
+          {
+            "id": "f4929ae6-6a3f-442c-b251-7bc7b201d41f",
+            "name_ar": "حشو فضي",
+            "name_en": "Amalgam filling",
+            "default_duration_minutes": 30,
+            "category_id": "0ec1bfbc-6ca4-4de3-b0a5-1402ba4b9fcb",
+            "category": "حشو تجميلي"
+          },
+          {
+            "id": "0bb9980d-1cf9-4c6f-8ba1-9a5f515392b9",
+            "name_ar": "كشف وتنظيف أسنان أطفال",
+            "name_en": "Child checkup and cleaning",
+            "default_duration_minutes": 30,
+            "category_id": "72a28d01-ccff-4bd4-a73a-fa27aeae6497",
+            "category": "أسنان أطفال"
+          },
+          {
+            "id": "20017fe8-b98a-4988-ab3a-7ad1b40fadb7",
+            "name_ar": "حشو تجميلي (أبيض)",
+            "name_en": "Cosmetic filling",
+            "default_duration_minutes": 45,
+            "category_id": "0ec1bfbc-6ca4-4de3-b0a5-1402ba4b9fcb",
+            "category": "حشو تجميلي"
+          },
+          {
+            "id": "20b8c39b-86ba-4c86-a5ff-b62e72534fb3",
+            "name_ar": "علاج لثة",
+            "name_en": "Gum curettage",
+            "default_duration_minutes": 60,
+            "category_id": "2e5a8fe2-fdd5-4aa3-9a05-508312483c8b",
+            "category": "أمراض لثة"
+          },
+          {
+            "id": "e5cea39b-c759-4f99-bd9f-71cf5c572fda",
+            "name_ar": "تركيب تقويم",
+            "name_en": "Metal braces fitting",
+            "default_duration_minutes": 60,
+            "category_id": "26f6f082-0476-4b5a-b1ec-1d2ad24083e5",
+            "category": "تقويم"
+          },
+          {
+            "id": "61a0b7e7-5f0e-4c71-9d76-edd5bf1ffcfb",
+            "name_ar": "متابعة تقويم",
+            "name_en": "Orthodontic follow-up",
+            "default_duration_minutes": 30,
+            "category_id": "26f6f082-0476-4b5a-b1ec-1d2ad24083e5",
+            "category": "تقويم"
+          },
+          {
+            "id": "af3c0603-fada-46de-b61b-75f3ff54b6e6",
+            "name_ar": "طقم أسنان جزئي",
+            "name_en": "Partial denture",
+            "default_duration_minutes": 45,
+            "category_id": "f4c864c7-2f2c-444c-af53-2565b538d577",
+            "category": "تركيبات"
+          },
+          {
+            "id": "1df56792-8ecf-494d-af5e-646fd8c595d8",
+            "name_ar": "حشو أسنان لبنية",
+            "name_en": "Pediatric filling",
+            "default_duration_minutes": 45,
+            "category_id": "72a28d01-ccff-4bd4-a73a-fa27aeae6497",
+            "category": "أسنان أطفال"
+          },
+          {
+            "id": "286213a1-a539-456c-8a73-f35def90e78b",
+            "name_ar": "علاج عصب (أكثر من قناة)",
+            "name_en": "Root canal, multi-canal",
+            "default_duration_minutes": 60,
+            "category_id": "388bece3-824d-4614-ab27-db26650a009d",
+            "category": "علاج جذور"
+          },
+          {
+            "id": "343beb60-a595-4160-bac3-2dc8379ddf97",
+            "name_ar": "علاج عصب (قناة واحدة)",
+            "name_en": "Root canal, single canal",
+            "default_duration_minutes": 60,
+            "category_id": "388bece3-824d-4614-ab27-db26650a009d",
+            "category": "علاج جذور"
+          },
+          {
+            "id": "7d2e33c0-acf0-45f5-b691-391dfe1236b6",
+            "name_ar": "تنظيف جير",
+            "name_en": "Scaling and gum treatment",
+            "default_duration_minutes": 45,
+            "category_id": "2e5a8fe2-fdd5-4aa3-9a05-508312483c8b",
+            "category": "أمراض لثة"
+          },
+          {
+            "id": "6db9b045-b1b7-4de2-815e-6c05bc4e3f05",
+            "name_ar": "خلع سن",
+            "name_en": "Simple extraction",
+            "default_duration_minutes": 30,
+            "category_id": "2c88468f-5d14-450b-8987-4e9d7ff0d4f6",
+            "category": "جراحة فم"
+          },
+          {
+            "id": "ef1871ad-7b5d-4f44-965a-cf8634f52b60",
+            "name_ar": "خلع ضرس العقل",
+            "name_en": "Wisdom tooth extraction",
+            "default_duration_minutes": 60,
+            "category_id": "2c88468f-5d14-450b-8987-4e9d7ff0d4f6",
+            "category": "جراحة فم"
+          },
+          {
+            "id": "11b02961-0c4e-4b0b-827c-a0950705ce71",
+            "name_ar": "تركيب تاج زيركون",
+            "name_en": "Zirconia crown",
+            "default_duration_minutes": 60,
+            "category_id": "f4c864c7-2f2c-444c-af53-2565b538d577",
+            "category": "تركيبات"
+          }
+        ],
+        "offerings": [
+          {
+            "id": "112e175f-0230-4e62-b00c-e90001370b90",
+            "service_id": "343beb60-a595-4160-bac3-2dc8379ddf97",
+            "category_id": "388bece3-824d-4614-ab27-db26650a009d",
+            "category": "علاج جذور",
+            "doctor_profile_id": "59d8730a-b922-48b9-976d-a948f32781a2",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 60,
+            "price_minor": 180000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. يوسف فتحي",
+            "doctor_specialty": "علاج جذور",
+            "doctor_gender": "male",
+            "doctor_bio": "طبيب أسنان متخصص في علاج جذور",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/men/46.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/men/46.jpg",
+            "doctor_card_color": "#E25845",
+            "doctor": {
+              "id": "59d8730a-b922-48b9-976d-a948f32781a2",
+              "name": "د. يوسف فتحي",
+              "specialty": "علاج جذور",
+              "gender": "male",
+              "bio": "طبيب أسنان متخصص في علاج جذور",
+              "photo_url": "https://randomuser.me/api/portraits/men/46.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/men/46.jpg",
+              "card_color": "#E25845"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "e832a79d-284e-42dd-81aa-dbb5edd37b61",
+            "service_id": "e5cea39b-c759-4f99-bd9f-71cf5c572fda",
+            "category_id": "26f6f082-0476-4b5a-b1ec-1d2ad24083e5",
+            "category": "تقويم",
+            "doctor_profile_id": "5d0dc0c6-340b-4ff5-af69-08b1b19ee608",
+            "branch_id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+            "booking_mode": "instant",
+            "duration_minutes": 60,
+            "price_minor": 1200000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. مريم عبد الرحمن",
+            "doctor_specialty": "تقويم",
+            "doctor_gender": "female",
+            "doctor_bio": "طبيب أسنان متخصص في تقويم",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/44.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/44.jpg",
+            "doctor_card_color": "#F18357",
+            "doctor": {
+              "id": "5d0dc0c6-340b-4ff5-af69-08b1b19ee608",
+              "name": "د. مريم عبد الرحمن",
+              "specialty": "تقويم",
+              "gender": "female",
+              "bio": "طبيب أسنان متخصص في تقويم",
+              "photo_url": "https://randomuser.me/api/portraits/women/44.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/44.jpg",
+              "card_color": "#F18357"
+            },
+            "branch_name": "فرع مدينة نصر",
+            "branch": {
+              "id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+              "name": "فرع مدينة نصر",
+              "address": "١٢ شارع عباس العقاد، القاهرة",
+              "address_line": "١٢ شارع عباس العقاد",
+              "city": "القاهرة",
+              "phone": "+20224701234",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "c2a1f41d-329c-4462-a0fc-30701fd2634e",
+            "service_id": "20017fe8-b98a-4988-ab3a-7ad1b40fadb7",
+            "category_id": "0ec1bfbc-6ca4-4de3-b0a5-1402ba4b9fcb",
+            "category": "حشو تجميلي",
+            "doctor_profile_id": "530209bb-68a0-42d4-9928-f2bd49cb1a4c",
+            "branch_id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+            "booking_mode": "instant",
+            "duration_minutes": 45,
+            "price_minor": 90000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. أحمد شريف",
+            "doctor_specialty": "حشو تجميلي",
+            "doctor_gender": "male",
+            "doctor_bio": "طبيب أسنان متخصص في حشو تجميلي",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/men/32.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/men/32.jpg",
+            "doctor_card_color": "#88D5C9",
+            "doctor": {
+              "id": "530209bb-68a0-42d4-9928-f2bd49cb1a4c",
+              "name": "د. أحمد شريف",
+              "specialty": "حشو تجميلي",
+              "gender": "male",
+              "bio": "طبيب أسنان متخصص في حشو تجميلي",
+              "photo_url": "https://randomuser.me/api/portraits/men/32.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/men/32.jpg",
+              "card_color": "#88D5C9"
+            },
+            "branch_name": "فرع مدينة نصر",
+            "branch": {
+              "id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+              "name": "فرع مدينة نصر",
+              "address": "١٢ شارع عباس العقاد، القاهرة",
+              "address_line": "١٢ شارع عباس العقاد",
+              "city": "القاهرة",
+              "phone": "+20224701234",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "c1ea5695-ca7b-4fd4-89fa-9d443b68cb03",
+            "service_id": "ef1871ad-7b5d-4f44-965a-cf8634f52b60",
+            "category_id": "2c88468f-5d14-450b-8987-4e9d7ff0d4f6",
+            "category": "جراحة فم",
+            "doctor_profile_id": "7b88f68d-a860-4278-9a35-653e6474f2a0",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 60,
+            "price_minor": 150000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. خالد مصطفى",
+            "doctor_specialty": "جراحة فم",
+            "doctor_gender": "male",
+            "doctor_bio": "طبيب أسنان متخصص في جراحة فم",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/men/75.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/men/75.jpg",
+            "doctor_card_color": "#FAC372",
+            "doctor": {
+              "id": "7b88f68d-a860-4278-9a35-653e6474f2a0",
+              "name": "د. خالد مصطفى",
+              "specialty": "جراحة فم",
+              "gender": "male",
+              "bio": "طبيب أسنان متخصص في جراحة فم",
+              "photo_url": "https://randomuser.me/api/portraits/men/75.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/men/75.jpg",
+              "card_color": "#FAC372"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "bf7dde54-9d5f-4587-81cf-b59ee6aace34",
+            "service_id": "20b8c39b-86ba-4c86-a5ff-b62e72534fb3",
+            "category_id": "2e5a8fe2-fdd5-4aa3-9a05-508312483c8b",
+            "category": "أمراض لثة",
+            "doctor_profile_id": "504be5a8-aeea-4c58-a52d-7f4264e09e6a",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 60,
+            "price_minor": 150000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. عمر الجندي",
+            "doctor_specialty": "أمراض لثة",
+            "doctor_gender": "male",
+            "doctor_bio": "طبيب أسنان متخصص في أمراض لثة",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/men/12.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/men/12.jpg",
+            "doctor_card_color": "#88D5C9",
+            "doctor": {
+              "id": "504be5a8-aeea-4c58-a52d-7f4264e09e6a",
+              "name": "د. عمر الجندي",
+              "specialty": "أمراض لثة",
+              "gender": "male",
+              "bio": "طبيب أسنان متخصص في أمراض لثة",
+              "photo_url": "https://randomuser.me/api/portraits/men/12.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/men/12.jpg",
+              "card_color": "#88D5C9"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "919afb3c-0223-40b5-a0ca-ac93ec790530",
+            "service_id": "6db9b045-b1b7-4de2-815e-6c05bc4e3f05",
+            "category_id": "2c88468f-5d14-450b-8987-4e9d7ff0d4f6",
+            "category": "جراحة فم",
+            "doctor_profile_id": "7b88f68d-a860-4278-9a35-653e6474f2a0",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 30,
+            "price_minor": 70000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. خالد مصطفى",
+            "doctor_specialty": "جراحة فم",
+            "doctor_gender": "male",
+            "doctor_bio": "طبيب أسنان متخصص في جراحة فم",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/men/75.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/men/75.jpg",
+            "doctor_card_color": "#FAC372",
+            "doctor": {
+              "id": "7b88f68d-a860-4278-9a35-653e6474f2a0",
+              "name": "د. خالد مصطفى",
+              "specialty": "جراحة فم",
+              "gender": "male",
+              "bio": "طبيب أسنان متخصص في جراحة فم",
+              "photo_url": "https://randomuser.me/api/portraits/men/75.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/men/75.jpg",
+              "card_color": "#FAC372"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "63514b2e-20ed-412c-b1af-4d1742c9abd2",
+            "service_id": "f4929ae6-6a3f-442c-b251-7bc7b201d41f",
+            "category_id": "0ec1bfbc-6ca4-4de3-b0a5-1402ba4b9fcb",
+            "category": "حشو تجميلي",
+            "doctor_profile_id": "530209bb-68a0-42d4-9928-f2bd49cb1a4c",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 30,
+            "price_minor": 60000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. أحمد شريف",
+            "doctor_specialty": "حشو تجميلي",
+            "doctor_gender": "male",
+            "doctor_bio": "طبيب أسنان متخصص في حشو تجميلي",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/men/32.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/men/32.jpg",
+            "doctor_card_color": "#88D5C9",
+            "doctor": {
+              "id": "530209bb-68a0-42d4-9928-f2bd49cb1a4c",
+              "name": "د. أحمد شريف",
+              "specialty": "حشو تجميلي",
+              "gender": "male",
+              "bio": "طبيب أسنان متخصص في حشو تجميلي",
+              "photo_url": "https://randomuser.me/api/portraits/men/32.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/men/32.jpg",
+              "card_color": "#88D5C9"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "370359bf-04ce-4324-976b-7241b3baf727",
+            "service_id": "e5cea39b-c759-4f99-bd9f-71cf5c572fda",
+            "category_id": "26f6f082-0476-4b5a-b1ec-1d2ad24083e5",
+            "category": "تقويم",
+            "doctor_profile_id": "4ebd733a-1997-4c1a-a76e-23cb303f1fb1",
+            "branch_id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+            "booking_mode": "instant",
+            "duration_minutes": 60,
+            "price_minor": 1200000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. رانيا محمود",
+            "doctor_specialty": "تقويم",
+            "doctor_gender": null,
+            "doctor_bio": "طبيبة أسنان",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/45.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/45.jpg",
+            "doctor_card_color": null,
+            "doctor": {
+              "id": "4ebd733a-1997-4c1a-a76e-23cb303f1fb1",
+              "name": "د. رانيا محمود",
+              "specialty": "تقويم",
+              "gender": null,
+              "bio": "طبيبة أسنان",
+              "photo_url": "https://randomuser.me/api/portraits/women/45.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/45.jpg",
+              "card_color": null
+            },
+            "branch_name": "فرع مدينة نصر",
+            "branch": {
+              "id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+              "name": "فرع مدينة نصر",
+              "address": "١٢ شارع عباس العقاد، القاهرة",
+              "address_line": "١٢ شارع عباس العقاد",
+              "city": "القاهرة",
+              "phone": "+20224701234",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "36190a0e-fe57-4497-8277-bf279bff2610",
+            "service_id": "61a0b7e7-5f0e-4c71-9d76-edd5bf1ffcfb",
+            "category_id": "26f6f082-0476-4b5a-b1ec-1d2ad24083e5",
+            "category": "تقويم",
+            "doctor_profile_id": "4ebd733a-1997-4c1a-a76e-23cb303f1fb1",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 30,
+            "price_minor": 40000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. رانيا محمود",
+            "doctor_specialty": "تقويم",
+            "doctor_gender": null,
+            "doctor_bio": "طبيبة أسنان",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/45.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/45.jpg",
+            "doctor_card_color": null,
+            "doctor": {
+              "id": "4ebd733a-1997-4c1a-a76e-23cb303f1fb1",
+              "name": "د. رانيا محمود",
+              "specialty": "تقويم",
+              "gender": null,
+              "bio": "طبيبة أسنان",
+              "photo_url": "https://randomuser.me/api/portraits/women/45.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/45.jpg",
+              "card_color": null
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "2b991805-8465-4bd7-aa78-85bbbba8694b",
+            "service_id": "7d2e33c0-acf0-45f5-b691-391dfe1236b6",
+            "category_id": "2e5a8fe2-fdd5-4aa3-9a05-508312483c8b",
+            "category": "أمراض لثة",
+            "doctor_profile_id": "504be5a8-aeea-4c58-a52d-7f4264e09e6a",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 45,
+            "price_minor": 90000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. عمر الجندي",
+            "doctor_specialty": "أمراض لثة",
+            "doctor_gender": "male",
+            "doctor_bio": "طبيب أسنان متخصص في أمراض لثة",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/men/12.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/men/12.jpg",
+            "doctor_card_color": "#88D5C9",
+            "doctor": {
+              "id": "504be5a8-aeea-4c58-a52d-7f4264e09e6a",
+              "name": "د. عمر الجندي",
+              "specialty": "أمراض لثة",
+              "gender": "male",
+              "bio": "طبيب أسنان متخصص في أمراض لثة",
+              "photo_url": "https://randomuser.me/api/portraits/men/12.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/men/12.jpg",
+              "card_color": "#88D5C9"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "28267a7a-86d7-4b2f-a4e9-1fb619df0538",
+            "service_id": "286213a1-a539-456c-8a73-f35def90e78b",
+            "category_id": "388bece3-824d-4614-ab27-db26650a009d",
+            "category": "علاج جذور",
+            "doctor_profile_id": "59d8730a-b922-48b9-976d-a948f32781a2",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 60,
+            "price_minor": 250000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. يوسف فتحي",
+            "doctor_specialty": "علاج جذور",
+            "doctor_gender": "male",
+            "doctor_bio": "طبيب أسنان متخصص في علاج جذور",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/men/46.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/men/46.jpg",
+            "doctor_card_color": "#E25845",
+            "doctor": {
+              "id": "59d8730a-b922-48b9-976d-a948f32781a2",
+              "name": "د. يوسف فتحي",
+              "specialty": "علاج جذور",
+              "gender": "male",
+              "bio": "طبيب أسنان متخصص في علاج جذور",
+              "photo_url": "https://randomuser.me/api/portraits/men/46.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/men/46.jpg",
+              "card_color": "#E25845"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "212bbe4c-6aa2-4c64-bd8a-0873591f50c7",
+            "service_id": "61a0b7e7-5f0e-4c71-9d76-edd5bf1ffcfb",
+            "category_id": "26f6f082-0476-4b5a-b1ec-1d2ad24083e5",
+            "category": "تقويم",
+            "doctor_profile_id": "5d0dc0c6-340b-4ff5-af69-08b1b19ee608",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 30,
+            "price_minor": 40000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. مريم عبد الرحمن",
+            "doctor_specialty": "تقويم",
+            "doctor_gender": "female",
+            "doctor_bio": "طبيب أسنان متخصص في تقويم",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/44.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/44.jpg",
+            "doctor_card_color": "#F18357",
+            "doctor": {
+              "id": "5d0dc0c6-340b-4ff5-af69-08b1b19ee608",
+              "name": "د. مريم عبد الرحمن",
+              "specialty": "تقويم",
+              "gender": "female",
+              "bio": "طبيب أسنان متخصص في تقويم",
+              "photo_url": "https://randomuser.me/api/portraits/women/44.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/44.jpg",
+              "card_color": "#F18357"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "3222b3f7-26b7-4003-9b0d-1f840935b080",
+            "service_id": "11b02961-0c4e-4b0b-827c-a0950705ce71",
+            "category_id": "f4c864c7-2f2c-444c-af53-2565b538d577",
+            "category": "تركيبات",
+            "doctor_profile_id": "c40f43db-1576-4eaa-9c1c-398aae0a56a2",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 60,
+            "price_minor": 350000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. هبة سمير",
+            "doctor_specialty": "تركيبات",
+            "doctor_gender": "female",
+            "doctor_bio": "طبيب أسنان متخصص في تركيبات",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/68.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/68.jpg",
+            "doctor_card_color": "#ADC865",
+            "doctor": {
+              "id": "c40f43db-1576-4eaa-9c1c-398aae0a56a2",
+              "name": "د. هبة سمير",
+              "specialty": "تركيبات",
+              "gender": "female",
+              "bio": "طبيب أسنان متخصص في تركيبات",
+              "photo_url": "https://randomuser.me/api/portraits/women/68.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/68.jpg",
+              "card_color": "#ADC865"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "bbfbdf4a-47fb-4870-a519-9887de80165a",
+            "service_id": "1df56792-8ecf-494d-af5e-646fd8c595d8",
+            "category_id": "72a28d01-ccff-4bd4-a73a-fa27aeae6497",
+            "category": "أسنان أطفال",
+            "doctor_profile_id": "baac6a24-4809-472f-b93f-898beb701d8e",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 45,
+            "price_minor": 80000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. ندى عادل",
+            "doctor_specialty": "أسنان أطفال",
+            "doctor_gender": "female",
+            "doctor_bio": "طبيب أسنان متخصص في أسنان أطفال",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/26.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/26.jpg",
+            "doctor_card_color": "#C9452F",
+            "doctor": {
+              "id": "baac6a24-4809-472f-b93f-898beb701d8e",
+              "name": "د. ندى عادل",
+              "specialty": "أسنان أطفال",
+              "gender": "female",
+              "bio": "طبيب أسنان متخصص في أسنان أطفال",
+              "photo_url": "https://randomuser.me/api/portraits/women/26.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/26.jpg",
+              "card_color": "#C9452F"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "da450b79-2287-46f4-9d88-f9aff026f908",
+            "service_id": "af3c0603-fada-46de-b61b-75f3ff54b6e6",
+            "category_id": "f4c864c7-2f2c-444c-af53-2565b538d577",
+            "category": "تركيبات",
+            "doctor_profile_id": "c40f43db-1576-4eaa-9c1c-398aae0a56a2",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 45,
+            "price_minor": 450000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. هبة سمير",
+            "doctor_specialty": "تركيبات",
+            "doctor_gender": "female",
+            "doctor_bio": "طبيب أسنان متخصص في تركيبات",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/68.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/68.jpg",
+            "doctor_card_color": "#ADC865",
+            "doctor": {
+              "id": "c40f43db-1576-4eaa-9c1c-398aae0a56a2",
+              "name": "د. هبة سمير",
+              "specialty": "تركيبات",
+              "gender": "female",
+              "bio": "طبيب أسنان متخصص في تركيبات",
+              "photo_url": "https://randomuser.me/api/portraits/women/68.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/68.jpg",
+              "card_color": "#ADC865"
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "0f1a0c4f-1ec5-42b4-bb57-125d87c0bb8e",
+            "service_id": "20017fe8-b98a-4988-ab3a-7ad1b40fadb7",
+            "category_id": "0ec1bfbc-6ca4-4de3-b0a5-1402ba4b9fcb",
+            "category": "حشو تجميلي",
+            "doctor_profile_id": "ede8d8f0-41ef-4b8c-b49c-b596f6dbfbba",
+            "branch_id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+            "booking_mode": "instant",
+            "duration_minutes": 45,
+            "price_minor": 90000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "منى فؤاد",
+            "doctor_specialty": "حشو تجميلي",
+            "doctor_gender": null,
+            "doctor_bio": "طبيبة أسنان",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/35.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/35.jpg",
+            "doctor_card_color": null,
+            "doctor": {
+              "id": "ede8d8f0-41ef-4b8c-b49c-b596f6dbfbba",
+              "name": "منى فؤاد",
+              "specialty": "حشو تجميلي",
+              "gender": null,
+              "bio": "طبيبة أسنان",
+              "photo_url": "https://randomuser.me/api/portraits/women/35.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/35.jpg",
+              "card_color": null
+            },
+            "branch_name": "فرع مدينة نصر",
+            "branch": {
+              "id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+              "name": "فرع مدينة نصر",
+              "address": "١٢ شارع عباس العقاد، القاهرة",
+              "address_line": "١٢ شارع عباس العقاد",
+              "city": "القاهرة",
+              "phone": "+20224701234",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "f93ea768-e58f-403e-a4b0-5ea25e0b0e39",
+            "service_id": "0bb9980d-1cf9-4c6f-8ba1-9a5f515392b9",
+            "category_id": "72a28d01-ccff-4bd4-a73a-fa27aeae6497",
+            "category": "أسنان أطفال",
+            "doctor_profile_id": "baac6a24-4809-472f-b93f-898beb701d8e",
+            "branch_id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+            "booking_mode": "instant",
+            "duration_minutes": 30,
+            "price_minor": 45000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "د. ندى عادل",
+            "doctor_specialty": "أسنان أطفال",
+            "doctor_gender": "female",
+            "doctor_bio": "طبيب أسنان متخصص في أسنان أطفال",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/26.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/26.jpg",
+            "doctor_card_color": "#C9452F",
+            "doctor": {
+              "id": "baac6a24-4809-472f-b93f-898beb701d8e",
+              "name": "د. ندى عادل",
+              "specialty": "أسنان أطفال",
+              "gender": "female",
+              "bio": "طبيب أسنان متخصص في أسنان أطفال",
+              "photo_url": "https://randomuser.me/api/portraits/women/26.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/26.jpg",
+              "card_color": "#C9452F"
+            },
+            "branch_name": "فرع مدينة نصر",
+            "branch": {
+              "id": "eacc0675-2ee8-4c65-893d-3c91f23087a2",
+              "name": "فرع مدينة نصر",
+              "address": "١٢ شارع عباس العقاد، القاهرة",
+              "address_line": "١٢ شارع عباس العقاد",
+              "city": "القاهرة",
+              "phone": "+20224701234",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          },
+          {
+            "id": "fba7ec17-3f05-4a03-9d75-9b4d5e13abfb",
+            "service_id": "f4929ae6-6a3f-442c-b251-7bc7b201d41f",
+            "category_id": "0ec1bfbc-6ca4-4de3-b0a5-1402ba4b9fcb",
+            "category": "حشو تجميلي",
+            "doctor_profile_id": "ede8d8f0-41ef-4b8c-b49c-b596f6dbfbba",
+            "branch_id": "feeecab2-e178-4899-b3f3-587273513b15",
+            "booking_mode": "instant",
+            "duration_minutes": 30,
+            "price_minor": 60000,
+            "currency": "EGP",
+            "collection_policy": "pay_at_clinic",
+            "doctor_name": "منى فؤاد",
+            "doctor_specialty": "حشو تجميلي",
+            "doctor_gender": null,
+            "doctor_bio": "طبيبة أسنان",
+            "doctor_photo_url": "https://randomuser.me/api/portraits/women/35.jpg",
+            "doctor_avatar_url": "https://randomuser.me/api/portraits/women/35.jpg",
+            "doctor_card_color": null,
+            "doctor": {
+              "id": "ede8d8f0-41ef-4b8c-b49c-b596f6dbfbba",
+              "name": "منى فؤاد",
+              "specialty": "حشو تجميلي",
+              "gender": null,
+              "bio": "طبيبة أسنان",
+              "photo_url": "https://randomuser.me/api/portraits/women/35.jpg",
+              "avatar_url": "https://randomuser.me/api/portraits/women/35.jpg",
+              "card_color": null
+            },
+            "branch_name": "فرع الزمالك",
+            "branch": {
+              "id": "feeecab2-e178-4899-b3f3-587273513b15",
+              "name": "فرع الزمالك",
+              "address": "٥ شارع البرازيل، القاهرة",
+              "address_line": "٥ شارع البرازيل",
+              "city": "القاهرة",
+              "phone": "+20227350011",
+              "opening_hours": {
+                "fri": "",
+                "mon": "09:00 - 17:00",
+                "sat": "09:00 - 17:00",
+                "sun": "09:00 - 17:00",
+                "thu": "09:00 - 17:00",
+                "tue": "09:00 - 17:00",
+                "wed": "09:00 - 17:00"
+              },
+              "latitude": null,
+              "longitude": null,
+              "timezone": "Africa/Cairo"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/providers/d5eb2c1a-3d0f-4217-81fd-cd028ebe1760/branches": {
+      "status": 403,
+      "ms": 239,
+      "headers": {
+        "content-type": "application/json",
+        "x-vercel-id": "pdx1::fra1::55hgg-1797721198925-e8a0cd9e2ffc",
+        "cache-control": "no-cache, private",
+        "x-vercel-cache": "BYPASS"
+      },
+      "body": {
+        "message": "This action is unauthorized."
+      }
+    }
+  }
+}

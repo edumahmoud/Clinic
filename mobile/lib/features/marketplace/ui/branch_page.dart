@@ -16,6 +16,7 @@ class BranchPage extends StatelessWidget {
     this.address,
     this.phone,
     this.hours,
+    this.week,
     super.key,
   });
 
@@ -24,6 +25,10 @@ class BranchPage extends StatelessWidget {
   final String? address;
   final String? phone;
   final String? hours;
+
+  /// The week as the API sends it: a day code to its hours. A day named with
+  /// nothing is closed.
+  final Map<String, String>? week;
 
   @override
   Widget build(BuildContext context) {
@@ -59,7 +64,7 @@ class BranchPage extends StatelessWidget {
               value: phone,
               latin: true,
             ),
-            _Hours(hours: hours),
+            _Hours(hours: hours, week: week),
           ],
         ),
       ),
@@ -124,14 +129,28 @@ class _Field extends StatelessWidget {
 
 /// The week as the branch states it, or a dash when the data carries none.
 class _Hours extends StatelessWidget {
-  const _Hours({required this.hours});
+  const _Hours({required this.hours, required this.week});
 
   final String? hours;
+  final Map<String, String>? week;
+
+  /// The API's day codes, in the order a week is read here.
+  static const List<String> _order = <String>[
+    'sat',
+    'sun',
+    'mon',
+    'tue',
+    'wed',
+    'thu',
+    'fri',
+  ];
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final String text = (hours ?? '').trim();
+    final Map<String, String>? days = week;
+    final String line = (hours ?? '').trim();
+
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -150,10 +169,44 @@ class _Hours extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text(
-            text.isEmpty ? l10n.t('branch.empty') : text,
-            style: const TextStyle(fontSize: 13, color: AppColors.text),
-          ),
+          if (days == null || days.isEmpty)
+            Text(
+              line.isEmpty ? l10n.t('branch.empty') : line,
+              style: const TextStyle(fontSize: 13, color: AppColors.text),
+            )
+          else
+            for (final String day in _order)
+              if (days.containsKey(day))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          l10n.t('day.$day'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Text(
+                          days[day]!.isEmpty
+                              ? l10n.t('branch.closed')
+                              : days[day]!,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: days[day]!.isEmpty
+                                ? AppColors.subtle
+                                : AppColors.text,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
         ],
       ),
     );

@@ -93,6 +93,7 @@ class Offering {
     this.doctorGender,
     this.doctorCardColor,
     this.branchAddress,
+    this.branchHours,
     this.branchPhone,
     this.branchOpeningHours,
     this.branchLat,
@@ -125,6 +126,10 @@ class Offering {
   /// draws the card in it; the doctor's own choice, not a rotation.
   final String? doctorCardColor;
   final String? branchAddress;
+
+  /// The branch's week as the API sends it inside the offering: a day to its
+  /// hours. A day it names with nothing is closed.
+  final Map<String, String>? branchHours;
   final String? branchPhone;
   final String? branchOpeningHours;
   final double? branchLat;
@@ -142,27 +147,43 @@ class Offering {
     priceMinor: int.tryParse('${json['price_minor']}') ?? 0,
     currency: (json['currency'] as String?) ?? '',
     collectionPolicy: (json['collection_policy'] as String?) ?? '',
-    doctorName: json['doctor_name'] as String?,
-    branchName: json['branch_name'] as String?,
+    doctorName:
+        (json['doctor_name'] as String?) ?? _nestedText(json, 'doctor', 'name'),
+    branchName:
+        (json['branch_name'] as String?) ?? _nestedText(json, 'branch', 'name'),
     category: _firstUrl(json, <String>[
       'category',
       'category_name',
       'category_slug',
     ]),
-    doctorSpecialty: json['doctor_specialty'] as String?,
-    doctorPhotoUrl: _firstUrl(json, <String>[
-      'doctor_photo_url',
-      'doctor_avatar_url',
-      'photo_url',
-      'avatar_url',
-    ]),
-    doctorGender: json['doctor_gender'] as String?,
+    doctorSpecialty:
+        (json['doctor_specialty'] as String?) ??
+        _nestedText(json, 'doctor', 'specialty'),
+    // The picture is on the flat field on some deployments and inside the
+    // nested doctor on the live one; either address is drawn.
+    doctorPhotoUrl:
+        _firstUrl(json, <String>[
+          'doctor_photo_url',
+          'doctor_avatar_url',
+          'photo_url',
+          'avatar_url',
+        ]) ??
+        _nestedUrl(json, 'doctor'),
+    doctorGender:
+        (json['doctor_gender'] as String?) ??
+        _nestedText(json, 'doctor', 'gender'),
     doctorCardColor:
         (json['doctor_card_color'] as String?) ??
-        (json['card_color'] as String?),
-    branchAddress: json['branch_address'] as String?,
-    branchPhone: json['branch_phone'] as String?,
+        (json['card_color'] as String?) ??
+        _nestedText(json, 'doctor', 'card_color'),
+    branchAddress:
+        (json['branch_address'] as String?) ??
+        _nestedText(json, 'branch', 'address'),
+    branchPhone:
+        (json['branch_phone'] as String?) ??
+        _nestedText(json, 'branch', 'phone'),
     branchOpeningHours: json['branch_opening_hours'] as String?,
+    branchHours: _nestedHours(json),
     branchLat: double.tryParse('${json['branch_lat'] ?? ''}'),
     branchLng: double.tryParse('${json['branch_lng'] ?? ''}'),
   );
@@ -185,6 +206,7 @@ class Offering {
     if (doctorGender != null) 'doctor_gender': doctorGender,
     if (doctorCardColor != null) 'doctor_card_color': doctorCardColor,
     if (branchAddress != null) 'branch_address': branchAddress,
+    if (branchHours != null) 'branch_hours': branchHours,
     if (branchPhone != null) 'branch_phone': branchPhone,
     if (branchOpeningHours != null) 'branch_opening_hours': branchOpeningHours,
     if (branchLat != null) 'branch_lat': branchLat,
@@ -290,6 +312,48 @@ class ServiceCategory {
     'sort_order': sortOrder,
     'services_count': servicesCount,
   };
+}
+
+/// A field the API puts inside a nested object (`doctor`, `branch`).
+String? _nestedText(Map<String, dynamic> json, String object, String key) {
+  final Object? nested = json[object];
+  if (nested is! Map) {
+    return null;
+  }
+  final Object? value = nested[key];
+  if (value is String && value.trim().isNotEmpty) {
+    return value.trim();
+  }
+  return null;
+}
+
+/// The doctor's picture inside the nested `doctor` object.
+String? _nestedUrl(Map<String, dynamic> json, String object) {
+  final Object? nested = json[object];
+  if (nested is! Map) {
+    return null;
+  }
+  return _firstUrl(
+    Map<String, dynamic>.from(nested),
+    <String>['photo_url', 'avatar_url'],
+  );
+}
+
+/// The branch's week, inside the nested `branch` object: a day to its hours.
+Map<String, String>? _nestedHours(Map<String, dynamic> json) {
+  final Object? branch = json['branch'];
+  if (branch is! Map) {
+    return null;
+  }
+  final Object? raw = branch['opening_hours'];
+  if (raw is! Map) {
+    return null;
+  }
+  final out = <String, String>{};
+  raw.forEach((Object? day, Object? value) {
+    out['$day'] = '${value ?? ''}'.trim();
+  });
+  return out.isEmpty ? null : out;
 }
 
 String? _firstUrl(Map<String, dynamic> json, List<String> keys) {
