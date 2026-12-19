@@ -98,6 +98,7 @@ class FakeBackend {
             'currency': 'EGP',
             'collection_policy': 'at_clinic',
             'doctor_name': 'Dr. Hala Mansour',
+            'doctor_gender': 'female',
             'branch_name': 'Nasr City',
           },
         ],

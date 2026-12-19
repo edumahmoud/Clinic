@@ -57,7 +57,7 @@ void main() {
     expect(find.text('عيادة النور'), findsWidgets);
     // The centre's own catalogue: its doctors, its services, its branch.
     expect(find.text('Dr. Hala Mansour'), findsWidgets);
-    expect(find.text('كشف أسنان'), findsWidgets);
+    expect(find.text('أسنان'), findsWidgets);
     // The branch sits below the fold of a 390×844 phone.
     await tester.drag(find.byType(ListView).first, const Offset(0, -420));
     await settle(tester);
@@ -76,17 +76,19 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    expect(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.byType(NavigationDestination),
-      ),
-      findsNWidgets(4),
-    );
+    for (final String label in <String>['الرئيسية', 'الأطباء', 'حجوزاتي', 'حسابي']) {
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('bottom-bar')),
+          matching: find.text(label),
+        ),
+        findsOneWidget,
+      );
+    }
 
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byKey(const Key('bottom-bar')),
         matching: find.text('الأطباء'),
       ),
     );
@@ -100,7 +102,7 @@ void main() {
     await settle(tester);
 
     expect(find.byType(DoctorPage), findsOneWidget);
-    expect(find.text('كشف أسنان'), findsWidgets);
+    expect(find.text('أسنان'), findsWidgets);
     expect(find.text('احجز موعد'), findsWidgets);
   });
 
@@ -121,18 +123,21 @@ void main() {
     expect(find.textContaining('ج.م'), findsOneWidget);
   });
 
-  testWidgets('the medical record sits inside the account in a centre build',
-      (tester) async {
+  testWidgets('the medical record sits inside the account in a centre build', (
+    tester,
+  ) async {
     AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
     final harness = Harness(backend: centreBackend());
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    await tester.tap(find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text('حسابي'),
-    ));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('bottom-bar')),
+        matching: find.text('حسابي'),
+      ),
+    );
     await settle(tester);
 
     expect(find.text('السجل الطبي'), findsOneWidget);

@@ -10,6 +10,7 @@ import '../../appointments/data/appointment_view.dart';
 import '../../appointments/models/appointment.dart';
 import '../../appointments/ui/booking_details_page.dart';
 import '../../auth/models/user.dart';
+import '../../../core/widgets/doctor_avatar.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../../marketplace/ui/clinic_page.dart';
 import '../../marketplace/ui/search_page.dart';
@@ -103,7 +104,9 @@ class _HomePageState extends State<HomePage> {
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: AppSpacing.xxl),
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+                  child: Center(
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
+                  ),
                 )
               else if (_error != null)
                 ErrorView(error: _error!, onRetry: _load)
@@ -113,12 +116,12 @@ class _HomePageState extends State<HomePage> {
                   onOpen: _next == null
                       ? null
                       : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => BookingDetailsPage(
+                          MaterialPageRoute<void>(
+                            builder: (_) => BookingDetailsPage(
                               appointmentId: _next!.appointment.id,
                             ),
-                            ),
                           ),
+                        ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 _SectionHeader(
@@ -172,7 +175,10 @@ class _Header extends StatelessWidget {
     final name = user?.name ?? '';
     return Row(
       children: <Widget>[
-        InitialsAvatar(initials: name.isEmpty ? '?' : initialsOf(name), size: 44),
+        InitialsAvatar(
+          initials: name.isEmpty ? '?' : initialsOf(name),
+          size: 44,
+        ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
@@ -291,79 +297,122 @@ class NextAppointmentCard extends StatelessWidget {
     }
 
     final appointment = view!.appointment;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
+    // Only a real face or an illustration belongs on the card; a circle of
+    // initials at this size would be a wall between the patient and the time.
+    final hasFace =
+        (view!.doctorPhotoUrl ?? '').isNotEmpty ||
+        DoctorAvatar.illustrationFor(
+              gender: view!.doctorGender,
+              seed: view!.doctorId ?? view!.doctorName,
+            ) !=
+            null;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Container(
+          padding: EdgeInsetsDirectional.only(
+            top: AppSpacing.lg,
+            bottom: AppSpacing.lg,
+            start: AppSpacing.lg,
+            // Room for the doctor standing on the card's edge.
+            end: hasFace ? 104 : AppSpacing.lg,
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              const Icon(Icons.event_note_rounded, size: 16, color: Colors.white70),
-              const SizedBox(width: AppSpacing.sm),
+              Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.event_note_rounded,
+                    size: 16,
+                    color: Colors.white70,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Text(
+                    l10n.t('home.nextAppointment'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
               Text(
-                l10n.t('home.nextAppointment'),
+                view!.doctorName ??
+                    view!.serviceName ??
+                    l10n.t('appointments.details'),
                 style: const TextStyle(
-                  fontSize: 12,
-                  color: Colors.white70,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
                 ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                <String>[
+                  if (view!.serviceName != null) view!.serviceName!,
+                  if (view!.providerName != null) view!.providerName!,
+                ].join(' · '),
+                style: const TextStyle(fontSize: 12, color: Colors.white70),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 16,
+                    color: Colors.white70,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      formatDayTime(appointment.startsAt, locale),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: onOpen,
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.16),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(actionLabel ?? l10n.t('home.reschedule')),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            view!.doctorName ?? view!.serviceName ?? l10n.t('appointments.details'),
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
+        ),
+        if (hasFace)
+          PositionedDirectional(
+            bottom: -12,
+            end: 8,
+            child: DoctorAvatar(
+              name: view!.doctorName ?? '',
+              id: view!.doctorId,
+              gender: view!.doctorGender,
+              photoUrl: view!.doctorPhotoUrl,
+              size: 100,
+              circle: false,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            <String>[
-              if (view!.serviceName != null) view!.serviceName!,
-              if (view!.providerName != null) view!.providerName!,
-            ].join(' · '),
-            style: const TextStyle(fontSize: 12, color: Colors.white70),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: <Widget>[
-              const Icon(Icons.schedule_rounded, size: 16, color: Colors.white70),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  formatDayTime(appointment.startsAt, locale),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: onOpen,
-                style: TextButton.styleFrom(
-                  backgroundColor: Colors.white.withValues(alpha: 0.16),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                    vertical: AppSpacing.xs,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: Text(actionLabel ?? l10n.t('home.reschedule')),
-              ),
-            ],
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -436,7 +485,10 @@ class _ClinicRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       clinic.providerType,
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ],
                 ),

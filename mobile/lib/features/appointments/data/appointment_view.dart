@@ -15,6 +15,9 @@ class AppointmentView {
     this.doctorName,
     this.branchName,
     this.serviceName,
+    this.doctorId,
+    this.doctorGender,
+    this.doctorPhotoUrl,
   });
 
   final Appointment appointment;
@@ -22,12 +25,19 @@ class AppointmentView {
   final String? doctorName;
   final String? branchName;
   final String? serviceName;
+  final String? doctorId;
+  final String? doctorGender;
+  final String? doctorPhotoUrl;
 }
 
 class AppointmentPresenter {
   AppointmentPresenter(this._marketplace);
 
   final MarketplaceRepository _marketplace;
+
+  /// The app is Arabic first; the offering's Arabic name is the one a patient
+  /// booked against.
+  String localeOf() => 'ar';
 
   Future<AppointmentView> resolve(Appointment appointment) async {
     Offering? offering;
@@ -66,7 +76,10 @@ class AppointmentPresenter {
       providerName: providerName,
       doctorName: offering?.doctorName,
       branchName: offering?.branchName,
-      serviceName: service?.nameAr,
+      serviceName: service?.name(localeOf()),
+      doctorId: offering?.doctorProfileId,
+      doctorGender: offering?.doctorGender,
+      doctorPhotoUrl: offering?.doctorPhotoUrl,
     );
   }
 

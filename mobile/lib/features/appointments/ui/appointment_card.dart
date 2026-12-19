@@ -4,6 +4,7 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/initials_avatar.dart';
+import '../../marketplace/data/service_category.dart';
 import '../data/appointment_view.dart';
 
 /// The one appointment card: who, where, when, and what state it is in.
@@ -24,7 +25,8 @@ class AppointmentCard extends StatelessWidget {
     final l10n = L10n.of(context);
     final locale = Localizations.localeOf(context).languageCode;
     final appointment = view.appointment;
-    final title = view.doctorName ?? view.serviceName ?? l10n.t('appointments.details');
+    final title =
+        view.doctorName ?? view.serviceName ?? l10n.t('appointments.details');
 
     return Material(
       color: Colors.transparent,
@@ -78,7 +80,11 @@ class AppointmentCard extends StatelessWidget {
               const SizedBox(height: AppSpacing.md),
               Row(
                 children: <Widget>[
-                  const Icon(Icons.schedule_rounded, size: 16, color: AppColors.muted),
+                  const Icon(
+                    Icons.schedule_rounded,
+                    size: 16,
+                    color: AppColors.muted,
+                  ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
@@ -91,7 +97,11 @@ class AppointmentCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    formatMoney(appointment.priceMinor, appointment.currency, locale),
+                    formatMoney(
+                      appointment.priceMinor,
+                      appointment.currency,
+                      locale,
+                    ),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -109,7 +119,8 @@ class AppointmentCard extends StatelessWidget {
 
   String _subtitle(L10n l10n) {
     final parts = <String>[
-      if (view.serviceName != null && view.doctorName != null) view.serviceName!,
+      if (view.serviceName != null && view.doctorName != null)
+        '${view.serviceName!} · ${l10n.t('cat.${categoryOfName(view.serviceName!)}')}',
       if (view.providerName != null) view.providerName!,
       if (view.branchName != null) view.branchName!,
     ];
@@ -130,7 +141,11 @@ class AppointmentCard extends StatelessWidget {
     if (parts.isEmpty) {
       return '?';
     }
-    return parts.take(2).map((part) => part.substring(0, 1)).join().toUpperCase();
+    return parts
+        .take(2)
+        .map((part) => part.substring(0, 1))
+        .join()
+        .toUpperCase();
   }
 }
 

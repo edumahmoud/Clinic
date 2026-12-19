@@ -5,7 +5,7 @@ import '../../../core/config.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/initials_avatar.dart';
+import '../../../core/widgets/doctor_avatar.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/models/appointment.dart';
@@ -13,6 +13,7 @@ import '../../auth/ui/brand_mark.dart';
 import '../../booking/ui/slot_picker_page.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/data/service_category.dart';
 import '../../marketplace/models/marketplace.dart';
 import 'home_page.dart';
 
@@ -44,6 +45,7 @@ class _CenterHomeState extends State<CenterHome> {
   ClinicProvider? _provider;
   Cached<ClinicCatalogue>? _catalogue;
   AppointmentView? _next;
+  String? _category;
 
   @override
   void didChangeDependencies() {
@@ -262,6 +264,19 @@ class _CenterHomeState extends State<CenterHome> {
                 const SizedBox(height: AppSpacing.xl),
                 Text(l10n.t('doctors.services'), style: _sectionTitle),
                 const SizedBox(height: AppSpacing.sm),
+                _CategoryChips(
+                  categories: <String>[
+                    for (final String category in serviceCategories)
+                      if (services.any(
+                        (ProviderService s) => categoryOf(s) == category,
+                      ))
+                        category,
+                  ],
+                  selected: _category,
+                  onSelect: (String? category) =>
+                      setState(() => _category = category),
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 GridView.count(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -273,29 +288,30 @@ class _CenterHomeState extends State<CenterHome> {
                   mainAxisExtent: 78,
                   children: <Widget>[
                     for (final ProviderService service in services)
-                      _ServiceTile(
-                        name: service.name(locale),
-                        price: _lowestPrice(catalogue!, service),
-                        currency: _currency(catalogue, service),
-                        onTap: () {
-                          final offering = _cheapestOffering(
-                            catalogue,
-                            service,
-                          );
-                          if (offering == null) {
-                            return;
-                          }
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => SlotPickerPage(
-                                offering: offering,
-                                providerName: provider.displayName,
-                                serviceName: service.name(locale),
+                      if (_category == null || categoryOf(service) == _category)
+                        _ServiceTile(
+                          name: service.name(locale),
+                          price: _lowestPrice(catalogue!, service),
+                          currency: _currency(catalogue, service),
+                          onTap: () {
+                            final offering = _cheapestOffering(
+                              catalogue,
+                              service,
+                            );
+                            if (offering == null) {
+                              return;
+                            }
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => SlotPickerPage(
+                                  offering: offering,
+                                  providerName: provider.displayName,
+                                  serviceName: service.name(locale),
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            );
+                          },
+                        ),
                   ],
                 ),
               ],
@@ -406,8 +422,10 @@ class _DoctorChip extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              PhotoAvatar(
-                initials: doctor.initials,
+              DoctorAvatar(
+                name: doctor.name,
+                id: doctor.id,
+                gender: doctor.gender,
                 photoUrl: doctor.photoUrl,
                 size: 40,
               ),
@@ -623,6 +641,67 @@ class _BranchCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The centre's categories as a row of chips, "all" first. Choosing one filters
+/// the grid below without moving the page.
+class _CategoryChips extends StatelessWidget {
+  const _CategoryChips({
+    required this.categories,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> categories;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  static const Color _active = Color(0xFF3FB6B0);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final entries = <MapEntry<String?, String>>[
+      MapEntry<String?, String>(null, l10n.t('home.all')),
+      for (final String category in categories)
+        MapEntry<String?, String>(category, l10n.t('cat.$category')),
+    ];
+
+    return SizedBox(
+      height: 34,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: entries.length,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (BuildContext context, int index) {
+          final entry = entries[index];
+          final active = entry.key == selected;
+          return GestureDetector(
+            onTap: () => onSelect(entry.key),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: active ? _active : AppColors.background,
+                borderRadius: BorderRadius.circular(17),
+                border: Border.all(color: active ? _active : AppColors.border),
+              ),
+              child: Text(
+                entry.value,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: active ? Colors.white : AppColors.muted,
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

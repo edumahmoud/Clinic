@@ -49,6 +49,7 @@ flutter:
     # The centre's logo is dropped here by tools/build_center.sh; the file that
     # ships in the repo is the neutral mark, used only when nothing is passed.
     - assets/branding/
+    - assets/doctors/
   fonts:
     - family: IBMPlexSansArabic
       fonts:

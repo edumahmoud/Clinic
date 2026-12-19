@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../marketplace/data/service_category.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../appointments/data/appointments_repository.dart';
@@ -115,7 +116,14 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.md),
-                  _Row(label: l10n.t('clinics.offering'), value: widget.serviceName),
+                  _Row(
+                    label: l10n.t('clinics.offering'),
+                    value: widget.serviceName,
+                  ),
+                  _Row(
+                    label: l10n.t('booking.category'),
+                    value: l10n.t('cat.${categoryOfName(widget.serviceName)}'),
+                  ),
                   _Row(
                     label: l10n.t('clinics.doctors'),
                     value: widget.offering.doctorName ?? widget.providerName,
@@ -131,10 +139,9 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
                   ),
                   _Row(
                     label: l10n.t('appointments.duration'),
-                    value: l10n.t(
-                      'clinics.minutes',
-                      <String, Object?>{'count': widget.offering.durationMinutes},
-                    ),
+                    value: l10n.t('clinics.minutes', <String, Object?>{
+                      'count': widget.offering.durationMinutes,
+                    }),
                   ),
                   _Row(
                     label: l10n.t('appointments.price'),
@@ -146,10 +153,7 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
                             locale,
                           ),
                   ),
-                  _Row(
-                    label: l10n.t('booking.patient'),
-                    value: patientName,
-                  ),
+                  _Row(label: l10n.t('booking.patient'), value: patientName),
                   _Row(
                     label: l10n.t('appointments.status'),
                     value: widget.offering.paidOnline

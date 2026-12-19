@@ -1,5 +1,20 @@
 import 'package:intl/intl.dart';
 
+/// What the patient sees on a service card. The catalogue calls a visit a
+/// "كشف"; the app says what the visit is for and drops the word.
+String cleanServiceName(String name) {
+  var text = name.trim();
+  for (final String prefix in <String>['كشف وفحص', 'كشف', 'فحص']) {
+    if (text == prefix) {
+      continue;
+    }
+    if (text.startsWith('$prefix ')) {
+      text = text.substring(prefix.length).trim();
+    }
+  }
+  return text;
+}
+
 const String _arabicIndic = '٠١٢٣٤٥٦٧٨٩';
 const String _persian = '۰۱۲۳۴۵۶۷۸۹';
 

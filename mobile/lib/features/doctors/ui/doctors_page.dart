@@ -5,7 +5,7 @@ import '../../../core/config.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/initials_avatar.dart';
+import '../../../core/widgets/doctor_avatar.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/models/user.dart';
 import '../../booking/ui/slot_picker_page.dart';
@@ -22,6 +22,7 @@ class CenterDoctor {
     required this.serviceNames,
     this.specialty,
     this.photoUrl,
+    this.gender,
   });
 
   final String id;
@@ -33,6 +34,7 @@ class CenterDoctor {
   /// the doctor does and to a circle of initials.
   final String? specialty;
   final String? photoUrl;
+  final String? gender;
 
   String get initials => initialsOf(name);
 
@@ -81,6 +83,7 @@ List<CenterDoctor> groupDoctors(ClinicCatalogue catalogue, String locale) {
         serviceNames: names.toList(growable: false),
         specialty: _first(offerings, (Offering o) => o.doctorSpecialty),
         photoUrl: _first(offerings, (Offering o) => o.doctorPhotoUrl),
+        gender: _first(offerings, (Offering o) => o.doctorGender),
       ),
     );
   }
@@ -242,8 +245,10 @@ class _DoctorCard extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              PhotoAvatar(
-                initials: doctor.initials,
+              DoctorAvatar(
+                name: doctor.name,
+                id: doctor.id,
+                gender: doctor.gender,
                 photoUrl: doctor.photoUrl,
                 size: 44,
               ),
@@ -330,8 +335,10 @@ class DoctorPage extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                PhotoAvatar(
-                  initials: doctor.initials,
+                DoctorAvatar(
+                  name: doctor.name,
+                  id: doctor.id,
+                  gender: doctor.gender,
                   photoUrl: doctor.photoUrl,
                   size: 56,
                 ),

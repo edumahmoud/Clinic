@@ -1,3 +1,4 @@
+import '../../../core/format.dart' show cleanServiceName;
 import '../../auth/models/user.dart' show initialsOf;
 
 /// A clinic on the platform, from `GET /marketplace/providers`.
@@ -42,6 +43,7 @@ class ProviderService {
     required this.nameAr,
     required this.nameEn,
     required this.defaultDurationMinutes,
+    this.category,
   });
 
   final String id;
@@ -49,17 +51,24 @@ class ProviderService {
   final String nameEn;
   final int defaultDurationMinutes;
 
+  /// The centre's own category for this service. The API does not send one
+  /// yet, so it is guessed from the name until it does.
+  final String? category;
+
   factory ProviderService.fromJson(Map<String, dynamic> json) => ProviderService(
         id: '${json['id']}',
         nameAr: (json['name_ar'] as String?) ?? '',
         nameEn: (json['name_en'] as String?) ?? '',
         defaultDurationMinutes:
             int.tryParse('${json['default_duration_minutes']}') ?? 0,
+        category: (json['category'] as String?) ?? (json['category_slug'] as String?),
       );
 
-  String name(String locale) => locale == 'ar'
-      ? (nameAr.isEmpty ? nameEn : nameAr)
-      : (nameEn.isEmpty ? nameAr : nameEn);
+  String name(String locale) => cleanServiceName(
+        locale == 'ar'
+            ? (nameAr.isEmpty ? nameEn : nameAr)
+            : (nameEn.isEmpty ? nameAr : nameEn),
+      );
 }
 
 /// One bookable combination of doctor, service and branch.
@@ -78,6 +87,7 @@ class Offering {
     this.branchName,
     this.doctorSpecialty,
     this.doctorPhotoUrl,
+    this.doctorGender,
     this.branchAddress,
     this.branchPhone,
     this.branchOpeningHours,
@@ -101,6 +111,7 @@ class Offering {
   // screens that need them light up without another round of app changes.
   final String? doctorSpecialty;
   final String? doctorPhotoUrl;
+  final String? doctorGender;
   final String? branchAddress;
   final String? branchPhone;
   final String? branchOpeningHours;
@@ -123,6 +134,7 @@ class Offering {
         branchName: json['branch_name'] as String?,
         doctorSpecialty: json['doctor_specialty'] as String?,
         doctorPhotoUrl: json['doctor_photo_url'] as String?,
+        doctorGender: json['doctor_gender'] as String?,
         branchAddress: json['branch_address'] as String?,
         branchPhone: json['branch_phone'] as String?,
         branchOpeningHours: json['branch_opening_hours'] as String?,
@@ -144,6 +156,7 @@ class Offering {
         'branch_name': branchName,
         if (doctorSpecialty != null) 'doctor_specialty': doctorSpecialty,
         if (doctorPhotoUrl != null) 'doctor_photo_url': doctorPhotoUrl,
+        if (doctorGender != null) 'doctor_gender': doctorGender,
         if (branchAddress != null) 'branch_address': branchAddress,
         if (branchPhone != null) 'branch_phone': branchPhone,
         if (branchOpeningHours != null) 'branch_opening_hours': branchOpeningHours,
