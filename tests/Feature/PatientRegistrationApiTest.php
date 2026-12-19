@@ -41,6 +41,7 @@ final class PatientRegistrationApiTest extends TestCase
     }
 
     private function verify(string $phone, string $code): TestResponse
+<<<<<<< ours
     {
         return $this->postJson('/api/v1/auth/patient/register/verify', [
             'phone' => $phone,
@@ -73,6 +74,43 @@ final class PatientRegistrationApiTest extends TestCase
 
         $response = $this->verify('0100 123 4567', $code);
 
+=======
+    {
+        return $this->postJson('/api/v1/auth/patient/register/verify', [
+            'phone' => $phone,
+            'code' => $code,
+        ]);
+    }
+
+    public function test_registering_starts_with_a_code_and_creates_nothing(): void
+    {
+        $response = $this->start();
+
+        $response->assertAccepted()
+            ->assertJsonPath('phone', '+201001234567')
+            ->assertJsonStructure(['phone', 'expires_at', 'sent', 'demo_code']);
+
+        // The demo deployment answers a seeded number with its code; no message leaves
+        // the test environment, which is what `sent` reports.
+        $this->assertMatchesRegularExpression('/^[0-9]{6}$/', (string) $response->json('demo_code'));
+
+        // No account, no patient record: the number has not proved itself yet.
+        $this->assertSame(0, DB::table('users')->where('phone', '+201001234567')->count());
+        $this->assertSame(0, DB::table('patients')->count());
+
+        $intent = (array) DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+        $this->assertNotNull($intent);
+        $this->assertNotSame((string) $response->json('demo_code'), $intent['code_hash']);
+        $this->assertTrue(Hash::check(self::PASSWORD, (string) $intent['password_hash']));
+    }
+
+    public function test_the_code_creates_the_account_with_a_verified_number(): void
+    {
+        $code = (string) $this->start()->assertAccepted()->json('demo_code');
+
+        $response = $this->verify('0100 123 4567', $code);
+
+>>>>>>> theirs
         $response->assertCreated()
             ->assertJsonPath('user.phone', '+201001234567')
             ->assertJsonPath('user.name', 'منى فؤاد')

@@ -127,7 +127,10 @@ final class PaymentBeforeVisitTest extends TestCase
     {
         $context = $this->context();
 
-        // The desk works today's list, so the visit has to be today's.
+        // The desk works today's list, so the visit has to be today's - and still ahead,
+        // because a visit whose time has passed leaves the list.
+        $this->travelTo(CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime(8, 0));
+
         $appointment = $this->makeAppointment(
             $context['provider'],
             $context['branch'],

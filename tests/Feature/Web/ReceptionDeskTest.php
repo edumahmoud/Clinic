@@ -6,6 +6,7 @@ namespace Tests\Feature\Web;
 
 use App\Livewire\ReceptionDesk;
 use App\Models\User;
+use App\Support\Display;
 use App\Support\FeatureGate;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -116,7 +117,7 @@ final class ReceptionDeskTest extends TestCase
 
         Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->assertDontSee($reference)
-            ->assertSee(__('app.desk.past_note', ['count' => \App\Support\Display::number(1)]));
+            ->assertSee(__('app.desk.past_note', ['count' => Display::number(1)]));
     }
 
     public function test_the_day_boundary_is_the_branchs_midnight_and_not_utcs(): void
@@ -168,6 +169,10 @@ final class ReceptionDeskTest extends TestCase
      */
     private function context(bool $withGrant = true): array
     {
+        // The desk's list is today's work, and a visit whose time has passed leaves it.
+        // The fixture day starts in the morning so its 09:00 visits are still ahead.
+        $this->travelTo(CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime(8, 0));
+
         $provider = $this->makeProvider();
         $branch = $this->makeBranch($provider);
         $service = $this->makeService($provider);
