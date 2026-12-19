@@ -49,7 +49,10 @@ final class RescheduleHistoryTest extends TestCase
 
         // The old visit is in the past as far as the list is concerned, but its row is
         // still there and says what became of it.
-        DB::table('appointments')->where('id', $original)->update(['starts_at' => now()->subDay(), 'ends_at' => now()->subDay()]);
+        DB::table('appointments')->where('id', $original)->update([
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->subDay()->addMinutes(30),
+        ]);
 
         $history = $this->getJson('/api/v1/me/appointments?scope=past')->assertOk();
 

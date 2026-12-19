@@ -317,15 +317,23 @@ final class PatientProfileController extends Controller
         return response((string) base64_decode((string) $photo['bytes_base64'], true), 200, [
             'Content-Type' => (string) $photo['mime_type'],
             'Content-Length' => (string) $photo['byte_size'],
-            // The URL changes when the picture does, so a cached copy is always right.
-            'Cache-Control' => 'public, max-age=31536000, immutable',
+            // The URL changes when the picture does, so a cached copy is right - and a
+            // day, not a year, is how long a copy outlives the picture being cleared.
+            'Cache-Control' => 'public, max-age=86400',
         ]);
     }
 
-    /** Where the picture is served from, versioned by the bytes it holds. */
+    /**
+     * Where the picture is served from, versioned by the bytes it holds.
+     *
+     * The router builds it, not a hand-written path: the API's prefix is not the same on
+     * every deployment (this one is served both under /api and, behind the platform's
+     * rewrite, under /), and a URL that repeats the prefix answers 404 on the client that
+     * trusted it. A relative path is returned; the caller's own base makes it absolute.
+     */
     private function photoPath(string $patientId, string $version): string
     {
-        return '/api/v1/patients/'.$patientId.'/photo?v='.$version;
+        return route('patients.photo.show', ['patient' => $patientId, 'v' => $version], false);
     }
 
     /**
@@ -355,13 +363,30 @@ final class PatientProfileController extends Controller
                 return asset('storage/'.$legacy);
             }
 
-            return $this->storedPhotoUrl($patientId);
+            $stored = $this->storedPhotoUrl($patientId);
+
+            return $stored === null ? null : $this->absolute($stored);
         }
 
-        return url($path);
+        return $this->absolute($path);
     }
 
-    /** The URL of the picture in the row, versioned by its bytes, or null. */
+    /**
+     * The URL a client can call, against the host this request came in on.
+     *
+     * Not against APP_URL: on a deployment whose APP_URL carries the API prefix,
+     * prefixing the router's own path with it produced /api/api/v1/... and a picture
+     * that never loaded.
+     */
+    private function absolute(string $path): string
+    {
+        $relative = str_starts_with($path, '/') ? $path : '/'.$path;
+        $host = request()->getSchemeAndHttpHost();
+
+        return $host === '' ? url($relative) : $host.$relative;
+    }
+
+    /** The path of the picture in the row, versioned by its bytes, or null. */
     private function storedPhotoUrl(string $patientId): ?string
     {
         if ($patientId === '') {

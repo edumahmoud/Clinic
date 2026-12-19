@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Auth\PatientCodeDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
         // A client of this test's own: the suite's catch-all fake is registered first
         // and would answer for the provider, which is the same shadowing that hid the
         // cooldown refusal below.
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake([
             '*otp/deliver*' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
         ]);
@@ -74,7 +75,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
     public function test_a_provider_failure_is_answered_with_its_reason(): void
     {
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake([
             '*otp/deliver*' => Http::response(['error' => ['code' => 'INVALID_PHONE']], 422),
         ]);
@@ -200,8 +201,8 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'authevo_message_id' => null,
         ]);
 
-        app(\App\Auth\PatientCodeDispatcher::class)->queue(
-            \App\Auth\PatientCodeDispatcher::REGISTRATION,
+        app(PatientCodeDispatcher::class)->queue(
+            PatientCodeDispatcher::REGISTRATION,
             $id,
             $phone,
             '123456',
