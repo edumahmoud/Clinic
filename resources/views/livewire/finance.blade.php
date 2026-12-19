@@ -32,9 +32,9 @@
         @else
             <div class="stats">
                 @foreach ($totals as $total)
-                    <x-ui.stat :label="__('app.finance.collected').' · '.$total['currency']" :value="number_format($total['collected_minor'] / 100, 2)" :foot="__('app.finance.entries').': '.$total['entries']" />
-                    <x-ui.stat :label="__('app.finance.refunded').' · '.$total['currency']" :value="number_format($total['refunded_minor'] / 100, 2)" :foot="$total['currency']" />
-                    <x-ui.stat :label="__('app.finance.net').' · '.$total['currency']" :value="number_format($total['net_minor'] / 100, 2)" :foot="$range['from'].' – '.$range['to']" />
+                    <x-ui.stat :label="__('app.finance.collected').' · '.$total['currency']" :value="\App\Support\Display::money($total['collected_minor'])" :foot="__('app.finance.entries').': '.\App\Support\Display::number($total['entries'])" />
+                    <x-ui.stat :label="__('app.finance.refunded').' · '.$total['currency']" :value="\App\Support\Display::money($total['refunded_minor'])" :foot="$total['currency']" />
+                    <x-ui.stat :label="__('app.finance.net').' · '.$total['currency']" :value="\App\Support\Display::money($total['net_minor'])" :foot="$rangeLabel" />
                 @endforeach
             </div>
 
@@ -54,10 +54,10 @@
                         @foreach ($totals as $total)
                             <tr wire:key="total-{{ $total['currency'] }}">
                                 <td>{{ $total['currency'] }}</td>
-                                <td class="money">{{ number_format($total['collected_minor'] / 100, 2) }}</td>
-                                <td class="money">{{ number_format($total['refunded_minor'] / 100, 2) }}</td>
-                                <td class="money"><strong>{{ number_format($total['net_minor'] / 100, 2) }}</strong></td>
-                                <td class="num">{{ $total['entries'] }}</td>
+                                <td class="money">{{ \App\Support\Display::money($total['collected_minor']) }}</td>
+                                <td class="money">{{ \App\Support\Display::money($total['refunded_minor']) }}</td>
+                                <td class="money"><strong>{{ \App\Support\Display::money($total['net_minor']) }}</strong></td>
+                                <td class="num">{{ \App\Support\Display::number($total['entries']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>
@@ -81,12 +81,12 @@
                         <tbody>
                             @foreach ($rows as $row)
                                 <tr wire:key="row-{{ $row['day'] }}-{{ $row['branch_id'] }}-{{ $row['currency'] }}">
-                                    <td class="num nowrap">{{ $row['day'] }}</td>
+                                    <td class="num nowrap">{{ \App\Support\Display::date($row['day'].' 12:00:00') }}</td>
                                     <td>{{ $branchNames[$row['branch_id']] ?? $row['branch_id'] }}</td>
                                     <td>{{ $row['currency'] }}</td>
-                                    <td class="money">{{ number_format($row['collected_minor'] / 100, 2) }}</td>
-                                    <td class="money">{{ number_format($row['refunded_minor'] / 100, 2) }}</td>
-                                    <td class="money">{{ number_format($row['net_minor'] / 100, 2) }}</td>
+                                    <td class="money">{{ \App\Support\Display::money($row['collected_minor']) }}</td>
+                                    <td class="money">{{ \App\Support\Display::money($row['refunded_minor']) }}</td>
+                                    <td class="money">{{ \App\Support\Display::money($row['net_minor']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

@@ -19,10 +19,10 @@
             </div>
         @else
             <div class="stats">
-                <x-ui.stat :label="__('app.today.appointments')" :value="$stats['today']" :foot="__('app.today.appointments_foot')" />
-                <x-ui.stat :label="__('app.today.waiting')" :value="$stats['waiting']" :foot="__('app.today.waiting_foot')" />
-                <x-ui.stat :label="__('app.today.notes')" :value="$stats['notes']" :foot="__('app.today.notes_foot')" />
-                <x-ui.stat :label="__('app.today.done')" :value="$stats['done']" :foot="__('app.today.done_foot')" />
+                <x-ui.stat :label="__('app.today.appointments')" :value="\App\Support\Display::number($stats['today'])" :foot="__('app.today.appointments_foot')" />
+                <x-ui.stat :label="__('app.today.waiting')" :value="\App\Support\Display::number($stats['waiting'])" :foot="__('app.today.waiting_foot')" />
+                <x-ui.stat :label="__('app.today.notes')" :value="\App\Support\Display::number($stats['notes'])" :foot="__('app.today.notes_foot')" />
+                <x-ui.stat :label="__('app.today.done')" :value="\App\Support\Display::number($stats['done'])" :foot="__('app.today.done_foot')" />
             </div>
 
             <div class="split">
@@ -79,7 +79,7 @@
                                 <div class="next-list">
                                     @foreach ($nextSteps as $step)
                                         <div class="next-item">
-                                            <span class="n">{{ $loop->iteration }}</span>
+                                            <span class="n">\App\Support\Display::number($loop->iteration)</span>
                                             <div>
                                                 <p>{{ $step['title'] }}</p>
                                                 <small>{{ $step['note'] }}</small>
@@ -98,10 +98,10 @@
                         <div class="card-head"><h2>{{ __('app.desk.progress') }}</h2></div>
                         <div class="card-body">
                             <div class="steps">
-                                <div class="step"><span class="bullet">1</span><div><p class="label">{{ __('app.desk.step.check-in') }}</p></div></div>
-                                <div class="step"><span class="bullet">2</span><div><p class="label">{{ __('app.desk.step.start') }}</p></div></div>
-                                <div class="step"><span class="bullet">3</span><div><p class="label">{{ __('app.desk.step.record') }}</p><p class="note">{{ __('app.desk.waiting_record_reason') }}</p></div></div>
-                                <div class="step"><span class="bullet">4</span><div><p class="label">{{ __('app.desk.step.complete') }}</p></div></div>
+                                <div class="step"><span class="bullet">١</span><div><p class="label">{{ __('app.desk.step.check-in') }}</p></div></div>
+                                <div class="step"><span class="bullet">٢</span><div><p class="label">{{ __('app.desk.step.start') }}</p></div></div>
+                                <div class="step"><span class="bullet">٣</span><div><p class="label">{{ __('app.desk.step.record') }}</p><p class="note">{{ __('app.desk.waiting_record_reason') }}</p></div></div>
+                                <div class="step"><span class="bullet">٤</span><div><p class="label">{{ __('app.desk.step.complete') }}</p></div></div>
                             </div>
                         </div>
                     </div>

@@ -10,6 +10,7 @@ use App\Booking\AppointmentLifecycle;
 use App\Booking\AppointmentTransitions;
 use App\Booking\BranchTime;
 use App\Models\User;
+use App\Support\Display;
 use App\Support\FeatureGate;
 use App\Support\ShellContext;
 use Carbon\CarbonImmutable;
@@ -140,7 +141,7 @@ final class ReceptionDesk extends Component
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
-                    'time' => $startsAt->format('H:i').' – '.$endsAt->format('H:i'),
+                    'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
                     'actions' => array_values(array_filter(
                         self::DESK_ACTIONS,
                         static fn (string $action): bool => AppointmentTransitions::target($action, (string) $data['status']) !== null,
@@ -183,7 +184,7 @@ final class ReceptionDesk extends Component
 
         return view('livewire.reception-desk', [
             'appointments' => $appointments,
-            'day' => $dayStart->format('Y-m-d'),
+            'day' => Display::date($dayStart->toDateTimeString(), $timezone),
             'timezone' => $timezone,
             'gateOpen' => FeatureGate::enabled('G-06'),
             'counts' => $counts,

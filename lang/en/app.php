@@ -201,6 +201,7 @@ return [
         'hint' => 'Appointments from today onwards.',
         'empty' => 'No upcoming appointments.',
         'open_record' => 'Medical record',
+        'upcoming' => 'Upcoming appointments',
     ],
     'record' => [
         'visit' => 'Visit details',
@@ -212,6 +213,12 @@ return [
         'diagnosis' => 'Diagnosis',
         'notes' => 'Notes',
         'write' => 'Write the record',
+        'correct' => 'Add a correction',
+        'corrected' => 'The correction is added.',
+        'history' => 'The note and its corrections',
+        'current' => 'Current version',
+        'correction' => 'Correction',
+        'immutable_hint' => 'The original note never changes; a correction is added as a new version.',
         'saved' => 'The record is saved.',
         'refusals' => [
             'clinical_capability_required' => 'Reading medical records needs the clinical capability.',

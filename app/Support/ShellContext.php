@@ -56,7 +56,7 @@ final class ShellContext
         return null;
     }
 
-    /** A timezone as the Arabic screen shows it: the city first, the identifier after it. */
+    /** A timezone as the screen shows it: the city's name, never the technical identifier. */
     public static function timezoneLabel(string $timezone): string
     {
         $cities = [
@@ -71,7 +71,14 @@ final class ShellContext
 
         $city = $cities[$timezone] ?? null;
 
-        return $city === null ? $timezone : $city.' ('.$timezone.')';
+        if ($city !== null) {
+            return $city;
+        }
+
+        // An identifier nobody mapped still reads as a place, not as a path.
+        $tail = str_contains($timezone, '/') ? substr($timezone, (int) strrpos($timezone, '/') + 1) : $timezone;
+
+        return str_replace('_', ' ', $tail);
     }
 
     /** The clinic a screen belongs to when the URL names none: the person's first one. */

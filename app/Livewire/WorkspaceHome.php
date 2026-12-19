@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Membership\Workspace;
 use App\Models\User;
+use App\Support\Display;
 use App\Support\ShellContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -82,7 +83,7 @@ final class WorkspaceHome extends Component
             ->limit(6)
             ->get(['h.occurred_at', 'h.to_status', 'p.display_name as patient_name', 'b.name as branch_name', 'u.name as actor_name'])
             ->map(static fn (object $row): array => [
-                'time' => CarbonImmutable::parse((string) $row->occurred_at, 'UTC')->setTimezone('Africa/Cairo')->format('H:i'),
+                'time' => Display::time((string) $row->occurred_at),
                 'status' => (string) $row->to_status,
                 'patient' => $row->patient_name === null ? null : (string) $row->patient_name,
                 'branch' => $row->branch_name === null ? null : (string) $row->branch_name,
@@ -144,7 +145,10 @@ final class WorkspaceHome extends Component
                     'provider_id' => $providerId,
                     'provider_name' => (string) $entry['provider_name'],
                     'branch_name' => (string) $branch->name,
-                    'place' => trim(implode(' · ', array_filter([(string) $branch->city, ShellContext::timezoneLabel((string) $branch->timezone)]))),
+                    'place' => trim(implode(' · ', array_unique(array_filter([
+                        trim((string) $branch->city),
+                        ShellContext::timezoneLabel((string) $branch->timezone),
+                    ])))),
                     'timezone' => (string) $branch->timezone,
                     'roles' => $entry['roles'],
                     'capabilities' => $entry['capabilities'],

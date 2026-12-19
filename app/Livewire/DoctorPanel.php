@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Models\User;
+use App\Support\Display;
 use App\Support\FeatureGate;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -45,6 +46,8 @@ final class DoctorPanel extends Component
             ->where('a.provider_id', $this->provider)
             ->where('a.doctor_profile_id', $doctorId)
             ->where('a.starts_at', '>=', $from->toDateTimeString())
+            // The doctor's list is a work list: a cancelled or no-show visit is not work.
+            ->whereIn('a.status', ['confirmed', 'checked_in', 'in_progress', 'completed'])
             ->orderBy('a.starts_at')
             ->limit(100)
             ->get([
@@ -68,8 +71,8 @@ final class DoctorPanel extends Component
                     'status' => (string) $data['status'],
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
-                    'date' => $startsAt->format('Y-m-d'),
-                    'time' => $startsAt->format('H:i').' – '.$endsAt->format('H:i'),
+                    'date' => Display::date((string) $data['starts_at'], $timezone),
+                    'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
                 ];
             })
             ->all();

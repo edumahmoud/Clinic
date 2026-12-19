@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Reports\ProviderReports;
+use App\Support\Display;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -80,9 +81,9 @@ final class FinanceScreen extends Component
             ->limit(10)
             ->get(['t.type', 't.amount_minor', 't.currency', 't.occurred_at', 'u.name as actor_name'])
             ->map(static fn (object $row): array => [
-                'time' => CarbonImmutable::parse((string) $row->occurred_at, 'UTC')->setTimezone('Africa/Cairo')->format('Y-m-d H:i'),
+                'time' => Display::dateTime((string) $row->occurred_at),
                 'type' => (string) $row->type,
-                'amount' => number_format(((int) $row->amount_minor) / 100, 2),
+                'amount' => Display::money((int) $row->amount_minor),
                 'currency' => (string) $row->currency,
                 'actor' => $row->actor_name === null ? '—' : (string) $row->actor_name,
             ])
@@ -93,8 +94,8 @@ final class FinanceScreen extends Component
             'rows' => $report['rows'],
             'range' => $report['range'],
             // Read right to left, an unmarked "from – to" shows the end first; the
-            // isolates keep the two dates in the order the sentence says them.
-            'rangeLabel' => "\u{2066}".$report['range']['from'].' – '.$report['range']['to']."\u{2069}",
+            // formatter keeps the two dates in the order the sentence says them.
+            'rangeLabel' => Display::dateRange((string) $report['range']['from'], (string) $report['range']['to']),
             'branchNames' => $branchNames,
             'entries' => $entries,
         ]);

@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Medical\MedicalRecords;
 use App\Medical\MedicalRefused;
 use App\Models\User;
+use App\Support\Display;
 use App\Support\FeatureGate;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -48,6 +49,9 @@ final class MedicalRecordScreen extends Component
     /** @var array<string, mixed>|null */
     public ?array $record = null;
 
+    /** The newest row of the chain: what a correction has to point at. */
+    public ?string $currentId = null;
+
     public function mount(string $provider, string $appointment): void
     {
         $this->provider = $provider;
@@ -83,7 +87,8 @@ final class MedicalRecordScreen extends Component
                 'patient' => $data['display_name'] === null ? '—' : (string) $data['display_name'],
                 'doctor' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
                 'branch' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
-                'time' => $starts->format('Y-m-d H:i').' – '.$ends->format('H:i'),
+                'time' => Display::date((string) $data['starts_at'])
+                    .' · '.Display::timeRange($starts->format('H:i'), $ends->format('H:i')),
                 'status' => (string) $data['status'],
             ];
         }
@@ -104,13 +109,22 @@ final class MedicalRecordScreen extends Component
 
         $this->validate();
 
-        try {
-            $records->write($this->provider, $this->appointment, $this->actorId(), [
-                'diagnosis' => $this->diagnosis === '' ? null : $this->diagnosis,
-                'notes' => $this->notes === '' ? null : $this->notes,
-            ]);
+        $attributes = [
+            'diagnosis' => $this->diagnosis === '' ? null : $this->diagnosis,
+            'notes' => $this->notes === '' ? null : $this->notes,
+        ];
 
-            $this->notice = __('app.record.saved');
+        try {
+            // The note is append-only: the first save writes it, every later one is a
+            // correction that points at the newest row.
+            if ($this->currentId === null) {
+                $records->write($this->provider, $this->appointment, $this->actorId(), $attributes);
+                $this->notice = __('app.record.saved');
+            } else {
+                $records->correct($this->provider, $this->currentId, $this->actorId(), $attributes);
+                $this->notice = __('app.record.corrected');
+            }
+
             $this->diagnosis = '';
             $this->notes = '';
             $this->load();
@@ -130,9 +144,11 @@ final class MedicalRecordScreen extends Component
     {
         try {
             $this->record = app(MedicalRecords::class)->forStaff($this->provider, $this->appointment, $this->actorId());
+            $this->currentId = is_array($this->record['current'] ?? null) ? (string) $this->record['current']['id'] : null;
             $this->refusal = null;
         } catch (MedicalRefused $refused) {
             $this->record = null;
+            $this->currentId = null;
 
             // No note yet is the normal state before a doctor writes one, not a refusal.
             $this->refusal = $refused->reason === 'medical_record_not_found'

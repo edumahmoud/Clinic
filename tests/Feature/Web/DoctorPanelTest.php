@@ -52,6 +52,39 @@ final class DoctorPanelTest extends TestCase
             ->assertDontSee($context['other_reference']);
     }
 
+    public function test_a_second_save_appends_a_correction_instead_of_refusing(): void
+    {
+        $context = $this->context();
+
+        $screen = Livewire::test(MedicalRecordScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
+            ->set('diagnosis', 'Acute pharyngitis')
+            ->call('save')
+            ->assertSee(__('app.record.saved'));
+
+        // The same screen, once the note exists, offers a correction rather than a refusal.
+        $screen->set('diagnosis', 'Acute tonsillitis')
+            ->call('save')
+            ->assertSee(__('app.record.corrected'));
+
+        $rows = DB::table('medical_records')->where('appointment_id', $context['appointment'])->orderBy('created_at')->get();
+
+        $this->assertSame(2, $rows->count());
+        $this->assertNull($rows[0]->corrects_record_id);
+        $this->assertSame($rows[0]->id, $rows[1]->corrects_record_id);
+        $this->assertSame('Acute pharyngitis', $rows[0]->diagnosis);
+    }
+
+    public function test_the_doctor_list_leaves_out_a_cancelled_visit(): void
+    {
+        $context = $this->context();
+
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'cancelled_by_patient']);
+
+        Livewire::test(DoctorPanel::class, ['provider' => $context['provider']])
+            ->assertOk()
+            ->assertDontSee($context['reference']);
+    }
+
     public function test_a_doctor_writes_the_note_of_their_own_visit(): void
     {
         $context = $this->context();

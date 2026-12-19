@@ -121,6 +121,7 @@ p { margin: 0; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--s5); align-items: start; }
 .stack { display: flex; flex-direction: column; gap: var(--s4); }
+.note-entry { border: 1px solid var(--line); border-radius: var(--r2); padding: var(--s4); background: var(--surface); }
 .row { display: flex; align-items: center; gap: var(--s2); }
 .row.wrap { flex-wrap: wrap; }
 
@@ -150,14 +151,15 @@ p { margin: 0; }
 /* ===== الحقول ===== */
 .field { display: flex; flex-direction: column; gap: var(--s1); max-width: 320px; }
 .field label { font-size: var(--t-sm); font-weight: 600; color: var(--ink-2); }
-.field input, .field select {
+.field input, .field select, .field textarea {
   height: 38px; padding: 0 var(--s3); border: 1px solid var(--line); border-radius: var(--r1);
   font: inherit; font-size: var(--t-md); background: var(--surface); color: var(--ink); width: 100%;
 }
+.field textarea { height: auto; min-height: 96px; padding: var(--s2) var(--s3); line-height: 1.6; resize: vertical; }
 .field input::placeholder { color: #9AA9AE; }
-.field input:focus, .field select:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-tint); outline: none; }
+.field input:focus, .field select:focus, .field textarea:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-tint); outline: none; }
 .field .hint { font-size: var(--t-xs); color: var(--muted); }
-.field.has-error input { border-color: var(--danger); }
+.field.has-error input, .field.has-error textarea { border-color: var(--danger); }
 .field .error { font-size: var(--t-xs); color: var(--danger); }
 .field[disabled] input, .field input[disabled] { background: var(--line-2); color: var(--muted); }
 
@@ -242,6 +244,7 @@ body.app { background: var(--bg); }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: start; }
 .form-grid .span-2 { grid-column: span 2; }
 .form-grid .field { max-width: 320px; }
+.form-grid.wide .field { max-width: none; }
 .inline-form { display: flex; align-items: flex-end; gap: var(--s3); flex-wrap: wrap; }
 .inline-form .field { max-width: 200px; }
 .form-actions { display: flex; gap: var(--s2); align-items: center; margin-top: var(--s4); }

@@ -5,20 +5,22 @@
         :sub="__('app.doctor.hint')"
     >
         @php
+            // The list holds four states only, so these three buckets add up to it exactly.
             $counts = ['waiting' => 0, 'in_progress' => 0, 'completed' => 0];
             foreach ($appointments as $row) {
                 if ($row['status'] === 'checked_in' || $row['status'] === 'confirmed') { $counts['waiting']++; }
                 if ($row['status'] === 'in_progress') { $counts['in_progress']++; }
                 if ($row['status'] === 'completed') { $counts['completed']++; }
             }
+            $counts['total'] = count($appointments);
         @endphp
 
         @if ($appointments !== [])
             <div class="stats">
-                <x-ui.stat :label="__('app.today.appointments')" :value="count($appointments)" :foot="__('app.doctor.hint')" />
-                <x-ui.stat :label="__('app.today.waiting')" :value="$counts['waiting']" :foot="__('app.desk.step.check-in')" />
-                <x-ui.stat :label="__('app.appointment_status.in_progress')" :value="$counts['in_progress']" :foot="__('app.desk.step.record')" />
-                <x-ui.stat :label="__('app.today.done')" :value="$counts['completed']" :foot="__('app.desk.step.complete')" />
+                <x-ui.stat :label="__('app.doctor.upcoming')" :value="\App\Support\Display::number($counts['total'])" :foot="__('app.doctor.hint')" />
+                <x-ui.stat :label="__('app.today.waiting')" :value="\App\Support\Display::number($counts['waiting'])" :foot="__('app.desk.step.check-in')" />
+                <x-ui.stat :label="__('app.appointment_status.in_progress')" :value="\App\Support\Display::number($counts['in_progress'])" :foot="__('app.desk.step.record')" />
+                <x-ui.stat :label="__('app.today.done')" :value="\App\Support\Display::number($counts['completed'])" :foot="__('app.desk.step.complete')" />
             </div>
         @endif
 

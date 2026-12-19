@@ -9,10 +9,10 @@
         :branch="$branch"
     >
         <div class="stats">
-            <x-ui.stat :label="__('app.appointment_status.confirmed')" :value="$counts['expected']" :foot="__('app.desk.step.check-in')" />
-            <x-ui.stat :label="__('app.appointment_status.checked_in')" :value="$counts['arrived']" :foot="__('app.desk.step.start')" />
-            <x-ui.stat :label="__('app.appointment_status.in_progress')" :value="$counts['waiting']" :foot="__('app.desk.step.record')" />
-            <x-ui.stat :label="__('app.appointment_status.completed')" :value="$counts['done']" :foot="__('app.desk.step.complete')" />
+            <x-ui.stat :label="__('app.appointment_status.confirmed')" :value="\App\Support\Display::number($counts['expected'])" :foot="__('app.desk.step.check-in')" />
+            <x-ui.stat :label="__('app.appointment_status.checked_in')" :value="\App\Support\Display::number($counts['arrived'])" :foot="__('app.desk.step.start')" />
+            <x-ui.stat :label="__('app.appointment_status.in_progress')" :value="\App\Support\Display::number($counts['waiting'])" :foot="__('app.desk.step.record')" />
+            <x-ui.stat :label="__('app.appointment_status.completed')" :value="\App\Support\Display::number($counts['done'])" :foot="__('app.desk.step.complete')" />
         </div>
 
         <div class="split">
@@ -124,31 +124,31 @@
                     <div class="card-body">
                         <div class="steps">
                             <div class="step">
-                                <span class="bullet">1</span>
+                                <span class="bullet">١</span>
                                 <div>
                                     <p class="label">{{ __('app.desk.step.check-in') }}</p>
-                                    <p class="note">{{ $counts['expected'] }} {{ __('app.appointment_status.confirmed') }}</p>
+                                    <p class="note">{{ \App\Support\Display::number($counts['expected']) }} {{ __('app.appointment_status.confirmed') }}</p>
                                 </div>
                             </div>
                             <div class="step">
-                                <span class="bullet">2</span>
+                                <span class="bullet">٢</span>
                                 <div>
                                     <p class="label">{{ __('app.desk.step.start') }}</p>
-                                    <p class="note">{{ $counts['arrived'] }} {{ __('app.appointment_status.checked_in') }}</p>
+                                    <p class="note">{{ \App\Support\Display::number($counts['arrived']) }} {{ __('app.appointment_status.checked_in') }}</p>
                                 </div>
                             </div>
                             <div class="step">
-                                <span class="bullet">3</span>
+                                <span class="bullet">٣</span>
                                 <div>
                                     <p class="label">{{ __('app.desk.step.record') }}</p>
-                                    <p class="note">{{ $counts['waiting'] }} {{ __('app.appointment_status.in_progress') }}</p>
+                                    <p class="note">{{ \App\Support\Display::number($counts['waiting']) }} {{ __('app.appointment_status.in_progress') }}</p>
                                 </div>
                             </div>
                             <div class="step">
-                                <span class="bullet">4</span>
+                                <span class="bullet">٤</span>
                                 <div>
                                     <p class="label">{{ __('app.desk.step.complete') }}</p>
-                                    <p class="note">{{ $counts['done'] }} {{ __('app.appointment_status.completed') }}</p>
+                                    <p class="note">{{ \App\Support\Display::number($counts['done']) }} {{ __('app.appointment_status.completed') }}</p>
                                 </div>
                             </div>
                         </div>
