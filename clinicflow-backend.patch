@@ -1908,10 +1908,10 @@ index 1b0845b..466d320 100644
              'email' => $existingEmail,
 diff --git a/tests/Feature/StaffAccountCreationTest.php b/tests/Feature/StaffAccountCreationTest.php
 new file mode 100644
-index 0000000..f4fbaa8
+index 0000000..6cfe11e
 --- /dev/null
 +++ b/tests/Feature/StaffAccountCreationTest.php
-@@ -0,0 +1,241 @@
+@@ -0,0 +1,247 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -2006,10 +2006,16 @@ index 0000000..f4fbaa8
 +            ])
 +            ->assertOk();
 +
-+        // The desk opens on the password only the receptionist knows.
++        // The account is released: it is a member, and it can read its own membership
++        // now that the password is its own.
 +        $this->withToken($token)
-+            ->getJson('/api/v1/providers/'.$provider.'/members')
++            ->getJson('/api/v1/me/memberships')
 +            ->assertOk();
++
++        $this->withToken($token)
++            ->getJson('/api/v1/auth/me')
++            ->assertOk()
++            ->assertJsonPath('user.password_change_required', false);
 +    }
 +
 +    public function test_an_existing_address_is_attached_and_its_password_is_left_alone(): void
