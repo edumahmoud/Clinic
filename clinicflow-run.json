@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-cron.patch",
-  "commit_message": "The flush door is not wired as a platform cron: the plan refuses a per-minute schedule",
+  "patch_file": "clinicflow-profiles.patch",
+  "commit_message": "The marketplace answers with the branch details and the doctor profile, and the flush is not wired as a platform cron",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 61
+  "attempt": 62
 }
