@@ -15,6 +15,9 @@ class AuthSession {
   final Patient? patient;
 }
 
+/// The API's own code length (`patient_login.code_digits`).
+const int kDefaultCodeLength = 6;
+
 /// What starting a registration answers: the number the code went to, how long
 /// it lives, and whether a message actually left the building.
 class RegistrationChallenge {
@@ -23,6 +26,7 @@ class RegistrationChallenge {
     required this.expiresInSeconds,
     required this.sent,
     this.demoCode,
+    this.codeLength = kDefaultCodeLength,
   });
 
   final String phone;
@@ -32,6 +36,9 @@ class RegistrationChallenge {
   /// The code itself, on a deployment that answers seeded numbers with it so the
   /// flow can be walked without a WhatsApp message. Null everywhere else.
   final String? demoCode;
+
+  /// How many digits the code has; six unless the server says otherwise.
+  final int codeLength;
 }
 
 /// What `POST /auth/patient/code` answers: the normalised phone, how long the
@@ -42,12 +49,18 @@ class CodeChallenge {
     required this.expiresInSeconds,
     required this.sent,
     this.devCode,
+    this.codeLength = kDefaultCodeLength,
   });
 
   final String phone;
   final int expiresInSeconds;
   final bool sent;
   final String? devCode;
+
+  /// How many digits the code has. The API issues six
+  /// (`patient_login.code_digits`); it does not send the number yet, so the
+  /// answer falls back to the same six, and reads it if it ever does.
+  final int codeLength;
 }
 
 /// The identity endpoints. Every rule here is the server's: the app never decides
@@ -97,6 +110,7 @@ class AuthRepository {
       expiresInSeconds: _secondsLeft(json),
       sent: json['sent'] == true,
       demoCode: json['demo_code'] as String?,
+      codeLength: _codeLength(json),
     );
   }
 
@@ -112,6 +126,17 @@ class AuthRepository {
       timeout: AppConfig.authTimeout,
     );
     return _session(json);
+  }
+
+  /// How long the code is, as the server says it, or the API's own six.
+  int _codeLength(Map<String, dynamic> json) {
+    for (final String key in <String>['code_length', 'code_digits']) {
+      final int? value = int.tryParse('${json[key] ?? ''}');
+      if (value != null && value >= 4 && value <= 8) {
+        return value;
+      }
+    }
+    return kDefaultCodeLength;
   }
 
   /// The lifetime the server gave the code, whichever way it said it.
@@ -141,6 +166,7 @@ class AuthRepository {
       expiresInSeconds: int.tryParse('${json['expires_in']}') ?? 300,
       sent: json['sent'] == true,
       devCode: json['code'] as String?,
+      codeLength: _codeLength(json),
     );
   }
 

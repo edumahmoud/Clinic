@@ -32,14 +32,38 @@ void main() {
     await settle(tester);
 
     expect(find.byType(VerificationCodePage), findsOneWidget);
-    expect(find.textContaining('كود التجربة: 1234'), findsOneWidget);
+    expect(find.textContaining('كود التجربة: 123456'), findsOneWidget);
     expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/code'));
 
-    await tester.enterText(find.byType(TextField).first, '1234');
+    await tester.enterText(find.byType(TextField).first, '123456');
     await settle(tester);
 
     expect(find.text('Smile Clinic'), findsWidgets);
     expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/verify'));
+  });
+
+  testWidgets('four digits are refused, and the screen says how many it wants',
+      (tester) async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend, token: null);
+    await harness.signedOut();
+
+    await tester.pumpWidget(await harness.readyApp());
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).first, '1001234567');
+    await tester.tap(find.widgetWithText(FilledButton, 'ابعت كود التحقق'));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextField).first, '1234');
+    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد'));
+    await settle(tester);
+
+    expect(find.text('الكود 6 أرقام.'), findsOneWidget);
+    expect(
+      backend.requestedPaths,
+      isNot(contains('POST /api/v1/auth/patient/verify')),
+    );
   });
 
   testWidgets('a wrong code keeps the person on the code screen', (tester) async {
@@ -54,7 +78,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'ابعت كود التحقق'));
     await settle(tester);
 
-    await tester.enterText(find.byType(TextField).first, '9999');
+    await tester.enterText(find.byType(TextField).first, '999999');
     await settle(tester);
 
     expect(find.byType(VerificationCodePage), findsOneWidget);

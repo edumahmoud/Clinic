@@ -8,10 +8,11 @@ import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/code_boxes.dart';
 import '../data/auth_repository.dart';
 
-/// The four digits that prove the phone. The API issues a four-digit code that
-/// lives five minutes; outside production it also returns the code so the flow
+/// The digits that prove the phone. The API issues a six-digit code that lives
+/// five minutes; outside production it also returns the code so the flow
 /// can be walked without an SMS provider, and that is the only reason it is ever
 /// shown here.
 class VerificationCodePage extends StatefulWidget {
@@ -64,8 +65,12 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
 
   Future<void> _verify() async {
     final code = _code.text.trim();
-    if (code.length < 4) {
-      setState(() => _error = L10n.of(context).t('auth.codeInvalid'));
+    final length = widget.challenge.codeLength;
+    if (code.length != length) {
+      setState(() => _error =
+          L10n.of(context).t('auth.codeLength', <String, Object?>{
+        'count': length,
+      }));
       return;
     }
     setState(() {
@@ -129,27 +134,10 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
               style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.6),
             ),
             const SizedBox(height: AppSpacing.xl),
-            TextField(
+            CodeBoxes(
               controller: _code,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              maxLength: 4,
-              inputFormatters: <TextInputFormatter>[
-                FilteringTextInputFormatter.digitsOnly,
-              ],
-              style: const TextStyle(
-                fontSize: 30,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 18,
-                color: AppColors.text,
-              ),
-              decoration: const InputDecoration(counterText: ''),
-              onChanged: (String value) {
-                if (value.length == 4) {
-                  _verify();
-                }
-              },
+              length: widget.challenge.codeLength,
+              onCompleted: (_) => _verify(),
             ),
             if (_devCode == null && !widget.challenge.sent) ...<Widget>[
               const SizedBox(height: AppSpacing.sm),

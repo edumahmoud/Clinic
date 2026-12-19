@@ -75,6 +75,7 @@ class _RegisterPageState extends State<RegisterPage> {
             phone: challenge.phone,
             expiresInSeconds: challenge.expiresInSeconds,
             devCode: challenge.demoCode,
+            codeLength: challenge.codeLength,
             onVerify: (String code) => scope.session.completeRegistration(
               phone: challenge.phone,
               code: code,

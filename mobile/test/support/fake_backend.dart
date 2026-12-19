@@ -16,7 +16,7 @@ class FakeBackend {
   bool offline = false;
   bool emptyBookings = false;
   bool refuseCancel = false;
-  String code = '1234';
+  String code = '123456';
   String phone = '+201555614624';
   Map<String, dynamic>? lastProfilePatch;
   List<Map<String, dynamic>> memberships = <Map<String, dynamic>>[];

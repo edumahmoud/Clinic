@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
+import '../data/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/code_boxes.dart';
 
@@ -22,6 +23,7 @@ class RegistrationVerificationPage extends StatefulWidget {
     this.onResend,
     this.expiresInSeconds = 300,
     this.devCode,
+    this.codeLength = kDefaultCodeLength,
     super.key,
   });
 
@@ -33,6 +35,9 @@ class RegistrationVerificationPage extends StatefulWidget {
   final Future<void> Function(String code)? onVerify;
   final Future<void> Function()? onResend;
   final int expiresInSeconds;
+
+  /// Six, the API's own length, unless the server said something else.
+  final int codeLength;
 
   @override
   State<RegistrationVerificationPage> createState() =>
@@ -78,8 +83,11 @@ class _RegistrationVerificationPageState
   Future<void> _verify() async {
     final onVerify = widget.onVerify;
     final code = _code.text.trim();
-    if (code.length < 6) {
-      setState(() => _error = L10n.of(context).t('auth.codeInvalid'));
+    if (code.length != widget.codeLength) {
+      setState(() => _error =
+          L10n.of(context).t('auth.codeLength', <String, Object?>{
+        'count': widget.codeLength,
+      }));
       return;
     }
     if (onVerify == null) {
@@ -150,7 +158,7 @@ class _RegistrationVerificationPageState
             const SizedBox(height: AppSpacing.xl),
             CodeBoxes(
               controller: _code,
-              length: 6,
+              length: widget.codeLength,
               onCompleted: (_) => _verify(),
             ),
             if (widget.devCode != null) ...<Widget>[
