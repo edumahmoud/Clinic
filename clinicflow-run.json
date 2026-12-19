@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-budget.patch",
-  "commit_message": "The lazy flush costs one query, so the endpoint budgets hold",
+  "patch_file": "",
+  "commit_message": "The files the editor committed are formatted",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 59
+  "attempt": 60
 }
