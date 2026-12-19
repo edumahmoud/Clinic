@@ -6,7 +6,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../appointments/ui/medical_record_tab.dart';
 import '../../appointments/ui/my_bookings_page.dart';
 import '../../home/ui/home_page.dart';
-import '../../home/ui/single_provider_home.dart';
+import '../../doctors/ui/doctors_page.dart';
+import '../../home/ui/center_home.dart';
 import '../../marketplace/ui/search_page.dart';
 import '../../profile/ui/account_page.dart';
 
@@ -28,11 +29,23 @@ class _AppShellState extends State<AppShell> {
     final l10n = L10n.of(context);
     final single = AppConfig.isSingleProvider;
 
+    // A centre build swaps the marketplace tab for the centre's own doctors,
+    // and its home is the centre's home.
     final pages = <Widget>[
-      if (single) const SingleProviderHome() else const HomePage(),
-      if (!single) const SearchPage(embedded: true),
+      if (single)
+        CenterHome(
+          onOpenDoctors: () => setState(() => _index = 1),
+          onOpenBookings: () => setState(() => _index = 2),
+        )
+      else
+        const HomePage(),
+      if (single)
+        DoctorsPage(providerId: AppConfig.centerProviderId.trim())
+      else
+        const SearchPage(embedded: true),
       const MyBookingsPage(),
-      const MedicalRecordTab(),
+      // A centre build keeps the bar to four: home, doctors, bookings, account.
+      if (!single) const MedicalRecordTab(),
       const AccountPage(),
     ];
 
@@ -47,12 +60,17 @@ class _AppShellState extends State<AppShell> {
           onDestinationSelected: (index) => setState(() => _index = index),
           destinations: <Widget>[
             NavigationDestination(
-              icon: Icon(single ? Icons.storefront_outlined : Icons.home_outlined),
-              selectedIcon:
-                  Icon(single ? Icons.storefront_rounded : Icons.home_rounded),
-              label: l10n.t(single ? 'nav.clinic' : 'nav.home'),
+              icon: const Icon(Icons.home_outlined),
+              selectedIcon: const Icon(Icons.home_rounded),
+              label: l10n.t('nav.home'),
             ),
-            if (!single)
+            if (single)
+              NavigationDestination(
+                icon: const Icon(Icons.groups_outlined),
+                selectedIcon: const Icon(Icons.groups_rounded),
+                label: l10n.t('nav.doctors'),
+              )
+            else
               NavigationDestination(
                 icon: const Icon(Icons.search_rounded),
                 label: l10n.t('nav.search'),
@@ -62,11 +80,12 @@ class _AppShellState extends State<AppShell> {
               selectedIcon: const Icon(Icons.calendar_month_rounded),
               label: l10n.t('nav.bookings'),
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.description_outlined),
-              selectedIcon: const Icon(Icons.description_rounded),
-              label: l10n.t('nav.record'),
-            ),
+            if (!single)
+              NavigationDestination(
+                icon: const Icon(Icons.description_outlined),
+                selectedIcon: const Icon(Icons.description_rounded),
+                label: l10n.t('nav.record'),
+              ),
             NavigationDestination(
               icon: const Icon(Icons.person_outline_rounded),
               selectedIcon: const Icon(Icons.person_rounded),

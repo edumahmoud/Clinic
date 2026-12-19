@@ -44,6 +44,17 @@ class _CodeBoxesState extends State<CodeBoxes> {
     super.dispose();
   }
 
+  /// Tapping the boxes has to bring the keyboard back every time. When the
+  /// field still holds focus but the system hid the keyboard, asking for focus
+  /// again changes nothing — the keyboard has to be asked for directly.
+  void _reopenKeyboard() {
+    if (_focus.hasFocus) {
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    } else {
+      _focus.requestFocus();
+    }
+  }
+
   void _refresh() {
     if (!mounted) {
       return;
@@ -62,59 +73,66 @@ class _CodeBoxesState extends State<CodeBoxes> {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _focus.requestFocus,
-      child: Stack(
-        alignment: Alignment.center,
-        children: <Widget>[
-          SizedBox(
-            height: 58,
-            child: Opacity(
-              opacity: 0,
-              child: TextField(
-                controller: widget.controller,
-                focusNode: _focus,
-                autofocus: widget.autofocus,
-                keyboardType: TextInputType.number,
-                maxLength: widget.length,
-                inputFormatters: <TextInputFormatter>[
-                  FilteringTextInputFormatter.digitsOnly,
-                ],
-                decoration: const InputDecoration(counterText: ''),
+      onTap: _reopenKeyboard,
+      // A code reads left to right in every language: the first digit sits on
+      // the left and the last on the right, the way every OTP screen does it.
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            SizedBox(
+              height: 58,
+              child: Opacity(
+                opacity: 0,
+                child: TextField(
+                  controller: widget.controller,
+                  focusNode: _focus,
+                  autofocus: widget.autofocus,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.center,
+                  keyboardType: TextInputType.number,
+                  maxLength: widget.length,
+                  inputFormatters: <TextInputFormatter>[
+                    FilteringTextInputFormatter.digitsOnly,
+                  ],
+                  decoration: const InputDecoration(counterText: ''),
+                ),
               ),
             ),
-          ),
-          Row(
-            children: List<Widget>.generate(widget.length, (int index) {
-              final filled = index < text.length;
-              final active = _focus.hasFocus && index == cursor;
-              return Expanded(
-                child: Container(
-                  height: 58,
-                  margin: EdgeInsetsDirectional.only(
-                    start: index == 0 ? 0 : AppSpacing.xs,
-                  ),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.background,
-                    borderRadius: BorderRadius.circular(AppRadius.field),
-                    border: Border.all(
-                      color: active ? AppColors.primary : AppColors.border,
-                      width: active ? 1.5 : 1,
+            Row(
+              children: List<Widget>.generate(widget.length, (int index) {
+                final filled = index < text.length;
+                final active = _focus.hasFocus && index == cursor;
+                return Expanded(
+                  child: Container(
+                    height: 58,
+                    margin: EdgeInsetsDirectional.only(
+                      start: index == 0 ? 0 : AppSpacing.xs,
+                    ),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(AppRadius.field),
+                      border: Border.all(
+                        color: active ? AppColors.primary : AppColors.border,
+                        width: active ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Text(
+                      filled ? text[index] : '',
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
                     ),
                   ),
-                  child: Text(
-                    filled ? text[index] : '',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.text,
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ],
+                );
+              }),
+            ),
+          ],
+        ),
       ),
     );
   }

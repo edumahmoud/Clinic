@@ -20,7 +20,8 @@ import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
 import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
 import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/home/ui/home_page.dart';
-import 'package:clinicflow/features/home/ui/single_provider_home.dart';
+import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
+import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
 import 'package:clinicflow/features/marketplace/ui/search_page.dart';
@@ -446,11 +447,74 @@ void main() {
     final harness = Harness(backend: backend);
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
-    await tester.pumpWidget(harness.screen(const SingleProviderHome()));
+    await tester.pumpWidget(harness.screen(const CenterHome()));
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/23_single_provider_ar.png'),
+      matchesGoldenFile('goldens/23_center_home_ar.png'),
+    );
+  });
+
+  testWidgets('golden: the centre doctors, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.previewProviderId,
+      name: 'عيادة النور',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.previewProviderId,
+      'display_name': 'عيادة النور',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(
+        DoctorsPage(
+          providerId: FakeBackend.previewProviderId,
+          providerName: 'عيادة النور',
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/26_doctors_ar.png'),
+    );
+  });
+
+  testWidgets('golden: the centre home with its bar, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.previewProviderId,
+      name: 'عيادة النور',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.previewProviderId,
+      'display_name': 'عيادة النور',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/27_center_shell_ar.png'),
     );
   });
 

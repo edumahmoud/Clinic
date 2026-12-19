@@ -1,6 +1,7 @@
 import 'package:clinicflow/core/config.dart';
+import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
+import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/home/ui/home_page.dart';
-import 'package:clinicflow/features/home/ui/single_provider_home.dart';
 import 'package:clinicflow/features/marketplace/ui/search_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +16,18 @@ Future<void> settle(WidgetTester tester, {int steps = 10}) async {
   }
 }
 
+FakeBackend centreBackend() {
+  final backend = FakeBackend();
+  backend.providers.add(<String, dynamic>{
+    'id': FakeBackend.previewProviderId,
+    'display_name': 'عيادة النور',
+    'provider_type': 'clinic',
+    'country_code': 'EG',
+    'default_currency': 'EGP',
+  });
+  return backend;
+}
+
 void main() {
   setUpAll(() async {
     await initializeDateFormatting();
@@ -22,38 +35,95 @@ void main() {
 
   tearDown(() => AppConfig.overrideCenter());
 
-  testWidgets('a build that names one clinic opens on that clinic',
-      (tester) async {
+  testWidgets('a build that names one clinic opens on that clinic', (
+    tester,
+  ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
       name: 'عيادة النور',
     );
-    final backend = FakeBackend();
-    backend.providers.add(<String, dynamic>{
-      'id': FakeBackend.previewProviderId,
-      'display_name': 'عيادة النور',
-      'provider_type': 'clinic',
-      'country_code': 'EG',
-      'default_currency': 'EGP',
-    });
-    final harness = Harness(backend: backend);
+    final harness = Harness(backend: centreBackend());
     await harness.signIn();
 
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    // No list to choose from: the clinic's own page is the first screen.
-    expect(find.byType(SingleProviderHome), findsOneWidget);
+    // No list to choose from: the centre's own home is the first screen.
+    expect(find.byType(CenterHome), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
     // skipOffstage: false, because a marketplace tab lives offstage in the
     // shell's IndexedStack and a default finder would not see it either way.
     expect(find.byType(SearchPage, skipOffstage: false), findsNothing);
     expect(find.text('عيادة النور'), findsWidgets);
+    // The centre's own catalogue: its doctors, its services, its branch.
+    expect(find.text('Dr. Hala Mansour'), findsWidgets);
     expect(find.text('كشف أسنان'), findsWidgets);
+    // The branch sits below the fold of a 390×844 phone.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -420));
+    await settle(tester);
+    expect(find.text('Nasr City'), findsWidgets);
   });
 
-  testWidgets('without a provider id the marketplace is unchanged',
-      (tester) async {
+  testWidgets('the centre bar is home, doctors, bookings, account', (
+    tester,
+  ) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.previewProviderId,
+      name: 'عيادة النور',
+    );
+    final harness = Harness(backend: centreBackend());
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await settle(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byType(NavigationDestination),
+      ),
+      findsNWidgets(4),
+    );
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.text('الأطباء'),
+      ),
+    );
+    await settle(tester);
+
+    expect(find.byType(DoctorsPage), findsOneWidget);
+    expect(find.text('Dr. Hala Mansour'), findsWidgets);
+
+    // The doctor's own page: their services and the door into booking.
+    await tester.tap(find.text('Dr. Hala Mansour').last);
+    await settle(tester);
+
+    expect(find.byType(DoctorPage), findsOneWidget);
+    expect(find.text('كشف أسنان'), findsWidgets);
+    expect(find.text('احجز موعد'), findsWidgets);
+  });
+
+  testWidgets('a doctor is one entry however many services they give', (
+    tester,
+  ) async {
+    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
+    final backend = centreBackend();
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(DoctorsPage(providerId: FakeBackend.previewProviderId)),
+    );
+    await settle(tester);
+
+    // The fake catalogue gives one doctor one service: one card, one name.
+    expect(find.text('Dr. Hala Mansour'), findsOneWidget);
+    expect(find.textContaining('ج.م'), findsOneWidget);
+  });
+
+  testWidgets('without a provider id the marketplace is unchanged', (
+    tester,
+  ) async {
     AppConfig.overrideCenter();
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
@@ -62,11 +132,13 @@ void main() {
     await settle(tester);
 
     expect(find.byType(HomePage), findsOneWidget);
-    expect(find.byType(SingleProviderHome), findsNothing);
+    expect(find.byType(CenterHome), findsNothing);
     expect(find.byType(SearchPage, skipOffstage: false), findsOneWidget);
   });
 
-  testWidgets('a provider id that is not on the server says so', (tester) async {
+  testWidgets('a provider id that is not on the server says so', (
+    tester,
+  ) async {
     AppConfig.overrideCenter(id: 'no-such-provider');
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();

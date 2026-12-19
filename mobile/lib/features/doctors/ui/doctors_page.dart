@@ -1,0 +1,424 @@
+import 'package:flutter/material.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/config.dart';
+import '../../../core/format.dart';
+import '../../../core/i18n/l10n.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/initials_avatar.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../auth/models/user.dart';
+import '../../booking/ui/slot_picker_page.dart';
+import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/models/marketplace.dart';
+
+/// One doctor of the centre, as the catalogue describes them: the services they
+/// give, where, and for how much.
+class CenterDoctor {
+  const CenterDoctor({
+    required this.id,
+    required this.name,
+    required this.offerings,
+    required this.serviceNames,
+  });
+
+  final String id;
+  final String name;
+  final List<Offering> offerings;
+  final List<String> serviceNames;
+
+  String get initials => initialsOf(name);
+
+  int get lowestPrice => offerings.isEmpty
+      ? 0
+      : offerings
+            .map((Offering offering) => offering.priceMinor)
+            .reduce((int a, int b) => a < b ? a : b);
+
+  String get currency => offerings.isEmpty ? 'EGP' : offerings.first.currency;
+}
+
+/// Groups a centre's catalogue into its doctors. The API names a doctor on
+/// every offering they give, so the offering list is the doctor list.
+List<CenterDoctor> groupDoctors(ClinicCatalogue catalogue, String locale) {
+  final Map<String, List<Offering>> byDoctor = <String, List<Offering>>{};
+  for (final Offering offering in catalogue.offerings) {
+    final id = offering.doctorProfileId;
+    if (id.isEmpty) {
+      continue;
+    }
+    byDoctor.putIfAbsent(id, () => <Offering>[]).add(offering);
+  }
+
+  final doctors = <CenterDoctor>[];
+  for (final MapEntry<String, List<Offering>> entry in byDoctor.entries) {
+    final offerings = entry.value;
+    final names = <String>{
+      for (final Offering offering in offerings)
+        catalogue.serviceFor(offering)?.name(locale) ?? '',
+    }..removeWhere((String name) => name.isEmpty);
+    final name = offerings.first.doctorName ?? '';
+    if (name.isEmpty) {
+      continue;
+    }
+    doctors.add(
+      CenterDoctor(
+        id: entry.key,
+        name: name,
+        offerings: offerings,
+        serviceNames: names.toList(growable: false),
+      ),
+    );
+  }
+  return List<CenterDoctor>.unmodifiable(doctors);
+}
+
+/// The doctors of the centre this build belongs to.
+///
+/// The API describes a doctor through what they offer — a name on each offering
+/// — so this screen groups the catalogue by doctor instead of inventing a doctor
+/// endpoint. The speciality is still open in the API (Q-01); until it exists the
+/// line under each name is the work they do.
+class DoctorsPage extends StatefulWidget {
+  const DoctorsPage({required this.providerId, this.providerName, super.key});
+
+  final String providerId;
+
+  /// The centre's name, for the booking screen. A one-centre build already
+  /// carries it, so it can be left out.
+  final String? providerName;
+
+  @override
+  State<DoctorsPage> createState() => _DoctorsPageState();
+}
+
+class _DoctorsPageState extends State<DoctorsPage> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  Cached<ClinicCatalogue>? _catalogue;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final catalogue = await AppScope.of(context).marketplace
+          .catalogue(widget.providerId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _catalogue = catalogue;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final catalogue = _catalogue?.value;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.t('doctors.title'))),
+      body: SafeArea(
+        child: _loading
+            ? const LoadingView()
+            : _error != null
+            ? ErrorView(error: _error!, onRetry: _load)
+            : catalogue == null || catalogue.offerings.isEmpty
+            ? EmptyView(
+                title: l10n.t('doctors.empty'),
+                body: l10n.t('clinics.emptyBody'),
+                icon: Icons.groups_outlined,
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xxxl,
+                  ),
+                  children: <Widget>[
+                    if (_catalogue?.isStale ?? false) const CachedBanner(),
+                    ...groupDoctors(catalogue, locale).map(
+                      (CenterDoctor doctor) => Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                        child: _DoctorCard(
+                          doctor: doctor,
+                          locale: locale,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => DoctorPage(
+                                doctor: doctor,
+                                providerName:
+                                    widget.providerName ?? AppConfig.brandName,
+                                catalogue: catalogue,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _DoctorCard extends StatelessWidget {
+  const _DoctorCard({
+    required this.doctor,
+    required this.locale,
+    required this.onTap,
+  });
+
+  final CenterDoctor doctor;
+  final String locale;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: <Widget>[
+              InitialsAvatar(initials: doctor.initials, size: 44),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      doctor.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      doctor.serviceNames.join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      l10n.t('doctors.fromPrice', <String, Object?>{
+                        'price': formatMoney(
+                          doctor.lowestPrice,
+                          doctor.currency,
+                          locale,
+                        ),
+                      }),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.subtle),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One doctor's services, each with the door into booking.
+class DoctorPage extends StatelessWidget {
+  const DoctorPage({
+    required this.doctor,
+    required this.providerName,
+    required this.catalogue,
+    super.key,
+  });
+
+  final CenterDoctor doctor;
+  final String providerName;
+  final ClinicCatalogue catalogue;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(doctor.name)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xxxl,
+          ),
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                InitialsAvatar(initials: doctor.initials, size: 56),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        doctor.name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        providerName,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Text(
+              l10n.t('doctors.services'),
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ...doctor.offerings.map((Offering offering) {
+              final service = catalogue.serviceFor(offering);
+              final serviceName =
+                  service?.name(locale) ?? l10n.t('clinics.offering');
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              serviceName,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.text,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            offering.priceMinor == 0
+                                ? l10n.t('booking.free')
+                                : formatMoney(
+                                    offering.priceMinor,
+                                    offering.currency,
+                                    locale,
+                                  ),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        <String>[
+                          if (offering.branchName != null) offering.branchName!,
+                          l10n.t('clinics.minutes', <String, Object?>{
+                            'count': offering.durationMinutes,
+                          }),
+                        ].join(' · '),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => SlotPickerPage(
+                                offering: offering,
+                                providerName: providerName,
+                                serviceName: serviceName,
+                              ),
+                            ),
+                          ),
+                          child: Text(l10n.t('home.bookNow')),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -108,7 +108,7 @@ class _HomePageState extends State<HomePage> {
               else if (_error != null)
                 ErrorView(error: _error!, onRetry: _load)
               else ...<Widget>[
-                _NextAppointmentCard(
+                NextAppointmentCard(
                   view: _next,
                   onOpen: _next == null
                       ? null
@@ -246,8 +246,9 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-class _NextAppointmentCard extends StatelessWidget {
-  const _NextAppointmentCard({required this.view, this.onOpen});
+/// The card the home screen and the centre home share.
+class NextAppointmentCard extends StatelessWidget {
+  const NextAppointmentCard({required this.view, this.onOpen, super.key});
 
   final AppointmentView? view;
   final VoidCallback? onOpen;
