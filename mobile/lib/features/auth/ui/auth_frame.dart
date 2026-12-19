@@ -52,8 +52,10 @@ class AuthScaffold extends StatelessWidget {
     final double screenHeight = MediaQuery.sizeOf(context).height;
     final double headerHeight =
         (screenHeight * headerRatio).clamp(200.0, 400.0);
-    // One mark size on every auth screen, whatever the coral's own height is.
-    final double markSize = (screenHeight * 0.19).clamp(96.0, 190.0);
+    // The mark is sized from the coral it sits in, not from the screen: the
+    // block's height less the same air above and below, so a shorter coral
+    // gets a smaller mark and the artwork is never cut by the edge or the wave.
+    final double markSize = headerHeight * 0.46;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -210,11 +212,20 @@ class CoralWaveHeader extends StatelessWidget {
         painter: _WavePainter(mirror: rtl),
         child: Align(
           alignment: const Alignment(0, -0.2),
-          // Its own fixed size, independent of the block behind it, and no
-          // plate around it: the mark is the anchor of the coral, not a tile
-          // sitting on it. It is sized against the block so it reads the same
-          // on every screen and in both languages.
-          child: BrandMark(size: markSize ?? (height * 0.46).clamp(96.0, 190.0), bare: true),
+          // No plate around it: the mark is the anchor of the coral, not a tile
+          // sitting on it. Its height is a share of the block, leaving equal
+          // air above and below, and the box it is given never lets the
+          // artwork be cut off however short the coral gets.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: height * 0.56),
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: BrandMark(
+                size: markSize ?? height * 0.46,
+                bare: true,
+              ),
+            ),
+          ),
         ),
       ),
     );

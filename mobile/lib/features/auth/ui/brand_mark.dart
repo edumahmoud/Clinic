@@ -14,6 +14,9 @@ class BrandMark extends StatelessWidget {
 
   /// The mark alone, with no plate behind it: the artwork has its own
   /// transparent ground, so it sits straight on whatever is behind it.
+  ///
+  /// On the bare form [size] is the mark's height, and its width follows the
+  /// artwork's own proportions, so it can be sized from the block it sits in.
   final bool bare;
 
   @override
@@ -25,7 +28,8 @@ class BrandMark extends StatelessWidget {
       // than it is tall, so it is sized by its width.
       return Image.asset(
         'assets/branding/itqan_mark.png',
-        width: size * 1.6,
+        width: size * 1.817,
+        height: size,
         fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => _designMark(),
       );
