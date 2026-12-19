@@ -290,6 +290,11 @@ Route::prefix('v1')->group(function (): void {
                 ->name('marketplace.offerings');
             Route::get('providers/{provider}/categories', [MarketplaceController::class, 'categories'])
                 ->name('marketplace.categories');
+            // The branches a patient picks between before booking. The catalogue's own
+            // branches route needs a membership in the centre, which a patient has not
+            // got: this is the same shape for the person booking.
+            Route::get('providers/{provider}/branches', [MarketplaceController::class, 'branches'])
+                ->name('marketplace.branches');
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
         });

@@ -22,6 +22,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class PatientAppointmentController extends Controller
 {
+    /** The states a visit the patient is still expected at can be in. */
+    private const LIVE_STATUSES = ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in', 'in_progress'];
+
     public function index(Request $request): JsonResponse
     {
         $user = $this->user($request);
@@ -41,7 +44,13 @@ final class PatientAppointmentController extends Controller
             ->select('appointments.*', 'po.payment_method as payment_method', 'po.state as payment_state')
             ->whereIn('patient_id', $patientIds)
             ->when($past, static fn (Builder $query): Builder => $query->where('starts_at', '<', now()))
-            ->when(! $past, static fn (Builder $query): Builder => $query->where('starts_at', '>=', now()))
+            // Upcoming is what the patient is going to attend. A visit that was
+            // rescheduled, cancelled or never happened is history: it keeps its row and
+            // its reason, and it does not sit in the list as a second appointment on a
+            // day the patient is not coming.
+            ->when(! $past, static fn (Builder $query): Builder => $query
+                ->where('starts_at', '>=', now())
+                ->whereIn('appointments.status', self::LIVE_STATUSES))
             ->orderBy('starts_at', $past ? 'desc' : 'asc')
             ->paginate($perPage);
 
@@ -129,6 +138,10 @@ final class PatientAppointmentController extends Controller
             'payment_method' => $this->paymentMethod($row),
             'payment_status' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
             'payment_note' => $this->paymentNote($row),
+            // A visit that was moved is still the patient's record of it, so the history
+            // says what became of it and which visit took its place.
+            'status_note' => __('app.appointment_status.'.(string) $row['status']),
+            'replaced_by_id' => $this->replacedBy((string) $row['status'], (string) $row['id']),
         ];
     }
 
@@ -148,6 +161,21 @@ final class PatientAppointmentController extends Controller
     private function paymentNote(array $row): string
     {
         return __('app.payment_method.'.$this->paymentMethod($row));
+    }
+
+    /** The visit that took this one's place, when this one was moved. */
+    private function replacedBy(string $status, string $appointmentId): ?string
+    {
+        if ($status !== 'rescheduled') {
+            return null;
+        }
+
+        $successor = DB::table('appointments')
+            ->where('rescheduled_from_id', $appointmentId)
+            ->orderByDesc('created_at')
+            ->value('id');
+
+        return is_string($successor) ? $successor : null;
     }
 
     private function user(Request $request): User

@@ -43,6 +43,10 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
     public function test_registering_sends_the_code_in_the_request_that_asked_for_it(): void
     {
+        // A client of this test's own: the suite's catch-all fake is registered first
+        // and would answer for the provider, which is the same shadowing that hid the
+        // cooldown refusal below.
+        Http::swap(new \Illuminate\Http\Client\Factory);
         Http::fake([
             '*otp/deliver*' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
         ]);

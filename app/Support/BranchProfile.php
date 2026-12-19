@@ -47,6 +47,13 @@ final class BranchProfile
     }
 
     /**
+     * The week, as `['sat' => '09:00-17:00']`.
+     *
+     * The contract is a flat string per day, and that is what the catalogue writes. A
+     * row that carries an object per day - `{"open": "09:00", "close": "17:00"}` - is
+     * still a week, and reading it as one is the difference between a branch card and a
+     * 500: casting an array to a string is a fatal error, not a value.
+     *
      * @return array<string, string>|null
      */
     private static function hours(mixed $stored): ?array
@@ -60,6 +67,39 @@ final class BranchProfile
             return null;
         }
 
-        return array_map(static fn ($value): string => (string) $value, $stored);
+        $hours = [];
+
+        foreach ($stored as $day => $value) {
+            $hours[(string) $day] = self::day($value);
+        }
+
+        return $hours;
+    }
+
+    /** One day, whichever of the two shapes it arrived in. */
+    private static function day(mixed $value): string
+    {
+        if (is_array($value)) {
+            $open = $value['open'] ?? null;
+            $close = $value['close'] ?? null;
+
+            if (is_string($open) && is_string($close) && $open !== '' && $close !== '') {
+                return $open.'-'.$close;
+            }
+
+            // Any other shape still answers as text: a card with an odd line beats a
+            // screen that does not open.
+            $parts = [];
+
+            foreach ($value as $part) {
+                if (is_scalar($part)) {
+                    $parts[] = (string) $part;
+                }
+            }
+
+            return implode(' ', $parts);
+        }
+
+        return is_scalar($value) ? (string) $value : '';
     }
 }

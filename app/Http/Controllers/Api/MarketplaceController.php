@@ -273,6 +273,27 @@ final class MarketplaceController extends Controller
         ]);
     }
 
+    /**
+     * The branches of one centre, for the patient choosing where to go.
+     *
+     * Same shape as the catalogue's own branches answer, because it is the same branch:
+     * a patient reads the address, the phone and the hours, and nothing that belongs to
+     * the centre's staff.
+     */
+    public function branches(string $provider): JsonResponse
+    {
+        $this->assertActiveProvider($provider);
+
+        $rows = DB::table('branches')
+            ->where('provider_id', $provider)
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'data' => $rows->map(static fn (object $row): array => BranchProfile::public($row))->all(),
+        ]);
+    }
+
     public function availability(
         MarketplaceAvailabilityRequest $request,
         Availability $availability,

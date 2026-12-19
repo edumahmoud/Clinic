@@ -187,4 +187,28 @@ final class MarketplaceApiTest extends TestCase
 
         $this->withToken((string) $user->createToken('marketplace-api-test')->plainTextToken);
     }
+
+    public function test_a_patient_without_a_membership_can_read_the_centres_branches(): void
+    {
+        $provider = $this->makeProvider();
+        $this->makeBranch($provider, 'MAIN');
+        $this->makeBranch($provider, 'SECOND');
+
+        // A patient: a token, and no membership anywhere.
+        $this->authenticate($this->makeUser());
+
+        $response = $this->getJson('/api/v1/marketplace/providers/'.$provider.'/branches');
+
+        $response->assertOk();
+        $response->assertJsonCount(2, 'data');
+        $response->assertJsonStructure(['data' => [['id', 'name', 'address', 'phone', 'opening_hours', 'timezone']]]);
+    }
+
+    public function test_the_branches_of_a_centre_need_a_token(): void
+    {
+        $provider = $this->makeProvider();
+        $this->makeBranch($provider);
+
+        $this->getJson('/api/v1/marketplace/providers/'.$provider.'/branches')->assertUnauthorized();
+    }
 }

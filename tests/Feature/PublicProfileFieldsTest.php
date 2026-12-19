@@ -54,6 +54,28 @@ final class PublicProfileFieldsTest extends TestCase
         $this->assertSame('مغلق', (string) $response->json('data.0.opening_hours.fri'));
     }
 
+    public function test_a_branch_whose_hours_are_an_object_per_day_still_answers(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+
+        // The shape a row written by hand or by an older import carries: an object per
+        // day instead of the flat string the catalogue writes. It used to be a 500.
+        DB::table('branches')->where('id', $branch)->update([
+            'opening_hours' => (string) json_encode([
+                'sat' => ['open' => '09:00', 'close' => '17:00'],
+                'fri' => ['open' => '14:00', 'close' => '20:00'],
+            ], JSON_UNESCAPED_UNICODE),
+        ]);
+
+        $this->authenticate($this->makeUser());
+
+        $response = $this->getJson('/api/v1/marketplace/providers')->assertOk();
+
+        $response->assertJsonPath('data.0.opening_hours.sat', '09:00-17:00');
+        $response->assertJsonPath('data.0.opening_hours.fri', '14:00-20:00');
+    }
+
     public function test_the_doctor_answers_with_the_speciality_the_gender_the_bio_and_the_photo(): void
     {
         $provider = $this->makeProvider();

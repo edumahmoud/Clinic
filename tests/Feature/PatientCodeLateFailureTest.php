@@ -47,11 +47,7 @@ final class PatientCodeLateFailureTest extends TestCase
 
         $this->register();
 
-        $this->withHeader('X-Delivery-Token', self::TOKEN)
-            ->postJson('/api/v1/internal/deliveries/flush')
-            ->assertOk()
-            ->assertJsonPath('flushed.sent', 1);
-
+        // The registration sent it: the provider's id is on the row before any flush.
         $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
 
         $this->assertSame('sent', (string) $row->delivery_status);
@@ -62,10 +58,6 @@ final class PatientCodeLateFailureTest extends TestCase
     {
         $this->fakeProvider('sent');
         $this->register();
-
-        $this->withHeader('X-Delivery-Token', self::TOKEN)
-            ->postJson('/api/v1/internal/deliveries/flush')
-            ->assertOk();
 
         // Two minutes later, with nothing in the request that sent it left running.
         DB::table('patient_registration_intents')
@@ -89,10 +81,6 @@ final class PatientCodeLateFailureTest extends TestCase
     {
         $this->fakeProvider('sent');
         $this->register();
-
-        $this->withHeader('X-Delivery-Token', self::TOKEN)
-            ->postJson('/api/v1/internal/deliveries/flush')
-            ->assertOk();
 
         $this->fakeProvider('failed');
 
