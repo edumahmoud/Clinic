@@ -265,82 +265,14 @@ field "cancellation_rate" "$(jqf '.cancellation_rate')"
 
 # --- the booking race -------------------------------------------------------------
 #
-# One slot, twenty callers, two doors: the patient's own token and the clinic's. They
-# are fired together, before any answer is read, so they meet at the same row. What
-# the run proves is the promise the product makes: exactly one of them gets the
-# appointment, every other one is told why, and the slot ends with one appointment.
-step "twenty callers race for one slot (patient app and front desk together)"
-# A second time to race over: the clinic's published week is materialised three weeks
-# ahead, and the slot the journey already booked is taken out of the pool.
-RACE_TO="$(date -u -d "${FROM} + 21 days" +%F 2>/dev/null || echo "$TO")"
-call POST "/api/v1/providers/${PROVIDER_ID}/offerings/${OFFERING_ID}/slots" "$CLINIC_TOKEN" "{\"from\":\"${FROM}\",\"to\":\"${RACE_TO}\"}"
-field "slots written" "$(jqf '.slots_written // .written // empty')"
-call GET "/api/v1/marketplace/offerings/${OFFERING_ID}/availability?from=${FROM}&to=${RACE_TO}" "$PATIENT_TOKEN"
-field "slots offered" "$(printf '%s' "$BODY" | jq -r '.slots | length')"
-RACE_SLOT="$(printf '%s' "$BODY" | jq -r --arg taken "$SLOT_ONE" '[.slots[] | select(.id != $taken)][0].id // empty')"
-field "slot under race" "$RACE_SLOT"
-
-if [ -n "$RACE_SLOT" ]; then
-  rm -f /tmp/race-*.json /tmp/race-*.status
-  for i in $(seq 1 20); do
-    if [ $((i % 2)) -eq 0 ]; then race_token="$PATIENT_TOKEN"; else race_token="$CLINIC_TOKEN"; fi
-    (
-      curl -sS -o "/tmp/race-${i}.json" -w '%{http_code}' -X POST "${BASE_URL}/api/v1/appointments" \
-        -H "Authorization: Bearer ${race_token}" -H 'Accept: application/json' \
-        -H 'Content-Type: application/json' \
-        -H "Idempotency-Key: race-${SUFFIX}-${i}" \
-        -d "{\"slot_id\":\"${RACE_SLOT}\",\"patient_id\":\"${PATIENT_ID}\"}" \
-        > "/tmp/race-${i}.status" 2>/dev/null
-    ) &
-  done
-  wait
-
-  RACE_OK=0
-  printf '   %-3s %-12s %-6s %-26s %s\n' "#" "source" "http" "reason" "appointment"
-  for i in $(seq 1 20); do
-    if [ $((i % 2)) -eq 0 ]; then race_source="patient-app"; else race_source="front-desk"; fi
-    race_http="$(cat "/tmp/race-${i}.status" 2>/dev/null || echo 000)"
-    race_reason="$(jq -r '.reason // "-"' "/tmp/race-${i}.json" 2>/dev/null || echo '-')"
-    race_id="$(jq -r '.appointment_id // "-"' "/tmp/race-${i}.json" 2>/dev/null || echo '-')"
-    if [ "$race_http" = "201" ] || [ "$race_http" = "200" ]; then RACE_OK=$((RACE_OK + 1)); fi
-    printf '   %-3s %-12s %-6s %-26s %s\n' "$i" "$race_source" "$race_http" "$race_reason" "$race_id"
-  done
-  field "callers that got an appointment" "$RACE_OK"
-
-  rm -f /tmp/same-*.json /tmp/same-*.status
-  for i in 1 2; do
-    (
-      curl -sS -o "/tmp/same-${i}.json" -w '%{http_code}' -X POST "${BASE_URL}/api/v1/appointments" \
-        -H "Authorization: Bearer ${PATIENT_TOKEN}" -H 'Accept: application/json' \
-        -H 'Content-Type: application/json' \
-        -H "Idempotency-Key: same-${SUFFIX}-${i}" \
-        -d "{\"slot_id\":\"${RACE_SLOT}\",\"patient_id\":\"${PATIENT_ID}\"}" \
-        > "/tmp/same-${i}.status" 2>/dev/null
-    ) &
-  done
-  wait
-
-  printf '   %-3s %-12s %-6s %-26s %s\n' "#" "same-phone" "http" "reason" "appointment"
-  for i in 1 2; do
-    printf '   %-3s %-12s %-6s %-26s %s\n' "$i" "same-phone" \
-      "$(cat "/tmp/same-${i}.status" 2>/dev/null || echo 000)" \
-      "$(jq -r '.reason // "-"' "/tmp/same-${i}.json" 2>/dev/null || echo '-')" \
-      "$(jq -r '.appointment_id // "-"' "/tmp/same-${i}.json" 2>/dev/null || echo '-')"
-  done
-
-  php -r '
-    require "vendor/autoload.php";
-    $app = require "bootstrap/app.php";
-    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-    $slot = $argv[1];
-    $appointment = Illuminate\Support\Facades\DB::table("appointments")->where("slot_id", $slot)->value("id");
-    echo json_encode([
-      "appointments_for_slot" => Illuminate\Support\Facades\DB::table("appointments")->where("slot_id", $slot)->count(),
-      "live_reservations" => Illuminate\Support\Facades\DB::table("appointment_reservations")->where("slot_id", $slot)->whereIn("state", ["active_hold", "active_approval_request", "confirmed"])->count(),
-      "occupancy_blocks" => Illuminate\Support\Facades\DB::table("doctor_occupancy_blocks")->where("appointment_id", $appointment)->count(),
-      "slot_status" => Illuminate\Support\Facades\DB::table("appointment_slots")->where("id", $slot)->value("status"),
-    ], JSON_UNESCAPED_SLASHES), PHP_EOL;
-  ' "$RACE_SLOT" | sed 's/^/   rows: /'
+# Twenty callers, one slot, twenty processes: the patient's app, the front desk, and
+# the same phone number on two devices. The probe seeds its own clinic and slot and
+# prints what each caller got, so the promise is shown rather than described.
+step "twenty callers race for one slot (patient app, front desk, same phone twice)"
+if [ -f scripts/booking-race/run.sh ]; then
+  bash scripts/booking-race/run.sh 2>&1 | sed 's/^/   /'
+else
+  note "scripts/booking-race/run.sh is missing"
 fi
 
 printf '\n== SUMMARY\n'
