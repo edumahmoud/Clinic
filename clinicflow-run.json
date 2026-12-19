@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-fix.patch",
-  "commit_message": "tests: the timing test written whole, without the merge markers",
+  "patch_file": "clinicflow-outbox.patch",
+  "commit_message": "The message waits in the outbox and leaves from the flush door, so the answer never waits on the provider",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 57
+  "attempt": 58
 }
