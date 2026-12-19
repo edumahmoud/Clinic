@@ -42,6 +42,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
   String? _selectedDay;
   Slot? _selected;
   final ScrollController _strip = ScrollController();
+  double _chipWidth = 84;
 
   @override
   void didChangeDependencies() {
@@ -100,7 +101,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     if (index <= 0) {
       return;
     }
-    const double chip = 84 + AppSpacing.sm;
+    final double chip = _chipWidth + AppSpacing.sm;
     final double offset = (index * chip).clamp(
       0.0,
       _strip.position.maxScrollExtent,
@@ -213,6 +214,18 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     final daySlots = grouped[_selectedDay] ?? const <Slot>[];
     final locale = Localizations.localeOf(context).languageCode;
     final today = DateTime.now();
+    // One width for every chip, wide enough for the longest day name and count
+    // the strip carries, so a long Arabic weekday is never cut and the chosen
+    // chip is the same size as the rest.
+    final double chipWidth = _measureChipWidth(
+      context,
+      days,
+      grouped,
+      locale,
+      today,
+      l10n,
+    );
+    _chipWidth = chipWidth;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -253,7 +266,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                         })
                       : null,
                   child: Container(
-                    width: 84,
+                    width: chipWidth,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.xs,
                       vertical: AppSpacing.xs,
@@ -315,6 +328,54 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         ),
       ],
     );
+  }
+
+  /// The width one day chip needs: the longest label in the strip on two lines
+  /// plus room either side, never narrower than the old fixed chip.
+  double _measureChipWidth(
+    BuildContext context,
+    List<String> days,
+    Map<String, List<Slot>> grouped,
+    String locale,
+    DateTime today,
+    L10n l10n,
+  ) {
+    const TextStyle labelStyle = TextStyle(
+      fontSize: 11,
+      fontWeight: FontWeight.w600,
+      height: 1.2,
+    );
+    const TextStyle countStyle = TextStyle(fontSize: 11);
+    final TextDirection direction = Directionality.of(context);
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    double widest = 0;
+    for (final String key in days) {
+      final List<Slot> slots = grouped[key] ?? const <Slot>[];
+      final DateTime date = slots.isNotEmpty
+          ? slots.first.startsAt
+          : DateTime.parse(key);
+      final String label = formatStripDay(
+        date,
+        today,
+        locale,
+        todayLabel: l10n.t('common.today'),
+        tomorrowLabel: l10n.t('common.tomorrow'),
+      );
+      for (final String line in <String>[
+        ...label.split('\n'),
+        slots.isNotEmpty ? '${slots.length}' : l10n.t('common.none'),
+      ]) {
+        final TextPainter painter = TextPainter(
+          text: TextSpan(text: line, style: line == '${slots.length}' ? countStyle : labelStyle),
+          textDirection: direction,
+          textScaler: scaler,
+        )..layout();
+        if (painter.width > widest) {
+          widest = painter.width;
+        }
+      }
+    }
+    return (widest + AppSpacing.md).clamp(84.0, 150.0);
   }
 
   Future<void> _continue(L10n l10n, bool isReschedule) async {
@@ -382,7 +443,18 @@ class _TimeGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         const double gap = AppSpacing.sm;
-        final double width = (constraints.maxWidth - gap * 3) / 4;
+        // Four to a row, unless that leaves one time alone on the last row: a
+        // stray tile reads as a mistake, so the row count drops until the last
+        // row carries at least two. Every tile keeps the same size either way.
+        final int count = timeline.length;
+        int columns = 4;
+        for (final int candidate in <int>[4, 3, 2]) {
+          if (count > candidate && count % candidate != 1) {
+            columns = candidate;
+            break;
+          }
+        }
+        final double width = (constraints.maxWidth - gap * (columns - 1)) / columns;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
