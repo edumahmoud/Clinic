@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-photo4.patch",
-  "commit_message": "Version the picture URL by the bytes it holds",
+  "patch_file": "",
+  "commit_message": "Check the branch",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 118
+  "attempt": 119
 }
