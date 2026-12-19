@@ -38,6 +38,11 @@ String? _checked(String candidate) {
 /// True when [raw] normalises to something the API will take.
 bool isPhoneNumber(String raw) => toE164(raw) != null;
 
+/// The example a phone field shows: Latin digits, wrapped in left-to-right
+/// isolates so neither the page's direction nor the bidi algorithm can turn it
+/// around.
+const String kPhoneHint = '\u2066' '0100 201 2723' '\u2069';
+
 /// The number as it is typed, untouched.
 ///
 /// Earlier versions regrouped the digits while typing and put the caret at the

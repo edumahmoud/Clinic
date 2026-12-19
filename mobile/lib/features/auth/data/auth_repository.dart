@@ -200,6 +200,31 @@ class AuthRepository {
     );
   }
 
+  /// `GET /auth/patient/delivery-status` — whether the message actually reached
+  /// the phone. Null when the API cannot say: the route is newer than some
+  /// deployments, and a missing answer is not a failure.
+  Future<String?> deliveryStatus(String phone) async {
+    try {
+      final json = await _api.get(
+        '/auth/patient/delivery-status',
+        query: <String, String>{'phone': phone},
+      );
+      final status = (json['status'] ?? json['state']) as String?;
+      if (status != null) {
+        return status.toLowerCase();
+      }
+      if (json['failed'] == true) {
+        return 'failed';
+      }
+      if (json['sent'] == true) {
+        return 'sent';
+      }
+      return null;
+    } on ApiException {
+      return null;
+    }
+  }
+
   /// `POST /auth/patient/verify` — the code, and the token every other route takes.
   Future<AuthSession> verifyCode({
     required String phone,

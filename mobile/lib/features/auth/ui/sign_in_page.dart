@@ -164,7 +164,7 @@ class _SignInPageState extends State<SignInPage> {
                     AppField(
                       label: l10n.t('auth.phone'),
                       controller: _phone,
-                      hint: l10n.t('auth.phoneHint'),
+                      hint: kPhoneHint,
                       textDirection: TextDirection.ltr,
                       keyboardType: TextInputType.phone,
                       inputFormatters: const <TextInputFormatter>[PhoneDigitsFormatter()],

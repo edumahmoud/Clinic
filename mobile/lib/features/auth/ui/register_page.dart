@@ -174,7 +174,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   label: l10n.t('auth.phone'),
                   controller: _phone,
                   errorText: _fieldErrors['phone'],
-                  hint: l10n.t('auth.phoneHint'),
+                  hint: kPhoneHint,
                   textDirection: TextDirection.ltr,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,

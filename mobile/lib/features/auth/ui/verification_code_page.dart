@@ -39,10 +39,33 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
     super.initState();
     _devCode = widget.challenge.devCode;
     _startCountdown();
+    _deliveryTimer = Timer(const Duration(seconds: 5), _checkDelivery);
+  }
+
+  /// Fires once, five seconds after the screen opens. Cancelled with the screen
+  /// so a closed page never asks the network anything.
+  Timer? _deliveryTimer;
+
+  /// The server knows whether the message reached the phone. The screen opens at
+  /// once — a code screen should not wait on a delivery report — and comes back
+  /// with the truth a few seconds later if the message never left.
+  Future<void> _checkDelivery() async {
+    final phone = widget.challenge.phone.trim();
+    if (phone.isEmpty || !mounted) {
+      return;
+    }
+    final status = await AppScope.of(context).auth.deliveryStatus(phone);
+    if (!mounted || status == null || status == 'sent') {
+      return;
+    }
+    if (status == 'failed') {
+      setState(() => _error = L10n.of(context).t('auth.whatsappUnreachable'));
+    }
   }
 
   @override
   void dispose() {
+    _deliveryTimer?.cancel();
     _timer?.cancel();
     _code.dispose();
     super.dispose();

@@ -76,7 +76,15 @@ class AppField extends StatelessWidget {
           inputFormatters: inputFormatters,
           style: const TextStyle(fontSize: 15, color: AppColors.text),
           decoration: InputDecoration(
-            hintText: hint,
+            // The hint follows the field, not the page: a number typed right to
+            // left reads backwards.
+            hint: hint == null
+                ? null
+                : Text(
+                    hint!,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontSize: 15, color: AppColors.subtle),
+                  ),
             errorText: errorText,
             prefixText: prefixText,
             suffixIcon: suffix,

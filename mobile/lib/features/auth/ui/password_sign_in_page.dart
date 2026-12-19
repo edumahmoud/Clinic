@@ -72,7 +72,7 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
                 AppField(
                   label: l10n.t('auth.phone'),
                   controller: _phone,
-                  hint: l10n.t('auth.phoneHint'),
+                  hint: kPhoneHint,
                   textDirection: TextDirection.ltr,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
