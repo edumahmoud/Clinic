@@ -3,7 +3,7 @@
         :provider="$provider"
         :branch="$branch"
         :heading="__('app.finance.title')"
-        :sub="$range['from'].' – '.$range['to']"
+        :sub="$rangeLabel"
     >
         <x-slot:actions>
             <form class="inline-form" wire:submit="refresh" novalidate>

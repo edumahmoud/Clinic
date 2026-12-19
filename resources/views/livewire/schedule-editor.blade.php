@@ -81,17 +81,17 @@
                         <div class="day-row" wire:key="rule-row-{{ $weekday }}">
                             <span class="day-name">{{ __('app.schedule.weekdays.'.$weekday) }}</span>
                             <div class="field">
-                                <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.start">
+                                <input type="text" dir="ltr" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.start">
                             </div>
                             <div class="field">
-                                <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.end">
+                                <input type="text" dir="ltr" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.end">
                             </div>
                             <div class="row">
                                 <div class="field">
-                                    <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.break_start">
+                                    <input type="text" dir="ltr" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.break_start">
                                 </div>
                                 <div class="field">
-                                    <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.break_end">
+                                    <input type="text" dir="ltr" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.break_end">
                                 </div>
                             </div>
                             <label class="row small">

@@ -134,10 +134,22 @@ final class BookingPage extends Component
             })
             ->all();
 
+        $branches = DB::table('branches')
+            ->where('provider_id', $this->provider)
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get(['name', 'address_line', 'city'])
+            ->map(static fn (object $row): array => [
+                'name' => (string) $row->name,
+                'address' => trim(((string) $row->address_line).' · '.((string) $row->city), ' ·'),
+            ])
+            ->all();
+
         $slots = $this->offeringId === null ? [] : $this->slots();
 
         return view('livewire.booking-page', [
             'offerings' => $offerings,
+            'branches' => $branches,
             'slots' => $slots,
         ]);
     }

@@ -92,6 +92,9 @@ final class FinanceScreen extends Component
             'totals' => $report['totals'],
             'rows' => $report['rows'],
             'range' => $report['range'],
+            // Read right to left, an unmarked "from – to" shows the end first; the
+            // isolates keep the two dates in the order the sentence says them.
+            'rangeLabel' => "\u{2066}".$report['range']['from'].' – '.$report['range']['to']."\u{2069}",
             'branchNames' => $branchNames,
             'entries' => $entries,
         ]);

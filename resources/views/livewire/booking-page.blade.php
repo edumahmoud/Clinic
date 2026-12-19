@@ -44,7 +44,7 @@
                                 <td>{{ $offering['doctor_name'] ?? $offering['doctor'] ?? '—' }}</td>
                                 <td>{{ $offering['branch_name'] ?? $offering['branch'] ?? '—' }}</td>
                                 <td class="num">{{ $offering['duration'] ?? '—' }}</td>
-                                <td class="money">{{ $offering['price'] ?? '—' }}</td>
+                                <td class="money">{{ $offering['price'] ?? '—' }} @if (isset($offering['currency']))<span class="muted small">{{ $offering['currency'] }}</span>@endif</td>
                                 <td class="cell-actions">
                                     <button
                                         type="button"
@@ -59,6 +59,22 @@
                 </table>
             @endif
         </div>
+
+        @if ($branches !== [])
+            <div class="card">
+                <div class="card-head"><h2>{{ __('app.patient.branches') }}</h2></div>
+                <div class="card-body">
+                    <div class="stack" style="gap:10px;">
+                        @foreach ($branches as $branch)
+                            <div>
+                                <p class="small" style="margin:0;font-weight:600;">{{ $branch['name'] }}</p>
+                                <p class="muted small" style="margin:0;">{{ $branch['address'] }}</p>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        @endif
 
         @if ($offeringId !== null)
             <div class="card">
