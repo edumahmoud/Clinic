@@ -28,11 +28,5 @@
       "src": "/(.*)",
       "dest": "/api/index.php"
     }
-  ],
-  "crons": [
-    {
-      "path": "/api/internal/deliveries/flush",
-      "schedule": "* * * * *"
-    }
   ]
 }

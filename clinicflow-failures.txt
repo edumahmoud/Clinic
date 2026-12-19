@@ -1,25 +1,25 @@
-  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.02s[39m  
 
   [90mTests:[39m    [32;1m440 passed[39;22m[90m (1895 assertions)[39m
-  [90mDuration:[39m [39m17.57s[39m
+  [90mDuration:[39m [39m27.40s[39m
 
 === targeted rerun of the login suite ===
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m2.85s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m4.63s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.02s[39m  
 
   [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
-  [90mDuration:[39m [39m3.12s[39m
+  [90mDuration:[39m [39m5.07s[39m
 
