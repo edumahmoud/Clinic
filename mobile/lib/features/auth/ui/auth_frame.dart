@@ -287,11 +287,10 @@ class AuthField extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        // A number is a Latin run: its icon, its hint and what is typed all sit
-        // on the left even when the page reads right to left.
-        Directionality(
-          textDirection: textDirection ?? Directionality.of(context),
-          child: TextFormField(
+        // The field itself follows the page: in Arabic the icon, the hint and
+        // the line all mirror to the right, the way the rest of the screen does.
+        Builder(
+          builder: (BuildContext context) => TextFormField(
           controller: controller,
           keyboardType: keyboardType,
           obscureText: obscure,

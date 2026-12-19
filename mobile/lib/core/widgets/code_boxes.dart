@@ -75,13 +75,9 @@ class _CodeBoxesState extends State<CodeBoxes> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: _reopenKeyboard,
-      // A code reads left to right in every language: the first digit sits on
-      // the left and the last on the right, the way every OTP screen does it.
-      child: Directionality(
-        textDirection: TextDirection.ltr,
-        child: Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
             SizedBox(
               height: 58,
               child: Opacity(
@@ -108,7 +104,11 @@ class _CodeBoxesState extends State<CodeBoxes> {
                 ),
               ),
             ),
-            Row(
+            // The boxes fill from the side the language reads: the first digit
+            // sits on the right in Arabic and on the left in English.
+            Directionality(
+              textDirection: Directionality.of(context),
+              child: Row(
               children: List<Widget>.generate(widget.length, (int index) {
                 final filled = index < text.length;
                 final active = _focus.hasFocus && index == cursor;
@@ -138,10 +138,10 @@ class _CodeBoxesState extends State<CodeBoxes> {
                   ),
                 );
               }),
+              ),
             ),
           ],
         ),
-      ),
     );
   }
 }

@@ -11,29 +11,26 @@ Widget _host(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('the boxes read left to right inside an Arabic screen', (
+  testWidgets('the boxes fill from the right in an Arabic screen', (
     tester,
   ) async {
     final controller = TextEditingController();
     addTearDown(controller.dispose);
     await tester.pumpWidget(_host(CodeBoxes(controller: controller)));
 
+    // The typed run stays Latin - a code is digits - while the boxes themselves
+    // fill the way the language reads: the first box on the right in Arabic.
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.textDirection, TextDirection.ltr);
     expect(field.textAlign, TextAlign.center);
 
-    // One Directionality inside the widget pins the run to LTR, whatever the
-    // screen above it says.
-    final directions = tester
-        .widgetList<Directionality>(
-          find.descendant(
-            of: find.byType(CodeBoxes),
-            matching: find.byType(Directionality),
-          ),
-        )
-        .map((Directionality d) => d.textDirection)
-        .toList();
-    expect(directions, contains(TextDirection.ltr));
+    final boxes = tester.widgetList<Directionality>(
+      find.descendant(
+        of: find.byType(CodeBoxes),
+        matching: find.byType(Directionality),
+      ),
+    ).map((Directionality d) => d.textDirection).toList();
+    expect(boxes, contains(TextDirection.rtl));
   });
 
   testWidgets('six boxes take six digits and no more', (tester) async {
