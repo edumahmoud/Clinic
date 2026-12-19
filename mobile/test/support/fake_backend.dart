@@ -435,21 +435,29 @@ class FakeBackend {
         'timezone': 'Africa/Cairo',
         'from': '2027-03-10',
         'to': '2027-03-24',
+        // Six days with something free, and nothing on the days between them:
+        // the screen shows only the days it can book on.
         'slots': <Map<String, dynamic>>[
-          // A day with a gap in it: 11:00 and 11:30 are not free, so the
-          // screen has to show them as taken.
-          for (final minute in <int>[0, 30, 120])
-            <String, dynamic>{
-              'id': 'slot-$minute',
-              'starts_at': start
-                  .add(Duration(minutes: minute))
-                  .toUtc()
-                  .toIso8601String(),
-              'ends_at': start
-                  .add(Duration(minutes: minute + 30))
-                  .toUtc()
-                  .toIso8601String(),
-            },
+          for (final MapEntry<int, List<int>> day in <int, List<int>>{
+            0: <int>[0, 30, 60, 90, 120, 150, 210, 240, 270, 300, 330, 360, 390, 420],
+            2: <int>[0, 30, 60, 150, 210],
+            3: <int>[0, 240],
+            5: <int>[0, 30, 90, 150, 210, 270, 330],
+            7: <int>[0, 60, 120, 180],
+            8: <int>[0, 30, 120],
+          }.entries)
+            for (final int minute in day.value)
+              <String, dynamic>{
+                'id': 'slot-${day.key}-$minute',
+                'starts_at': start
+                    .add(Duration(days: day.key, minutes: minute))
+                    .toUtc()
+                    .toIso8601String(),
+                'ends_at': start
+                    .add(Duration(days: day.key, minutes: minute + 30))
+                    .toUtc()
+                    .toIso8601String(),
+              },
         ],
       });
     }
