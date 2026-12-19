@@ -6,16 +6,14 @@ namespace App\Auth;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
  * Signing a patient in with their phone and a one-time code.
  *
- * The code is stored hashed, is single-use, and expires after five minutes. There is
- * no SMS provider connected yet: outside production the code is written to the log and
- * returned to the caller so the flow can be used and tested; in production nothing
- * sends it, which is the open item recorded in the report.
+ * The code is stored hashed, is single-use, and expires after five minutes. It is six
+ * digits, and it leaves the application only as a WhatsApp message through Authevo:
+ * nothing about it is written to the log, and `sent` reports whether a provider took it.
  */
 final class PatientLogin
 {
@@ -46,11 +44,11 @@ final class PatientLogin
     /**
      * Issue a code for this phone, retiring any code still open for it.
      *
-     * @return array{code: string, expires_at: string}
+     * @return array{code: string, expires_at: string, sent: bool}
      */
     public function issue(string $phone): array
     {
-        $code = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $expiresAt = now()->addMinutes(self::TTL_MINUTES);
 
         DB::table('patient_login_codes')
@@ -68,11 +66,9 @@ final class PatientLogin
             'created_at' => now(),
         ]);
 
-        if (! app()->isProduction()) {
-            Log::info('patient login code issued', ['phone' => $phone, 'code' => $code]);
-        }
+        $sent = app(PatientCodeDelivery::class)->send($phone, $code);
 
-        return ['code' => $code, 'expires_at' => $expiresAt->toDateTimeString()];
+        return ['code' => $code, 'expires_at' => $expiresAt->toDateTimeString(), 'sent' => $sent];
     }
 
     /** The user this code signs in, or null when the code is wrong, spent or expired. */
