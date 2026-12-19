@@ -212,14 +212,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               child: Text(l10n.t('appointments.rescheduleTitle')),
             ),
           const SizedBox(height: AppSpacing.sm),
-          // A bordered button like the ones above it, in the colour of the
-          // thing it does: red words on their own read as a link, not as the
-          // same kind of action as «تغيير الموعد».
+          // A bordered button like the ones above it. The border is the same
+          // quiet line the other buttons wear; only the words carry the colour
+          // of what this one does.
           OutlinedButton(
             onPressed: _cancel,
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.danger,
-              side: const BorderSide(color: AppColors.danger),
+              side: const BorderSide(color: AppColors.border),
             ),
             child: Text(l10n.t('appointments.cancel')),
           ),
