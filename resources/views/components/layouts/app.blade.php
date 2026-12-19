@@ -39,6 +39,7 @@
         .actions form { display: inline; }
         .actions button { margin: 0 .25rem 0 0; padding: .35rem .7rem; font-size: .85rem; }
         .empty { color: var(--muted); padding: 1rem 0; }
+        input.time { text-align: center; font-variant-numeric: tabular-nums; }
     </style>
 </head>
 <body>

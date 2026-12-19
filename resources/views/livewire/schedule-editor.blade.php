@@ -72,10 +72,10 @@
                                     {{ $weekdays[$weekday] ?? $weekday }}
                                 </label>
                             </td>
-                            <td><input type="time" wire:model="rules.{{ $weekday }}.start"></td>
-                            <td><input type="time" wire:model="rules.{{ $weekday }}.end"></td>
-                            <td><input type="time" wire:model="rules.{{ $weekday }}.break_start"></td>
-                            <td><input type="time" wire:model="rules.{{ $weekday }}.break_end"></td>
+                            <td><input type="text" dir="ltr" inputmode="numeric" maxlength="5" placeholder="HH:MM" class="time" wire:model="rules.{{ $weekday }}.start"></td>
+                            <td><input type="text" dir="ltr" inputmode="numeric" maxlength="5" placeholder="HH:MM" class="time" wire:model="rules.{{ $weekday }}.end"></td>
+                            <td><input type="text" dir="ltr" inputmode="numeric" maxlength="5" placeholder="HH:MM" class="time" wire:model="rules.{{ $weekday }}.break_start"></td>
+                            <td><input type="text" dir="ltr" inputmode="numeric" maxlength="5" placeholder="HH:MM" class="time" wire:model="rules.{{ $weekday }}.break_end"></td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -125,7 +125,7 @@
             <div class="row">
                 <div>
                     <label for="leaveDate">{{ __('app.schedule.day') }}</label>
-                    <input id="leaveDate" type="date" wire:model="leaveDate">
+                    <input id="leaveDate" type="text" dir="ltr" maxlength="10" placeholder="YYYY-MM-DD" wire:model="leaveDate">
                     @error('leaveDate') <span class="error">{{ $message }}</span> @enderror
                 </div>
                 <div>
