@@ -1,7 +1,7 @@
 <div>
     <div class="card">
         <h1>{{ __('app.record.title') }}</h1>
-        <p class="muted">{{ $appointment }}</p>
+        <p class="muted">{{ $label ?? $appointment }}</p>
 
         @if ($notice)
             <p class="badge" role="status">{{ $notice }}</p>
@@ -23,7 +23,7 @@
                 <tbody>
                     @foreach ($record['records'] as $entry)
                         <tr wire:key="record-{{ $entry['id'] }}">
-                            <td>{{ $entry['created_at'] }}</td>
+                            <td dir="ltr">{{ \Carbon\CarbonImmutable::parse((string) $entry['created_at'], 'UTC')->setTimezone('Africa/Cairo')->format('Y-m-d H:i') }}</td>
                             <td>{{ $entry['diagnosis'] ?? '—' }}</td>
                             <td>{{ $entry['notes'] ?? '—' }}</td>
                         </tr>

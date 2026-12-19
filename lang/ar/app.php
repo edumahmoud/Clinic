@@ -197,6 +197,8 @@ return [
         'active' => 'نشط',
         'invited' => 'دعوة',
         'suspended' => 'موقوف',
+        'inactive' => 'غير نشط',
+        'closed' => 'مقفول',
         'ended' => 'منتهي',
     ],
 ];

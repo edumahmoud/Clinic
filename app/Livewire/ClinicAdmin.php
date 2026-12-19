@@ -210,13 +210,15 @@ final class ClinicAdmin extends Component
                 'o.status',
                 'o.price_minor',
                 'o.currency',
-                's.name_en as service_name',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
                 'b.name as branch_name',
                 'u.name as doctor_name',
             ])
             ->map(static fn (object $row): array => [
                 'id' => (string) $row->id,
-                'service' => (string) ($row->service_name ?? '—'),
+                'service_ar' => (string) ($row->service_name_ar ?? '—'),
+                'service_en' => (string) ($row->service_name_en ?? '—'),
                 'doctor' => $row->doctor_name === null ? '—' : (string) $row->doctor_name,
                 'branch' => $row->branch_name === null ? '—' : (string) $row->branch_name,
                 'price' => number_format(((int) $row->price_minor) / 100, 2).' '.((string) $row->currency),

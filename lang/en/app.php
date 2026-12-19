@@ -197,6 +197,8 @@ return [
         'active' => 'Active',
         'invited' => 'Invited',
         'suspended' => 'Suspended',
+        'inactive' => 'Inactive',
+        'closed' => 'Closed',
         'ended' => 'Ended',
     ],
 ];
