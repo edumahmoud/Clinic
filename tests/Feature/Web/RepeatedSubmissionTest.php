@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\SubmissionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -105,5 +106,24 @@ final class RepeatedSubmissionTest extends TestCase
 
         $this->assertSame(1, DB::table('branches')->where('provider_id', $provider)->count());
         $this->assertSame(1, DB::table('provider_services')->where('provider_id', $provider)->count());
+    }
+
+    private function supervisorFor(string $providerId): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $userId;
     }
 }

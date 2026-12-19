@@ -263,9 +263,12 @@ return [
         'temporary_password' => 'Temporary password',
         'member_hint' => 'An address with no account is created with this password, and the member replaces it on first sign-in. Leave both empty to add an account that already exists.',
         'member_added' => 'The member was added.',
+        'license_number' => 'Syndicate number',
+        'license_hint' => 'Digits only, doctors',
+        'member_created_hint' => 'The account was created with this temporary password; the member replaces it at first sign-in.',
         'member_refusals' => [
             'user_not_found' => 'No account with that email. Give a name and a password to create one.',
-            'email_taken' => 'An account with that email was created at the same moment. Try again.',
+            'email_taken' => 'That address already belongs to an account, so a new one cannot be created with it.',
             'membership_exists' => 'That member already exists.',
             'self_change' => 'You may not change your own permissions.',
             'branch_not_found' => 'The branch does not exist.',

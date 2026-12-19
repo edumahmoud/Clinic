@@ -104,7 +104,7 @@ final class StaffAccountCreationTest extends TestCase
             ->assertJsonPath('user.password_change_required', false);
     }
 
-    public function test_an_existing_address_is_attached_and_its_password_is_left_alone(): void
+    public function test_an_address_that_already_has_an_account_is_refused_not_attached(): void
     {
         $provider = $this->makeProvider();
         $this->authenticate($this->supervisorFor($provider));
@@ -119,15 +119,17 @@ final class StaffAccountCreationTest extends TestCase
             'name' => 'A Name That Is Ignored',
             'password' => self::TEMPORARY,
             'role' => 'booking_employee',
-        ])->assertCreated();
+        ])->assertStatus(409)->assertJsonPath('reason', 'email_taken');
 
         $user = User::query()->findOrFail($existing);
 
         $this->assertSame('Fixture User', $user->name);
         $this->assertTrue(Hash::check('TheirOwn!Passw0rd', (string) $user->password));
-        $this->assertFalse((bool) $user->password_change_required);
+        $this->assertSame(0, DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $existing)
+            ->count());
     }
-
     public function test_a_delegate_cannot_create_a_supervisor_and_leaves_no_account_behind(): void
     {
         $provider = $this->makeProvider();

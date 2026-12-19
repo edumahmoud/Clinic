@@ -8,6 +8,7 @@ use App\Livewire\ClinicAdmin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
@@ -76,48 +77,153 @@ final class ClinicAdminTest extends TestCase
         $this->assertSame(1, DB::table('branches')->where('provider_id', $provider)->count());
     }
 
-    public function test_a_supervisor_adds_a_member_through_the_staff_service(): void
+    public function test_the_administration_creates_the_account_with_a_temporary_password(): void
     {
         $provider = $this->makeProvider();
         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
 
-        $employee = $this->makeUser();
-        $email = (string) DB::table('users')->where('id', $employee)->value('email');
-
         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
-            ->set('memberEmail', $email)
+            ->set('memberName', 'Reception One')
+            ->set('memberEmail', 'reception.one@clinic.test')
+            ->set('memberPassword', 'Temporary!Pass123')
             ->set('memberRole', 'booking_employee')
             ->call('addMember')
             ->assertSee(__('app.admin.member_added'));
 
-        $membership = DB::table('provider_memberships')
+        $member = User::query()->where('email', 'reception.one@clinic.test')->first();
+
+        $this->assertNotNull($member);
+        $this->assertSame('Reception One', $member->name);
+        $this->assertTrue((bool) $member->password_change_required);
+        $this->assertTrue(Hash::check('Temporary!Pass123', (string) $member->password));
+
+        $membershipId = DB::table('provider_memberships')
             ->where('provider_id', $provider)
-            ->where('user_id', $employee)
+            ->where('user_id', (string) $member->id)
             ->value('id');
 
-        $this->assertIsString($membership);
+        $this->assertIsString($membershipId);
         $this->assertSame(
             'booking_employee',
             (string) DB::table('provider_role_assignments')
-                ->where('membership_id', $membership)
+                ->where('membership_id', $membershipId)
                 ->where('status', 'active')
                 ->value('role'),
         );
     }
 
-    public function test_adding_an_address_with_no_account_is_refused(): void
+    public function test_an_address_that_already_has_an_account_stops_the_hire(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $existing = $this->makeUser();
+        $email = (string) DB::table('users')->where('id', $existing)->value('email');
+        $before = (array) DB::table('users')->where('id', $existing)->first();
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->set('memberName', 'Somebody Else')
+            ->set('memberEmail', $email)
+            ->set('memberPassword', 'Temporary!Pass123')
+            ->set('memberRole', 'booking_employee')
+            ->call('addMember')
+            ->assertSee(__('app.admin.member_refusals.email_taken'));
+
+        // Nothing was attached and nothing was overwritten.
+        $this->assertSame(0, DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $existing)
+            ->count());
+        $this->assertSame($before, (array) DB::table('users')->where('id', $existing)->first());
+    }
+
+    public function test_a_doctor_arrives_with_a_syndicate_number_and_gets_a_profile(): void
     {
         $provider = $this->makeProvider();
         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
 
         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
-            ->set('memberEmail', 'nobody@example.test')
+            ->set('memberName', 'Doctor One')
+            ->set('memberEmail', 'doctor.one@clinic.test')
+            ->set('memberPassword', 'Temporary!Pass123')
+            ->set('memberRole', 'doctor')
+            ->set('memberLicense', '123456')
             ->call('addMember')
-            ->assertSee(__('app.admin.member_refusals.user_not_found'));
+            ->assertSee(__('app.admin.member_added'));
 
-        $this->assertSame(1, DB::table('provider_memberships')->where('provider_id', $provider)->count());
+        $userId = (string) DB::table('users')->where('email', 'doctor.one@clinic.test')->value('id');
+
+        $this->assertSame(
+            '123456',
+            (string) DB::table('doctor_profiles')->where('user_id', $userId)->value('license_number'),
+        );
     }
 
+    public function test_a_syndicate_number_already_held_is_refused(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->set('memberName', 'Doctor One')
+            ->set('memberEmail', 'doctor.one@clinic.test')
+            ->set('memberPassword', 'Temporary!Pass123')
+            ->set('memberRole', 'doctor')
+            ->set('memberLicense', '123456')
+            ->call('addMember');
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->set('memberName', 'Doctor Two')
+            ->set('memberEmail', 'doctor.two@clinic.test')
+            ->set('memberPassword', 'Temporary!Pass123')
+            ->set('memberRole', 'doctor')
+            ->set('memberLicense', '123456')
+            ->call('addMember')
+            ->assertSee(__('app.admin.member_refusals.license_taken'));
+
+        $this->assertSame(0, DB::table('users')->where('email', 'doctor.two@clinic.test')->count());
+    }
+
+    public function test_the_created_account_is_recorded_in_the_audit_trail(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $this->actingAs(User::query()->findOrFail($supervisor));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->set('memberName', 'Reception Two')
+            ->set('memberEmail', 'reception.two@clinic.test')
+            ->set('memberPassword', 'Temporary!Pass123')
+            ->set('memberRole', 'booking_employee')
+            ->call('addMember');
+
+        $userId = (string) DB::table('users')->where('email', 'reception.two@clinic.test')->value('id');
+        $row = (array) DB::table('provider_audit_log')
+            ->where('provider_id', $provider)
+            ->where('action', 'member.added')
+            ->latest('occurred_at')
+            ->first();
+
+        $this->assertNotEmpty($row);
+        $this->assertSame($supervisor, (string) $row['actor_user_id']);
+        $this->assertSame('provider_membership', (string) $row['entity_type']);
+        $this->assertStringContainsString($userId, (string) $row['after_state']);
+    }
+
+    public function test_an_address_with_no_account_is_refused_when_no_password_is_typed(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->set('memberName', 'Nobody')
+            ->set('memberEmail', 'nobody@example.test')
+            ->set('memberRole', 'booking_employee')
+            ->call('addMember')
+            ->assertHasErrors(['memberPassword']);
+
+        $this->assertSame(0, DB::table('users')->where('email', 'nobody@example.test')->count());
+    }
     private function supervisorFor(string $providerId): string
     {
         $userId = $this->makeUser();

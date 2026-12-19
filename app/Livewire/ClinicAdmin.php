@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
+use App\Services\DoctorRegistration;
 use App\Services\ProviderCatalogue;
 use App\Services\ProviderStaff;
 use App\Services\StaffRefused;
@@ -13,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -62,11 +64,15 @@ final class ClinicAdmin extends Component
     #[Validate('required|string|email:rfc|max:254')]
     public string $memberEmail = '';
 
-    #[Validate('nullable|string|min:2|max:255|required_with:memberPassword')]
+    #[Validate('required|string|min:2|max:255')]
     public string $memberName = '';
 
-    #[Validate('nullable|string|min:12|required_with:memberName')]
+    #[Validate('required|string|min:12')]
     public string $memberPassword = '';
+
+    /** The syndicate number, which is what makes a doctor a doctor. */
+    #[Validate('nullable|string|min:4|max:60')]
+    public string $memberLicense = '';
 
     #[Validate('required|string|in:provider_supervisor,doctor,booking_employee')]
     public string $memberRole = 'booking_employee';
@@ -77,6 +83,7 @@ final class ClinicAdmin extends Component
     public mixed $logo = null;
 
     public ?string $refusal = null;
+
 
     public function mount(string $provider): void
     {
@@ -158,6 +165,15 @@ final class ClinicAdmin extends Component
      * the caller may grant, refuses a duplicate membership and records the affiliation
      * when the role is `doctor`.
      */
+    /**
+     * The administration registers the person, so this always creates the account.
+     *
+     * There is no linking here on purpose: a typed address is not proof of who holds it,
+     * so an address that already has an account stops the hire with one line instead of
+     * attaching somebody else's login to this clinic. A doctor arrives with the syndicate
+     * number that makes the profile, and the temporary password the administration
+     * chooses is the one they replace at first sign-in.
+     */
     public function addMember(ProviderStaff $staff): void
     {
         if (! $this->claimOnce('add-member')) {
@@ -168,12 +184,11 @@ final class ClinicAdmin extends Component
         $this->refusal = null;
 
         $this->validate([
+            'memberName' => ['required', 'string', 'min:2', 'max:255'],
             'memberEmail' => ['required', 'string', 'email:rfc', 'max:254'],
+            'memberPassword' => ['required', 'string', 'min:12'],
             'memberRole' => ['required', 'string', 'in:provider_supervisor,doctor,booking_employee'],
-            // Both, or neither: a name and a password are what create the account an
-            // address with no account needs.
-            'memberName' => ['nullable', 'string', 'min:2', 'max:255', 'required_with:memberPassword'],
-            'memberPassword' => ['nullable', 'string', 'min:12', 'required_with:memberName'],
+            'memberLicense' => ['nullable', 'string', 'digits_between:4,60', 'required_if:memberRole,doctor'],
         ]);
 
         $user = Auth::guard('web')->user();
@@ -182,11 +197,29 @@ final class ClinicAdmin extends Component
             abort(403);
         }
 
+        $email = Str::lower(trim($this->memberEmail));
+
+        // One account per address. A used address is a stop, not a merge.
+        if (DB::table('users')->where('email', $email)->exists()) {
+            $this->refusal = __('app.admin.member_refusals.email_taken');
+
+            return;
+        }
+
+        $license = trim($this->memberLicense);
+
+        if ($this->memberRole === 'doctor'
+            && DB::table('doctor_profiles')->where('license_number', $license)->exists()) {
+            $this->refusal = __('app.admin.member_refusals.license_taken');
+
+            return;
+        }
+
         try {
             $staff->add($this->provider, (string) $user->id, [
-                'email' => $this->memberEmail,
-                'name' => $this->memberName === '' ? null : $this->memberName,
-                'password' => $this->memberPassword === '' ? null : $this->memberPassword,
+                'email' => $email,
+                'name' => $this->memberName,
+                'password' => $this->memberPassword,
                 'role' => $this->memberRole,
             ]);
         } catch (StaffRefused $refused) {
@@ -195,15 +228,22 @@ final class ClinicAdmin extends Component
             return;
         }
 
+        if ($this->memberRole === 'doctor') {
+            $doctorUserId = (string) DB::table('users')->where('email', $email)->value('id');
+
+            if ($doctorUserId !== ''
+                && DB::table('doctor_profiles')->where('user_id', $doctorUserId)->doesntExist()) {
+                (new DoctorRegistration)->register($doctorUserId, $license);
+            }
+        }
+
         $this->notice = __('app.admin.member_added');
-        $this->memberEmail = '';
         $this->memberName = '';
+        $this->memberEmail = '';
         $this->memberPassword = '';
+        $this->memberLicense = '';
     }
 
-    /**
-     * The centre uploads its logo once; every screen and the favicon read it from there.
-     */
     public function saveLogo(): void
     {
         if (! $this->claimOnce('save-logo')) {

@@ -256,12 +256,18 @@
                     </div>
                     <div class="field @error('memberRole') has-error @enderror">
                         <label for="memberRole">{{ __('app.role') }}</label>
-                        <select id="memberRole" wire:model="memberRole">
+                        <select id="memberRole" wire:model.live="memberRole">
                             <option value="booking_employee">{{ __('app.roles.booking_employee') }}</option>
                             <option value="doctor">{{ __('app.roles.doctor') }}</option>
                             <option value="provider_supervisor">{{ __('app.roles.provider_supervisor') }}</option>
                         </select>
                         @error('memberRole') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('memberLicense') has-error @enderror">
+                        <label for="memberLicense">{{ __('app.admin.license_number') }}</label>
+                        <input id="memberLicense" type="text" dir="ltr" inputmode="numeric"
+                               wire:model="memberLicense" placeholder="{{ __('app.admin.license_hint') }}">
+                        @error('memberLicense') <span class="error">{{ $message }}</span> @enderror
                     </div>
                     <button data-guard wire:target="addMember" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
                 </div>

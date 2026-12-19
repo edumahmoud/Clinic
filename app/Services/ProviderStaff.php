@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -89,6 +90,13 @@ final class ProviderStaff
         // and a refused membership leaves no account behind.
         $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities);
 
+        // Whether this request names the account it attaches, or is only an address that
+        // happens to match one.
+        $address = Str::lower(trim((string) ($attributes['email'] ?? '')));
+        $addressHasAccount = $address !== ''
+            && DB::table('users')->where('email', $address)->exists();
+        $linksExplicitly = isset($attributes['user_id']) || ! empty($attributes['confirm_link']);
+
         $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
 
         // A delegate attaches an account that already exists. Only a supervisor may
@@ -111,13 +119,20 @@ final class ProviderStaff
             }
         }
 
-        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities): string {
+        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly): string {
             $userId = $this->resolveOrCreateUser($attributes);
 
             // Nobody grants themselves anything, including by pointing a grant at the
             // account they are already signed in as.
             if ($userId === $actorId) {
                 throw new StaffRefused('self_change', 403);
+            }
+
+            // The administration registers people; it does not attach them. An address
+            // that already carries an account is somebody's login, so the hire stops
+            // here and says so rather than reusing a stranger's account.
+            if ($addressHasAccount && ! $linksExplicitly) {
+                throw new StaffRefused('email_taken', 409);
             }
 
             $existing = DB::table('provider_memberships')
@@ -154,8 +169,29 @@ final class ProviderStaff
             return $membershipId;
         });
 
-        return $this->member($providerId, $membershipId);
+        $member = $this->member($providerId, $membershipId);
+
+        // Who joined, as whom, and on whose word: the log answers the question after
+        // the fact, including for a link that attached somebody who already existed.
+        (new AuditLog)->record(
+            $providerId,
+            $actorId,
+            null,
+            'member.added',
+            'provider_membership',
+            $membershipId,
+            [],
+            [
+                'user_id' => (string) DB::table('provider_memberships')
+                    ->where('id', $membershipId)
+                    ->value('user_id'),
+                'role' => $role,
+            ],
+        );
+
+        return $member;
     }
+
 
     /**
      * Replaces the role and the capability set. A role the member already holds is
