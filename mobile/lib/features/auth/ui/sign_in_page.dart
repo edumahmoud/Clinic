@@ -80,7 +80,8 @@ class _SignInPageState extends State<SignInPage> {
 
     return Scaffold(
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.xl,
@@ -97,27 +98,23 @@ class _SignInPageState extends State<SignInPage> {
                       alignment: AlignmentDirectional.centerEnd,
                       child: _LanguageSwitch(),
                     ),
+                    const SizedBox(height: AppSpacing.lg),
+                    const Center(child: BrandMark(size: 96)),
                     const SizedBox(height: AppSpacing.md),
-                    const Center(child: BrandMark()),
-                    const SizedBox(height: AppSpacing.md),
+                    // One name, from the same setting the rest of the app
+                    // reads: the centre's own, never a second clinic name.
                     Center(
                       child: Text(
                         AppConfig.brandName,
+                        textAlign: TextAlign.center,
                         style: const TextStyle(
-                          fontSize: 22,
+                          fontSize: 24,
                           fontWeight: FontWeight.w700,
                           color: AppColors.text,
                         ),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Center(
-                      child: Text(
-                        l10n.t('app.tagline'),
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.xxxl),
+                    const SizedBox(height: AppSpacing.xxl),
                     Text(
                       l10n.t('auth.signIn'),
                       style: Theme.of(context).textTheme.headlineSmall,
@@ -186,10 +183,7 @@ class _SignInPageState extends State<SignInPage> {
                       child: Text(l10n.t('auth.register')),
                     ),
                     const SizedBox(height: AppSpacing.xl),
-                    _ProtectionCard(
-                      title: l10n.t('auth.protectedTitle'),
-                      body: l10n.t('auth.protectedBody'),
-                    ),
+                    _ProtectionCard(title: l10n.t('auth.protectedTitle')),
                     const SizedBox(height: AppSpacing.xl),
                     Text.rich(
                       TextSpan(
@@ -282,47 +276,49 @@ class _InlineError extends StatelessWidget {
   }
 }
 
+/// The one line that says the record is safe: a shield and a sentence, in the
+/// centre's own green. No small print under it.
 class _ProtectionCard extends StatelessWidget {
-  const _ProtectionCard({required this.title, required this.body});
+  const _ProtectionCard({required this.title});
 
   final String title;
-  final String body;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.md,
+      ),
       decoration: BoxDecoration(
         color: AppColors.primarySoft,
         borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Icon(Icons.verified_user_outlined, size: 20, color: AppColors.primary),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.verified_user_rounded,
+              size: 19,
+              color: AppColors.primary,
+            ),
+          ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primaryDark,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  body,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.primaryDark,
-                    height: 1.5,
-                  ),
-                ),
-              ],
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: AppColors.primaryDark,
+              ),
             ),
           ),
         ],
