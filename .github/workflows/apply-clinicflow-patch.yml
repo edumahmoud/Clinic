@@ -90,13 +90,13 @@ jobs:
             for part in $parts; do
               echo "applying $part"
               git show "origin/design/web-mockups:${part}" > /tmp/change.diff
-              git apply --3way --whitespace=nowarn /tmp/change.diff
+              git apply --3way --binary --whitespace=nowarn /tmp/change.diff
             done
           else
             git show "origin/design/web-mockups:${{ steps.params.outputs.patch_file }}" > /tmp/change.diff
             # A patch that does not apply is a broken run, not a step to skip: continuing
             # would check and push a tree that never carried the change.
-            git apply --3way --whitespace=nowarn /tmp/change.diff
+            git apply --3way --binary --whitespace=nowarn /tmp/change.diff
           fi
           git status --short
 
