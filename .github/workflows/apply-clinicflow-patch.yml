@@ -233,7 +233,16 @@ jobs:
         if: always()
         run: |
           set -uo pipefail
-          { echo "=== tests log (tail) ==="; tail -120 /tmp/tests.log 2>/dev/null || echo "no tests log"; echo "=== smoke log (tail) ==="; tail -80 /tmp/smoke.log 2>/dev/null || echo "no smoke log"; } > clinicflow-diag.txt
+          {
+            echo "=== pint --test ==="
+            ./vendor/bin/pint --test 2>&1 | tail -25 || true
+            echo "=== phpstan ==="
+            ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress 2>&1 | tail -40 || true
+            echo "=== tests log (tail) ==="
+            tail -120 /tmp/tests.log 2>/dev/null || echo "no tests log"
+            echo "=== smoke log (tail) ==="
+            tail -80 /tmp/smoke.log 2>/dev/null || echo "no smoke log"
+          } > clinicflow-diag.txt
           git config user.name "ClinicFlow agent"
           git config user.email "agent@clinicflow.local"
           git add clinicflow-diag.txt
