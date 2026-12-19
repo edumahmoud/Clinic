@@ -1,0 +1,26 @@
+--- smoke ---
+    "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
+    "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
+    "line": 47,
+    "trace": [
+        {
+            "file": "/home/runner/work/Clinic/Clinic/vendor/laravel
+   totals                 null
+   status 404 — expected 200 (rates report)
+   body: {
+    "message": "The route api/v1/providers//reports/rates could not be found.",
+    "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
+    "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
+    "line": 47,
+    "trace": [
+        {
+            "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/f
+   counts                 null
+   no_show_rate           null
+   cancellation_rate      null
+
+== SUMMARY
+   steps                  16
+   unexpected statuses    37
+   booking_reference      
+   provider_id            
