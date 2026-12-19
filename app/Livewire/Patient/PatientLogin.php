@@ -33,6 +33,18 @@ final class PatientLogin extends Component
 
     public ?string $refusal = null;
 
+    /** One submit button, two steps: the screen decides nothing. */
+    public function submit(Codes $codes): void
+    {
+        if ($this->codeSent) {
+            $this->verify($codes);
+
+            return;
+        }
+
+        $this->send($codes);
+    }
+
     public function send(Codes $codes): void
     {
         $this->validateOnly('phone');

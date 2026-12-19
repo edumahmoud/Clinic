@@ -1,6 +1,6 @@
 <div class="auth">
     <div class="auth-form">
-        <form class="auth-card" wire:submit="codeSent ? verify : send" novalidate>
+        <form class="auth-card" wire:submit="submit" novalidate>
             <div class="brand">
                 <span class="brand-mark">{{ mb_substr(__('app.name'), 0, 1) }}</span>
                 <span class="brand-name">{{ __('app.name') }}</span>
