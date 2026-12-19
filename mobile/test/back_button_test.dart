@@ -1,7 +1,5 @@
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
 import 'package:clinicflow/features/shell/ui/app_shell.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_backend.dart';

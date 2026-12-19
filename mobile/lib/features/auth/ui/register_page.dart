@@ -227,16 +227,16 @@ class _RegisterPageState extends State<RegisterPage> {
                 busy: session.busy,
                 onPressed: _submit,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              AuthFooter(
-                prompt: l10n.t('auth.haveAccount'),
-                action: l10n.t('auth.signIn'),
-                onTap: () => Navigator.of(context).maybePop(),
-              ),
             ],
           ),
         ),
       ],
+      footerSpace: 36,
+      footer: AuthFooter(
+        prompt: l10n.t('auth.haveAccount'),
+        action: l10n.t('auth.signIn'),
+        onTap: () => Navigator.of(context).maybePop(),
+      ),
     );
   }
 }

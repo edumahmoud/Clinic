@@ -49,3 +49,6 @@ app.*.map.json
 
 # Per-centre build output (tools/build_center.sh writes here)
 dist/
+
+# Golden failure artifacts
+test/failures/

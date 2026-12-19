@@ -123,18 +123,18 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
                 busy: session.busy,
                 onPressed: _submit,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              AuthFooter(
-                prompt: l10n.t('auth.noAccount'),
-                action: l10n.t('auth.register'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
-                ),
-              ),
             ],
           ),
         ),
       ],
+      footerSpace: 36,
+      footer: AuthFooter(
+        prompt: l10n.t('auth.noAccount'),
+        action: l10n.t('auth.register'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
+        ),
+      ),
     );
   }
 }

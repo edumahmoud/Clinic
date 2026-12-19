@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:clinicflow/core/photo_picker.dart';
 import 'package:clinicflow/core/widgets/initials_avatar.dart';
 import 'package:clinicflow/features/profile/ui/account_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_backend.dart';

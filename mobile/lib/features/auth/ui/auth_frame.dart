@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,6 +18,8 @@ class AuthScaffold extends StatelessWidget {
     required this.title,
     required this.children,
     this.subtitle,
+    this.footer,
+    this.footerSpace = 0,
     this.topAction,
     this.showBack = true,
     this.headerRatio = 0.40,
@@ -25,6 +29,16 @@ class AuthScaffold extends StatelessWidget {
   final String title;
   final String? subtitle;
   final List<Widget> children;
+
+  /// The line that belongs to the page rather than to the form: the terms, the
+  /// way to the other screen. It sits on the bottom edge, so the white page
+  /// ends with something instead of trailing off.
+  final Widget? footer;
+
+  /// How tall that footer is, so the form above it can be centred in the rest
+  /// of the page. A little too much only lifts the form; too little pushes the
+  /// footer below the fold.
+  final double footerSpace;
 
   /// Sits in the coral's top corner: the language switch on the way in.
   final Widget? topAction;
@@ -43,37 +57,75 @@ class AuthScaffold extends StatelessWidget {
       backgroundColor: Colors.white,
       body: Stack(
         children: <Widget>[
-          SingleChildScrollView(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                CoralWaveHeader(height: headerHeight),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.xl,
-                    AppSpacing.lg,
-                    AppSpacing.xl,
-                    AppSpacing.xxl,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          AuthTitle(title: title, subtitle: subtitle),
-                          const SizedBox(height: AppSpacing.xl),
-                          ...children,
-                        ],
+          // The white page fills whatever the coral leaves. Nothing here is
+          // pinned to a share of the screen: a form that needs more room makes
+          // the page taller and it scrolls, a short one spreads over the space.
+          LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              const double side = AppSpacing.xl;
+              const double top = AppSpacing.lg;
+              const double bottom = AppSpacing.xxl;
+              // The form never runs wider than a comfortable line of text.
+              final double gutter =
+                  side + math.max(0.0, (constraints.maxWidth - 420) / 2);
+              final double whiteMin = (constraints.maxHeight - headerHeight)
+                  .clamp(0.0, double.infinity);
+              final double innerMin =
+                  (whiteMin - top - bottom).clamp(0.0, double.infinity);
+              final double bodyMin =
+                  (innerMin - (footer == null ? 0.0 : footerSpace))
+                      .clamp(0.0, double.infinity);
+
+              return SingleChildScrollView(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    CoralWaveHeader(height: headerHeight),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: whiteMin),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(gutter, top, gutter, bottom),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: innerMin),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisAlignment: footer == null
+                                ? MainAxisAlignment.center
+                                : MainAxisAlignment.spaceBetween,
+                            children: <Widget>[
+                              // The form keeps its own height and sits in the
+                              // middle of the space above the footer. Its own
+                              // column has no ceiling, so a long form grows the
+                              // page instead of overflowing.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(minHeight: bodyMin),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    AuthTitle(title: title, subtitle: subtitle),
+                                    const SizedBox(height: AppSpacing.xl),
+                                    ...children,
+                                  ],
+                                ),
+                              ),
+                              if (footer != null) ...<Widget>[
+                                const SizedBox(height: AppSpacing.lg),
+                                footer!,
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
           if (showBack && Navigator.of(context).canPop())
             PositionedDirectional(
@@ -407,8 +459,11 @@ class AuthFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    // A wrap, not a row: a long pair of words goes to a second line on a
+    // narrow phone instead of running off the side.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: <Widget>[
         Text(
           prompt,

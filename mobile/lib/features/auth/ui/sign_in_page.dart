@@ -178,49 +178,57 @@ class _SignInPageState extends State<SignInPage> {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              AuthFooter(
-                prompt: l10n.t('auth.noAccount'),
-                action: l10n.t('auth.register'),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const RegisterPage(),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text.rich(
-                TextSpan(
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.subtle,
-                    height: 1.5,
-                  ),
-                  children: <InlineSpan>[
-                    TextSpan(text: '${l10n.t('auth.termsPrefix')} '),
-                    TextSpan(
-                      text: l10n.t('auth.terms'),
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                    TextSpan(text: ' ${l10n.t('auth.and')} '),
-                    TextSpan(
-                      text: l10n.t('auth.privacy'),
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ],
-                ),
-                textAlign: TextAlign.center,
-              ),
             ],
           ),
         ),
       ],
+      // The register line and two lines of terms, so the form above them is
+      // centred on what is left.
+      footerSpace: 65,
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          AuthFooter(
+            prompt: l10n.t('auth.noAccount'),
+            action: l10n.t('auth.register'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const RegisterPage(),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text.rich(
+            key: const ValueKey<String>('auth.terms'),
+            TextSpan(
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.subtle,
+                height: 1.5,
+              ),
+              children: <InlineSpan>[
+                TextSpan(text: '${l10n.t('auth.termsPrefix')} '),
+                TextSpan(
+                  text: l10n.t('auth.terms'),
+                  style: const TextStyle(
+                    color: AppColors.muted,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+                TextSpan(text: ' ${l10n.t('auth.and')} '),
+                TextSpan(
+                  text: l10n.t('auth.privacy'),
+                  style: const TextStyle(
+                    color: AppColors.muted,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }
