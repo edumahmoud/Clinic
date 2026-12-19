@@ -61,7 +61,7 @@ done
 wait
 
 WON=0
-printf '   %-3s %-12s %-6s %-26s %-40s %s\n' "#" "source" "http" "reason" "message (what the patient sees)" "appointment"
+printf '   %-3s %-12s %-6s %-26s %-40s %s\n' "#" "source" "http" "reason" "message (the sentence the API returns)" "appointment"
 for i in $(seq 1 20); do
   if [ $((i % 2)) -eq 0 ]; then source="patient-app"; else source="front-desk"; fi
   if [ "$i" -le 2 ]; then source="same-phone"; fi

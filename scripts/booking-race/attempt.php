@@ -30,6 +30,9 @@ try {
     echo json_encode([
         'status' => $result->status,
         'reason' => $result->reason,
+        // The same sentence the API puts in its body, so the proof shows what the
+        // patient reads and not only the word meant for the logs.
+        'message' => $result->message(),
         'http' => $result->httpStatus(),
         'appointment' => $result->appointmentId,
     ], JSON_THROW_ON_ERROR), PHP_EOL;
