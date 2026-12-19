@@ -1,25 +1,43 @@
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\EndpointPerformanceTest[22m [90m>[39m the main endpoints stay w…   
+[39;1m  appointments.list runs more queries than its ceiling
+Failed asserting that 17 is equal to 16 or is less than 16.[39;22m
 
-  [90mTests:[39m    [32;1m438 passed[39;22m[90m (1878 assertions)[39m
-  [90mDuration:[39m [39m19.99s[39m
+  at [32mtests/Feature/EndpointPerformanceTest.php[39m:[32m114[39m
+    110▕ 
+    111▕         $this->report();
+    112▕ 
+    113▕         foreach ($this->measurements as $row) {
+  ➜ 114▕             $this->assertLessThanOrEqual(
+    115▕                 self::QUERY_CEILINGS[$row['endpoint']],
+    116▕                 $row['queries'],
+    117▕                 $row['endpoint'].' runs more queries than its ceiling',
+    118▕             );
+
+  [33m1   [39m[39;1mtests/Feature/EndpointPerformanceTest.php[39;22m:[39;1m114[39;22m
+
+
+  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m439 passed[39;22m[90m (1867 assertions)[39m
+  [90mDuration:[39m [39m17.71s[39m
 
 === targeted rerun of the login suite ===
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m3.90s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m3.18s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.01s[39m  
 
   [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
-  [90mDuration:[39m [39m4.15s[39m
+  [90mDuration:[39m [39m3.40s[39m
 

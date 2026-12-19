@@ -68,7 +68,7 @@ final class PatientLogin
      * this door: no code is stored and nothing is sent, and the caller must answer as
      * if one had been, so the endpoint is not a way to ask who works at a clinic.
      *
-     * @return array{code: string, expires_at: string, request_id: string, deliverable: bool, sent: bool}
+     * @return array{code: string, delivery_id: ?string, expires_at: string, request_id: string, deliverable: bool, sent: bool}
      *
      * @throws PatientLoginRefused when the number is asking too often
      */
@@ -87,10 +87,10 @@ final class PatientLogin
             $codeId = $this->store($phone, $code, self::SIGN_IN, null, $expiresAt);
         }
 
-        // The message leaves after the response: the provider takes seconds and the
-        // patient is holding a phone. The row records what became of it.
+        // The message is written to the row and sent by the flush: the provider takes
+        // seconds and the patient is holding a phone.
         if ($codeId !== null) {
-            app(PatientCodeDispatcher::class)->afterResponse(PatientCodeDispatcher::SIGN_IN, $codeId, $phone, $code);
+            app(PatientCodeDispatcher::class)->queue(PatientCodeDispatcher::SIGN_IN, $codeId, $phone, $code);
         }
 
         $sent = $codeId !== null;
@@ -105,6 +105,7 @@ final class PatientLogin
 
         return [
             'code' => $code,
+            'delivery_id' => $codeId,
             'expires_at' => $expiresAt->toDateTimeString(),
             'request_id' => $requestId,
             'deliverable' => $deliverable,
@@ -185,7 +186,7 @@ final class PatientLogin
 
         $codeId = $this->store($newPhone, $code, self::PHONE_CHANGE, (string) $user->id, $expiresAt);
 
-        app(PatientCodeDispatcher::class)->afterResponse(PatientCodeDispatcher::SIGN_IN, $codeId, $newPhone, $code);
+        app(PatientCodeDispatcher::class)->queue(PatientCodeDispatcher::SIGN_IN, $codeId, $newPhone, $code);
 
         $sent = true;
 

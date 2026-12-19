@@ -38,7 +38,7 @@ final class PatientRegistration
     /**
      * Ask for a code, and hold the account until the code comes back.
      *
-     * @return array{phone: string, expires_at: string, sent: bool, demo_code: ?string}
+     * @return array{phone: string, delivery_id: string, expires_at: string, sent: bool, delivery: string, demo_code: ?string}
      *
      * @throws PatientLoginRefused
      */
@@ -91,9 +91,10 @@ final class PatientRegistration
             'created_at' => now(),
         ]);
 
-        // WhatsApp takes seconds and the patient is waiting on a phone: the message
-        // goes after this response, and its outcome lands on the row.
-        $this->dispatcher->afterResponse(PatientCodeDispatcher::REGISTRATION, $intentId, $normalized, $code);
+        // WhatsApp takes seconds and the patient is waiting on a phone: the message is
+        // written to the row, encrypted, and sent by the flush - nothing in this request
+        // waits on the provider.
+        $this->dispatcher->queue(PatientCodeDispatcher::REGISTRATION, $intentId, $normalized, $code);
 
         // The demo deployment answers the seeded numbers with the code, exactly as the
         // sign-in door does; every other number is only ever told that a message was
@@ -102,6 +103,7 @@ final class PatientRegistration
 
         return [
             'phone' => $normalized,
+            'delivery_id' => $intentId,
             'expires_at' => $expiresAt->toIso8601String(),
             // Accepted for delivery, not delivered: the attempt happens after this
             // response and writes its outcome on the intent.

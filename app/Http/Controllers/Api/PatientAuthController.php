@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Auth\PatientCodeDispatcher;
 use App\Auth\PatientLogin;
 use App\Auth\PatientLoginRefused;
 use App\Auth\PatientPasswordLogin;
@@ -52,6 +53,7 @@ final class PatientAuthController extends Controller
         // may use this door, are not questions this endpoint answers.
         $payload = [
             'phone' => $phone,
+            'delivery_id' => $issued['delivery_id'] ?? null,
             'expires_in' => $this->login->ttlSeconds(),
             // True when the message was accepted for delivery, which happens after this
             // response. A number that may not use this door answers exactly the same, so
@@ -96,6 +98,25 @@ final class PatientAuthController extends Controller
         }
 
         return response()->json($started, 202);
+    }
+
+    /**
+     * What became of the message the client was told to expect.
+     *
+     * The id is the one the door handed back with its answer, so this tells a client
+     * about the message it asked for and tells a stranger nothing about a number.
+     */
+    public function deliveryStatus(Request $request, PatientCodeDispatcher $dispatcher): JsonResponse
+    {
+        $data = $request->validate(['delivery_id' => ['required', 'string', 'max:64']]);
+
+        $status = $dispatcher->status((string) $data['delivery_id']);
+
+        if ($status === null) {
+            return response()->json(['delivery' => 'unknown'], 404);
+        }
+
+        return response()->json(['delivery' => $status]);
     }
 
     /**

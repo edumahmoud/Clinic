@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
@@ -39,6 +40,11 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('v1')->group(function (): void {
+    // The outbox is drained from outside any patient's request: the platform's cron
+    // calls this every minute with the shared token. No session, no bearer of a user.
+    Route::match(['get', 'post'], 'internal/deliveries/flush', DeliveryFlushController::class)
+        ->name('internal.deliveries.flush');
+
     Route::middleware('throttle:auth')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
@@ -49,6 +55,10 @@ Route::prefix('v1')->group(function (): void {
         // other route accepts.
         Route::post('auth/patient/code', [PatientAuthController::class, 'requestCode'])->name('auth.patient.code');
         Route::post('auth/patient/verify', [PatientAuthController::class, 'verifyCode'])->name('auth.patient.verify');
+
+        // What became of a code the client was told to expect, by the id it was given.
+        Route::get('auth/patient/delivery-status', [PatientAuthController::class, 'deliveryStatus'])
+            ->name('auth.patient.delivery-status');
 
         // A patient creates their own account: a name, a number and a password. This
         // is the one door that answers whether a number is already registered, so it

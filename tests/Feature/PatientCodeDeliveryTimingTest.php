@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Auth\PatientCodeDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -12,12 +11,13 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * The code is answered at once and sent afterwards.
+ * The answer is the row, and the message leaves from outside the request.
  *
- * The provider takes seconds to accept a message, and a patient on a phone does not
- * wait: the endpoint answers with the row it wrote, the attempt happens after the
- * response, and its outcome lands on that row - `pending`, `sent` or `failed` - so a
- * delivery that did not happen is a recorded fact rather than a lost error.
+ * The provider takes seconds to accept a message, and the platform this runs on sends
+ * the body only when the request's process ends: work left in the request is time the
+ * patient spends looking at a spinner. So the request writes the message and answers,
+ * and the flush sends it - from the cron door, or from an ordinary request that finds
+ * it waiting. Each test below is one of those promises.
  */
 final class PatientCodeDeliveryTimingTest extends TestCase
 {
@@ -26,100 +26,129 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
     private const PASSWORD = 'Patient!Passw0rd2026';
 
-    public function test_registering_answers_before_any_message_is_sent(): void
-    {
-        Http::fake();
-        config(['services.authevo.key' => 'test-key']);
+    private const TOKEN = 'flush-token-for-tests';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Http::fake();
+        config([
+            'services.authevo.key' => 'test-key',
+            'deliveries.flush_token' => self::TOKEN,
+            'deliveries.lazy_flush' => false,
+        ]);
+    }
+
+    public function test_registering_answers_without_calling_the_provider(): void
+    {
+        $response = $this->postJson('/api/v1/auth/patient/register', [
+            'name' => 'منى فؤاد',
+            'phone' => '01001234567',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ]);
+
+        $response->assertAccepted()
+            ->assertJsonPath('delivery', 'queued')
+            ->assertJsonPath('sent', true);
+
+        // Nothing left the request: the provider is called by the flush, later.
+        Http::assertNothingSent();
+
+        $this->assertSame(
+            'pending',
+            (string) DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('delivery_status')
+        );
+        $this->assertNotNull($response->json('delivery_id'));
+    }
+
+    public function test_the_sign_in_code_answers_without_calling_the_provider(): void
+    {
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+            ->assertOk()
+            ->assertJsonPath('sent', true);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_the_flush_sends_what_the_request_left_waiting(): void
+    {
         $this->postJson('/api/v1/auth/patient/register', [
             'name' => 'منى فؤاد',
             'phone' => '01001234567',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
-        ])->assertAccepted()->assertJsonPath('delivery', 'queued');
+        ])->assertAccepted();
 
-        // The answer is the row, not the provider's round trip: the endpoint reports the
-        // message as queued, and the row carries the outcome the deferred attempt wrote.
-        $this->assertSame(
-            1,
-            DB::table('patient_registration_intents')->where('phone', '+201001234567')->count()
-        );
-
-        Http::assertSentCount(1);
-        Http::assertSent(static fn ($request): bool => str_contains($request->url(), '/v1/otp/deliver'));
-    }
-
-    public function test_the_sign_in_code_answers_before_any_message_is_sent(): void
-    {
-        Http::fake();
-        config(['services.authevo.key' => 'test-key']);
-
-        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+        $this->withHeader('X-Delivery-Token', self::TOKEN)
+            ->postJson('/api/v1/internal/deliveries/flush')
             ->assertOk()
-            ->assertJsonPath('sent', true);
+            ->assertJsonPath('flushed.sent', 1);
 
-        $this->assertSame(
-            1,
-            DB::table('patient_login_codes')->where('phone', '+201001234567')->count()
-        );
+        Http::assertSentCount(1);
+
+        $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+
+        $this->assertSame('sent', (string) $row->delivery_status);
+        // The message is not kept once it has gone.
+        $this->assertNull($row->delivery_payload);
+    }
+
+    public function test_a_second_flush_sends_nothing_again(): void
+    {
+        $this->postJson('/api/v1/auth/patient/register', [
+            'name' => 'منى فؤاد',
+            'phone' => '01001234567',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])->assertAccepted();
+
+        $this->withHeader('X-Delivery-Token', self::TOKEN)
+            ->postJson('/api/v1/internal/deliveries/flush')
+            ->assertOk();
+
+        $this->withHeader('X-Delivery-Token', self::TOKEN)
+            ->postJson('/api/v1/internal/deliveries/flush')
+            ->assertOk()
+            ->assertJsonPath('flushed.sent', 0);
 
         Http::assertSentCount(1);
     }
 
-    public function test_a_delivered_code_is_recorded_as_sent(): void
+    public function test_the_flush_door_is_shut_without_the_token(): void
     {
-        Http::fake(['*' => Http::response(['data' => ['message_id' => 'msg-1']], 200)]);
-        config(['services.authevo.key' => 'test-key']);
+        $this->postJson('/api/v1/internal/deliveries/flush')->assertForbidden();
 
-        $id = $this->intent();
+        $this->withHeader('X-Delivery-Token', 'not-the-token')
+            ->postJson('/api/v1/internal/deliveries/flush')
+            ->assertForbidden();
 
-        $status = app(PatientCodeDispatcher::class)->deliverAndRecord(
-            PatientCodeDispatcher::REGISTRATION,
-            $id,
-            '+201001234567',
-            '123456',
-        );
-
-        $this->assertSame('sent', $status);
-        $this->assertSame('sent', (string) DB::table('patient_registration_intents')->where('id', $id)->value('delivery_status'));
+        Http::assertNothingSent();
     }
 
-    public function test_a_failed_delivery_is_recorded_on_the_row(): void
+    public function test_the_delivery_status_is_readable_by_the_id_the_client_was_given(): void
     {
-        Http::fake(['*' => Http::response(['message' => 'nope'], 500)]);
-        config(['services.authevo.key' => 'test-key']);
-
-        $id = $this->intent();
-
-        $status = app(PatientCodeDispatcher::class)->deliverAndRecord(
-            PatientCodeDispatcher::REGISTRATION,
-            $id,
-            '+201001234567',
-            '123456',
-        );
-
-        $this->assertSame('failed', $status);
-        $this->assertSame('failed', (string) DB::table('patient_registration_intents')->where('id', $id)->value('delivery_status'));
-    }
-
-    /** An intent row, as registering writes it before the response. */
-    private function intent(): string
-    {
-        $id = (string) \Illuminate\Support\Str::uuid();
-
-        DB::table('patient_registration_intents')->insert([
-            'id' => $id,
-            'phone' => '+201001234567',
+        $id = $this->postJson('/api/v1/auth/patient/register', [
             'name' => 'منى فؤاد',
-            'password_hash' => bcrypt(self::PASSWORD),
-            'code_hash' => hash_hmac('sha256', '123456', (string) config('app.key')),
-            'attempts' => 0,
-            'delivery_status' => 'pending',
-            'expires_at' => now()->addMinutes(5),
-            'consumed_at' => null,
-            'created_at' => now(),
-        ]);
+            'phone' => '01001234567',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])->assertAccepted()->json('delivery_id');
 
-        return $id;
+        $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$id)
+            ->assertOk()
+            ->assertJsonPath('delivery', 'pending');
+
+        $this->withHeader('X-Delivery-Token', self::TOKEN)
+            ->postJson('/api/v1/internal/deliveries/flush')
+            ->assertOk();
+
+        $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$id)
+            ->assertOk()
+            ->assertJsonPath('delivery', 'sent');
+
+        $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id=00000000-0000-0000-0000-000000000000')
+            ->assertNotFound();
     }
 }
