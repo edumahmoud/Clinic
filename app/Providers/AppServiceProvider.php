@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -25,6 +26,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Every URL this application generates is https in production, including the
+        // redirect a browser gets for "/". The proxy in front of the app terminates
+        // TLS, and a scheme guessed from the forwarded headers is a guess we do not
+        // need to make.
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         DatabaseEngineGuard::assertMysqlIsTheDefault();
 
         // Lazy loading and silently discarded attributes hide bugs; fail loudly
