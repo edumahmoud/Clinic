@@ -164,10 +164,8 @@ final class PatientServerFixesTest extends TestCase
 
     public function test_the_patient_can_put_a_picture_on_the_account(): void
     {
-        Storage::fake('public');
-
         $userId = $this->makeUser();
-        $this->makePatient($userId);
+        $patientId = $this->makePatient($userId);
         $this->authenticate($userId);
 
         $response = $this->post('/api/v1/auth/patient/photo', [
@@ -176,22 +174,52 @@ final class PatientServerFixesTest extends TestCase
 
         $response->assertOk();
 
-        $stored = DB::table('patients')->where('user_id', $userId)->value('photo_url');
+        $url = (string) $response->json('photo_url');
 
-        $this->assertIsString($stored);
-        $this->assertStringStartsWith('patient-photos/', (string) $stored);
-        Storage::disk('public')->assertExists((string) $stored);
-        $this->assertStringContainsString('/storage/'.$stored, (string) $response->json('photo_url'));
+        // The picture lives in the row, not on a disk the host may not serve.
+        $this->assertNotNull(DB::table('patient_photos')->where('patient_id', $patientId)->first());
+        $this->assertStringContainsString('/api/v1/patients/'.$patientId.'/photo', $url);
 
         $this->getJson('/api/v1/patient/profile')
             ->assertOk()
-            ->assertJsonPath('patient.photo_url', $response->json('photo_url'));
+            ->assertJsonPath('patient.photo_url', $url);
+    }
+
+    public function test_the_url_the_upload_returns_actually_serves_the_picture(): void
+    {
+        $userId = $this->makeUser();
+        $patientId = $this->makePatient($userId);
+        $this->authenticate($userId);
+
+        $url = (string) $this->post('/api/v1/auth/patient/photo', [
+            'photo' => UploadedFile::fake()->image('face.png', 400, 400),
+        ], ['Accept' => 'application/json'])->assertOk()->json('photo_url');
+
+        // No token: this is the request an image widget makes. It must answer with the
+        // picture, or the screen that uploaded it shows nothing.
+        $this->app['auth']->forgetGuards();
+
+        $served = $this->get($url);
+
+        $served->assertOk();
+        $served->assertHeader('Content-Type', 'image/png');
+        $this->assertGreaterThan(100, strlen((string) $served->getContent()));
+
+        // A replaced picture answers at a new URL, so the app's cache cannot serve the
+        // old face.
+        $this->authenticate($userId);
+
+        $second = (string) $this->post('/api/v1/auth/patient/photo', [
+            'photo' => UploadedFile::fake()->image('face2.jpg', 300, 300),
+        ], ['Accept' => 'application/json'])->assertOk()->json('photo_url');
+
+        $this->assertNotSame($url, $second);
+        $this->get($second)->assertOk();
+        $this->assertSame(1, DB::table('patient_photos')->where('patient_id', $patientId)->count());
     }
 
     public function test_the_app_photo_route_uploads_and_clears_the_picture(): void
     {
-        Storage::fake('public');
-
         $userId = $this->makeUser();
         $this->makePatient($userId);
         $this->authenticate($userId);
@@ -218,12 +246,13 @@ final class PatientServerFixesTest extends TestCase
 
         $this->assertNull($cleared->json('photo_url'));
         $this->assertNull(DB::table('patients')->where('user_id', $userId)->value('photo_url'));
+
+        // The bytes go with it: a cleared picture is not still answerable at its old URL.
+        $this->get($url)->assertNotFound();
     }
 
     public function test_a_file_that_is_not_a_picture_is_refused(): void
     {
-        Storage::fake('public');
-
         $userId = $this->makeUser();
         $this->makePatient($userId);
         $this->authenticate($userId);

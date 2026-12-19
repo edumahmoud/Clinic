@@ -97,6 +97,14 @@ Route::prefix('v1')->group(function (): void {
     // The gateway's callback. It carries no session and no token: the signature over
     // the body is what authenticates it, and it is checked before anything is read.
     // Not gated: closing G-01 must not strand a payment that was already started.
+    // A patient's picture. Public because an image widget loads a URL without a token:
+    // the URL carries the patient's own unguessable id and answers with the picture and
+    // nothing else. It is served by the application, not by the host's file path, so it
+    // answers the same on every deployment.
+    Route::get('patients/{patient}/photo', [PatientProfileController::class, 'showPhoto'])
+        ->middleware('throttle:120,1')
+        ->name('patients.photo.show');
+
     Route::post('payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])
         ->middleware('throttle:120,1')
         ->name('payments.webhook');

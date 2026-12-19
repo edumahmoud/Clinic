@@ -11,9 +11,11 @@ use App\Models\User;
 use App\Patient\PatientProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The patient's own profile: what the mobile app shows on the account screen.
@@ -164,26 +166,34 @@ final class PatientProfileController extends Controller
             throw ValidationException::withMessages(['photo' => 'photo_required']);
         }
 
-        $path = $file->store('patient-photos', 'public');
+        $bytes = file_get_contents($file->getRealPath());
 
-        if (! is_string($path) || $path === '') {
+        if (! is_string($bytes) || $bytes === '') {
             return response()->json(['reason' => 'photo_not_stored'], 500);
         }
 
         /** @var array<string, mixed> $row */
         $row = (array) $patient;
-        $previous = $row['photo_url'] ?? null;
+        $patientId = (string) $row['id'];
+        $now = now();
 
-        DB::table('patients')->where('id', (string) $row['id'])->update([
-            'photo_url' => $path,
-            'updated_at' => now(),
+        // One picture per patient, replaced in place: the row is the picture.
+        DB::table('patient_photos')->upsert([[
+            'id' => (string) Str::uuid(),
+            'patient_id' => $patientId,
+            'mime_type' => (string) ($file->getMimeType() ?: 'image/jpeg'),
+            'byte_size' => strlen($bytes),
+            'bytes' => $bytes,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]], ['patient_id'], ['mime_type', 'byte_size', 'bytes', 'updated_at']);
+
+        // The URL carries a version so a replaced picture is not the old one out of the
+        // app's cache: same patient, new URL, new bytes.
+        DB::table('patients')->where('id', $patientId)->update([
+            'photo_url' => $this->photoPath($patientId, $now->getTimestamp()),
+            'updated_at' => $now,
         ]);
-
-        // The picture that was replaced is gone from the disk too: a profile photo is
-        // replaced, not accumulated.
-        if (is_string($previous) && $previous !== '' && ! str_starts_with($previous, 'http')) {
-            Storage::disk('public')->delete($previous);
-        }
 
         $fresh = $this->profiles->forUser((string) $user->id);
 
@@ -229,16 +239,13 @@ final class PatientProfileController extends Controller
 
         /** @var array<string, mixed> $row */
         $row = (array) $patient;
-        $previous = $row['photo_url'] ?? null;
+
+        DB::table('patient_photos')->where('patient_id', (string) $row['id'])->delete();
 
         DB::table('patients')->where('id', (string) $row['id'])->update([
             'photo_url' => null,
             'updated_at' => now(),
         ]);
-
-        if (is_string($previous) && $previous !== '' && ! str_starts_with($previous, 'http')) {
-            Storage::disk('public')->delete($previous);
-        }
 
         $fresh = $this->profiles->forUser((string) $user->id);
 
@@ -288,14 +295,55 @@ final class PatientProfileController extends Controller
         return response()->json($this->payload($user->fresh() ?? $user, $fresh));
     }
 
-    /** The stored path as a URL the app can load, or null when there is no picture. */
+    /**
+     * The picture back, as bytes.
+     *
+     * Public on purpose: an image widget loads a URL without a token, and the URL is
+     * the patient's own unguessable id. Nothing but the picture is answered here.
+     */
+    public function showPhoto(string $patient): Response
+    {
+        $row = DB::table('patient_photos')->where('patient_id', $patient)->first();
+
+        if ($row === null) {
+            throw new NotFoundHttpException('Photo not found.');
+        }
+
+        /** @var array<string, mixed> $photo */
+        $photo = (array) $row;
+
+        return response((string) $photo['bytes'], 200, [
+            'Content-Type' => (string) $photo['mime_type'],
+            'Content-Length' => (string) $photo['byte_size'],
+            // The URL changes when the picture does, so a cached copy is always right.
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+        ]);
+    }
+
+    /** Where the picture is served from, versioned by the moment it was saved. */
+    private function photoPath(string $patientId, int $version): string
+    {
+        return '/api/v1/patients/'.$patientId.'/photo?v='.$version;
+    }
+
+    /** The stored value as a URL the app can load, or null when there is no picture. */
     private function photoUrl(mixed $path): ?string
     {
         if (! is_string($path) || $path === '') {
             return null;
         }
 
-        return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
+        if (str_starts_with($path, 'http')) {
+            return $path;
+        }
+
+        // A picture saved before this change is a path on the old public disk; it is
+        // still served as it was, so an existing photo does not break on deploy.
+        if (! str_starts_with($path, '/')) {
+            return asset('storage/'.ltrim($path, '/'));
+        }
+
+        return url($path);
     }
 
     private function user(Request $request): User
