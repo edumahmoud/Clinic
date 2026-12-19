@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow — نظام التصميم</title>
+<link rel="stylesheet" href="assets/app.css">
+<style>
+  .demo-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .swatch { width: 84px; }
+  .swatch .box { height: 44px; border-radius: 8px; border: 1px solid var(--line); }
+  .swatch small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .bar { height: 14px; background: var(--brand-tint); border: 1px solid #CDE4E0; border-radius: 4px; }
+  .scale-item { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--muted); }
+  .scale-item .val { width: 48px; color: var(--ink-2); font-weight: 600; }
+  .scale-item .use { width: 220px; text-align: start; }
+  .gap-demo { flex: 1; display: flex; align-items: center; }
+  .gap-demo i { width: 10px; height: 10px; background: var(--brand); border-radius: 2px; display: block; }
+  .gap-demo .bar-line { height: 2px; background: #CDE4E0; }
+  .modal-demo { position: relative; border-radius: var(--r2); overflow: hidden; background: rgba(15,27,33,.45); padding: 32px; display: grid; place-items: center; }
+  .modal-demo .modal { position: static; }
+  .type-item { display: flex; align-items: baseline; gap: 16px; padding: 6px 0; border-bottom: 1px dashed var(--line-2); }
+  .type-item code { font-size: 12px; color: var(--muted); margin-inline-start: auto; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+    <nav class="nav">
+      <span class="nav-title">العمل اليومي</span>
+      <a href="02-workspace.html"><span class="dot"></span> مساحة العمل</a>
+      <a href="03-reception.html"><span class="dot"></span> استقبال اليوم</a>
+      <a href="04-doctor.html"><span class="dot"></span> مواعيدي</a>
+      <span class="nav-title">الإدارة</span>
+      <a href="05-clinic-setup.html"><span class="dot"></span> إعداد العيادة</a>
+      <a href="#"><span class="dot"></span> الفريق</a>
+      <a href="#"><span class="dot"></span> المالية</a>
+    </nav>
+    <div class="sidebar-foot">نظام التصميم · نسخة 1</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs"><span>مرجع داخلي</span><span class="sep">/</span><strong>نظام التصميم</strong></div>
+      <div class="topbar-right">
+        <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+        <div class="user"><span class="avatar">م</span><span class="user-meta"><strong>منى عبد الرحمن</strong><small>مدير عيادة</small></span></div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="titles">
+          <h1>نظام التصميم</h1>
+          <span class="sub">القيم والمكوّنات التي تُبنى بها كل شاشة. أي شاشة جديدة تستخدم هذه المكوّنات دون استثناء.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>المسافات</h2><div class="actions"><span class="badge badge-neutral">4 / 8 / 12 / 16 / 24 / 32 / 48</span></div></div>
+        <div class="card-body stack">
+                    <div class="scale-item"><span class="val" dir="ltr">4px</span><div class="gap-demo"><i></i><span class="bar-line" style="width:4px"></span><i></i></div><span class="use">بين أيقونة ونص</span></div>
+          <div class="scale-item"><span class="val" dir="ltr">8px</span><div class="gap-demo"><i></i><span class="bar-line" style="width:8px"></span><i></i></div><span class="use">بين عنصرين متلاصقين</span></div>
+          <div class="scale-item"><span class="val" dir="ltr">12px</span><div class="gap-demo"><i></i><span class="bar-line" style="width:12px"></span><i></i></div><span class="use">حشو الأزرار والشارات</span></div>
+          <div class="scale-item"><span class="val" dir="ltr">16px</span><div class="gap-demo"><i></i><span class="bar-line" style="width:16px"></span><i></i></div><span class="use">بين الحقول</span></div>
+          <div class="scale-item"><span class="val" dir="ltr">24px</span><div class="gap-demo"><i></i><span class="bar-line" style="width:24px"></span><i></i></div><span class="use">حشو البطاقات وبين الأقسام</span></div>
+          <div class="scale-item"><span class="val" dir="ltr">32px</span><div class="gap-demo"><i></i><span class="bar-line" style="width:32px"></span><i></i></div><span class="use">حشو الصفحة</span></div>
+          <div class="scale-item"><span class="val" dir="ltr">48px</span><div class="gap-demo"><i></i><span class="bar-line" style="width:48px"></span><i></i></div><span class="use">فصل الأقسام الكبيرة</span></div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>أحجام الخط</h2></div>
+          <div class="card-body">
+            <div class="type-item"><span style="font-size:30px;font-weight:700;">عنوان الصفحة</span><code>30 / 700</code></div>
+            <div class="type-item"><span style="font-size:24px;font-weight:700;">عنوان فرعي</span><code>24 / 700</code></div>
+            <div class="type-item"><span style="font-size:20px;font-weight:700;">عنوان بطاقة كبيرة</span><code>20 / 700</code></div>
+            <div class="type-item"><span style="font-size:16px;font-weight:600;">عنوان قسم</span><code>16 / 600</code></div>
+            <div class="type-item"><span style="font-size:14px;">نص الواجهة الأساسي</span><code>14 / 400</code></div>
+            <div class="type-item"><span style="font-size:13px;color:var(--ink-2);">نص مساعد داخل الجدول</span><code>13 / 400</code></div>
+            <div class="type-item"><span style="font-size:12px;color:var(--muted);">تسمية صغيرة وحالة</span><code>12 / 600</code></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>الألوان</h2></div>
+          <div class="card-body">
+            <div class="demo-row">
+              <div class="swatch"><div class="box" style="background:#0E6E62"></div><small>الأساسي #0E6E62</small></div>
+              <div class="swatch"><div class="box" style="background:#0A544B"></div><small>الأساسي الغامق</small></div>
+              <div class="swatch"><div class="box" style="background:#E8F3F1"></div><small>خلفية مميزة</small></div>
+              <div class="swatch"><div class="box" style="background:#0F1B21"></div><small>النص #0F1B21</small></div>
+            </div>
+            <div class="demo-row" style="margin-top:12px;">
+              <div class="swatch"><div class="box" style="background:#66787F"></div><small>نص ثانوي</small></div>
+              <div class="swatch"><div class="box" style="background:#E3E9EA"></div><small>الحدود</small></div>
+              <div class="swatch"><div class="box" style="background:#F5F8F8"></div><small>خلفية الصفحة</small></div>
+              <div class="swatch"><div class="box" style="background:#FFFFFF"></div><small>سطح البطاقة</small></div>
+            </div>
+            <div class="demo-row" style="margin-top:12px;">
+              <div class="swatch"><div class="box" style="background:#0F7B4F"></div><small>نجاح</small></div>
+              <div class="swatch"><div class="box" style="background:#A15C07"></div><small>انتظار</small></div>
+              <div class="swatch"><div class="box" style="background:#B42318"></div><small>خطأ</small></div>
+              <div class="swatch"><div class="box" style="background:#1D5F8A"></div><small>معلومة</small></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>الأزرار</h2><div class="actions"><span class="badge badge-neutral">ارتفاع 36 / 30</span></div></div>
+        <div class="card-body stack">
+          <div class="demo-row">
+            <button class="btn btn-primary" type="button">إجراء أساسي</button>
+            <button class="btn btn-secondary" type="button">إجراء ثانوي</button>
+            <button class="btn btn-ghost" type="button">رابط إجراء ←</button>
+            <button class="btn btn-danger" type="button">إلغاء موعد</button>
+            <button class="btn btn-primary" type="button" disabled>معطّل</button>
+          </div>
+          <div class="demo-row">
+            <button class="btn btn-primary btn-sm" type="button">أساسي صغير</button>
+            <button class="btn btn-secondary btn-sm" type="button">ثانوي صغير</button>
+            <span style="color:var(--muted);font-size:12px;">حالة التركيز تظهر بإطار خارجي 2px عند التنقل بلوحة المفاتيح.</span>
+          </div>
+          <p style="font-size:13px;color:var(--muted);">في كل شاشة زر أساسي واحد فقط. الباقي ثانوي أو رابط.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-head"><h2>حقول النموذج</h2></div>
+          <div class="card-body stack">
+            <div class="field">
+              <label for="f1">اسم الفرع</label>
+              <input id="f1" type="text" value="فرع المهندسين">
+              <span class="hint">الاسم يظهر للمرضى في صفحة الحجز.</span>
+            </div>
+            <div class="field has-error">
+              <label for="f2">كود الفرع</label>
+              <input id="f2" type="text" value="MAIN2">
+              <span class="error">هذا الكود مستخدم في فرع آخر. استخدم كودًا مختلفًا.</span>
+            </div>
+            <div class="field">
+              <label for="f3">المنطقة الزمنية</label>
+              <select id="f3"><option>Africa/Cairo</option></select>
+            </div>
+            <div class="field">
+              <label for="f4">حقل معطّل</label>
+              <input id="f4" type="text" value="لا يمكن تعديله" disabled>
+            </div>
+            <p style="font-size:13px;color:var(--muted);">عرض الحقل لا يزيد عن 320px، ويقف في عمود داخل النموذج لا في عرض الشاشة.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>الشارات</h2></div>
+          <div class="card-body stack">
+            <div class="demo-row">
+              <span class="badge badge-ok">خلص</span>
+              <span class="badge badge-warn">جاري الكشف</span>
+              <span class="badge badge-info">وصل</span>
+              <span class="badge badge-danger">لم يحضر</span>
+              <span class="badge badge-neutral">في الانتظار</span>
+            </div>
+            <p style="font-size:13px;color:var(--muted);">الشارة تصف الحالة فقط، ولا تحمل إجراءً. الإجراء يبقى زرًا في عمود «الخطوة التالية».</p>
+            <div style="border-top:1px solid var(--line-2);padding-top:16px;">
+              <h3 style="margin-bottom:8px;">الحالة الفارغة</h3>
+              <div class="empty" style="padding:24px 8px;border:1px dashed var(--line);border-radius:10px;">
+                <span class="icon">+</span>
+                <h3>لا مواعيد في هذا اليوم</h3>
+                <p>لم يسجل أحد موعدًا هنا بعد. ابدأ بفتح الجدول أو تسجيل وصول مباشر.</p>
+                <button class="btn btn-primary btn-sm" type="button">تسجيل وصول</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>الجدول</h2><div class="actions"><span class="badge badge-neutral">رأس ثابت</span></div></div>
+        <table class="table">
+          <thead><tr><th>الوقت</th><th>المريض</th><th>الحالة</th><th class="cell-actions">الخطوة التالية</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="num" dir="ltr">10:00</td>
+              <td><span class="who">محمود رمضان<small dir="ltr">CF-VFR225</small></span></td>
+              <td><span class="badge badge-info">وصل</span></td>
+              <td class="cell-actions"><button class="btn btn-primary btn-sm" type="button">بدء الزيارة</button></td>
+            </tr>
+            <tr>
+              <td class="num" dir="ltr">10:30</td>
+              <td><span class="who">هدى كامل<small dir="ltr">CF-PVZR9S</small></span></td>
+              <td><span class="badge badge-warn">جاري الكشف</span></td>
+              <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">بانتظار الطبيب</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>النافذة</h2><div class="actions"><span class="badge badge-neutral">عرض 560</span></div></div>
+        <div class="card-body">
+          <div class="modal-demo">
+            <div class="modal">
+              <div class="modal-head">
+                <h2>إضافة فرع</h2>
+                <p>الفرع الجديد يظهر في مساحة العمل بعد الحفظ.</p>
+              </div>
+              <div class="modal-body">
+                <div class="field">
+                  <label for="m1">كود الفرع</label>
+                  <input id="m1" type="text" dir="ltr" placeholder="MAADI">
+                  <span class="hint">حروف لاتينية كبيرة، 8 أحرف كحد أقصى.</span>
+                </div>
+                <div class="field">
+                  <label for="m2">اسم الفرع</label>
+                  <input id="m2" type="text" placeholder="فرع المعادي">
+                </div>
+                <div class="field span-2">
+                  <label for="m3">المنطقة الزمنية</label>
+                  <select id="m3"><option>Africa/Cairo</option></select>
+                </div>
+              </div>
+              <div class="modal-foot">
+                <button class="btn btn-primary" type="button">إضافة الفرع</button>
+                <button class="btn btn-secondary" type="button">إلغاء</button>
+              </div>
+            </div>
+          </div>
+          <p style="font-size:13px;color:var(--muted);margin-top:12px;">لا نستخدم alert أو confirm. التأكيد يحدث في نافذة مثل هذه، والنتيجة تظهر في الصفحة نفسها.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>
