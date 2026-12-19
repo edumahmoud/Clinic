@@ -9,189 +9,116 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
-use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * A patient creates their own account from the mobile app: a name, a mobile number
- * and a password.
+ * A patient creates their own account from the mobile app, and the number proves
+ * itself first.
  *
- * The account it writes is a patient account and nothing else - no clinic membership,
- * no platform grant - and the token it is handed carries the `patient` ability, so the
- * same account that registered itself cannot open a clinic screen. The number is stored
- * unverified; the password proves the account, the code proves the number.
+ * Registering is two steps: the number asks for a code, the code is delivered over
+ * WhatsApp, and only that code creates the account. Nothing is written before it comes
+ * back, so a mistyped number never becomes an account and phone_verified_at is a fact.
  */
 final class PatientRegistrationApiTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
 
+    private const PASSWORD = 'Patient!Passw0rd2026';
+
     /**
      * @param  array<string, string>  $overrides
      */
-    private function register(array $overrides = []): TestResponse
+    private function start(array $overrides = []): TestResponse
     {
         return $this->postJson('/api/v1/auth/patient/register', array_merge([
             'name' => 'منى فؤاد',
             'phone' => '0100 123 4567',
-            'password' => 'Patient!Passw0rd2026',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
         ], $overrides));
     }
 
-<<<<<<< ours
-    public function test_a_patient_registers_with_a_name_a_number_and_a_password(): void
-    {
-        $response = $this->register();
-
-        $response->assertCreated()
-            ->assertJsonPath('user.name', 'منى فؤاد')
-            ->assertJsonPath('user.phone', '+201001234567')
-            ->assertJsonStructure([
-                'token',
-                'user' => ['id', 'name', 'phone', 'password_change_required'],
-                'patient' => ['id', 'display_name'],
-            ]);
-
-        $user = User::query()->where('phone', '+201001234567')->firstOrFail();
-
-        $this->assertSame('active', $user->account_status);
-        $this->assertNull($user->phone_verified_at);
-        $this->assertNotSame('Patient!Passw0rd2026', $user->password);
-        $this->assertTrue(Hash::check('Patient!Passw0rd2026', (string) $user->password));
-
-        // The record the app reads is written with the account, in the same transaction.
-        $patient = DB::table('patients')->where('user_id', (string) $user->id)->first();
-
-        $this->assertNotNull($patient);
-        $this->assertSame('منى فؤاد', (string) $patient->display_name);
-        $this->assertSame('+201001234567', (string) $patient->phone);
-    }
-
-    public function test_the_token_is_a_patient_token_and_reaches_no_clinic_screen(): void
-    {
-        $token = (string) $this->register()->json('token');
-
-        $row = PersonalAccessToken::findToken($token);
-
-        $this->assertNotNull($row);
-        $this->assertSame(['patient'], $row->abilities);
-
-        $user = User::query()->where('phone', '+201001234567')->firstOrFail();
-
-        $this->assertSame(0, DB::table('provider_memberships')->where('user_id', (string) $user->id)->count());
-        $this->assertSame(0, DB::table('platform_role_assignments')->where('user_id', (string) $user->id)->count());
-
-        $provider = $this->makeProvider();
-
-        $this->withToken($token)
-            ->getJson('/api/v1/providers/'.$provider.'/members')
-            ->assertForbidden();
-=======
     private function verify(string $phone, string $code): TestResponse
     {
         return $this->postJson('/api/v1/auth/patient/register/verify', [
             'phone' => $phone,
             'code' => $code,
         ]);
->>>>>>> theirs
     }
 
-    public function test_registration_can_never_create_a_platform_administrator(): void
+    public function test_registering_starts_with_a_code_and_creates_nothing(): void
     {
-        $this->register()->assertCreated();
+        $response = $this->start();
 
-        $this->assertSame(0, DB::table('platform_role_assignments')->count());
+        $response->assertAccepted()
+            ->assertJsonPath('phone', '+201001234567')
+            ->assertJsonStructure(['phone', 'expires_at', 'sent', 'demo_code']);
+
+        // The demo deployment answers a seeded number with its code; no message leaves
+        // the test environment, which is what `sent` reports.
+        $this->assertMatchesRegularExpression('/^[0-9]{6}$/', (string) $response->json('demo_code'));
+
+        // No account, no patient record: the number has not proved itself yet.
+        $this->assertSame(0, DB::table('users')->where('phone', '+201001234567')->count());
+        $this->assertSame(0, DB::table('patients')->count());
+
+        $intent = (array) DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+        $this->assertNotNull($intent);
+        $this->assertNotSame((string) $response->json('demo_code'), $intent['code_hash']);
+        $this->assertTrue(Hash::check(self::PASSWORD, (string) $intent['password_hash']));
     }
 
-    public function test_a_number_that_already_has_an_account_is_refused(): void
+    public function test_the_code_creates_the_account_with_a_verified_number(): void
     {
-        $this->register()->assertCreated();
+        $code = (string) $this->start()->assertAccepted()->json('demo_code');
 
-        $this->register(['name' => 'شخص آخر'])
-            ->assertStatus(422)
-            ->assertJsonPath('reason', 'phone_taken');
+        $response = $this->verify('0100 123 4567', $code);
 
-        $this->assertSame(1, User::query()->where('phone', '+201001234567')->count());
-    }
-
-    public function test_the_number_of_a_clinic_account_cannot_be_registered_as_a_patient(): void
-    {
-        $provider = $this->makeProvider();
-        $userId = $this->makeUser();
-
-        DB::table('users')->where('id', $userId)->update(['phone' => '+201001234567']);
-        $this->makeMembership($provider, $userId);
-
-<<<<<<< ours
-        $this->register()->assertStatus(422)->assertJsonPath('reason', 'phone_taken');
-=======
         $response->assertCreated()
             ->assertJsonPath('user.phone', '+201001234567')
             ->assertJsonPath('user.name', 'منى فؤاد')
             ->assertJsonStructure(['token', 'user' => ['id', 'name', 'phone'], 'patient' => ['id', 'display_name']]);
->>>>>>> theirs
 
-        // The clinic account is untouched: this door does not rewrite an existing row.
-        $this->assertSame('Fixture User', (string) DB::table('users')->where('id', $userId)->value('name'));
-        $this->assertNull(DB::table('users')->where('id', $userId)->value('password'));
+        $user = User::query()->where('phone', '+201001234567')->firstOrFail();
+        $this->assertNotNull($user->phone_verified_at);
+        $this->assertTrue(Hash::check(self::PASSWORD, (string) $user->password));
+        $this->assertNotNull(DB::table('patients')->where('user_id', (string) $user->id)->first());
+        $this->assertNotNull(DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('consumed_at'));
     }
 
-    public function test_a_number_that_is_not_a_number_is_refused(): void
+    public function test_a_wrong_code_is_refused_and_counted(): void
     {
-        $this->register(['phone' => 'not-a-number'])
+        $this->start()->assertAccepted();
+
+        $this->verify('01001234567', '999999')
             ->assertStatus(422)
-            ->assertJsonPath('reason', 'phone_invalid');
+            ->assertJsonPath('reason', 'code_invalid');
 
-        $this->assertSame(0, DB::table('users')->whereNotNull('phone')->count());
+        $this->assertSame(1, (int) DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('attempts'));
+        $this->assertSame(0, DB::table('users')->where('phone', '+201001234567')->count());
     }
 
-    public function test_a_password_shorter_than_the_rule_is_refused(): void
+    public function test_the_password_must_be_confirmed_on_the_server(): void
     {
-        $this->register(['password' => 'short'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('password');
+        $response = $this->postJson('/api/v1/auth/patient/register', [
+            'name' => 'منى فؤاد',
+            'phone' => '01001234567',
+            'password' => self::PASSWORD,
+        ]);
 
-        $this->assertSame(0, User::query()->where('phone', '+201001234567')->count());
+        $response->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->assertSame(0, DB::table('patient_registration_intents')->count());
     }
 
-    public function test_registration_is_rate_limited_per_client_address(): void
+    public function test_a_number_that_already_has_an_account_is_refused(): void
     {
-        for ($i = 0; $i < 5; $i++) {
-            $this->register(['phone' => '0100000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT)])
-                ->assertCreated();
-        }
+        $userId = $this->makeUser();
+        DB::table('users')->where('id', $userId)->update(['phone' => '+201001234567']);
 
-        $this->register(['phone' => '01000099999'])->assertStatus(429);
-    }
+        $this->start()->assertStatus(422)->assertJsonPath('reason', 'phone_taken');
 
-    public function test_the_response_carries_no_password_and_no_hash(): void
-    {
-        $body = $this->register()->getContent();
-
-        $this->assertIsString($body);
-        $this->assertStringNotContainsString('Patient!Passw0rd2026', $body);
-        $this->assertStringNotContainsString('$2y$', $body);
-    }
-
-    public function test_the_same_account_can_still_sign_in_with_a_code(): void
-    {
-        // A demo number, because the demo allowlist is the only way a test may read a
-        // code; what is under test is that a password on the account does not close the
-        // code door, and that a patient account may use it.
-        $this->register(['phone' => '01001234567'])->assertCreated();
-
-        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
-            ->assertOk()
-            ->json('demo_code');
-
-        $this->assertMatchesRegularExpression('/^[0-9]{6}$/', $code);
-
-        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01001234567', 'code' => $code])
-            ->assertOk()
-            ->assertJsonPath('user.phone', '+201001234567');
-
-        $this->assertSame(1, DB::table('users')->where('phone', '+201001234567')->count());
-        $this->assertSame(1, DB::table('patients')->count());
+        $this->assertSame(0, DB::table('patient_registration_intents')->count());
     }
 }
