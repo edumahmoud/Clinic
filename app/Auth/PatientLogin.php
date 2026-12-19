@@ -152,7 +152,10 @@ final class PatientLogin
             // A code that died of old age says so. On WhatsApp the message can land
             // after the window, and telling the patient the code was wrong sends them
             // hunting for a mistake they did not make.
-            if (now()->greaterThan(((array) $row)['expires_at'])) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $row;
+
+            if (now()->greaterThan($data['expires_at'])) {
                 throw new PatientLoginRefused('code_expired', 422);
             }
 

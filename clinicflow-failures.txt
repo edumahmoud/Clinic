@@ -1,105 +1,89 @@
-  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\AuditLogApiTest[22m [90m>[39m a staff change is… [41;1m ErrorException [49;22m  
-[39;1m  Undefined array key "roles"[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m the desk collec… [41;1m TypeError [49;22m  
+[39;1m  App\Support\SubmissionGuard::key(): Argument #3 ($token) must be of type string, null given, called in /home/runner/work/Clinic/Clinic/app/Livewire/Concerns/GuardsRepeatedSubmission.php on line 48[39;22m
 
-  at [32mtests/Feature/AuditLogApiTest.php[39m:[32m85[39m
-     81▕ 
-     82▕         /** @var array<string, mixed> $after */
-     83▕         $after = json_decode((string) $entry->after_state, true);
-     84▕ 
-  ➜  85▕         $this->assertContains('booking_employee', (array) $after['roles']);
-     86▕         $this->assertContains('reports', (array) $after['capabilities']);
-     87▕     }
-     88▕ 
-     89▕     public function test_the_supervisor_reads_the_trail_newest_first_and_can_filter_it(): void
+  at [32mapp/Support/SubmissionGuard.php[39m:[32m71[39m
+     67▕         DB::table('submission_tokens')->where('key', $key)->delete();
+     68▕     }
+     69▕ 
+     70▕     /** The key a press is claimed under: one action, one person, one rendered token. */
+  ➜  71▕     public static function key(string $action, ?string $actorId, string $token): string
+     72▕     {
+     73▕         return hash('sha256', $action.'|'.($actorId ?? 'guest').'|'.$token);
+     74▕     }
+     75▕
 
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\ProviderStaffApiTest[22m [90m>[39m adding a doctor makes them a…   
-[39;1m  Expected response status code [201] but received 409.
-Failed asserting that 409 is identical to 201.[39;22m
-
-  at [32mtests/Feature/ProviderStaffApiTest.php[39m:[32m91[39m
-     87▕         $this->postJson('/api/v1/providers/'.$provider.'/members', [
-     88▕             'email' => $email,
-     89▕             'role' => 'doctor',
-     90▕             'branch_id' => $branch,
-  ➜  91▕         ])->assertCreated();
-     92▕ 
-     93▕         $affiliation = (array) DB::table('doctor_affiliations')
-     94▕             ->where('provider_id', $provider)
-     95▕             ->where('doctor_profile_id', $doctor)
+  [33m1   [39m[39;1mapp/Support/SubmissionGuard.php[39;22m:[39;1m71[39;22m
+  [33m2   [39m[39;1mapp/Livewire/Concerns/GuardsRepeatedSubmission.php[39;22m:[39;1m48[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\ProviderStaffApiTest[22m [90m>[39m a supervisor adds a member a…   
-[39;1m  Expected response status code [201] but received 409.
-Failed asserting that 409 is identical to 201.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a second collec… [41;1m TypeError [49;22m  
+[39;1m  App\Support\SubmissionGuard::key(): Argument #3 ($token) must be of type string, null given, called in /home/runner/work/Clinic/Clinic/app/Livewire/Concerns/GuardsRepeatedSubmission.php on line 48[39;22m
 
-  at [32mtests/Feature/ProviderStaffApiTest.php[39m:[32m118[39m
-    114▕             'role' => 'booking_employee',
-    115▕             'capabilities' => ['collection'],
-    116▕         ]);
-    117▕ 
-  ➜ 118▕         $created->assertCreated();
-    119▕         $created->assertJsonPath('user.id', $employee);
-    120▕         $created->assertJsonPath('roles', ['booking_employee']);
-    121▕         $created->assertJsonPath('capabilities', ['collection']);
-    122▕
+  at [32mapp/Support/SubmissionGuard.php[39m:[32m71[39m
+     67▕         DB::table('submission_tokens')->where('key', $key)->delete();
+     68▕     }
+     69▕ 
+     70▕     /** The key a press is claimed under: one action, one person, one rendered token. */
+  ➜  71▕     public static function key(string $action, ?string $actorId, string $token): string
+     72▕     {
+     73▕         return hash('sha256', $action.'|'.($actorId ?? 'guest').'|'.$token);
+     74▕     }
+     75▕
+
+  [33m1   [39m[39;1mapp/Support/SubmissionGuard.php[39;22m:[39;1m71[39;22m
+  [33m2   [39m[39;1mapp/Livewire/Concerns/GuardsRepeatedSubmission.php[39;22m:[39;1m48[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a member withou… [41;1m TypeError [49;22m  
+[39;1m  App\Support\SubmissionGuard::key(): Argument #3 ($token) must be of type string, null given, called in /home/runner/work/Clinic/Clinic/app/Livewire/Concerns/GuardsRepeatedSubmission.php on line 48[39;22m
+
+  at [32mapp/Support/SubmissionGuard.php[39m:[32m71[39m
+     67▕         DB::table('submission_tokens')->where('key', $key)->delete();
+     68▕     }
+     69▕ 
+     70▕     /** The key a press is claimed under: one action, one person, one rendered token. */
+  ➜  71▕     public static function key(string $action, ?string $actorId, string $token): string
+     72▕     {
+     73▕         return hash('sha256', $action.'|'.($actorId ?? 'guest').'|'.$token);
+     74▕     }
+     75▕
+
+  [33m1   [39m[39;1mapp/Support/SubmissionGuard.php[39;22m:[39;1m71[39;22m
+  [33m2   [39m[39;1mapp/Livewire/Concerns/GuardsRepeatedSubmission.php[39;22m:[39;1m48[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
   [41;1m FAILED [49;22m [1mTests\Feature\ProviderStaffApiTest[22m [90m>[39m an unknown email is rejected…   
 [39;1m  Expected response status code [201] but received 409.
 Failed asserting that 409 is identical to 201.[39;22m
 
-  at [32mtests/Feature/ProviderStaffApiTest.php[39m:[32m295[39m
-    291▕ 
-    292▕         $this->postJson('/api/v1/providers/'.$provider.'/members', [
-    293▕             'email' => $existingEmail,
-    294▕             'role' => 'doctor',
-  ➜ 295▕         ])->assertCreated();
-    296▕ 
-    297▕         $this->postJson('/api/v1/providers/'.$provider.'/members', [
-    298▕             'email' => $existingEmail,
-    299▕             'role' => 'booking_employee',
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Web\ClinicAdminTest[22m [90m>[39m a syndicate number already he…   
-[39;1m  Expected: [39;22m[31m"2mn4FjZ7kyYpqKWpviBp">\n[39m[39;1m
-  [39;22m[31m    [39m[31m<div class="shell">[39m[31m\n[39m[39;1m
-  [39;22m[31m    [39m[31m<aside class="sidebar" id="app-nav">[39m[31m\n[39m[39;1m
-  [39;22m[90m... (223 more lines)[39m[39;1m
-
-  To contain: [39;22m[32mرقم النقابة ده مسجل لدكتور تاني.[39m
-
-  at [32mvendor/livewire/livewire/src/Features/SupportTesting/MakesAssertions.php[39m:[32m14[39m
-     10▕ {
-     11▕     function assertSee($values, $escape = true, $stripInitialData = true)
-     12▕     {
-     13▕         foreach (Arr::wrap($values) as $value) {
-  ➜  14▕             PHPUnit::assertStringContainsString(
-     15▕                 $escape ? e($value): $value,
-     16▕                 $this->html($stripInitialData)
-     17▕             );
-     18▕         }
-
-      [2m+1 vendor frames [22m
-  [33m2   [39m[39;1mtests/Feature/Web/ClinicAdminTest.php[39;22m:[39;1m182[39;22m
+  at [32mtests/Feature/ProviderStaffApiTest.php[39m:[32m297[39m
+    293▕ 
+    294▕         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+    295▕             'email' => $existingEmail,
+    296▕             'role' => 'doctor',
+  ➜ 297▕         ])->assertCreated();
+    298▕ 
+    299▕         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+    300▕             'email' => $existingEmail,
+    301▕             'role' => 'booking_employee',
 
 
-  [90mTests:[39m    [31;1m5 failed[39;22m[90m,[39m[39m [39m[32;1m471 passed[39;22m[90m (2022 assertions)[39m
-  [90mDuration:[39m [39m41.90s[39m
+  [90mTests:[39m    [31;1m4 failed[39;22m[90m,[39m[39m [39m[32;1m472 passed[39;22m[90m (2021 assertions)[39m
+  [90mDuration:[39m [39m25.29s[39m
 
 === targeted rerun of the login suite ===
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m4.94s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m4.38s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.03s[39m  
@@ -107,5 +91,5 @@ Failed asserting that 409 is identical to 201.[39;22m
   [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.02s[39m  
 
   [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
-  [90mDuration:[39m [39m5.42s[39m
+  [90mDuration:[39m [39m4.76s[39m
 

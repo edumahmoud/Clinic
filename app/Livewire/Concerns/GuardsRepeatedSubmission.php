@@ -44,7 +44,7 @@ trait GuardsRepeatedSubmission
         // A page that has not been answered yet presses under the component's own id:
         // it is one page, so every press it sends is one press - and two pages opened
         // by the same person are two different ids, never one claim.
-        $token = $this->submission === '' ? (string) $this->id : $this->submission;
+        $token = $this->submission === '' ? $this->getId() : $this->submission;
         $key = SubmissionGuard::key($action, $actorId, $token);
 
         if (! SubmissionGuard::claim($key, $action, $actorId)) {
