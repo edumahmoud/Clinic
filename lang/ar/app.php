@@ -307,6 +307,19 @@ return [
         'invalid' => 'كلمة المرور الحالية غير صحيحة.',
     ],
     'back_to_workspace' => 'رجوع إلى مساحة العمل',
+    // How a visit is paid for. The server writes the sentence so every screen -
+    // web, app, receipt - says the same thing.
+    'payment_method' => [
+        'cash' => 'الدفع في المركز',
+        'online' => 'الدفع أونلاين',
+        'status' => [
+            'unpaid' => 'غير مدفوع',
+            'partially_paid' => 'مدفوع جزئيًا',
+            'paid' => 'مدفوع',
+            'refunded' => 'مُرتجع',
+            'void' => 'ملغي',
+        ],
+    ],
     'finance' => [
         'latest' => 'آخر الحركات',
         'type' => 'النوع',

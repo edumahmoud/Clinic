@@ -148,6 +148,7 @@ final class PaymentBeforeVisitTest extends TestCase
             25000,
             'EGP',
             'pay_at_clinic',
+            'cash',
             $context['member'],
         );
 

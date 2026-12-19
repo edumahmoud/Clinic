@@ -39,6 +39,7 @@ final class ObligationService
         int $amountMinor,
         string $currency,
         string $collectionPolicy,
+        string $paymentMethod,
         string $actorUserId,
         ?string $correlationId = null,
     ): string {
@@ -52,6 +53,7 @@ final class ObligationService
             'amount_minor' => $amountMinor,
             'currency' => $currency,
             'collection_policy' => $collectionPolicy,
+            'payment_method' => $paymentMethod,
             'price_minor' => $amountMinor,
             'state' => 'unpaid',
             'created_at' => $now,

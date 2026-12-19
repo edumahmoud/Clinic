@@ -281,12 +281,16 @@ final class BookingService
 
                 // What the patient owes, snapshotted from the offering as it is now:
                 // a later price change must never rewrite this row.
+                // How it is paid, decided once, here: an offering that demands an
+                // online payment is paid online, and everything else is paid at the
+                // centre. Nothing waits on a gateway for the cash case.
                 ObligationService::createForAppointment(
                     $providerId,
                     $appointmentId,
                     (int) $offeringRow['price_minor'],
                     (string) $offeringRow['currency'],
                     $collectionPolicy,
+                    $collectionPolicy === 'online_required' ? 'online' : 'cash',
                     $actorUserId,
                     $keyHash,
                 );
@@ -763,6 +767,7 @@ final class BookingService
                         (int) $offeringRow['price_minor'],
                         (string) $offeringRow['currency'],
                         (string) $offeringRow['collection_policy'],
+                        (string) $offeringRow['collection_policy'] === 'online_required' ? 'online' : 'cash',
                         $actorUserId,
                         $correlationId,
                     );

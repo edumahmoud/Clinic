@@ -35,6 +35,10 @@ final class PatientAppointmentController extends Controller
         }
 
         $page = DB::table('appointments')
+            // The visit and what it costs travel together: the app shows "pay at the
+            // centre" on the appointment card, so the answer comes in the same call.
+            ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
+            ->select('appointments.*', 'po.payment_method as payment_method', 'po.state as payment_state')
             ->whereIn('patient_id', $patientIds)
             ->when($past, static fn (Builder $query): Builder => $query->where('starts_at', '<', now()))
             ->when(! $past, static fn (Builder $query): Builder => $query->where('starts_at', '>=', now()))
@@ -79,6 +83,7 @@ final class PatientAppointmentController extends Controller
             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'appointments.offering_id')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+            ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
             ->where('appointments.id', $appointment)
             ->where('patients.user_id', (string) $user->id)
             ->first([
@@ -86,6 +91,8 @@ final class PatientAppointmentController extends Controller
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
                 'c.name as category_name',
+                'po.payment_method as payment_method',
+                'po.state as payment_state',
             ]);
 
         if ($record === null) {
@@ -117,7 +124,30 @@ final class PatientAppointmentController extends Controller
             'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
             'rescheduled_from_id' => $row['rescheduled_from_id'] === null ? null : (string) $row['rescheduled_from_id'],
             'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
+            // Cash at the centre unless the visit was sold as an online payment. The
+            // wording is the server's, so every screen says the same sentence.
+            'payment_method' => $this->paymentMethod($row),
+            'payment_status' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
+            'payment_note' => $this->paymentNote($row),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function paymentMethod(array $row): string
+    {
+        $method = $row['payment_method'] ?? null;
+
+        return is_string($method) && $method !== '' ? $method : 'cash';
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function paymentNote(array $row): string
+    {
+        return __('app.payment_method.'.$this->paymentMethod($row));
     }
 
     private function user(Request $request): User

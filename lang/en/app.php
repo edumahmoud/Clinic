@@ -306,6 +306,17 @@ return [
         'invalid' => 'The current password is incorrect.',
     ],
     'back_to_workspace' => 'Back to the workspace',
+    'payment_method' => [
+        'cash' => 'Pay at the centre',
+        'online' => 'Pay online',
+        'status' => [
+            'unpaid' => 'Unpaid',
+            'partially_paid' => 'Partly paid',
+            'paid' => 'Paid',
+            'refunded' => 'Refunded',
+            'void' => 'Void',
+        ],
+    ],
     'finance' => [
         'latest' => 'Latest entries',
         'type' => 'Type',

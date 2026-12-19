@@ -4,10 +4,10 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  .......................
+  .........................
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 327 files  
+    PASS   ......................................................... 329 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
@@ -15,31 +15,11 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-  [32;1m✓[39;22m[90m [39m[90mthe same press is claimed once[39m[90m                                      [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma released claim may be claimed again[39m[90m                               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second press from the same page adds no second branch[39m[90m             [39m [90m0.07s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe next deliberate press after an answer still writes[39m[90m              [39m [90m0.07s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo different actions from the same page are two presses[39m[90m            [39m [90m0.09s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
-  [32;1m✓[39;22m[90m [39m[90mpublishing a week opens the slots it describes[39m[90m                      [39m [90m0.06s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma day off over a booked patient is refused[39m[90m                          [39m [90m0.04s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SignInTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma valid password starts the session and opens the workspace[39m[90m         [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma wrong password is refused without saying whether the account exis[39m[90m…[39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man inactive account cannot sign in[39m[90m                                  [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe sign in screen is where a guest is sent[39m[90m                         [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe language switch is remembered[39m[90m                                   [39m [90m0.01s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SingleClinicTest[39m
-  [32;1m✓[39;22m[90m [39m[90mthe dashboard opens on the configured centre for its staff[39m[90m          [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma manager lands on the clinic screen of that centre[39m[90m                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma patient lands on their own visits[39m[90m                                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma deployment that names no centre keeps the workspace list[39m[90m          [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
-  [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.06s[39m  
   [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.01s[39m  
 
@@ -71,7 +51,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma membership in one provider grants nothing in another[39m[90m              [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man expired grant does not resolve[39m[90m                                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma revoked capability does not resolve[39m[90m                               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma suspended membership grants nothing[39m[90m                               [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
@@ -112,13 +92,13 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
-  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
@@ -131,88 +111,29 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeDeliveryTimingTest[22m [90m>[39m a provider cooldown…   
+[39;1m  Failed asserting that two strings are identical.
+  [39;22m[31m-'first-code-message'[39m[39;1m
+  [39;22m[32m+''[39m[39;1m
+  [39;22m
 
-  [90mTests:[39m    [32;1m476 passed[39;22m[90m (2037 assertions)[39m
-  [90mDuration:[39m [39m18.49s[39m
+  at [32mtests/Feature/PatientCodeDeliveryTimingTest.php[39m:[32m185[39m
+    181▕ 
+    182▕         $row = DB::table('patient_login_codes')->where('phone', '+201001234567')->first();
+    183▕ 
+    184▕         $this->assertSame('sent', (string) $row->delivery_status);
+  ➜ 185▕         $this->assertSame('first-code-message', (string) $row->authevo_message_id);
+    186▕         $this->assertSame('provider_rate_limited', (string) $row->failure_reason);
+    187▕     }
+    188▕ }
+    189▕
+
+  [33m1   [39m[39;1mtests/Feature/PatientCodeDeliveryTimingTest.php[39;22m:[39;1m185[39;22m
+
+
+  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m478 passed[39;22m[90m (2058 assertions)[39m
+  [90mDuration:[39m [39m19.23s[39m
 
 === smoke log (tail) ===
-   replayed               null
-
-== STEP 13: the clinic reads the appointment and checks the patient in
-   status 200 (as expected)
-   appointments           0
-   first status           null
-   reference in list      null
-   status 404 — expected 200 (check-in)
-   body: {
-    "message": "The route api/v1/providers/61f7f0a7-850f-4136-9b30-0e87f2b25a29/appointments//check-in could not be found.",
-    "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
-    "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
-    "line": 47,
-    "trace": [
-        {
-            "file": "/ho
-   status                 null
-   booking_reference      null
-
-== STEP 14: the outbox is drained (in production the scheduler runs this every minute)
-   Examined 0 events, delivered 0, skipped 0, failed 0, quarantined 0.
-
-== STEP 15: both inboxes
-   status 200 (as expected)
-   unread                 0
-   types                  
-   status 200 (as expected)
-   appointments           0
-   status                 null
-   reference in list      null
-   status 200 (as expected)
-   booking_reference      null
-   status 200 (as expected)
-   unread                 0
-   types                  
-
-== STEP 16: the clinic reads its reports
-   status 200 (as expected)
-   appointments           0
-   by_status              []
-   day_basis              branch local day
-   status 200 (as expected)
-   totals                 []
-   status 200 (as expected)
-   counts                 {"total":0,"completed":0,"no_show":0,"cancelled":0,"other":0}
-   no_show_rate           null
-   cancellation_rate      null
-
-== STEP 17: twenty callers race for one slot (patient app, front desk, same phone twice)
-      provider 1d301002-8ad6-4dbc-b906-67cc296bfddc
-      slot     cb8faaca-f981-4bfc-a793-457c2d8f07b0
-      #   source       http   reason                     message (the sentence the API returns)   appointment
-      1   same-phone   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      2   same-phone   201    -                          -                                        cea5e573-8dd1-40a4-a4ae-c3d1b8b5dfa9
-      3   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      4   patient-app  409    slot_not_open              الميعاد ده مش متاح، اختار ميعاد تاني. -
-      5   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
-      6   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      7   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
-      8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      9   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      11  front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
-      12  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      13  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      14  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      15  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      16  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      17  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      18  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      19  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      20  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      callers that got an appointment: 1
-      rows: {"appointments_for_slot":1,"live_reservations":1,"occupancy_blocks":1,"slot_status":"held"}
-
-== SUMMARY
-   steps                  17
-   unexpected statuses    12
-   booking_reference      
-   provider_id            61f7f0a7-850f-4136-9b30-0e87f2b25a29
+no smoke log
