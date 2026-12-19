@@ -215,10 +215,9 @@ class AuthTitle extends StatelessWidget {
             height: 1.2,
           ),
         ),
-        const SizedBox(height: AppSpacing.md),
-        Container(height: 1, color: AppColors.border),
+        // No rule under the title: the subtitle line is the separation.
         if (subtitle != null) ...<Widget>[
-          const SizedBox(height: AppSpacing.md),
+          const SizedBox(height: AppSpacing.sm),
           Text(
             subtitle!,
             style: const TextStyle(
