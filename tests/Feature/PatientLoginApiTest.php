@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Testing\TestResponse;
@@ -149,22 +150,21 @@ final class PatientLoginApiTest extends TestCase
     {
         $phone = '01001234567';
 
-        for ($round = 0; $round < 2; $round++) {
-            // The request cooldown is not what this test is about: clear it so a new
-            // code can be asked for, exactly as a patient would after a minute.
-            RateLimiter::clear('patient-login:resend:sign_in:'.'+201001234567');
-            RateLimiter::clear('patient-login:hourly:sign_in:'.'+201001234567');
+        // Three guesses for one number: the budget is what this test is about, and a
+        // smaller one reaches it without also tripping the ten-a-minute limit that
+        // guards this door per address. That limit is real, so the test works inside it.
+        Config::set('patient_login.max_attempts_per_phone', 3);
 
-            $this->demoCode($phone);
+        $this->demoCode($phone);
 
-            for ($i = 0; $i < 5; $i++) {
-                $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => '999999'])
-                    ->assertStatus(422);
-            }
+        for ($i = 0; $i < 3; $i++) {
+            $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => '999999'])
+                ->assertStatus(422);
         }
 
-        // Ten wrong guesses have been spent on this number; a fresh code does not
-        // hand the attacker a fresh budget.
+        // The request cooldown is not what this test is about: clear it so a new code
+        // can be asked for, exactly as a patient would after a minute. The guess budget
+        // is not cleared, because that is the count a reissue must not reset.
         RateLimiter::clear('patient-login:resend:sign_in:+201001234567');
         RateLimiter::clear('patient-login:hourly:sign_in:+201001234567');
 
