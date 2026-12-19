@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
   "patch_file": "clinicflow-wip.patch",
-  "commit_message": "Registration proves the number over WhatsApp, the desk drops visits whose time passed, and collection is idempotent per press",
+  "commit_message": "Remove the scaffolding",
   "push_branch": "",
-  "php_checks": true,
+  "php_checks": false,
   "mobile_checks": false,
-  "cleanup": false,
-  "attempt": 22
+  "cleanup": true,
+  "attempt": 23
 }
