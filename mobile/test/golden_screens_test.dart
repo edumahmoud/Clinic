@@ -545,6 +545,18 @@ void main() {
     );
   });
 
+  // The same screen in Egyptian Arabic: the third written set, and the one a
+  // patient actually speaks.
+  testWidgets('golden: account, Egyptian Arabic', (tester) async {
+    final harness = await harnessFor(tester, locale: 'ar-EG');
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/12_account_eg.png'),
+    );
+  });
+
   testWidgets('golden: empty bookings, Arabic', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
