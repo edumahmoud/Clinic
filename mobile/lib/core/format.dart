@@ -18,8 +18,14 @@ String formatDay(DateTime value, String locale) =>
     DateFormat('EEE, d MMM', locale).format(value);
 
 /// "6:00 PM" / "٦:٠٠ م".
-String formatTime(DateTime value, String locale) =>
-    DateFormat('h:mm a', locale).format(value);
+///
+/// A time is a left-to-right run. Left inside an Arabic sentence the colon and
+/// the digits are reordered by the bidi algorithm — "١٠:٠٠" comes out as "١٠٠:" —
+/// so the run is isolated (LRI … PDI) and always reads the same way.
+String formatTime(DateTime value, String locale) {
+  final text = DateFormat('h:mm a', locale).format(value);
+  return '\u2066$text\u2069';
+}
 
 String formatDayTime(DateTime value, String locale) =>
     '${formatDay(value, locale)} · ${formatTime(value, locale)}';

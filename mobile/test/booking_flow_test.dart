@@ -61,7 +61,7 @@ void main() {
     await settle(tester);
     expect(find.text('Choose a time'), findsOneWidget);
 
-    await tester.tap(find.text('10:00 AM'));
+    await tester.tap(find.textContaining('10:00 AM'));
     await tester.pump();
 
     await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
