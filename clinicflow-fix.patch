@@ -608,12 +608,58 @@ index c283eb6..a5cabe3 100644
      /**
       * @param  array<string, string>  $context
       */
+diff --git a/tests/Feature/PatientLoginApiTest.php b/tests/Feature/PatientLoginApiTest.php
+index bca80df..7e39267 100644
+--- a/tests/Feature/PatientLoginApiTest.php
++++ b/tests/Feature/PatientLoginApiTest.php
+@@ -6,6 +6,7 @@
+ 
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\Config;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\RateLimiter;
+ use Illuminate\Testing\TestResponse;
+@@ -149,22 +150,21 @@ public function test_wrong_guesses_are_budgeted_per_number_across_reissues(): vo
+     {
+         $phone = '01001234567';
+ 
+-        for ($round = 0; $round < 2; $round++) {
+-            // The request cooldown is not what this test is about: clear it so a new
+-            // code can be asked for, exactly as a patient would after a minute.
+-            RateLimiter::clear('patient-login:resend:sign_in:'.'+201001234567');
+-            RateLimiter::clear('patient-login:hourly:sign_in:'.'+201001234567');
++        // Three guesses for one number: the budget is what this test is about, and a
++        // smaller one reaches it without also tripping the ten-a-minute limit that
++        // guards this door per address. That limit is real, so the test works inside it.
++        Config::set('patient_login.max_attempts_per_phone', 3);
+ 
+-            $this->demoCode($phone);
++        $this->demoCode($phone);
+ 
+-            for ($i = 0; $i < 5; $i++) {
+-                $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => '999999'])
+-                    ->assertStatus(422);
+-            }
++        for ($i = 0; $i < 3; $i++) {
++            $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => '999999'])
++                ->assertStatus(422);
+         }
+ 
+-        // Ten wrong guesses have been spent on this number; a fresh code does not
+-        // hand the attacker a fresh budget.
++        // The request cooldown is not what this test is about: clear it so a new code
++        // can be asked for, exactly as a patient would after a minute. The guess budget
++        // is not cleared, because that is the count a reissue must not reset.
+         RateLimiter::clear('patient-login:resend:sign_in:+201001234567');
+         RateLimiter::clear('patient-login:hourly:sign_in:+201001234567');
+ 
 diff --git a/tests/Feature/PaymentBeforeVisitTest.php b/tests/Feature/PaymentBeforeVisitTest.php
 new file mode 100644
-index 0000000..7e91e4a
+index 0000000..c9cc894
 --- /dev/null
 +++ b/tests/Feature/PaymentBeforeVisitTest.php
-@@ -0,0 +1,283 @@
+@@ -0,0 +1,354 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -624,6 +670,8 @@ index 0000000..7e91e4a
 +use App\Livewire\ReceptionDesk;
 +use App\Models\User;
 +use App\Payments\ObligationService;
++use App\Support\Display;
++use Carbon\CarbonImmutable;
 +use Illuminate\Foundation\Testing\RefreshDatabase;
 +use Illuminate\Support\Facades\DB;
 +use Illuminate\Support\Str;
@@ -737,6 +785,39 @@ index 0000000..7e91e4a
 +            ->assertJsonPath('data.0.ready_to_start', true);
 +    }
 +
++    public function test_the_desk_shows_what_is_due_and_offers_collection(): void
++    {
++        $context = $this->context();
++
++        // The desk works today's list, so the visit has to be today's.
++        $appointment = $this->makeAppointment(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            $context['doctor'],
++            $context['patient'],
++            null,
++            $this->todayAt(9),
++            $this->todayAt(9, 30),
++        );
++
++        ObligationService::createForAppointment(
++            $context['provider'],
++            $appointment,
++            25000,
++            'EGP',
++            'pay_at_clinic',
++            $context['member'],
++        );
++
++        $this->actingAsMember($context, ['operations', 'finance']);
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
++            ->assertSee(__('app.desk.due'))
++            ->assertSee(Display::money(25000))
++            ->assertSee(__('app.desk.collect'));
++    }
++
 +    public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
 +    {
 +        $context = $this->context();
@@ -745,10 +826,13 @@ index 0000000..7e91e4a
 +
 +        $this->actingAsMember($context, ['operations', 'finance']);
 +
-+        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
-+            ->call('collect', $appointment)
-+            ->assertSee(__('app.desk.collected'));
++        // The desk action itself, without the browser round trip: what it decides is
++        // the money, and the transition it unlocks is the lifecycle's.
++        $desk = $this->desk($context);
++        $desk->collect($appointment, app(ObligationService::class));
 +
++        $this->assertSame(__('app.desk.collected'), $desk->notice);
++        $this->assertNull($desk->refusal);
 +        $this->assertSame(
 +            'paid',
 +            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
@@ -760,9 +844,17 @@ index 0000000..7e91e4a
 +            (int) DB::table('payment_transactions')->where('obligation_id', $this->obligationFor($appointment))->sum('amount_minor')
 +        );
 +
-+        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
-+            ->call('act', $appointment, 'start')
-+            ->assertSee(__('app.desk.done.start'));
++        // Collecting twice does not take the money twice: the second press is a notice.
++        $desk->collect($appointment, app(ObligationService::class));
++        $this->assertSame(__('app.desk.already_paid'), $desk->notice);
++        $this->assertSame(
++            1,
++            DB::table('payment_transactions')->where('obligation_id', $this->obligationFor($appointment))->count()
++        );
++
++        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
++            ->assertOk()
++            ->assertJsonPath('status', 'in_progress');
 +
 +        $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
 +    }
@@ -774,14 +866,31 @@ index 0000000..7e91e4a
 +
 +        $this->actingAsMember($context, ['operations']);
 +
-+        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
-+            ->call('collect', $appointment)
-+            ->assertSee(__('app.refusals.finance_forbidden'));
++        $desk = $this->desk($context);
++        $desk->collect($appointment, app(ObligationService::class));
 +
++        $this->assertSame(__('app.refusals.finance_forbidden'), $desk->refusal);
 +        $this->assertSame(
 +            'unpaid',
 +            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
 +        );
++    }
++
++    /**
++     * The desk component with its two properties set, as the route sets them.
++     *
++     * The actions are called directly here: what this test holds is the decision the
++     * desk makes, and ReceptionDeskTest already covers the screen and its grants.
++     *
++     * @param  array<string, string>  $context
++     */
++    private function desk(array $context): ReceptionDesk
++    {
++        $desk = new ReceptionDesk();
++        $desk->provider = $context['provider'];
++        $desk->branch = $context['branch'];
++
++        return $desk;
 +    }
 +
 +    /**
@@ -877,8 +986,10 @@ index 0000000..7e91e4a
 +            $this->makeCapabilityGrant($context['provider'], $membership, $capability);
 +        }
 +
-+        $this->actingAs(User::query()->findOrFail($context['member']));
++        // The API routes read the bearer token; the desk screen reads the web guard.
++        // The token goes first because authenticate() forgets the resolved guards.
 +        $this->authenticate($context['member']);
++        $this->actingAs(User::query()->findOrFail($context['member']));
 +    }
 +
 +    private function actingAsDoctor(string $doctorProfileId): void
@@ -886,6 +997,12 @@ index 0000000..7e91e4a
 +        $userId = (string) DB::table('doctor_profiles')->where('id', $doctorProfileId)->value('user_id');
 +
 +        $this->authenticate($userId);
++    }
++
++    /** The desk works on today's appointments, so a rendered row has to be today's. */
++    private function todayAt(int $hour, int $minute = 0): string
++    {
++        return CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime($hour, $minute)->utc()->toDateTimeString();
 +    }
 +
 +    private function authenticate(string $userId): void
