@@ -547,6 +547,12 @@ void main() {
         ),
       ),
     );
+    await tester.runAsync(() async {
+      await precacheImage(
+        const AssetImage('assets/branding/itqan_logo.png'),
+        tester.element(find.byType(MaterialApp)),
+      );
+    });
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
