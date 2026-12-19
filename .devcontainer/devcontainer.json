@@ -1,0 +1,1 @@
+{"name":"ClinicFlow","image":"mcr.microsoft.com/devcontainers/universal:2","postCreateCommand":"bash deploy/codespace-setup.sh","postStartCommand":"bash deploy/codespace-setup.sh","forwardPorts":[8000],"portsAttributes":{"8000":{"label":"ClinicFlow","onAutoForward":"openBrowser","visibility":"public"}}}
