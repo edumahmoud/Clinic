@@ -297,13 +297,20 @@ final class PatientLogin
      */
     public function mayUsePatientDoor(string $phone): bool
     {
-        $userId = DB::table('users')->where('phone', $phone)->value('id');
+        $user = DB::table('users')->where('phone', $phone)->first(['id', 'account_status']);
 
-        if ($userId === null) {
+        if ($user === null) {
             return true;
         }
 
-        return $this->mayUsePatientDoorForUser((string) $userId);
+        // A suspended or closed account is not sent a code: issuing one would spend a
+        // message on an account this door will refuse anyway, and would tell whoever
+        // holds the number that the account is still here.
+        if ((string) $user->account_status !== 'active') {
+            return false;
+        }
+
+        return $this->mayUsePatientDoorForUser((string) $user->id);
     }
 
     public function mayUsePatientDoorForUser(string $userId): bool
