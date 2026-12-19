@@ -461,31 +461,38 @@ class AuthPillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: FilledButton(
-        onPressed: busy ? null : onPressed,
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.45),
-          shape: const StadiumBorder(),
-          // The theme's own label style, so the button keeps the app's font.
-          textStyle: Theme.of(context)
-              .textTheme
-              .labelLarge
-              ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+    // The air above the page's one action. A field that shows its error line
+    // grows by that line, and on a tight page the even spacing between the form
+    // and this button collapses to nothing: the red line then sat on the
+    // button's own edge. This gap belongs to the button, so it never goes.
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xl),
+      child: SizedBox(
+        height: 52,
+        child: FilledButton(
+          onPressed: busy ? null : onPressed,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.45),
+            shape: const StadiumBorder(),
+            // The theme's own label style, so the button keeps the app's font.
+            textStyle: Theme.of(context)
+                .textTheme
+                .labelLarge
+                ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          child: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Text(label),
         ),
-        child: busy
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              )
-            : Text(label),
       ),
     );
   }

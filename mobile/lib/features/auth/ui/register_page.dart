@@ -135,9 +135,10 @@ class _RegisterPageState extends State<RegisterPage> {
     return AuthScaffold(
       title: l10n.t('auth.registerTitle'),
       subtitle: l10n.t('auth.registerSubtitle'),
-      // Four fields and their labels are taller than the other forms, so the
-      // coral gives up some height here and the page still ends on the phone.
-      headerRatio: 0.36,
+      // Four fields, their labels and the air the button needs are taller than
+      // the other forms, so the coral gives up more height here and the page
+      // still ends on the phone without squeezing anything.
+      headerRatio: 0.32,
       children: <Widget>[
         Form(
           key: _formKey,

@@ -213,6 +213,30 @@ void main() {
     );
   });
 
+  // The mismatch line under the last field, with the button under it: the line
+  // belongs to the field, so the button keeps its distance from it.
+  testWidgets('golden: create account with a password that does not match', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await _settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'نور حسن');
+    await tester.enterText(find.byType(TextFormField).at(1), '01555614624');
+    await tester.enterText(find.byType(TextFormField).at(2), 'a long password');
+    await tester.enterText(find.byType(TextFormField).at(3), 'a longer passwor');
+    await _settle(tester);
+
+    await tester.tap(find.text('إنشاء الحساب').last);
+    await _settle(tester);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/45_register_mismatch_ar.png'),
+    );
+  });
+
   testWidgets('golden: six-digit number confirmation, Arabic', (tester) async {
     final harness = await harnessFor(tester);
     await tester.pumpWidget(harness.screen(RegistrationVerificationPage(

@@ -65,6 +65,29 @@ void main() {
     });
   }
 
+  testWidgets('the error line under the last field keeps off the button', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'نور حسن');
+    await tester.enterText(find.byType(TextFormField).at(1), '01555614624');
+    await tester.enterText(find.byType(TextFormField).at(2), 'a long password');
+    await tester.enterText(find.byType(TextFormField).at(3), 'a longer passwor');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('إنشاء الحساب').last);
+    await tester.pumpAndSettle();
+
+    // The mismatch sentence belongs to the field above it; the page's one
+    // action keeps its own air, so the two never touch.
+    final Rect line = tester.getRect(find.text('كلمتا المرور غير متطابقتين.'));
+    final Rect button = tester.getRect(find.byType(FilledButton));
+    expect(button.top - line.bottom, greaterThanOrEqualTo(16));
+  });
+
   testWidgets('a short screen scrolls instead of overflowing', (tester) async {
     final harness = await harnessFor(tester, size: const Size(360, 640));
     await tester.pumpWidget(harness.screen(const RegisterPage()));
