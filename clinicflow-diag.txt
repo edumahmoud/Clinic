@@ -11,16 +11,16 @@
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Livewire/ClinicAdmin.php,line=88,col=0::Property App\Livewire\ClinicAdmin::$resetFor type has no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
+::error file=app/Services/ProviderStaff.php,line=230,col=0::Strict comparison using !== between array{} and array{} will always evaluate to false.%0A🪪  notIdentical.alwaysFalse: https://phpstan.org/error-identifiers/notIdentical.alwaysFalse%0A💡  Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your phpstan.neon.
  ------ ----------------------------------------------------------------------- 
-  Line   app/Livewire/ClinicAdmin.php                                           
+  Line   app/Services/ProviderStaff.php                                         
  ------ ----------------------------------------------------------------------- 
-  88     Property App\Livewire\ClinicAdmin::$resetFor type has no value type    
-         specified in iterable type array.                                      
-         🪪  missingType.iterableValue                                          
-         💡  See:                                                               
-         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
-         terable-type                                                           
+  230    Strict comparison using !== between array{} and array{} will always    
+         evaluate to false.                                                     
+         🪪  notIdentical.alwaysFalse                                           
+         💡  Because the type is coming from a PHPDoc, you can turn off this    
+         check by setting treatPhpDocTypesAsCertain: false in your phpstan.neo  
+         n.                                                                     
  ------ ----------------------------------------------------------------------- 
 
 

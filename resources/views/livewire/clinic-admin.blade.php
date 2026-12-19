@@ -232,16 +232,74 @@
                                     </x-ui.badge>
                                 </td>
                                 <td class="cell-actions">
-                                    <button type="button" class="btn btn-sm btn-secondary" data-guard
-                                            wire:click="resetMemberPassword('{{ $member['membership_id'] }}')"
-                                            wire:loading.attr="disabled">
-                                        {{ __('app.admin.reset_password') }}
-                                    </button>
+                                    <span class="row wrap">
+                                        <button type="button" class="btn btn-sm btn-secondary"
+                                                wire:click="startEdit('{{ $member['membership_id'] }}')">
+                                            {{ __('app.admin.edit_member') }}
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-secondary" data-guard
+                                                wire:click="resetMemberPassword('{{ $member['membership_id'] }}')"
+                                                wire:loading.attr="disabled">
+                                            {{ __('app.admin.reset_password') }}
+                                        </button>
+                                        @if (($member['status'] ?? '') === 'active')
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    wire:click="askSuspend('{{ $member['membership_id'] }}')">
+                                                {{ __('app.admin.suspend_member') }}
+                                            </button>
+                                        @else
+                                            <button type="button" class="btn btn-sm"
+                                                    wire:click="activateMember('{{ $member['membership_id'] }}')">
+                                                {{ __('app.admin.activate_member') }}
+                                            </button>
+                                        @endif
+                                    </span>
                                 </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table></div>
+            @endif
+
+            @if ($editing !== null)
+                <form class="card-body" wire:submit="saveEdit" novalidate>
+                    <p class="muted small">{{ __('app.admin.edit_hint') }}</p>
+                    <div class="inline-form">
+                        <div class="field @error('editName') has-error @enderror">
+                            <label for="editName">{{ __('app.admin.name') }}</label>
+                            <input id="editName" type="text" wire:model="editName" autocomplete="off">
+                            @error('editName') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field @error('editEmail') has-error @enderror">
+                            <label for="editEmail">{{ __('app.admin.email') }}</label>
+                            <input id="editEmail" type="email" dir="ltr" wire:model="editEmail">
+                            @error('editEmail') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field @error('editLicense') has-error @enderror">
+                            <label for="editLicense">{{ __('app.admin.license_number') }}</label>
+                            <input id="editLicense" type="text" dir="ltr" wire:model="editLicense">
+                            @error('editLicense') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <button type="submit" class="btn" data-guard wire:target="saveEdit">{{ __('app.admin.save_changes') }}</button>
+                        <button type="button" class="btn btn-secondary" wire:click="cancelEdit">{{ __('app.admin.cancel') }}</button>
+                    </div>
+                </form>
+            @endif
+
+            @if ($confirmingSuspend !== null)
+                <div class="card-body">
+                    <div class="gate" role="alert">
+                        <div>
+                            <p>{{ __('app.admin.suspend_confirm') }}</p>
+                            <div class="row">
+                                <button type="button" class="btn btn-sm btn-danger" data-guard
+                                        wire:click="suspendMember">{{ __('app.admin.suspend_yes') }}</button>
+                                <button type="button" class="btn btn-sm btn-secondary"
+                                        wire:click="cancelSuspend">{{ __('app.admin.cancel') }}</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             @endif
 
             @if ($resetFor !== null)

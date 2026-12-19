@@ -27,6 +27,9 @@ final class UpdateProviderMemberRequest extends FormRequest
             'role' => ['sometimes', Rule::in(['provider_supervisor', 'doctor', 'booking_employee'])],
             'capabilities' => ['sometimes', 'array'],
             'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
+            'name' => ['sometimes', 'string', 'min:2', 'max:255'],
+            'email' => ['sometimes', 'string', 'email:rfc', 'max:254'],
+            'license' => ['sometimes', 'nullable', 'string', 'digits_between:4,60'],
         ];
     }
 }

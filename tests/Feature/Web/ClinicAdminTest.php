@@ -272,4 +272,102 @@ final class ClinicAdminTest extends TestCase
         $screen->call('dismissReset')->assertSet('resetFor', null);
     }
 
+
+    public function test_the_manager_corrects_a_members_name_address_and_syndicate_number(): void
+    {
+        $provider = $this->makeProvider();
+        $doctor = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $doctor);
+        $this->makeDoctorProfile($doctor);
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->call('startEdit', $membershipId)
+            ->set('editName', 'Doctor Corrected')
+            ->set('editEmail', 'doctor.corrected@clinic.test')
+            ->set('editLicense', '7654321')
+            ->call('saveEdit')
+            ->assertSet('refusal', null)
+            ->assertSet('editing', null)
+            ->assertSee(__('app.admin.member_saved'));
+
+        $row = (array) DB::table('users')->where('id', $doctor)->first();
+
+        $this->assertSame('Doctor Corrected', (string) $row['name']);
+        $this->assertSame('doctor.corrected@clinic.test', (string) $row['email']);
+        $this->assertSame(
+            '7654321',
+            (string) DB::table('doctor_profiles')->where('user_id', $doctor)->value('license_number'),
+        );
+        $this->assertSame(1, DB::table('provider_audit_log')->where('action', 'member.updated')->count());
+    }
+
+    public function test_an_address_held_by_another_account_is_refused_and_nothing_changes(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $member);
+        $other = $this->makeUser();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $taken = (string) DB::table('users')->where('id', $other)->value('email');
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->call('startEdit', $membershipId)
+            ->set('editName', 'Someone Else')
+            ->set('editEmail', $taken)
+            ->call('saveEdit')
+            ->assertSee(__('app.admin.member_refusals.email_taken'));
+
+        $this->assertSame($taken, (string) DB::table('users')->where('id', $other)->value('email'));
+        $this->assertNotSame('Someone Else', (string) DB::table('users')->where('id', $member)->value('name'));
+    }
+
+    public function test_suspension_asks_first_then_closes_the_member(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $member);
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $screen = Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->call('askSuspend', $membershipId)
+            ->assertSet('confirmingSuspend', $membershipId)
+            ->assertSee(__('app.admin.suspend_confirm'));
+
+        // Asking is not doing it.
+        $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
+
+        $screen->call('suspendMember')
+            ->assertSet('confirmingSuspend', null)
+            ->assertSee(__('app.admin.member_suspended'));
+
+        $this->assertSame('suspended', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
+        $this->assertSame(1, DB::table('provider_audit_log')->where('action', 'member.suspended')->count());
+
+        $screen->call('activateMember', $membershipId)
+            ->assertSee(__('app.admin.member_activated'));
+
+        $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
+    }
+
+    public function test_the_manager_cannot_suspend_themselves(): void
+    {
+        $provider = $this->makeProvider();
+        $supervisor = $this->supervisorFor($provider);
+        $this->actingAs(User::query()->findOrFail($supervisor));
+
+        $ownMembership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $provider)
+            ->where('user_id', $supervisor)
+            ->value('id');
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->call('askSuspend', $ownMembership)
+            ->call('suspendMember')
+            ->assertSee(__('app.admin.member_refusals.self_suspend'));
+
+        $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $ownMembership)->value('status'));
+    }
+
 }

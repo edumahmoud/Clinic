@@ -32,6 +32,7 @@ final class ProviderStaff
     {
         $memberships = DB::table('provider_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->leftJoin('doctor_profiles as d', 'd.user_id', '=', 'm.user_id')
             ->where('m.provider_id', $providerId)
             ->orderBy('u.name')
             ->get([
@@ -42,6 +43,7 @@ final class ProviderStaff
                 'm.ends_at',
                 'u.name',
                 'u.email',
+                'd.license_number',
             ]);
 
         $ids = $memberships->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
@@ -65,6 +67,7 @@ final class ProviderStaff
                     'name' => (string) $member['name'],
                     'email' => (string) $member['email'],
                 ],
+                'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
                 'status' => (string) $member['status'],
                 'roles' => $roles[$id] ?? [],
                 'capabilities' => $capabilities[$id] ?? [],
@@ -222,6 +225,12 @@ final class ProviderStaff
                 }
             }
 
+            $profile = array_intersect_key($attributes, array_flip(['name', 'email', 'license']));
+
+            if ($profile !== []) {
+                $this->updateProfile((string) $membership['user_id'], $profile);
+            }
+
             if ($capabilities !== null) {
                 DB::table('provider_capability_assignments')
                     ->where('provider_id', $providerId)
@@ -238,6 +247,72 @@ final class ProviderStaff
         });
 
         return $this->member($providerId, $membershipId);
+    }
+
+    /**
+     * The three fields a manager corrects on a person: the name the clinic calls them,
+     * the address they sign in with, and the syndicate number that makes a doctor one.
+     *
+     * An address is unique across accounts, so moving onto a used one is refused rather
+     * than merged: two people signing in as one account is not an edit. The syndicate
+     * number is only meaningful for someone who has a doctor profile, so correcting it on
+     * anyone else is refused instead of silently stored nowhere.
+     *
+     * @param  array{name?: string|null, email?: string|null, license?: string|null}  $profile
+     */
+    private function updateProfile(string $userId, array $profile): void
+    {
+        $update = [];
+
+        $name = isset($profile['name']) ? trim((string) $profile['name']) : null;
+
+        if ($name !== null && $name !== '') {
+            $update['name'] = $name;
+        }
+
+        $email = isset($profile['email']) ? Str::lower(trim((string) $profile['email'])) : null;
+
+        if ($email !== null && $email !== '') {
+            $taken = DB::table('users')
+                ->where('email', $email)
+                ->where('id', '<>', $userId)
+                ->exists();
+
+            if ($taken) {
+                throw new StaffRefused('email_taken', 409);
+            }
+
+            $update['email'] = $email;
+        }
+
+        if ($update !== []) {
+            $update['updated_at'] = now();
+
+            DB::table('users')->where('id', $userId)->update($update);
+        }
+
+        $license = isset($profile['license']) ? trim((string) $profile['license']) : null;
+
+        if ($license === null || $license === '') {
+            return;
+        }
+
+        if (DB::table('doctor_profiles')->where('user_id', $userId)->doesntExist()) {
+            throw new StaffRefused('license_not_doctor', 409);
+        }
+
+        $taken = DB::table('doctor_profiles')
+            ->where('license_number', $license)
+            ->where('user_id', '<>', $userId)
+            ->exists();
+
+        if ($taken) {
+            throw new StaffRefused('license_taken', 409);
+        }
+
+        DB::table('doctor_profiles')
+            ->where('user_id', $userId)
+            ->update(['license_number' => $license, 'updated_at' => now()]);
     }
 
     /**

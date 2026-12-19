@@ -84,8 +84,27 @@ final class ClinicAdmin extends Component
 
     public ?string $refusal = null;
 
-    /** The temporary password the manager just handed over; shown once, then dropped. */
+    /**
+     * The temporary password the manager just handed over; shown once, then dropped.
+     *
+     * @var array{membership_id: string, name: string, password: string}|null
+     */
     public ?array $resetFor = null;
+
+    /** The member whose details are open for correction, and the values being edited. */
+    public ?string $editing = null;
+
+    #[Validate('required|string|min:2|max:255')]
+    public string $editName = '';
+
+    #[Validate('required|string|email:rfc|max:254')]
+    public string $editEmail = '';
+
+    #[Validate('nullable|string|digits_between:4,60')]
+    public string $editLicense = '';
+
+    /** The member whose suspension is waiting for a second click. */
+    public ?string $confirmingSuspend = null;
 
     public function mount(string $provider): void
     {
@@ -303,6 +322,197 @@ final class ClinicAdmin extends Component
     public function dismissReset(): void
     {
         $this->resetFor = null;
+    }
+
+    /**
+     * Opening a member for correction reads the row first, so the form starts from what
+     * the clinic has now rather than from what a stale page showed.
+     */
+    public function startEdit(string $membershipId, ProviderStaff $staff): void
+    {
+        $member = $staff->member($this->provider, $membershipId);
+
+        $this->notice = null;
+        $this->refusal = null;
+        $this->resetFor = null;
+        $this->confirmingSuspend = null;
+
+        $this->editing = $membershipId;
+        $this->editName = (string) ($member['user']['name'] ?? '');
+        $this->editEmail = (string) ($member['user']['email'] ?? '');
+        $this->editLicense = (string) ($member['license'] ?? '');
+    }
+
+    public function cancelEdit(): void
+    {
+        $this->editing = null;
+        $this->resetValidation();
+    }
+
+    public function saveEdit(ProviderStaff $staff): void
+    {
+        if (! $this->claimOnce('edit-member')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+        $this->resetFor = null;
+
+        if ($this->editing === null) {
+            return;
+        }
+
+        $this->validate([
+            'editName' => ['required', 'string', 'min:2', 'max:255'],
+            'editEmail' => ['required', 'string', 'email:rfc', 'max:254'],
+            'editLicense' => ['nullable', 'string', 'digits_between:4,60'],
+        ]);
+
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        $before = $staff->member($this->provider, $this->editing);
+        $license = trim($this->editLicense);
+
+        try {
+            $staff->update($this->provider, $this->editing, (string) $user->id, [
+                'name' => $this->editName,
+                'email' => $this->editEmail,
+                'license' => $license === '' ? null : $license,
+            ]);
+        } catch (StaffRefused $refused) {
+            $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
+
+            return;
+        }
+
+        (new AuditLog)->record(
+            $this->provider,
+            (string) $user->id,
+            null,
+            'member.updated',
+            'provider_membership',
+            $this->editing,
+            ['user' => $before['user'] ?? [], 'license' => $before['license'] ?? null],
+            ['user' => ['name' => $this->editName, 'email' => Str::lower(trim($this->editEmail))], 'license' => $license === '' ? null : $license],
+        );
+
+        $this->editing = null;
+        $this->notice = __('app.admin.member_saved');
+    }
+
+    /**
+     * Suspension asks first: the second click is the manager saying they meant it.
+     */
+    public function askSuspend(string $membershipId): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+        $this->resetFor = null;
+        $this->editing = null;
+        $this->confirmingSuspend = $membershipId;
+    }
+
+    public function cancelSuspend(): void
+    {
+        $this->confirmingSuspend = null;
+    }
+
+    public function suspendMember(ProviderStaff $staff): void
+    {
+        if (! $this->claimOnce('suspend-member')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+        $this->resetFor = null;
+
+        $membershipId = $this->confirmingSuspend;
+        $this->confirmingSuspend = null;
+
+        if ($membershipId === null) {
+            return;
+        }
+
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        $member = $staff->member($this->provider, $membershipId);
+
+        // Locking yourself out is not a step-down the screen takes for you: another
+        // supervisor does it, so the clinic always has someone who can undo it.
+        if ((string) ($member['user']['id'] ?? '') === (string) $user->id) {
+            $this->refusal = __('app.admin.member_refusals.self_suspend');
+
+            return;
+        }
+
+        try {
+            $staff->suspend($this->provider, $membershipId, (string) $user->id);
+        } catch (StaffRefused $refused) {
+            $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
+
+            return;
+        }
+
+        (new AuditLog)->record(
+            $this->provider,
+            (string) $user->id,
+            null,
+            'member.suspended',
+            'provider_membership',
+            $membershipId,
+            ['status' => 'active'],
+            ['status' => 'suspended'],
+        );
+
+        $this->notice = __('app.admin.member_suspended');
+    }
+
+    public function activateMember(string $membershipId, ProviderStaff $staff): void
+    {
+        if (! $this->claimOnce('activate-member-'.$membershipId)) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+        $this->resetFor = null;
+
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        try {
+            $staff->activate($this->provider, $membershipId, (string) $user->id);
+        } catch (StaffRefused $refused) {
+            $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
+
+            return;
+        }
+
+        (new AuditLog)->record(
+            $this->provider,
+            (string) $user->id,
+            null,
+            'member.activated',
+            'provider_membership',
+            $membershipId,
+            ['status' => 'suspended'],
+            ['status' => 'active'],
+        );
+
+        $this->notice = __('app.admin.member_activated');
     }
 
     public function saveLogo(): void
