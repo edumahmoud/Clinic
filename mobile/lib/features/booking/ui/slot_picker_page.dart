@@ -9,6 +9,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../appointments/models/appointment.dart';
 import '../../marketplace/models/marketplace.dart';
 import 'confirm_booking_page.dart';
+import 'day_cards.dart';
 
 /// Pick a free slot. The API answers with UTC instants and the branch timezone;
 /// the app groups them by the branch's own calendar day.
@@ -171,7 +172,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final int dayRows = (days.length / _DayCards.columns).ceil();
+        final int dayRows = (days.length / DayCards.columns).ceil();
         const double headerHeight = 18 + AppSpacing.lg;
         const double rowGap = AppSpacing.sm;
         const EdgeInsets padding = EdgeInsets.fromLTRB(
@@ -189,7 +190,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 
         // The cards keep a compact height and the times take everything that is
         // left, so the page is full without a band of white under the last row.
-        double cardsHeight = dayRows * _DayCards.defaultCardHeight +
+        double cardsHeight = dayRows * DayCards.defaultCardHeight +
             (dayRows - 1) * rowGap;
         if (timeline.isNotEmpty) {
           final double cardRoom = dayRows * 24.0;
@@ -229,7 +230,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                 style: const TextStyle(fontSize: 13, color: AppColors.muted),
               ),
               const SizedBox(height: AppSpacing.lg),
-              _DayCards(
+              DayCards(
                 days: days,
                 grouped: grouped,
                 selectedDay: _selectedDay,
@@ -309,204 +310,6 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 /// colour and a day with nothing free is grey and out of reach. Cards are one
 /// width so the row reads as a grid, and they wrap instead of scrolling
 /// sideways.
-class _DayCards extends StatelessWidget {
-  const _DayCards({
-    required this.days,
-    required this.grouped,
-    required this.selectedDay,
-    required this.today,
-    required this.locale,
-    required this.l10n,
-    required this.cardHeight,
-    required this.onPick,
-  });
-
-  static const int columns = 3;
-  static const double defaultCardHeight = 56;
-  static const double gap = AppSpacing.sm;
-
-  final List<String> days;
-  final Map<String, List<Slot>> grouped;
-  final String? selectedDay;
-  final DateTime today;
-  final String locale;
-  final L10n l10n;
-  final double cardHeight;
-  final ValueChanged<String> onPick;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final double cardWidth =
-            (constraints.maxWidth - gap * (columns - 1)) / columns;
-        final double scale = _textScale(context, cardWidth);
-        final List<Widget> rows = <Widget>[];
-        for (int start = 0; start < days.length; start += columns) {
-          final List<Widget> cells = <Widget>[];
-          for (int index = start; index < start + columns; index++) {
-            cells.add(
-              Expanded(
-                child: index < days.length
-                    ? _card(context, days[index], scale)
-                    : const SizedBox.shrink(),
-              ),
-            );
-            if (index < start + columns - 1) {
-              cells.add(const SizedBox(width: gap));
-            }
-          }
-          rows.add(SizedBox(height: cardHeight, child: Row(children: cells)));
-          if (start + columns < days.length) {
-            rows.add(const SizedBox(height: gap));
-          }
-        }
-        return Column(mainAxisSize: MainAxisSize.min, children: rows);
-      },
-    );
-  }
-
-  /// One text scale for every card, taken from the longest label and the
-  /// tallest stack of the three lines. Each card then reads at the same size:
-  /// a card that scales its own text leaves the chosen day smaller than its
-  /// neighbours.
-  double _textScale(BuildContext context, double cardWidth) {
-    const TextStyle nameStyle =
-        TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600);
-    const TextStyle dateStyle = TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w700,
-      height: 1.1,
-    );
-    const TextStyle countStyle = TextStyle(fontSize: 9.5);
-    final TextDirection direction = Directionality.of(context);
-    final TextScaler scaler = MediaQuery.textScalerOf(context);
-    double widest = 0;
-    for (final String key in days) {
-      final List<Slot> slots = grouped[key] ?? const <Slot>[];
-      if (slots.isEmpty) {
-        continue;
-      }
-      final DateTime date = slots.first.startsAt;
-      final List<(String, TextStyle)> lines = <(String, TextStyle)>[
-        (
-          formatWeekdayName(
-            date,
-            today,
-            locale,
-            todayLabel: l10n.t('common.today'),
-            tomorrowLabel: l10n.t('common.tomorrow'),
-          ),
-          nameStyle,
-        ),
-        (formatDayMonth(date, locale), dateStyle),
-        (
-          slots.length == 1
-              ? l10n.t('booking.slotCountOne')
-              : l10n.t('booking.slotsCount', <String, Object?>{
-                  'count': slots.length,
-                }),
-          countStyle,
-        ),
-      ];
-      for (final (String text, TextStyle style) in lines) {
-        final TextPainter painter = TextPainter(
-          text: TextSpan(text: text, style: style),
-          textDirection: direction,
-          textScaler: scaler,
-        )..layout();
-        if (painter.width > widest) {
-          widest = painter.width;
-        }
-      }
-    }
-    if (widest <= 0) {
-      return 1;
-    }
-    final double room = cardWidth - AppSpacing.xs * 2;
-    return (room / widest).clamp(0.7, 1.0);
-  }
-
-  Widget _card(BuildContext context, String key, double scale) {
-    final List<Slot> slots = grouped[key] ?? const <Slot>[];
-    final bool selected = key == selectedDay;
-    final DateTime date = slots.first.startsAt;
-    final Color ink = selected ? Colors.white : AppColors.text;
-    final Color soft = selected ? Colors.white70 : AppColors.muted;
-
-    final Widget face = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: 3,
-      ),
-      decoration: BoxDecoration(
-        color: selected ? AppColors.primary : AppColors.background,
-        borderRadius: BorderRadius.circular(AppRadius.field),
-        border: Border.all(
-          color: selected ? AppColors.primary : AppColors.border,
-        ),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          _line(
-            formatWeekdayName(
-              date,
-              today,
-              locale,
-              todayLabel: l10n.t('common.today'),
-              tomorrowLabel: l10n.t('common.tomorrow'),
-            ),
-            TextStyle(
-              fontSize: 10.5 * scale,
-              fontWeight: FontWeight.w600,
-              color: ink,
-            ),
-          ),
-          const SizedBox(height: 1),
-          _line(
-            formatDayMonth(date, locale),
-            TextStyle(
-              fontSize: 13 * scale,
-              fontWeight: FontWeight.w700,
-              height: 1.1,
-              color: ink,
-            ),
-          ),
-          const SizedBox(height: 1),
-          _line(
-            slots.length == 1
-                ? l10n.t('booking.slotCountOne')
-                : l10n.t('booking.slotsCount', <String, Object?>{
-                    'count': slots.length,
-                  }),
-            TextStyle(fontSize: 9.5 * scale, color: soft),
-          ),
-        ],
-      ),
-    );
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(onTap: () => onPick(key), child: face),
-    );
-  }
-
-  /// One line of a card. The size was measured for the longest label, so a
-  /// line is never cut: it only clips if the platform font ignores that.
-  Widget _line(String text, TextStyle style) {
-    return Text(
-      text,
-      maxLines: 1,
-      textAlign: TextAlign.center,
-      overflow: TextOverflow.clip,
-      style: style,
-    );
-  }
-}
-
 /// One day's times, laid out as a grid that fills the height it is given. A
 /// free time is a filled tile in the app's colour; a time inside the doctor's
 /// day that is not free is grey, and there is nothing to press.

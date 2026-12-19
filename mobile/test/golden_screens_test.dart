@@ -961,6 +961,47 @@ void main() {
     );
   });
 
+  // The doctor's own page. The catalogue below saves each service twice, the
+  // way the live centre's data does, so the golden shows the client collapsing
+  // the repeat, and the days strip shows only days that have a free time.
+  testWidgets('golden: doctor page, Arabic', (tester) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    final catalogue = ClinicCatalogue.fromJson(_doctorCatalogue(arabic: true));
+    await tester.pumpWidget(
+      harness.screen(
+        DoctorPage(
+          doctor: groupDoctors(catalogue, 'ar').single,
+          providerName: 'مركز نعمة لطب الأسنان',
+          catalogue: catalogue,
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/43_doctor_page_ar.png'),
+    );
+  });
+
+  testWidgets('golden: doctor page, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    final catalogue = ClinicCatalogue.fromJson(_doctorCatalogue(arabic: false));
+    await tester.pumpWidget(
+      harness.screen(
+        DoctorPage(
+          doctor: groupDoctors(catalogue, 'en').single,
+          providerName: 'Nema Dental Center',
+          catalogue: catalogue,
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/44_doctor_page_en.png'),
+    );
+  });
+
   testWidgets('golden: appointment card', (tester) async {
     final harness = await harnessFor(tester, locale: 'en');
     final backend = FakeBackend();
@@ -1002,3 +1043,46 @@ Offering _offering() => Offering.fromJson(<String, dynamic>{
       'doctor_name': 'Dr. Hala Mansour',
       'branch_name': 'Nasr City',
     });
+
+/// One doctor, two services, and every service saved twice: the shape the live
+/// centre's catalogue has, so a golden proves the repeat is collapsed.
+Map<String, dynamic> _doctorCatalogue({required bool arabic}) {
+  final String doctor = arabic ? 'د. رانيا محمود' : 'Dr. Rania Mahmoud';
+  final String nasr = arabic ? 'فرع مدينة نصر' : 'Nasr City branch';
+  final String zamalek = arabic ? 'فرع الزمالك' : 'Zamalek branch';
+  final List<List<String>> services = <List<String>>[
+    <String>['svc-follow', 'متابعة', 'Follow-up', '30', '35000', nasr],
+    <String>['svc-consult', 'استشارة باطنة', 'Internal medicine consult', '45', '25000', zamalek],
+  ];
+  final List<Map<String, dynamic>> offerings = <Map<String, dynamic>>[];
+  for (final List<String> service in services) {
+    for (int copy = 0; copy < 2; copy++) {
+      offerings.add(<String, dynamic>{
+        'id': 'off-${service[0]}-$copy',
+        'service_id': service[0],
+        'doctor_profile_id': 'doc-rania',
+        'branch_id': 'br-${service[0]}',
+        'booking_mode': 'instant',
+        'duration_minutes': int.parse(service[3]),
+        'price_minor': int.parse(service[4]),
+        'currency': 'EGP',
+        'collection_policy': 'at_clinic',
+        'doctor_name': doctor,
+        'branch_name': service[5],
+      });
+    }
+  }
+  return <String, dynamic>{
+    'provider_id': FakeBackend.previewProviderId,
+    'services': <Map<String, dynamic>>[
+      for (final List<String> service in services)
+        <String, dynamic>{
+          'id': service[0],
+          'name_ar': service[1],
+          'name_en': service[2],
+          'default_duration_minutes': int.parse(service[3]),
+        },
+    ],
+    'offerings': offerings,
+  };
+}

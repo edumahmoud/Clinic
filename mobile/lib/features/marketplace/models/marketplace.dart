@@ -216,6 +216,23 @@ class ClinicCatalogue {
   }
 }
 
+/// One card per thing a patient can actually book.
+///
+/// The catalogue holds a row per doctor, service and branch. A centre that saved
+/// the same row twice would otherwise show the same service twice, at the same
+/// price, with nothing to tell the two cards apart. Rows that differ in price or
+/// length stay: those are two different appointments.
+List<Offering> distinctOfferings(Iterable<Offering> offerings) {
+  final Map<String, Offering> seen = <String, Offering>{};
+  for (final Offering offering in offerings) {
+    final String key = '${offering.doctorProfileId}|${offering.serviceId}|'
+        '${offering.branchId ?? ''}|${offering.priceMinor}|'
+        '${offering.durationMinutes}';
+    seen.putIfAbsent(key, () => offering);
+  }
+  return List<Offering>.unmodifiable(seen.values);
+}
+
 /// A bookable slot. The API sends UTC instants with the branch timezone beside
 /// them, so the app converts once, here.
 class Slot {

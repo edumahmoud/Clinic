@@ -14,6 +14,9 @@ class FakeBackend {
   static const String baseUrl = 'https://api.test/api/v1';
 
   bool offline = false;
+  /// Offerings that answer with an empty calendar, for the screens that have to
+  /// say "no free time" or look further than the cheapest service.
+  final Set<String> emptyOfferings = <String>{};
   bool emptyBookings = false;
   bool refuseCancel = false;
   String code = '123456';
@@ -427,6 +430,18 @@ class FakeBackend {
     if (path.startsWith('/marketplace/offerings/') && path.endsWith('/availability')) {
       final offeringId = path.split('/')[3];
       final start = slotDay;
+      if (emptyOfferings.contains(offeringId)) {
+        return _json(<String, dynamic>{
+          'offering_id': offeringId,
+          'doctor_name': 'Dr. Hala Mansour',
+          'branch_id': 'br1',
+          'branch_name': 'Nasr City',
+          'timezone': 'Africa/Cairo',
+          'from': '2027-03-10',
+          'to': '2027-03-24',
+          'slots': <Map<String, dynamic>>[],
+        });
+      }
       return _json(<String, dynamic>{
         'offering_id': offeringId,
         'doctor_name': 'Dr. Hala Mansour',

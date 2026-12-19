@@ -5,8 +5,10 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/doctor_avatar.dart';
+import '../../../core/widgets/state_views.dart';
 import '../../marketplace/models/marketplace.dart';
 import 'confirm_booking_page.dart';
+import 'day_cards.dart';
 
 /// Book one service in one screen: who gives it, and when they are free.
 ///
@@ -44,7 +46,7 @@ class _ServiceDoctorsPageState extends State<ServiceDoctorsPage> {
       return;
     }
     _started = true;
-    final sorted = <Offering>[...widget.offerings]
+    final sorted = <Offering>[...distinctOfferings(widget.offerings)]
       ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
     if (sorted.length == 1) {
       _selected = sorted.first;
@@ -99,7 +101,7 @@ class _ServiceDoctorsPageState extends State<ServiceDoctorsPage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final locale = Localizations.localeOf(context).languageCode;
-    final sorted = <Offering>[...widget.offerings]
+    final sorted = <Offering>[...distinctOfferings(widget.offerings)]
       ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
 
     return Scaffold(
@@ -143,14 +145,27 @@ class _ServiceDoctorsPageState extends State<ServiceDoctorsPage> {
               const SizedBox(height: AppSpacing.sm),
               Text(l10n.t('booking.freeDays'), style: _sectionTitle),
               const SizedBox(height: AppSpacing.sm),
-              _DayStrip(
-                grouped: _byDay(_selected!),
-                selected: _day,
-                onSelect: (String day) => setState(() {
-                  _day = day;
-                  _slot = null;
-                }),
-              ),
+              if (_loading.contains(_selected!.id))
+                const SizedBox(height: 66, child: LoadingView(rows: 1))
+              else if (daysWithSlots(_byDay(_selected!)).isEmpty)
+                Text(
+                  l10n.t('booking.noFreeTime'),
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                )
+              else
+                DayCards(
+                  days: daysWithSlots(_byDay(_selected!)),
+                  grouped: _byDay(_selected!),
+                  selectedDay: _day,
+                  today: DateTime.now(),
+                  locale: locale,
+                  l10n: l10n,
+                  cardHeight: DayCards.defaultCardHeight,
+                  onPick: (String day) => setState(() {
+                    _day = day;
+                    _slot = null;
+                  }),
+                ),
               const SizedBox(height: AppSpacing.lg),
               _SlotGrid(
                 slots: _byDay(_selected!)[_day] ?? const <Slot>[],
@@ -355,99 +370,6 @@ class _DoctorCard extends StatelessWidget {
     final sorted = <Slot>[...slots]
       ..sort((Slot a, Slot b) => a.startsAt.compareTo(b.startsAt));
     return sorted.first;
-  }
-}
-
-class _DayStrip extends StatelessWidget {
-  const _DayStrip({
-    required this.grouped,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final Map<String, List<Slot>> grouped;
-  final String? selected;
-  final ValueChanged<String> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    final locale = Localizations.localeOf(context).languageCode;
-    final today = DateTime.now();
-    final first = DateTime(today.year, today.month, today.day);
-    final keys = <String>[
-      for (int i = 0; i < 14; i++)
-        '${first.add(Duration(days: i)).year}-'
-            '${first.add(Duration(days: i)).month.toString().padLeft(2, '0')}-'
-            '${first.add(Duration(days: i)).day.toString().padLeft(2, '0')}',
-    ];
-
-    return SizedBox(
-      height: 66,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: keys.length,
-        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (BuildContext context, int index) {
-          final key = keys[index];
-          final slots = grouped[key] ?? const <Slot>[];
-          final open = slots.isNotEmpty;
-          final isSelected = key == selected;
-          return Opacity(
-            opacity: open ? 1 : 0.45,
-            child: GestureDetector(
-              onTap: open ? () => onSelect(key) : null,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                width: 74,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.xs,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : AppColors.background,
-                  borderRadius: BorderRadius.circular(AppRadius.field),
-                  border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.border,
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Text(
-                      formatStripDay(
-                        DateTime.parse(key),
-                        today,
-                        locale,
-                        todayLabel: l10n.t('common.today'),
-                        tomorrowLabel: l10n.t('common.tomorrow'),
-                      ),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        height: 1.2,
-                        color: isSelected ? Colors.white : AppColors.text,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      open ? '${slots.length}' : l10n.t('common.none'),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: isSelected ? Colors.white70 : AppColors.muted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
   }
 }
 

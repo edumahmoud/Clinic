@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/doctor_avatar.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/models/user.dart';
+import '../../booking/ui/day_cards.dart';
 import '../../booking/ui/slot_picker_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
 import '../../marketplace/models/marketplace.dart';
@@ -60,7 +61,7 @@ class CenterDoctor {
 /// every offering they give, so the offering list is the doctor list.
 List<CenterDoctor> groupDoctors(ClinicCatalogue catalogue, String locale) {
   final Map<String, List<Offering>> byDoctor = <String, List<Offering>>{};
-  for (final Offering offering in catalogue.offerings) {
+  for (final Offering offering in distinctOfferings(catalogue.offerings)) {
     final id = offering.doctorProfileId;
     if (id.isEmpty) {
       continue;
@@ -519,6 +520,7 @@ class _DoctorPageState extends State<DoctorPage> {
   bool _loading = false;
   Availability? _availability;
   Offering? _calendarOffering;
+  Object? _error;
 
   @override
   void didChangeDependencies() {
@@ -530,33 +532,71 @@ class _DoctorPageState extends State<DoctorPage> {
   }
 
   Future<void> _loadCalendar() async {
-    final offerings = widget.doctor.offerings;
+    final offerings = distinctOfferings(widget.doctor.offerings);
     if (offerings.isEmpty) {
       return;
     }
-    final offering = offerings.reduce(
-      (Offering a, Offering b) => a.priceMinor <= b.priceMinor ? a : b,
-    );
+    final sorted = <Offering>[...offerings]
+      ..sort((Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor));
     setState(() {
       _loading = true;
-      _calendarOffering = offering;
+      _error = null;
     });
-    try {
-      final availability = await AppScope.of(context).marketplace
-          .availability(offering.id);
-      if (!mounted) {
-        return;
+
+    // The API answers per offering, so the strip is one offering's calendar.
+    // The cheapest one speaks first; when it has nothing free, the next is
+    // asked rather than showing an empty week under a heading that promises
+    // free days. Three at most: enough to find a free day, few enough to keep
+    // the screen to a few requests.
+    Availability? first;
+    Object? failure;
+    for (final Offering offering in sorted.take(3)) {
+      try {
+        final availability = await AppScope.of(context).marketplace
+            .availability(offering.id);
+        if (!mounted) {
+          return;
+        }
+        first ??= availability;
+        if (_openDays(availability).isNotEmpty) {
+          setState(() {
+            _availability = availability;
+            _calendarOffering = offering;
+            _loading = false;
+          });
+          return;
+        }
+      } catch (error) {
+        failure = error;
       }
-      setState(() {
-        _availability = availability;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) {
-        return;
-      }
-      setState(() => _loading = false);
     }
+
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _availability = first;
+      _calendarOffering = sorted.first;
+      // Nothing came back at all: the screen says so instead of pretending the
+      // doctor is fully booked.
+      _error = first == null ? (failure ?? StateError('availability')) : null;
+      _loading = false;
+    });
+  }
+
+  List<String> _openDays(Availability availability) {
+    final grouped = <String, List<Slot>>{};
+    final now = DateTime.now();
+    for (final Slot slot in availability.slots) {
+      if (!slot.startsAt.isAfter(now)) {
+        continue;
+      }
+      final day = slot.startsAt;
+      final key = '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+          '${day.day.toString().padLeft(2, '0')}';
+      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
+    }
+    return daysWithSlots(grouped);
   }
 
   Map<String, List<Slot>> _byDay() {
@@ -582,15 +622,7 @@ class _DoctorPageState extends State<DoctorPage> {
     final doctor = widget.doctor;
     final grouped = _byDay();
     final today = DateTime.now();
-    final first = DateTime(today.year, today.month, today.day);
-    final days = <String>[
-      for (int i = 0; i < 14; i++)
-        () {
-          final value = first.add(Duration(days: i));
-          return '${value.year}-${value.month.toString().padLeft(2, '0')}-'
-              '${value.day.toString().padLeft(2, '0')}';
-        }(),
-    ];
+    final openDays = daysWithSlots(grouped);
 
     return Scaffold(
       appBar: AppBar(title: Text(doctor.name)),
@@ -610,30 +642,19 @@ class _DoctorPageState extends State<DoctorPage> {
                   id: doctor.id,
                   gender: doctor.gender,
                   photoUrl: doctor.photoUrl,
-                  size: 56,
+                  size: 44,
                 ),
                 const SizedBox(width: AppSpacing.md),
+                // The name is in the app bar, once. This line says where the
+                // doctor works, which the bar does not.
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        doctor.name,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.providerName,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    widget.providerName,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.text,
+                    ),
                   ),
                 ),
               ],
@@ -641,99 +662,48 @@ class _DoctorPageState extends State<DoctorPage> {
             const SizedBox(height: AppSpacing.xl),
             Text(l10n.t('booking.freeDays'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
-            SizedBox(
-              height: 66,
-              child: _loading
-                  ? const Center(child: LoadingView(rows: 1))
-                  : ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: days.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(width: AppSpacing.sm),
-                      itemBuilder: (BuildContext context, int index) {
-                        final key = days[index];
-                        final slots = grouped[key] ?? const <Slot>[];
-                        final open = slots.isNotEmpty;
-                        final date = DateTime.parse(key);
-                        return Opacity(
-                          opacity: open ? 1 : 0.45,
-                          child: GestureDetector(
-                            onTap: open
-                                ? () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => SlotPickerPage(
-                                        offering: _calendarOffering!,
-                                        providerName: widget.providerName,
-                                        serviceName:
-                                            widget.catalogue
-                                                .serviceFor(_calendarOffering!)
-                                                ?.name(locale) ??
-                                            l10n.t('clinics.offering'),
-                                        initialDay: key,
-                                      ),
-                                    ),
-                                  )
-                                : null,
-                            child: Container(
-                              width: 74,
-                              alignment: Alignment.center,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.xs,
-                                vertical: AppSpacing.xs,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.field,
-                                ),
-                                border: Border.all(color: AppColors.border),
-                                color: AppColors.background,
-                              ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: <Widget>[
-                                  Text(
-                                    formatStripDay(
-                                      date,
-                                      today,
-                                      locale,
-                                      todayLabel: l10n.t('common.today'),
-                                      tomorrowLabel: l10n.t('common.tomorrow'),
-                                    ),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.2,
-                                      color: AppColors.text,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    open
-                                        ? '${slots.length}'
-                                        : l10n.t('common.none'),
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.muted,
-                                    ),
-                                  ),
-                                ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+            if (_loading)
+              const SizedBox(height: 66, child: LoadingView(rows: 1))
+            else if (_error != null)
+              _InlineError(
+                message: l10n.t('common.somethingWrong'),
+                onRetry: _loadCalendar,
+              )
+            else if (openDays.isEmpty)
+              Text(
+                l10n.t('booking.noFreeTime'),
+                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+              )
+            else
+              // The days the doctor is actually free on, as cards: the same rule
+              // as the booking screen, so no day is a card with nothing behind
+              // it, and no card is cut off at the edge of the screen.
+              DayCards(
+                days: openDays,
+                grouped: grouped,
+                selectedDay: null,
+                today: today,
+                locale: locale,
+                l10n: l10n,
+                cardHeight: DayCards.defaultCardHeight,
+                onPick: (String key) => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SlotPickerPage(
+                      offering: _calendarOffering!,
+                      providerName: widget.providerName,
+                      serviceName:
+                          widget.catalogue.serviceFor(_calendarOffering!)
+                              ?.name(locale) ??
+                          l10n.t('clinics.offering'),
+                      initialDay: key,
                     ),
-            ),
+                  ),
+                ),
+              ),
             const SizedBox(height: AppSpacing.xl),
             Text(l10n.t('doctors.services'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
-            ...doctor.offerings.map((Offering offering) {
+            ...distinctOfferings(doctor.offerings).map((Offering offering) {
               final service = widget.catalogue.serviceFor(offering);
               final serviceName =
                   service?.name(locale) ?? l10n.t('clinics.offering');
@@ -822,6 +792,37 @@ const TextStyle _sectionTitle = TextStyle(
   fontWeight: FontWeight.w600,
   color: AppColors.text,
 );
+
+/// One line where the calendar should be, when it could not be read: the screen
+/// says so and offers the retry, instead of an empty week that reads as a fully
+/// booked doctor.
+class _InlineError extends StatelessWidget {
+  const _InlineError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Row(
+      children: <Widget>[
+        const Icon(Icons.error_outline, size: 16, color: AppColors.muted),
+        const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          child: Text(
+            message,
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
+        ),
+        TextButton(
+          onPressed: onRetry,
+          child: Text(l10n.t('common.retry')),
+        ),
+      ],
+    );
+  }
+}
 
 /// The search box above the doctors: type a name, or the work they do.
 class _SearchBox extends StatelessWidget {
