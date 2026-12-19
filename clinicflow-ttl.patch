@@ -1,0 +1,93 @@
+diff --git a/app/Auth/PatientLogin.php b/app/Auth/PatientLogin.php
+index 36c5a12..8f63dff 100644
+--- a/app/Auth/PatientLogin.php
++++ b/app/Auth/PatientLogin.php
+@@ -149,6 +149,13 @@ public function verify(string $phone, string $code): ?User
+         }
+ 
+         if ($this->spentOrExpired($row)) {
++            // A code that died of old age says so. On WhatsApp the message can land
++            // after the window, and telling the patient the code was wrong sends them
++            // hunting for a mistake they did not make.
++            if (now()->greaterThan(((array) $row)['expires_at'])) {
++                throw new PatientLoginRefused('code_expired', 422);
++            }
++
+             return null;
+         }
+ 
+diff --git a/config/patient_login.php b/config/patient_login.php
+index 57b3edb..f464e47 100644
+--- a/config/patient_login.php
++++ b/config/patient_login.php
+@@ -29,7 +29,12 @@
+     'demo_phones' => (string) env('PATIENT_LOGIN_DEMO_PHONES', ''),
+ 
+     // How long a code lives.
+-    'ttl_minutes' => 5,
++    //
++    // Ten minutes, not five: the code travels over WhatsApp, and a message that
++    // arrives at minute six was dead before the patient could type it. The attempt
++    // limit is what protects the code, not its lifetime - the same five wrong guesses
++    // against a ten-minute code are the same five guesses.
++    'ttl_minutes' => (int) env('PATIENT_CODE_TTL_MINUTES', 10),
+ 
+     // Six digits: a four-digit code is a 10,000-guess space, which is not a
+     // credential on a login endpoint that anyone can reach.
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index e7d908b..ef1bff6 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -55,6 +55,7 @@
+         'code_hint' => 'الرمز صالح خمس دقائق ويُستخدم مرة واحدة.',
+         'dev_code' => 'رمز الدخول (بيئة تجريبية، لا يوجد مزود رسائل بعد)',
+         'verify' => 'تأكيد الدخول',
++        'send_again' => 'ابعت الرمز تاني',
+         'send_code' => 'إرسال رمز التحقق',
+         'login_foot' => 'بالدخول أنت توافق على استخدام رقمك لتأكيد المواعيد وتذكيرك بها.',
+         'pitch' => 'احجز موعدك في دقيقة، وتابعه من موبايلك حتى بعد الزيارة.',
+@@ -111,6 +112,7 @@
+             'appointment_not_found' => 'الموعد غير موجود.',
+             'code_recently_sent' => 'أرسلنا رمزًا قبل قليل. انتظر دقيقة قبل طلب رمز جديد.',
+             'code_limit_reached' => 'طلبت رموزًا كثيرة في وقت قصير. حاول بعد قليل.',
++            'code_expired' => 'الرمز ده انتهت صلاحيته. اطلب رمز جديد وهتلاقيه في الرسائل.',
+             'code_attempts_exhausted' => 'محاولات كثيرة خاطئة على هذا الرقم. حاول بعد قليل.',
+         ],
+     ],
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 0852670..d268aab 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -55,6 +55,7 @@
+         'code_hint' => 'The code lasts five minutes and works once.',
+         'dev_code' => 'Sign-in code (demo environment, no SMS provider yet)',
+         'verify' => 'Confirm and sign in',
++        'send_again' => 'Send the code again',
+         'send_code' => 'Send the code',
+         'login_foot' => 'Signing in agrees to your number being used to confirm and remind you of visits.',
+         'pitch' => 'Book your visit in a minute, and follow it from your phone afterwards.',
+@@ -111,6 +112,7 @@
+             'appointment_not_found' => 'That visit does not exist.',
+             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
+             'code_limit_reached' => 'Too many codes were requested for this number. Try again shortly.',
++            'code_expired' => 'That code has expired. Ask for a new one and it will arrive in your messages.',
+             'code_attempts_exhausted' => 'Too many wrong attempts on this number. Try again shortly.',
+         ],
+     ],
+diff --git a/resources/views/livewire/patient/login.blade.php b/resources/views/livewire/patient/login.blade.php
+index 27983c1..f48da57 100644
+--- a/resources/views/livewire/patient/login.blade.php
++++ b/resources/views/livewire/patient/login.blade.php
+@@ -13,6 +13,12 @@
+ 
+             @if ($refusal !== null)
+                 <p class="alert" role="alert">{{ $refusal }}</p>
++                @if ($codeSent)
++                    <button type="button" class="btn btn-secondary" data-guard
++                            wire:target="send" wire:click="send" wire:loading.attr="disabled">
++                        {{ __('app.patient.send_again') }}
++                    </button>
++                @endif
+             @endif
+ 
+             <div class="field @error('phone') has-error @enderror">
