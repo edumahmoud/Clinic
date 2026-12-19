@@ -1,5 +1,5 @@
 diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
-index 13a7b17..121112b 100644
+index 13a7b17..4bce132 100644
 --- a/app/Livewire/ClinicAdmin.php
 +++ b/app/Livewire/ClinicAdmin.php
 @@ -15,6 +15,7 @@
@@ -24,7 +24,7 @@ index 13a7b17..121112b 100644
      public ?string $notice = null;
  
 +    /** The centre's own logo, if it has uploaded one; the shipped file otherwise. */
-+    public $logo = null;
++    public mixed $logo = null;
 +
      public ?string $refusal = null;
  
