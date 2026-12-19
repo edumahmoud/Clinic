@@ -41,6 +41,9 @@ final class Availability
                     ->whereColumn('current.schedule_version', 'slots.schedule_version')
                     ->where('current.status', 'published');
             })
+            // A time the clock has passed is not for sale: the app must never draw
+            // yesterday's hour as bookable because the row still says "open".
+            ->where('slots.starts_at', '>', CarbonImmutable::now('UTC')->toDateTimeString())
             ->whereBetween('slots.starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
             ->whereNotExists(function ($query): void {
                 $query->select(DB::raw('1'))

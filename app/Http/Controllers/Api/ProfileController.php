@@ -39,8 +39,19 @@ final class ProfileController extends Controller
                 'phone' => $row['phone'],
                 'locale' => (string) $row['locale'],
                 'status' => (string) $row['status'],
+                'photo_url' => $this->photoUrl($row['photo_url'] ?? null),
             ],
         ]);
+    }
+
+    /** The stored path as a URL the app can load, or null when there is no picture. */
+    private function photoUrl(mixed $path): ?string
+    {
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
     }
 
     public function storePatient(Request $request): JsonResponse

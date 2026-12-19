@@ -12,6 +12,7 @@ use App\Patient\PatientProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -137,6 +138,59 @@ final class PatientProfileController extends Controller
     }
 
     /**
+     * The patient's own picture: one file, replaced in place.
+     *
+     * The app draws it on the account screen, so the answer is the same profile shape
+     * the screen already reads - a photo that saved but did not come back is a broken
+     * screen, not a saved photo.
+     */
+    public function uploadPhoto(Request $request): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $patient = $this->profiles->forUser((string) $user->id);
+
+        if ($patient === null) {
+            return response()->json(['reason' => 'patient_profile_not_found'], 404);
+        }
+
+        $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:4096'],
+        ]);
+
+        $file = $request->file('photo');
+
+        if ($file === null) {
+            throw ValidationException::withMessages(['photo' => 'photo_required']);
+        }
+
+        $path = $file->store('patient-photos', 'public');
+
+        if (! is_string($path) || $path === '') {
+            return response()->json(['reason' => 'photo_not_stored'], 500);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $patient;
+        $previous = $row['photo_url'] ?? null;
+
+        DB::table('patients')->where('id', (string) $row['id'])->update([
+            'photo_url' => $path,
+            'updated_at' => now(),
+        ]);
+
+        // The picture that was replaced is gone from the disk too: a profile photo is
+        // replaced, not accumulated.
+        if (is_string($previous) && $previous !== '' && ! str_starts_with($previous, 'http')) {
+            Storage::disk('public')->delete($previous);
+        }
+
+        $fresh = $this->profiles->forUser((string) $user->id);
+
+        return response()->json($this->payload($user->fresh() ?? $user, $fresh));
+    }
+
+    /**
      * Prove the new number and move the login onto it.
      */
     public function confirmPhone(Request $request): JsonResponse
@@ -179,6 +233,16 @@ final class PatientProfileController extends Controller
         return response()->json($this->payload($user->fresh() ?? $user, $fresh));
     }
 
+    /** The stored path as a URL the app can load, or null when there is no picture. */
+    private function photoUrl(mixed $path): ?string
+    {
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
+    }
+
     private function user(Request $request): User
     {
         $user = $request->user();
@@ -212,6 +276,7 @@ final class PatientProfileController extends Controller
                 'email' => $row['email'] ?? null,
                 'locale' => (string) ($row['locale'] ?? 'ar'),
                 'status' => (string) ($row['status'] ?? 'active'),
+                'photo_url' => $this->photoUrl($row['photo_url'] ?? null),
             ],
         ];
     }

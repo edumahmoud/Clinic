@@ -25,8 +25,9 @@ final class EnsurePhoneIsVerified
 
         if (! $user instanceof User || $user->phone_verified_at === null) {
             return response()->json([
-                'message' => 'Verify the phone number before using this part of the account.',
+                'message' => 'لازم تأكد رقم الموبايل الأول قبل الحجز.',
                 'reason' => 'phone_unverified',
+                'phone_verified' => false,
             ], 403);
         }
 

@@ -97,6 +97,28 @@ final class MarketplaceController extends Controller
             ->where('provider_id', $provider)
             ->pluck('name', 'id');
 
+        // The chips themselves, in the order the clinic put them in. Sent with the
+        // services so the screen is one request: an app that has to fetch them
+        // separately ends up drawing only "all".
+        $categories = DB::table('service_categories')
+            ->where('provider_id', $provider)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'sort_order'])
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $category */
+                $category = (array) $row;
+
+                return [
+                    'id' => (string) $category['id'],
+                    'name' => (string) $category['name'],
+                    'sort_order' => (int) $category['sort_order'],
+                ];
+            })
+            ->values()
+            ->all();
+
         $services = DB::table('provider_services')
             ->where('provider_id', $provider)
             ->where('status', 'active')
@@ -126,7 +148,15 @@ final class MarketplaceController extends Controller
                 ->where('status', 'active')
                 ->pluck('doctor_profile_id'))
             ->get(['d.id', 'u.name', 'd.specialty', 'd.gender', 'd.bio', 'd.photo_url'])
-            ->map(static fn (object $row): array => (array) $row)
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $doctor */
+                $doctor = (array) $row;
+                // One picture, two names: the app reads avatar_url, the web reads
+                // photo_url, and neither should have to know about the other.
+                $doctor['avatar_url'] = $doctor['photo_url'] ?? null;
+
+                return $doctor;
+            })
             ->keyBy('id');
 
         $branchRows = DB::table('branches')
@@ -172,6 +202,19 @@ final class MarketplaceController extends Controller
                     'doctor_gender' => $doctor['gender'] ?? null,
                     'doctor_bio' => $doctor['bio'] ?? null,
                     'doctor_photo_url' => $doctor['photo_url'] ?? null,
+                    'doctor_avatar_url' => $doctor['photo_url'] ?? null,
+                    // The same doctor as one object, for a screen that lists doctors
+                    // rather than services: the app should not have to stitch the flat
+                    // keys back together.
+                    'doctor' => $doctor === null ? null : [
+                        'id' => (string) ($doctor['id'] ?? ''),
+                        'name' => $doctor['name'] ?? null,
+                        'specialty' => $doctor['specialty'] ?? null,
+                        'gender' => $doctor['gender'] ?? null,
+                        'bio' => $doctor['bio'] ?? null,
+                        'photo_url' => $doctor['photo_url'] ?? null,
+                        'avatar_url' => $doctor['avatar_url'] ?? null,
+                    ],
                     'branch_name' => $branchId === null ? null : ($branches[$branchId]['name'] ?? null),
                     'branch' => $branchId === null ? null : ($branches[$branchId] ?? null),
                 ];
@@ -179,6 +222,7 @@ final class MarketplaceController extends Controller
 
         return response()->json([
             'provider_id' => $provider,
+            'categories' => $categories,
             'services' => $services,
             'offerings' => $offerings,
         ]);

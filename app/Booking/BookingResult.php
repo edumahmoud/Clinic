@@ -28,6 +28,17 @@ final readonly class BookingResult
         'no_show',
     ];
 
+    /** The refusals a patient can act on, in the words the app puts on screen. */
+    private const MESSAGES = [
+        'slot_in_the_past' => 'الميعاد ده فات خلاص، اختار ميعاد جاي.',
+        'slot_already_reserved' => 'الميعاد ده اتحجز، اختار ميعاد تاني.',
+        'slot_not_open' => 'الميعاد ده مش متاح، اختار ميعاد تاني.',
+        'slot_not_found' => 'الميعاد ده مش موجود.',
+        'doctor_busy' => 'الدكتور مشغول في الوقت ده، اختار ميعاد تاني.',
+        'daily_limit_reached' => 'الدكتور وصل للحد الأقصى من الحجوزات في اليوم ده.',
+        'offering_not_found' => 'الخدمة دي مش متاحة للحجز.',
+    ];
+
     public function __construct(
         public string $status,
         public ?string $appointmentId = null,
@@ -42,10 +53,18 @@ final readonly class BookingResult
         return in_array($this->status, self::SUCCESS_STATUSES, true);
     }
 
+    /** What the app shows under the refusal, when the reason has words. */
+    public function message(): ?string
+    {
+        return $this->reason === null ? null : (self::MESSAGES[$this->reason] ?? null);
+    }
+
     public function httpStatus(): int
     {
         if (! $this->isSuccess()) {
-            return 409;
+            // A slot whose time has passed is the caller sending a stale time, not a
+            // race with another booking: 422 says "your input is wrong", not "try again".
+            return $this->reason === 'slot_in_the_past' ? 422 : 409;
         }
 
         if ($this->replayed || ! $this->created) {

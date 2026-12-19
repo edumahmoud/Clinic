@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * What the app needs from the server that it could not get before: the category chips,
+ * a doctor's face, no time that has already passed, a booking door that reads the same
+ * proof of the number as everything else, and a picture on the account.
+ */
+final class PatientServerFixesTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_the_offerings_carry_the_categories_and_the_doctor_face(): void
+    {
+        $context = $this->context();
+
+        $category = (string) Str::uuid();
+        DB::table('service_categories')->insert([
+            'id' => $category,
+            'provider_id' => $context['provider'],
+            'name' => 'تقويم',
+            'sort_order' => 3,
+            'is_active' => true,
+        ]);
+        DB::table('provider_services')->where('id', $context['service'])->update(['category_id' => $category]);
+
+        DB::table('doctor_profiles')->where('id', $context['doctor'])->update([
+            'gender' => 'female',
+            'photo_url' => 'https://cdn.example.test/salma.jpg',
+        ]);
+
+        $this->authenticate($this->makeUser());
+
+        $response = $this->getJson('/api/v1/marketplace/providers/'.$context['provider'].'/offerings');
+
+        $response->assertOk();
+        $response->assertJsonPath('categories.0.id', $category);
+        $response->assertJsonPath('categories.0.name', 'تقويم');
+        $response->assertJsonPath('categories.0.sort_order', 3);
+        $response->assertJsonPath('offerings.0.category_id', $category);
+        $response->assertJsonPath('offerings.0.doctor_gender', 'female');
+        $response->assertJsonPath('offerings.0.doctor_avatar_url', 'https://cdn.example.test/salma.jpg');
+        $response->assertJsonPath('offerings.0.doctor.avatar_url', 'https://cdn.example.test/salma.jpg');
+    }
+
+    public function test_availability_never_offers_a_time_that_has_passed(): void
+    {
+        $context = $this->context();
+        $this->makeSchedule($context['provider'], $context['offering'], 1);
+
+        $past = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, now()->subMinutes(30)->format('Y-m-d H:i:s'));
+        $ahead = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, now()->addDays(2)->format('Y-m-d').' 09:00:00');
+
+        $this->authenticate($this->makeUser());
+
+        $response = $this->getJson('/api/v1/marketplace/offerings/'.$context['offering'].'/availability?'.http_build_query([
+            'from' => now()->format('Y-m-d'),
+            'to' => now()->addDays(10)->format('Y-m-d'),
+        ]));
+
+        $response->assertOk();
+
+        $ids = array_column($response->json('slots'), 'id');
+
+        $this->assertContains($ahead, $ids);
+        $this->assertNotContains($past, $ids);
+    }
+
+    public function test_a_slot_in_the_past_is_refused_as_bad_input(): void
+    {
+        $context = $this->context();
+        $this->makeSchedule($context['provider'], $context['offering'], 1);
+        $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, now()->subHour()->format('Y-m-d H:i:s'));
+
+        $userId = $this->makeUser();
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $userId]);
+        $this->authenticate($userId);
+
+        $response = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $slot,
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'past-slot-'.Str::uuid()]);
+
+        $response->assertStatus(422);
+        $response->assertJsonPath('reason', 'slot_in_the_past');
+        $this->assertSame('الميعاد ده فات خلاص، اختار ميعاد جاي.', $response->json('message'));
+        $this->assertSame(0, DB::table('appointments')->count());
+    }
+
+    public function test_the_booking_door_says_in_arabic_that_the_number_is_not_verified(): void
+    {
+        $context = $this->context();
+        $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, now()->addDays(3)->format('Y-m-d').' 09:00:00');
+
+        $userId = $this->makeUser();
+        DB::table('users')->where('id', $userId)->update(['phone_verified_at' => null]);
+        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $userId]);
+        $this->authenticate($userId);
+
+        $response = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $slot,
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'unverified-'.Str::uuid()]);
+
+        $response->assertStatus(403);
+        $response->assertJsonPath('reason', 'phone_unverified');
+        $response->assertJsonPath('phone_verified', false);
+        $this->assertSame('لازم تأكد رقم الموبايل الأول قبل الحجز.', $response->json('message'));
+    }
+
+    public function test_signing_in_with_a_code_marks_the_number_verified(): void
+    {
+        $phone = '01001234567';
+
+        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone])->assertOk()->json('demo_code');
+
+        $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => $code])->assertOk();
+
+        $this->assertNotNull(
+            DB::table('users')->where('phone', '+201001234567')->value('phone_verified_at')
+        );
+    }
+
+    public function test_a_number_a_code_already_proved_is_marked_verified(): void
+    {
+        $userId = $this->makeUser();
+        DB::table('users')->where('id', $userId)->update(['phone' => '+201111111111', 'phone_verified_at' => null]);
+
+        DB::table('patient_login_codes')->insert([
+            'id' => (string) Str::uuid(),
+            'phone' => '+201111111111',
+            'purpose' => 'sign_in',
+            'code_hash' => hash('sha256', 'irrelevant'),
+            'attempts' => 0,
+            'expires_at' => now()->subMinutes(5),
+            'consumed_at' => now()->subMinutes(10),
+            'created_at' => now()->subMinutes(15),
+        ]);
+
+        $other = $this->makeUser();
+        DB::table('users')->where('id', $other)->update(['phone' => '+201222222222', 'phone_verified_at' => null]);
+
+        $migration = require database_path('migrations/2026_12_19_000038_mark_numbers_a_code_proved.php');
+        $migration->up();
+
+        $this->assertNotNull(DB::table('users')->where('id', $userId)->value('phone_verified_at'));
+        // A number with no consumed code stays unproved: the backfill reads proof, it
+        // does not hand it out.
+        $this->assertNull(DB::table('users')->where('id', $other)->value('phone_verified_at'));
+    }
+
+    public function test_the_patient_can_put_a_picture_on_the_account(): void
+    {
+        Storage::fake('public');
+
+        $userId = $this->makeUser();
+        $this->makePatient($userId);
+        $this->authenticate($userId);
+
+        $response = $this->post('/api/v1/patient/profile/photo', [
+            'photo' => UploadedFile::fake()->image('me.jpg', 600, 600),
+        ], ['Accept' => 'application/json']);
+
+        $response->assertOk();
+
+        $stored = DB::table('patients')->where('user_id', $userId)->value('photo_url');
+
+        $this->assertIsString($stored);
+        $this->assertStringStartsWith('patient-photos/', (string) $stored);
+        Storage::disk('public')->assertExists((string) $stored);
+        $this->assertStringContainsString('/storage/'.$stored, (string) $response->json('patient.photo_url'));
+
+        $this->getJson('/api/v1/patient/profile')
+            ->assertOk()
+            ->assertJsonPath('patient.photo_url', $response->json('patient.photo_url'));
+    }
+
+    public function test_a_file_that_is_not_a_picture_is_refused(): void
+    {
+        Storage::fake('public');
+
+        $userId = $this->makeUser();
+        $this->makePatient($userId);
+        $this->authenticate($userId);
+
+        $this->post('/api/v1/patient/profile/photo', [
+            'photo' => UploadedFile::fake()->create('cv.pdf', 40, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertStatus(422);
+    }
+
+    /**
+     * @return array{provider: string, branch: string, service: string, doctor: string, offering: string, patient: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'service' => $service,
+            'doctor' => $doctor,
+            'offering' => $offering,
+            'patient' => $this->makePatient(),
+        ];
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->withToken((string) $user->createToken('patient-server-fixes')->plainTextToken);
+    }
+}

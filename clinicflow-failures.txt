@@ -1,37 +1,33 @@
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PublicProfileFieldsTest[22m [90m>[39m a branch answers with the…   
-[39;1m  Expected: [39;22m[31m{"data":[{"id":"520c9093-7e51-4275-b5a9-2841d9d5cd07","display_name":"Fixture Clinic","provider_type":"clinic","country_code":"EG","default_currency":"EGP","address":"\u0665 \u0634\u0627\u0631\u0639 \u0662\u0666 \u064a\u0648\u0644\u064a\u0648\u060c \u0627\u0644\u0645\u0639\u0627\u062f\u064a","phone":"0223456789","opening_hours":{"fri":"\u0645\u063a\u0644\u0642","sat":"09:00-17:00"},"branches":[{"id":"6553c0bd-67b8-478a-af65-b70ef1614b79","name":"Fixture Branch","address":"\u0665 \u0634\u0627\u0631\u0639 \u0662\u0666 \u064a\u0648\u0644\u064a\u0648\u060c \u0627\u0644\u0645\u0639\u0627\u062f\u064a","address_line":"\u0665 \u0634\u0627\u0631\u0639 \u0662\u0666 \u064a\u0648\u0644\u064a\u0648","city":"\u0627\u0644\u0645\u0639\u0627\u062f\u064a","phone":"0223456789","opening_hours":{"fri":"\u0645\u063a\u0644\u0642","sat":"09:00-17:00"},"latitude":29.9601,"longitude":31.2569,"timezone":"Africa\/Cairo"}]}],"meta":{"total":1,"per_page":20,"current_page":1,"last_page":1}}[39m[39;1m
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientServerFixesTest[22m [90m>[39m the offerings carry the ca…   
+[39;1m  Failed asserting that null is identical to '5e045335-b03c-49b4-be5e-18bab6d6dc3f'.[39;22m
 
-  To contain: [39;22m[32m٢٦ يوليو[39m
-
-  at [32mtests/Feature/PublicProfileFieldsTest.php[39m:[32m52[39m
-     48▕         $response->assertJsonPath('data.0.branches.0.latitude', 29.9601);
-     49▕         $response->assertJsonPath('data.0.branches.0.longitude', 31.2569);
-     50▕ 
-     51▕         // Arabic is answered as Arabic: a client that shows it must not have to unescape.
-  ➜  52▕         $this->assertStringContainsString('٢٦ يوليو', (string) $response->getContent());
-     53▕     }
-     54▕ 
-     55▕     public function test_the_doctor_answers_with_the_speciality_the_gender_the_bio_and_the_photo(): void
-     56▕     {
-
-  [33m1   [39m[39;1mtests/Feature/PublicProfileFieldsTest.php[39;22m:[39;1m52[39;22m
+  at [32mtests/Feature/PatientServerFixesTest.php[39m:[32m53[39m
+     49▕         $response->assertOk();
+     50▕         $response->assertJsonPath('categories.0.id', $category);
+     51▕         $response->assertJsonPath('categories.0.name', 'تقويم');
+     52▕         $response->assertJsonPath('categories.0.sort_order', 3);
+  ➜  53▕         $response->assertJsonPath('offerings.0.category_id', $category);
+     54▕         $response->assertJsonPath('offerings.0.doctor_gender', 'female');
+     55▕         $response->assertJsonPath('offerings.0.doctor_avatar_url', 'https://cdn.example.test/salma.jpg');
+     56▕         $response->assertJsonPath('offerings.0.doctor.avatar_url', 'https://cdn.example.test/salma.jpg');
+     57▕     }
 
 
-  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m443 passed[39;22m[90m (1913 assertions)[39m
-  [90mDuration:[39m [39m26.03s[39m
+  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m457 passed[39;22m[90m (1961 assertions)[39m
+  [90mDuration:[39m [39m26.55s[39m
 
 === targeted rerun of the login suite ===
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m5.73s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m4.96s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.01s[39m  
@@ -40,5 +36,5 @@
   [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.01s[39m  
 
   [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
-  [90mDuration:[39m [39m6.07s[39m
+  [90mDuration:[39m [39m5.30s[39m
 

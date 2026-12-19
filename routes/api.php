@@ -289,6 +289,11 @@ Route::prefix('v1')->group(function (): void {
         // The sign-in phone moves only after the new number proves itself: the request
         // asks for a code, and this confirms it. The route carries the credential
         // throttle because the code it accepts is a credential.
+        // The account picture: the patient's own file, replaced rather than collected.
+        Route::post('patient/profile/photo', [PatientProfileController::class, 'uploadPhoto'])
+            ->middleware('throttle:30,1')
+            ->name('patient.profile.photo');
+
         Route::post('patient/profile/phone', [PatientProfileController::class, 'confirmPhone'])
             ->middleware('throttle:auth')
             ->name('patient.profile.phone');

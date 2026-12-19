@@ -134,6 +134,8 @@ final class AppointmentController extends Controller
             'appointment_id' => $result->appointmentId,
             'booking_reference' => $result->reference,
             'reason' => $result->reason,
+            // The app shows this sentence as it is, so the server owns the wording.
+            'message' => $result->message(),
             'replayed' => $result->replayed,
         ];
 
