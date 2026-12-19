@@ -294,14 +294,30 @@ final class PatientCodeDispatcher
      */
     private function recentMessageId(string $phone): ?string
     {
+        $oldest = now()->subSeconds(self::COOLDOWN_REUSE_SECONDS);
+
         foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
-            $id = DB::table($table)
+            $row = DB::table($table)
                 ->where('phone', $phone)
                 ->whereNotNull('authevo_message_id')
                 ->where('delivery_status', 'sent')
-                ->where('created_at', '>=', now()->subSeconds(self::COOLDOWN_REUSE_SECONDS))
                 ->orderByDesc('created_at')
-                ->value('authevo_message_id');
+                ->first(['authevo_message_id', 'created_at']);
+
+            if ($row === null) {
+                continue;
+            }
+
+            // Compared here, not in the query: the column is written in one timezone and
+            // read in another, and a string comparison of the two silently decides the
+            // row is hours old.
+            $createdAt = $row->created_at ?? null;
+
+            if (is_string($createdAt) && Carbon::parse($createdAt)->lt($oldest)) {
+                continue;
+            }
+
+            $id = $row->authevo_message_id ?? null;
 
             if (is_string($id) && $id !== '') {
                 return $id;
