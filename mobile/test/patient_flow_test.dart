@@ -32,7 +32,9 @@ void main() {
     await settle(tester);
 
     expect(find.byType(VerificationCodePage), findsOneWidget);
-    expect(find.textContaining('كود التجربة: ١٢٣٤٥٦'), findsOneWidget);
+    // The code the server hands back in development never reaches the screen.
+    expect(find.textContaining('كود التجربة'), findsNothing);
+    expect(find.textContaining('بعتنالك كود من ٦ أرقام'), findsOneWidget);
     expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/code'));
 
     await tester.enterText(find.byType(TextField).first, '123456');

@@ -30,6 +30,8 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   int _secondsLeft = 0;
   bool _busy = false;
   String? _error;
+  /// The code the server returned outside production. Kept out of the screen
+  /// on purpose: it is only here so a test can read it, never a patient.
   String? _devCode;
 
   @override
@@ -144,14 +146,6 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 l10n.t('auth.noSmsHint'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-            ],
-            if (_devCode != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                l10n.t('auth.devCode', <String, Object?>{'code': _devCode}),
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),

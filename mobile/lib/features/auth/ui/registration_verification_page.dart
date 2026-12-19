@@ -161,14 +161,6 @@ class _RegistrationVerificationPageState
               length: widget.codeLength,
               onCompleted: (_) => _verify(),
             ),
-            if (widget.devCode != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                l10n.t('auth.devCode', <String, Object?>{'code': widget.devCode}),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-            ],
             if (_error != null) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               Text(
