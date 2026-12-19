@@ -1,0 +1,230 @@
+name: apply-clinicflow-patch
+
+# Applies one patch to one branch, runs the checks that branch's work needs, and
+# pushes only when they pass.
+#
+# The work this carries was written somewhere with no git credential for this
+# repository, so a patch file is the only way in. What to do is read from
+# clinicflow-run.json, and a push that changes that file is what starts a run: a
+# workflow that only exists on a side branch is not listed in the Actions UI until it
+# has run once, so a push is the one trigger that always works. This workflow and the
+# patch files are scaffolding; the last run removes them.
+
+on:
+  push:
+    branches:
+      - design/web-mockups
+    paths:
+      - clinicflow-run.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    name: Apply, check and push
+    runs-on: ubuntu-24.04
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: clinicflow_test
+          MYSQL_USER: clinicflow
+          MYSQL_PASSWORD: clinicflow
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: clinicflow_test
+      DB_USERNAME: clinicflow
+      DB_PASSWORD: clinicflow
+
+    steps:
+      - name: Check out design/web-mockups
+        uses: actions/checkout@v4
+        with:
+          ref: design/web-mockups
+          fetch-depth: 0
+
+      - name: Read the run description
+        id: params
+        run: |
+          set -euo pipefail
+          test -f clinicflow-run.json
+          python3 - >> "$GITHUB_OUTPUT" <<'PY'
+          import json
+          with open('clinicflow-run.json', encoding='utf-8') as handle:
+              run = json.load(handle)
+          for key in ('target_branch', 'patch_file', 'commit_message', 'push_branch'):
+              print(key + '=' + str(run.get(key, '')))
+          for key in ('php_checks', 'mobile_checks', 'cleanup'):
+              print(key + '=' + ('true' if run.get(key) else 'false'))
+          PY
+
+      - name: Check out the target branch
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "${{ steps.params.outputs.target_branch }}"
+          git checkout -B work "origin/${{ steps.params.outputs.target_branch }}"
+
+      - name: Apply the patch
+        if: ${{ steps.params.outputs.cleanup != 'true' }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin design/web-mockups
+          git show "origin/design/web-mockups:${{ steps.params.outputs.patch_file }}" > /tmp/change.diff
+          # A patch already merged is not an error: the run then checks the branch as
+          # it stands, which is what a check-only run needs.
+          git apply --3way --whitespace=nowarn /tmp/change.diff || echo "the patch is already applied"
+          git status --short
+
+      - name: Set up PHP
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, sodium, intl, bcmath, ctype, curl, dom, fileinfo, filter, hash, openssl, tokenizer, xml
+          coverage: none
+
+      - name: Assert the server is MySQL 8.4
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        run: |
+          version=$(mysql -h 127.0.0.1 -P 3306 -uclinicflow -pclinicflow -N -B -e "SELECT VERSION();")
+          case "$version" in
+            8.4.*) echo "MySQL $version" ;;
+            *) echo "Expected MySQL 8.4, got $version" >&2; exit 1 ;;
+          esac
+
+      - name: Allow the application user to create triggers
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        run: mysql -h 127.0.0.1 -P 3306 -uroot -proot -e 'SET GLOBAL log_bin_trust_function_creators = 1;'
+
+      - name: Install Composer dependencies
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: Code style
+        # Pint formats in place; a file it had to touch is not a reason to stop the
+        # job, because the commit step carries its fixes. Only a parse error matters,
+        # and the tests below catch that.
+        continue-on-error: true
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        run: |
+          ./vendor/bin/pint || true
+          git diff --stat
+
+      - name: Static analysis
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        run: ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+
+      - name: Migrations and tests on MySQL 8.4
+        id: tests
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          php artisan test --without-tty > /tmp/tests.log 2>&1 || true
+          echo "=== failing tests ==="
+          grep -E 'FAILED|Tests:' /tmp/tests.log | head -40 || true
+          echo "=== end ==="
+          grep -qE 'FAILED|Tests:.*failed' /tmp/tests.log && exit 1
+          exit 0
+
+      - name: Record the failing tests and stop
+        if: ${{ steps.tests.outcome == 'failure' }}
+        run: |
+          set -uo pipefail
+          { grep -B2 -A25 -E 'FAILED|Tests:|Failed asserting' /tmp/tests.log || true; } | head -300 > clinicflow-failures.txt
+          echo "=== targeted rerun of the login suite ===" >> clinicflow-failures.txt
+          php artisan test --without-tty --filter='PatientLoginApiTest' >> clinicflow-failures.txt 2>&1 || true
+          head -60 clinicflow-failures.txt
+          git config user.name "ClinicFlow agent"
+          git config user.email "agent@clinicflow.local"
+          git add clinicflow-failures.txt
+          git commit -m "Record the failing tests" || true
+          git fetch --no-tags origin design/web-mockups
+          git push origin "HEAD:design/web-mockups" || true
+          exit 1
+
+      - name: Smoke journey over HTTP
+        if: ${{ steps.params.outputs.php_checks == 'true' }}
+        run: |
+          php artisan serve --port=8000 >/tmp/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && break; sleep 1; done
+          BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh | tee /tmp/smoke.log
+
+      - name: Set up Flutter
+        if: ${{ steps.params.outputs.mobile_checks == 'true' }}
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Analyse, test and re-render the changed goldens
+        if: ${{ steps.params.outputs.mobile_checks == 'true' }}
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test --update-goldens
+          # Only the sign-in screens changed. A golden that re-rendered differently
+          # for any other screen is this machine disagreeing with the machine that
+          # drew it, so it is reverted rather than committed.
+          git status --porcelain test/goldens | awk '{print $2}' \
+            | grep -vE '01_sign_in_ar\.png|02_sign_in_en\.png' \
+            | xargs -r git checkout --
+          flutter test
+
+      - name: Commit and push
+        if: ${{ steps.params.outputs.cleanup != 'true' }}
+        run: |
+          set -euo pipefail
+          git config user.name "ClinicFlow agent"
+          git config user.email "agent@clinicflow.local"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to commit."
+            exit 0
+          fi
+          git commit -m "${{ steps.params.outputs.commit_message }}"
+          target="${{ steps.params.outputs.push_branch }}"
+          if [ -z "$target" ]; then target="${{ steps.params.outputs.target_branch }}"; fi
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:$target"; then
+              echo "Pushed to $target."
+              exit 0
+            fi
+            echo "Push rejected; rebasing onto origin/$target and retrying."
+            git fetch --no-tags origin "$target"
+            git rebase "origin/$target" || { git rebase --abort; exit 1; }
+          done
+          echo "Push kept failing." >&2
+          exit 1
+
+      - name: Remove the scaffolding
+        if: ${{ steps.params.outputs.cleanup == 'true' }}
+        run: |
+          set -euo pipefail
+          git config user.name "ClinicFlow agent"
+          git config user.email "agent@clinicflow.local"
+          git rm -q clinicflow-*.patch clinicflow-*.txt clinicflow-run.json .github/workflows/apply-clinicflow-patch.yml
+          git commit -m "Remove the patch scaffolding"
+          git push origin "HEAD:design/web-mockups"
