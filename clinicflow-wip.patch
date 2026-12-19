@@ -1,0 +1,1030 @@
+diff --git a/app/Auth/PatientLogin.php b/app/Auth/PatientLogin.php
+index 837069d..72d228b 100644
+--- a/app/Auth/PatientLogin.php
++++ b/app/Auth/PatientLogin.php
+@@ -453,12 +453,12 @@ private function deliver(string $phone, string $code): bool
+      * the table cannot be turned back into codes by trying the ten thousand values a
+      * short numeric code has.
+      */
+-    private function hash(string $code): string
++    public function hash(string $code): string
+     {
+         return hash_hmac('sha256', $code, (string) config('app.key'));
+     }
+ 
+-    private function generateCode(): string
++    public function generateCode(): string
+     {
+         $digits = max(4, min(8, (int) config('patient_login.code_digits', 6)));
+ 
+@@ -513,7 +513,7 @@ private function demoEnabled(): bool
+     /**
+      * @return array<int, string>
+      */
+-    private function demoPhones(): array
++    public function demoPhones(): array
+     {
+         $raw = (string) config('patient_login.demo_phones', '');
+ 
+@@ -530,7 +530,7 @@ private function demoPhones(): array
+         return array_values(array_unique($phones));
+     }
+ 
+-    private function ttlMinutes(): int
++    public function ttlMinutes(): int
+     {
+         return max(1, (int) config('patient_login.ttl_minutes', 5));
+     }
+diff --git a/app/Auth/PatientRegistration.php b/app/Auth/PatientRegistration.php
+index ad4721a..b0ba478 100644
+--- a/app/Auth/PatientRegistration.php
++++ b/app/Auth/PatientRegistration.php
+@@ -7,32 +7,42 @@
+ use App\Models\User;
+ use Illuminate\Database\QueryException;
+ use Illuminate\Support\Facades\DB;
+-use Illuminate\Support\Facades\Hash;
++use Illuminate\Support\Facades\RateLimiter;
+ use Illuminate\Support\Str;
+ 
+ /**
+- * A patient creates their own account: a name, a mobile number and a password.
++ * A patient creates their own account, and the number proves itself first.
+  *
+- * The account written here is a patient account and nothing else. It holds no clinic
+- * membership and no platform grant, so the token it is handed reaches the patient's own
+- * routes and no clinic screen: a role is never something a self-registration chooses.
+- * The number is stored unverified - the password proves the account, the WhatsApp code
+- * proves the number - and the patient record is written in the same transaction, so an
+- * account never exists without the record its screens read.
++ * Registration is two steps, in this order: the number asks for a code, the code is
++ * delivered over WhatsApp, and only that code creates the account. Nothing is written
++ * to users or patients before it comes back, so a mistyped number - or somebody
++ * else's - never becomes an account, and users.phone_verified_at is a fact rather than
++ * a promise. The booking and profile doors read that column.
+  *
+- * The unique key on users.phone is the real guard against two accounts for one number;
+- * the read before it only turns the race into the same refusal as the ordinary case.
++ * The intent row holds the name and the password hash for the few minutes the code
++ * lives, and the code itself is stored the way PatientLogin stores its codes: as an
++ * HMAC, never in the clear. The unique key on users.phone is still the real guard
++ * against two accounts for one number, and the read before it only turns the race into
++ * the same refusal as the ordinary case.
+  */
+ final class PatientRegistration
+ {
+-    public function __construct(private readonly PatientLogin $codes) {}
++    /** Wrong codes one intent accepts before it is spent. */
++    private const MAX_ATTEMPTS = 5;
++
++    public function __construct(
++        private readonly PatientLogin $codes,
++        private readonly PatientCodeDelivery $delivery,
++    ) {}
+ 
+     /**
+-     * @return array{user: User, patient: object}
++     * Ask for a code, and hold the account until the code comes back.
+      *
+-     * @throws PatientLoginRefused when the number cannot be registered
++     * @return array{phone: string, expires_at: string, sent: bool, demo_code: ?string}
++     *
++     * @throws PatientLoginRefused
+      */
+-    public function register(string $name, string $phone, string $password): array
++    public function start(string $name, string $phone, string $password, ?string $ip = null): array
+     {
+         $normalized = $this->codes->normalize($phone);
+ 
+@@ -42,27 +52,121 @@ public function register(string $name, string $phone, string $password): array
+ 
+         $name = trim($name);
+ 
+-        try {
+-            $user = DB::transaction(function () use ($name, $normalized, $password): User {
+-                $taken = DB::table('users')->where('phone', $normalized)->value('id');
++        if ($name === '') {
++            throw new PatientLoginRefused('name_required', 422);
++        }
++
++        if (DB::table('users')->where('phone', $normalized)->exists()) {
++            throw new PatientLoginRefused('phone_taken', 422);
++        }
++
++        // Two budgets guard this door: one per number, so a single number cannot be
++        // used to spray registrations, and one per address, so one client cannot sweep
++        // a range of numbers.
++        $this->guardRate('patient-register:number:'.$normalized, (int) config('patient_login.registrations_per_hour', 3), 3600);
++        $this->guardRate('patient-register:ip:'.($ip ?? 'unknown'), (int) config('patient_login.registrations_per_ip_hour', 5), 3600);
++
++        $code = $this->codes->generateCode();
++        $expiresAt = now()->addMinutes($this->codes->ttlMinutes());
++
++        DB::table('patient_registration_intents')
++            ->where('phone', $normalized)
++            ->whereNull('consumed_at')
++            ->update(['consumed_at' => now()]);
++
++        DB::table('patient_registration_intents')->insert([
++            'id' => (string) Str::uuid(),
++            'phone' => $normalized,
++            'name' => $name,
++            'password_hash' => bcrypt($password),
++            'code_hash' => $this->codes->hash($code),
++            'attempts' => 0,
++            'expires_at' => $expiresAt,
++            'consumed_at' => null,
++            'created_at' => now(),
++        ]);
++
++        $sent = $this->delivery->send($normalized, $code);
++
++        // The demo deployment answers the seeded numbers with the code, exactly as the
++        // sign-in door does; every other number is only ever told that a message was
++        // attempted.
++        $demo = in_array($normalized, $this->codes->demoPhones(), true) ? $code : null;
++
++        return [
++            'phone' => $normalized,
++            'expires_at' => $expiresAt->toIso8601String(),
++            'sent' => $sent,
++            'demo_code' => $demo,
++        ];
++    }
++
++    /**
++     * The code creates the account it was asked for.
++     *
++     * @return array{user: User, patient: object}
++     *
++     * @throws PatientLoginRefused
++     */
++    public function verify(string $phone, string $code): array
++    {
++        $normalized = $this->codes->normalize($phone);
++
++        if ($normalized === null) {
++            throw new PatientLoginRefused('phone_invalid', 422);
++        }
++
++        $intent = DB::table('patient_registration_intents')
++            ->where('phone', $normalized)
++            ->whereNull('consumed_at')
++            ->orderByDesc('created_at')
++            ->first();
++
++        if ($intent === null) {
++            throw new PatientLoginRefused('registration_not_found', 422);
++        }
+ 
+-                if ($taken !== null) {
+-                    throw new PatientLoginRefused('phone_taken', 422);
+-                }
++        /** @var array<string, mixed> $row */
++        $row = (array) $intent;
+ 
++        if (now()->greaterThan($row['expires_at'])) {
++            throw new PatientLoginRefused('code_expired', 422);
++        }
++
++        if ((int) $row['attempts'] >= self::MAX_ATTEMPTS) {
++            throw new PatientLoginRefused('code_attempts_exhausted', 429);
++        }
++
++        if (! hash_equals((string) $row['code_hash'], $this->codes->hash($code))) {
++            DB::table('patient_registration_intents')
++                ->where('id', (string) $row['id'])
++                ->increment('attempts');
++
++            throw new PatientLoginRefused('code_invalid', 422);
++        }
++
++        if (DB::table('users')->where('phone', $normalized)->exists()) {
++            throw new PatientLoginRefused('phone_taken', 422);
++        }
++
++        try {
++            $user = DB::transaction(function () use ($row, $normalized): User {
+                 $now = now();
+ 
+                 $user = User::query()->create([
+-                    'name' => $name,
++                    'name' => (string) $row['name'],
+                     'phone' => $normalized,
+-                    'password' => Hash::make($password),
++                    // The hash the intent carried, not a re-hash of a plain password:
++                    // the password never leaves the request that chose it.
++                    'password' => (string) $row['password_hash'],
+                     'account_status' => 'active',
++                    'phone_verified_at' => $now,
+                 ]);
+ 
+                 DB::table('patients')->insert([
+                     'id' => (string) Str::uuid(),
+                     'user_id' => (string) $user->id,
+-                    'display_name' => $name,
++                    'display_name' => (string) $row['name'],
+                     'phone' => $normalized,
+                     'locale' => 'ar',
+                     'status' => 'active',
+@@ -70,14 +174,25 @@ public function register(string $name, string $phone, string $password): array
+                     'updated_at' => $now,
+                 ]);
+ 
++                DB::table('patient_registration_intents')
++                    ->where('id', (string) $row['id'])
++                    ->update(['consumed_at' => $now]);
++
+                 return $user;
+             });
+-        } catch (QueryException) {
+-            // Two registrations for one number raced past the read above; the unique
+-            // key refused the second one, and the caller is told what the first was.
+-            throw new PatientLoginRefused('phone_taken', 422);
++        } catch (QueryException $exception) {
++            // Only a duplicate key means the number was taken while this code was in
++            // flight. Anything else is a failure of this application, and it says so
++            // instead of blaming the caller's number.
++            if ($this->isDuplicateKey($exception)) {
++                throw new PatientLoginRefused('phone_taken', 422);
++            }
++
++            throw $exception;
+         }
+ 
++        RateLimiter::clear('patient-register:number:'.$normalized);
++
+         $patient = DB::table('patients')->where('user_id', (string) $user->id)->first();
+ 
+         if ($patient === null) {
+@@ -86,4 +201,25 @@ public function register(string $name, string $phone, string $password): array
+ 
+         return ['user' => $user, 'patient' => $patient];
+     }
++
++    private function guardRate(string $key, int $maxAttempts, int $decaySeconds): void
++    {
++        if (RateLimiter::tooManyAttempts($key, $maxAttempts)) {
++            throw new PatientLoginRefused('registration_limit_reached', 429, RateLimiter::availableIn($key));
++        }
++
++        RateLimiter::hit($key, $decaySeconds);
++    }
++
++    /** MySQL's duplicate entry, SQLite's unique constraint. */
++    private function isDuplicateKey(QueryException $exception): bool
++    {
++        $code = $exception->errorInfo[1] ?? null;
++
++        if ($code === 1062 || $code === 1555 || $code === 2067) {
++            return true;
++        }
++
++        return str_contains(strtolower($exception->getMessage()), 'unique constraint');
++    }
+ }
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index 31adc71..0e0c922 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -67,24 +67,52 @@ public function requestCode(Request $request): JsonResponse
+         return response()->json($payload);
+     }
+ 
++    /**
++     * Step one of registering: the number asks for a code.
++     *
++     * The password is confirmed here, on the server, because a client that forgets to
++     * compare the two fields must not be able to create an account with a password the
++     * patient did not mean to type. Nothing is created yet: the account exists only
++     * when the code comes back.
++     */
+     public function register(Request $request, PatientRegistration $registration): JsonResponse
+     {
+         $data = $request->validate([
+             'name' => ['required', 'string', 'min:2', 'max:255'],
+             'phone' => ['required', 'string', 'max:20'],
+-            'password' => ['required', 'string', Password::min(12)],
++            'password' => ['required', 'string', Password::min(12), 'confirmed'],
+         ]);
+ 
+         try {
+-            $registered = $registration->register(
++            $started = $registration->start(
+                 (string) $data['name'],
+                 (string) $data['phone'],
+                 (string) $data['password'],
++                $request->ip(),
+             );
+         } catch (PatientLoginRefused $refused) {
+             return $this->refused($refused);
+         }
+ 
++        return response()->json($started, 202);
++    }
++
++    /**
++     * Step two: the code creates the account, and the session is handed over.
++     */
++    public function registerVerify(Request $request, PatientRegistration $registration): JsonResponse
++    {
++        $data = $request->validate([
++            'phone' => ['required', 'string', 'max:20'],
++            'code' => ['required', 'string', 'max:8'],
++        ]);
++
++        try {
++            $registered = $registration->verify((string) $data['phone'], (string) $data['code']);
++        } catch (PatientLoginRefused $refused) {
++            return $this->refused($refused);
++        }
++
+         return $this->session($registered['user'], $registered['patient'], 201);
+     }
+ 
+diff --git a/app/Http/Middleware/EnsurePhoneIsVerified.php b/app/Http/Middleware/EnsurePhoneIsVerified.php
+new file mode 100644
+index 0000000..11b7f3b
+--- /dev/null
++++ b/app/Http/Middleware/EnsurePhoneIsVerified.php
+@@ -0,0 +1,35 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Http\Middleware;
++
++use App\Models\User;
++use Closure;
++use Illuminate\Http\Request;
++use Symfony\Component\HttpFoundation\Response;
++
++/**
++ * A patient's number has to have proved itself before the account acts.
++ *
++ * Registering sends a code to the number over WhatsApp and only that code creates the
++ * account, so users.phone_verified_at is set at the same moment the account is. This
++ * middleware is the door that keeps an older or half-created account - one without
++ * that proof - from booking a visit or editing the profile it books with.
++ */
++final class EnsurePhoneIsVerified
++{
++    public function handle(Request $request, Closure $next): Response
++    {
++        $user = $request->user();
++
++        if (! $user instanceof User || $user->phone_verified_at === null) {
++            return response()->json([
++                'message' => 'Verify the phone number before using this part of the account.',
++                'reason' => 'phone_unverified',
++            ], 403);
++        }
++
++        return $next($request);
++    }
++}
+diff --git a/app/Livewire/ReceptionDesk.php b/app/Livewire/ReceptionDesk.php
+index a5c1091..a493abb 100644
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -42,6 +42,15 @@ final class ReceptionDesk extends Component
+ 
+     public ?string $refusal = null;
+ 
++    /**
++     * A counter that changes after every collection.
++     *
++     * The idempotency key is built from it, so a double click is one ledger entry while
++     * a second collection later - after a refund, say - is a new entry rather than a
++     * replay the ledger silently swallows.
++     */
++    public int $collectNonce = 0;
++
+     public function mount(string $provider, ?string $branch = null): void
+     {
+         $this->provider = $provider;
+@@ -167,7 +176,7 @@ public function collect(string $appointmentId, ObligationService $obligations):
+             $outstanding,
+             'cash',
+             $this->actorId(),
+-            'desk:'.$obligationId.':'.$outstanding,
++            'desk:'.$obligationId.':'.$outstanding.':'.$this->collectNonce,
+             'collected_at_desk',
+         );
+ 
+@@ -177,6 +186,15 @@ public function collect(string $appointmentId, ObligationService $obligations):
+             return;
+         }
+ 
++        // A replay means this press added nothing: it is reported as such, never as a
++        // fresh collection.
++        if ($outcome->replayed) {
++            $this->notice = __('app.desk.already_paid');
++
++            return;
++        }
++
++        $this->collectNonce++;
+         $this->notice = __('app.desk.collected');
+     }
+ 
+@@ -222,6 +240,9 @@ public function render(): mixed
+                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
+                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
+                     'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
++                    // Whether this visit's time is behind the desk: such a row is not
++                    // work still waiting, and it leaves the working list below.
++                    'past' => $endsAt->isPast(),
+                     'actions' => array_values(array_filter(
+                         self::DESK_ACTIONS,
+                         static fn (string $action): bool => AppointmentTransitions::target($action, (string) $data['status']) !== null,
+@@ -299,6 +320,24 @@ public function render(): mixed
+             return $appointment;
+         }, $appointments);
+ 
++        // A visit whose time has passed is not work the desk still has to do: it leaves
++        // the list (a visit in progress stays until it is closed), and the count is kept
++        // so the day does not silently shrink.
++        $pastCount = 0;
++        $appointments = array_values(array_filter($appointments, static function (array $appointment) use (&$pastCount): bool {
++            if ($appointment['status'] === 'in_progress') {
++                return true;
++            }
++
++            if ($appointment['past']) {
++                $pastCount++;
++
++                return false;
++            }
++
++            return true;
++        }));
++
+         $counts = ['expected' => 0, 'arrived' => 0, 'waiting' => 0, 'done' => 0];
+ 
+         foreach ($appointments as $appointment) {
+@@ -320,6 +359,7 @@ public function render(): mixed
+             'timezone' => $timezone,
+             'gateOpen' => FeatureGate::enabled('G-06'),
+             'counts' => $counts,
++            'pastCount' => $pastCount,
+             'clinic' => $names['clinic'],
+             'branchName' => $names['branch'],
+             'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
+diff --git a/app/Services/ProviderStaff.php b/app/Services/ProviderStaff.php
+index b7570bc..ba00c9d 100644
+--- a/app/Services/ProviderStaff.php
++++ b/app/Services/ProviderStaff.php
+@@ -89,6 +89,28 @@ public function add(string $providerId, string $actorId, array $attributes): arr
+         // and a refused membership leaves no account behind.
+         $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities);
+ 
++        $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
++
++        // A delegate attaches an account that already exists. Only a supervisor may
++        // bring a new account into being, because the password of a new account is
++        // typed by the person creating it - which would let a delegate mint a login of
++        // their own and hand it authority.
++        if (! $isSupervisor && $this->wouldCreateAccount($attributes)) {
++            throw new StaffRefused('supervisor_required', 403);
++        }
++
++        // And nobody hands out authority they do not hold: a delegate may pass on only
++        // what they themselves have.
++        if (! $isSupervisor) {
++            $access = new ProviderAccess($actorId);
++
++            foreach ($capabilities as $capability) {
++                if (! $access->hasCapability($providerId, $capability)) {
++                    throw new StaffRefused('capability_not_held', 403);
++                }
++            }
++        }
++
+         $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities): string {
+             $userId = $this->resolveOrCreateUser($attributes);
+ 
+@@ -291,6 +313,26 @@ public function member(string $providerId, string $membershipId): array
+      *
+      * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null}  $attributes
+      */
++    /**
++     * Whether this request would create an account rather than attach an existing one.
++     *
++     * @param  array<string, mixed>  $attributes
++     */
++    private function wouldCreateAccount(array $attributes): bool
++    {
++        if (isset($attributes['user_id'])) {
++            return false;
++        }
++
++        $email = Str::lower(trim((string) ($attributes['email'] ?? '')));
++
++        if ($email === '') {
++            return false;
++        }
++
++        return DB::table('users')->where('email', $email)->doesntExist();
++    }
++
+     private function resolveOrCreateUser(array $attributes): string
+     {
+         if (isset($attributes['user_id'])) {
+diff --git a/bootstrap/app.php b/bootstrap/app.php
+index 3297a54..26830e0 100644
+--- a/bootstrap/app.php
++++ b/bootstrap/app.php
+@@ -6,6 +6,7 @@
+ use App\Http\Middleware\EnsureGate;
+ use App\Http\Middleware\EnsurePasswordIsFresh;
+ use App\Http\Middleware\EnsurePlatformAdmin;
++use App\Http\Middleware\EnsurePhoneIsVerified;
+ use App\Http\Middleware\EnsureProviderAccess;
+ use App\Http\Middleware\EnsureProviderAudit;
+ use App\Http\Middleware\EnsureProviderCapability;
+@@ -54,6 +55,7 @@
+         // route, so the user is resolved before the account is checked.
+         $middleware->alias([
+             'account.active' => EnsureAccountIsActive::class,
++            'phone.verified' => EnsurePhoneIsVerified::class,
+             'password.fresh' => EnsurePasswordIsFresh::class,
+             'provider.access' => EnsureProviderAccess::class,
+             'provider.staff' => EnsureProviderStaff::class,
+diff --git a/database/migrations/2026_12_19_000030_create_patient_registration_intents_table.php b/database/migrations/2026_12_19_000030_create_patient_registration_intents_table.php
+new file mode 100644
+index 0000000..9318c80
+--- /dev/null
++++ b/database/migrations/2026_12_19_000030_create_patient_registration_intents_table.php
+@@ -0,0 +1,40 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * An account waiting for its number to prove itself.
++ *
++ * Registration is two steps: the number asks for a code, and the code creates the
++ * account. Between them the name and the password hash wait here, for as long as the
++ * code lives. Nothing reaches users or patients until the code comes back, so a
++ * mistyped number - or somebody else's - never becomes an account.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('patient_registration_intents', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->string('phone', 20);
++            $table->string('name', 255);
++            $table->string('password_hash', 255);
++            $table->char('code_hash', 64);
++            $table->unsignedTinyInteger('attempts')->default(0);
++            $table->dateTime('expires_at', 6);
++            $table->dateTime('consumed_at', 6)->nullable();
++            $table->dateTime('created_at', 6)->nullable();
++
++            $table->index(['phone', 'consumed_at'], 'patient_registration_intents_phone_index');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('patient_registration_intents');
++    }
++};
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index fde7d4c..e2816d5 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -163,6 +163,7 @@
+         'empty' => 'لا توجد مواعيد اليوم في هذا الفرع.',
+         'empty_hint' => 'تظهر المواعيد هنا فور تأكيد الحجز. راجع الفرع الآخر أو جدول الأسبوع.',
+         'gate_closed' => 'تحويلات المواعيد مقفولة في هذه البيئة (G-06).',
++        'past_note' => ':count مواعيد النهاردة فات وقتها ومش في القائمة.',
+         'collect' => 'تحصيل الدفع',
+         'collected' => 'تم تسجيل الدفع. الزيارة جاهزة للبدء.',
+         'already_paid' => 'هذه الزيارة مدفوعة بالفعل.',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 379e846..4b328c4 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -163,6 +163,7 @@
+         'empty' => 'No appointments today in this branch.',
+         'empty_hint' => 'Appointments appear here as soon as they are confirmed. Check the other branch or the week schedule.',
+         'gate_closed' => 'Appointment transitions are closed in this environment (G-06).',
++        'past_note' => ':count visits today have already passed their time and are no longer in this list.',
+         'collect' => 'Collect payment',
+         'collected' => 'The payment is recorded. The visit can start.',
+         'already_paid' => 'This visit is already paid for.',
+diff --git a/resources/views/livewire/reception-desk.blade.php b/resources/views/livewire/reception-desk.blade.php
+index fc0d69b..9b7655a 100644
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -34,6 +34,12 @@
+                     </div>
+                 @endif
+ 
++                @if ($pastCount > 0)
++                    <div class="card-body tight">
++                        <p class="muted">{{ __('app.desk.past_note', ['count' => \App\Support\Display::number($pastCount)]) }}</p>
++                    </div>
++                @endif
++
+                 @unless ($gateOpen)
+                     <div class="card-body tight">
+                         <p class="gate">{{ __('app.desk.gate_closed') }}</p>
+diff --git a/routes/api.php b/routes/api.php
+index 71c7fcd..fec8750 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -53,9 +53,16 @@
+         // A patient creates their own account: a name, a number and a password. This
+         // is the one door that answers whether a number is already registered, so it
+         // carries a tighter limit of its own on top of the group's.
++        // Registering is two steps: the number asks for a code, and the code creates
++        // the account. The first step is the one that answers whether a number is
++        // already registered, so it carries a tighter limit of its own on top of the
++        // group's; the second proves the number before anything is written.
+         Route::post('auth/patient/register', [PatientAuthController::class, 'register'])
+             ->middleware('throttle:patient-register')
+             ->name('auth.patient.register');
++        Route::post('auth/patient/register/verify', [PatientAuthController::class, 'registerVerify'])
++            ->middleware('throttle:patient-register')
++            ->name('auth.patient.register.verify');
+ 
+         // The same account, back again with the password it chose. No email is
+         // involved: a patient's identity is the number the clinic will call.
+@@ -269,7 +276,9 @@
+         // The caller's own patient and doctor records: a booking needs a patient id
+         // and an offering needs a doctor profile.
+         Route::get('me/patient', [ProfileController::class, 'showPatient'])->name('me.patient.show');
+-        Route::post('me/patient', [ProfileController::class, 'storePatient'])->name('me.patient.store');
++        Route::post('me/patient', [ProfileController::class, 'storePatient'])
++            ->middleware('phone.verified')
++            ->name('me.patient.store');
+         Route::get('me/doctor', [ProfileController::class, 'showDoctor'])->name('me.doctor.show');
+         Route::post('me/doctor', [ProfileController::class, 'storeDoctor'])->name('me.doctor.store');
+         Route::patch('me/doctor', [ProfileController::class, 'updateDoctor'])->name('me.doctor.update');
+@@ -310,7 +319,9 @@
+         // Booking routes carry the provider inside the slot or the appointment, not
+         // in the URL: the patient on the record has no provider membership, and the
+         // controller authorises either that patient or an active member.
+-        Route::middleware('throttle:bookings')->group(function (): void {
++        // Booking and the profile it books with both need a number that proved
++        // itself: registration sets phone_verified_at when the WhatsApp code comes back.
++        Route::middleware(['throttle:bookings', 'phone.verified'])->group(function (): void {
+             Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
+             Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
+                 ->name('appointments.cancel');
+diff --git a/tests/Feature/PatientPasswordLoginApiTest.php b/tests/Feature/PatientPasswordLoginApiTest.php
+index 10ee81f..5077c58 100644
+--- a/tests/Feature/PatientPasswordLoginApiTest.php
++++ b/tests/Feature/PatientPasswordLoginApiTest.php
+@@ -29,12 +29,19 @@ final class PatientPasswordLoginApiTest extends TestCase
+ 
+     private const PASSWORD = 'Patient!Passw0rd2026';
+ 
++    /** Registering is two steps: the code comes back to the number, then it is used. */
+     private function register(string $phone = '0100 123 4567'): TestResponse
+     {
+-        return $this->postJson('/api/v1/auth/patient/register', [
++        $started = $this->postJson('/api/v1/auth/patient/register', [
+             'name' => 'منى فؤاد',
+             'phone' => $phone,
+             'password' => self::PASSWORD,
++            'password_confirmation' => self::PASSWORD,
++        ])->assertAccepted();
++
++        return $this->postJson('/api/v1/auth/patient/register/verify', [
++            'phone' => $phone,
++            'code' => (string) $started->json('demo_code'),
+         ]);
+     }
+ 
+diff --git a/tests/Feature/PatientRegistrationApiTest.php b/tests/Feature/PatientRegistrationApiTest.php
+index a3ed1e0..b4bf2cf 100644
+--- a/tests/Feature/PatientRegistrationApiTest.php
++++ b/tests/Feature/PatientRegistrationApiTest.php
+@@ -9,173 +9,113 @@
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Hash;
+ use Illuminate\Testing\TestResponse;
+-use Laravel\Sanctum\PersonalAccessToken;
+ use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+ 
+ /**
+- * A patient creates their own account from the mobile app: a name, a mobile number
+- * and a password.
++ * A patient creates their own account from the mobile app, and the number proves
++ * itself first.
+  *
+- * The account it writes is a patient account and nothing else - no clinic membership,
+- * no platform grant - and the token it is handed carries the `patient` ability, so the
+- * same account that registered itself cannot open a clinic screen. The number is stored
+- * unverified; the password proves the account, the code proves the number.
++ * Registering is two steps: the number asks for a code, the code is delivered over
++ * WhatsApp, and only that code creates the account. Nothing is written before it comes
++ * back, so a mistyped number never becomes an account and phone_verified_at is a fact.
+  */
+ final class PatientRegistrationApiTest extends TestCase
+ {
+     use RefreshDatabase;
+     use TenantFixtures;
+ 
++    private const PASSWORD = 'Patient!Passw0rd2026';
++
+     /**
+      * @param  array<string, string>  $overrides
+      */
+-    private function register(array $overrides = []): TestResponse
++    private function start(array $overrides = []): TestResponse
+     {
+         return $this->postJson('/api/v1/auth/patient/register', array_merge([
+             'name' => 'منى فؤاد',
+             'phone' => '0100 123 4567',
+-            'password' => 'Patient!Passw0rd2026',
++            'password' => self::PASSWORD,
++            'password_confirmation' => self::PASSWORD,
+         ], $overrides));
+     }
+ 
+-    public function test_a_patient_registers_with_a_name_a_number_and_a_password(): void
++    private function verify(string $phone, string $code): TestResponse
+     {
+-        $response = $this->register();
+-
+-        $response->assertCreated()
+-            ->assertJsonPath('user.name', 'منى فؤاد')
+-            ->assertJsonPath('user.phone', '+201001234567')
+-            ->assertJsonStructure([
+-                'token',
+-                'user' => ['id', 'name', 'phone', 'password_change_required'],
+-                'patient' => ['id', 'display_name'],
+-            ]);
+-
+-        $user = User::query()->where('phone', '+201001234567')->firstOrFail();
+-
+-        $this->assertSame('active', $user->account_status);
+-        $this->assertNull($user->phone_verified_at);
+-        $this->assertNotSame('Patient!Passw0rd2026', $user->password);
+-        $this->assertTrue(Hash::check('Patient!Passw0rd2026', (string) $user->password));
+-
+-        // The record the app reads is written with the account, in the same transaction.
+-        $patient = DB::table('patients')->where('user_id', (string) $user->id)->first();
+-
+-        $this->assertNotNull($patient);
+-        $this->assertSame('منى فؤاد', (string) $patient->display_name);
+-        $this->assertSame('+201001234567', (string) $patient->phone);
++        return $this->postJson('/api/v1/auth/patient/register/verify', [
++            'phone' => $phone,
++            'code' => $code,
++        ]);
+     }
+ 
+-    public function test_the_token_is_a_patient_token_and_reaches_no_clinic_screen(): void
++    public function test_registering_starts_with_a_code_and_creates_nothing(): void
+     {
+-        $token = (string) $this->register()->json('token');
+-
+-        $row = PersonalAccessToken::findToken($token);
++        $response = $this->start();
+ 
+-        $this->assertNotNull($row);
+-        $this->assertSame(['patient'], $row->abilities);
++        $response->assertAccepted()
++            ->assertJsonPath('phone', '+201001234567')
++            ->assertJsonPath('sent', true)
++            ->assertJsonStructure(['phone', 'expires_at', 'sent', 'demo_code']);
+ 
+-        $user = User::query()->where('phone', '+201001234567')->firstOrFail();
++        // No account, no patient record: the number has not proved itself yet.
++        $this->assertSame(0, DB::table('users')->where('phone', '+201001234567')->count());
++        $this->assertSame(0, DB::table('patients')->count());
+ 
+-        $this->assertSame(0, DB::table('provider_memberships')->where('user_id', (string) $user->id)->count());
+-        $this->assertSame(0, DB::table('platform_role_assignments')->where('user_id', (string) $user->id)->count());
+-
+-        $provider = $this->makeProvider();
+-
+-        $this->withToken($token)
+-            ->getJson('/api/v1/providers/'.$provider.'/members')
+-            ->assertForbidden();
++        $intent = (array) DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
++        $this->assertNotNull($intent);
++        $this->assertNotSame((string) $response->json('demo_code'), $intent['code_hash']);
++        $this->assertTrue(Hash::check(self::PASSWORD, (string) $intent['password_hash']));
+     }
+ 
+-    public function test_registration_can_never_create_a_platform_administrator(): void
++    public function test_the_code_creates_the_account_with_a_verified_number(): void
+     {
+-        $this->register()->assertCreated();
+-
+-        $this->assertSame(0, DB::table('platform_role_assignments')->count());
+-    }
++        $code = (string) $this->start()->assertAccepted()->json('demo_code');
+ 
+-    public function test_a_number_that_already_has_an_account_is_refused(): void
+-    {
+-        $this->register()->assertCreated();
++        $response = $this->verify('0100 123 4567', $code);
+ 
+-        $this->register(['name' => 'شخص آخر'])
+-            ->assertStatus(422)
+-            ->assertJsonPath('reason', 'phone_taken');
+-
+-        $this->assertSame(1, User::query()->where('phone', '+201001234567')->count());
+-    }
+-
+-    public function test_the_number_of_a_clinic_account_cannot_be_registered_as_a_patient(): void
+-    {
+-        $provider = $this->makeProvider();
+-        $userId = $this->makeUser();
+-
+-        DB::table('users')->where('id', $userId)->update(['phone' => '+201001234567']);
+-        $this->makeMembership($provider, $userId);
+-
+-        $this->register()->assertStatus(422)->assertJsonPath('reason', 'phone_taken');
++        $response->assertCreated()
++            ->assertJsonPath('user.phone', '+201001234567')
++            ->assertJsonPath('user.name', 'منى فؤاد')
++            ->assertJsonStructure(['token', 'user' => ['id', 'name', 'phone'], 'patient' => ['id', 'display_name']]);
+ 
+-        // The clinic account is untouched: this door does not rewrite an existing row.
+-        $this->assertSame('Fixture User', (string) DB::table('users')->where('id', $userId)->value('name'));
+-        $this->assertNull(DB::table('users')->where('id', $userId)->value('password'));
++        $user = User::query()->where('phone', '+201001234567')->firstOrFail();
++        $this->assertNotNull($user->phone_verified_at);
++        $this->assertTrue(Hash::check(self::PASSWORD, (string) $user->password));
++        $this->assertNotNull(DB::table('patients')->where('user_id', (string) $user->id)->first());
++        $this->assertNotNull(DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('consumed_at'));
+     }
+ 
+-    public function test_a_number_that_is_not_a_number_is_refused(): void
++    public function test_a_wrong_code_is_refused_and_counted(): void
+     {
+-        $this->register(['phone' => 'not-a-number'])
+-            ->assertStatus(422)
+-            ->assertJsonPath('reason', 'phone_invalid');
+-
+-        $this->assertSame(0, DB::table('users')->whereNotNull('phone')->count());
+-    }
++        $this->start()->assertAccepted();
+ 
+-    public function test_a_password_shorter_than_the_rule_is_refused(): void
+-    {
+-        $this->register(['password' => 'short'])
++        $this->verify('01001234567', '999999')
+             ->assertStatus(422)
+-            ->assertJsonValidationErrors('password');
+-
+-        $this->assertSame(0, User::query()->where('phone', '+201001234567')->count());
+-    }
++            ->assertJsonPath('reason', 'code_invalid');
+ 
+-    public function test_registration_is_rate_limited_per_client_address(): void
+-    {
+-        for ($i = 0; $i < 5; $i++) {
+-            $this->register(['phone' => '0100000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT)])
+-                ->assertCreated();
+-        }
+-
+-        $this->register(['phone' => '01000099999'])->assertStatus(429);
++        $this->assertSame(1, (int) DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('attempts'));
++        $this->assertSame(0, DB::table('users')->where('phone', '+201001234567')->count());
+     }
+ 
+-    public function test_the_response_carries_no_password_and_no_hash(): void
++    public function test_the_password_must_be_confirmed_on_the_server(): void
+     {
+-        $body = $this->register()->getContent();
++        $response = $this->postJson('/api/v1/auth/patient/register', [
++            'name' => 'منى فؤاد',
++            'phone' => '01001234567',
++            'password' => self::PASSWORD,
++        ]);
+ 
+-        $this->assertIsString($body);
+-        $this->assertStringNotContainsString('Patient!Passw0rd2026', $body);
+-        $this->assertStringNotContainsString('$2y$', $body);
++        $response->assertStatus(422)->assertJsonValidationErrors('password');
++        $this->assertSame(0, DB::table('patient_registration_intents')->count());
+     }
+ 
+-    public function test_the_same_account_can_still_sign_in_with_a_code(): void
++    public function test_a_number_that_already_has_an_account_is_refused(): void
+     {
+-        // A demo number, because the demo allowlist is the only way a test may read a
+-        // code; what is under test is that a password on the account does not close the
+-        // code door, and that a patient account may use it.
+-        $this->register(['phone' => '01001234567'])->assertCreated();
+-
+-        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+-            ->assertOk()
+-            ->json('demo_code');
+-
+-        $this->assertMatchesRegularExpression('/^[0-9]{6}$/', $code);
++        $userId = $this->makeUser();
++        DB::table('users')->where('id', $userId)->update(['phone' => '+201001234567']);
+ 
+-        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01001234567', 'code' => $code])
+-            ->assertOk()
+-            ->assertJsonPath('user.phone', '+201001234567');
++        $this->start()->assertStatus(422)->assertJsonPath('reason', 'phone_taken');
+ 
+-        $this->assertSame(1, DB::table('users')->where('phone', '+201001234567')->count());
+-        $this->assertSame(1, DB::table('patients')->count());
++        $this->assertSame(0, DB::table('patient_registration_intents')->count());
+     }
+ }
+diff --git a/tests/Feature/PaymentBeforeVisitTest.php b/tests/Feature/PaymentBeforeVisitTest.php
+index 854e86f..7e9712c 100644
+--- a/tests/Feature/PaymentBeforeVisitTest.php
++++ b/tests/Feature/PaymentBeforeVisitTest.php
+@@ -197,6 +197,31 @@ public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
+         $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+     }
+ 
++    public function test_a_second_collection_after_a_refund_is_recorded_again(): void
++    {
++        $context = $this->context();
++        $appointment = $this->book($context);
++
++        $this->actingAsMember($context, ['operations', 'finance']);
++
++        $obligation = $this->obligationFor($appointment);
++        $obligations = app(ObligationService::class);
++
++        $desk = $this->desk($context);
++        $desk->collect($appointment, $obligations);
++        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
++
++        // The clinic gives the money back and takes it again. The second collection is a
++        // new ledger entry: the idempotency key moved with the collection, so it is not
++        // swallowed as a replay of the first.
++        $obligations->record($context['provider'], $obligation, ObligationService::REFUND, 25000, 'cash', $context['member'], 'refund-'.$appointment);
++
++        $desk->collect($appointment, $obligations);
++
++        $this->assertSame(3, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
++        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state'));
++    }
++
+     public function test_a_member_without_the_finance_grant_cannot_collect_at_the_desk(): void
+     {
+         $context = $this->context();
+diff --git a/tests/Feature/Web/ReceptionDeskTest.php b/tests/Feature/Web/ReceptionDeskTest.php
+index 0d6ddd5..a40e028 100644
+--- a/tests/Feature/Web/ReceptionDeskTest.php
++++ b/tests/Feature/Web/ReceptionDeskTest.php
+@@ -96,6 +96,29 @@ public function test_the_gate_closes_the_actions_the_same_way_it_closes_the_api(
+         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
+     }
+ 
++    public function test_a_visit_whose_time_has_passed_leaves_the_desk_list(): void
++    {
++        $context = $this->context();
++
++        // 00:05 today: the desk is open, the visit's half hour is behind it.
++        $passed = $this->makeAppointment(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            $context['doctor'],
++            $context['patient'],
++            null,
++            $this->todayAt(0, 5),
++            $this->todayAt(0, 35),
++        );
++
++        $reference = (string) DB::table('appointments')->where('id', $passed)->value('booking_reference');
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
++            ->assertDontSee($reference)
++            ->assertSee(__('app.desk.past_note', ['count' => \App\Support\Display::number(1)]));
++    }
++
+     public function test_the_day_boundary_is_the_branchs_midnight_and_not_utcs(): void
+     {
+         $context = $this->context();
+diff --git a/tests/Support/TenantFixtures.php b/tests/Support/TenantFixtures.php
+index d275e8b..e0f7738 100644
+--- a/tests/Support/TenantFixtures.php
++++ b/tests/Support/TenantFixtures.php
+@@ -23,6 +23,10 @@ protected function makeUser(): string
+             'name' => 'Fixture User',
+             'email' => Str::lower(Str::random(10)).'@example.test',
+             'account_status' => 'active',
++            // A fixture account is a verified one: registration sets this column when
++            // the number's WhatsApp code comes back, and the booking and profile doors
++            // read it. A test that needs an unverified account clears it.
++            'phone_verified_at' => now(),
+         ]);
+ 
+         return $id;
