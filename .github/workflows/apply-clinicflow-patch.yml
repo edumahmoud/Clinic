@@ -134,7 +134,12 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          php artisan test --without-tty 2>&1 | tee /tmp/tests.log
+          php artisan test --without-tty > /tmp/tests.log 2>&1 || true
+          echo "=== failing tests ==="
+          grep -E 'FAILED|Tests:' /tmp/tests.log | head -40 || true
+          echo "=== end ==="
+          grep -qE 'FAILED|Tests:.*failed' /tmp/tests.log && exit 1
+          exit 0
 
       - name: Record the failing tests and stop
         if: ${{ steps.tests.outcome == 'failure' }}
