@@ -152,9 +152,6 @@ void main() {
         final RenderBox box = group.renderObject! as RenderBox;
         final List<double> gaps = <double>[];
         double edge = box.localToGlobal(Offset.zero).dy;
-        for (final Element child in <Element>[]) {
-          // (never runs; kept for readability of the loop below)
-        }
         final List<Element> children = <Element>[];
         group.visitChildren(children.add);
         for (final Element child in children) {
