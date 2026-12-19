@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-batch5.patch",
-  "commit_message": "A dental-only catalogue and one offering per doctor",
+  "patch_file": "clinicflow-cash.patch",
+  "commit_message": "Book the visit and owe the money at the desk",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 114
+  "attempt": 115
 }
