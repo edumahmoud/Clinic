@@ -225,6 +225,6 @@ jobs:
           set -euo pipefail
           git config user.name "ClinicFlow agent"
           git config user.email "agent@clinicflow.local"
-          git rm -q clinicflow-backend.patch clinicflow-mobile.patch clinicflow-run.json .github/workflows/apply-clinicflow-patch.yml
+          git rm -q clinicflow-*.patch clinicflow-*.txt clinicflow-run.json .github/workflows/apply-clinicflow-patch.yml
           git commit -m "Remove the patch scaffolding"
           git push origin "HEAD:design/web-mockups"
