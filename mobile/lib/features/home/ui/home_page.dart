@@ -179,8 +179,9 @@ class _Header extends StatelessWidget {
     final name = user?.name ?? '';
     return Row(
       children: <Widget>[
-        InitialsAvatar(
+        PhotoAvatar(
           initials: name.isEmpty ? '?' : initialsOf(name),
+          photoUrl: user?.photoUrl,
           size: 44,
         ),
         const SizedBox(width: AppSpacing.md),
@@ -257,6 +258,10 @@ class _SearchField extends StatelessWidget {
 }
 
 /// The card the home screen and the centre home share.
+/// One height for the appointment slot, whether it holds a booking or an
+/// invitation: the page never changes height when one comes or goes.
+const double kNextAppointmentCardHeight = 162;
+
 class NextAppointmentCard extends StatelessWidget {
   const NextAppointmentCard({
     required this.view,
@@ -283,6 +288,7 @@ class NextAppointmentCard extends StatelessWidget {
       // coral: this is an invitation, not an appointment.
       return Container(
         width: double.infinity,
+        height: kNextAppointmentCardHeight,
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
           color: AppColors.primarySoft,
@@ -290,7 +296,8 @@ class NextAppointmentCard extends StatelessWidget {
           border: Border.all(color: AppColors.border),
         ),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisSize: MainAxisSize.max,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Row(
@@ -321,7 +328,6 @@ class NextAppointmentCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.lg),
             SizedBox(
               height: 46,
               child: FilledButton(
@@ -353,6 +359,7 @@ class NextAppointmentCard extends StatelessWidget {
       clipBehavior: Clip.none,
       children: <Widget>[
         Container(
+          height: kNextAppointmentCardHeight,
           padding: EdgeInsetsDirectional.only(
             top: AppSpacing.lg,
             bottom: AppSpacing.lg,

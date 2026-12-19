@@ -57,6 +57,9 @@ class FakeBackend {
 
   Map<String, dynamic> profilePatient() => patient;
 
+  /// How many times a picture was uploaded, for the tests that watch the wire.
+  int photoUploads = 0;
+
   static const String previewProviderId = 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760';
 
   /// A centre with the client's seven departments and four doctors, for the
@@ -291,6 +294,19 @@ class FakeBackend {
     }
     if (!hasPatientRecord && path == '/me/patient') {
       return _json(<String, dynamic>{'reason': 'patient_profile_not_found'}, 404);
+    }
+    // The photo contract: one file in, its address out.
+    if (path == '/auth/patient/photo' && request.method == 'POST') {
+      photoUploads++;
+      patient['photo_url'] = 'https://cdn.example.test/patient/'
+          'photo-$photoUploads.jpg';
+      user['photo_url'] = patient['photo_url'];
+      return _json(<String, dynamic>{'photo_url': patient['photo_url']}, 201);
+    }
+    if (path == '/auth/patient/photo' && request.method == 'DELETE') {
+      patient['photo_url'] = null;
+      user['photo_url'] = null;
+      return _json(<String, dynamic>{'photo_url': null});
     }
     if (path == '/patient/profile' && request.method == 'GET') {
       return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});

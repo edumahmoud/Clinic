@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../auth/data/session_controller.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/photo_picker.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
 import '../../appointments/ui/medical_record_tab.dart';
@@ -39,9 +41,9 @@ class AccountPage extends StatelessWidget {
             const SizedBox(height: AppSpacing.xl),
             Row(
               children: <Widget>[
-                InitialsAvatar(
-                  initials: user == null ? '?' : initialsOf(user.name),
-                  size: 56,
+                _ProfilePhoto(
+                  name: user?.name ?? '',
+                  photoUrl: user?.photoUrl ?? patient?.photoUrl,
                 ),
                 const SizedBox(width: AppSpacing.lg),
                 Expanded(
@@ -348,6 +350,232 @@ class _ActionRow extends StatelessWidget {
               const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The patient's picture: tap it to take one, choose one, or go back to the
+/// letters. The circle never changes size, so the header never moves.
+class _ProfilePhoto extends StatefulWidget {
+  const _ProfilePhoto({required this.name, this.photoUrl});
+
+  final String name;
+  final String? photoUrl;
+
+  @override
+  State<_ProfilePhoto> createState() => _ProfilePhotoState();
+}
+
+enum _PhotoAction { gallery, camera, remove }
+
+class _ProfilePhotoState extends State<_ProfilePhoto> {
+  bool _busy = false;
+  SessionController? _session;
+
+  /// The circle listens to the session itself, so a new picture shows the
+  /// moment the upload answers instead of on the next visit to this page.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final SessionController session = AppScope.of(context).session;
+    if (!identical(session, _session)) {
+      _session?.removeListener(_onSession);
+      _session = session..addListener(_onSession);
+    }
+  }
+
+  void _onSession() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _session?.removeListener(_onSession);
+    super.dispose();
+  }
+
+  Future<void> _tap() async {
+    final l10n = L10n.of(context);
+    final session = AppScope.of(context).session;
+    final messenger = ScaffoldMessenger.of(context);
+    final bool hasPhoto =
+        ((_session?.user?.photoUrl ?? widget.photoUrl) ?? '').trim().isNotEmpty;
+
+    final _PhotoAction? action = await showModalBottomSheet<_PhotoAction>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+      ),
+      builder: (BuildContext sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  l10n.t('profile.photoTitle'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+            ),
+            _sheetTile(
+              icon: Icons.photo_library_outlined,
+              label: l10n.t('profile.photoGallery'),
+              onTap: () => Navigator.of(sheetContext).pop(_PhotoAction.gallery),
+            ),
+            _sheetTile(
+              icon: Icons.photo_camera_outlined,
+              label: l10n.t('profile.photoCamera'),
+              onTap: () => Navigator.of(sheetContext).pop(_PhotoAction.camera),
+            ),
+            if (hasPhoto)
+              _sheetTile(
+                icon: Icons.delete_outline_rounded,
+                label: l10n.t('profile.removePhoto'),
+                danger: true,
+                onTap: () => Navigator.of(sheetContext).pop(_PhotoAction.remove),
+              ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
+      ),
+    );
+
+    if (action == null || !mounted) {
+      return;
+    }
+
+    if (action == _PhotoAction.remove) {
+      setState(() => _busy = true);
+      try {
+        await session.removePhoto();
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.t('profile.photoRemoved'))),
+        );
+      } catch (_) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l10n.t('profile.photoFailed'))),
+        );
+      } finally {
+        if (mounted) {
+          setState(() => _busy = false);
+        }
+      }
+      return;
+    }
+
+    final PickedPhoto? picked = await PhotoPicker.instance.pick(
+      action == _PhotoAction.camera ? PhotoSource.camera : PhotoSource.gallery,
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    if (!picked.fitsUpload) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.t('profile.photoTooLarge'))),
+      );
+      return;
+    }
+
+    setState(() => _busy = true);
+    try {
+      await session.uploadPhoto(
+        bytes: picked.bytes,
+        filename: picked.filename,
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.t('profile.photoSaved'))),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l10n.t('profile.photoFailed'))),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
+    }
+  }
+
+  Widget _sheetTile({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool danger = false,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: danger ? AppColors.danger : AppColors.text),
+      title: Text(
+        label,
+        style: TextStyle(
+          fontSize: 14,
+          color: danger ? AppColors.danger : AppColors.text,
+        ),
+      ),
+      onTap: onTap,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final String? photo = _session?.user?.photoUrl ?? widget.photoUrl;
+    return Semantics(
+      button: true,
+      label: l10n.t('profile.changePhoto'),
+      child: GestureDetector(
+        onTap: _busy ? null : _tap,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            PhotoAvatar(
+              initials: widget.name.isEmpty ? '?' : initialsOf(widget.name),
+              photoUrl: photo,
+              size: 56,
+            ),
+            PositionedDirectional(
+              bottom: -2,
+              end: -2,
+              child: Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: _busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(4),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.6,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.photo_camera_rounded,
+                        size: 11,
+                        color: Colors.white,
+                      ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -83,6 +83,24 @@ class AuthRepository {
 
   final ApiClient _api;
 
+  /// `POST /auth/patient/photo` — one picture, field `photo`, and the address
+  /// it now lives at.
+  Future<String?> uploadPhoto({
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    final json = await _api.upload(
+      '/auth/patient/photo',
+      field: 'photo',
+      bytes: bytes,
+      filename: filename,
+    );
+    return json['photo_url'] as String?;
+  }
+
+  /// `DELETE /auth/patient/photo` — back to the letters.
+  Future<void> removePhoto() => _api.delete('/auth/patient/photo');
+
   /// `POST /auth/patient/login` — the mobile number and the password chosen
   /// when the account was created. The answer has the same shape as the code
   /// door's, so a screen switches between them without a second response format.

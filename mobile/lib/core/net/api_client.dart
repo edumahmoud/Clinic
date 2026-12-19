@@ -49,6 +49,52 @@ class ApiClient {
   Future<Map<String, dynamic>> patch(String path, {Object? body}) =>
       _send('PATCH', path, body: body);
 
+  Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
+
+  /// One file, one field. The photo endpoints take a single image and answer
+  /// with its address, so nothing else travels with it.
+  Future<Map<String, dynamic>> upload(
+    String path, {
+    required String field,
+    required List<int> bytes,
+    required String filename,
+    Duration? timeout,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final request = http.MultipartRequest('POST', uri)
+      ..headers['Accept'] = 'application/json'
+      ..files.add(
+        http.MultipartFile.fromBytes(field, bytes, filename: filename),
+      );
+
+    final token = await tokenProvider?.call();
+    if (token != null && token.isNotEmpty) {
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+
+    http.Response response;
+    try {
+      response = await http.Response.fromStream(
+        await _client.send(request).timeout(timeout ?? this.timeout),
+      );
+    } on TimeoutException {
+      throw ApiException(
+        statusCode: null,
+        message: 'The request timed out.',
+        isNetwork: true,
+        isTimeout: true,
+      );
+    } catch (_) {
+      throw ApiException(
+        statusCode: null,
+        message: 'The server could not be reached.',
+        isNetwork: true,
+      );
+    }
+
+    return _complete(response);
+  }
+
   void close() => _client.close();
 
   Future<Map<String, dynamic>> _send(
@@ -99,6 +145,11 @@ class ApiClient {
       );
     }
 
+    return _complete(response);
+  }
+
+  /// One answer, one meaning, whether it came from a JSON request or a file.
+  Future<Map<String, dynamic>> _complete(http.Response response) async {
     final decoded = _decode(response.body);
 
     if (response.statusCode == 401) {

@@ -181,6 +181,33 @@ class SessionController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Uploads a picture and keeps the profile the server answers with, so every
+  /// avatar in the app redraws at once.
+  Future<void> uploadPhoto({
+    required List<int> bytes,
+    required String filename,
+  }) async {
+    await _auth.uploadPhoto(bytes: bytes, filename: filename);
+    final profile = await _auth.profile();
+    if (profile != null) {
+      _profile = profile;
+      _user = profile.user;
+      _patient = profile.patient;
+      notifyListeners();
+    }
+  }
+
+  Future<void> removePhoto() async {
+    await _auth.removePhoto();
+    final profile = await _auth.profile();
+    if (profile != null) {
+      _profile = profile;
+      _user = profile.user;
+      _patient = profile.patient;
+      notifyListeners();
+    }
+  }
+
   Future<void> signOut() async {
     try {
       await _auth.signOut();

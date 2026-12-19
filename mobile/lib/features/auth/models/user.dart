@@ -7,6 +7,7 @@ class User {
     this.phone,
     this.accountStatus,
     this.lastAuthenticatedAt,
+    this.photoUrl,
   });
 
   final String id;
@@ -15,6 +16,9 @@ class User {
   final String? phone;
   final String? accountStatus;
   final DateTime? lastAuthenticatedAt;
+
+  /// The picture the patient uploaded, when there is one.
+  final String? photoUrl;
 
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
@@ -25,6 +29,7 @@ class User {
       accountStatus: json['account_status'] as String?,
       lastAuthenticatedAt:
           DateTime.tryParse('${json['last_authenticated_at'] ?? ''}'),
+      photoUrl: json['photo_url'] as String?,
     );
   }
 
@@ -35,6 +40,7 @@ class User {
         'phone': phone,
         'account_status': accountStatus,
         'last_authenticated_at': lastAuthenticatedAt?.toIso8601String(),
+        'photo_url': photoUrl,
       };
 
   /// Two letters for the avatar circle: first letter of the first two words.
@@ -51,6 +57,7 @@ class Patient {
     this.status,
     this.email,
     this.dateOfBirth,
+    this.photoUrl,
   });
 
   final String id;
@@ -60,6 +67,7 @@ class Patient {
   final String? status;
   final String? email;
   final DateTime? dateOfBirth;
+  final String? photoUrl;
 
   factory Patient.fromJson(Map<String, dynamic> json) {
     return Patient(
@@ -70,6 +78,7 @@ class Patient {
       status: json['status'] as String?,
       email: json['email'] as String?,
       dateOfBirth: DateTime.tryParse('${json['date_of_birth'] ?? ''}'),
+      photoUrl: json['photo_url'] as String?,
     );
   }
 
@@ -81,6 +90,7 @@ class Patient {
         'status': status,
         'email': email,
         'date_of_birth': dateOfBirth?.toIso8601String(),
+        'photo_url': photoUrl,
       };
 }
 
