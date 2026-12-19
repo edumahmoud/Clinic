@@ -16,7 +16,8 @@ use App\Livewire\Patient\PatientLogin;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
 use App\Livewire\WorkspaceHome;
-use Illuminate\Support\Facades\Auth;\nuse Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
