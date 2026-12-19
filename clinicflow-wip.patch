@@ -472,7 +472,7 @@ index a5c1091..a493abb 100644
              'branchName' => $names['branch'],
              'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
 diff --git a/app/Services/ProviderStaff.php b/app/Services/ProviderStaff.php
-index b7570bc..ba00c9d 100644
+index b7570bc..472f5ee 100644
 --- a/app/Services/ProviderStaff.php
 +++ b/app/Services/ProviderStaff.php
 @@ -89,6 +89,28 @@ public function add(string $providerId, string $actorId, array $attributes): arr
@@ -504,14 +504,14 @@ index b7570bc..ba00c9d 100644
          $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities): string {
              $userId = $this->resolveOrCreateUser($attributes);
  
-@@ -291,6 +313,26 @@ public function member(string $providerId, string $membershipId): array
-      *
-      * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null}  $attributes
-      */
+@@ -278,6 +300,26 @@ public function member(string $providerId, string $membershipId): array
+         throw new StaffRefused('membership_not_found', 404);
+     }
+ 
 +    /**
 +     * Whether this request would create an account rather than attach an existing one.
 +     *
-+     * @param  array<string, mixed>  $attributes
++     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null}  $attributes
 +     */
 +    private function wouldCreateAccount(array $attributes): bool
 +    {
@@ -528,9 +528,9 @@ index b7570bc..ba00c9d 100644
 +        return DB::table('users')->where('email', $email)->doesntExist();
 +    }
 +
-     private function resolveOrCreateUser(array $attributes): string
-     {
-         if (isset($attributes['user_id'])) {
+     /**
+      * The account a membership is written for: one that already exists, or one this
+      * call creates with the name and the temporary password the manager supplied.
 diff --git a/bootstrap/app.php b/bootstrap/app.php
 index 3297a54..26830e0 100644
 --- a/bootstrap/app.php
