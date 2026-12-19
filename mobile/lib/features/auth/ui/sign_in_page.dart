@@ -9,7 +9,7 @@ import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_field.dart';
-import 'brand_mark.dart';
+import 'auth_header.dart';
 import 'password_sign_in_page.dart';
 import 'register_page.dart';
 import 'verification_code_page.dart';
@@ -134,18 +134,11 @@ class _SignInPageState extends State<SignInPage> {
                       child: _LanguageSwitch(),
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    const Center(child: BrandMark(size: 96)),
-                    // No name here: the centre's name comes from the API once
-                    // there is one to ask, never from a string in the code.
-                    const SizedBox(height: AppSpacing.xxl),
-                    Text(
-                      l10n.t('auth.signIn'),
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      l10n.t('auth.phoneSubtitle'),
-                      style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                    // No centre name here: it comes from the API once there is
+                    // one to ask, never from a string in the code.
+                    AuthHeader(
+                      title: l10n.t('auth.signIn'),
+                      subtitle: l10n.t('auth.phoneSubtitle'),
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     AppField(

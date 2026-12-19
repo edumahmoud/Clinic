@@ -8,6 +8,7 @@ import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_field.dart';
+import 'auth_header.dart';
 import 'registration_verification_page.dart';
 
 /// A new patient account: a name, a mobile number and a password. The API
@@ -149,14 +150,10 @@ class _RegisterPageState extends State<RegisterPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                Text(
-                  l10n.t('auth.registerTitle'),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  l10n.t('auth.registerSubtitle'),
-                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                AuthHeader(
+                  title: l10n.t('auth.registerTitle'),
+                  subtitle: l10n.t('auth.registerSubtitle'),
+                  markSize: 64,
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 AppField(

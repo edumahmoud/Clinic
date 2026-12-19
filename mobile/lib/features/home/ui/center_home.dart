@@ -357,7 +357,8 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        const BrandMark(size: 40),
+        // The centre's mark, big enough to read beside the name.
+        const BrandMark(size: 56),
       ],
     );
   }
@@ -385,7 +386,8 @@ class _DoctorChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: Container(
-          width: wide ? null : 148,
+          // Wide enough for a full name on two lines rather than a cut one.
+          width: wide ? null : 172,
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.card),
@@ -404,8 +406,7 @@ class _DoctorChip extends StatelessWidget {
               const SizedBox(height: AppSpacing.sm),
               Text(
                 doctor.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                maxLines: 2,
                 style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
