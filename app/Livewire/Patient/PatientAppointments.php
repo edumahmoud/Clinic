@@ -95,7 +95,8 @@ final class PatientAppointments extends Component
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
             ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
             ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
-            ->leftJoin('provider_services as s', 's.id', '=', 'a.offering_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->whereIn('a.patient_id', $patientIds)
             ->orderBy('a.starts_at')
             ->get([

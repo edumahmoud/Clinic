@@ -29,7 +29,9 @@
             ? ['daily' => [], 'admin' => []]
             : \App\Support\ShellContext::nav($userId, $providerId, $branch));
 
-    $groups = ['daily' => __('app.nav.group_daily'), 'admin' => __('app.nav.group_admin')];
+    $groups = $patient
+        ? ['daily' => __('app.patient.group')]
+        : ['daily' => __('app.nav.group_daily'), 'admin' => __('app.nav.group_admin')];
     $crumbs = array_values(array_filter([$clinic, $branchName, $heading]));
 @endphp
 

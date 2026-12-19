@@ -59,15 +59,28 @@
                                 @if ($slots === [])
                                     <p class="muted small">{{ __('app.booking.no_times') }}</p>
                                 @else
-                                    <div class="chips">
-                                        @foreach ($slots as $candidate)
-                                            <button type="button" class="chip @if ($slotId === $candidate['id']) is-on @endif"
-                                                    wire:key="slot-{{ $candidate['id'] }}"
-                                                    wire:click="chooseSlot('{{ $candidate['id'] }}')">
-                                                {{ $candidate['day'] }} · <span class="num">{{ $candidate['time'] }}</span>
+                                    <div class="chips" style="margin-bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));">
+                                        @foreach ($slots as $day)
+                                            <button type="button" class="chip @if ($activeDay !== null && $activeDay['day'] === $day['day']) is-on @endif"
+                                                    style="white-space:nowrap;justify-content:center;"
+                                                    wire:key="day-{{ $day['day'] }}"
+                                                    wire:click="chooseDay('{{ $day['day'] }}')">
+                                                {{ $day['label'] }}
                                             </button>
                                         @endforeach
                                     </div>
+                                    @if ($activeDay !== null)
+                                        <div class="chips" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));">
+                                            @foreach ($activeDay['slots'] as $candidate)
+                                                <button type="button" class="chip @if ($slotId === $candidate['id']) is-on @endif"
+                                                        style="justify-content:center;"
+                                                        wire:key="slot-{{ $candidate['id'] }}"
+                                                        wire:click="chooseSlot('{{ $candidate['id'] }}')">
+                                                    <span class="num">{{ $candidate['time'] }}</span>
+                                                </button>
+                                            @endforeach
+                                        </div>
+                                    @endif
                                 @endif
                             </div>
                         </div>
@@ -109,7 +122,7 @@
                                 <dt>{{ __('app.desk.branch') }}</dt>
                                 <dd>{{ $chosen['branch'] ?? '—' }}</dd>
                                 <dt>{{ __('app.patient.time') }}</dt>
-                                <dd class="num">{{ $slot === null ? '—' : $slot['day'].' · '.$slot['time'] }}</dd>
+                                <dd>{{ $slot === null ? '—' : $slot['label'].' · ' }}@if ($slot !== null)<span class="num">{{ $slot['time'] }}</span>@endif</dd>
                                 <dt>{{ __('app.patient.price') }}</dt>
                                 <dd class="money">{{ $chosen['price'] ?? '—' }}</dd>
                             </dl>
