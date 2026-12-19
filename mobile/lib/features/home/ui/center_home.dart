@@ -285,7 +285,7 @@ class _CenterHomeState extends State<CenterHome> {
                   crossAxisSpacing: AppSpacing.sm,
                   // A fixed height keeps one service a card, not a stretched
                   // banner across the whole row.
-                  mainAxisExtent: 78,
+                  mainAxisExtent: 66,
                   children: <Widget>[
                     for (final ProviderService service in services)
                       if (_category == null || categoryOf(service) == _category)
@@ -554,9 +554,44 @@ class _BranchCard extends StatelessWidget {
     final l10n = L10n.of(context);
 
     final details = branch.address != null || branch.hours != null;
+    final count = branch.services.length == 1
+        ? l10n.t('home.branchServiceOne')
+        : l10n.t('home.branchServices', <String, Object?>{
+            'count': branch.services.length,
+          });
+
+    // Nothing but a name: one line, the way a shop lists its second branch.
+    if (!details) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(
+          children: <Widget>[
+            const Icon(Icons.place_outlined, size: 16, color: AppColors.muted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                branch.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.text,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              count,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
-      padding: EdgeInsets.all(details ? AppSpacing.lg : AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border),
@@ -567,8 +602,8 @@ class _BranchCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Container(
-                width: details ? 36 : 30,
-                height: details ? 36 : 30,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   color: AppColors.primarySoft,
                   borderRadius: BorderRadius.circular(AppRadius.field),
@@ -596,11 +631,7 @@ class _BranchCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      branch.services.length == 1
-                          ? l10n.t('home.branchServiceOne')
-                          : l10n.t('home.branchServices', <String, Object?>{
-                              'count': branch.services.length,
-                            }),
+                      count,
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,
@@ -646,8 +677,6 @@ class _BranchCard extends StatelessWidget {
   }
 }
 
-/// The centre's categories as a row of chips, "all" first. Choosing one filters
-/// the grid below without moving the page.
 class _CategoryChips extends StatelessWidget {
   const _CategoryChips({
     required this.categories,

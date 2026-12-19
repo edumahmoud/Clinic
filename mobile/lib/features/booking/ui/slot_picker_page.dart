@@ -53,8 +53,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       _error = null;
     });
     try {
-      final availability = await AppScope.of(context)
-          .marketplace
+      final availability = await AppScope.of(context).marketplace
           .availability(widget.offering.id);
       if (!mounted) {
         return;
@@ -75,6 +74,27 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         _loading = false;
       });
     }
+  }
+
+  /// The days the strip shows: from today to the last day with a slot, at
+  /// least a fortnight. A day with nothing keeps its place and is disabled,
+  /// so the patient sees the shape of the week instead of a jump.
+  List<String> _window(Map<String, List<Slot>> grouped) {
+    final today = DateTime.now();
+    final first = DateTime(today.year, today.month, today.day);
+    final keys = grouped.keys.toList()..sort();
+    final last = keys.isEmpty ? first : DateTime.parse(keys.last);
+    final span = last.difference(first).inDays + 1;
+    final length = span < 14 ? 14 : span;
+    return <String>[
+      for (int i = 0; i < length; i++) _key(first.add(Duration(days: i))),
+    ];
+  }
+
+  String _key(DateTime value) {
+    final month = value.month.toString().padLeft(2, '0');
+    final day = value.day.toString().padLeft(2, '0');
+    return '${value.year}-$month-$day';
   }
 
   Map<String, List<Slot>> _groupByDay(List<Slot> slots) {
@@ -103,15 +123,17 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          isReschedule ? l10n.t('appointments.rescheduleTitle') : l10n.t('booking.chooseTime'),
+          isReschedule
+              ? l10n.t('appointments.rescheduleTitle')
+              : l10n.t('booking.chooseTime'),
         ),
       ),
       body: SafeArea(
         child: _loading
             ? const LoadingView()
             : _error != null
-                ? ErrorView(error: _error!, onRetry: _load)
-                : _buildSlots(l10n, isReschedule),
+            ? ErrorView(error: _error!, onRetry: _load)
+            : _buildSlots(l10n, isReschedule),
       ),
       bottomNavigationBar: _selected == null
           ? null
@@ -144,7 +166,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
     }
 
     final grouped = _groupByDay(availability.slots);
-    final days = grouped.keys.toList();
+    final days = _window(grouped);
     final daySlots = grouped[_selectedDay] ?? const <Slot>[];
     final locale = Localizations.localeOf(context).languageCode;
     final today = DateTime.now();
@@ -173,55 +195,64 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
             separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
             itemBuilder: (BuildContext context, int index) {
               final key = days[index];
-              final date = grouped[key]!.first.startsAt;
+              final slots = grouped[key] ?? const <Slot>[];
+              final open = slots.isNotEmpty;
+              final date = open ? slots.first.startsAt : DateTime.parse(key);
               final selected = key == _selectedDay;
-              return GestureDetector(
-                onTap: () => setState(() {
-                  _selectedDay = key;
-                  _selected = null;
-                }),
-                child: Container(
-                  width: 84,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? AppColors.primary : AppColors.background,
-                    borderRadius: BorderRadius.circular(AppRadius.field),
-                    border: Border.all(
-                      color: selected ? AppColors.primary : AppColors.border,
+              return Opacity(
+                opacity: open ? 1 : 0.45,
+                child: GestureDetector(
+                  onTap: open
+                      ? () => setState(() {
+                          _selectedDay = key;
+                          _selected = null;
+                        })
+                      : null,
+                  child: Container(
+                    width: 84,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xs,
+                      vertical: AppSpacing.xs,
                     ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Text(
-                        formatStripDay(
-                          date,
-                          today,
-                          locale,
-                          todayLabel: l10n.t('common.today'),
-                          tomorrowLabel: l10n.t('common.tomorrow'),
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          height: 1.2,
-                          color: selected ? Colors.white : AppColors.text,
-                        ),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? AppColors.primary
+                          : AppColors.background,
+                      borderRadius: BorderRadius.circular(AppRadius.field),
+                      border: Border.all(
+                        color: selected ? AppColors.primary : AppColors.border,
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${grouped[key]!.length}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: selected ? Colors.white70 : AppColors.muted,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: <Widget>[
+                        Text(
+                          formatStripDay(
+                            date,
+                            today,
+                            locale,
+                            todayLabel: l10n.t('common.today'),
+                            tomorrowLabel: l10n.t('common.tomorrow'),
+                          ),
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                            color: selected ? Colors.white : AppColors.text,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        Text(
+                          open ? '${slots.length}' : l10n.t('common.none'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: selected ? Colors.white70 : AppColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -242,7 +273,9 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                   vertical: AppSpacing.md,
                 ),
                 decoration: BoxDecoration(
-                  color: selected ? AppColors.primarySoft : AppColors.background,
+                  color: selected
+                      ? AppColors.primarySoft
+                      : AppColors.background,
                   borderRadius: BorderRadius.circular(AppRadius.field),
                   border: Border.all(
                     color: selected ? AppColors.primary : AppColors.border,
@@ -299,9 +332,8 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 }

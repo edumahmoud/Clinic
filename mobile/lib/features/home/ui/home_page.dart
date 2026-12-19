@@ -315,7 +315,7 @@ class NextAppointmentCard extends StatelessWidget {
             bottom: AppSpacing.lg,
             start: AppSpacing.lg,
             // Room for the doctor standing on the card's edge.
-            end: hasFace ? 104 : AppSpacing.lg,
+            end: hasFace ? 112 : AppSpacing.lg,
           ),
           decoration: BoxDecoration(
             color: AppColors.primary,
@@ -401,14 +401,14 @@ class NextAppointmentCard extends StatelessWidget {
         ),
         if (hasFace)
           PositionedDirectional(
-            bottom: -12,
-            end: 8,
+            bottom: -18,
+            end: 6,
             child: DoctorAvatar(
               name: view!.doctorName ?? '',
               id: view!.doctorId,
               gender: view!.doctorGender,
               photoUrl: view!.doctorPhotoUrl,
-              size: 100,
+              size: 116,
               circle: false,
             ),
           ),

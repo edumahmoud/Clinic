@@ -560,6 +560,32 @@ void main() {
     );
   });
 
+  testWidgets('golden: confirm booking, Arabic', (tester) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    final backend = FakeBackend();
+    final offering = Offering.fromJson(backend.catalogue('prov1')['offerings'][0]
+        as Map<String, dynamic>);
+    await tester.pumpWidget(
+      harness.screen(
+        ConfirmBookingPage(
+          offering: offering,
+          slot: Slot(
+            id: 'slot1',
+            startsAt: DateTime(2027, 3, 10, 10),
+            endsAt: DateTime(2027, 3, 10, 10, 30),
+          ),
+          providerName: 'عيادة النور',
+          serviceName: 'أسنان',
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/29_confirm_ar.png'),
+    );
+  });
+
   testWidgets('golden: appointment card', (tester) async {
     final harness = await harnessFor(tester, locale: 'en');
     final backend = FakeBackend();
