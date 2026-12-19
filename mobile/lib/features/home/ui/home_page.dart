@@ -318,8 +318,10 @@ class NextAppointmentCard extends StatelessWidget {
             end: hasFace ? 112 : AppSpacing.lg,
           ),
           decoration: BoxDecoration(
-            color: AppColors.primary,
-            borderRadius: BorderRadius.circular(AppRadius.card),
+            // The palette's coral, with the doctor's name big and bold enough
+            // to carry white on it (large text clears 3:1).
+            color: AppColors.coralLight,
+            borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,15 +331,15 @@ class NextAppointmentCard extends StatelessWidget {
                   const Icon(
                     Icons.event_note_rounded,
                     size: 16,
-                    color: Colors.white70,
+                    color: Color(0xCC1F2A33),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
                     l10n.t('home.nextAppointment'),
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w500,
+                      color: Color(0xCC1F2A33),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -348,8 +350,8 @@ class NextAppointmentCard extends StatelessWidget {
                     view!.serviceName ??
                     l10n.t('appointments.details'),
                 style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
                   color: Colors.white,
                 ),
               ),
@@ -359,7 +361,7 @@ class NextAppointmentCard extends StatelessWidget {
                   if (view!.serviceName != null) view!.serviceName!,
                   if (view!.providerName != null) view!.providerName!,
                 ].join(' · '),
-                style: const TextStyle(fontSize: 12, color: Colors.white70),
+                style: const TextStyle(fontSize: 13, color: Color(0xE61F2A33)),
               ),
               const SizedBox(height: AppSpacing.lg),
               Row(
@@ -367,24 +369,24 @@ class NextAppointmentCard extends StatelessWidget {
                   const Icon(
                     Icons.schedule_rounded,
                     size: 16,
-                    color: Colors.white70,
+                    color: Color(0xCC1F2A33),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
                       formatDayTime(appointment.startsAt, locale),
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xF21F2A33),
                       ),
                     ),
                   ),
                   TextButton(
                     onPressed: onOpen,
                     style: TextButton.styleFrom(
-                      backgroundColor: Colors.white.withValues(alpha: 0.16),
-                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primary,
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
                         vertical: AppSpacing.xs,

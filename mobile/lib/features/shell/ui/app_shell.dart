@@ -45,6 +45,9 @@ class _AppShellState extends State<AppShell> {
   late int _index = widget.initialIndex ?? (AppConfig.isSingleProvider ? 2 : 0);
   late int _previous = _index;
 
+  /// When the last back press on home happened, for the two-press exit.
+  DateTime? _lastBack;
+
   static const Duration _motion = Duration(milliseconds: 260);
 
   void _select(int index) {
@@ -147,7 +150,38 @@ class _AppShellState extends State<AppShell> {
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final forward = index >= _previous ? 1.0 : -1.0;
 
-    return Scaffold(
+    final homeIndex = single ? 2 : 0;
+
+    return PopScope(
+      // Back is a step inside the app. Only the home tab lets it leave, and only
+      // on the second press within two and a half seconds.
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (didPop) {
+          return;
+        }
+        if (index != homeIndex) {
+          _select(homeIndex);
+          return;
+        }
+        final now = DateTime.now();
+        if (_lastBack != null &&
+            now.difference(_lastBack!) < const Duration(milliseconds: 2500)) {
+          SystemNavigator.pop();
+          return;
+        }
+        _lastBack = now;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(l10n.t('shell.pressAgainToExit')),
+              duration: const Duration(milliseconds: 2000),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      },
+      child: Scaffold(
       body: TweenAnimationBuilder<double>(
         key: ValueKey<int>(index),
         tween: Tween<double>(begin: reduceMotion ? 1 : 0, end: 1),
@@ -171,6 +205,7 @@ class _AppShellState extends State<AppShell> {
         onSelect: _select,
         reduceMotion: reduceMotion,
       ),
+      ),
     );
   }
 }
@@ -191,8 +226,7 @@ class _BottomBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final bool reduceMotion;
 
-  static const Color _activePill = Color(0xFFC9452F);
-  static const double _height = 64;
+  static const double _height = 68;
 
   @override
   Widget build(BuildContext context) {
@@ -227,35 +261,17 @@ class _BottomBar extends StatelessWidget {
                 height: _height,
                 child: LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints constraints) {
-                    final itemWidth = constraints.maxWidth / count;
-                    // -1 is the leading edge in the current reading direction,
-                    // so the pill starts under the first tab in Arabic and in
-                    // English.
-                    final alignment = count == 1
-                        ? 0.0
-                        : -1 + 2 * (index / (count - 1));
-
-                    return Stack(
+                    return Row(
                       children: <Widget>[
-                        TabIndicator(
-                          alignment: alignment,
-                          itemWidth: itemWidth,
-                          duration: duration,
-                          color: _activePill,
-                        ),
-                        Row(
-                          children: <Widget>[
-                            for (int i = 0; i < count; i++)
-                              Expanded(
-                                child: _TabButton(
-                                  destination: destinations[i],
-                                  active: i == index,
-                                  duration: duration,
-                                  onTap: () => onSelect(i),
-                                ),
-                              ),
-                          ],
-                        ),
+                        for (int i = 0; i < count; i++)
+                          Expanded(
+                            child: _TabButton(
+                              destination: destinations[i],
+                              active: i == index,
+                              duration: duration,
+                              onTap: () => onSelect(i),
+                            ),
+                          ),
                       ],
                     );
                   },
@@ -266,112 +282,6 @@ class _BottomBar extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-/// The pill that slides under the open tab.
-///
-/// It is its own widget on purpose: the motion is the only thing that changes
-/// when the design changes, so it changes here and nowhere else. The pill runs
-/// to its new tab in 420ms on easeOutQuint, stretching to 1.45× at the halfway
-/// point and settling back to its own width as it arrives.
-class TabIndicator extends StatefulWidget {
-  const TabIndicator({
-    required this.alignment,
-    required this.itemWidth,
-    required this.duration,
-    required this.color,
-    super.key,
-  });
-
-  final double alignment;
-  final double itemWidth;
-  final Duration duration;
-  final Color color;
-
-  @override
-  State<TabIndicator> createState() => _TabIndicatorState();
-}
-
-class _TabIndicatorState extends State<TabIndicator>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    // A zero duration means "no animation", and a controller cannot run on it.
-    duration: widget.duration == Duration.zero
-        ? const Duration(milliseconds: 1)
-        : widget.duration,
-    value: 1,
-  );
-  late final CurvedAnimation _move = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeOutQuint,
-  );
-
-  late double _from = widget.alignment;
-  late double _to = widget.alignment;
-
-  @override
-  void didUpdateWidget(covariant TabIndicator oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.alignment != widget.alignment) {
-      _from = oldWidget.alignment;
-      _to = widget.alignment;
-      _controller
-        ..duration = widget.duration
-        ..forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _move,
-      builder: (BuildContext context, Widget? child) {
-        final t = _move.value;
-        final alignment = _from + (_to - _from) * t;
-        // One sine hump: widest in the middle of the run, its own width at both
-        // ends.
-        final stretch = 1 + 0.45 * (t <= 0 || t >= 1 ? 0 : _sine(t));
-        return Align(
-          alignment: AlignmentDirectional(alignment, 0),
-          child: SizedBox(
-            width: widget.itemWidth,
-            height: 56,
-            child: Center(
-              child: Container(
-                width: (widget.itemWidth - 14) * stretch,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: widget.color,
-                  borderRadius: BorderRadius.circular(19),
-                  boxShadow: const <BoxShadow>[
-                    BoxShadow(
-                      color: Color(0x33000000),
-                      blurRadius: 6,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  double _sine(double t) {
-    // sin(pi * t) without importing dart:math for one call.
-    final double x = (t - 0.5) * 3.141592653589793;
-    final double c = 1 - x * x / 2 + x * x * x * x / 24 - x * x * x * x * x * x / 720;
-    return c < 0 ? 0 : c;
   }
 }
 
@@ -401,26 +311,29 @@ class _TabButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
+            // The chosen tab lifts its icon seven pixels, in the centre's
+            // colour, and settles back down when it is no longer chosen.
             TweenAnimationBuilder<double>(
-              // The icon swells as the pill arrives and settles back to its own
-              // size; a tap that changes nothing does not move it.
-              key: ValueKey<bool>(active),
-              tween: Tween<double>(begin: active ? 0 : 1, end: 1),
-              duration: duration,
-              curve: Curves.easeOutQuint,
+              tween: Tween<double>(begin: 0, end: active ? 1 : 0),
+              duration: active
+                  ? const Duration(milliseconds: 240)
+                  : const Duration(milliseconds: 200),
+              curve: active ? Curves.easeOutBack : Curves.easeOutCubic,
               builder: (BuildContext context, double t, Widget? child) {
-                final swell = active ? 1 + 0.18 * _hump(t) : 1.0;
-                return Transform.scale(scale: swell, child: child);
+                return Transform.translate(
+                  offset: Offset(0, -7 * t),
+                  child: child,
+                );
               },
               child: Icon(
                 active ? destination.selectedIcon : destination.icon,
                 size: 22,
-                color: active ? Colors.white : _idle,
+                color: active ? AppColors.primary : _idle,
               ),
             ),
             const SizedBox(height: 3),
             AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 180),
+              duration: const Duration(milliseconds: 200),
               // The theme's own style, so the Arabic face is the one the rest of
               // the app uses.
               style:
@@ -429,7 +342,7 @@ class _TabButton extends StatelessWidget {
                         fontSize: 10.5,
                         height: 1.1,
                         fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                        color: active ? Colors.white : _idle,
+                        color: active ? AppColors.primary : _idle,
                       ),
               child: Text(destination.label, maxLines: 1),
             ),
@@ -438,15 +351,4 @@ class _TabButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// One smooth hump from 0 to 1 and back to 0, peaking in the middle.
-double _hump(double t) {
-  if (t <= 0 || t >= 1) {
-    return 0;
-  }
-  final double x = (t - 0.5) * 3.141592653589793;
-  final double c =
-      1 - x * x / 2 + x * x * x * x / 24 - x * x * x * x * x * x / 720;
-  return c < 0 ? 0 : c;
 }

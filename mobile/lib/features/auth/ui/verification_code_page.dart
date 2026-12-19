@@ -173,6 +173,16 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ],
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              l10n.t('auth.codeHelp'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.5,
+                color: AppColors.muted,
+              ),
+            ),
             if (_error != null) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               Text(
