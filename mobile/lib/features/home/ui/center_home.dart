@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
-import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/doctor_avatar.dart';
@@ -10,7 +9,6 @@ import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/models/appointment.dart';
 import '../../auth/ui/brand_mark.dart';
-import '../../booking/ui/service_doctors_page.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
 import '../../departments/ui/departments_page.dart';
@@ -237,33 +235,51 @@ class _CenterHomeState extends State<CenterHome> {
                 ),
                 SizedBox(
                   height: 134,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: doctors.length,
-                    separatorBuilder: (_, __) =>
-                        const SizedBox(width: AppSpacing.sm),
-                    itemBuilder: (BuildContext context, int index) {
-                      final doctor = doctors[index];
-                      return _DoctorChip(
-                        doctor: doctor,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => DoctorPage(
-                              doctor: doctor,
-                              providerName: provider.displayName,
-                              catalogue: catalogue!,
+                  child: doctors.length == 1
+                      ? _DoctorChip(
+                          doctor: doctors.first,
+                          wide: true,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => DoctorPage(
+                                doctor: doctors.first,
+                                providerName: provider.displayName,
+                                catalogue: catalogue!,
+                              ),
                             ),
                           ),
+                        )
+                      : ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: doctors.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: AppSpacing.sm),
+                          itemBuilder: (BuildContext context, int index) {
+                            final doctor = doctors[index];
+                            return _DoctorChip(
+                              doctor: doctor,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DoctorPage(
+                                    doctor: doctor,
+                                    providerName: provider.displayName,
+                                    catalogue: catalogue!,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
               ],
               if (services.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.xl),
-                Text(l10n.t('doctors.services'), style: _sectionTitle),
+                Text(l10n.t('departments.title'), style: _sectionTitle),
                 const SizedBox(height: AppSpacing.sm),
+                // One row of departments, each a picture with its name under
+                // it. What each department holds, and what it costs, is on the
+                // screens behind these circles; repeating the services here
+                // only crowded the page.
                 _CategoryChips(
                   categories: <String>[
                     for (final String category in serviceCategories)
@@ -293,44 +309,6 @@ class _CenterHomeState extends State<CenterHome> {
                     );
                   },
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  mainAxisSpacing: AppSpacing.sm,
-                  crossAxisSpacing: AppSpacing.sm,
-                  // A fixed height keeps one service a card, not a stretched
-                  // banner across the whole row.
-                  mainAxisExtent: 66,
-                  children: <Widget>[
-                    for (final ProviderService service in services)
-                      _ServiceTile(
-                          name: service.name(locale),
-                          price: _lowestPrice(catalogue!, service),
-                          currency: _currency(catalogue, service),
-                          onTap: () {
-                            final forService = catalogue.offerings
-                                .where(
-                                  (Offering o) => o.serviceId == service.id,
-                                )
-                                .toList(growable: false);
-                            if (forService.isEmpty) {
-                              return;
-                            }
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => ServiceDoctorsPage(
-                                  serviceName: service.name(locale),
-                                  providerName: provider.displayName,
-                                  offerings: forService,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                  ],
-                ),
               ],
               if (branches.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.xl),
@@ -354,27 +332,6 @@ class _CenterHomeState extends State<CenterHome> {
     return user == null ? '' : user.name;
   }
 
-  Offering? _cheapestOffering(
-    ClinicCatalogue catalogue,
-    ProviderService service,
-  ) {
-    final matching = catalogue.offerings
-        .where((Offering offering) => offering.serviceId == service.id)
-        .toList();
-    if (matching.isEmpty) {
-      return null;
-    }
-    matching.sort(
-      (Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor),
-    );
-    return matching.first;
-  }
-
-  int _lowestPrice(ClinicCatalogue catalogue, ProviderService service) =>
-      _cheapestOffering(catalogue, service)?.priceMinor ?? 0;
-
-  String _currency(ClinicCatalogue catalogue, ProviderService service) =>
-      _cheapestOffering(catalogue, service)?.currency ?? 'EGP';
 }
 
 class _Header extends StatelessWidget {
@@ -417,10 +374,18 @@ class _Header extends StatelessWidget {
 }
 
 class _DoctorChip extends StatelessWidget {
-  const _DoctorChip({required this.doctor, required this.onTap});
+  const _DoctorChip({
+    required this.doctor,
+    required this.onTap,
+    this.wide = false,
+  });
 
   final CenterDoctor doctor;
   final VoidCallback onTap;
+
+  /// The only doctor of the centre fills the row instead of sitting in half of
+  /// it with an empty space beside.
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -430,7 +395,7 @@ class _DoctorChip extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.card),
         child: Container(
-          width: 148,
+          width: wide ? null : 148,
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.card),
@@ -472,68 +437,6 @@ class _DoctorChip extends StatelessWidget {
   }
 }
 
-class _ServiceTile extends StatelessWidget {
-  const _ServiceTile({
-    required this.name,
-    required this.price,
-    required this.currency,
-    required this.onTap,
-  });
-
-  final String name;
-  final int price;
-  final String currency;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    final locale = Localizations.localeOf(context).languageCode;
-
-    return Material(
-      color: AppColors.surfaceAlt,
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Text(
-                name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                price == 0
-                    ? l10n.t('booking.free')
-                    : l10n.t('doctors.fromPrice', <String, Object?>{
-                        'price': formatMoney(price, currency, locale),
-                      }),
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One branch of the centre, with only the facts the API actually sent.
 class _Branch {
   _Branch({required this.name});
 
@@ -760,28 +663,23 @@ class _CategoryChips extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  AnimatedScale(
-                    scale: active ? 1.04 : 1,
+                  // Every circle is the same size: the ring's 2.5 is always
+                  // reserved, and choosing one only colours it.
+                  AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     curve: Curves.easeOutCubic,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      curve: Curves.easeOutCubic,
-                      width: _size,
-                      height: _size,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: active
-                              ? AppColors.primary
-                              : Colors.transparent,
-                          width: active ? 2.5 : 1,
-                        ),
+                    width: _size,
+                    height: _size,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: active ? AppColors.primary : Colors.transparent,
+                        width: 2.5,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(2.5),
-                        child: _disc(entry.key),
-                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2.5),
+                      child: _disc(entry.key),
                     ),
                   ),
                   const SizedBox(height: _captionGap),

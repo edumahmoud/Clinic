@@ -98,6 +98,16 @@ Future<void> _precacheCategories(WidgetTester tester) async {
         context,
       );
     }
+    // The doctor illustrations decode the same way; without this the second
+    // card in a list photographs an empty circle.
+    for (final String who in <String>['female', 'male']) {
+      for (int variant = 1; variant <= 3; variant++) {
+        await precacheImage(
+          AssetImage('assets/doctors/doc-$who-$variant-cut.png'),
+          context,
+        );
+      }
+    }
   });
 }
 
@@ -613,6 +623,7 @@ void main() {
         ),
       ),
     );
+    await _precacheCategories(tester);
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),

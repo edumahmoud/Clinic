@@ -54,14 +54,24 @@ class DoctorAvatar extends StatelessWidget {
         height: size,
         fit: BoxFit.cover,
         errorBuilder: (_, __, ___) =>
-            InitialsAvatar(initials: initialsOf(name), size: size),
+            InitialsAvatar(
+            initials: initialsOf(name),
+            size: size,
+            background: AppColors.primary,
+            foreground: Colors.white,
+          ),
       );
       return circle ? ClipOval(child: photo) : photo;
     }
 
     final asset = illustrationFor(gender: gender, seed: id ?? name);
     if (asset == null) {
-      return InitialsAvatar(initials: initialsOf(name), size: size);
+      return InitialsAvatar(
+            initials: initialsOf(name),
+            size: size,
+            background: AppColors.primary,
+            foreground: Colors.white,
+          );
     }
 
     final image = Image.asset(
@@ -69,7 +79,12 @@ class DoctorAvatar extends StatelessWidget {
       height: size,
       fit: BoxFit.contain,
       errorBuilder: (_, __, ___) =>
-          InitialsAvatar(initials: initialsOf(name), size: size),
+          InitialsAvatar(
+            initials: initialsOf(name),
+            size: size,
+            background: AppColors.primary,
+            foreground: Colors.white,
+          ),
     );
 
     if (!circle) {
