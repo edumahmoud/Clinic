@@ -339,7 +339,7 @@ void main() {
   testWidgets('golden: staff account sent to the web, Arabic', (tester) async {
     final harness = await harnessFor(tester);
     await tester.pumpWidget(
-      harness.screen(const WebOnlyScreen(roleLabel: 'مشرف العيادة')),
+      harness.screen(const WebOnlyScreen(roleLabel: 'provider_supervisor')),
     );
     await _settle(tester);
     await expectLater(

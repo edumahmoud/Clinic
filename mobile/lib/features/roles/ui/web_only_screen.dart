@@ -11,6 +11,25 @@ import '../../auth/ui/brand_mark.dart';
 ///
 /// It is a wall, not a dashboard: the app loads no clinic data for this account,
 /// and says what it is and where the work lives.
+/// The role code from the API, in words a person recognises.
+String _roleText(L10n l10n, String code) {
+  switch (code) {
+    case 'doctor':
+      return l10n.t('role.doctor');
+    case 'provider_supervisor':
+      return l10n.t('role.supervisor');
+    case 'platform_admin':
+      return l10n.t('role.platformAdmin');
+    case 'finance':
+      return l10n.t('role.finance');
+    case 'operations':
+    case 'staff':
+      return l10n.t('role.desk');
+    default:
+      return code;
+  }
+}
+
 class WebOnlyScreen extends StatelessWidget {
   const WebOnlyScreen({this.roleLabel, super.key});
 
@@ -70,7 +89,7 @@ class WebOnlyScreen extends StatelessWidget {
                           ),
                           const Spacer(),
                           Text(
-                            roleLabel!,
+                            _roleText(l10n, roleLabel!),
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
