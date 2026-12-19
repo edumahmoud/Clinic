@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "admin-team.patch",
-  "commit_message": "Correct and suspend members, and type the reset panel",
+  "patch_file": "member-shape.patch",
+  "commit_message": "Type the member shape before the reset panel",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 133
+  "attempt": 134
 }
