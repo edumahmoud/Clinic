@@ -1,0 +1,577 @@
+diff --git a/.env.example b/.env.example
+index 6cb072b..2343160 100644
+--- a/.env.example
++++ b/.env.example
+@@ -170,8 +170,8 @@ CLINIC_SEED_PASSWORD=
+ # them, and they go back to the defaults before real use.
+ AUTH_THROTTLE_PER_MINUTE=10
+ PATIENT_REGISTER_PER_HOUR=5
+-PATIENT_REGISTER_IP_PER_HOUR=5
+-PATIENT_REGISTER_NUMBER_PER_HOUR=3
++PATIENT_REGISTER_IP_PER_HOUR=30
++PATIENT_REGISTER_NUMBER_PER_HOUR=10
+ PATIENT_CODES_PER_HOUR=5
+ PATIENT_RESEND_COOLDOWN_SECONDS=60
+ 
+diff --git a/app/Http/Controllers/Api/MarketplaceController.php b/app/Http/Controllers/Api/MarketplaceController.php
+index c384a9e..88ec4fe 100644
+--- a/app/Http/Controllers/Api/MarketplaceController.php
++++ b/app/Http/Controllers/Api/MarketplaceController.php
+@@ -92,17 +92,30 @@ public function offerings(string $provider): JsonResponse
+     {
+         $this->assertActiveProvider($provider);
+ 
++        // The category a service sits in, by name: a patient reads «تقويم», not an id.
++        $categoryNames = DB::table('service_categories')
++            ->where('provider_id', $provider)
++            ->pluck('name', 'id');
++
+         $services = DB::table('provider_services')
+             ->where('provider_id', $provider)
+             ->where('status', 'active')
+             ->orderBy('name_en')
+             ->get()
+-            ->map(static fn (object $row): array => [
+-                'id' => (string) ((array) $row)['id'],
+-                'name_ar' => (string) ((array) $row)['name_ar'],
+-                'name_en' => (string) ((array) $row)['name_en'],
+-                'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
+-            ]);
++            ->map(static function (object $row) use ($categoryNames): array {
++                /** @var array<string, mixed> $service */
++                $service = (array) $row;
++                $categoryId = $service['category_id'] === null ? null : (string) $service['category_id'];
++
++                return [
++                    'id' => (string) $service['id'],
++                    'name_ar' => (string) $service['name_ar'],
++                    'name_en' => (string) $service['name_en'],
++                    'default_duration_minutes' => (int) $service['default_duration_minutes'],
++                    'category_id' => $categoryId,
++                    'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
++                ];
++            });
+ 
+         // Names, not just ids: a patient chooses a doctor by name and by face, and the
+         // branch is where they will go. None of it is clinical.
+@@ -171,6 +184,37 @@ public function offerings(string $provider): JsonResponse
+         ]);
+     }
+ 
++    /**
++     * The centre's categories, with how many services each one holds.
++     *
++     * A patient browses by category before choosing a service, so the count is part of
++     * the answer: an empty category is drawn differently, not hidden.
++     */
++    public function categories(string $provider): JsonResponse
++    {
++        $this->assertActiveProvider($provider);
++
++        $categories = DB::table('service_categories as c')
++            ->leftJoin('provider_services as s', function ($join): void {
++                $join->on('s.category_id', '=', 'c.id')->where('s.status', '=', 'active');
++            })
++            ->where('c.provider_id', $provider)
++            ->where('c.is_active', true)
++            ->groupBy('c.id', 'c.name', 'c.sort_order')
++            ->orderBy('c.sort_order')
++            ->orderBy('c.name')
++            ->get(['c.id', 'c.name', 'c.sort_order', DB::raw('COUNT(s.id) as services_count')]);
++
++        return response()->json([
++            'data' => $categories->map(static fn (object $row): array => [
++                'id' => (string) ((array) $row)['id'],
++                'name' => (string) ((array) $row)['name'],
++                'sort_order' => (int) ((array) $row)['sort_order'],
++                'services_count' => (int) ((array) $row)['services_count'],
++            ])->all(),
++        ]);
++    }
++
+     public function availability(
+         MarketplaceAvailabilityRequest $request,
+         Availability $availability,
+diff --git a/app/Http/Controllers/Api/ProviderCatalogueController.php b/app/Http/Controllers/Api/ProviderCatalogueController.php
+index bdb2ef9..66f3007 100644
+--- a/app/Http/Controllers/Api/ProviderCatalogueController.php
++++ b/app/Http/Controllers/Api/ProviderCatalogueController.php
+@@ -85,6 +85,7 @@ public function storeService(Request $request, string $provider): JsonResponse
+     {
+         $data = $request->validate([
+             'service_code' => ['required', 'string', 'max:40'],
++            'category_id' => ['nullable', 'uuid'],
+             'name_ar' => ['required', 'string', 'max:255'],
+             'name_en' => ['required', 'string', 'max:255'],
+             'description_ar' => ['nullable', 'string', 'max:2000'],
+@@ -106,6 +107,7 @@ public function updateService(Request $request, string $provider, string $servic
+     {
+         $data = $request->validate([
+             'service_code' => ['sometimes', 'string', 'max:40'],
++            'category_id' => ['sometimes', 'nullable', 'uuid'],
+             'name_ar' => ['sometimes', 'string', 'max:255'],
+             'name_en' => ['sometimes', 'string', 'max:255'],
+             'description_ar' => ['sometimes', 'nullable', 'string', 'max:2000'],
+@@ -291,6 +293,68 @@ public function indexBranches(string $provider): JsonResponse
+         ]);
+     }
+ 
++    public function indexCategories(string $provider): JsonResponse
++    {
++        $categories = DB::table('service_categories as c')
++            ->leftJoin('provider_services as s', function ($join): void {
++                $join->on('s.category_id', '=', 'c.id')->where('s.status', '=', 'active');
++            })
++            ->where('c.provider_id', $provider)
++            ->where('c.is_active', true)
++            ->groupBy('c.id', 'c.name', 'c.sort_order')
++            ->orderBy('c.sort_order')
++            ->orderBy('c.name')
++            ->get([
++                'c.id',
++                'c.name',
++                'c.sort_order',
++                DB::raw('COUNT(s.id) as services_count'),
++            ]);
++
++        return response()->json([
++            'data' => $categories->map(static fn (object $row): array => [
++                'id' => (string) ((array) $row)['id'],
++                'name' => (string) ((array) $row)['name'],
++                'sort_order' => (int) ((array) $row)['sort_order'],
++                'services_count' => (int) ((array) $row)['services_count'],
++            ])->all(),
++        ]);
++    }
++
++    public function storeCategory(Request $request, string $provider): JsonResponse
++    {
++        $data = $request->validate([
++            'name' => ['required', 'string', 'max:120'],
++            'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000'],
++            'is_active' => ['nullable', 'boolean'],
++        ]);
++
++        return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
++            $categoryId = $this->catalogue->createCategory($provider, $data);
++
++            $this->audit($request, $provider, 'service_category.created', 'service_category', $categoryId, [], $data);
++
++            return response()->json(['category_id' => $categoryId], 201);
++        });
++    }
++
++    public function updateCategory(Request $request, string $provider, string $category): JsonResponse
++    {
++        $data = $request->validate([
++            'name' => ['sometimes', 'string', 'max:120'],
++            'sort_order' => ['sometimes', 'integer', 'min:0', 'max:1000'],
++            'is_active' => ['sometimes', 'boolean'],
++        ]);
++
++        return $this->attempt(function () use ($request, $provider, $category, $data): JsonResponse {
++            $this->catalogue->updateCategory($provider, $category, $data);
++
++            $this->audit($request, $provider, 'service_category.updated', 'service_category', $category, [], $data);
++
++            return response()->json(['category_id' => $category, 'updated' => true]);
++        });
++    }
++
+     private function attempt(callable $work): JsonResponse
+     {
+         try {
+diff --git a/app/Services/ProviderCatalogue.php b/app/Services/ProviderCatalogue.php
+index b59f0cc..af2a352 100644
+--- a/app/Services/ProviderCatalogue.php
++++ b/app/Services/ProviderCatalogue.php
+@@ -79,6 +79,52 @@ public function updateBranch(string $providerId, string $branchId, array $attrib
+         DB::table('branches')->where('provider_id', $providerId)->where('id', $branchId)->update($update);
+     }
+ 
++    /**
++     * A category the centre names itself, so a new speciality needs no release.
++     *
++     * @param  array<string, mixed>  $attributes
++     */
++    public function createCategory(string $providerId, array $attributes): string
++    {
++        $id = (string) Str::uuid();
++        $now = now();
++
++        DB::table('service_categories')->insert([
++            'id' => $id,
++            'provider_id' => $providerId,
++            'name' => trim((string) $attributes['name']),
++            'sort_order' => (int) ($attributes['sort_order'] ?? 0),
++            'is_active' => (bool) ($attributes['is_active'] ?? true),
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        return $id;
++    }
++
++    /**
++     * @param  array<string, mixed>  $attributes
++     */
++    public function updateCategory(string $providerId, string $categoryId, array $attributes): void
++    {
++        $update = array_intersect_key($attributes, array_flip(['name', 'sort_order', 'is_active']));
++
++        if ($update === []) {
++            return;
++        }
++
++        if (array_key_exists('name', $update)) {
++            $update['name'] = trim((string) $update['name']);
++        }
++
++        $update['updated_at'] = now();
++
++        DB::table('service_categories')
++            ->where('provider_id', $providerId)
++            ->where('id', $categoryId)
++            ->update($update);
++    }
++
+     /**
+      * @param  array<string, mixed>  $attributes
+      */
+@@ -91,6 +137,7 @@ public function createService(string $providerId, array $attributes): string
+             'id' => $id,
+             'provider_id' => $providerId,
+             'service_code' => strtoupper((string) $attributes['service_code']),
++            'category_id' => $attributes['category_id'] ?? null,
+             'name_ar' => (string) $attributes['name_ar'],
+             'name_en' => (string) $attributes['name_en'],
+             'description_ar' => $attributes['description_ar'] ?? null,
+diff --git a/config/throttles.php b/config/throttles.php
+index 0b41ba5..e6133a3 100644
+--- a/config/throttles.php
++++ b/config/throttles.php
+@@ -18,11 +18,12 @@
+     // Self-registration, per client address, in a fifteen-minute window.
+     'patient_register_per_hour' => (int) env('PATIENT_REGISTER_PER_HOUR', 5),
+ 
+-    // The same door, per client address, per hour - the second of the two budgets.
+-    'patient_register_ip_per_hour' => (int) env('PATIENT_REGISTER_IP_PER_HOUR', 5),
+-
+-    // Registrations one number may start per hour.
+-    'patient_register_number_per_hour' => (int) env('PATIENT_REGISTER_NUMBER_PER_HOUR', 3),
++    // TESTING VALUES, NOT THE SAFE ONES. The demo period raised the two self-registration
++    // budgets (10 per number, 30 per address, per hour) because the owner was walking the
++    // flow by hand and the safe ceilings stopped him. They go back to 3 and 5 before real
++    // use: see the open todo that restores them.
++    'patient_register_ip_per_hour' => (int) env('PATIENT_REGISTER_IP_PER_HOUR', 30),
++    'patient_register_number_per_hour' => (int) env('PATIENT_REGISTER_NUMBER_PER_HOUR', 10),
+ 
+     // Sign-in codes one number may ask for per hour, and the gap between two asks.
+     'patient_codes_per_hour' => (int) env('PATIENT_CODES_PER_HOUR', 5),
+diff --git a/database/migrations/2026_12_19_000034_create_service_categories.php b/database/migrations/2026_12_19_000034_create_service_categories.php
+new file mode 100644
+index 0000000..dcec4cc
+--- /dev/null
++++ b/database/migrations/2026_12_19_000034_create_service_categories.php
+@@ -0,0 +1,61 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * A clinic sorts its own services, without waiting for a release.
++ *
++ * Dental work is not one list: a patient looks for «تقويم» or «تجميل», and the centre
++ * decides what it offers and in what order. The categories belong to the provider, so
++ * two clinics can name the same idea differently, and a service points at one of them.
++ * The column is nullable: a service filed under nothing is still a service.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('service_categories', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->string('name', 120);
++            $table->unsignedInteger('sort_order')->default(0);
++            $table->boolean('is_active')->default(true);
++            $table->dateTime('created_at', 6)->nullable();
++            $table->dateTime('updated_at', 6)->nullable();
++
++            $table->unique(['provider_id', 'id'], 'service_categories_provider_id_id_unique');
++            $table->unique(['provider_id', 'name'], 'service_categories_provider_name_unique');
++            $table->foreign('provider_id', 'service_categories_provider_foreign')
++                ->references('id')
++                ->on('providers')
++                ->restrictOnDelete();
++        });
++
++        Schema::table('provider_services', function (Blueprint $table): void {
++            $table->char('category_id', 36)->nullable()->after('service_code');
++
++            // The listing reads services by category, so the pair is indexed rather than
++            // the column on its own.
++            $table->index(['provider_id', 'category_id'], 'provider_services_category_index');
++            $table->foreign('category_id', 'provider_services_category_foreign')
++                ->references('id')
++                ->on('service_categories')
++                ->nullOnDelete();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('provider_services', function (Blueprint $table): void {
++            $table->dropForeign('provider_services_category_foreign');
++            $table->dropIndex('provider_services_category_index');
++            $table->dropColumn('category_id');
++        });
++
++        Schema::dropIfExists('service_categories');
++    }
++};
+diff --git a/database/seeders/ClinicSeeder.php b/database/seeders/ClinicSeeder.php
+index 8d61b3c..768078c 100644
+--- a/database/seeders/ClinicSeeder.php
++++ b/database/seeders/ClinicSeeder.php
+@@ -56,8 +56,18 @@ public function run(): void
+         $reception = $this->account('reception@clinicflow.test', 'استقبال العيادة', '+201000000102');
+         $this->membership($reception, 'booking_employee', ['operations', 'finance']);
+ 
+-        $consult = $this->service('CONSULT', 'أسنان', 'Consultation', 30);
+-        $followUp = $this->service('FOLLOWUP', 'متابعة', 'Follow-up visit', 20);
++        // The categories a dental centre starts with; it renames or adds its own later
++        // from the dashboard, with no release.
++        $general = $this->serviceCategory('أسنان عام', 5);
++        $this->serviceCategory('تجميل', 1);
++        $this->serviceCategory('جراحة', 2);
++        $orthodontics = $this->serviceCategory('تقويم', 3);
++        $this->serviceCategory('علاج جذور', 4);
++        $this->serviceCategory('أطفال', 6);
++
++        $consult = $this->service('CONSULT', 'أسنان', 'Consultation', 30, $general);
++        $followUp = $this->service('FOLLOWUP', 'متابعة', 'Follow-up visit', 20, $general);
++        $braces = $this->service('ORTHO', 'تقويم', 'Orthodontics', 45, $orthodontics);
+ 
+         $doctors = [
+             [
+@@ -83,6 +93,7 @@ public function run(): void
+                 'bio' => 'متخصص في تقويم الأسنان للأطفال والكبار.',
+                 'offerings' => [
+                     ['service' => $consult, 'price_minor' => 25000],
++                    ['service' => $braces, 'price_minor' => 45000],
+                 ],
+             ],
+         ];
+@@ -347,7 +358,35 @@ private function doctorProfile(string $userId, array $doctor): string
+     /**
+      * @return array{id: string, minutes: int}
+      */
+-    private function service(string $code, string $nameAr, string $nameEn, int $minutes): array
++    /** One category the centre sorts its services by; idempotent by name. */
++    private function serviceCategory(string $name, int $sortOrder): string
++    {
++        $existing = DB::table('service_categories')
++            ->where('provider_id', $this->providerId)
++            ->where('name', $name)
++            ->value('id');
++
++        if (is_string($existing)) {
++            return $existing;
++        }
++
++        $id = (string) Str::uuid();
++        $now = now();
++
++        DB::table('service_categories')->insert([
++            'id' => $id,
++            'provider_id' => $this->providerId,
++            'name' => $name,
++            'sort_order' => $sortOrder,
++            'is_active' => true,
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        return $id;
++    }
++
++    private function service(string $code, string $nameAr, string $nameEn, int $minutes, ?string $categoryId = null): array
+     {
+         $existing = DB::table('provider_services')
+             ->where('provider_id', $this->providerId)
+@@ -355,6 +394,11 @@ private function service(string $code, string $nameAr, string $nameEn, int $minu
+             ->value('id');
+ 
+         if (is_string($existing)) {
++            if ($categoryId !== null) {
++                DB::table('provider_services')->where('id', $existing)->whereNull('category_id')
++                    ->update(['category_id' => $categoryId]);
++            }
++
+             return ['id' => $existing, 'minutes' => $minutes];
+         }
+ 
+@@ -364,6 +408,7 @@ private function service(string $code, string $nameAr, string $nameEn, int $minu
+             'id' => $id,
+             'provider_id' => $this->providerId,
+             'service_code' => $code,
++            'category_id' => $categoryId,
+             'name_ar' => $nameAr,
+             'name_en' => $nameEn,
+             'default_duration_minutes' => $minutes,
+diff --git a/routes/api.php b/routes/api.php
+index f98e613..bf458e1 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -208,6 +208,10 @@
+             Route::get('providers/{provider}/branches', [ProviderCatalogueController::class, 'indexBranches'])
+                 ->name('providers.branches.index');
+ 
++            // The centre's own categories, with how many services sit in each.
++            Route::get('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'indexCategories'])
++                ->name('providers.service-categories.index');
++
+             Route::middleware('provider.audit')->group(function (): void {
+                 Route::get('providers/{provider}/audit-log', [AuditLogController::class, 'index'])
+                     ->name('providers.audit-log');
+@@ -218,6 +222,10 @@
+                     ->name('providers.branches.store');
+                 Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])
+                     ->name('providers.branches.update');
++                Route::post('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'storeCategory'])
++                    ->name('providers.service-categories.store');
++                Route::patch('providers/{provider}/service-categories/{category}', [ProviderCatalogueController::class, 'updateCategory'])
++                    ->name('providers.service-categories.update');
+                 Route::post('providers/{provider}/services', [ProviderCatalogueController::class, 'storeService'])
+                     ->name('providers.services.store');
+                 Route::patch('providers/{provider}/services/{service}', [ProviderCatalogueController::class, 'updateService'])
+@@ -263,6 +271,8 @@
+             Route::get('providers', [MarketplaceController::class, 'providers'])->name('marketplace.providers');
+             Route::get('providers/{provider}/offerings', [MarketplaceController::class, 'offerings'])
+                 ->name('marketplace.offerings');
++            Route::get('providers/{provider}/categories', [MarketplaceController::class, 'categories'])
++                ->name('marketplace.categories');
+             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
+                 ->name('marketplace.availability');
+         });
+diff --git a/tests/Feature/ServiceCategoriesTest.php b/tests/Feature/ServiceCategoriesTest.php
+new file mode 100644
+index 0000000..d2eaf68
+--- /dev/null
++++ b/tests/Feature/ServiceCategoriesTest.php
+@@ -0,0 +1,109 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * A centre sorts its own services, and a patient browses by that sorting.
++ *
++ * The categories belong to the clinic, not to the platform: it names them, orders them
++ * and adds one without a release. What the API adds on top is the count, because an
++ * empty category is drawn differently from one with services in it.
++ */
++final class ServiceCategoriesTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_marketplace_lists_the_categories_with_their_service_counts(): void
++    {
++        $provider = $this->makeProvider();
++        $service = $this->makeService($provider);
++        $category = $this->category($provider, 'تقويم', 3);
++
++        DB::table('provider_services')->where('id', $service)->update(['category_id' => $category]);
++
++        $this->authenticate($this->makeUser());
++
++        $this->getJson("/api/v1/marketplace/providers/{$provider}/categories")
++            ->assertOk()
++            ->assertJsonPath('data.0.name', 'تقويم')
++            ->assertJsonPath('data.0.services_count', 1);
++    }
++
++    public function test_a_service_carries_the_name_of_its_category(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++        $this->makeOffering($provider, $branch, $doctor, $service);
++
++        $category = $this->category($provider, 'جراحة', 2);
++        DB::table('provider_services')->where('id', $service)->update(['category_id' => $category]);
++
++        $this->authenticate($this->makeUser());
++
++        $this->getJson("/api/v1/marketplace/providers/{$provider}/offerings")
++            ->assertOk()
++            ->assertJsonPath('services.0.category', 'جراحة')
++            ->assertJsonPath('services.0.category_id', $category);
++    }
++
++    public function test_the_centre_adds_a_category_without_a_release(): void
++    {
++        $provider = $this->makeProvider();
++        $user = $this->makeUser();
++        $membership = $this->makeMembership($provider, $user);
++        $this->makeCapabilityGrant($provider, $membership, 'staff');
++
++        $this->authenticate($user);
++
++        $this->postJson("/api/v1/providers/{$provider}/service-categories", [
++            'name' => 'زراعة',
++            'sort_order' => 7,
++        ])->assertCreated();
++
++        $this->assertSame(
++            'زراعة',
++            (string) DB::table('service_categories')->where('provider_id', $provider)->where('sort_order', 7)->value('name')
++        );
++
++        $this->getJson("/api/v1/providers/{$provider}/service-categories")
++            ->assertOk()
++            ->assertJsonPath('data.0.name', 'زراعة')
++            ->assertJsonPath('data.0.services_count', 0);
++    }
++
++    private function category(string $provider, string $name, int $sortOrder): string
++    {
++        $id = (string) Str::uuid();
++
++        DB::table('service_categories')->insert([
++            'id' => $id,
++            'provider_id' => $provider,
++            'name' => $name,
++            'sort_order' => $sortOrder,
++            'is_active' => true,
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $id;
++    }
++
++    private function authenticate(string $userId): void
++    {
++        $user = User::query()->findOrFail($userId);
++
++        $this->withToken((string) $user->createToken('service-categories-test')->plainTextToken);
++    }
++}
