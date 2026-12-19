@@ -1,8 +1,8 @@
 name: pint-fix
 
-# Temporary scaffolding: format the tree with Pint, commit the result, prove that
-# `pint --test` now passes, and remove this workflow and its trigger file in a
-# second commit. A push that changes pint-fix.json is what starts it.
+# Temporary scaffolding: format the tree with Pint, then record what `pint --test`
+# still refuses, so the failing file names land on the branch. A push that changes
+# pint-fix.json is what starts it.
 
 on:
   push:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   fix:
-    name: Format, verify and clean up
+    name: Format and record the style check
     runs-on: ubuntu-24.04
 
     steps:
@@ -39,8 +39,9 @@ jobs:
 
       - name: Format and push
         run: |
-          set -euo pipefail
-          ./vendor/bin/pint || true
+          set -uo pipefail
+          ./vendor/bin/pint > /tmp/pint-fix.log 2>&1 || true
+          head -60 /tmp/pint-fix.log
           git diff --stat
           git config user.name "ClinicFlow agent"
           git config user.email "agent@clinicflow.local"
@@ -49,15 +50,15 @@ jobs:
             echo "Nothing to format."
           else
             git commit -m "pint: format the tree"
-            git push origin "HEAD:design/web-mockups"
+            git push origin "HEAD:design/web-mockups" || true
           fi
 
-      - name: Prove the style check passes and remove the scaffolding
+      - name: Record the style check
         run: |
-          set -euo pipefail
-          ./vendor/bin/pint --test
+          set -uo pipefail
+          ./vendor/bin/pint --test > /tmp/pint.log 2>&1 || true
+          { echo "=== pint --test ==="; head -120 /tmp/pint.log; echo "=== pint (fix run) ==="; head -60 /tmp/pint-fix.log; } > pint-report.txt
+          git add pint-report.txt
+          git commit -m "Record the pint report" || true
           git fetch --no-tags origin design/web-mockups
-          git reset --hard origin/design/web-mockups
-          git rm -q pint-fix.json .github/workflows/pint-fix.yml
-          git commit -m "Remove the pint fix scaffolding"
-          git push origin "HEAD:design/web-mockups"
+          git push origin "HEAD:design/web-mockups" || true
