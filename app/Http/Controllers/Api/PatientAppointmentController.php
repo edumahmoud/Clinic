@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Booking\PatientCancellation;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
@@ -49,6 +50,24 @@ final class PatientAppointmentController extends Controller
                 'last_page' => $page->lastPage(),
             ],
         ]);
+    }
+
+    /**
+     * The patient's own cancellation: refused inside the six hours before the visit.
+     */
+    public function cancel(Request $request, string $appointment, PatientCancellation $cancellation): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $result = $cancellation->cancel($user, $appointment);
+
+        if ($result->isSuccess()) {
+            return response()->json(['status' => 'cancelled', 'appointment_id' => $appointment]);
+        }
+
+        $status = $result->reason === 'appointment_not_found' ? 404 : 422;
+
+        return response()->json(['status' => 'refused', 'reason' => $result->reason], $status);
     }
 
     public function show(Request $request, string $appointment): JsonResponse

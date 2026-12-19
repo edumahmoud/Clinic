@@ -154,6 +154,32 @@ final class ShellContext
     }
 
     /**
+     * The three sections a patient's own shell carries.
+     *
+     * @return array<string, array<int, array{label: string, route: string, active: bool}>>
+     */
+    public static function patientNav(): array
+    {
+        return ['daily' => [
+            [
+                'label' => __('app.patient.nav_appointments'),
+                'route' => route('patient.appointments'),
+                'active' => request()->routeIs('patient.appointments'),
+            ],
+            [
+                'label' => __('app.patient.nav_book'),
+                'route' => route('patient.book'),
+                'active' => request()->routeIs('patient.book'),
+            ],
+            [
+                'label' => __('app.patient.nav_profile'),
+                'route' => route('patient.appointments').'#profile',
+                'active' => false,
+            ],
+        ], 'admin' => []];
+    }
+
+    /**
      * The membership row a screen works from: the named clinic's, or the first one.
      *
      * @return array<string, mixed>|null

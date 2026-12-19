@@ -10,6 +10,9 @@ use App\Livewire\DoctorPanel;
 use App\Livewire\FinanceScreen;
 use App\Livewire\Login;
 use App\Livewire\MedicalRecordScreen;
+use App\Livewire\Patient\PatientAppointments;
+use App\Livewire\Patient\PatientBook;
+use App\Livewire\Patient\PatientLogin;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
 use App\Livewire\WorkspaceHome;
@@ -47,12 +50,20 @@ Route::get('locale/{locale}', LocaleController::class)->name('locale.switch');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('login', Login::class)->name('login');
+
+    // A patient signs in with their phone and a one-time code.
+    Route::get('patient/login', PatientLogin::class)->name('patient.login');
 });
 
 Route::middleware(['auth', 'account.active'])->group(function (): void {
     Route::post('logout', LogoutController::class)->name('logout');
 
     Route::get('app', WorkspaceHome::class)->name('app.home');
+
+    // The patient's own portal: their visits and their booking. Both read and write
+    // through the same services the API uses, and ownership is patients.user_id.
+    Route::get('patient/appointments', PatientAppointments::class)->name('patient.appointments');
+    Route::get('patient/book', PatientBook::class)->name('patient.book');
 
     // The desk: one branch's day. Which branch a person may open is decided by
     // ProviderAccess inside the component, from the grant, not from the URL.
