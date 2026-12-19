@@ -39,28 +39,28 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [90mTests:[39m    [32;1m467 passed[39;22m[90m (2009 assertions)[39m
 --- smoke ---
-   unread                 0
-   types                  
-
-== STEP 16: the clinic reads its reports
-   status 200 (as expected)
-   appointments           0
-   by_status              []
-   day_basis              branch local day
-   status 200 (as expected)
-   totals                 []
-   status 200 (as expected)
-   counts                 {"total":0,"completed":0,"no_show":0,"cancelled":0,"other":0}
-   no_show_rate           null
-   cancellation_rate      null
-
-== STEP 17: twenty callers race for one slot (patient app and front desk together)
-   slots written          
-   slots offered          0
-   slot under race        
+      4   patient-app  409    slot_not_found             -
+      5   front-desk   409    slot_not_found             -
+      6   patient-app  409    slot_not_found             -
+      7   front-desk   409    slot_not_found             -
+      8   patient-app  409    slot_not_found             -
+      9   front-desk   409    slot_not_found             -
+      10  patient-app  409    slot_not_found             -
+      11  front-desk   409    slot_not_found             -
+      12  patient-app  409    slot_not_found             -
+      13  front-desk   409    slot_not_found             -
+      14  patient-app  409    slot_not_found             -
+      15  front-desk   409    slot_not_found             -
+      16  patient-app  409    slot_not_found             -
+      17  front-desk   409    slot_not_found             -
+      18  patient-app  409    slot_not_found             -
+      19  front-desk   409    slot_not_found             -
+      20  patient-app  409    slot_not_found             -
+      callers that got an appointment: 0
+      rows: {"appointments_for_slot":0,"live_reservations":0,"occupancy_blocks":0,"slot_status":null}
 
 == SUMMARY
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            dd2e9cd3-a197-4b98-9ffd-7e820bbae42e
+   provider_id            e76aef5c-07cf-4a2e-92ef-6ff4916f3d7c

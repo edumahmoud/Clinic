@@ -10,11 +10,12 @@ declare(strict_types=1);
  */
 
 use App\Booking\BookingService;
+use Illuminate\Contracts\Console\Kernel;
 
 require __DIR__.'/../../vendor/autoload.php';
 
 $app = require __DIR__.'/../../bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 
 $provider = (string) ($argv[1] ?? '');
 $slot = (string) ($argv[2] ?? '');

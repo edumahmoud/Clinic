@@ -8,13 +8,14 @@ declare(strict_types=1);
  * separate process and a separate connection: uncommitted rows are invisible to them.
  */
 
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 require __DIR__.'/../../vendor/autoload.php';
 
 $app = require __DIR__.'/../../bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 
 $now = now();
 $provider = (string) Str::uuid();
