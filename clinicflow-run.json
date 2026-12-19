@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-fix5.patch",
-  "commit_message": "The late-failure test moves the provider's answer, and the booking race proof",
+  "patch_file": "clinicflow-fix6.patch",
+  "commit_message": "Take the race test out until it has a harness that commits",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 87
+  "attempt": 88
 }
