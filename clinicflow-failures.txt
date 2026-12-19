@@ -1,62 +1,52 @@
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeDeliveryTimingTest[22m [90m>[39m the sign in code an…   
-[39;1m  Requests were recorded.
-Failed asserting that an array is empty.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientServerFixesTest[22m [90m>[39m the app photo route upload…   
+[39;1m  Expected response status code [200] but received 422.
+Failed asserting that 422 is identical to 200.
 
-  at [32mvendor/laravel/framework/src/Illuminate/Http/Client/Factory.php[39m:[32m548[39m
-    544▕      * @return void
-    545▕      */
-    546▕     public function assertNothingSent()
-    547▕     {
-  ➜ 548▕         PHPUnit::assertEmpty(
-    549▕             $this->recorded,
-    550▕             'Requests were recorded.'
-    551▕         );
-    552▕     }
+The following errors occurred during the last request:
 
-      [2m+2 vendor frames [22m
-  [33m3   [39m[39;1mtests/Feature/PatientCodeDeliveryTimingTest.php[39;22m:[39;1m72[39;22m
+{
+    "message": "The code field is required.",
+    "errors": {
+        "code": [
+            "The code field is required."
+        ]
+    }
+}[39;22m
 
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeDeliveryTimingTest[22m [90m>[39m the delivery status…   
-[39;1m  Failed asserting that two strings are identical.
-  [39;22m[31m-'pending'[39m[39;1m
-  [39;22m[32m+'sent'[39m[39;1m
-  [39;22m
-
-  at [32mtests/Feature/PatientCodeDeliveryTimingTest.php[39m:[32m141[39m
-    137▕         ])->assertAccepted()->json('delivery_id');
-    138▕ 
-    139▕         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$id)
-    140▕             ->assertOk()
-  ➜ 141▕             ->assertJsonPath('delivery', 'pending');
-    142▕ 
-    143▕         $this->withHeader('X-Delivery-Token', self::TOKEN)
-    144▕             ->postJson('/api/v1/internal/deliveries/flush')
-    145▕             ->assertOk();
+  at [32mtests/Feature/PatientServerFixesTest.php[39m:[32m212[39m
+    208▕         // Signing in answers with the picture field too, so a fresh account reads null
+    209▕         // rather than having to guess whether the field exists.
+    210▕         $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01007654321'])->json('demo_code');
+    211▕         $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01007654321', 'code' => $code])
+  ➜ 212▕             ->assertOk()
+    213▕             ->assertJsonPath('patient.photo_url', null);
+    214▕ 
+    215▕         $cleared = $this->deleteJson('/api/v1/auth/patient/photo', [], ['Accept' => 'application/json'])
+    216▕             ->assertOk()
 
 
-  [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m464 passed[39;22m[90m (1997 assertions)[39m
-  [90mDuration:[39m [39m29.88s[39m
+  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m466 passed[39;22m[90m (2004 assertions)[39m
+  [90mDuration:[39m [39m39.09s[39m
 
 === targeted rerun of the login suite ===
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m3.56s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m5.81s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.02s[39m  
 
   [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
-  [90mDuration:[39m [39m3.79s[39m
+  [90mDuration:[39m [39m6.17s[39m
 

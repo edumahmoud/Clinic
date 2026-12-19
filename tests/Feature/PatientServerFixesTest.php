@@ -170,7 +170,7 @@ final class PatientServerFixesTest extends TestCase
         $this->makePatient($userId);
         $this->authenticate($userId);
 
-        $response = $this->post('/api/v1/patient/profile/photo', [
+        $response = $this->post('/api/v1/auth/patient/photo', [
             'photo' => UploadedFile::fake()->image('me.jpg', 600, 600),
         ], ['Accept' => 'application/json']);
 
@@ -181,11 +181,43 @@ final class PatientServerFixesTest extends TestCase
         $this->assertIsString($stored);
         $this->assertStringStartsWith('patient-photos/', (string) $stored);
         Storage::disk('public')->assertExists((string) $stored);
-        $this->assertStringContainsString('/storage/'.$stored, (string) $response->json('patient.photo_url'));
+        $this->assertStringContainsString('/storage/'.$stored, (string) $response->json('photo_url'));
 
         $this->getJson('/api/v1/patient/profile')
             ->assertOk()
-            ->assertJsonPath('patient.photo_url', $response->json('patient.photo_url'));
+            ->assertJsonPath('patient.photo_url', $response->json('photo_url'));
+    }
+
+    public function test_the_app_photo_route_uploads_and_clears_the_picture(): void
+    {
+        Storage::fake('public');
+
+        $userId = $this->makeUser();
+        $this->makePatient($userId);
+        $this->authenticate($userId);
+
+        $uploaded = $this->post('/api/v1/auth/patient/photo', [
+            'photo' => UploadedFile::fake()->image('face.png', 400, 400),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        // The app's contract: one field in, `{photo_url}` out.
+        $url = (string) $uploaded->json('photo_url');
+
+        $this->assertNotSame('', $url);
+
+        // Signing in answers with the picture field too, so a fresh account reads null
+        // rather than having to guess whether the field exists.
+        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01007654321'])->json('demo_code');
+        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01007654321', 'code' => $code])
+            ->assertOk()
+            ->assertJsonPath('patient.photo_url', null);
+
+        $cleared = $this->deleteJson('/api/v1/auth/patient/photo', [], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('photo_url', null);
+
+        $this->assertNull($cleared->json('photo_url'));
+        $this->assertNull(DB::table('patients')->where('user_id', $userId)->value('photo_url'));
     }
 
     public function test_a_file_that_is_not_a_picture_is_refused(): void
@@ -196,7 +228,7 @@ final class PatientServerFixesTest extends TestCase
         $this->makePatient($userId);
         $this->authenticate($userId);
 
-        $this->post('/api/v1/patient/profile/photo', [
+        $this->post('/api/v1/auth/patient/photo', [
             'photo' => UploadedFile::fake()->create('cv.pdf', 40, 'application/pdf'),
         ], ['Accept' => 'application/json'])->assertStatus(422);
     }

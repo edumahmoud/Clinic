@@ -298,10 +298,14 @@ Route::prefix('v1')->group(function (): void {
         // The sign-in phone moves only after the new number proves itself: the request
         // asks for a code, and this confirms it. The route carries the credential
         // throttle because the code it accepts is a credential.
-        // The account picture: the patient's own file, replaced rather than collected.
-        Route::post('patient/profile/photo', [PatientProfileController::class, 'uploadPhoto'])
+        // The account picture: one route in, one shape out. The patient posts one file
+        // and reads `{photo_url}`; the same URL rides along in the profile payload.
+        Route::post('auth/patient/photo', [PatientProfileController::class, 'storePhoto'])
             ->middleware('throttle:30,1')
-            ->name('patient.profile.photo');
+            ->name('auth.patient.photo.store');
+
+        Route::delete('auth/patient/photo', [PatientProfileController::class, 'destroyPhoto'])
+            ->name('auth.patient.photo.destroy');
 
         Route::post('patient/profile/phone', [PatientProfileController::class, 'confirmPhone'])
             ->middleware('throttle:auth')

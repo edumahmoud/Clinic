@@ -155,7 +155,7 @@ final class PatientProfileController extends Controller
         }
 
         $request->validate([
-            'photo' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:4096'],
+            'photo' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
         ]);
 
         $file = $request->file('photo');
@@ -181,6 +181,61 @@ final class PatientProfileController extends Controller
 
         // The picture that was replaced is gone from the disk too: a profile photo is
         // replaced, not accumulated.
+        if (is_string($previous) && $previous !== '' && ! str_starts_with($previous, 'http')) {
+            Storage::disk('public')->delete($previous);
+        }
+
+        $fresh = $this->profiles->forUser((string) $user->id);
+
+        return response()->json($this->payload($user->fresh() ?? $user, $fresh));
+    }
+
+    /**
+     * The app's own shape for the picture: `{photo_url}` and nothing else.
+     *
+     * The app posts one file and reads one field; the profile payload it also reads
+     * carries the same URL under `patient`.
+     */
+    public function storePhoto(Request $request): JsonResponse
+    {
+        $answer = $this->uploadPhoto($request);
+
+        return response()->json(['photo_url' => $answer->getData(true)['patient']['photo_url'] ?? null], $answer->getStatusCode());
+    }
+
+    /** Clearing is the same shape, with null: the app draws its own placeholder. */
+    public function destroyPhoto(Request $request): JsonResponse
+    {
+        $answer = $this->deletePhoto($request);
+
+        return response()->json(['photo_url' => null], $answer->getStatusCode());
+    }
+
+    /**
+     * Take the picture off the account.
+     *
+     * The app draws its own placeholder when the answer is null, so clearing is a
+     * successful answer and not an error: the row and the file both go.
+     */
+    public function deletePhoto(Request $request): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $patient = $this->profiles->forUser((string) $user->id);
+
+        if ($patient === null) {
+            return response()->json(['reason' => 'patient_profile_not_found'], 404);
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $patient;
+        $previous = $row['photo_url'] ?? null;
+
+        DB::table('patients')->where('id', (string) $row['id'])->update([
+            'photo_url' => null,
+            'updated_at' => now(),
+        ]);
+
         if (is_string($previous) && $previous !== '' && ! str_starts_with($previous, 'http')) {
             Storage::disk('public')->delete($previous);
         }

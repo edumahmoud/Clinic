@@ -236,6 +236,9 @@ final class PatientAuthController extends Controller
             'patient' => $patient === null ? null : [
                 'id' => (string) $patient->id,
                 'display_name' => (string) $patient->display_name,
+                // The account picture, so a signed-in app draws the face it already
+                // has instead of asking for the profile again.
+                'photo_url' => $this->photoUrl(((array) $patient)['photo_url'] ?? null),
             ],
         ], $status);
     }
@@ -245,6 +248,16 @@ final class PatientAuthController extends Controller
      * says nothing about which part of a sign-in was wrong, and nothing about whether
      * the number has an account.
      */
+    /** The stored path as a URL the app can load, or null when there is no picture. */
+    private function photoUrl(mixed $path): ?string
+    {
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
+    }
+
     private function messageFor(string $reason): string
     {
         return match ($reason) {
