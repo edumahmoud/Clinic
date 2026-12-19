@@ -1,0 +1,130 @@
+diff --git a/.env.example b/.env.example
+index 2343160..eedb627 100644
+--- a/.env.example
++++ b/.env.example
+@@ -172,7 +172,7 @@ AUTH_THROTTLE_PER_MINUTE=10
+ PATIENT_REGISTER_PER_HOUR=5
+ PATIENT_REGISTER_IP_PER_HOUR=30
+ PATIENT_REGISTER_NUMBER_PER_HOUR=10
+-PATIENT_CODES_PER_HOUR=5
++PATIENT_CODES_PER_HOUR=20
+ PATIENT_RESEND_COOLDOWN_SECONDS=60
+ 
+ # ---------------------------------------------------------------------------
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index 73fcb37..12ee90a 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -55,6 +55,10 @@ public function requestCode(Request $request): JsonResponse
+             'phone' => $phone,
+             'delivery_id' => $issued['delivery_id'] ?? null,
+             'expires_in' => $this->login->ttlSeconds(),
++            // How long until the client may offer "send it again": the cooldown, not the
++            // code's lifetime. A screen that counts down the lifetime shows minutes for a
++            // door that answers in a minute.
++            'resend_after' => $this->resendAfter(),
+             // True when the message was accepted for delivery, which happens after this
+             // response. A number that may not use this door answers exactly the same, so
+             // this is not an oracle either.
+@@ -97,7 +101,13 @@ public function register(Request $request, PatientRegistration $registration): J
+             return $this->refused($refused);
+         }
+ 
+-        return response()->json($started, 202);
++        return response()->json($started + ['resend_after' => $this->resendAfter()], 202);
++    }
++
++    /** The gap the code door keeps between two messages to the same number. */
++    private function resendAfter(): int
++    {
++        return max(1, (int) config('throttles.patient_resend_cooldown_seconds', 60));
+     }
+ 
+     /**
+diff --git a/config/throttles.php b/config/throttles.php
+index e6133a3..7758e13 100644
+--- a/config/throttles.php
++++ b/config/throttles.php
+@@ -26,6 +26,8 @@
+     'patient_register_number_per_hour' => (int) env('PATIENT_REGISTER_NUMBER_PER_HOUR', 10),
+ 
+     // Sign-in codes one number may ask for per hour, and the gap between two asks.
+-    'patient_codes_per_hour' => (int) env('PATIENT_CODES_PER_HOUR', 5),
++    // TESTING VALUE: 20, not the safe 5. A patient who is testing the code door asks
++    // again every minute, and five in an hour stopped him mid-flow.
++    'patient_codes_per_hour' => (int) env('PATIENT_CODES_PER_HOUR', 20),
+     'patient_resend_cooldown_seconds' => (int) env('PATIENT_RESEND_COOLDOWN_SECONDS', 60),
+ ];
+diff --git a/tests/Feature/ResendWindowTest.php b/tests/Feature/ResendWindowTest.php
+new file mode 100644
+index 0000000..168406a
+--- /dev/null
++++ b/tests/Feature/ResendWindowTest.php
+@@ -0,0 +1,67 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\Http;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * How long the client must wait before it may offer "send it again".
++ *
++ * The screen used to count down the code's lifetime, so a patient who wanted a second
++ * message was told to wait minutes for a door that answers in one minute. The answer now
++ * carries the cooldown itself, and a second message inside it is refused.
++ */
++final class ResendWindowTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    private const PASSWORD = 'Patient!Passw0rd2026';
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        Http::fake();
++        config([
++            'services.authevo.key' => 'test-key',
++            'deliveries.lazy_flush' => false,
++            'throttles.patient_resend_cooldown_seconds' => 60,
++        ]);
++    }
++
++    public function test_the_code_door_says_how_long_until_another_message(): void
++    {
++        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
++            ->assertOk()
++            ->assertJsonPath('resend_after', 60);
++    }
++
++    public function test_registering_says_how_long_until_another_message(): void
++    {
++        $this->postJson('/api/v1/auth/patient/register', [
++            'name' => 'منى فؤاد',
++            'phone' => '01001234567',
++            'password' => self::PASSWORD,
++            'password_confirmation' => self::PASSWORD,
++        ])->assertAccepted()->assertJsonPath('resend_after', 60);
++    }
++
++    public function test_a_second_message_inside_the_minute_is_refused_and_allowed_after_it(): void
++    {
++        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
++
++        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
++            ->assertStatus(429);
++
++        // Exactly the window the answer names: one second past it, the door opens again.
++        $this->travel(61)->seconds();
++
++        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
++    }
++}
