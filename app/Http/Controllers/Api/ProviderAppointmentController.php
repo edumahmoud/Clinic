@@ -86,6 +86,9 @@ final class ProviderAppointmentController extends Controller
                 'b.name as branch_name',
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
+                // What is owed on the visit, for the desk that collects before the
+                // doctor starts: one subquery, so a row never multiplies.
+                DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
             ])
             ->paginate($perPage);
 
@@ -173,6 +176,8 @@ final class ProviderAppointmentController extends Controller
             'service_name' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_ar' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
+            // G-06: the visit does not start until this says the money is in.
+            'payment_state' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
         ];
     }
 

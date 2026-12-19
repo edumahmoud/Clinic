@@ -247,6 +247,7 @@ Anything still open is listed at the end.
 |---|---|---|
 
 
+| P25-01 | G-06 is decided collection-first (owner, 19 December 2026): the visit order is check-in, collect the payment, start, the doctor's note, close. `AppointmentLifecycle` refuses `start` with `409 payment_not_collected` until the visit's obligation is paid, the desk collects with the `finance` capability on the visit's own branch, and the doctor's list marks an unpaid checked-in visit `ready_to_start: false` | the owner chose collection before disclosure, so no clinical work happens on money the clinic has not taken. The check reads the ledger (the obligation's amount against the transactions actually recorded), not a column a client could set; a visit with nothing owed - a zero price, a row older than obligations, a voided charge - passes, because refusing it would close a door with nothing behind it |
 | Q-01 | `provider_type` has no `CHECK` constraint | the taxonomy is not fixed yet, so the column accepts any value rather than freezing a wrong list |
 | — | Whether a cancelled or rescheduled appointment should notify anyone | no notification/outbox layer exists yet |
 | — | Refund policy on a cross-offering reschedule (partial, fees) | the ledger records what staff decide; no policy is coded |

@@ -10,6 +10,7 @@ use App\Booking\AppointmentLifecycle;
 use App\Booking\AppointmentTransitions;
 use App\Booking\BranchTime;
 use App\Models\User;
+use App\Payments\ObligationService;
 use App\Support\Display;
 use App\Support\FeatureGate;
 use App\Support\ShellContext;
@@ -101,6 +102,84 @@ final class ReceptionDesk extends Component
         $this->refusal = __('app.refusals.'.($result->reason ?? 'unknown_action'));
     }
 
+    /**
+     * Take the money for one visit, at the counter.
+     *
+     * G-06 was decided collection-first on 19 December 2026: the visit does not start
+     * until this has been recorded, so the desk does it between arrival and the doctor.
+     * The amount is what the ledger says is still owed, and the idempotency key is
+     * built from the obligation and that amount, so a double click is one entry rather
+     * than two payments.
+     */
+    public function collect(string $appointmentId, ObligationService $obligations): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+
+        if (! FeatureGate::enabled('G-06')) {
+            $this->refusal = FeatureGate::message('G-06');
+
+            return;
+        }
+
+        $branchId = DB::table('appointments')
+            ->where('provider_id', $this->provider)
+            ->where('id', $appointmentId)
+            ->value('branch_id');
+
+        if ($branchId === null) {
+            $this->refusal = __('app.refusals.appointment_not_found');
+
+            return;
+        }
+
+        // Money is the finance capability's business, on the visit's own branch.
+        if (! (new ProviderAccess($this->actorId()))->mayActOnBranch($this->provider, 'finance', (string) $branchId)) {
+            $this->refusal = __('app.refusals.finance_forbidden');
+
+            return;
+        }
+
+        $obligationId = DB::table('payment_obligations')
+            ->where('provider_id', $this->provider)
+            ->where('appointment_id', $appointmentId)
+            ->orderByDesc('created_at')
+            ->value('id');
+
+        if (! is_string($obligationId)) {
+            $this->refusal = __('app.refusals.nothing_to_collect');
+
+            return;
+        }
+
+        $outstanding = $obligations->outstanding($this->provider, $obligationId);
+
+        if ($outstanding <= 0) {
+            $this->notice = __('app.desk.already_paid');
+
+            return;
+        }
+
+        $outcome = $obligations->record(
+            $this->provider,
+            $obligationId,
+            ObligationService::PAYMENT,
+            $outstanding,
+            'cash',
+            $this->actorId(),
+            'desk:'.$obligationId.':'.$outstanding,
+            'collected_at_desk',
+        );
+
+        if (! $outcome->isSuccess()) {
+            $this->refusal = __('app.refusals.'.($outcome->reason ?? 'unknown_action'));
+
+            return;
+        }
+
+        $this->notice = __('app.desk.collected');
+    }
+
     public function render(): mixed
     {
         $timezone = $this->branch === null ? 'Africa/Cairo' : BranchTime::timezone($this->provider, $this->branch);
@@ -137,6 +216,7 @@ final class ReceptionDesk extends Component
                 return [
                     'id' => (string) $data['id'],
                     'reference' => (string) $data['booking_reference'],
+                    'branch_id' => (string) $data['branch_id'],
                     'status' => (string) $data['status'],
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
@@ -163,6 +243,58 @@ final class ReceptionDesk extends Component
 
         $appointments = array_map(static function (array $appointment) use ($recorded): array {
             $appointment['has_record'] = in_array($appointment['id'], $recorded, true);
+
+            return $appointment;
+        }, $appointments);
+
+        // What is owed on each visit. G-06 was decided collection-first, so the desk
+        // takes the money between arrival and the doctor's start, and the row has to
+        // say what is still due and who may take it. The amount is the ledger's answer,
+        // never the price the row was booked at.
+        /** @var array<string, array{state: string, due: int}> $owed */
+        $owed = [];
+
+        if ($appointments !== []) {
+            $obligations = DB::table('payment_obligations')
+                ->where('provider_id', $this->provider)
+                ->whereIn('appointment_id', array_column($appointments, 'id'))
+                ->orderBy('created_at')
+                ->get(['id', 'appointment_id', 'state', 'amount_minor']);
+
+            $obligationIds = $obligations->map(static fn ($row): string => (string) ((array) $row)['id'])->all();
+
+            $taken = DB::table('payment_transactions')
+                ->whereIn('obligation_id', $obligationIds)
+                ->select('obligation_id', DB::raw("SUM(CASE WHEN type = 'payment' THEN amount_minor ELSE -amount_minor END) as net"))
+                ->groupBy('obligation_id')
+                ->pluck('net', 'obligation_id')
+                ->all();
+
+            foreach ($obligations as $row) {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+                $obligationId = (string) $data['id'];
+
+                $owed[(string) $data['appointment_id']] = [
+                    'state' => (string) $data['state'],
+                    'due' => max(0, (int) $data['amount_minor'] - (int) ($taken[$obligationId] ?? 0)),
+                ];
+            }
+        }
+
+        $provider = $this->provider;
+        $access = new ProviderAccess($this->actorId());
+
+        $appointments = array_map(static function (array $appointment) use ($owed, $provider, $access): array {
+            $obligation = $owed[$appointment['id']] ?? null;
+            $state = $obligation === null ? null : $obligation['state'];
+            $due = $obligation === null ? 0 : $obligation['due'];
+
+            $appointment['payment_state'] = $state;
+            $appointment['amount_due'] = Display::money($due);
+            $appointment['can_collect'] = $due > 0
+                && $state !== 'void'
+                && $access->mayActOnBranch($provider, 'finance', $appointment['branch_id']);
 
             return $appointment;
         }, $appointments);

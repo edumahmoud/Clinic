@@ -276,12 +276,13 @@ Route::prefix('v1')->group(function (): void {
 
         // The doctor's own day on the mobile app: their visits only, and the two
         // decisions they make on one (arrival or no-show). The scope is the doctor's
-        // own profile, and the transition carries the same G-06 gate as the desk's:
-        // a gate that closed the desk but not the doctor would not be a gate.
+        // own profile. This route does not carry gate:G-06: it moves nothing through
+        // the payment transition - arrival and no-show are not the visit's start, and
+        // the money is the desk's business - so closing the desk's transitions must
+        // not close the doctor's own day.
         Route::get('me/doctor/appointments', [DoctorAppointmentController::class, 'index'])
             ->name('me.doctor.appointments.index');
         Route::post('me/doctor/appointments/{appointment}/confirm', [DoctorAppointmentController::class, 'confirm'])
-            ->middleware('gate:G-06')
             ->name('me.doctor.appointments.confirm');
 
         // The signed-in user's own inbox.

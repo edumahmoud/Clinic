@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Booking\BookingService;
 use App\Models\User;
+use App\Payments\ObligationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -182,6 +183,18 @@ final class AppointmentLifecycleApiTest extends TestCase
         // A visit cannot be completed before it starts.
         $this->postJson($base.'/complete')->assertStatus(409)->assertJsonPath('reason', 'transition_not_allowed');
 
+        // G-06 is collection first: the desk takes the money between arrival and the
+        // doctor's start, and the visit does not move until it has.
+        (new ObligationService)->record(
+            $context['provider'],
+            $this->obligationFor($appointmentId),
+            ObligationService::PAYMENT,
+            25000,
+            'cash',
+            $context['member'],
+            'cash-'.$appointmentId,
+        );
+
         $this->postJson($base.'/start')->assertOk()->assertJsonPath('status', 'in_progress');
         $this->postJson($base.'/complete')->assertOk()->assertJsonPath('status', 'completed');
 
@@ -226,6 +239,11 @@ final class AppointmentLifecycleApiTest extends TestCase
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$past.'/no-show', ['reason' => 'did not arrive'])
             ->assertOk()
             ->assertJsonPath('status', 'no_show');
+    }
+
+    private function obligationFor(string $appointmentId): string
+    {
+        return (string) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('id');
     }
 
     /**

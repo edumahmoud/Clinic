@@ -88,6 +88,13 @@
                                         </x-ui.badge>
                                     </td>
                                     <td class="cell-actions">
+                                        @if ($appointment['payment_state'] !== null && ! in_array($appointment['payment_state'], ['paid', 'void'], true))
+                                            <span class="who" style="text-align: end; margin-bottom: 6px;">
+                                                <strong>{{ __('app.desk.due') }} <span class="num">{{ $appointment['amount_due'] }}</span></strong>
+                                                <small>{{ __('app.desk.payment_state.'.$appointment['payment_state']) }}</small>
+                                            </span>
+                                        @endif
+
                                         @if ($appointment['status'] === 'in_progress' && ! $appointment['has_record'])
                                             <span class="who" style="text-align: end; margin-bottom: 6px;">
                                                 <strong>{{ __('app.desk.waiting_record') }}</strong>
@@ -100,6 +107,16 @@
                                         @endif
 
                                         <span class="row" style="justify-content: flex-end;">
+                                            @if ($appointment['can_collect'])
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-secondary btn-sm"
+                                                    wire:click="collect('{{ $appointment['id'] }}')"
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="collect"
+                                                >{{ __('app.desk.collect') }}</button>
+                                            @endif
+
                                             @foreach ($appointment['actions'] as $action)
                                                 <button
                                                     type="button"

@@ -315,13 +315,13 @@ otherwise.
 | `approve` | retired: not routed (legacy `pending_approval` rows only) |
 | `reject` | retired: not routed (legacy `pending_approval` rows only) |
 | `check-in` | `confirmed` → `checked_in` |
-| `start` | `checked_in` → `in_progress` |
+| `start` | `checked_in` → `in_progress`, and only once the visit's obligation is paid (G-06, collection first) |
 | `complete` | `in_progress` → `completed` |
 | `no-show` | `confirmed` → `no_show` |
 
 | Code | `reason` |
 | --- | --- |
-| 409 | `transition_not_allowed` (any other from-state), `no_show_too_early`, `appointment_not_found`, `lock_wait_timeout` |
+| 409 | `transition_not_allowed` (any other from-state), `payment_not_collected` (`start` before the money is recorded), `no_show_too_early`, `appointment_not_found`, `lock_wait_timeout` |
 | 422 | `reason` missing where required |
 
 Rejection frees the slot. Completion and no-show close the reservation and the

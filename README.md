@@ -31,7 +31,7 @@ can never disagree with the screen it came from.
 | Catalogue | branches, services, offerings (price, duration, booking mode, collection policy), weekly doctor schedules and idempotent slot generation |
 | Scheduling | slot generation from a schedule version, availability reads, DST-safe branch-local service dates |
 | Booking | atomic booking under per-doctor/per-date guard rows, idempotency keys, holds and expiry sweep, cancel and reschedule, short readable booking reference (`CF-7K3M9A`) |
-| Lifecycle | check-in, start, complete, no-show, with an append-only status history. A booking is confirmed on the spot: there is no approval step |
+| Lifecycle | check-in, collect, start, complete, no-show, with an append-only status history. A booking is confirmed on the spot: there is no approval step, and collection comes before the visit starts (G-06, decided 19 December 2026): `start` is refused with `409 payment_not_collected` until the visit's obligation is paid |
 | Payments | obligations derived from an append-only cash ledger, payments, refunds, void before money |
 | Marketplace | public provider directory, offerings and availability for any signed-in patient |
 | Medical record | one diagnosis/notes note per visit, immutable, corrected by new rows, with database-enforced author and patient |

@@ -19,8 +19,10 @@ use Illuminate\Support\Facades\DB;
  * doctor_profile_id is not this user's profile is never listed and cannot be moved,
  * whoever the caller is. The only actions here are arrival and no-show, and they take
  * the same AppointmentLifecycle the desk takes, so the state machine and the history
- * are the same ones. The transition carries the same G-06 gate the desk's route
- * carries: closing the gate closes this path too.
+ * are the same ones. This route is not behind gate:G-06: it offers arrival and
+ * no-show only, never the visit's start, so the payment transition it could not
+ * complete is not something closing the desk's transitions should take away from
+ * the doctor's own day.
  */
 final class DoctorAppointmentController extends Controller
 {
@@ -61,19 +63,32 @@ final class DoctorAppointmentController extends Controller
                 'b.name as branch_name',
                 's.name_ar as service_name',
                 's.name_en as service_name_en',
+                // The money side of the same visit, read the way the desk reads it:
+                // one subquery per row, so an appointment with no obligation (or one
+                // whose charge was voided) still appears once.
+                DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
             ]);
 
         $data = $rows->map(static function (object $row): array {
+            $status = (string) $row->status;
+            $paymentState = $row->payment_state === null ? null : (string) $row->payment_state;
+            // G-06, collection first: a checked-in visit whose money is not in is not
+            // ready to start, and the doctor's screen says so instead of offering a
+            // start the transition would refuse.
+            $collected = $paymentState === null || in_array($paymentState, ['paid', 'void'], true);
+
             return [
                 'id' => (string) $row->id,
                 'booking_reference' => (string) $row->booking_reference,
                 'starts_at' => (string) $row->starts_at,
                 'ends_at' => (string) $row->ends_at,
-                'status' => (string) $row->status,
+                'status' => $status,
                 'patient_name' => $row->patient_name ?? $row->patient_user_name,
                 'service_name' => $row->service_name ?? $row->service_name_en,
                 'branch_name' => $row->branch_name,
-                'can_confirm' => in_array((string) $row->status, ['confirmed'], true),
+                'can_confirm' => in_array($status, ['confirmed'], true),
+                'payment_state' => $paymentState,
+                'ready_to_start' => $status === 'checked_in' && $collected,
             ];
         })->all();
 
