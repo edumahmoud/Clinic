@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Auth\PatientLogin;
+use App\Auth\PatientLoginRefused;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Patient\PatientProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,19 +17,26 @@ use Illuminate\Validation\ValidationException;
 /**
  * The patient's own profile: what the mobile app shows on the account screen.
  *
- * The phone is the sign-in handle, so changing it moves the login with it: the user
- * row and the patient row change together, and the new number starts unverified
- * until a code proves it. Nothing here touches a booking or a price.
+ * The phone is the sign-in handle, so it does not change because it was typed. A new
+ * number is proved first: the request answers "pending", a code goes to the new number,
+ * and only the confirmation moves the login onto it. Until then the old number keeps
+ * working, which is what makes a typo harmless and a squatter's claim pointless.
+ *
+ * The name, the date of birth and the email are the patient's own record and change
+ * immediately; nothing here touches a booking or a price.
  */
 final class PatientProfileController extends Controller
 {
-    public function __construct(private readonly PatientLogin $login) {}
+    public function __construct(
+        private readonly PatientLogin $login,
+        private readonly PatientProfile $profiles,
+    ) {}
 
     public function show(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $this->user($request);
 
-        $patient = DB::table('patients')->where('user_id', (string) $user->id)->first();
+        $patient = $this->profiles->forUser((string) $user->id);
 
         if ($patient === null) {
             return response()->json(['reason' => 'patient_profile_not_found'], 404);
@@ -38,9 +47,9 @@ final class PatientProfileController extends Controller
 
     public function update(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $this->user($request);
 
-        $patient = DB::table('patients')->where('user_id', (string) $user->id)->first();
+        $patient = $this->profiles->forUser((string) $user->id);
 
         if ($patient === null) {
             return response()->json(['reason' => 'patient_profile_not_found'], 404);
@@ -73,51 +82,110 @@ final class PatientProfileController extends Controller
             $changes['email'] = $data['email'];
         }
 
-        $newPhone = null;
-
-        if (array_key_exists('phone', $data)) {
-            $newPhone = $this->login->normalize((string) $data['phone']);
-
-            if ($newPhone === null) {
-                throw ValidationException::withMessages(['phone' => 'phone_invalid']);
-            }
-
-            $taken = User::query()
-                ->where('phone', $newPhone)
-                ->where('id', '!=', (string) $user->id)
-                ->exists();
-
-            if ($taken) {
-                throw ValidationException::withMessages(['phone' => 'phone_taken']);
-            }
-
-            $changes['phone'] = $newPhone;
-        }
-
-        if ($changes === []) {
-            return response()->json($this->payload($user, $patient));
-        }
-
-        DB::transaction(function () use ($changes, $newPhone, $patient, $user): void {
+        if ($changes !== []) {
             DB::table('patients')->where('id', (string) $patient->id)->update([
                 ...$changes,
                 'updated_at' => now(),
             ]);
+        }
 
-            if ($newPhone !== null) {
-                // The new number is the sign-in handle from now on, and it is unproven
-                // until a code is issued to it.
-                DB::table('users')->where('id', (string) $user->id)->update([
-                    'phone' => $newPhone,
-                    'phone_verified_at' => null,
-                    'updated_at' => now(),
-                ]);
-            }
-        });
+        if (! array_key_exists('phone', $data)) {
+            $fresh = $this->profiles->forUser((string) $user->id);
 
-        $fresh = DB::table('patients')->where('id', (string) $patient->id)->first();
+            return response()->json($this->payload($user->fresh() ?? $user, $fresh));
+        }
 
-        return response()->json($this->payload($user->fresh(), $fresh));
+        $newPhone = $this->login->normalize((string) $data['phone']);
+
+        if ($newPhone === null) {
+            throw ValidationException::withMessages(['phone' => 'phone_invalid']);
+        }
+
+        $taken = User::query()
+            ->where('phone', $newPhone)
+            ->where('id', '!=', (string) $user->id)
+            ->exists();
+
+        if ($taken) {
+            throw ValidationException::withMessages(['phone' => 'phone_taken']);
+        }
+
+        try {
+            $issued = $this->login->issuePhoneChange($user, $newPhone);
+        } catch (PatientLoginRefused $refused) {
+            return response()->json(
+                array_filter(['reason' => $refused->reason, 'retry_after' => $refused->retryAfter]),
+                $refused->status,
+                $refused->retryAfter === null ? [] : ['Retry-After' => (string) $refused->retryAfter],
+            );
+        }
+
+        $body = [
+            'phone_change_pending' => true,
+            'phone' => $newPhone,
+            'expires_in' => $this->login->ttlSeconds(),
+        ];
+
+        $demoCode = $this->login->demoCodeFor($issued, $newPhone);
+
+        if ($demoCode !== null) {
+            $body['demo_code'] = $demoCode;
+        }
+
+        // 202: the number was accepted for proof, not changed.
+        return response()->json($body, 202);
+    }
+
+    /**
+     * Prove the new number and move the login onto it.
+     */
+    public function confirmPhone(Request $request): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $patient = $this->profiles->forUser((string) $user->id);
+
+        if ($patient === null) {
+            return response()->json(['reason' => 'patient_profile_not_found'], 404);
+        }
+
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:20'],
+            'code' => ['required', 'string', 'max:8'],
+        ]);
+
+        $newPhone = $this->login->normalize((string) $data['phone']);
+
+        if ($newPhone === null) {
+            throw ValidationException::withMessages(['phone' => 'phone_invalid']);
+        }
+
+        try {
+            $confirmed = $this->login->confirmPhoneChange($user, $newPhone, (string) $data['code']);
+        } catch (PatientLoginRefused $refused) {
+            return response()->json(
+                array_filter(['reason' => $refused->reason, 'retry_after' => $refused->retryAfter]),
+                $refused->status,
+                $refused->retryAfter === null ? [] : ['Retry-After' => (string) $refused->retryAfter],
+            );
+        }
+
+        if (! $confirmed) {
+            throw ValidationException::withMessages(['code' => 'code_invalid']);
+        }
+
+        $fresh = $this->profiles->forUser((string) $user->id);
+
+        return response()->json($this->payload($user->fresh() ?? $user, $fresh));
+    }
+
+    private function user(Request $request): User
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        return $user;
     }
 
     /**
@@ -125,10 +193,10 @@ final class PatientProfileController extends Controller
      *
      * @return array{user: array{id: string, name: string, phone: string|null}, patient: array<string, mixed>}
      */
-    private function payload(User $user, object $patient): array
+    private function payload(User $user, ?object $patient): array
     {
         /** @var array<string, mixed> $row */
-        $row = (array) $patient;
+        $row = $patient === null ? [] : (array) $patient;
 
         return [
             'user' => [
@@ -137,13 +205,13 @@ final class PatientProfileController extends Controller
                 'phone' => $user->phone,
             ],
             'patient' => [
-                'id' => (string) $row['id'],
-                'display_name' => (string) $row['display_name'],
-                'phone' => $row['phone'],
-                'date_of_birth' => $row['date_of_birth'],
-                'email' => $row['email'],
-                'locale' => (string) $row['locale'],
-                'status' => (string) $row['status'],
+                'id' => (string) ($row['id'] ?? ''),
+                'display_name' => (string) ($row['display_name'] ?? ''),
+                'phone' => $row['phone'] ?? null,
+                'date_of_birth' => $row['date_of_birth'] ?? null,
+                'email' => $row['email'] ?? null,
+                'locale' => (string) ($row['locale'] ?? 'ar'),
+                'status' => (string) ($row['status'] ?? 'active'),
             ],
         ];
     }

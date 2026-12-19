@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Patient;
 
 use App\Auth\PatientLogin as Codes;
+use App\Auth\PatientLoginRefused;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -15,8 +16,11 @@ use Livewire\Component;
  * A patient signs in with their phone and a one-time code.
  *
  * No password exists for a patient account: the phone is proved once and the session
- * starts the same way the clinic screens' sessions do. Outside production the code is
- * shown on the screen because no SMS provider is connected yet.
+ * starts the same way the clinic screens' sessions do.
+ *
+ * The code is not shown here. A demo deployment with no SMS provider can show it for
+ * the numbers seeded for the demo, and that decision belongs to the sign-in service:
+ * this component only displays what the service was willing to hand over.
  */
 #[Layout('components.layouts.guest')]
 final class PatientLogin extends Component
@@ -29,6 +33,7 @@ final class PatientLogin extends Component
 
     public bool $codeSent = false;
 
+    /** The code a demo deployment is allowed to show. Null everywhere else. */
     public ?string $devCode = null;
 
     public ?string $refusal = null;
@@ -58,11 +63,17 @@ final class PatientLogin extends Component
             return;
         }
 
-        $issued = $codes->issue($normalized);
+        try {
+            $issued = $codes->issue($normalized);
+        } catch (PatientLoginRefused $refused) {
+            $this->refusal = __('app.patient.refusals.'.$refused->reason);
+
+            return;
+        }
 
         $this->phone = $normalized;
         $this->codeSent = true;
-        $this->devCode = app()->isProduction() ? null : $issued['code'];
+        $this->devCode = $codes->demoCodeFor($issued, $normalized);
     }
 
     public function verify(Codes $codes): void
@@ -71,7 +82,20 @@ final class PatientLogin extends Component
         $this->refusal = null;
 
         $normalized = $codes->normalize($this->phone);
-        $user = $normalized === null ? null : $codes->verify($normalized, $this->code);
+
+        if ($normalized === null) {
+            $this->refusal = __('app.patient.code_invalid');
+
+            return;
+        }
+
+        try {
+            $user = $codes->verify($normalized, $this->code);
+        } catch (PatientLoginRefused $refused) {
+            $this->refusal = __('app.patient.refusals.'.$refused->reason);
+
+            return;
+        }
 
         if ($user === null) {
             $this->refusal = __('app.patient.code_invalid');

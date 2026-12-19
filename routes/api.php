@@ -242,6 +242,13 @@ Route::prefix('v1')->group(function (): void {
         Route::get('patient/profile', [PatientProfileController::class, 'show'])->name('patient.profile.show');
         Route::patch('patient/profile', [PatientProfileController::class, 'update'])->name('patient.profile.update');
 
+        // The sign-in phone moves only after the new number proves itself: the request
+        // asks for a code, and this confirms it. The route carries the credential
+        // throttle because the code it accepts is a credential.
+        Route::post('patient/profile/phone', [PatientProfileController::class, 'confirmPhone'])
+            ->middleware('throttle:auth')
+            ->name('patient.profile.phone');
+
         // The caller's own patient and doctor records: a booking needs a patient id
         // and an offering needs a doctor profile.
         Route::get('me/patient', [ProfileController::class, 'showPatient'])->name('me.patient.show');
@@ -252,10 +259,12 @@ Route::prefix('v1')->group(function (): void {
 
         // The doctor's own day on the mobile app: their visits only, and the two
         // decisions they make on one (arrival or no-show). The scope is the doctor's
-        // own profile, and the route is deliberately narrow: it does not open G-06.
+        // own profile, and the transition carries the same G-06 gate as the desk's:
+        // a gate that closed the desk but not the doctor would not be a gate.
         Route::get('me/doctor/appointments', [DoctorAppointmentController::class, 'index'])
             ->name('me.doctor.appointments.index');
         Route::post('me/doctor/appointments/{appointment}/confirm', [DoctorAppointmentController::class, 'confirm'])
+            ->middleware('gate:G-06')
             ->name('me.doctor.appointments.confirm');
 
         // The signed-in user's own inbox.

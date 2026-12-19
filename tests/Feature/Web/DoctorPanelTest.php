@@ -154,6 +154,32 @@ final class DoctorPanelTest extends TestCase
     /**
      * @return array<string, string>
      */
+    public function test_a_visit_note_is_a_404_for_anyone_the_visit_is_not_theirs(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $appointment = $this->makeAppointment(
+            $provider,
+            $branch,
+            $offering,
+            $doctor,
+            $this->makePatient(),
+            null,
+            $this->todayAt(11),
+            $this->todayAt(11, 30),
+        );
+
+        // A signed-in account with no part in this visit - no membership, not the
+        // patient, not the doctor - learns nothing about it, not even that it exists.
+        $this->actingAs(User::query()->findOrFail($this->makeUser()));
+
+        $this->get(route('doctor.record', ['provider' => $provider, 'appointment' => $appointment]))
+            ->assertNotFound();
+    }
+
     private function context(): array
     {
         $provider = $this->makeProvider();

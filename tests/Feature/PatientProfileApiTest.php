@@ -22,7 +22,7 @@ final class PatientProfileApiTest extends TestCase
     /** A signed-in patient with their token and patient record. */
     private function signIn(string $phone = '01001234567'): array
     {
-        $code = $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone])->json('code');
+        $code = $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone])->json('demo_code');
 
         $response = $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => $code]);
 
@@ -72,23 +72,44 @@ final class PatientProfileApiTest extends TestCase
         $this->assertSame('1996-07-28', $row->date_of_birth);
     }
 
-    public function test_a_new_phone_becomes_the_sign_in_number_and_is_unverified(): void
+    public function test_a_new_phone_is_proved_before_it_becomes_the_sign_in_number(): void
     {
         $session = $this->signIn();
 
+        $request = $this->withHeaders($this->headers($session['token']))
+            ->patchJson('/api/v1/patient/profile', ['phone' => '0111 222 3344']);
+
+        $request->assertStatus(202)
+            ->assertJsonPath('phone_change_pending', true)
+            ->assertJsonPath('phone', '+201112223344');
+
+        // Nothing moved yet: the number that signs in is still the old one.
+        $this->assertSame('+201001234567', (string) DB::table('users')->where('id', $session['user_id'])->value('phone'));
+
+        $code = (string) $request->json('demo_code');
+        $this->assertNotSame('', $code);
+
+        // A wrong code changes nothing.
         $this->withHeaders($this->headers($session['token']))
-            ->patchJson('/api/v1/patient/profile', ['phone' => '0111 222 3344'])
+            ->postJson('/api/v1/patient/profile/phone', ['phone' => '01112223344', 'code' => '000000'])
+            ->assertStatus(422);
+
+        $this->assertSame('+201001234567', (string) DB::table('users')->where('id', $session['user_id'])->value('phone'));
+
+        // The right code moves the login onto the new number, proved.
+        $this->withHeaders($this->headers($session['token']))
+            ->postJson('/api/v1/patient/profile/phone', ['phone' => '01112223344', 'code' => $code])
             ->assertOk()
             ->assertJsonPath('patient.phone', '+201112223344')
             ->assertJsonPath('user.phone', '+201112223344');
 
         $user = User::query()->find($session['user_id']);
         $this->assertSame('+201112223344', $user->phone);
-        $this->assertNull($user->phone_verified_at);
+        $this->assertNotNull($user->phone_verified_at);
 
         // The new number signs the same patient in.
-        $code = $this->postJson('/api/v1/auth/patient/code', ['phone' => '01112223344'])->json('code');
-        $again = $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01112223344', 'code' => $code]);
+        $fresh = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01112223344'])->json('demo_code');
+        $again = $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01112223344', 'code' => $fresh]);
 
         $again->assertOk()->assertJsonPath('patient.id', $session['patient_id']);
     }

@@ -8,6 +8,8 @@ use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Booking\BranchTime;
 use App\Models\User;
+use App\Patient\PatientContactRefused;
+use App\Patient\PatientProfile;
 use App\Scheduling\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -89,7 +91,7 @@ final class PatientBook extends Component
         $this->refusal = null;
     }
 
-    public function book(BookingService $bookings): void
+    public function book(BookingService $bookings, PatientProfile $profiles): void
     {
         $this->validate();
         $this->notice = null;
@@ -115,12 +117,16 @@ final class PatientBook extends Component
             return;
         }
 
-        // The name and phone the patient confirms are the ones the clinic will see.
-        DB::table('patients')->where('id', $patientId)->update([
-            'display_name' => $this->patientName,
-            'phone' => $this->patientPhone,
-            'updated_at' => now(),
-        ]);
+        // The name and phone the patient confirms are the ones the clinic will see, and
+        // they are written the same way the profile screen writes them: a trimmed name
+        // and a number in one shape that does not belong to another account.
+        try {
+            $profiles->saveContact((string) $user->id, $this->patientName, $this->patientPhone);
+        } catch (PatientContactRefused $refused) {
+            $this->refusal = __('app.booking.refusals.'.$refused->reason);
+
+            return;
+        }
 
         $providerId = (string) DB::table('doctor_service_branches')
             ->where('id', $this->offeringId)

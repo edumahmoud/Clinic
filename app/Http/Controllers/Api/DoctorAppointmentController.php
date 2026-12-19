@@ -19,8 +19,8 @@ use Illuminate\Support\Facades\DB;
  * doctor_profile_id is not this user's profile is never listed and cannot be moved,
  * whoever the caller is. The only actions here are arrival and no-show, and they take
  * the same AppointmentLifecycle the desk takes, so the state machine and the history
- * are the same ones. This route does not open G-06 and does not depend on it: it is a
- * narrow path with its own two actions.
+ * are the same ones. The transition carries the same G-06 gate the desk's route
+ * carries: closing the gate closes this path too.
  */
 final class DoctorAppointmentController extends Controller
 {

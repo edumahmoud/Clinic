@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Authorization\ProviderAccess;
 use App\Medical\MedicalRecords;
 use App\Medical\MedicalRefused;
 use App\Models\User;
@@ -70,30 +71,70 @@ final class MedicalRecordScreen extends Component
                 'a.starts_at',
                 'a.ends_at',
                 'p.display_name',
+                'p.user_id as patient_user_id',
+                'd.user_id as doctor_user_id',
                 'u.name as doctor_name',
                 'b.name as branch_name',
             ]);
 
-        if ($row !== null) {
-            /** @var array<string, mixed> $data */
-            $data = (array) $row;
-            $this->label = (string) $data['booking_reference']
-                .($data['display_name'] === null ? '' : ' · '.(string) $data['display_name']);
+        // The visit itself is only shown to the two people it belongs to: the patient on
+        // it, and the clinic - its doctor, or a member holding the clinical capability.
+        // Anyone else gets the same answer as a visit that does not exist.
+        abort_unless($row !== null && $this->mayReadVisit($provider, (array) $row), 404);
 
-            $starts = CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone('Africa/Cairo');
-            $ends = CarbonImmutable::parse((string) $data['ends_at'], 'UTC')->setTimezone('Africa/Cairo');
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+        $this->label = (string) $data['booking_reference']
+            .($data['display_name'] === null ? '' : ' · '.(string) $data['display_name']);
 
-            $this->visit = [
-                'patient' => $data['display_name'] === null ? '—' : (string) $data['display_name'],
-                'doctor' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
-                'branch' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
-                'time' => Display::date((string) $data['starts_at'])
-                    .' · '.Display::timeRange($starts->format('H:i'), $ends->format('H:i')),
-                'status' => (string) $data['status'],
-            ];
-        }
+        $starts = CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone('Africa/Cairo');
+        $ends = CarbonImmutable::parse((string) $data['ends_at'], 'UTC')->setTimezone('Africa/Cairo');
+
+        $this->visit = [
+            'patient' => $data['display_name'] === null ? '—' : (string) $data['display_name'],
+            'doctor' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
+            'branch' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
+            'time' => Display::date((string) $data['starts_at'])
+                .' · '.Display::timeRange($starts->format('H:i'), $ends->format('H:i')),
+            'status' => (string) $data['status'],
+        ];
 
         $this->load();
+    }
+
+    /**
+     * Who may see this visit at all: the patient it belongs to, or the clinic that owns
+     * it - the appointment's own doctor, or a member with the clinical capability.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function mayReadVisit(string $provider, array $row): bool
+    {
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        $userId = (string) $user->id;
+        $patientUserId = $row['patient_user_id'] ?? null;
+        $doctorUserId = $row['doctor_user_id'] ?? null;
+
+        if (is_string($patientUserId) && $patientUserId === $userId) {
+            return true;
+        }
+
+        $access = new ProviderAccess($userId);
+
+        if (! $access->isMember($provider)) {
+            return false;
+        }
+
+        if (is_string($doctorUserId) && $doctorUserId === $userId) {
+            return true;
+        }
+
+        return $access->hasCapability($provider, 'clinical');
     }
 
     public function save(MedicalRecords $records): void

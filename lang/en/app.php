@@ -48,7 +48,7 @@ return [
     ],
     'patient' => [
         'login_title' => 'Patient sign in',
-        'login_hint' => 'Enter your mobile number and we send a four-digit code. No password needed.',
+        'login_hint' => 'Enter your mobile number and we send a six-digit code. No password needed.',
         'phone' => 'Mobile number',
         'code' => 'Verification code',
         'code_hint' => 'The code lasts five minutes and works once.',
@@ -108,6 +108,9 @@ return [
         'refusals' => [
             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
             'appointment_not_found' => 'That visit does not exist.',
+            'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
+            'code_limit_reached' => 'Too many codes were requested for this number. Try again shortly.',
+            'code_attempts_exhausted' => 'Too many wrong attempts on this number. Try again shortly.',
         ],
     ],
     'auth' => [
@@ -311,6 +314,8 @@ return [
             'daily_limit_reached' => 'The doctor reached the daily limit.',
             'doctor_busy' => 'The doctor is busy at that time.',
             'provider_unavailable' => 'The clinic is not available for booking.',
+            'phone_taken' => 'That number belongs to another account. Use your own.',
+            'phone_invalid' => 'That mobile number is not valid. Use the form 01xxxxxxxxx.',
         ],
     ],
     'schedule' => [

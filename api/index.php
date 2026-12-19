@@ -10,12 +10,12 @@ foreach (['framework/views', 'framework/cache', 'framework/sessions', 'logs', 'a
     $path = $storage.'/'.$dir;
 
     if (! is_dir($path)) {
-        @mkdir($path, 0777, true);
+        @mkdir($path, 0750, true);
     }
 }
 
 if (! is_dir($bootstrap.'/cache')) {
-    @mkdir($bootstrap.'/cache', 0777, true);
+    @mkdir($bootstrap.'/cache', 0750, true);
 }
 
 if (! is_file($bootstrap.'/providers.php') && is_file($root.'/bootstrap/providers.php')) {

@@ -26,7 +26,7 @@ behind it yet, and is attached in the phase named above when its first route is 
 | Gate | Routes it refuses while closed | Why it is on those routes |
 |---|---|---|
 | G-05 Clinical governance | `POST /providers/{provider}/appointments/{appointment}/medical-record` (write) and `POST /providers/{provider}/medical-records/{record}/corrections` | both are clinical entry: they create the note and the amendment. Reading a note is not clinical entry and is not gated |
-| G-06 Appointment/payment transition | `POST /providers/{provider}/appointments/{appointment}/{action}` (check-in, start, complete, no-show) | the transition truth table is what the owner still has to confirm, and this is the only route that moves an appointment through it. Approval was retired as a product, so `approve` and `reject` are no longer actions of this route |
+| G-06 Appointment/payment transition | `POST /providers/{provider}/appointments/{appointment}/{action}` (check-in, start, complete, no-show) and `POST /me/doctor/appointments/{appointment}/confirm` (check-in, no-show) | the transition truth table is what the owner still has to confirm, and these are the only routes that move an appointment through it. Approval was retired as a product, so `approve` and `reject` are no longer actions of the desk route. The doctor's own route carries the same gate: a gate that closed the desk but not the doctor would not be a gate |
 
 **Both are open by default in `config/gates.php` since 18 December 2026, in every
 environment including production.** The flag remains, so a deployment can close either

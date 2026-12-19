@@ -36,6 +36,12 @@ return [
             'serve' => true,
             'throw' => false,
             'report' => false,
+            // Clinical documents: the process that wrote them reads them, nobody else
+            // on the box does.
+            'permissions' => [
+                'file' => ['public' => 0640, 'private' => 0600],
+                'dir' => ['public' => 0750, 'private' => 0750],
+            ],
         ],
 
         'public' => [
