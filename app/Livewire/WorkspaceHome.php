@@ -144,7 +144,7 @@ final class WorkspaceHome extends Component
                     'provider_id' => $providerId,
                     'provider_name' => (string) $entry['provider_name'],
                     'branch_name' => (string) $branch->name,
-                    'place' => trim(implode(' · ', array_filter([(string) $branch->city, (string) $branch->timezone]))),
+                    'place' => trim(implode(' · ', array_filter([(string) $branch->city, ShellContext::timezoneLabel((string) $branch->timezone)]))),
                     'timezone' => (string) $branch->timezone,
                     'roles' => $entry['roles'],
                     'capabilities' => $entry['capabilities'],

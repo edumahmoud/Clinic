@@ -14,6 +14,8 @@
             <p class="alert" role="alert">{{ $refusal }}</p>
         @endif
 
+        <div class="split">
+        <div class="stack">
         <div class="card">
             <div class="card-head"><h2>{{ __('app.booking.title') }}</h2></div>
 
@@ -83,5 +85,21 @@
                 @endif
             </div>
         @endif
+        </div>
+
+        <aside class="stack">
+            <div class="card">
+                <div class="card-head"><h2>{{ __('app.booking.how') }}</h2></div>
+                <div class="card-body">
+                    <div class="next-list">
+                        <div class="next-item"><span class="n">1</span><div><p>{{ __('app.booking.how_1') }}</p></div></div>
+                        <div class="next-item"><span class="n">2</span><div><p>{{ __('app.booking.how_2') }}</p></div></div>
+                        <div class="next-item"><span class="n">3</span><div><p>{{ __('app.booking.how_3') }}</p></div></div>
+                        <div class="next-item"><span class="n">4</span><div><p>{{ __('app.booking.how_4') }}</p></div></div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+        </div>
     </x-shell>
 </div>

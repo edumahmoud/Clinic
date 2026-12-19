@@ -113,7 +113,14 @@
                             @foreach ($entries as $entry)
                                 <tr wire:key="entry-{{ $loop->index }}">
                                     <td class="num nowrap">{{ $entry['time'] }}</td>
-                                    <td>{{ $entry['type'] }}</td>
+                                    <td>
+                                        @switch($entry['type'])
+                                            @case('payment') {{ __('app.finance.tx.payment') }} @break
+                                            @case('refund') {{ __('app.finance.tx.refund') }} @break
+                                            @case('adjustment') {{ __('app.finance.tx.adjustment') }} @break
+                                            @default {{ $entry['type'] }}
+                                        @endswitch
+                                    </td>
                                     <td class="money">{{ $entry['amount'] }}</td>
                                     <td>{{ $entry['currency'] }}</td>
                                     <td>{{ $entry['actor'] }}</td>
