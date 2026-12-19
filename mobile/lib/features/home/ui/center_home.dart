@@ -174,7 +174,8 @@ class _CenterHomeState extends State<CenterHome> {
               AppSpacing.lg,
               AppSpacing.lg,
               AppSpacing.lg,
-              AppSpacing.xxxl,
+              // Room under the last card so the bar never sits on it.
+              AppSpacing.xxxl + 48,
             ),
             children: <Widget>[
               // A soft teal wash at the top of the page, the palette's own

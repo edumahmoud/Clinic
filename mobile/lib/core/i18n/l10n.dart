@@ -473,7 +473,7 @@ class L10n {
       'nav.account': 'حسابي',
       'home.welcome': 'أهلاً',
       'home.searchHint': 'ابحث عن دكتور أو تخصص أو عيادة',
-      'home.nextAppointment': 'موعدك الجاي',
+      'home.nextAppointment': 'موعدك القادم',
       'home.reschedule': 'تغيير الموعد',
       'home.clinicsNearYou': 'عيادات على المنصة',
       'home.viewAll': 'الكل',

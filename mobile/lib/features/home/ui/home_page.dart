@@ -351,9 +351,9 @@ class NextAppointmentCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
+                // One line, one language: the service as the centre named it.
                 <String>[
                   if (view!.serviceName != null) view!.serviceName!,
-                  if (view!.providerName != null) view!.providerName!,
                 ].join(' · '),
                 style: const TextStyle(
                   fontSize: 12,
@@ -386,27 +386,24 @@ class NextAppointmentCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-              // The action sits at the card's own end: the left in Arabic, the
-              // right in English. Nothing here picks a side by hand.
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: TextButton(
-                  onPressed: onOpen,
-                  style: TextButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.xs,
+                  const SizedBox(width: AppSpacing.sm),
+                  // The action shares the date's row, at the card's own end:
+                  // the left in Arabic, the right in English.
+                  TextButton(
+                    onPressed: onOpen,
+                    style: TextButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: AppColors.primary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    child: Text(actionLabel ?? l10n.t('home.reschedule')),
                   ),
-                  child: Text(actionLabel ?? l10n.t('home.reschedule')),
-                ),
+                ],
               ),
             ],
           ),

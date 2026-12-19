@@ -161,8 +161,8 @@ ThemeData buildAppTheme() {
       // The palette's coral, carried by the dark ink: white on this coral is
       // 2.6:1, and a button nobody can read is not a button.
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.coralLight,
-        foregroundColor: AppColors.text,
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(52),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.button),
