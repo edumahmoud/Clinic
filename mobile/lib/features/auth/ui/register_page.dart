@@ -60,6 +60,7 @@ class _RegisterPageState extends State<RegisterPage> {
           builder: (_) => RegistrationVerificationPage(
             phone: challenge.phone,
             expiresInSeconds: challenge.expiresInSeconds,
+            devCode: challenge.demoCode,
             onVerify: (String code) => scope.session.completeRegistration(
               phone: challenge.phone,
               code: code,

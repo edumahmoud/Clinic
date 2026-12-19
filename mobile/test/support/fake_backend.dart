@@ -31,6 +31,7 @@ class FakeBackend {
   final List<String> requestedPaths = <String>[];
   String? registeredName;
   String? registeredPhone;
+  Map<String, dynamic>? lastRegisterBody;
   String registrationCode = '654321';
 
   late final http.Client client = MockClient(_handle);
@@ -264,6 +265,7 @@ class FakeBackend {
       }
       registeredName = '${body['name']}';
       registeredPhone = '${body['phone']}';
+      lastRegisterBody = body;
       return _json(<String, dynamic>{
         'phone': registeredPhone,
         'expires_at': DateTime.now()

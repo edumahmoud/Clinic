@@ -19,10 +19,15 @@ class RegistrationVerificationPage extends StatefulWidget {
     this.onVerify,
     this.onResend,
     this.expiresInSeconds = 300,
+    this.devCode,
     super.key,
   });
 
   final String phone;
+
+  /// The code, when the deployment hands it back for a seeded number. Shown the
+  /// way the sign-in screen shows it, and for the same reason.
+  final String? devCode;
   final Future<void> Function(String code)? onVerify;
   final Future<void> Function()? onResend;
   final int expiresInSeconds;
@@ -144,6 +149,14 @@ class _RegistrationVerificationPageState
               length: 6,
               onCompleted: (_) => _verify(),
             ),
+            if (widget.devCode != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                l10n.t('auth.devCode', <String, Object?>{'code': widget.devCode}),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+            ],
             if (_error != null) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               Text(

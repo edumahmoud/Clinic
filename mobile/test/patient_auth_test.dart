@@ -23,6 +23,9 @@ void main() {
     expect(challenge.sent, isTrue);
     expect(challenge.expiresInSeconds, greaterThan(0));
     expect(backend.registeredName, 'Nour Hassan');
+    // The API validates `confirmed`, so both fields have to travel.
+    expect(backend.lastRegisterBody?['password_confirmation'],
+        'a long enough password');
     expect(harness.session.status, SessionStatus.signedOut);
   });
 

@@ -21,11 +21,16 @@ class RegistrationChallenge {
     required this.phone,
     required this.expiresInSeconds,
     required this.sent,
+    this.demoCode,
   });
 
   final String phone;
   final int expiresInSeconds;
   final bool sent;
+
+  /// The code itself, on a deployment that answers seeded numbers with it so the
+  /// flow can be walked without a WhatsApp message. Null everywhere else.
+  final String? demoCode;
 }
 
 /// What `POST /auth/patient/code` answers: the normalised phone, how long the
@@ -79,12 +84,16 @@ class AuthRepository {
         'name': name.trim(),
         'phone': phone.trim(),
         'password': password,
+        // The API checks the two fields itself (`confirmed`), so a client that
+        // skipped the comparison cannot create an account with a typo in it.
+        'password_confirmation': password,
       },
     );
     return RegistrationChallenge(
       phone: (json['phone'] as String?) ?? phone.trim(),
       expiresInSeconds: _secondsLeft(json),
       sent: json['sent'] == true,
+      demoCode: json['demo_code'] as String?,
     );
   }
 
