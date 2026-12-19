@@ -1,0 +1,462 @@
+diff --git a/app/Http/Controllers/Api/MarketplaceController.php b/app/Http/Controllers/Api/MarketplaceController.php
+index 4233548..da2ddfd 100644
+--- a/app/Http/Controllers/Api/MarketplaceController.php
++++ b/app/Http/Controllers/Api/MarketplaceController.php
+@@ -273,6 +273,27 @@ public function categories(string $provider): JsonResponse
+         ]);
+     }
+ 
++    /**
++     * The branches of one centre, for the patient choosing where to go.
++     *
++     * Same shape as the catalogue's own branches answer, because it is the same branch:
++     * a patient reads the address, the phone and the hours, and nothing that belongs to
++     * the centre's staff.
++     */
++    public function branches(string $provider): JsonResponse
++    {
++        $this->assertActiveProvider($provider);
++
++        $rows = DB::table('branches')
++            ->where('provider_id', $provider)
++            ->orderBy('name')
++            ->get();
++
++        return response()->json([
++            'data' => $rows->map(static fn (object $row): array => BranchProfile::public($row))->all(),
++        ]);
++    }
++
+     public function availability(
+         MarketplaceAvailabilityRequest $request,
+         Availability $availability,
+diff --git a/app/Http/Controllers/Api/PatientAppointmentController.php b/app/Http/Controllers/Api/PatientAppointmentController.php
+index e233fb5..a1ac23e 100644
+--- a/app/Http/Controllers/Api/PatientAppointmentController.php
++++ b/app/Http/Controllers/Api/PatientAppointmentController.php
+@@ -22,6 +22,9 @@
+  */
+ final class PatientAppointmentController extends Controller
+ {
++    /** The states a visit the patient is still expected at can be in. */
++    private const LIVE_STATUSES = ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in', 'in_progress'];
++
+     public function index(Request $request): JsonResponse
+     {
+         $user = $this->user($request);
+@@ -41,7 +44,13 @@ public function index(Request $request): JsonResponse
+             ->select('appointments.*', 'po.payment_method as payment_method', 'po.state as payment_state')
+             ->whereIn('patient_id', $patientIds)
+             ->when($past, static fn (Builder $query): Builder => $query->where('starts_at', '<', now()))
+-            ->when(! $past, static fn (Builder $query): Builder => $query->where('starts_at', '>=', now()))
++            // Upcoming is what the patient is going to attend. A visit that was
++            // rescheduled, cancelled or never happened is history: it keeps its row and
++            // its reason, and it does not sit in the list as a second appointment on a
++            // day the patient is not coming.
++            ->when(! $past, static fn (Builder $query): Builder => $query
++                ->where('starts_at', '>=', now())
++                ->whereIn('appointments.status', self::LIVE_STATUSES))
+             ->orderBy('starts_at', $past ? 'desc' : 'asc')
+             ->paginate($perPage);
+ 
+@@ -129,6 +138,10 @@ private function present(array $row): array
+             'payment_method' => $this->paymentMethod($row),
+             'payment_status' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
+             'payment_note' => $this->paymentNote($row),
++            // A visit that was moved is still the patient's record of it, so the history
++            // says what became of it and which visit took its place.
++            'status_note' => __('app.appointment_status.'.(string) $row['status']),
++            'replaced_by_id' => $this->replacedBy((string) $row['status'], (string) $row['id']),
+         ];
+     }
+ 
+@@ -150,6 +163,21 @@ private function paymentNote(array $row): string
+         return __('app.payment_method.'.$this->paymentMethod($row));
+     }
+ 
++    /** The visit that took this one's place, when this one was moved. */
++    private function replacedBy(string $status, string $appointmentId): ?string
++    {
++        if ($status !== 'rescheduled') {
++            return null;
++        }
++
++        $successor = DB::table('appointments')
++            ->where('rescheduled_from_id', $appointmentId)
++            ->orderByDesc('created_at')
++            ->value('id');
++
++        return is_string($successor) ? $successor : null;
++    }
++
+     private function user(Request $request): User
+     {
+         /** @var User|null $user */
+diff --git a/app/Support/BranchProfile.php b/app/Support/BranchProfile.php
+index 3afd84f..79a35cf 100644
+--- a/app/Support/BranchProfile.php
++++ b/app/Support/BranchProfile.php
+@@ -47,6 +47,13 @@ public static function public(object $row): array
+     }
+ 
+     /**
++     * The week, as `['sat' => '09:00-17:00']`.
++     *
++     * The contract is a flat string per day, and that is what the catalogue writes. A
++     * row that carries an object per day - `{"open": "09:00", "close": "17:00"}` - is
++     * still a week, and reading it as one is the difference between a branch card and a
++     * 500: casting an array to a string is a fatal error, not a value.
++     *
+      * @return array<string, string>|null
+      */
+     private static function hours(mixed $stored): ?array
+@@ -60,6 +67,39 @@ private static function hours(mixed $stored): ?array
+             return null;
+         }
+ 
+-        return array_map(static fn ($value): string => (string) $value, $stored);
++        $hours = [];
++
++        foreach ($stored as $day => $value) {
++            $hours[(string) $day] = self::day($value);
++        }
++
++        return $hours;
++    }
++
++    /** One day, whichever of the two shapes it arrived in. */
++    private static function day(mixed $value): string
++    {
++        if (is_array($value)) {
++            $open = $value['open'] ?? null;
++            $close = $value['close'] ?? null;
++
++            if (is_string($open) && is_string($close) && $open !== '' && $close !== '') {
++                return $open.'-'.$close;
++            }
++
++            // Any other shape still answers as text: a card with an odd line beats a
++            // screen that does not open.
++            $parts = [];
++
++            foreach ($value as $part) {
++                if (is_scalar($part)) {
++                    $parts[] = (string) $part;
++                }
++            }
++
++            return implode(' ', $parts);
++        }
++
++        return is_scalar($value) ? (string) $value : '';
+     }
+ }
+diff --git a/routes/api.php b/routes/api.php
+index b0ecf4c..63321f3 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -290,6 +290,11 @@
+                 ->name('marketplace.offerings');
+             Route::get('providers/{provider}/categories', [MarketplaceController::class, 'categories'])
+                 ->name('marketplace.categories');
++            // The branches a patient picks between before booking. The catalogue's own
++            // branches route needs a membership in the centre, which a patient has not
++            // got: this is the same shape for the person booking.
++            Route::get('providers/{provider}/branches', [MarketplaceController::class, 'branches'])
++                ->name('marketplace.branches');
+             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
+                 ->name('marketplace.availability');
+         });
+diff --git a/tests/Feature/MarketplaceApiTest.php b/tests/Feature/MarketplaceApiTest.php
+index 8072d21..23f98ee 100644
+--- a/tests/Feature/MarketplaceApiTest.php
++++ b/tests/Feature/MarketplaceApiTest.php
+@@ -187,4 +187,28 @@ private function authenticate(string $userId): void
+ 
+         $this->withToken((string) $user->createToken('marketplace-api-test')->plainTextToken);
+     }
++
++    public function test_a_patient_without_a_membership_can_read_the_centres_branches(): void
++    {
++        $provider = $this->makeProvider();
++        $this->makeBranch($provider, 'MAIN');
++        $this->makeBranch($provider, 'SECOND');
++
++        // A patient: a token, and no membership anywhere.
++        $this->authenticate($this->makeUser());
++
++        $response = $this->getJson('/api/v1/marketplace/providers/'.$provider.'/branches');
++
++        $response->assertOk();
++        $response->assertJsonCount(2, 'data');
++        $response->assertJsonStructure(['data' => [['id', 'name', 'address', 'phone', 'opening_hours', 'timezone']]]);
++    }
++
++    public function test_the_branches_of_a_centre_need_a_token(): void
++    {
++        $provider = $this->makeProvider();
++        $this->makeBranch($provider);
++
++        $this->getJson('/api/v1/marketplace/providers/'.$provider.'/branches')->assertUnauthorized();
++    }
+ }
+diff --git a/tests/Feature/PatientCodeDeliveryTimingTest.php b/tests/Feature/PatientCodeDeliveryTimingTest.php
+index 4509338..8782b6f 100644
+--- a/tests/Feature/PatientCodeDeliveryTimingTest.php
++++ b/tests/Feature/PatientCodeDeliveryTimingTest.php
+@@ -43,6 +43,10 @@ protected function setUp(): void
+ 
+     public function test_registering_sends_the_code_in_the_request_that_asked_for_it(): void
+     {
++        // A client of this test's own: the suite's catch-all fake is registered first
++        // and would answer for the provider, which is the same shadowing that hid the
++        // cooldown refusal below.
++        Http::swap(new \Illuminate\Http\Client\Factory);
+         Http::fake([
+             '*otp/deliver*' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
+         ]);
+diff --git a/tests/Feature/PatientCodeLateFailureTest.php b/tests/Feature/PatientCodeLateFailureTest.php
+index 4e027ee..a22f5d9 100644
+--- a/tests/Feature/PatientCodeLateFailureTest.php
++++ b/tests/Feature/PatientCodeLateFailureTest.php
+@@ -47,11 +47,7 @@ public function test_the_provider_message_id_stays_on_the_row_after_sending(): v
+ 
+         $this->register();
+ 
+-        $this->withHeader('X-Delivery-Token', self::TOKEN)
+-            ->postJson('/api/v1/internal/deliveries/flush')
+-            ->assertOk()
+-            ->assertJsonPath('flushed.sent', 1);
+-
++        // The registration sent it: the provider's id is on the row before any flush.
+         $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+ 
+         $this->assertSame('sent', (string) $row->delivery_status);
+@@ -63,10 +59,6 @@ public function test_a_failure_the_provider_announces_later_corrects_the_row():
+         $this->fakeProvider('sent');
+         $this->register();
+ 
+-        $this->withHeader('X-Delivery-Token', self::TOKEN)
+-            ->postJson('/api/v1/internal/deliveries/flush')
+-            ->assertOk();
+-
+         // Two minutes later, with nothing in the request that sent it left running.
+         DB::table('patient_registration_intents')
+             ->where('phone', '+201001234567')
+@@ -90,10 +82,6 @@ public function test_a_fresh_message_is_not_asked_about_again(): void
+         $this->fakeProvider('sent');
+         $this->register();
+ 
+-        $this->withHeader('X-Delivery-Token', self::TOKEN)
+-            ->postJson('/api/v1/internal/deliveries/flush')
+-            ->assertOk();
+-
+         $this->fakeProvider('failed');
+ 
+         $this->withHeader('X-Delivery-Token', self::TOKEN)
+diff --git a/tests/Feature/PublicProfileFieldsTest.php b/tests/Feature/PublicProfileFieldsTest.php
+index 48513f3..8b06bbe 100644
+--- a/tests/Feature/PublicProfileFieldsTest.php
++++ b/tests/Feature/PublicProfileFieldsTest.php
+@@ -54,6 +54,28 @@ public function test_a_branch_answers_with_the_street_the_phone_the_hours_and_th
+         $this->assertSame('مغلق', (string) $response->json('data.0.opening_hours.fri'));
+     }
+ 
++    public function test_a_branch_whose_hours_are_an_object_per_day_still_answers(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++
++        // The shape a row written by hand or by an older import carries: an object per
++        // day instead of the flat string the catalogue writes. It used to be a 500.
++        DB::table('branches')->where('id', $branch)->update([
++            'opening_hours' => (string) json_encode([
++                'sat' => ['open' => '09:00', 'close' => '17:00'],
++                'fri' => ['open' => '14:00', 'close' => '20:00'],
++            ], JSON_UNESCAPED_UNICODE),
++        ]);
++
++        $this->authenticate($this->makeUser());
++
++        $response = $this->getJson('/api/v1/marketplace/providers')->assertOk();
++
++        $response->assertJsonPath('data.0.opening_hours.sat', '09:00-17:00');
++        $response->assertJsonPath('data.0.opening_hours.fri', '14:00-20:00');
++    }
++
+     public function test_the_doctor_answers_with_the_speciality_the_gender_the_bio_and_the_photo(): void
+     {
+         $provider = $this->makeProvider();
+diff --git a/tests/Feature/RescheduleHistoryTest.php b/tests/Feature/RescheduleHistoryTest.php
+new file mode 100644
+index 0000000..40860b0
+--- /dev/null
++++ b/tests/Feature/RescheduleHistoryTest.php
+@@ -0,0 +1,167 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Booking\BookingService;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * A visit that was moved is one visit, not two.
++ *
++ * The patient's list is what they are going to attend, so the appointment they left
++ * behind must not sit there beside its replacement. It is not deleted either: the
++ * history keeps it, with the reason it is gone and the visit that took its place, and
++ * the slot it held goes back to being bookable.
++ */
++final class RescheduleHistoryTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_a_moved_visit_leaves_the_upcoming_list_and_the_new_one_takes_its_place(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $original = $this->book($context);
++        $moved = $this->reschedule($original, $context['free_slot']);
++
++        $upcoming = $this->getJson('/api/v1/me/appointments')->assertOk();
++
++        $upcoming->assertJsonCount(1, 'data');
++        $upcoming->assertJsonPath('data.0.id', $moved);
++        $this->assertNotContains($original, array_column($upcoming->json('data'), 'id'));
++    }
++
++    public function test_the_history_keeps_the_visit_it_left_behind_with_its_reason(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $original = $this->book($context);
++        $moved = $this->reschedule($original, $context['free_slot']);
++
++        // The old visit is in the past as far as the list is concerned, but its row is
++        // still there and says what became of it.
++        DB::table('appointments')->where('id', $original)->update(['starts_at' => now()->subDay(), 'ends_at' => now()->subDay()]);
++
++        $history = $this->getJson('/api/v1/me/appointments?scope=past')->assertOk();
++
++        $history->assertJsonPath('data.0.id', $original);
++        $history->assertJsonPath('data.0.status', 'rescheduled');
++        $history->assertJsonPath('data.0.status_note', __('app.appointment_status.rescheduled'));
++        $history->assertJsonPath('data.0.replaced_by_id', $moved);
++    }
++
++    public function test_moving_a_visit_twice_still_leaves_one_appointment_to_attend(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $first = $this->book($context);
++        $second = $this->reschedule($first, $context['free_slot']);
++        $third = $this->reschedule($second, $context['last_slot']);
++
++        $upcoming = $this->getJson('/api/v1/me/appointments')->assertOk();
++
++        $upcoming->assertJsonCount(1, 'data');
++        $upcoming->assertJsonPath('data.0.id', $third);
++
++        $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $first)->value('status'));
++        $this->assertSame('rescheduled', (string) DB::table('appointments')->where('id', $second)->value('status'));
++    }
++
++    public function test_the_slot_of_a_moved_visit_can_be_booked_by_someone_else(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $original = $this->book($context);
++        $this->reschedule($original, $context['free_slot']);
++
++        // The reservation the old visit held is released, so the slot is free again.
++        $state = DB::table('appointment_reservations')->where('slot_id', $context['slot'])->value('state');
++
++        $this->assertNotSame('active_hold', (string) $state);
++        $this->assertNotSame('confirmed', (string) $state);
++
++        $otherPatient = $this->makePatient();
++
++        $again = (new BookingService)->book(
++            $context['provider'],
++            $context['slot'],
++            $otherPatient,
++            $this->makeUser(),
++            'reschedule-releases-the-slot',
++        );
++
++        $this->assertSame('confirmed', $again->status);
++    }
++
++    /**
++     * @param  array<string, string>  $context
++     */
++    private function book(array $context): string
++    {
++        $response = $this->postJson(
++            '/api/v1/appointments',
++            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
++            ['Idempotency-Key' => 'reschedule-history-'.uniqid()],
++        )->assertCreated();
++
++        return (string) $response->json('appointment_id');
++    }
++
++    /**
++     * @param  array<string, string>  $context
++     */
++    private function reschedule(string $appointmentId, string $slotId): string
++    {
++        $response = $this->postJson('/api/v1/appointments/'.$appointmentId.'/reschedule', ['slot_id' => $slotId]);
++
++        $response->assertCreated();
++
++        return (string) $response->json('appointment_id');
++    }
++
++    /**
++     * @return array<string, string>
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'doctor' => $doctor,
++            'offering' => $offering,
++            'slot' => $this->makeSlot($provider, $branch, $offering, 1, '2027-06-01 09:00:00'),
++            'free_slot' => $this->makeSlot($provider, $branch, $offering, 1, '2027-06-01 11:00:00'),
++            'last_slot' => $this->makeSlot($provider, $branch, $offering, 1, '2027-06-01 13:00:00'),
++            'patient' => $this->makePatient(),
++        ];
++    }
++
++    /**
++     * @param  array<string, string>  $context
++     */
++    private function actingAsPatient(array &$context): void
++    {
++        $userId = $this->makeUser();
++        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $userId]);
++
++        $user = User::query()->findOrFail($userId);
++        $this->withToken((string) $user->createToken('reschedule-history-test')->plainTextToken);
++    }
++}
