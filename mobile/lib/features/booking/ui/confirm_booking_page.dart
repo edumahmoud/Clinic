@@ -155,11 +155,12 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
                           ),
                   ),
                   _Row(label: l10n.t('booking.patient'), value: patientName),
+                  // Cash at the centre, and nothing else: the patient pays
+                  // when they arrive, so the screen says so before they
+                  // confirm instead of leaving it to the receipt.
                   _Row(
-                    label: l10n.t('appointments.status'),
-                    value: widget.offering.paidOnline
-                        ? l10n.t('booking.payOnline')
-                        : l10n.t('booking.payAtClinic'),
+                    label: l10n.t('booking.payment'),
+                    value: l10n.t('booking.payAtClinicCash'),
                   ),
                 ],
               ),

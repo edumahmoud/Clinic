@@ -119,9 +119,7 @@ class BookingConfirmedPage extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              offering.paidOnline
-                                  ? l10n.t('booking.payOnline')
-                                  : l10n.t('booking.payAtClinic'),
+                              l10n.t('booking.payAtClinicCash'),
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: AppColors.muted,
