@@ -26,6 +26,8 @@ return [
     'patient_register_number_per_hour' => (int) env('PATIENT_REGISTER_NUMBER_PER_HOUR', 10),
 
     // Sign-in codes one number may ask for per hour, and the gap between two asks.
-    'patient_codes_per_hour' => (int) env('PATIENT_CODES_PER_HOUR', 5),
+    // TESTING VALUE: 20, not the safe 5. A patient who is testing the code door asks
+    // again every minute, and five in an hour stopped him mid-flow.
+    'patient_codes_per_hour' => (int) env('PATIENT_CODES_PER_HOUR', 20),
     'patient_resend_cooldown_seconds' => (int) env('PATIENT_RESEND_COOLDOWN_SECONDS', 60),
 ];

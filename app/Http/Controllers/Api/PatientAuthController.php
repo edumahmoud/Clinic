@@ -55,6 +55,10 @@ final class PatientAuthController extends Controller
             'phone' => $phone,
             'delivery_id' => $issued['delivery_id'] ?? null,
             'expires_in' => $this->login->ttlSeconds(),
+            // How long until the client may offer "send it again": the cooldown, not the
+            // code's lifetime. A screen that counts down the lifetime shows minutes for a
+            // door that answers in a minute.
+            'resend_after' => $this->resendAfter(),
             // True when the message was accepted for delivery, which happens after this
             // response. A number that may not use this door answers exactly the same, so
             // this is not an oracle either.
@@ -97,7 +101,13 @@ final class PatientAuthController extends Controller
             return $this->refused($refused);
         }
 
-        return response()->json($started, 202);
+        return response()->json($started + ['resend_after' => $this->resendAfter()], 202);
+    }
+
+    /** The gap the code door keeps between two messages to the same number. */
+    private function resendAfter(): int
+    {
+        return max(1, (int) config('throttles.patient_resend_cooldown_seconds', 60));
     }
 
     /**
