@@ -157,4 +157,32 @@ final class PatientCodeDeliveryTimingTest extends TestCase
         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id=00000000-0000-0000-0000-000000000000')
             ->assertNotFound();
     }
+
+    public function test_a_provider_cooldown_answers_sent_and_keeps_the_code_that_is_on_its_way(): void
+    {
+        Http::fake([
+            '*otp/deliver*' => Http::sequence()
+                ->push(['data' => ['message_id' => 'first-code-message']], 200)
+                ->push(['error' => ['code' => 'RATE_LIMIT_EXCEEDED']], 429),
+        ]);
+
+        // A registration still waiting in the outbox and a sign-in code for the same
+        // number: both are one message to the phone, and the provider refuses the
+        // second inside its cooldown window. The second row must not say "failed" -
+        // the code the patient is waiting for is already on its way.
+        $this->postJson('/api/v1/auth/patient/register', [
+            'name' => 'منى فؤاد',
+            'phone' => '01001234567',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ])->assertAccepted();
+
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
+
+        $row = DB::table('patient_login_codes')->where('phone', '+201001234567')->first();
+
+        $this->assertSame('sent', (string) $row->delivery_status);
+        $this->assertSame('first-code-message', (string) $row->authevo_message_id);
+        $this->assertSame('provider_rate_limited', (string) $row->failure_reason);
+    }
 }
