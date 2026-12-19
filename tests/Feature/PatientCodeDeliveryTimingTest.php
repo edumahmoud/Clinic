@@ -38,6 +38,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'password_confirmation' => self::PASSWORD,
         ])->assertAccepted()->assertJsonPath('delivery', 'queued');
 
+<<<<<<< ours
         // Nothing left the request: the provider is called after the response.
         Http::assertNothingSent();
 
@@ -45,6 +46,17 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'pending',
             (string) DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('delivery_status')
         );
+=======
+        // The answer is the row, not the provider's round trip: the endpoint reports the
+        // message as queued, and the row carries the outcome the deferred attempt wrote.
+        $this->assertSame(
+            1,
+            DB::table('patient_registration_intents')->where('phone', '+201001234567')->count()
+        );
+
+        Http::assertSentCount(1);
+        Http::assertSent(static fn ($request): bool => str_contains($request->url(), '/v1/otp/deliver'));
+>>>>>>> theirs
     }
 
     public function test_the_sign_in_code_answers_before_any_message_is_sent(): void
@@ -52,6 +64,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
         Http::fake();
         config(['services.authevo.key' => 'test-key']);
 
+<<<<<<< ours
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
 
         Http::assertNothingSent();
@@ -60,6 +73,18 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'pending',
             (string) DB::table('patient_login_codes')->where('phone', '+201001234567')->value('delivery_status')
         );
+=======
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+            ->assertOk()
+            ->assertJsonPath('sent', true);
+
+        $this->assertSame(
+            1,
+            DB::table('patient_login_codes')->where('phone', '+201001234567')->count()
+        );
+
+        Http::assertSentCount(1);
+>>>>>>> theirs
     }
 
     public function test_a_delivered_code_is_recorded_as_sent(): void

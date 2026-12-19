@@ -63,8 +63,8 @@ final class PatientRegistration
         // Two budgets guard this door: one per number, so a single number cannot be
         // used to spray registrations, and one per address, so one client cannot sweep
         // a range of numbers.
-        $this->guardRate('patient-register:number:'.$normalized, (int) config('patient_login.registrations_per_hour', 3), 3600);
-        $this->guardRate('patient-register:ip:'.($ip ?? 'unknown'), (int) config('patient_login.registrations_per_ip_hour', 5), 3600);
+        $this->guardRate('patient-register:number:'.$normalized, max(1, (int) config('throttles.patient_register_number_per_hour', 3)), 3600);
+        $this->guardRate('patient-register:ip:'.($ip ?? 'unknown'), max(1, (int) config('throttles.patient_register_ip_per_hour', 5)), 3600);
 
         $code = $this->codes->generateCode();
         $expiresAt = now()->addMinutes($this->codes->ttlMinutes());

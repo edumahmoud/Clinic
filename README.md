@@ -42,6 +42,16 @@ can never disagree with the screen it came from.
 Design decisions and their reasons are in [docs/execution/DECISIONS.md](docs/execution/DECISIONS.md);
 the API shape is in [docs/execution/API_CONTRACT.md](docs/execution/API_CONTRACT.md).
 
+## Demo ceilings
+
+The credential doors are rate-limited: every auth route per address, self-registration
+per address and per number, and sign-in codes per number. The ceilings live in
+`config/throttles.php` and can be raised from the environment (`AUTH_THROTTLE_PER_MINUTE`,
+`PATIENT_REGISTER_PER_HOUR`, `PATIENT_REGISTER_IP_PER_HOUR`,
+`PATIENT_REGISTER_NUMBER_PER_HOUR`, `PATIENT_CODES_PER_HOUR`,
+`PATIENT_RESEND_COOLDOWN_SECONDS`) for a demo period. **Demo values are raised
+temporarily and returned to their defaults before real use.**
+
 ## Running it locally
 
 You need PHP 8.4, Composer, and MySQL 8.4.

@@ -476,14 +476,14 @@ final class PatientLogin
     private function guardRequestRate(string $scope): void
     {
         $cooldownKey = 'patient-login:resend:'.$scope;
-        $cooldown = max(1, (int) config('patient_login.resend_cooldown_seconds', 60));
+        $cooldown = max(1, (int) config('throttles.patient_resend_cooldown_seconds', 60));
 
         if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
             throw new PatientLoginRefused('code_recently_sent', 429, RateLimiter::availableIn($cooldownKey));
         }
 
         $hourlyKey = 'patient-login:hourly:'.$scope;
-        $perHour = max(1, (int) config('patient_login.codes_per_hour', 5));
+        $perHour = max(1, (int) config('throttles.patient_codes_per_hour', 5));
 
         if (RateLimiter::tooManyAttempts($hourlyKey, $perHour)) {
             throw new PatientLoginRefused('code_limit_reached', 429, RateLimiter::availableIn($hourlyKey));
