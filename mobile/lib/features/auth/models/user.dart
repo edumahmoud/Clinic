@@ -96,8 +96,10 @@ class Patient {
 
 /// Two letters for an avatar circle: the first letter of the first two words.
 String initialsOf(String name) {
+  // A doctor's title is not a name: "Dr. Hala Mansour" is HM, not DH.
   final parts = name
       .trim()
+      .replaceFirst(RegExp(r'^(Dr\.|Dr|د\.|د)\s+'), '')
       .split(RegExp(r'\s+'))
       .where((part) => part.isNotEmpty)
       .toList(growable: false);

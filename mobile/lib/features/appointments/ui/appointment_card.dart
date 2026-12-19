@@ -4,7 +4,6 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/initials_avatar.dart';
-import '../../marketplace/data/service_category.dart';
 import '../data/appointment_view.dart';
 
 /// The one appointment card: who, where, when, and what state it is in.
@@ -118,11 +117,12 @@ class AppointmentCard extends StatelessWidget {
   }
 
   String _subtitle(L10n l10n) {
+    // The clinic, and nothing else: the work is the same work on every card
+    // here, and the date and time have their own line.
     final parts = <String>[
-      if (view.serviceName != null && view.doctorName != null)
-        '${view.serviceName!} · ${l10n.t('cat.${categoryOfName(view.serviceName!)}')}',
       if (view.providerName != null) view.providerName!,
-      if (view.branchName != null) view.branchName!,
+      if (view.providerName == null && view.branchName != null)
+        view.branchName!,
     ];
     if (parts.isEmpty) {
       return l10n.t('appointments.details');

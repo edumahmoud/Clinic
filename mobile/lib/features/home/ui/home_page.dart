@@ -407,10 +407,11 @@ class NextAppointmentCard extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                // One line, one language: the service as the centre named it.
-                <String>[
-                  if (view!.serviceName != null) view!.serviceName!,
-                ].join(' · '),
+                // The clinic, not the service: every doctor here does the same
+                // work, and the date and time have their own line below.
+                view!.providerName ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,

@@ -397,25 +397,24 @@ class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage> {
                           ),
                           children: <Widget>[
                             if (_catalogue?.isStale ?? false) const CachedBanner(),
-                            for (final CenterDoctor doctor in doctors)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.only(bottom: AppSpacing.md),
-                                child: DoctorCard(
-                                  doctor: doctor,
-                                  locale: locale,
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => DoctorPage(
-                                        doctor: doctor,
-                                        providerName: widget.providerName ??
-                                            AppConfig.brandName,
-                                        catalogue: catalogue!,
+                            DoctorGrid(
+                              cards: <Widget>[
+                                for (final CenterDoctor doctor in doctors)
+                                  DoctorCard(
+                                    doctor: doctor,
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => DoctorPage(
+                                          doctor: doctor,
+                                          providerName: widget.providerName ??
+                                              AppConfig.brandName,
+                                          catalogue: catalogue!,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
+                              ],
+                            ),
                           ],
                         ),
                       ),

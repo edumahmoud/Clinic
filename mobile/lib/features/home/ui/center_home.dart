@@ -5,7 +5,6 @@ import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/doctor_avatar.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/models/appointment.dart';
@@ -224,20 +223,27 @@ class _CenterHomeState extends State<CenterHome> {
                   ],
                 ),
                 SizedBox(
-                  height: 134,
+                  height: 158,
                   child: doctors.length == 1
-                      ? _DoctorChip(
-                          doctor: doctors.first,
-                          wide: true,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => DoctorPage(
-                                doctor: doctors.first,
-                                providerName: provider.displayName,
-                                catalogue: catalogue!,
+                      // One doctor wears the same tile the lists use, in the
+                      // first column, rather than a full-width band.
+                      ? DoctorGrid(
+                          cards: <Widget>[
+                            DoctorCard(
+                              doctor: doctors.first,
+                              cardColor: doctors.first.cardColor,
+                              avatarSize: 56,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DoctorPage(
+                                    doctor: doctors.first,
+                                    providerName: provider.displayName,
+                                    catalogue: catalogue!,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         )
                       : ListView.separated(
                           scrollDirection: Axis.horizontal,
@@ -364,65 +370,21 @@ class _Header extends StatelessWidget {
 }
 
 class _DoctorChip extends StatelessWidget {
-  const _DoctorChip({
-    required this.doctor,
-    required this.onTap,
-    this.wide = false,
-  });
+  const _DoctorChip({required this.doctor, required this.onTap});
 
   final CenterDoctor doctor;
   final VoidCallback onTap;
 
-  /// The only doctor of the centre fills the row instead of sitting in half of
-  /// it with an empty space beside.
-  final bool wide;
-
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        child: Container(
-          // Wide enough for a full name on two lines rather than a cut one.
-          width: wide ? null : 172,
-          padding: const EdgeInsets.all(AppSpacing.md),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              DoctorAvatar(
-                name: doctor.name,
-                id: doctor.id,
-                gender: doctor.gender,
-                photoUrl: doctor.photoUrl,
-                size: 40,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                doctor.name,
-                maxLines: 2,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                doctor.subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: AppColors.muted),
-              ),
-            ],
-          ),
-        ),
-      ),
+    // The same card the doctor lists use, so a doctor looks the same wherever
+    // the patient meets them.
+    return DoctorCard(
+      doctor: doctor,
+      cardColor: doctor.cardColor,
+      width: 172,
+      avatarSize: 56,
+      onTap: onTap,
     );
   }
 }

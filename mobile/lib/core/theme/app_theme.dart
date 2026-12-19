@@ -45,6 +45,9 @@ class AppRadius {
   const AppRadius._();
 
   static const double card = 12;
+  /// The doctor cards: generous corners, so the face and the name sit in a
+  /// soft tile rather than a list row.
+  static const double tile = 22;
   static const double field = 10;
   static const double button = 10;
   static const double pill = 999;

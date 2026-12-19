@@ -262,15 +262,12 @@ class _DoctorCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
+                        // The speciality is the same word on every card in
+                        // this list, so the line carries the branch only.
                         Text(
-                          <String>[
-                            if ((offering.doctorSpecialty ?? '').isNotEmpty)
-                              offering.doctorSpecialty!
-                            else
-                              serviceName,
-                            if ((offering.branchName ?? '').isNotEmpty)
-                              offering.branchName!,
-                          ].join(' · '),
+                          (offering.branchName ?? '').isNotEmpty
+                              ? offering.branchName!
+                              : providerName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

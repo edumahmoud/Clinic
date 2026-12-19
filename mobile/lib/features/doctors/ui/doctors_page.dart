@@ -243,26 +243,26 @@ class _DoctorsPageState extends State<DoctorsPage> {
                               icon: Icons.search_off_rounded,
                             ),
                           ),
-                        ...found.asMap().entries.map(
-                          (MapEntry<int, CenterDoctor> entry) => Padding(
-                            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                            child: DoctorCard(
-                              doctor: entry.value,
-                              locale: locale,
-                              cardColor: entry.value.cardColor,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => DoctorPage(
-                                    doctor: entry.value,
-                                    providerName:
-                                        widget.providerName ?? AppConfig.brandName,
-                                    catalogue: catalogue,
+                        if (found.isNotEmpty)
+                          DoctorGrid(
+                            cards: <Widget>[
+                              for (final CenterDoctor doctor in found)
+                                DoctorCard(
+                                  doctor: doctor,
+                                  cardColor: doctor.cardColor,
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => DoctorPage(
+                                        doctor: doctor,
+                                        providerName: widget.providerName ??
+                                            AppConfig.brandName,
+                                        catalogue: catalogue,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
+                            ],
                           ),
-                        ),
                       ],
                     ),
                   );
@@ -312,78 +312,178 @@ Color doctorTint(String? chosen, String id) =>
 Color doctorTintBorder(String? chosen, String id) =>
     doctorCardColor(chosen, id).withValues(alpha: 0.35);
 
-class DoctorCard extends StatelessWidget {
+/// A doctor, as every list shows them: their face, big and ringed in their own
+/// colour, over a wash of that colour, and their name under it.
+///
+/// Nothing else. The work is the same work on every card here, and the details
+/// a patient needs before booking are one tap away on the doctor's own page.
+class DoctorCard extends StatefulWidget {
   const DoctorCard({
     required this.doctor,
-    required this.locale,
     required this.onTap,
     this.cardColor,
+    this.width,
+    this.avatarSize = 64,
+    super.key,
   });
 
   final CenterDoctor doctor;
-  final String locale;
   final VoidCallback onTap;
 
   /// The centre's colour for this doctor's card. Null wears the palette's
-  /// teal.
+  /// colour for this id.
   final String? cardColor;
+
+  /// A fixed width for the card in a row; the lists let it fill the row.
+  final double? width;
+  final double avatarSize;
+
+  @override
+  State<DoctorCard> createState() => _DoctorCardState();
+}
+
+class _DoctorCardState extends State<DoctorCard> {
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: doctorTint(cardColor, doctor.id),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: doctorTintBorder(cardColor, doctor.id)),
+    final doctor = widget.doctor;
+    final Color accent = doctorCardColor(widget.cardColor, doctor.id);
+
+    final Widget face = Container(
+      // A white ring and a glow of the doctor's own colour: the face lifts off
+      // the surface instead of sitting flat on it.
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: accent.withValues(alpha: 0.38),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
-          child: Row(
-            children: <Widget>[
-              DoctorAvatar(
-                name: doctor.name,
-                id: doctor.id,
-                gender: doctor.gender,
-                photoUrl: doctor.photoUrl,
-                size: 44,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
+        ],
+      ),
+      child: DoctorAvatar(
+        name: doctor.name,
+        id: doctor.id,
+        gender: doctor.gender,
+        photoUrl: doctor.photoUrl,
+        size: widget.avatarSize,
+      ),
+    );
+
+    return AnimatedScale(
+      // Pressed, the card gives a little under the finger.
+      scale: _pressed ? 0.97 : 1,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOut,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: accent.withValues(alpha: 0.20),
+              blurRadius: 20,
+              spreadRadius: -4,
+              offset: const Offset(0, 10),
+            ),
+            BoxShadow(
+              color: const Color(0x0F1F2A33),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Material(
+          // A very light wash of the doctor's colour: not flat white, and not a
+          // gradient.
+          color: accent.withValues(alpha: 0.11),
+          borderRadius: BorderRadius.circular(AppRadius.tile),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (bool down) {
+              if (_pressed != down) {
+                setState(() => _pressed = down);
+              }
+            },
+            child: SizedBox(
+              width: widget.width,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
+                    face,
+                    const SizedBox(height: AppSpacing.md),
                     Text(
-                      // The whole name, on two lines if it needs them.
                       doctor.name,
+                      textAlign: TextAlign.center,
                       maxLines: 2,
                       style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.25,
                         color: AppColors.text,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      doctor.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.muted,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, color: AppColors.subtle),
-            ],
+            ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The doctor cards in two columns, so a card keeps the shape of a tile
+/// instead of stretching into a full-width band.
+class DoctorGrid extends StatelessWidget {
+  const DoctorGrid({
+    required this.cards,
+    this.spacing = AppSpacing.md,
+    super.key,
+  });
+
+  final List<Widget> cards;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> rows = <Widget>[];
+    for (int i = 0; i < cards.length; i += 2) {
+      final bool hasSecond = i + 1 < cards.length;
+      rows.add(
+        // Both cards in a row take the height of the taller one, so the row
+        // reads as one band even when one name wraps and the other does not.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(child: cards[i]),
+              SizedBox(width: spacing),
+              Expanded(
+                child: hasSecond ? cards[i + 1] : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      );
+      rows.add(SizedBox(height: spacing));
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: rows,
     );
   }
 }
