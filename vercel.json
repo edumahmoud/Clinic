@@ -17,6 +17,14 @@
       "dest": "/public/build/$1"
     },
     {
+      "src": "/branding/(.*)",
+      "dest": "/public/branding/$1"
+    },
+    {
+      "src": "/manifest.json",
+      "dest": "/public/manifest.json"
+    },
+    {
       "src": "/favicon.ico",
       "dest": "/public/favicon.ico"
     },
