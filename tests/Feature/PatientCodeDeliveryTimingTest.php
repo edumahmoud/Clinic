@@ -41,8 +41,12 @@ final class PatientCodeDeliveryTimingTest extends TestCase
         ]);
     }
 
-    public function test_registering_answers_without_calling_the_provider(): void
+    public function test_registering_sends_the_code_in_the_request_that_asked_for_it(): void
     {
+        Http::fake([
+            '*otp/deliver*' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
+        ]);
+
         $response = $this->postJson('/api/v1/auth/patient/register', [
             'name' => 'منى فؤاد',
             'phone' => '01001234567',
@@ -51,17 +55,43 @@ final class PatientCodeDeliveryTimingTest extends TestCase
         ]);
 
         $response->assertAccepted()
-            ->assertJsonPath('delivery', 'queued')
+            ->assertJsonPath('delivery', 'sent')
             ->assertJsonPath('sent', true);
 
-        // Nothing left the request: the provider is called by the flush, later.
-        Http::assertNothingSent();
+        // The provider was called by this request, not by a cron later on.
+        Http::assertSentCount(1);
 
-        $this->assertSame(
-            'pending',
-            (string) DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('delivery_status')
-        );
+        $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+
+        $this->assertSame('sent', (string) $row->delivery_status);
+        $this->assertSame('msg-1', (string) $row->authevo_message_id);
         $this->assertNotNull($response->json('delivery_id'));
+    }
+
+    public function test_a_provider_failure_is_answered_with_its_reason(): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake([
+            '*otp/deliver*' => Http::response(['error' => ['code' => 'INVALID_PHONE']], 422),
+        ]);
+
+        $response = $this->postJson('/api/v1/auth/patient/register', [
+            'name' => 'منى فؤاد',
+            'phone' => '01001234567',
+            'password' => self::PASSWORD,
+            'password_confirmation' => self::PASSWORD,
+        ]);
+
+        // The answer is the failure, not a hopeful "sent".
+        $response->assertAccepted()
+            ->assertJsonPath('delivery', 'failed')
+            ->assertJsonPath('sent', false)
+            ->assertJsonPath('failure_reason', 'INVALID_PHONE');
+
+        $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+
+        $this->assertSame('failed', (string) $row->delivery_status);
+        $this->assertSame('INVALID_PHONE', (string) $row->failure_reason);
     }
 
     public function test_the_sign_in_code_is_sent_by_the_request_that_asks_for_it(): void
@@ -89,12 +119,14 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'password_confirmation' => self::PASSWORD,
         ])->assertAccepted();
 
+        // The shape a request that died leaves behind: the message written, nothing
+        // sent. The cron is the net under it.
+        $this->leaveOneWaiting('+201001234567');
+
         $this->withHeader('X-Delivery-Token', self::TOKEN)
             ->postJson('/api/v1/internal/deliveries/flush')
             ->assertOk()
             ->assertJsonPath('flushed.sent', 1);
-
-        Http::assertSentCount(1);
 
         $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
 
@@ -112,6 +144,8 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'password_confirmation' => self::PASSWORD,
         ])->assertAccepted();
 
+        $this->leaveOneWaiting('+201001234567');
+
         $this->withHeader('X-Delivery-Token', self::TOKEN)
             ->postJson('/api/v1/internal/deliveries/flush')
             ->assertOk();
@@ -120,8 +154,6 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             ->postJson('/api/v1/internal/deliveries/flush')
             ->assertOk()
             ->assertJsonPath('flushed.sent', 0);
-
-        Http::assertSentCount(1);
     }
 
     public function test_the_flush_door_is_shut_without_the_token(): void
@@ -144,19 +176,32 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'password_confirmation' => self::PASSWORD,
         ])->assertAccepted()->json('delivery_id');
 
-        // Registration answered without sending; the client's first poll is what pushes
-        // the message out, so a patient sitting on the code screen is not left waiting
-        // for traffic that never comes.
-        Http::assertNothingSent();
-
+        // The code went out with the registration itself, so the poll confirms it
+        // rather than being what pushes it.
         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$id)
             ->assertOk()
             ->assertJsonPath('delivery', 'sent');
 
-        Http::assertSentCount(1);
-
         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id=00000000-0000-0000-0000-000000000000')
             ->assertNotFound();
+    }
+
+    /** A message written to a row and never sent: what a request that died leaves. */
+    private function leaveOneWaiting(string $phone): void
+    {
+        $id = (string) DB::table('patient_registration_intents')->where('phone', $phone)->value('id');
+
+        DB::table('patient_registration_intents')->where('id', $id)->update([
+            'delivery_status' => 'pending',
+            'authevo_message_id' => null,
+        ]);
+
+        app(\App\Auth\PatientCodeDispatcher::class)->queue(
+            \App\Auth\PatientCodeDispatcher::REGISTRATION,
+            $id,
+            $phone,
+            '123456',
+        );
     }
 
     public function test_a_provider_cooldown_is_not_a_failed_code(): void

@@ -51,6 +51,80 @@ final class PatientCodeDispatcher
     }
 
     /**
+     * Send this one row inside the request that asked for it.
+     *
+     * A patient who taps "send me a code" is waiting on the phone in their hand, so the
+     * request that writes the code sends it: the outbox is for the platform's cron and
+     * for anything a request could not finish, not a place a message waits while nobody
+     * is looking. The answer is the row's real outcome - the provider's message id when
+     * it took the message, the reason when it did not - never an assumption that it
+     * went out.
+     *
+     * @return array{status: string, reason: string|null, message_id: string|null}
+     */
+    public function sendNow(string $table, string $id): array
+    {
+        $claimed = DB::table($table)
+            ->where('id', $id)
+            ->where('delivery_status', 'pending')
+            ->update(['delivery_status' => 'sending']);
+
+        // Another request claimed it first; whatever it found is the answer.
+        if ($claimed === 1) {
+            $this->deliver($table, $id);
+        }
+
+        $row = DB::table($table)->where('id', $id)->first(['delivery_status', 'failure_reason', 'authevo_message_id']);
+
+        if ($row === null) {
+            return ['status' => 'unknown', 'reason' => null, 'message_id' => null];
+        }
+
+        /** @var array<string, mixed> $fields */
+        $fields = (array) $row;
+
+        return [
+            'status' => (string) ($fields['delivery_status'] ?? 'unknown'),
+            'reason' => is_string($fields['failure_reason'] ?? null) ? (string) $fields['failure_reason'] : null,
+            'message_id' => is_string($fields['authevo_message_id'] ?? null) ? (string) $fields['authevo_message_id'] : null,
+        ];
+    }
+
+    /**
+     * Messages that have waited longer than they should have, for the log.
+     *
+     * @return array<int, array{table: string, id: string, waited_seconds: int}>
+     */
+    public function stale(int $olderThanSeconds = 60, int $limit = 20): array
+    {
+        $stale = [];
+        $cutoff = now()->subSeconds(max(0, $olderThanSeconds));
+
+        foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
+            $rows = DB::table($table)
+                ->whereIn('delivery_status', ['pending', 'sending'])
+                ->where('created_at', '<=', $cutoff)
+                ->orderBy('created_at')
+                ->limit($limit)
+                ->get(['id', 'created_at']);
+
+            foreach ($rows as $row) {
+                /** @var array<string, mixed> $fields */
+                $fields = (array) $row;
+                $createdAt = Carbon::parse((string) ($fields['created_at'] ?? 'now'));
+
+                $stale[] = [
+                    'table' => $table,
+                    'id' => (string) ($fields['id'] ?? ''),
+                    'waited_seconds' => max(0, (int) $createdAt->diffInSeconds(now())),
+                ];
+            }
+        }
+
+        return $stale;
+    }
+
+    /**
      * Send what is waiting, oldest first, and record the outcome on each row.
      *
      * @return array{claimed: int, sent: int, failed: int}

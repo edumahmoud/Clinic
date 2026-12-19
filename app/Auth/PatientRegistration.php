@@ -38,7 +38,7 @@ final class PatientRegistration
     /**
      * Ask for a code, and hold the account until the code comes back.
      *
-     * @return array{phone: string, delivery_id: string, expires_at: string, sent: bool, delivery: string, demo_code: ?string}
+     * @return array{phone: string, delivery_id: string, expires_at: string, sent: bool, delivery: string, failure_reason: ?string, demo_code: ?string}
      *
      * @throws PatientLoginRefused
      */
@@ -91,10 +91,14 @@ final class PatientRegistration
             'created_at' => now(),
         ]);
 
-        // WhatsApp takes seconds and the patient is waiting on a phone: the message is
-        // written to the row, encrypted, and sent by the flush - nothing in this request
-        // waits on the provider.
+        // The message is written to the row and then sent here, in this request: a
+        // patient who just gave their number is watching for the code, and a message
+        // left in the outbox is a message that arrives when something else happens to
+        // run. The provider has a ten second ceiling, and the row records whatever it
+        // answered.
         $this->dispatcher->queue(PatientCodeDispatcher::REGISTRATION, $intentId, $normalized, $code);
+
+        $delivery = $this->dispatcher->sendNow(PatientCodeDispatcher::REGISTRATION, $intentId);
 
         // The demo deployment answers the seeded numbers with the code, exactly as the
         // sign-in door does; every other number is only ever told that a message was
@@ -105,10 +109,11 @@ final class PatientRegistration
             'phone' => $normalized,
             'delivery_id' => $intentId,
             'expires_at' => $expiresAt->toIso8601String(),
-            // Accepted for delivery, not delivered: the attempt happens after this
-            // response and writes its outcome on the intent.
-            'sent' => true,
-            'delivery' => 'queued',
+            // What the provider actually answered, not what was hoped for: `sent`
+            // only when it took the message, and the reason when it did not.
+            'sent' => $delivery['status'] === 'sent',
+            'delivery' => $delivery['status'] === 'sent' ? 'sent' : 'failed',
+            'failure_reason' => $delivery['status'] === 'sent' ? null : $delivery['reason'],
             'demo_code' => $demo,
         ];
     }

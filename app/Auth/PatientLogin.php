@@ -198,7 +198,9 @@ final class PatientLogin
 
         app(PatientCodeDispatcher::class)->queue(PatientCodeDispatcher::SIGN_IN, $codeId, $newPhone, $code);
 
-        $sent = true;
+        // Sent inside this request, like every other door that hands out a code.
+        $sent = app(PatientCodeDispatcher::class)
+            ->sendNow(PatientCodeDispatcher::SIGN_IN, $codeId)['status'] === 'sent';
 
         Log::info('patient phone change code issued', [
             'request_id' => $requestId,

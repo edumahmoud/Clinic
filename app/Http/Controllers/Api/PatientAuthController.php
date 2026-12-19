@@ -51,9 +51,14 @@ final class PatientAuthController extends Controller
             return $this->refused($refused);
         }
 
-        // This deployment has no queue worker: the request that fills the outbox drains
-        // it, and anything an earlier request left behind. Guarded, because a delivery
-        // must never fail the request that asked for it.
+        // The code is sent by the request that asked for it. The patient is looking at
+        // the phone in their hand: a message waiting on a cron is a message that shows
+        // up a minute late, and the answer below says what the provider actually did
+        // with it.
+        $delivery = $this->sendNow(PatientCodeDispatcher::SIGN_IN, $issued['delivery_id'] ?? null);
+
+        // Anything an earlier request left behind is drained as well, so a message that
+        // lost its request is not stuck until the cron finds it.
         $this->drainDeliveries();
 
         // The same answer for every number: whether an account exists, and whether it
@@ -66,10 +71,12 @@ final class PatientAuthController extends Controller
             // code's lifetime. A screen that counts down the lifetime shows minutes for a
             // door that answers in a minute.
             'resend_after' => $this->resendAfter(),
-            // True when the message was accepted for delivery, which happens after this
-            // response. A number that may not use this door answers exactly the same, so
-            // this is not an oracle either.
-            'sent' => $issued['sent'],
+            // True only when the provider took the message, which this request found
+            // out for itself. A number that may not use this door answers exactly the
+            // same, so this is not an oracle either.
+            'sent' => $delivery['status'] === 'sent',
+            'delivery' => $delivery['status'],
+            'failure_reason' => $delivery['reason'],
         ];
 
         $demoCode = $this->login->demoCodeFor($issued, $phone);
@@ -279,6 +286,25 @@ final class PatientAuthController extends Controller
      * moment never send one code twice, and the batch is small: a request that finds a
      * backlog pays seconds, not minutes.
      */
+    /**
+     * @return array{status: string, reason: string|null, message_id: string|null}
+     */
+    private function sendNow(string $table, ?string $id): array
+    {
+        if ($id === null || $id === '') {
+            return ['status' => 'unknown', 'reason' => null, 'message_id' => null];
+        }
+
+        try {
+            return app(PatientCodeDispatcher::class)->sendNow($table, $id);
+        } catch (Throwable $exception) {
+            // A delivery must never fail the request that asked for it.
+            Log::warning('patient code send failed in the request', ['error' => $exception->getMessage()]);
+
+            return ['status' => 'failed', 'reason' => 'provider_unreachable', 'message_id' => null];
+        }
+    }
+
     private function drainDeliveries(): void
     {
         try {

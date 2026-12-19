@@ -51,7 +51,10 @@ final class PatientCodeDelivery
         $response = Http::withToken($key)
             ->acceptJson()
             ->asJson()
-            ->timeout(15)
+            // Ten seconds is the ceiling: a patient is holding a phone, and a request
+            // that waits longer than this has already failed them. What the provider
+            // said - or that it said nothing - is recorded on the row.
+            ->timeout(10)
             ->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
             ->post(rtrim((string) config('services.authevo.base_url', 'https://api.authevo.dev'), '/').'/v1/otp/deliver', [
                 'phone' => $phone,
