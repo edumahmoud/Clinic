@@ -167,16 +167,13 @@ jobs:
         if: ${{ steps.tests.outcome == 'failure' }}
         run: |
           set -uo pipefail
-          { grep -B2 -A25 -E 'FAILED|Tests:|Failed asserting' /tmp/tests.log || true; } | head -300 > clinicflow-failures.txt
-          echo "=== targeted rerun of the login suite ===" >> clinicflow-failures.txt
-          php artisan test --without-tty --filter='PatientLoginApiTest' >> clinicflow-failures.txt 2>&1 || true
-          head -60 clinicflow-failures.txt
-          git config user.name "ClinicFlow agent"
-          git config user.email "agent@clinicflow.local"
-          git add clinicflow-failures.txt
-          git commit -m "Record the failing tests" || true
-          git fetch --no-tags origin design/web-mockups
-          git push origin "HEAD:design/web-mockups" || true
+          { grep -B2 -A25 -E 'FAILED|Tests:|Failed asserting' /tmp/tests.log || true; } | head -300 > /tmp/clinicflow-failures.txt
+          echo "=== targeted rerun of the login suite ===" >> /tmp/clinicflow-failures.txt
+          php artisan test --without-tty --filter='PatientLoginApiTest' >> /tmp/clinicflow-failures.txt 2>&1 || true
+          head -60 /tmp/clinicflow-failures.txt
+          # A failed run publishes nothing. Not the patch, not a note about it: the
+          # branch is what deploys, so a red run must leave it exactly as it was. The
+          # reason is in the job log and in the diagnosis below.
           exit 1
 
       - name: Smoke journey over HTTP
