@@ -1026,6 +1026,44 @@ void main() {
     );
   });
 
+  // The next-appointment card with a doctor's face on it. A test cannot load a
+  // network photo, so the seat shows the initials disc; on a phone the same
+  // circle holds the photo, cropped to it.
+  testWidgets('golden: next appointment with a face, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(
+      harness.screen(
+        Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(16),
+            child: NextAppointmentCard(
+              view: AppointmentView(
+                appointment: Appointment.fromJson(FakeBackend().appointment()),
+                providerName: 'مركز إتقان لطب الأسنان',
+                doctorName: 'د. رانيا محمود',
+                doctorId: 'doc-rania',
+                serviceName: 'متابعة',
+                doctorPhotoUrl: 'https://example.test/rania.jpg',
+              ),
+              onOpen: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    // The photo cannot load here, so the frame is pumped by hand and the failed
+    // request is taken off the record; the card itself falls back to the disc.
+    for (int i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+    }
+    tester.takeException();
+    await tester.pump(const Duration(milliseconds: 120));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/46_next_appointment_face_ar.png'),
+    );
+  });
+
   testWidgets('golden: appointment card', (tester) async {
     final harness = await harnessFor(tester, locale: 'en');
     final backend = FakeBackend();
