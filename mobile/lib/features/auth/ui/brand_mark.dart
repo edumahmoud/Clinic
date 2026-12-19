@@ -22,7 +22,10 @@ class BrandMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = AppConfig.centerIcon.trim();
-    if (icon.isEmpty && bare) {
+    // The bare form is the brand's own lockup, always: the two words and the
+    // calligraphy, in the file's colours. A centre's square app icon is not a
+    // lockup and has no place on the auth screens, so it never stands in here.
+    if (bare) {
       // The brand's own lockup, exactly as it ships: the calligraphy with
       // «مركز» above it and «لطب الأسنان» below, in the file's own colours.
       // Nothing is keyed out, knocked out, recoloured or cropped; only the

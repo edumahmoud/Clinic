@@ -47,11 +47,16 @@ class AuthScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A share of the screen, not of what is left after the keyboard: the coral
-    // keeps its size when a field is focused.
     final double screenHeight = MediaQuery.sizeOf(context).height;
-    final double headerHeight =
-        (screenHeight * headerRatio).clamp(200.0, 400.0);
+    final double keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final bool typing = keyboard > 0;
+    // The coral takes its share of the screen. While the keyboard is up the
+    // page below it is short, so the block gives height back to the form: it
+    // keeps its shape and the mark stays whole, but the fields are not left
+    // with a strip to work in.
+    final double headerHeight = ((typing ? screenHeight - keyboard : screenHeight) *
+            headerRatio)
+        .clamp(typing ? 132.0 : 200.0, 400.0);
     // The mark is sized from the coral it sits in, not from the screen: the
     // block's height less the same air above and below, so a shorter coral
     // gets a smaller mark and the artwork is never cut by the edge or the wave.
@@ -80,10 +85,12 @@ class AuthScaffold extends StatelessWidget {
                   (innerMin - (footer == null ? 0.0 : footerSpace))
                       .clamp(0.0, double.infinity);
 
+              // The page scrolls; the keyboard is handled by the scaffold
+              // shrinking the body, so a focused field is scrolled above it
+              // and nothing is hidden behind the keyboard or drawn over.
               return SingleChildScrollView(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.viewInsetsOf(context).bottom,
-                ),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
