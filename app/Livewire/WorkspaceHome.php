@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Membership\Workspace;
 use App\Models\User;
+use App\Support\ShellContext;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -29,6 +30,9 @@ final class WorkspaceHome extends Component
 
         return view('livewire.workspace-home', [
             'entries' => $workspace,
+            'roleLabel' => $user instanceof User
+                ? ShellContext::roleLabel((string) $user->id, $workspace[0]['provider_id'] ?? null)
+                : null,
         ]);
     }
 }
