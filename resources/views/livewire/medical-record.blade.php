@@ -12,6 +12,8 @@
             <p class="alert" role="alert">{{ $refusal }}</p>
         @endif
 
+        <div class="split">
+            <div class="stack">
         @if ($record !== null)
             <div class="card">
                 <div class="card-head"><h2>{{ __('app.record.title') }}</h2></div>
@@ -54,5 +56,21 @@
                 </form>
             </div>
         @endif
+            </div>
+
+            <aside class="stack">
+                <div class="card">
+                    <div class="card-head"><h2>{{ __('app.desk.progress') }}</h2></div>
+                    <div class="card-body">
+                        <div class="steps">
+                            <div class="step done"><span class="bullet">1</span><div><p class="label">{{ __('app.desk.step.check-in') }}</p></div></div>
+                            <div class="step done"><span class="bullet">2</span><div><p class="label">{{ __('app.desk.step.start') }}</p></div></div>
+                            <div class="step {{ $record === null ? 'now' : 'done' }}"><span class="bullet">3</span><div><p class="label">{{ __('app.desk.step.record') }}</p><p class="note">{{ $record === null ? __('app.desk.waiting_record_reason') : __('app.record.saved') }}</p></div></div>
+                            <div class="step pending"><span class="bullet">4</span><div><p class="label">{{ __('app.desk.step.complete') }}</p></div></div>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </div>
     </x-shell>
 </div>

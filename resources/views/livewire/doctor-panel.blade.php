@@ -4,6 +4,24 @@
         :heading="__('app.doctor.title')"
         :sub="__('app.doctor.hint')"
     >
+        @php
+            $counts = ['waiting' => 0, 'in_progress' => 0, 'completed' => 0];
+            foreach ($appointments as $row) {
+                if ($row['status'] === 'checked_in' || $row['status'] === 'confirmed') { $counts['waiting']++; }
+                if ($row['status'] === 'in_progress') { $counts['in_progress']++; }
+                if ($row['status'] === 'completed') { $counts['completed']++; }
+            }
+        @endphp
+
+        @if ($appointments !== [])
+            <div class="stats">
+                <x-ui.stat :label="__('app.today.appointments')" :value="count($appointments)" :foot="__('app.doctor.hint')" />
+                <x-ui.stat :label="__('app.today.waiting')" :value="$counts['waiting']" :foot="__('app.desk.step.check-in')" />
+                <x-ui.stat :label="__('app.appointment_status.in_progress')" :value="$counts['in_progress']" :foot="__('app.desk.step.record')" />
+                <x-ui.stat :label="__('app.today.done')" :value="$counts['completed']" :foot="__('app.desk.step.complete')" />
+            </div>
+        @endif
+
         <div class="card">
             @if ($appointments === [])
                 <x-ui.empty
