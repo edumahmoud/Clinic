@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -327,8 +328,17 @@ final class PatientProfileController extends Controller
         return '/api/v1/patients/'.$patientId.'/photo?v='.$version;
     }
 
-    /** The stored value as a URL the app can load, or null when there is no picture. */
-    private function photoUrl(mixed $path): ?string
+    /**
+     * The stored value as a URL the app can load, or null when there is no picture.
+     *
+     * A row written before the picture moved into the database holds a path on the old
+     * public disk. Handing that path back is only honest when the file is still there:
+     * on a host whose disk does not survive a deploy the URL answers 404, and a screen
+     * given a URL that fails draws nothing at all. So the file is checked, and the row
+     * is what answers when the file is gone - or null, which the app draws as its own
+     * placeholder, when neither exists.
+     */
+    private function photoUrl(mixed $path, string $patientId): ?string
     {
         if (! is_string($path) || $path === '') {
             return null;
@@ -338,13 +348,38 @@ final class PatientProfileController extends Controller
             return $path;
         }
 
-        // A picture saved before this change is a path on the old public disk; it is
-        // still served as it was, so an existing photo does not break on deploy.
         if (! str_starts_with($path, '/')) {
-            return asset('storage/'.ltrim($path, '/'));
+            $legacy = ltrim($path, '/');
+
+            if (Storage::disk('public')->exists($legacy)) {
+                return asset('storage/'.$legacy);
+            }
+
+            return $this->storedPhotoUrl($patientId);
         }
 
         return url($path);
+    }
+
+    /** The URL of the picture in the row, versioned by its bytes, or null. */
+    private function storedPhotoUrl(string $patientId): ?string
+    {
+        if ($patientId === '') {
+            return null;
+        }
+
+        $photo = DB::table('patient_photos')->where('patient_id', $patientId)->first(['bytes_base64']);
+
+        if ($photo === null) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $photo;
+
+        $bytes = base64_decode((string) ($row['bytes_base64'] ?? ''), true);
+
+        return $this->photoPath($patientId, substr(hash('sha256', is_string($bytes) ? $bytes : ''), 0, 12));
     }
 
     private function user(Request $request): User
@@ -380,7 +415,7 @@ final class PatientProfileController extends Controller
                 'email' => $row['email'] ?? null,
                 'locale' => (string) ($row['locale'] ?? 'ar'),
                 'status' => (string) ($row['status'] ?? 'active'),
-                'photo_url' => $this->photoUrl($row['photo_url'] ?? null),
+                'photo_url' => $this->photoUrl($row['photo_url'] ?? null, (string) ($row['id'] ?? '')),
             ],
         ];
     }

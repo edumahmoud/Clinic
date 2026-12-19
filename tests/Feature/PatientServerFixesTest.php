@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -248,6 +249,35 @@ final class PatientServerFixesTest extends TestCase
 
         // The bytes go with it: a cleared picture is not still answerable at its old URL.
         $this->get($url)->assertNotFound();
+    }
+
+    public function test_a_photo_left_on_the_old_disk_is_never_handed_back_as_a_dead_url(): void
+    {
+        Storage::fake('public');
+
+        $userId = $this->makeUser();
+        $patientId = $this->makePatient($userId);
+
+        // The shape an older upload left behind: a path on a disk that does not survive
+        // a deploy. The file is not there any more.
+        DB::table('patients')->where('id', $patientId)->update(['photo_url' => 'patient-photos/old.jpg']);
+
+        $this->authenticate($userId);
+
+        // No file and no row: no URL at all, so the app draws its own placeholder
+        // instead of an image that fails to load.
+        $this->getJson('/api/v1/patient/profile')->assertOk()->assertJsonPath('patient.photo_url', null);
+
+        // With a picture saved since the change, the row answers even though the old
+        // column still names the disk.
+        $this->post('/api/v1/auth/patient/photo', [
+            'photo' => UploadedFile::fake()->image('me.jpg', 200, 200),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        $url = (string) $this->getJson('/api/v1/patient/profile')->json('patient.photo_url');
+
+        $this->assertStringContainsString('/api/v1/patients/'.$patientId.'/photo', $url);
+        $this->get($url)->assertOk();
     }
 
     public function test_a_file_that_is_not_a_picture_is_refused(): void
