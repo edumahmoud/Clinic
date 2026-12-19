@@ -1,41 +1,899 @@
-diff --git a/app/Auth/PatientLogin.php b/app/Auth/PatientLogin.php
-index e6fb0e4..837069d 100644
---- a/app/Auth/PatientLogin.php
-+++ b/app/Auth/PatientLogin.php
-@@ -297,13 +297,20 @@ public function patientFor(User $user): ?object
-      */
-     public function mayUsePatientDoor(string $phone): bool
-     {
--        $userId = DB::table('users')->where('phone', $phone)->value('id');
-+        $user = DB::table('users')->where('phone', $phone)->first(['id', 'account_status']);
+diff --git a/README.md b/README.md
+index 18e6ffd..dfbd842 100644
+--- a/README.md
++++ b/README.md
+@@ -31,7 +31,7 @@ ## What is built
+ | Catalogue | branches, services, offerings (price, duration, booking mode, collection policy), weekly doctor schedules and idempotent slot generation |
+ | Scheduling | slot generation from a schedule version, availability reads, DST-safe branch-local service dates |
+ | Booking | atomic booking under per-doctor/per-date guard rows, idempotency keys, holds and expiry sweep, cancel and reschedule, short readable booking reference (`CF-7K3M9A`) |
+-| Lifecycle | check-in, start, complete, no-show, with an append-only status history. A booking is confirmed on the spot: there is no approval step |
++| Lifecycle | check-in, collect, start, complete, no-show, with an append-only status history. A booking is confirmed on the spot: there is no approval step, and collection comes before the visit starts (G-06, decided 19 December 2026): `start` is refused with `409 payment_not_collected` until the visit's obligation is paid |
+ | Payments | obligations derived from an append-only cash ledger, payments, refunds, void before money |
+ | Marketplace | public provider directory, offerings and availability for any signed-in patient |
+ | Medical record | one diagnosis/notes note per visit, immutable, corrected by new rows, with database-enforced author and patient |
+diff --git a/app/Booking/AppointmentLifecycle.php b/app/Booking/AppointmentLifecycle.php
+index bd7982d..d24712e 100644
+--- a/app/Booking/AppointmentLifecycle.php
++++ b/app/Booking/AppointmentLifecycle.php
+@@ -4,6 +4,7 @@
  
--        if ($userId === null) {
-+        if ($user === null) {
-             return true;
-         }
+ namespace App\Booking;
  
--        return $this->mayUsePatientDoorForUser((string) $userId);
-+        // A suspended or closed account is not sent a code: issuing one would spend a
-+        // message on an account this door will refuse anyway, and would tell whoever
-+        // holds the number that the account is still here.
-+        if ((string) $user->account_status !== 'active') {
-+            return false;
-+        }
++use App\Payments\ObligationService;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Support\Facades\DB;
+ use InvalidArgumentException;
+@@ -80,6 +81,15 @@ public function transition(
+                     return new BookingResult('conflict', null, 'transition_not_allowed');
+                 }
+ 
++                // G-06, decided by the owner on 19 December 2026: collection first.
++                // A visit starts only after the desk has recorded the payment for it,
++                // so the doctor never begins work the clinic has not been paid for.
++                // The ledger decides, not a column someone can set: the obligation's
++                // state is derived from the transactions that were actually recorded.
++                if ($action === 'start' && ! $this->hasCollected($providerId, $appointmentId)) {
++                    return new BookingResult('conflict', null, 'payment_not_collected');
++                }
 +
-+        return $this->mayUsePatientDoorForUser((string) $user->id);
+                 $startsAt = CarbonImmutable::parse((string) $current['starts_at'], 'UTC');
+ 
+                 if ($action === 'no-show') {
+@@ -138,6 +148,45 @@ public function transition(
+         }
      }
  
-     public function mayUsePatientDoorForUser(string $userId): bool
-diff --git a/tests/Feature/ProductionHardeningTest.php b/tests/Feature/ProductionHardeningTest.php
-index 78b72bf..fd7fc08 100644
---- a/tests/Feature/ProductionHardeningTest.php
-+++ b/tests/Feature/ProductionHardeningTest.php
-@@ -20,7 +20,7 @@ public function test_the_public_health_page_hides_the_server_version_in_producti
++    /**
++     * Whether the money for this visit is in.
++     *
++     * The obligation's amount was snapshotted at booking and the transactions are the
++     * only record of what was taken and given back, so the answer is the same one the
++     * finance screen shows. A visit with nothing owed passes: a booking whose price is
++     * zero, a row written before obligations existed, and a charge the clinic voided
++     * all have no money left to collect, and refusing them would close a door with
++     * nothing behind it.
++     */
++    private function hasCollected(string $providerId, string $appointmentId): bool
++    {
++        $obligation = DB::table('payment_obligations')
++            ->where('provider_id', $providerId)
++            ->where('appointment_id', $appointmentId)
++            ->orderByDesc('created_at')
++            ->first(['id', 'state', 'amount_minor']);
++
++        if ($obligation === null) {
++            return true;
++        }
++
++        if ((string) $obligation->state === 'void') {
++            return true;
++        }
++
++        $taken = (int) DB::table('payment_transactions')
++            ->where('obligation_id', (string) $obligation->id)
++            ->where('type', ObligationService::PAYMENT)
++            ->sum('amount_minor');
++
++        $givenBack = (int) DB::table('payment_transactions')
++            ->where('obligation_id', (string) $obligation->id)
++            ->where('type', ObligationService::REFUND)
++            ->sum('amount_minor');
++
++        return $taken - $givenBack >= (int) $obligation->amount_minor;
++    }
++
+     /**
+      * Approval commits the capacity that was waiting: the deadline goes away with
+      * the wait, because a confirmed reservation has no expiry.
+diff --git a/app/Http/Controllers/Api/DoctorAppointmentController.php b/app/Http/Controllers/Api/DoctorAppointmentController.php
+index aaaa4bf..4342480 100644
+--- a/app/Http/Controllers/Api/DoctorAppointmentController.php
++++ b/app/Http/Controllers/Api/DoctorAppointmentController.php
+@@ -19,8 +19,10 @@
+  * doctor_profile_id is not this user's profile is never listed and cannot be moved,
+  * whoever the caller is. The only actions here are arrival and no-show, and they take
+  * the same AppointmentLifecycle the desk takes, so the state machine and the history
+- * are the same ones. The transition carries the same G-06 gate the desk's route
+- * carries: closing the gate closes this path too.
++ * are the same ones. This route is not behind gate:G-06: it offers arrival and
++ * no-show only, never the visit's start, so the payment transition it could not
++ * complete is not something closing the desk's transitions should take away from
++ * the doctor's own day.
+  */
+ final class DoctorAppointmentController extends Controller
+ {
+@@ -61,19 +63,32 @@ public function index(Request $request): JsonResponse
+                 'b.name as branch_name',
+                 's.name_ar as service_name',
+                 's.name_en as service_name_en',
++                // The money side of the same visit, read the way the desk reads it:
++                // one subquery per row, so an appointment with no obligation (or one
++                // whose charge was voided) still appears once.
++                DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
+             ]);
+ 
+         $data = $rows->map(static function (object $row): array {
++            $status = (string) $row->status;
++            $paymentState = $row->payment_state === null ? null : (string) $row->payment_state;
++            // G-06, collection first: a checked-in visit whose money is not in is not
++            // ready to start, and the doctor's screen says so instead of offering a
++            // start the transition would refuse.
++            $collected = $paymentState === null || in_array($paymentState, ['paid', 'void'], true);
++
+             return [
+                 'id' => (string) $row->id,
+                 'booking_reference' => (string) $row->booking_reference,
+                 'starts_at' => (string) $row->starts_at,
+                 'ends_at' => (string) $row->ends_at,
+-                'status' => (string) $row->status,
++                'status' => $status,
+                 'patient_name' => $row->patient_name ?? $row->patient_user_name,
+                 'service_name' => $row->service_name ?? $row->service_name_en,
+                 'branch_name' => $row->branch_name,
+-                'can_confirm' => in_array((string) $row->status, ['confirmed'], true),
++                'can_confirm' => in_array($status, ['confirmed'], true),
++                'payment_state' => $paymentState,
++                'ready_to_start' => $status === 'checked_in' && $collected,
+             ];
+         })->all();
+ 
+diff --git a/app/Http/Controllers/Api/ProviderAppointmentController.php b/app/Http/Controllers/Api/ProviderAppointmentController.php
+index 1824d0e..ea3e123 100644
+--- a/app/Http/Controllers/Api/ProviderAppointmentController.php
++++ b/app/Http/Controllers/Api/ProviderAppointmentController.php
+@@ -86,6 +86,9 @@ public function index(Request $request, string $provider): JsonResponse
+                 'b.name as branch_name',
+                 's.name_ar as service_name_ar',
+                 's.name_en as service_name_en',
++                // What is owed on the visit, for the desk that collects before the
++                // doctor starts: one subquery, so a row never multiplies.
++                DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
+             ])
+             ->paginate($perPage);
+ 
+@@ -173,6 +176,8 @@ private function present(array $row): array
+             'service_name' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
+             'service_name_ar' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
+             'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
++            // G-06: the visit does not start until this says the money is in.
++            'payment_state' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
+         ];
+     }
+ 
+diff --git a/app/Livewire/ReceptionDesk.php b/app/Livewire/ReceptionDesk.php
+index 8ae857c..a5c1091 100644
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -10,6 +10,7 @@
+ use App\Booking\AppointmentTransitions;
+ use App\Booking\BranchTime;
+ use App\Models\User;
++use App\Payments\ObligationService;
+ use App\Support\Display;
+ use App\Support\FeatureGate;
+ use App\Support\ShellContext;
+@@ -101,6 +102,84 @@ public function act(string $appointmentId, string $action, AppointmentLifecycle
+         $this->refusal = __('app.refusals.'.($result->reason ?? 'unknown_action'));
+     }
+ 
++    /**
++     * Take the money for one visit, at the counter.
++     *
++     * G-06 was decided collection-first on 19 December 2026: the visit does not start
++     * until this has been recorded, so the desk does it between arrival and the doctor.
++     * The amount is what the ledger says is still owed, and the idempotency key is
++     * built from the obligation and that amount, so a double click is one entry rather
++     * than two payments.
++     */
++    public function collect(string $appointmentId, ObligationService $obligations): void
++    {
++        $this->notice = null;
++        $this->refusal = null;
++
++        if (! FeatureGate::enabled('G-06')) {
++            $this->refusal = FeatureGate::message('G-06');
++
++            return;
++        }
++
++        $branchId = DB::table('appointments')
++            ->where('provider_id', $this->provider)
++            ->where('id', $appointmentId)
++            ->value('branch_id');
++
++        if ($branchId === null) {
++            $this->refusal = __('app.refusals.appointment_not_found');
++
++            return;
++        }
++
++        // Money is the finance capability's business, on the visit's own branch.
++        if (! (new ProviderAccess($this->actorId()))->mayActOnBranch($this->provider, 'finance', (string) $branchId)) {
++            $this->refusal = __('app.refusals.finance_forbidden');
++
++            return;
++        }
++
++        $obligationId = DB::table('payment_obligations')
++            ->where('provider_id', $this->provider)
++            ->where('appointment_id', $appointmentId)
++            ->orderByDesc('created_at')
++            ->value('id');
++
++        if (! is_string($obligationId)) {
++            $this->refusal = __('app.refusals.nothing_to_collect');
++
++            return;
++        }
++
++        $outstanding = $obligations->outstanding($this->provider, $obligationId);
++
++        if ($outstanding <= 0) {
++            $this->notice = __('app.desk.already_paid');
++
++            return;
++        }
++
++        $outcome = $obligations->record(
++            $this->provider,
++            $obligationId,
++            ObligationService::PAYMENT,
++            $outstanding,
++            'cash',
++            $this->actorId(),
++            'desk:'.$obligationId.':'.$outstanding,
++            'collected_at_desk',
++        );
++
++        if (! $outcome->isSuccess()) {
++            $this->refusal = __('app.refusals.'.($outcome->reason ?? 'unknown_action'));
++
++            return;
++        }
++
++        $this->notice = __('app.desk.collected');
++    }
++
+     public function render(): mixed
      {
-         $this->app->detectEnvironment(static fn (): string => 'production');
+         $timezone = $this->branch === null ? 'Africa/Cairo' : BranchTime::timezone($this->provider, $this->branch);
+@@ -137,6 +216,7 @@ public function render(): mixed
+                 return [
+                     'id' => (string) $data['id'],
+                     'reference' => (string) $data['booking_reference'],
++                    'branch_id' => (string) $data['branch_id'],
+                     'status' => (string) $data['status'],
+                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
+                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
+@@ -167,6 +247,58 @@ public function render(): mixed
+             return $appointment;
+         }, $appointments);
  
--        $response = $this->getJson('/');
-+        $response = $this->getJson('/health');
++        // What is owed on each visit. G-06 was decided collection-first, so the desk
++        // takes the money between arrival and the doctor's start, and the row has to
++        // say what is still due and who may take it. The amount is the ledger's answer,
++        // never the price the row was booked at.
++        /** @var array<string, array{state: string, due: int}> $owed */
++        $owed = [];
++
++        if ($appointments !== []) {
++            $obligations = DB::table('payment_obligations')
++                ->where('provider_id', $this->provider)
++                ->whereIn('appointment_id', array_column($appointments, 'id'))
++                ->orderBy('created_at')
++                ->get(['id', 'appointment_id', 'state', 'amount_minor']);
++
++            $obligationIds = $obligations->map(static fn ($row): string => (string) ((array) $row)['id'])->all();
++
++            $taken = DB::table('payment_transactions')
++                ->whereIn('obligation_id', $obligationIds)
++                ->select('obligation_id', DB::raw("SUM(CASE WHEN type = 'payment' THEN amount_minor ELSE -amount_minor END) as net"))
++                ->groupBy('obligation_id')
++                ->pluck('net', 'obligation_id')
++                ->all();
++
++            foreach ($obligations as $row) {
++                /** @var array<string, mixed> $data */
++                $data = (array) $row;
++                $obligationId = (string) $data['id'];
++
++                $owed[(string) $data['appointment_id']] = [
++                    'state' => (string) $data['state'],
++                    'due' => max(0, (int) $data['amount_minor'] - (int) ($taken[$obligationId] ?? 0)),
++                ];
++            }
++        }
++
++        $provider = $this->provider;
++        $access = new ProviderAccess($this->actorId());
++
++        $appointments = array_map(static function (array $appointment) use ($owed, $provider, $access): array {
++            $obligation = $owed[$appointment['id']] ?? null;
++            $state = $obligation === null ? null : $obligation['state'];
++            $due = $obligation === null ? 0 : $obligation['due'];
++
++            $appointment['payment_state'] = $state;
++            $appointment['amount_due'] = Display::money($due);
++            $appointment['can_collect'] = $due > 0
++                && $state !== 'void'
++                && $access->mayActOnBranch($provider, 'finance', $appointment['branch_id']);
++
++            return $appointment;
++        }, $appointments);
++
+         $counts = ['expected' => 0, 'arrived' => 0, 'waiting' => 0, 'done' => 0];
  
-         $response->assertOk()->assertJsonPath('status', 'ok');
-         $this->assertArrayNotHasKey('server_version', (array) $response->json());
+         foreach ($appointments as $appointment) {
+diff --git a/app/Payments/ObligationService.php b/app/Payments/ObligationService.php
+index b2dab1b..9a9ea84 100644
+--- a/app/Payments/ObligationService.php
++++ b/app/Payments/ObligationService.php
+@@ -350,6 +350,27 @@ public function netPaidFor(string $obligationId): int
+         return $this->netPaid($obligationId);
+     }
+ 
++    /**
++     * What is still owed on one obligation, in minor units.
++     *
++     * The amount snapshotted at booking minus what the ledger holds: the same
++     * arithmetic the payment cap uses, exposed so the desk can ask before it takes
++     * money and so the visit gate and the collection button agree.
++     */
++    public function outstanding(string $providerId, string $obligationId): int
++    {
++        $amount = DB::table('payment_obligations')
++            ->where('provider_id', $providerId)
++            ->where('id', $obligationId)
++            ->value('amount_minor');
++
++        if ($amount === null) {
++            return 0;
++        }
++
++        return max(0, (int) $amount - $this->netPaid($obligationId));
++    }
++
+     private function netPaid(string $obligationId): int
+     {
+         $payments = (int) DB::table('payment_transactions')
+diff --git a/config/gates.php b/config/gates.php
+index d1c94bb..4384b04 100644
+--- a/config/gates.php
++++ b/config/gates.php
+@@ -55,10 +55,13 @@
+ 
+     'G-06' => [
+         'name' => 'Appointment and payment transition',
+-        // Same terms as G-05: the decision is recorded, the default stays closed, and the
+-        // environment that wants the routes opens the gate explicitly.
++        // Decided by the owner on 19 December 2026: collection first. The order is
++        // check-in, collect, start, note, close, and AppointmentLifecycle enforces it -
++        // a visit does not start until the ledger says the money for it is in. The
++        // switch stays as a kill switch for the transition routes; it is no longer an
++        // open question, so docs/execution/OPEN_GATES.md no longer lists it.
+         'enabled' => env('GATE_G06_BOOKING_TRANSITIONS', false),
+-        'message' => 'Booking transitions are not enabled: the appointment/payment truth table still needs the owner to confirm payment-first approval behaviour.',
++        'message' => 'Booking transitions are not enabled in this environment: the appointment/payment order is decided (the payment is collected before the visit starts) and this deployment has closed the routes.',
+     ],
+ 
+     'G-07' => [
+diff --git a/docs/execution/API_CONTRACT.md b/docs/execution/API_CONTRACT.md
+index 207c1a0..df109d9 100644
+--- a/docs/execution/API_CONTRACT.md
++++ b/docs/execution/API_CONTRACT.md
+@@ -315,13 +315,13 @@ ### POST `/providers/{provider}/appointments/{appointment}/{action}`
+ | `approve` | retired: not routed (legacy `pending_approval` rows only) |
+ | `reject` | retired: not routed (legacy `pending_approval` rows only) |
+ | `check-in` | `confirmed` → `checked_in` |
+-| `start` | `checked_in` → `in_progress` |
++| `start` | `checked_in` → `in_progress`, and only once the visit's obligation is paid (G-06, collection first) |
+ | `complete` | `in_progress` → `completed` |
+ | `no-show` | `confirmed` → `no_show` |
+ 
+ | Code | `reason` |
+ | --- | --- |
+-| 409 | `transition_not_allowed` (any other from-state), `no_show_too_early`, `appointment_not_found`, `lock_wait_timeout` |
++| 409 | `transition_not_allowed` (any other from-state), `payment_not_collected` (`start` before the money is recorded), `no_show_too_early`, `appointment_not_found`, `lock_wait_timeout` |
+ | 422 | `reason` missing where required |
+ 
+ Rejection frees the slot. Completion and no-show close the reservation and the
+diff --git a/docs/execution/DECISIONS.md b/docs/execution/DECISIONS.md
+index e9420e3..ef04bc5 100644
+--- a/docs/execution/DECISIONS.md
++++ b/docs/execution/DECISIONS.md
+@@ -247,6 +247,7 @@ ## Still open
+ |---|---|---|
+ 
+ 
++| P25-01 | G-06 is decided collection-first (owner, 19 December 2026): the visit order is check-in, collect the payment, start, the doctor's note, close. `AppointmentLifecycle` refuses `start` with `409 payment_not_collected` until the visit's obligation is paid, the desk collects with the `finance` capability on the visit's own branch, and the doctor's list marks an unpaid checked-in visit `ready_to_start: false` | the owner chose collection before disclosure, so no clinical work happens on money the clinic has not taken. The check reads the ledger (the obligation's amount against the transactions actually recorded), not a column a client could set; a visit with nothing owed - a zero price, a row older than obligations, a voided charge - passes, because refusing it would close a door with nothing behind it |
+ | Q-01 | `provider_type` has no `CHECK` constraint | the taxonomy is not fixed yet, so the column accepts any value rather than freezing a wrong list |
+ | — | Whether a cancelled or rescheduled appointment should notify anyone | no notification/outbox layer exists yet |
+ | — | Refund policy on a cross-offering reschedule (partial, fees) | the ledger records what staff decide; no policy is coded |
+diff --git a/docs/execution/OPEN_GATES.md b/docs/execution/OPEN_GATES.md
+index e0b6fa5..88c2cae 100644
+--- a/docs/execution/OPEN_GATES.md
++++ b/docs/execution/OPEN_GATES.md
+@@ -1,6 +1,6 @@
+ # ClinicFlow — launch gates as configuration
+ 
+-**Status:** implemented as configurable boundaries. **G-05 and G-06 were opened by the owner on 18 December 2026.**
++**Status:** implemented as configurable boundaries. **G-05 and G-06 were opened by the owner on 18 December 2026.** **G-06 is no longer an open gate:** on 19 December 2026 the owner decided it collection-first (check-in, collect, start, note, close), the order is enforced in `AppointmentLifecycle`, and the switch that remains is a kill switch, not a pending decision.
+ **Date:** 2026-12-18
+ **Source of truth for the decisions:** `docs/architecture/erd-v2-decisions-and-open-gates.md`
+ 
+@@ -15,7 +15,6 @@ ## 1. The gates
+ | G-03 Record sharing | product decision recorded (prior explicit patient permission, default deny) | consent wording and proof, retention, lawful basis, break-glass | clinical record read/export routes (Phase 6) |
+ | G-04 Dependents and minors | deferred | guardian verification, scoped authority, age transition, exceptions | dependent account routes (later phase) |
+ | G-05 Clinical governance | **decided and open (18 Dec 2026)** | clinical lead approval of typed facts, terminology, amendments, signatures | clinical entry routes |
+-| G-06 Appointment/payment transition | **decided and open (18 Dec 2026)**; approval retired as a product, so the truth table only covers check-in, start, complete and no-show | owner confirmation of payment-first approval behaviour | booking transition routes |
+ | G-07 Capacity targets | open | workload definition and load-test evidence | not a route gate: a release gate, read by deployment checks |
+ 
+ ## 2. Which routes carry a gate today
+@@ -26,7 +25,14 @@ ## 2. Which routes carry a gate today
+ | Gate | Routes it refuses while closed | Why it is on those routes |
+ |---|---|---|
+ | G-05 Clinical governance | `POST /providers/{provider}/appointments/{appointment}/medical-record` (write) and `POST /providers/{provider}/medical-records/{record}/corrections` | both are clinical entry: they create the note and the amendment. Reading a note is not clinical entry and is not gated |
+-| G-06 Appointment/payment transition | `POST /providers/{provider}/appointments/{appointment}/{action}` (check-in, start, complete, no-show) and `POST /me/doctor/appointments/{appointment}/confirm` (check-in, no-show) | the transition truth table is what the owner still has to confirm, and these are the only routes that move an appointment through it. Approval was retired as a product, so `approve` and `reject` are no longer actions of the desk route. The doctor's own route carries the same gate: a gate that closed the desk but not the doctor would not be a gate |
++
++G-06 is decided, so it is not listed above: `POST /providers/{provider}/appointments/{appointment}/{action}`
++still carries `gate:G-06`, but the gate is now only a kill switch on the desk's
++transitions. What protects the order is the lifecycle itself, which refuses `start` with
++`409 payment_not_collected` until the visit's obligation is paid. The doctor's own
++`POST /me/doctor/appointments/{appointment}/confirm` no longer carries the gate: it
++offers arrival and no-show, never the start, so it has no money transition to protect
++and must keep working when a deployment closes the desk.
+ 
+ **Both are open by default in `config/gates.php` since 18 December 2026, in every
+ environment including production.** The flag remains, so a deployment can close either
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 1f2a026..fde7d4c 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -163,6 +163,17 @@
+         'empty' => 'لا توجد مواعيد اليوم في هذا الفرع.',
+         'empty_hint' => 'تظهر المواعيد هنا فور تأكيد الحجز. راجع الفرع الآخر أو جدول الأسبوع.',
+         'gate_closed' => 'تحويلات المواعيد مقفولة في هذه البيئة (G-06).',
++        'collect' => 'تحصيل الدفع',
++        'collected' => 'تم تسجيل الدفع. الزيارة جاهزة للبدء.',
++        'already_paid' => 'هذه الزيارة مدفوعة بالفعل.',
++        'due' => 'المطلوب',
++        'payment_state' => [
++            'unpaid' => 'لم يُحصّل',
++            'partially_paid' => 'محصّل جزئيًا',
++            'paid' => 'محصّل',
++            'refunded' => 'مُسترد',
++            'void' => 'أُلغي التحصيل',
++        ],
+         'no_waiting' => 'لا توجد زيارة بانتظار ملاحظة الطبيب.',
+         'waiting_record' => 'بانتظار ملاحظة الطبيب',
+         'waiting_record_reason' => 'لم تُكتب ملاحظة الزيارة بعد.',
+@@ -189,6 +200,9 @@
+     ],
+     'refusals' => [
+         'transition_not_allowed' => 'هذا الإجراء غير مسموح في حالة الموعد الحالية.',
++        'payment_not_collected' => 'لا تبدأ الزيارة قبل تسجيل الدفع.',
++        'finance_forbidden' => 'لا تملك صلاحية تحصيل مبلغ هذه الزيارة.',
++        'nothing_to_collect' => 'لا يوجد مبلغ مطلوب على هذه الزيارة.',
+         'appointment_not_found' => 'الموعد غير موجود.',
+         'branch_scope_forbidden' => 'لا تملك صلاحية العمل على هذا الفرع.',
+         'unknown_action' => 'إجراء غير معروف.',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 61c89fb..379e846 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -163,6 +163,17 @@
+         'empty' => 'No appointments today in this branch.',
+         'empty_hint' => 'Appointments appear here as soon as they are confirmed. Check the other branch or the week schedule.',
+         'gate_closed' => 'Appointment transitions are closed in this environment (G-06).',
++        'collect' => 'Collect payment',
++        'collected' => 'The payment is recorded. The visit can start.',
++        'already_paid' => 'This visit is already paid for.',
++        'due' => 'Due',
++        'payment_state' => [
++            'unpaid' => 'Not collected',
++            'partially_paid' => 'Partly collected',
++            'paid' => 'Collected',
++            'refunded' => 'Refunded',
++            'void' => 'Charge cancelled',
++        ],
+         'no_waiting' => 'No visit is waiting for a doctor\'s note.',
+         'waiting_record' => 'Waiting for the doctor\'s note',
+         'waiting_record_reason' => 'The visit note has not been written yet.',
+@@ -189,6 +200,9 @@
+     ],
+     'refusals' => [
+         'transition_not_allowed' => 'That action is not allowed from the appointment\'s current state.',
++        'payment_not_collected' => 'The visit cannot start before the payment is recorded.',
++        'finance_forbidden' => 'You may not take money for this visit.',
++        'nothing_to_collect' => 'This visit has nothing to collect.',
+         'appointment_not_found' => 'The appointment does not exist.',
+         'branch_scope_forbidden' => 'You may not work on this branch.',
+         'unknown_action' => 'Unknown action.',
+diff --git a/resources/views/livewire/reception-desk.blade.php b/resources/views/livewire/reception-desk.blade.php
+index 13c00ea..fc0d69b 100644
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -88,6 +88,13 @@
+                                         </x-ui.badge>
+                                     </td>
+                                     <td class="cell-actions">
++                                        @if ($appointment['payment_state'] !== null && ! in_array($appointment['payment_state'], ['paid', 'void'], true))
++                                            <span class="who" style="text-align: end; margin-bottom: 6px;">
++                                                <strong>{{ __('app.desk.due') }} <span class="num">{{ $appointment['amount_due'] }}</span></strong>
++                                                <small>{{ __('app.desk.payment_state.'.$appointment['payment_state']) }}</small>
++                                            </span>
++                                        @endif
++
+                                         @if ($appointment['status'] === 'in_progress' && ! $appointment['has_record'])
+                                             <span class="who" style="text-align: end; margin-bottom: 6px;">
+                                                 <strong>{{ __('app.desk.waiting_record') }}</strong>
+@@ -100,6 +107,16 @@
+                                         @endif
+ 
+                                         <span class="row" style="justify-content: flex-end;">
++                                            @if ($appointment['can_collect'])
++                                                <button
++                                                    type="button"
++                                                    class="btn btn-secondary btn-sm"
++                                                    wire:click="collect('{{ $appointment['id'] }}')"
++                                                    wire:loading.attr="disabled"
++                                                    wire:target="collect"
++                                                >{{ __('app.desk.collect') }}</button>
++                                            @endif
++
+                                             @foreach ($appointment['actions'] as $action)
+                                                 <button
+                                                     type="button"
+diff --git a/routes/api.php b/routes/api.php
+index 726b0c8..71c7fcd 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -276,12 +276,13 @@
+ 
+         // The doctor's own day on the mobile app: their visits only, and the two
+         // decisions they make on one (arrival or no-show). The scope is the doctor's
+-        // own profile, and the transition carries the same G-06 gate as the desk's:
+-        // a gate that closed the desk but not the doctor would not be a gate.
++        // own profile. This route does not carry gate:G-06: it moves nothing through
++        // the payment transition - arrival and no-show are not the visit's start, and
++        // the money is the desk's business - so closing the desk's transitions must
++        // not close the doctor's own day.
+         Route::get('me/doctor/appointments', [DoctorAppointmentController::class, 'index'])
+             ->name('me.doctor.appointments.index');
+         Route::post('me/doctor/appointments/{appointment}/confirm', [DoctorAppointmentController::class, 'confirm'])
+-            ->middleware('gate:G-06')
+             ->name('me.doctor.appointments.confirm');
+ 
+         // The signed-in user's own inbox.
+diff --git a/tests/Feature/AppointmentLifecycleApiTest.php b/tests/Feature/AppointmentLifecycleApiTest.php
+index c283eb6..a5cabe3 100644
+--- a/tests/Feature/AppointmentLifecycleApiTest.php
++++ b/tests/Feature/AppointmentLifecycleApiTest.php
+@@ -6,6 +6,7 @@
+ 
+ use App\Booking\BookingService;
+ use App\Models\User;
++use App\Payments\ObligationService;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;
+@@ -182,6 +183,18 @@ public function test_check_in_then_start_then_complete(): void
+         // A visit cannot be completed before it starts.
+         $this->postJson($base.'/complete')->assertStatus(409)->assertJsonPath('reason', 'transition_not_allowed');
+ 
++        // G-06 is collection first: the desk takes the money between arrival and the
++        // doctor's start, and the visit does not move until it has.
++        (new ObligationService)->record(
++            $context['provider'],
++            $this->obligationFor($appointmentId),
++            ObligationService::PAYMENT,
++            25000,
++            'cash',
++            $context['member'],
++            'cash-'.$appointmentId,
++        );
++
+         $this->postJson($base.'/start')->assertOk()->assertJsonPath('status', 'in_progress');
+         $this->postJson($base.'/complete')->assertOk()->assertJsonPath('status', 'completed');
+ 
+@@ -228,6 +241,11 @@ public function test_no_show_is_only_allowed_after_the_appointment_time(): void
+             ->assertJsonPath('status', 'no_show');
+     }
+ 
++    private function obligationFor(string $appointmentId): string
++    {
++        return (string) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('id');
++    }
++
+     /**
+      * @param  array<string, string>  $context
+      */
+diff --git a/tests/Feature/PaymentBeforeVisitTest.php b/tests/Feature/PaymentBeforeVisitTest.php
+new file mode 100644
+index 0000000..7e91e4a
+--- /dev/null
++++ b/tests/Feature/PaymentBeforeVisitTest.php
+@@ -0,0 +1,283 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Booking\BookingService;
++use App\Livewire\ReceptionDesk;
++use App\Models\User;
++use App\Payments\ObligationService;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * G-06, decided by the owner on 19 December 2026: collection first.
++ *
++ * The order of a visit is arrival, the payment, the start, the doctor's note, the
++ * close. These tests hold the two ends of it: a visit does not start before its money
++ * is recorded, and it cannot be closed before it starts. The money is the ledger's, so
++ * every test records it the way the desk does rather than writing a state column.
++ */
++final class PaymentBeforeVisitTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_a_visit_does_not_start_before_the_payment_is_recorded(): void
++    {
++        $context = $this->context();
++        $appointment = $this->book($context);
++
++        $this->actingAsMember($context, ['operations', 'finance']);
++
++        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment;
++
++        $this->postJson($base.'/check-in')->assertOk()->assertJsonPath('status', 'checked_in');
++
++        // The doctor cannot start on money the clinic has not taken, and the refusal
++        // leaves the visit where it was rather than moving it and reporting a problem.
++        $this->postJson($base.'/start')
++            ->assertStatus(409)
++            ->assertJsonPath('reason', 'payment_not_collected');
++
++        $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
++
++        $this->pay($context, $appointment);
++
++        $this->postJson($base.'/start')->assertOk()->assertJsonPath('status', 'in_progress');
++        $this->postJson($base.'/complete')->assertOk()->assertJsonPath('status', 'completed');
++    }
++
++    public function test_a_visit_cannot_be_closed_before_it_starts(): void
++    {
++        $context = $this->context();
++        $appointment = $this->book($context);
++
++        $this->actingAsMember($context, ['operations', 'finance']);
++
++        $base = '/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment;
++
++        $this->postJson($base.'/check-in')->assertOk();
++        $this->pay($context, $appointment);
++
++        // Paid is not started: the close belongs to the end of a visit that ran.
++        $this->postJson($base.'/complete')
++            ->assertStatus(409)
++            ->assertJsonPath('reason', 'transition_not_allowed');
++
++        $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
++    }
++
++    public function test_a_visit_with_nothing_to_collect_still_starts(): void
++    {
++        // A row older than obligations, or a free offering: there is no money behind it,
++        // so the gate has nothing to hold.
++        $context = $this->context();
++        $appointment = $this->makeAppointment(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            $context['doctor'],
++            $context['patient'],
++            null,
++            '2027-07-05 09:00:00',
++            '2027-07-05 09:30:00',
++        );
++
++        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
++
++        $this->actingAsMember($context, ['operations', 'finance']);
++
++        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
++            ->assertOk()
++            ->assertJsonPath('status', 'in_progress');
++    }
++
++    public function test_the_doctor_sees_an_unpaid_visit_as_not_ready_to_start(): void
++    {
++        $context = $this->context();
++        $appointment = $this->book($context);
++
++        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
++
++        $this->actingAsDoctor($context['doctor']);
++
++        $this->getJson('/api/v1/me/doctor/appointments')
++            ->assertOk()
++            ->assertJsonPath('data.0.id', $appointment)
++            ->assertJsonPath('data.0.payment_state', 'unpaid')
++            ->assertJsonPath('data.0.ready_to_start', false);
++
++        $this->pay($context, $appointment);
++
++        $this->getJson('/api/v1/me/doctor/appointments')
++            ->assertOk()
++            ->assertJsonPath('data.0.payment_state', 'paid')
++            ->assertJsonPath('data.0.ready_to_start', true);
++    }
++
++    public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
++    {
++        $context = $this->context();
++        $appointment = $this->book($context);
++        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
++
++        $this->actingAsMember($context, ['operations', 'finance']);
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
++            ->call('collect', $appointment)
++            ->assertSee(__('app.desk.collected'));
++
++        $this->assertSame(
++            'paid',
++            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
++        );
++
++        // The money the desk took is the amount the booking snapshotted.
++        $this->assertSame(
++            25000,
++            (int) DB::table('payment_transactions')->where('obligation_id', $this->obligationFor($appointment))->sum('amount_minor')
++        );
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
++            ->call('act', $appointment, 'start')
++            ->assertSee(__('app.desk.done.start'));
++
++        $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
++    }
++
++    public function test_a_member_without_the_finance_grant_cannot_collect_at_the_desk(): void
++    {
++        $context = $this->context();
++        $appointment = $this->book($context);
++
++        $this->actingAsMember($context, ['operations']);
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
++            ->call('collect', $appointment)
++            ->assertSee(__('app.refusals.finance_forbidden'));
++
++        $this->assertSame(
++            'unpaid',
++            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
++        );
++    }
++
++    /**
++     * Record the money the way the desk does: through the ledger, for the full amount.
++     *
++     * @param  array<string, string>  $context
++     */
++    private function pay(array $context, string $appointment): void
++    {
++        $outcome = (new ObligationService)->record(
++            $context['provider'],
++            $this->obligationFor($appointment),
++            ObligationService::PAYMENT,
++            25000,
++            'cash',
++            $context['member'],
++            'cash-'.$appointment,
++        );
++
++        $this->assertTrue($outcome->isSuccess());
++    }
++
++    private function obligationFor(string $appointmentId): string
++    {
++        return (string) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('id');
++    }
++
++    /**
++     * @param  array<string, string>  $context
++     */
++    private function book(array $context): string
++    {
++        $result = (new BookingService)->book(
++            $context['provider'],
++            $context['slot'],
++            $context['patient'],
++            $context['member'],
++            (string) Str::uuid(),
++        );
++
++        $this->assertTrue($result->isSuccess());
++
++        return (string) $result->appointmentId;
++    }
++
++    /**
++     * @return array{provider: string, branch: string, doctor: string, offering: string, slot: string, patient: string, member: string}
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++
++        $offering = (string) Str::uuid();
++        DB::table('doctor_service_branches')->insert([
++            'id' => $offering,
++            'provider_id' => $provider,
++            'branch_id' => $branch,
++            'doctor_profile_id' => $doctor,
++            'provider_service_id' => $service,
++            'booking_mode' => 'instant',
++            'duration_minutes' => 30,
++            'price_minor' => 25000,
++            'currency' => 'EGP',
++            'collection_policy' => 'pay_at_clinic',
++            'status' => 'active',
++        ]);
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'doctor' => $doctor,
++            'offering' => $offering,
++            'slot' => $this->makeSlot($provider, $branch, $offering, 1, '2027-07-01 09:00:00'),
++            'patient' => $this->makePatient(),
++            'member' => $this->makeUser(),
++        ];
++    }
++
++    /**
++     * The member signs in over HTTP with the capabilities this test needs.
++     *
++     * @param  array<string, string>  $context
++     * @param  array<int, string>  $capabilities
++     */
++    private function actingAsMember(array $context, array $capabilities): void
++    {
++        $membership = $this->makeMembership($context['provider'], $context['member']);
++
++        foreach ($capabilities as $capability) {
++            $this->makeCapabilityGrant($context['provider'], $membership, $capability);
++        }
++
++        $this->actingAs(User::query()->findOrFail($context['member']));
++        $this->authenticate($context['member']);
++    }
++
++    private function actingAsDoctor(string $doctorProfileId): void
++    {
++        $userId = (string) DB::table('doctor_profiles')->where('id', $doctorProfileId)->value('user_id');
++
++        $this->authenticate($userId);
++    }
++
++    private function authenticate(string $userId): void
++    {
++        $user = User::query()->findOrFail($userId);
++
++        $this->app['auth']->forgetGuards();
++
++        $this->withToken((string) $user->createToken('payment-before-visit-test')->plainTextToken);
++    }
++}
