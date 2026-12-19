@@ -35,7 +35,7 @@ final class PatientAuthController extends Controller
         $payload = [
             'phone' => $phone,
             'expires_in' => PatientLogin::TTL_MINUTES * 60,
-            'sent' => ! app()->isProduction(),
+            'sent' => $issued['sent'],
         ];
 
         // Outside production the code comes back so the flow can be used without an
