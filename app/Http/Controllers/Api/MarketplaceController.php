@@ -92,17 +92,30 @@ final class MarketplaceController extends Controller
     {
         $this->assertActiveProvider($provider);
 
+        // The category a service sits in, by name: a patient reads «تقويم», not an id.
+        $categoryNames = DB::table('service_categories')
+            ->where('provider_id', $provider)
+            ->pluck('name', 'id');
+
         $services = DB::table('provider_services')
             ->where('provider_id', $provider)
             ->where('status', 'active')
             ->orderBy('name_en')
             ->get()
-            ->map(static fn (object $row): array => [
-                'id' => (string) ((array) $row)['id'],
-                'name_ar' => (string) ((array) $row)['name_ar'],
-                'name_en' => (string) ((array) $row)['name_en'],
-                'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
-            ]);
+            ->map(static function (object $row) use ($categoryNames): array {
+                /** @var array<string, mixed> $service */
+                $service = (array) $row;
+                $categoryId = $service['category_id'] === null ? null : (string) $service['category_id'];
+
+                return [
+                    'id' => (string) $service['id'],
+                    'name_ar' => (string) $service['name_ar'],
+                    'name_en' => (string) $service['name_en'],
+                    'default_duration_minutes' => (int) $service['default_duration_minutes'],
+                    'category_id' => $categoryId,
+                    'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
+                ];
+            });
 
         // Names, not just ids: a patient chooses a doctor by name and by face, and the
         // branch is where they will go. None of it is clinical.
@@ -168,6 +181,37 @@ final class MarketplaceController extends Controller
             'provider_id' => $provider,
             'services' => $services,
             'offerings' => $offerings,
+        ]);
+    }
+
+    /**
+     * The centre's categories, with how many services each one holds.
+     *
+     * A patient browses by category before choosing a service, so the count is part of
+     * the answer: an empty category is drawn differently, not hidden.
+     */
+    public function categories(string $provider): JsonResponse
+    {
+        $this->assertActiveProvider($provider);
+
+        $categories = DB::table('service_categories as c')
+            ->leftJoin('provider_services as s', function ($join): void {
+                $join->on('s.category_id', '=', 'c.id')->where('s.status', '=', 'active');
+            })
+            ->where('c.provider_id', $provider)
+            ->where('c.is_active', true)
+            ->groupBy('c.id', 'c.name', 'c.sort_order')
+            ->orderBy('c.sort_order')
+            ->orderBy('c.name')
+            ->get(['c.id', 'c.name', 'c.sort_order', DB::raw('COUNT(s.id) as services_count')]);
+
+        return response()->json([
+            'data' => $categories->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'services_count' => (int) ((array) $row)['services_count'],
+            ])->all(),
         ]);
     }
 

@@ -85,6 +85,7 @@ final class ProviderCatalogueController extends Controller
     {
         $data = $request->validate([
             'service_code' => ['required', 'string', 'max:40'],
+            'category_id' => ['nullable', 'uuid'],
             'name_ar' => ['required', 'string', 'max:255'],
             'name_en' => ['required', 'string', 'max:255'],
             'description_ar' => ['nullable', 'string', 'max:2000'],
@@ -106,6 +107,7 @@ final class ProviderCatalogueController extends Controller
     {
         $data = $request->validate([
             'service_code' => ['sometimes', 'string', 'max:40'],
+            'category_id' => ['sometimes', 'nullable', 'uuid'],
             'name_ar' => ['sometimes', 'string', 'max:255'],
             'name_en' => ['sometimes', 'string', 'max:255'],
             'description_ar' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -289,6 +291,68 @@ final class ProviderCatalogueController extends Controller
         return response()->json([
             'data' => $branches->map(static fn (object $row): array => BranchProfile::public($row))->all(),
         ]);
+    }
+
+    public function indexCategories(string $provider): JsonResponse
+    {
+        $categories = DB::table('service_categories as c')
+            ->leftJoin('provider_services as s', function ($join): void {
+                $join->on('s.category_id', '=', 'c.id')->where('s.status', '=', 'active');
+            })
+            ->where('c.provider_id', $provider)
+            ->where('c.is_active', true)
+            ->groupBy('c.id', 'c.name', 'c.sort_order')
+            ->orderBy('c.sort_order')
+            ->orderBy('c.name')
+            ->get([
+                'c.id',
+                'c.name',
+                'c.sort_order',
+                DB::raw('COUNT(s.id) as services_count'),
+            ]);
+
+        return response()->json([
+            'data' => $categories->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'services_count' => (int) ((array) $row)['services_count'],
+            ])->all(),
+        ]);
+    }
+
+    public function storeCategory(Request $request, string $provider): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
+            $categoryId = $this->catalogue->createCategory($provider, $data);
+
+            $this->audit($request, $provider, 'service_category.created', 'service_category', $categoryId, [], $data);
+
+            return response()->json(['category_id' => $categoryId], 201);
+        });
+    }
+
+    public function updateCategory(Request $request, string $provider, string $category): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:120'],
+            'sort_order' => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        return $this->attempt(function () use ($request, $provider, $category, $data): JsonResponse {
+            $this->catalogue->updateCategory($provider, $category, $data);
+
+            $this->audit($request, $provider, 'service_category.updated', 'service_category', $category, [], $data);
+
+            return response()->json(['category_id' => $category, 'updated' => true]);
+        });
     }
 
     private function attempt(callable $work): JsonResponse

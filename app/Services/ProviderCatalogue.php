@@ -80,6 +80,52 @@ final class ProviderCatalogue
     }
 
     /**
+     * A category the centre names itself, so a new speciality needs no release.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createCategory(string $providerId, array $attributes): string
+    {
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('service_categories')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'name' => trim((string) $attributes['name']),
+            'sort_order' => (int) ($attributes['sort_order'] ?? 0),
+            'is_active' => (bool) ($attributes['is_active'] ?? true),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateCategory(string $providerId, string $categoryId, array $attributes): void
+    {
+        $update = array_intersect_key($attributes, array_flip(['name', 'sort_order', 'is_active']));
+
+        if ($update === []) {
+            return;
+        }
+
+        if (array_key_exists('name', $update)) {
+            $update['name'] = trim((string) $update['name']);
+        }
+
+        $update['updated_at'] = now();
+
+        DB::table('service_categories')
+            ->where('provider_id', $providerId)
+            ->where('id', $categoryId)
+            ->update($update);
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     public function createService(string $providerId, array $attributes): string
@@ -91,6 +137,7 @@ final class ProviderCatalogue
             'id' => $id,
             'provider_id' => $providerId,
             'service_code' => strtoupper((string) $attributes['service_code']),
+            'category_id' => $attributes['category_id'] ?? null,
             'name_ar' => (string) $attributes['name_ar'],
             'name_en' => (string) $attributes['name_en'],
             'description_ar' => $attributes['description_ar'] ?? null,

@@ -208,6 +208,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/branches', [ProviderCatalogueController::class, 'indexBranches'])
                 ->name('providers.branches.index');
 
+            // The centre's own categories, with how many services sit in each.
+            Route::get('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'indexCategories'])
+                ->name('providers.service-categories.index');
+
             Route::middleware('provider.audit')->group(function (): void {
                 Route::get('providers/{provider}/audit-log', [AuditLogController::class, 'index'])
                     ->name('providers.audit-log');
@@ -218,6 +222,10 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.branches.store');
                 Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])
                     ->name('providers.branches.update');
+                Route::post('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'storeCategory'])
+                    ->name('providers.service-categories.store');
+                Route::patch('providers/{provider}/service-categories/{category}', [ProviderCatalogueController::class, 'updateCategory'])
+                    ->name('providers.service-categories.update');
                 Route::post('providers/{provider}/services', [ProviderCatalogueController::class, 'storeService'])
                     ->name('providers.services.store');
                 Route::patch('providers/{provider}/services/{service}', [ProviderCatalogueController::class, 'updateService'])
@@ -263,6 +271,8 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers', [MarketplaceController::class, 'providers'])->name('marketplace.providers');
             Route::get('providers/{provider}/offerings', [MarketplaceController::class, 'offerings'])
                 ->name('marketplace.offerings');
+            Route::get('providers/{provider}/categories', [MarketplaceController::class, 'categories'])
+                ->name('marketplace.categories');
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
         });

@@ -18,11 +18,12 @@ return [
     // Self-registration, per client address, in a fifteen-minute window.
     'patient_register_per_hour' => (int) env('PATIENT_REGISTER_PER_HOUR', 5),
 
-    // The same door, per client address, per hour - the second of the two budgets.
-    'patient_register_ip_per_hour' => (int) env('PATIENT_REGISTER_IP_PER_HOUR', 5),
-
-    // Registrations one number may start per hour.
-    'patient_register_number_per_hour' => (int) env('PATIENT_REGISTER_NUMBER_PER_HOUR', 3),
+    // TESTING VALUES, NOT THE SAFE ONES. The demo period raised the two self-registration
+    // budgets (10 per number, 30 per address, per hour) because the owner was walking the
+    // flow by hand and the safe ceilings stopped him. They go back to 3 and 5 before real
+    // use: see the open todo that restores them.
+    'patient_register_ip_per_hour' => (int) env('PATIENT_REGISTER_IP_PER_HOUR', 30),
+    'patient_register_number_per_hour' => (int) env('PATIENT_REGISTER_NUMBER_PER_HOUR', 10),
 
     // Sign-in codes one number may ask for per hour, and the gap between two asks.
     'patient_codes_per_hour' => (int) env('PATIENT_CODES_PER_HOUR', 5),
