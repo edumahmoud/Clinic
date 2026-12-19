@@ -7,7 +7,6 @@
         :role="$roleLabel"
         :provider="$provider"
         :branch="$branch"
-        :nav="['workspace', 'desk', 'doctor', 'admin', 'finance']"
     >
         <div class="stats">
             <x-ui.stat :label="__('app.appointment_status.confirmed')" :value="$counts['expected']" :foot="__('app.desk.step.check-in')" />
@@ -124,28 +123,28 @@
                     <div class="card-head"><h2>{{ __('app.desk.progress') }}</h2></div>
                     <div class="card-body">
                         <div class="steps">
-                            <div class="step {{ $counts['expected'] > 0 ? 'now' : 'pending' }}">
+                            <div class="step">
                                 <span class="bullet">1</span>
                                 <div>
                                     <p class="label">{{ __('app.desk.step.check-in') }}</p>
                                     <p class="note">{{ $counts['expected'] }} {{ __('app.appointment_status.confirmed') }}</p>
                                 </div>
                             </div>
-                            <div class="step {{ $counts['arrived'] > 0 ? 'now' : 'pending' }}">
+                            <div class="step">
                                 <span class="bullet">2</span>
                                 <div>
                                     <p class="label">{{ __('app.desk.step.start') }}</p>
                                     <p class="note">{{ $counts['arrived'] }} {{ __('app.appointment_status.checked_in') }}</p>
                                 </div>
                             </div>
-                            <div class="step {{ $counts['waiting'] > 0 ? 'now' : 'pending' }}">
+                            <div class="step">
                                 <span class="bullet">3</span>
                                 <div>
                                     <p class="label">{{ __('app.desk.step.record') }}</p>
                                     <p class="note">{{ $counts['waiting'] }} {{ __('app.appointment_status.in_progress') }}</p>
                                 </div>
                             </div>
-                            <div class="step {{ $counts['done'] > 0 ? 'done' : 'pending' }}">
+                            <div class="step">
                                 <span class="bullet">4</span>
                                 <div>
                                     <p class="label">{{ __('app.desk.step.complete') }}</p>
