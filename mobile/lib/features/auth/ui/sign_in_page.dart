@@ -127,6 +127,7 @@ class _SignInPageState extends State<SignInPage> {
                       controller: _phone,
                       hint: l10n.t('auth.phoneHint'),
                       prefixText: '+20 ',
+                      textDirection: TextDirection.ltr,
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _sendCode(),

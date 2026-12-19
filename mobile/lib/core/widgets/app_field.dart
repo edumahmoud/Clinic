@@ -20,6 +20,7 @@ class AppField extends StatelessWidget {
     this.autofillHints,
     this.inputFormatters,
     this.enabled = true,
+    this.textDirection,
     super.key,
   });
 
@@ -37,6 +38,10 @@ class AppField extends StatelessWidget {
   final Iterable<String>? autofillHints;
   final List<TextInputFormatter>? inputFormatters;
   final bool enabled;
+
+  /// Phone numbers and codes are left-to-right runs; an Arabic layout would
+  /// otherwise put the plus sign at the wrong end.
+  final TextDirection? textDirection;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +62,7 @@ class AppField extends StatelessWidget {
           keyboardType: keyboardType,
           obscureText: obscure,
           enabled: enabled,
+          textDirection: textDirection,
           textInputAction: textInputAction,
           onFieldSubmitted: onSubmitted,
           validator: validator,

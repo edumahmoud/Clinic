@@ -121,6 +121,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
               AppField(
                 label: l10n.t('profile.phone'),
                 controller: _phone,
+                textDirection: TextDirection.ltr,
                 keyboardType: TextInputType.phone,
                 textInputAction: TextInputAction.next,
                 autofillHints: const <String>[AutofillHints.telephoneNumber],
