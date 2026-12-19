@@ -25,7 +25,9 @@ use Illuminate\Support\Facades\Route;
 | web screens call the same services and the same authorisation, never a copy.
 */
 
-Route::get('/', function () {
+Route::redirect('/', '/login');
+
+Route::get('health', function () {
     $connection = DB::connection();
 
     $payload = [
