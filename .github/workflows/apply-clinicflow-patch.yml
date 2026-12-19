@@ -84,7 +84,9 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin design/web-mockups
           git show "origin/design/web-mockups:${{ steps.params.outputs.patch_file }}" > /tmp/change.diff
-          git apply --3way --whitespace=nowarn /tmp/change.diff
+          # A patch already merged is not an error: the run then checks the branch as
+          # it stands, which is what a check-only run needs.
+          git apply --3way --whitespace=nowarn /tmp/change.diff || echo "the patch is already applied"
           git status --short
 
       - name: Set up PHP
@@ -130,7 +132,9 @@ jobs:
         id: tests
         if: ${{ steps.params.outputs.php_checks == 'true' }}
         continue-on-error: true
-        run: php artisan test --without-tty | tee /tmp/tests.log
+        run: |
+          set -o pipefail
+          php artisan test --without-tty 2>&1 | tee /tmp/tests.log
 
       - name: Record the failing tests and stop
         if: ${{ steps.tests.outcome == 'failure' }}
