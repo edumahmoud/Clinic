@@ -183,10 +183,10 @@ final class PatientProfileController extends Controller
             'patient_id' => $patientId,
             'mime_type' => (string) ($file->getMimeType() ?: 'image/jpeg'),
             'byte_size' => strlen($bytes),
-            'bytes' => $bytes,
+            'bytes_base64' => base64_encode($bytes),
             'created_at' => $now,
             'updated_at' => $now,
-        ]], ['patient_id'], ['mime_type', 'byte_size', 'bytes', 'updated_at']);
+        ]], ['patient_id'], ['mime_type', 'byte_size', 'bytes_base64', 'updated_at']);
 
         // The URL carries a version so a replaced picture is not the old one out of the
         // app's cache: same patient, new URL, new bytes.
@@ -312,7 +312,7 @@ final class PatientProfileController extends Controller
         /** @var array<string, mixed> $photo */
         $photo = (array) $row;
 
-        return response((string) $photo['bytes'], 200, [
+        return response((string) base64_decode((string) $photo['bytes_base64'], true), 200, [
             'Content-Type' => (string) $photo['mime_type'],
             'Content-Length' => (string) $photo['byte_size'],
             // The URL changes when the picture does, so a cached copy is always right.

@@ -24,9 +24,10 @@ return new class extends Migration
             $table->char('patient_id', 36);
             $table->string('mime_type', 60);
             $table->unsignedInteger('byte_size');
-            // The image itself, as it was uploaded. Two megabytes is the ceiling the
-            // upload route already enforces, so this never grows past a thumbnail.
-            $table->longBinary('bytes');
+            // The image itself, as it was uploaded, base64 in a text column: the
+            // schema builder has no portable long-blob type, and two megabytes is the
+            // ceiling the upload route already enforces.
+            $table->longText('bytes_base64');
             $table->dateTime('created_at', 6)->nullable();
             $table->dateTime('updated_at', 6)->nullable();
 
