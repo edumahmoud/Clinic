@@ -31,6 +31,8 @@ final class PatientBook extends Component
 
     public ?string $slotId = null;
 
+    public ?string $dayKey = null;
+
     #[Validate('required|string|max:255')]
     public string $patientName = '';
 
@@ -66,6 +68,15 @@ final class PatientBook extends Component
     public function selectOffering(string $offeringId): void
     {
         $this->offeringId = $offeringId;
+        $this->slotId = null;
+        $this->dayKey = null;
+        $this->notice = null;
+        $this->refusal = null;
+    }
+
+    public function chooseDay(string $day): void
+    {
+        $this->dayKey = $day;
         $this->slotId = null;
         $this->notice = null;
         $this->refusal = null;
@@ -130,6 +141,7 @@ final class PatientBook extends Component
             $this->notice = __('app.booking.booked');
             $this->slotId = null;
             $this->offeringId = null;
+            $this->dayKey = null;
 
             return;
         }
@@ -183,11 +195,21 @@ final class PatientBook extends Component
         }
 
         $slots = $chosen === null ? [] : $this->slots($chosen);
+        $activeDay = null;
+
+        foreach ($slots as $day) {
+            if ($activeDay === null || $day['day'] === $this->dayKey) {
+                $activeDay = $day;
+            }
+        }
+
         $slot = null;
 
-        foreach ($slots as $candidate) {
-            if ($candidate['id'] === $this->slotId) {
-                $slot = $candidate;
+        foreach ($slots as $day) {
+            foreach ($day['slots'] as $candidate) {
+                if ($candidate['id'] === $this->slotId) {
+                    $slot = $candidate;
+                }
             }
         }
 
@@ -195,13 +217,17 @@ final class PatientBook extends Component
             'offerings' => $offerings,
             'chosen' => $chosen,
             'slots' => $slots,
+            'activeDay' => $activeDay,
             'slot' => $slot,
         ]);
     }
 
     /**
+     * The next seven days of bookable times, grouped by day so the page shows a
+     * day at a time instead of one long run of timestamps.
+     *
      * @param  array<string, mixed>  $offering
-     * @return array<int, array{id: string, day: string, time: string}>
+     * @return array<int, array{day: string, label: string, slots: array<int, array{id: string, time: string, label: string}>}>
      */
     private function slots(array $offering): array
     {
@@ -211,18 +237,37 @@ final class PatientBook extends Component
 
         $from = CarbonImmutable::now($timezone)->startOfDay();
 
-        return app(Availability::class)
-            ->forOffering($offering['provider_id'], $offering['id'], $from->utc(), $from->addDays(7)->endOfDay()->utc())
-            ->map(static function (array $slot) use ($timezone): array {
-                $start = CarbonImmutable::parse($slot['starts_at'], 'UTC')->setTimezone($timezone);
+        $grouped = [];
 
-                return [
-                    'id' => $slot['id'],
-                    'day' => $start->format('Y-m-d'),
-                    'time' => $start->format('H:i'),
-                ];
-            })
-            ->values()
-            ->all();
+        $candidates = app(Availability::class)
+            ->forOffering($offering['provider_id'], $offering['id'], $from->utc(), $from->addDays(7)->endOfDay()->utc());
+
+        foreach ($candidates as $slot) {
+            $start = CarbonImmutable::parse($slot['starts_at'], 'UTC')->setTimezone($timezone);
+            $key = $start->format('Y-m-d');
+            $label = $this->dayLabel($start);
+
+            $grouped[$key] ??= ['day' => $key, 'label' => $label, 'slots' => []];
+            $grouped[$key]['slots'][] = [
+                'id' => (string) $slot['id'],
+                'time' => $start->format('H:i'),
+                'label' => $label,
+            ];
+        }
+
+        return array_values($grouped);
+    }
+
+    /**
+     * A day written the way the rest of the product writes it: weekday, day, month.
+     */
+    private function dayLabel(CarbonImmutable $day): string
+    {
+        /** @var array<int, string> $weekdays */
+        $weekdays = (array) __('app.schedule.weekdays');
+        /** @var array<int, string> $months */
+        $months = (array) __('app.patient.months');
+
+        return $weekdays[(int) $day->dayOfWeek].' '.$day->day.' '.$months[(int) $day->month - 1];
     }
 }

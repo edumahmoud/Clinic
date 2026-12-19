@@ -148,7 +148,7 @@
                             <dt>{{ __('app.patient.name') }}</dt>
                             <dd>{{ $patientName }}</dd>
                             <dt>{{ __('app.patient.phone') }}</dt>
-                            <dd class="num">{{ $patientPhone }}</dd>
+                            <dd class="num" dir="ltr">{{ $patientPhone }}</dd>
                         </dl>
                         <p class="muted small" style="margin-top:12px;">{{ __('app.patient.profile_hint') }}</p>
                     </div>

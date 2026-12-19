@@ -63,6 +63,8 @@ return [
         'panel_foot' => 'Al Noor Clinic — Mohandessin branch',
         'phone_invalid' => 'That mobile number is not valid. Use the form 01xxxxxxxxx.',
         'code_invalid' => 'That code is wrong or expired. Request a new one.',
+        'group' => 'My account',
+        'months' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
         'nav_appointments' => 'My visits',
         'nav_book' => 'Book a visit',
         'nav_profile' => 'My profile',
