@@ -1,11 +1,16 @@
 diff --git a/.env.example b/.env.example
-index 8695c15..cf335b1 100644
+index 8695c15..fb5092d 100644
 --- a/.env.example
 +++ b/.env.example
-@@ -135,6 +135,13 @@ SANCTUM_EXPIRATION=43200
+@@ -135,6 +135,18 @@ SANCTUM_EXPIRATION=43200
  # the demo, and only those. The flag is independent of APP_ENV on purpose: a
  # deployment cannot switch it on by leaving APP_ENV at its default.
  # ---------------------------------------------------------------------------
++# The prefix the versioned API is served under. The default is what every client
++# and the suite use: /api/v1. A deployment that rewrites the prefix away before the
++# request reaches the application (Vercel) sets it empty.
++API_PREFIX=api
++
 +# The first platform administrator, seeded once by `php artisan db:seed`.
 +# Leave either value empty and nothing is seeded: there is no default password, and
 +# no route can create a platform administrator.
@@ -509,7 +514,7 @@ index 015b103..eb7cfe1 100644
              'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
 diff --git a/app/Livewire/ChangePassword.php b/app/Livewire/ChangePassword.php
 new file mode 100644
-index 0000000..42a0860
+index 0000000..9552ed5
 --- /dev/null
 +++ b/app/Livewire/ChangePassword.php
 @@ -0,0 +1,79 @@
@@ -565,7 +570,7 @@ index 0000000..42a0860
 +        }
 +
 +        if ($user->password === null || Hash::check($this->currentPassword, (string) $user->password) === false) {
-+            $this->refusal = __('app.password.invalid');
++            $this->refusal = __('app.password_change.invalid');
 +
 +            return;
 +        }
@@ -584,7 +589,7 @@ index 0000000..42a0860
 +        $this->password = '';
 +        $this->passwordConfirmation = '';
 +
-+        $this->notice = __('app.password.changed');
++        $this->notice = __('app.password_change.changed');
 +    }
 +
 +    public function render(): mixed
@@ -815,7 +820,7 @@ index 922f6c1..b7570bc 100644
  
      private function resolveBranch(string $providerId, ?string $branchId): ?string
 diff --git a/bootstrap/app.php b/bootstrap/app.php
-index 42535fd..5cfbf86 100644
+index 42535fd..b801fe5 100644
 --- a/bootstrap/app.php
 +++ b/bootstrap/app.php
 @@ -4,6 +4,7 @@
@@ -826,7 +831,22 @@ index 42535fd..5cfbf86 100644
  use App\Http\Middleware\EnsurePlatformAdmin;
  use App\Http\Middleware\EnsureProviderAccess;
  use App\Http\Middleware\EnsureProviderAudit;
-@@ -49,6 +50,7 @@
+@@ -19,8 +20,13 @@
+ return Application::configure(basePath: dirname(__DIR__))
+     ->withRouting(
+         web: __DIR__.'/../routes/web.php',
++        // The API is served at /api/v1: the `api` prefix plus the `v1` group inside
++        // routes/api.php. The prefix is configuration because one deployment rewrites
++        // it away before the request reaches this application: on Vercel the function
++        // is reached at /v1 while the client asked for /api/v1, so that environment
++        // sets API_PREFIX empty. Everywhere else the default keeps the contract.
+         api: __DIR__.'/../routes/api.php',
+-        apiPrefix: '',
++        apiPrefix: (string) env('API_PREFIX', 'api'),
+         commands: __DIR__.'/../routes/console.php',
+         health: '/up',
+     )
+@@ -49,6 +55,7 @@
          // route, so the user is resolved before the account is checked.
          $middleware->alias([
              'account.active' => EnsureAccountIsActive::class,
@@ -1024,7 +1044,7 @@ index 0000000..2e431cf
 +    }
 +}
 diff --git a/lang/ar/app.php b/lang/ar/app.php
-index 96c409d..f541843 100644
+index 96c409d..1f2a026 100644
 --- a/lang/ar/app.php
 +++ b/lang/ar/app.php
 @@ -239,9 +239,13 @@
@@ -1046,7 +1066,7 @@ index 96c409d..f541843 100644
          'name_en' => 'الاسم بالإنجليزية',
          'duration' => 'المدة (دقيقة)',
      ],
-+    'password' => [
++    'password_change' => [
 +        'title' => 'تغيير كلمة المرور',
 +        'hint' => 'كلمة المرور اللي العيادة ادتها لك مؤقتة. اختار واحدة تعرفها لوحدك.',
 +        'current' => 'كلمة المرور الحالية',
@@ -1061,7 +1081,7 @@ index 96c409d..f541843 100644
          'latest' => 'آخر الحركات',
          'type' => 'النوع',
 diff --git a/lang/en/app.php b/lang/en/app.php
-index 7bde744..b749948 100644
+index 7bde744..61c89fb 100644
 --- a/lang/en/app.php
 +++ b/lang/en/app.php
 @@ -239,9 +239,13 @@
@@ -1083,7 +1103,7 @@ index 7bde744..b749948 100644
          'name_en' => 'English name',
          'duration' => 'Duration (minutes)',
      ],
-+    'password' => [
++    'password_change' => [
 +        'title' => 'Change your password',
 +        'hint' => 'The password the clinic gave you is temporary. Choose one only you know.',
 +        'current' => 'Current password',
@@ -1099,7 +1119,7 @@ index 7bde744..b749948 100644
          'type' => 'Type',
 diff --git a/resources/views/livewire/change-password.blade.php b/resources/views/livewire/change-password.blade.php
 new file mode 100644
-index 0000000..e18c85e
+index 0000000..6d2edc3
 --- /dev/null
 +++ b/resources/views/livewire/change-password.blade.php
 @@ -0,0 +1,43 @@
@@ -1107,10 +1127,10 @@ index 0000000..e18c85e
 +    <div style="max-width:560px;margin:48px auto;padding:0 16px;">
 +        <div class="card">
 +            <div class="card-head">
-+                <h2>{{ __('app.password.title') }}</h2>
++                <h2>{{ __('app.password_change.title') }}</h2>
 +            </div>
 +            <form class="card-body" wire:submit="save" novalidate>
-+                <p class="muted small">{{ __('app.password.hint') }}</p>
++                <p class="muted small">{{ __('app.password_change.hint') }}</p>
 +
 +                @if ($notice !== null)
 +                    <p class="notice" role="status">{{ $notice }}</p>
@@ -1121,25 +1141,25 @@ index 0000000..e18c85e
 +                @endif
 +
 +                <div class="field @error('currentPassword') has-error @enderror">
-+                    <label for="currentPassword">{{ __('app.password.current') }}</label>
++                    <label for="currentPassword">{{ __('app.password_change.current') }}</label>
 +                    <input id="currentPassword" type="password" dir="ltr" wire:model="currentPassword" autocomplete="current-password">
 +                    @error('currentPassword') <span class="error">{{ $message }}</span> @enderror
 +                </div>
 +
 +                <div class="field @error('password') has-error @enderror">
-+                    <label for="newPassword">{{ __('app.password.new') }}</label>
++                    <label for="newPassword">{{ __('app.password_change.new') }}</label>
 +                    <input id="newPassword" type="password" dir="ltr" wire:model="password" autocomplete="new-password">
 +                    @error('password') <span class="error">{{ $message }}</span> @enderror
 +                </div>
 +
 +                <div class="field @error('passwordConfirmation') has-error @enderror">
-+                    <label for="newPasswordConfirmation">{{ __('app.password.confirm') }}</label>
++                    <label for="newPasswordConfirmation">{{ __('app.password_change.confirm') }}</label>
 +                    <input id="newPasswordConfirmation" type="password" dir="ltr" wire:model="passwordConfirmation" autocomplete="new-password">
 +                    @error('passwordConfirmation') <span class="error">{{ $message }}</span> @enderror
 +                </div>
 +
 +                <div class="inline-form">
-+                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.password.save') }}</button>
++                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.password_change.save') }}</button>
 +                    <a class="btn btn-secondary" href="{{ route('app.home') }}">{{ __('app.back_to_workspace') }}</a>
 +                </div>
 +            </form>
