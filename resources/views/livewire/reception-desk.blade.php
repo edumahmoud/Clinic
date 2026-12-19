@@ -77,6 +77,9 @@
                                     <td class="num nowrap">{{ $appointment['time'] }}</td>
                                     <td>
                                         {{ $appointment['patient_name'] }}
+                                        @if (($appointment['service_name'] ?? null) !== null)
+                                            <small class="muted">{{ $appointment['service_name'] }}@if (($appointment['category_name'] ?? null) !== null) · {{ $appointment['category_name'] }}@endif</small>
+                                        @endif
                                     </td>
                                     <td>{{ $appointment['doctor_name'] }}</td>
                                     @if ($branch === null)

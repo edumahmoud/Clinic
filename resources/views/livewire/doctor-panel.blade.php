@@ -53,7 +53,12 @@
                             <tr wire:key="doctor-appointment-{{ $appointment['id'] }}">
                                 <td class="num nowrap">{{ $appointment['date'] }}</td>
                                 <td class="num nowrap">{{ $appointment['time'] }}</td>
-                                <td>{{ $appointment['patient_name'] }}</td>
+                                <td>
+                                    {{ $appointment['patient_name'] }}
+                                    @if (($appointment['service_name'] ?? null) !== null)
+                                        <small class="muted">{{ $appointment['service_name'] }}@if (($appointment['category_name'] ?? null) !== null) · {{ $appointment['category_name'] }}@endif</small>
+                                    @endif
+                                </td>
                                 <td>{{ $appointment['branch_name'] }}</td>
                                 <td class="num nowrap">{{ $appointment['reference'] }}</td>
                                 <td>

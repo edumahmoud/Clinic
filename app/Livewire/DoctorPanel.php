@@ -43,6 +43,9 @@ final class DoctorPanel extends Component
         $appointments = DB::table('appointments as a')
             ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->where('a.provider_id', $this->provider)
             ->where('a.doctor_profile_id', $doctorId)
             ->where('a.starts_at', '>=', $from->toDateTimeString())
@@ -58,6 +61,8 @@ final class DoctorPanel extends Component
                 'a.ends_at',
                 'pt.display_name as patient_name',
                 'b.name as branch_name',
+                's.name_ar as service_name',
+                'c.name as category_name',
             ])
             ->map(static function (object $row) use ($timezone): array {
                 /** @var array<string, mixed> $data */
@@ -71,6 +76,8 @@ final class DoctorPanel extends Component
                     'status' => (string) $data['status'],
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
+                    'service_name' => $data['service_name'] === null ? null : (string) $data['service_name'],
+                    'category_name' => $data['category_name'] === null ? null : (string) $data['category_name'],
                     'date' => Display::date((string) $data['starts_at'], $timezone),
                     'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
                 ];

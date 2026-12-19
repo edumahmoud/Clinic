@@ -209,6 +209,9 @@ final class ReceptionDesk extends Component
             ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->where('a.provider_id', $this->provider)
             ->when($this->branch !== null, fn ($query) => $query->where('a.branch_id', $this->branch))
             ->where('a.starts_at', '>=', $dayStart->utc()->toDateTimeString())
@@ -224,6 +227,11 @@ final class ReceptionDesk extends Component
                 'pt.display_name as patient_name',
                 'du.name as doctor_name',
                 'b.name as branch_name',
+                // «جاي ليه»: the desk hands the patient to the doctor knowing what the
+                // visit is for, not only who is coming.
+                's.name_ar as service_name',
+                'c.name as category_name',
+                'a.price_minor',
             ])
             ->map(static function (object $row) use ($timezone): array {
                 /** @var array<string, mixed> $data */
@@ -239,6 +247,9 @@ final class ReceptionDesk extends Component
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
+                    // «جاي ليه»: the service, and the category it sits in.
+                    'service_name' => $data['service_name'] === null ? null : (string) $data['service_name'],
+                    'category_name' => $data['category_name'] === null ? null : (string) $data['category_name'],
                     'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
                     // Whether this visit's time is behind the desk: such a row is not
                     // work still waiting, and it leaves the working list below.

@@ -76,9 +76,17 @@ final class PatientAppointmentController extends Controller
 
         $record = DB::table('appointments as appointments')
             ->join('patients as patients', 'patients.id', '=', 'appointments.patient_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'appointments.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->where('appointments.id', $appointment)
             ->where('patients.user_id', (string) $user->id)
-            ->first(['appointments.*']);
+            ->first([
+                'appointments.*',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+                'c.name as category_name',
+            ]);
 
         if ($record === null) {
             throw new NotFoundHttpException('Appointment not found.');
@@ -105,6 +113,8 @@ final class PatientAppointmentController extends Controller
             'duration_minutes' => (int) $row['duration_minutes'],
             'price_minor' => (int) $row['price_minor'],
             'currency' => (string) $row['currency'],
+            'service_name' => ($row['service_name_ar'] ?? null) === null ? ($row['service_name_en'] ?? null) : (string) $row['service_name_ar'],
+            'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
             'rescheduled_from_id' => $row['rescheduled_from_id'] === null ? null : (string) $row['rescheduled_from_id'],
             'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
         ];

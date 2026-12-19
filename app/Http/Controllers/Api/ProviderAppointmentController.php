@@ -62,6 +62,7 @@ final class ProviderAppointmentController extends Controller
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->where('a.provider_id', $provider)
             ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
@@ -86,6 +87,10 @@ final class ProviderAppointmentController extends Controller
                 'b.name as branch_name',
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
+                // «جاي ليه»: the service, the category it sits in, and the price the
+                // visit was booked at - the price on the row, not today's catalogue.
+                's.category_id as category_id',
+                'c.name as category_name',
                 // What is owed on the visit, for the desk that collects before the
                 // doctor starts: one subquery, so a row never multiplies.
                 DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
@@ -176,6 +181,11 @@ final class ProviderAppointmentController extends Controller
             'service_name' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_ar' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
+            'category_id' => ($row['category_id'] ?? null) === null ? null : (string) $row['category_id'],
+            'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
+            'price_minor' => (int) $row['price_minor'],
+            'currency' => (string) $row['currency'],
+            'duration_minutes' => (int) $row['duration_minutes'],
             // G-06: the visit does not start until this says the money is in.
             'payment_state' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
         ];

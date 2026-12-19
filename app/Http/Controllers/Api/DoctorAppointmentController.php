@@ -45,6 +45,7 @@ final class DoctorAppointmentController extends Controller
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->where('a.doctor_profile_id', $profileId)
             ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
             ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
@@ -63,6 +64,9 @@ final class DoctorAppointmentController extends Controller
                 'b.name as branch_name',
                 's.name_ar as service_name',
                 's.name_en as service_name_en',
+                'c.name as category_name',
+                'a.price_minor',
+                'a.currency',
                 // The money side of the same visit, read the way the desk reads it:
                 // one subquery per row, so an appointment with no obligation (or one
                 // whose charge was voided) still appears once.
@@ -85,6 +89,9 @@ final class DoctorAppointmentController extends Controller
                 'status' => $status,
                 'patient_name' => $row->patient_name ?? $row->patient_user_name,
                 'service_name' => $row->service_name ?? $row->service_name_en,
+                'category' => $row->category_name,
+                'price_minor' => (int) $row->price_minor,
+                'currency' => (string) $row->currency,
                 'branch_name' => $row->branch_name,
                 'can_confirm' => in_array($status, ['confirmed'], true),
                 'payment_state' => $paymentState,
