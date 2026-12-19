@@ -224,7 +224,7 @@ final class PaymentBeforeVisitTest extends TestCase
      */
     private function desk(array $context): ReceptionDesk
     {
-        $desk = new ReceptionDesk();
+        $desk = new ReceptionDesk;
         $desk->provider = $context['provider'];
         $desk->branch = $context['branch'];
 
