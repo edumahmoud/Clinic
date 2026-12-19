@@ -1,0 +1,26 @@
+name: apply-merge2
+
+on:
+  push:
+    paths:
+      - '.github/workflows/apply-merge2.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: design/web-mockups
+          fetch-depth: 0
+      - name: Apply the staged patch and push
+        run: |
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.local"
+          git apply --index _merge2.patch
+          git rm --quiet .github/workflows/apply-merge2.yml
+          git commit -m "Merge patient-security fixes with Authevo WhatsApp delivery"
+          git push origin HEAD:design/web-mockups
