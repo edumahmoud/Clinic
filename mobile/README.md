@@ -77,24 +77,26 @@ change is visible in review instead of hidden in a diff.
 
 ## Who the phone is for
 
-The phone is the **patient app**. One gate decides what an account opens, from
-`GET /me/memberships`:
+The phone is the **patient app**, and nothing else. One gate decides what a
+signed-in account opens:
 
 | Account | Opens |
 | --- | --- |
-| No membership (a patient) | the app |
-| `doctor` role | the agenda only: own appointments, confirm arrival, no-show |
-| `doctor` + a patient record | a chooser: "my agenda" / "my bookings" |
-| supervisor, front desk, `staff`/`finance`/`reports`/`operations` | the "use the web" screen, and no clinic data is fetched |
+| No staff role (an ordinary user) | the app |
+| any active provider membership (doctor, supervisor, front desk, finance, operations) | the "use the web" screen |
+| a platform admin | the "use the web" screen |
 
-A doctor never gets the `operations` capability: the agenda calls the narrow
-`GET /me/doctor/appointments` and `POST /me/doctor/appointments/{id}/confirm`
-(`{"action": "check_in" | "no_show"}`), never the provider-wide appointment list
-and never the gated transition table. Until that endpoint is live the screen says
-so instead of failing.
+The staff screen names the job, points at the web client and loads no clinic data
+at all — the decision is in the router, not in the screen. A suspended membership
+does not close the app, because a suspended grant is not a staff role today.
 
-The web address the staff screen points at is `WEB_APP_URL`, a build-time value
-like the API base.
+A platform admin holds an account-level grant and has no provider membership, so
+the membership list cannot see one; the gate asks the admin-only
+`GET /platform/providers` instead. A `roles` field on `/auth/me` would remove that
+extra call, and is worth asking the API for.
+
+The web address the staff screen shows is `WEB_APP_URL`, a build-time value like
+the API base.
 
 ## Sign-in
 

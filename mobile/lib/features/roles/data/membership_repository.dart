@@ -1,4 +1,5 @@
 import '../../../core/net/api_client.dart';
+import '../../../core/net/api_exception.dart';
 
 /// One place a person works: a provider, the branch, and what they may do there.
 ///
@@ -27,16 +28,22 @@ class Membership {
 
   bool get isActive => membershipStatus == 'active';
 
-  bool get isDoctor => isActive && roles.contains('doctor');
-
-  /// Anything that belongs at a desk: the supervisor, the front desk, finance,
-  /// reports, operations. None of it opens in the patient app.
-  bool get isDeskWide => isActive &&
-      (roles.contains('provider_supervisor') ||
-          capabilities.contains('staff') ||
-          capabilities.contains('finance') ||
-          capabilities.contains('reports') ||
-          capabilities.contains('operations'));
+  /// The first word a person would use for their job, for the staff screen.
+  String get label {
+    if (roles.contains('provider_supervisor')) {
+      return 'provider_supervisor';
+    }
+    if (roles.contains('doctor')) {
+      return 'doctor';
+    }
+    if (roles.isNotEmpty) {
+      return roles.first;
+    }
+    if (capabilities.isNotEmpty) {
+      return capabilities.first;
+    }
+    return providerName;
+  }
 
   factory Membership.fromJson(Map<String, dynamic> json) => Membership(
         providerId: '${json['provider_id']}',
@@ -59,9 +66,9 @@ class Membership {
 
 /// Which part of the product a signed-in person gets on a phone.
 ///
-/// The phone is the patient app. A doctor gets a narrow agenda; anybody who works
-/// at a desk is sent to the web, where the work actually lives.
-enum AppRole { patient, doctor, doctorAndPatient, webOnly }
+/// The phone is the patient app. Anybody who works in a clinic or on the platform
+/// works on the web: the phone says so and loads nothing.
+enum AppRole { patient, webOnly }
 
 class MembershipRepository {
   MembershipRepository(this._api);
@@ -80,16 +87,21 @@ class MembershipRepository {
         .toList(growable: false);
   }
 
-  /// The rule, in one place: desk work closes the app, a doctor role opens the
-  /// agenda, and a doctor who is also a patient chooses between the two.
-  static AppRole roleFor(List<Membership> memberships, {required bool hasPatientRecord}) {
-    final active = memberships.where((membership) => membership.isActive);
-    if (active.any((membership) => membership.isDeskWide)) {
-      return AppRole.webOnly;
+  /// A platform admin holds an account-level grant, not a provider membership, so
+  /// the membership list cannot see one. This asks the admin-only route instead:
+  /// an answer means yes, a refusal means no.
+  Future<bool> isPlatformAdmin() async {
+    try {
+      await _api.get('/platform/providers', query: <String, String>{'per_page': '1'});
+      return true;
+    } on ApiException {
+      return false;
     }
-    if (active.any((membership) => membership.isDoctor)) {
-      return hasPatientRecord ? AppRole.doctorAndPatient : AppRole.doctor;
-    }
-    return AppRole.patient;
+  }
+
+  /// The rule, in one place: work belongs on the web.
+  static AppRole roleFor(List<Membership> memberships, {required bool platformAdmin}) {
+    final staff = memberships.any((membership) => membership.isActive);
+    return staff || platformAdmin ? AppRole.webOnly : AppRole.patient;
   }
 }

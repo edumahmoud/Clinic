@@ -10,7 +10,6 @@ import 'package:clinicflow/features/appointments/data/appointment_view.dart';
 import 'package:clinicflow/features/auth/data/auth_repository.dart';
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
-import 'package:clinicflow/features/doctor/ui/doctor_agenda_page.dart';
 import 'package:clinicflow/features/profile/ui/profile_edit_page.dart';
 import 'package:clinicflow/features/roles/ui/web_only_screen.dart';
 import 'package:clinicflow/features/booking/ui/booking_confirmed_page.dart';
@@ -334,38 +333,6 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/17_profile_edit_ar.png'),
-    );
-  });
-
-  testWidgets('golden: doctor agenda, Arabic', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    final backend = FakeBackend()
-      ..hasPatientRecord = false
-      ..memberships = <Map<String, dynamic>>[
-        <String, dynamic>{
-          'provider_id': 'prov1',
-          'provider_name': 'Smile Clinic',
-          'provider_status': 'active',
-          'membership_id': 'm1',
-          'membership_status': 'active',
-          'branch_id': null,
-          'branch_name': null,
-          'roles': <String>['doctor'],
-          'capabilities': <String>['clinical'],
-        },
-      ];
-    final harness = Harness(backend: backend);
-    await harness.locale.setLocale(const Locale('ar'));
-    await harness.signedIn();
-
-    await tester.pumpWidget(harness.screen(const DoctorAgendaPage()));
-    await _settle(tester);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/18_doctor_agenda_ar.png'),
     );
   });
 

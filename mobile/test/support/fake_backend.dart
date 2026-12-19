@@ -22,6 +22,7 @@ class FakeBackend {
   List<Map<String, dynamic>> memberships = <Map<String, dynamic>>[];
   bool doctorAgendaMissing = false;
   bool hasPatientRecord = true;
+  bool platformAdmin = false;
   final List<String> doctorActions = <String>[];
   bool refuseNoShow = false;
   int bookings = 0;
@@ -152,6 +153,12 @@ class FakeBackend {
         'user': <String, dynamic>{'id': 'u1', 'name': 'Mahmoud Ramadan', 'phone': phone},
         'patient': <String, dynamic>{'id': 'p1', 'display_name': 'Mahmoud Ramadan'},
       });
+    }
+    if (path == '/platform/providers') {
+      if (!platformAdmin) {
+        return _json(<String, dynamic>{'message': 'Forbidden.'}, 403);
+      }
+      return _json(<String, dynamic>{'data': <Map<String, dynamic>>[], 'meta': <String, dynamic>{}});
     }
     if (path == '/me/memberships') {
       return _json(<String, dynamic>{'data': memberships});

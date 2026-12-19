@@ -12,7 +12,6 @@ import 'features/appointments/data/appointments_repository.dart';
 import 'features/appointments/data/notifications_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
-import 'features/doctor/data/doctor_repository.dart';
 import 'features/roles/data/membership_repository.dart';
 import 'features/marketplace/data/marketplace_repository.dart';
 
@@ -52,7 +51,6 @@ Future<void> main() async {
       appointments: AppointmentsRepository(api, cache),
       notifications: NotificationsRepository(api),
       memberships: MembershipRepository(api),
-      doctor: DoctorRepository(api),
     ),
   );
 }

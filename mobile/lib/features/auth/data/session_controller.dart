@@ -39,7 +39,7 @@ class SessionController extends ChangeNotifier {
   Patient? _patient;
   PatientProfile? _profile;
   AppRole _role = AppRole.patient;
-  AppRole? _chosenRole;
+  String? _roleLabel;
   bool _busy = false;
 
   SessionStatus get status => _status;
@@ -50,18 +50,8 @@ class SessionController extends ChangeNotifier {
   /// What this account opens on a phone, decided from its memberships.
   AppRole get role => _role;
 
-  /// Null while a doctor who is also a patient has not chosen a side yet.
-  AppRole? get activeRole {
-    if (_role == AppRole.doctorAndPatient) {
-      return _chosenRole;
-    }
-    return _role;
-  }
-
-  void chooseRole(AppRole role) {
-    _chosenRole = role;
-    notifyListeners();
-  }
+  /// The job a staff account holds, for the "use the web" screen.
+  String? get roleLabel => _roleLabel;
   bool get busy => _busy;
 
   /// Reads the saved token and asks the server who it belongs to. A token the
@@ -209,7 +199,7 @@ class SessionController extends ChangeNotifier {
     _patient = null;
     _profile = null;
     _role = AppRole.patient;
-    _chosenRole = null;
+    _roleLabel = null;
     await _tokens.clear();
     await _cache.clear();
     _setStatus(SessionStatus.signedOut);
@@ -226,14 +216,22 @@ class SessionController extends ChangeNotifier {
     }
     try {
       final memberships = await repository.list();
+      final active = memberships.where((membership) => membership.isActive).toList();
+      final platformAdmin =
+          active.isEmpty && await repository.isPlatformAdmin();
       _role = MembershipRepository.roleFor(
         memberships,
-        hasPatientRecord: _profile != null || _patient != null,
+        platformAdmin: platformAdmin,
       );
+      _roleLabel = active.isEmpty
+          ? (platformAdmin ? 'platform_admin' : null)
+          : active.first.label;
     } catch (_) {
+      // No answer means no evidence of a staff account: treat it as a patient,
+      // which is what every account without a membership is.
       _role = AppRole.patient;
+      _roleLabel = null;
     }
-    _chosenRole = null;
   }
 
   void _setStatus(SessionStatus status) {

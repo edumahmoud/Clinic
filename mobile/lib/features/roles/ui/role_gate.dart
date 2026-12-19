@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
-import '../../doctor/ui/doctor_agenda_page.dart';
 import '../../shell/ui/app_shell.dart';
 import '../data/membership_repository.dart';
-import 'role_chooser_page.dart';
 import 'web_only_screen.dart';
 
 /// The one place the app decides which product a signed-in account sees.
 ///
-/// Patient → the app. Doctor → the agenda, and nothing else. Desk work → the web.
+/// A patient gets the app. Anyone who works in a clinic or on the platform is
+/// sent to the web, and the phone loads nothing for them.
 class RoleGate extends StatelessWidget {
   const RoleGate({super.key});
 
@@ -20,16 +19,11 @@ class RoleGate extends StatelessWidget {
     return ListenableBuilder(
       listenable: session,
       builder: (BuildContext context, Widget? _) {
-        switch (session.activeRole) {
-          case null:
-            return const RoleChooserPage();
+        switch (session.role) {
           case AppRole.patient:
             return const AppShell();
-          case AppRole.doctor:
-          case AppRole.doctorAndPatient:
-            return const DoctorAgendaPage();
           case AppRole.webOnly:
-            return const WebOnlyScreen();
+            return WebOnlyScreen(roleLabel: session.roleLabel);
         }
       },
     );

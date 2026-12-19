@@ -10,7 +10,6 @@ import 'package:clinicflow/features/appointments/data/appointments_repository.da
 import 'package:clinicflow/features/appointments/data/notifications_repository.dart';
 import 'package:clinicflow/features/auth/data/auth_repository.dart';
 import 'package:clinicflow/features/auth/data/session_controller.dart';
-import 'package:clinicflow/features/doctor/data/doctor_repository.dart';
 import 'package:clinicflow/features/roles/data/membership_repository.dart';
 import 'package:clinicflow/features/marketplace/data/marketplace_repository.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +31,6 @@ class Harness {
     );
     cache = MemoryCacheStore();
     memberships = MembershipRepository(api);
-    doctor = DoctorRepository(api);
     session = SessionController(
       auth: AuthRepository(api),
       tokens: MemoryTokenStore(),
@@ -57,7 +55,6 @@ class Harness {
   late final AppointmentsRepository appointments;
   late final NotificationsRepository notifications;
   late final MembershipRepository memberships;
-  late final DoctorRepository doctor;
 
   /// The state the app would be in at launch with no saved token.
   Future<void> signedOut() => session.bootstrap();
@@ -88,7 +85,6 @@ class Harness {
         appointments: appointments,
         notifications: notifications,
         memberships: memberships,
-        doctor: doctor,
       );
 
   /// Wraps a single screen in the same theme, scope and localisations the app
@@ -103,7 +99,6 @@ class Harness {
       appointments: appointments,
       notifications: notifications,
       memberships: memberships,
-      doctor: doctor,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),

@@ -9,7 +9,6 @@ import 'features/appointments/data/notifications_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
 import 'features/auth/ui/sign_in_page.dart';
-import 'features/doctor/data/doctor_repository.dart';
 import 'features/marketplace/data/marketplace_repository.dart';
 import 'features/roles/data/membership_repository.dart';
 import 'features/roles/ui/role_gate.dart';
@@ -23,7 +22,6 @@ class ClinicFlowApp extends StatelessWidget {
     required this.appointments,
     required this.notifications,
     required this.memberships,
-    required this.doctor,
     super.key,
   });
 
@@ -34,7 +32,6 @@ class ClinicFlowApp extends StatelessWidget {
   final AppointmentsRepository appointments;
   final NotificationsRepository notifications;
   final MembershipRepository memberships;
-  final DoctorRepository doctor;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +46,6 @@ class ClinicFlowApp extends StatelessWidget {
           appointments: appointments,
           notifications: notifications,
           memberships: memberships,
-          doctor: doctor,
           child: MaterialApp(
             title: 'ClinicFlow',
             debugShowCheckedModeBanner: false,
