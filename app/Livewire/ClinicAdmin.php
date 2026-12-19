@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Audit\AuditLog;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Services\DoctorRegistration;
@@ -216,7 +217,7 @@ final class ClinicAdmin extends Component
         }
 
         try {
-            $staff->add($this->provider, (string) $user->id, [
+            $member = $staff->add($this->provider, (string) $user->id, [
                 'email' => $email,
                 'name' => $this->memberName,
                 'password' => $this->memberPassword,
@@ -236,6 +237,18 @@ final class ClinicAdmin extends Component
                 (new DoctorRegistration)->register($doctorUserId, $license);
             }
         }
+
+        // The same trail the API writes: who created which account, and what it can do.
+        (new AuditLog)->record(
+            $this->provider,
+            (string) $user->id,
+            null,
+            'member.added',
+            'provider_membership',
+            (string) ($member['id'] ?? ''),
+            [],
+            $member,
+        );
 
         $this->notice = __('app.admin.member_added');
         $this->memberName = '';

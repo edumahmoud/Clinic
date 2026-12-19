@@ -41,10 +41,10 @@ trait GuardsRepeatedSubmission
         $actor = Auth::guard('web')->user();
         $actorId = $actor === null ? null : (string) $actor->getAuthIdentifier();
 
-        // The first press of a freshly rendered page has no token yet, and every press
-        // from that page carries the same absence: it is one press, however many times
-        // the browser sends it.
-        $token = $this->submission === '' ? 'first-press' : $this->submission;
+        // A page that has not been answered yet presses under the component's own id:
+        // it is one page, so every press it sends is one press - and two pages opened
+        // by the same person are two different ids, never one claim.
+        $token = $this->submission === '' ? (string) $this->id : $this->submission;
         $key = SubmissionGuard::key($action, $actorId, $token);
 
         if (! SubmissionGuard::claim($key, $action, $actorId)) {

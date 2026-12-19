@@ -85,6 +85,7 @@ final class ProviderStaffApiTest extends TestCase
         $this->authenticate($supervisor);
 
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $doctorUser,
             'email' => $email,
             'role' => 'doctor',
             'branch_id' => $branch,
@@ -110,6 +111,7 @@ final class ProviderStaffApiTest extends TestCase
         $this->authenticate($supervisor);
 
         $created = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $employee,
             'email' => $email,
             'role' => 'booking_employee',
             'capabilities' => ['collection'],

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -169,27 +168,7 @@ final class ProviderStaff
             return $membershipId;
         });
 
-        $member = $this->member($providerId, $membershipId);
-
-        // Who joined, as whom, and on whose word: the log answers the question after
-        // the fact, including for a link that attached somebody who already existed.
-        (new AuditLog)->record(
-            $providerId,
-            $actorId,
-            null,
-            'member.added',
-            'provider_membership',
-            $membershipId,
-            [],
-            [
-                'user_id' => (string) DB::table('provider_memberships')
-                    ->where('id', $membershipId)
-                    ->value('user_id'),
-                'role' => $role,
-            ],
-        );
-
-        return $member;
+        return $this->member($providerId, $membershipId);
     }
 
 
