@@ -11,6 +11,7 @@ use App\Booking\AppointmentTransitions;
 use App\Booking\BranchTime;
 use App\Models\User;
 use App\Support\FeatureGate;
+use App\Support\ShellContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -148,11 +149,47 @@ final class ReceptionDesk extends Component
             })
             ->all();
 
+        // Whether the visit note exists is the medical record service's fact; the desk
+        // reads it to say why a visit is waiting, and never reads the note itself.
+        $recorded = $appointments === []
+            ? []
+            : DB::table('medical_records')
+                ->where('provider_id', $this->provider)
+                ->whereIn('appointment_id', array_column($appointments, 'id'))
+                ->pluck('appointment_id')
+                ->map(static fn ($id): string => (string) $id)
+                ->all();
+
+        $appointments = array_map(static function (array $appointment) use ($recorded): array {
+            $appointment['has_record'] = in_array($appointment['id'], $recorded, true);
+
+            return $appointment;
+        }, $appointments);
+
+        $counts = ['expected' => 0, 'arrived' => 0, 'waiting' => 0, 'done' => 0];
+
+        foreach ($appointments as $appointment) {
+            match ($appointment['status']) {
+                'confirmed' => $counts['expected']++,
+                'checked_in' => $counts['arrived']++,
+                'in_progress' => $counts['waiting']++,
+                'completed' => $counts['done']++,
+                default => null,
+            };
+        }
+
+        $names = ShellContext::names($this->provider, $this->branch);
+        $user = Auth::guard('web')->user();
+
         return view('livewire.reception-desk', [
             'appointments' => $appointments,
             'day' => $dayStart->format('Y-m-d'),
             'timezone' => $timezone,
             'gateOpen' => FeatureGate::enabled('G-06'),
+            'counts' => $counts,
+            'clinic' => $names['clinic'],
+            'branchName' => $names['branch'],
+            'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
         ]);
     }
 
