@@ -6,6 +6,7 @@
     'role' => null,
     'provider' => null,
     'branch' => null,
+    'patient' => false,
 ])
 
 @php
@@ -22,9 +23,11 @@
     $branchName = $branchName ?? $names['branch'];
     $role = $role ?? ($userId === null ? null : \App\Support\ShellContext::roleLabel($userId, $providerId));
 
-    $navItems = $userId === null
-        ? ['daily' => [], 'admin' => []]
-        : \App\Support\ShellContext::nav($userId, $providerId, $branch);
+    $navItems = $patient
+        ? \App\Support\ShellContext::patientNav()
+        : ($userId === null
+            ? ['daily' => [], 'admin' => []]
+            : \App\Support\ShellContext::nav($userId, $providerId, $branch));
 
     $groups = ['daily' => __('app.nav.group_daily'), 'admin' => __('app.nav.group_admin')];
     $crumbs = array_values(array_filter([$clinic, $branchName, $heading]));
@@ -49,7 +52,13 @@
                 @endif
             @endforeach
         </nav>
-        <div class="sidebar-foot">{{ $clinic ?? __('app.name') }}@if ($branchName !== null) · {{ $branchName }}@endif</div>
+        <div class="sidebar-foot">
+            @if ($patient && $user !== null)
+                {{ $user->name }}
+            @else
+                {{ $clinic ?? __('app.name') }}@if ($branchName !== null) · {{ $branchName }}@endif
+            @endif
+        </div>
     </aside>
 
     <div class="main">
@@ -65,7 +74,7 @@
                 @endforeach
             </div>
             <div class="topbar-right">
-                @if ($clinic !== null)
+                @if ($clinic !== null && ! $patient)
                     <span class="context-chip">{{ $clinic }}@if ($branchName !== null) — {{ $branchName }}@endif</span>
                 @endif
                 <div class="lang">

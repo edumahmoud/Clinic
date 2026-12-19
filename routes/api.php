@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
+use App\Http\Controllers\Api\PatientAuthController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\ProfileController;
@@ -40,6 +41,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('auth/token', [AuthController::class, 'token'])->name('auth.token');
+
+        // Patients sign in with their phone and a one-time code: no password exists
+        // for a patient account, and the token this returns is the same one every
+        // other route accepts.
+        Route::post('auth/patient/code', [PatientAuthController::class, 'requestCode'])->name('auth.patient.code');
+        Route::post('auth/patient/verify', [PatientAuthController::class, 'verifyCode'])->name('auth.patient.verify');
     });
 
     // A signed link is the whole authorisation for this one route: it is minted for a
@@ -246,6 +253,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])
             ->name('me.appointments.show');
+        Route::post('me/appointments/{appointment}/cancel', [PatientAppointmentController::class, 'cancel'])
+            ->name('me.appointments.cancel');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
             ->name('me.appointments.obligation');
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
