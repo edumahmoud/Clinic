@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-b1f4c9.patch",
-  "commit_message": "Send the code in the request, one visit per reschedule, and a patient's view of the branches",
+  "patch_file": "clinicflow-c7a1e2.patch",
+  "commit_message": "Build the picture URL from the request, and keep the history test's window valid",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 128
+  "attempt": 129
 }
