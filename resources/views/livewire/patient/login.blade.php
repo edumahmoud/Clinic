@@ -13,6 +13,12 @@
 
             @if ($refusal !== null)
                 <p class="alert" role="alert">{{ $refusal }}</p>
+                @if ($codeSent)
+                    <button type="button" class="btn btn-secondary" data-guard
+                            wire:target="send" wire:click="send" wire:loading.attr="disabled">
+                        {{ __('app.patient.send_again') }}
+                    </button>
+                @endif
             @endif
 
             <div class="field @error('phone') has-error @enderror">

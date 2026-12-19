@@ -29,7 +29,12 @@ return [
     'demo_phones' => (string) env('PATIENT_LOGIN_DEMO_PHONES', ''),
 
     // How long a code lives.
-    'ttl_minutes' => 5,
+    //
+    // Ten minutes, not five: the code travels over WhatsApp, and a message that
+    // arrives at minute six was dead before the patient could type it. The attempt
+    // limit is what protects the code, not its lifetime - the same five wrong guesses
+    // against a ten-minute code are the same five guesses.
+    'ttl_minutes' => (int) env('PATIENT_CODE_TTL_MINUTES', 10),
 
     // Six digits: a four-digit code is a 10,000-guess space, which is not a
     // credential on a login endpoint that anyone can reach.
