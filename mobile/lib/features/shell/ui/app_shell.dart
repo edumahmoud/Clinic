@@ -228,6 +228,40 @@ class _BottomBar extends StatelessWidget {
 
   static const double _height = 68;
 
+  /// One size for every label in the bar, taken from the longest one: a label
+  /// that shrinks on its own would make its tab read smaller than the others.
+  /// Without this, English lost the tail of "My appointments".
+  static double _labelScale(
+    BuildContext context,
+    List<_Destination> destinations,
+    double itemWidth,
+  ) {
+    final TextDirection direction = Directionality.of(context);
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final double room = itemWidth - 6;
+    double scale = 1;
+    for (final _Destination destination in destinations) {
+      final TextPainter painter = TextPainter(
+        text: TextSpan(
+          text: destination.label,
+          style: const TextStyle(
+            fontSize: _TabButton._labelSize,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout();
+      if (painter.width > room && painter.width > 0) {
+        final double fit = room / painter.width;
+        if (fit < scale) {
+          scale = fit;
+        }
+      }
+    }
+    return scale.clamp(0.7, 1.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final duration =
@@ -261,6 +295,10 @@ class _BottomBar extends StatelessWidget {
                 height: _height,
                 child: LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints constraints) {
+                    final double itemWidth =
+                        constraints.maxWidth / (count == 0 ? 1 : count);
+                    final double labelScale =
+                        _labelScale(context, destinations, itemWidth);
                     return Row(
                       children: <Widget>[
                         for (int i = 0; i < count; i++)
@@ -269,6 +307,7 @@ class _BottomBar extends StatelessWidget {
                               destination: destinations[i],
                               active: i == index,
                               duration: duration,
+                              labelScale: labelScale,
                               onTap: () => onSelect(i),
                             ),
                           ),
@@ -290,15 +329,21 @@ class _TabButton extends StatelessWidget {
     required this.destination,
     required this.active,
     required this.duration,
+    required this.labelScale,
     required this.onTap,
   });
 
   final _Destination destination;
   final bool active;
   final Duration duration;
+
+  /// The size the bar worked out for its labels, so a longer word in another
+  /// language shrinks to fit instead of losing its tail.
+  final double labelScale;
   final VoidCallback onTap;
 
   static const Color _idle = Color(0xFF8A9AA5);
+  static const double _labelSize = 10.5;
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +384,7 @@ class _TabButton extends StatelessWidget {
               style:
                   (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
                       .copyWith(
-                        fontSize: 10.5,
+                        fontSize: _labelSize * labelScale,
                         height: 1.1,
                         fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                         color: active ? AppColors.primary : _idle,

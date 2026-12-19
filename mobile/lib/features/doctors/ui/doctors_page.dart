@@ -635,31 +635,9 @@ class _DoctorPageState extends State<DoctorPage> {
             AppSpacing.xxxl,
           ),
           children: <Widget>[
-            Row(
-              children: <Widget>[
-                DoctorAvatar(
-                  name: doctor.name,
-                  id: doctor.id,
-                  gender: doctor.gender,
-                  photoUrl: doctor.photoUrl,
-                  size: 44,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                // The name is in the app bar, once. This line says where the
-                // doctor works, which the bar does not.
-                Expanded(
-                  child: Text(
-                    widget.providerName,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.text,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.xl),
+            // No name and no centre's name above the calendar: the name is in
+            // the app bar, and the centre is on the logo the patient came
+            // through. A second copy only pushed the calendar down.
             Text(l10n.t('booking.freeDays'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
             if (_loading)

@@ -113,7 +113,7 @@ void main() {
       harness.screen(
         DoctorPage(
           doctor: groupDoctors(catalogue, 'ar').single,
-          providerName: 'مركز نعمة لطب الأسنان',
+          providerName: 'مركز إتقان لطب الأسنان',
           catalogue: catalogue,
         ),
       ),
@@ -129,9 +129,10 @@ void main() {
     expect(find.text('لا شيء'), findsNothing);
     expect(find.text('٥ مواعيد'), findsOneWidget);
 
-    // The name is in the app bar, once: the header line says where they work.
+    // The name is in the app bar, once, and the centre's name is not on this
+    // page at all: the patient reached it through the centre's own logo.
     expect(find.text('د. رانيا محمود'), findsOneWidget);
-    expect(find.text('مركز نعمة لطب الأسنان'), findsOneWidget);
+    expect(find.text('مركز إتقان لطب الأسنان'), findsNothing);
 
     // Each service once, though the catalogue holds each of them twice.
     expect(find.text('متابعة'), findsOneWidget);
@@ -153,7 +154,7 @@ void main() {
       harness.screen(
         DoctorPage(
           doctor: groupDoctors(catalogue, 'ar').single,
-          providerName: 'مركز نعمة لطب الأسنان',
+          providerName: 'مركز إتقان لطب الأسنان',
           catalogue: catalogue,
         ),
       ),
@@ -185,7 +186,7 @@ void main() {
       harness.screen(
         DoctorPage(
           doctor: groupDoctors(catalogue, 'ar').single,
-          providerName: 'مركز نعمة لطب الأسنان',
+          providerName: 'مركز إتقان لطب الأسنان',
           catalogue: catalogue,
         ),
       ),

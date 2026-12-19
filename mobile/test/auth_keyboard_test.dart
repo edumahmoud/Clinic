@@ -72,7 +72,7 @@ void main() {
     // the brand's own lockup, unmodified.
     AppConfig.overrideCenter(
       id: 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760',
-      name: 'عيادة النور',
+      name: 'مركز إتقان لطب الأسنان',
       icon: 'assets/branding/center_icon.png',
     );
     addTearDown(AppConfig.overrideCenter);

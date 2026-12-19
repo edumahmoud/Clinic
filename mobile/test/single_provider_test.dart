@@ -20,7 +20,7 @@ FakeBackend centreBackend() {
   final backend = FakeBackend();
   backend.providers.add(<String, dynamic>{
     'id': FakeBackend.previewProviderId,
-    'display_name': 'مركز نعمة لطب الأسنان',
+    'display_name': 'مركز إتقان لطب الأسنان',
     'provider_type': 'clinic',
     'country_code': 'EG',
     'default_currency': 'EGP',
@@ -40,7 +40,7 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'مركز نعمة لطب الأسنان',
+      name: 'مركز إتقان لطب الأسنان',
     );
     final harness = Harness(backend: centreBackend());
     await harness.signIn();
@@ -72,7 +72,7 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'مركز نعمة لطب الأسنان',
+      name: 'مركز إتقان لطب الأسنان',
     );
     final harness = Harness(backend: centreBackend());
     await harness.signIn();
