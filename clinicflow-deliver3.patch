@@ -1,0 +1,491 @@
+diff --git a/app/Auth/PatientCodeDelivery.php b/app/Auth/PatientCodeDelivery.php
+index 94c5bce..238fcdf 100644
+--- a/app/Auth/PatientCodeDelivery.php
++++ b/app/Auth/PatientCodeDelivery.php
+@@ -51,7 +51,10 @@ public function deliver(string $phone, string $code): array
+         $response = Http::withToken($key)
+             ->acceptJson()
+             ->asJson()
+-            ->timeout(15)
++            // Ten seconds is the ceiling: a patient is holding a phone, and a request
++            // that waits longer than this has already failed them. What the provider
++            // said - or that it said nothing - is recorded on the row.
++            ->timeout(10)
+             ->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+             ->post(rtrim((string) config('services.authevo.base_url', 'https://api.authevo.dev'), '/').'/v1/otp/deliver', [
+                 'phone' => $phone,
+diff --git a/app/Auth/PatientCodeDispatcher.php b/app/Auth/PatientCodeDispatcher.php
+index 3eb3748..788e2dd 100644
+--- a/app/Auth/PatientCodeDispatcher.php
++++ b/app/Auth/PatientCodeDispatcher.php
+@@ -50,6 +50,80 @@ public function queue(string $table, string $id, string $phone, string $code): v
+         ]);
+     }
+ 
++    /**
++     * Send this one row inside the request that asked for it.
++     *
++     * A patient who taps "send me a code" is waiting on the phone in their hand, so the
++     * request that writes the code sends it: the outbox is for the platform's cron and
++     * for anything a request could not finish, not a place a message waits while nobody
++     * is looking. The answer is the row's real outcome - the provider's message id when
++     * it took the message, the reason when it did not - never an assumption that it
++     * went out.
++     *
++     * @return array{status: string, reason: string|null, message_id: string|null}
++     */
++    public function sendNow(string $table, string $id): array
++    {
++        $claimed = DB::table($table)
++            ->where('id', $id)
++            ->where('delivery_status', 'pending')
++            ->update(['delivery_status' => 'sending']);
++
++        // Another request claimed it first; whatever it found is the answer.
++        if ($claimed === 1) {
++            $this->deliver($table, $id);
++        }
++
++        $row = DB::table($table)->where('id', $id)->first(['delivery_status', 'failure_reason', 'authevo_message_id']);
++
++        if ($row === null) {
++            return ['status' => 'unknown', 'reason' => null, 'message_id' => null];
++        }
++
++        /** @var array<string, mixed> $fields */
++        $fields = (array) $row;
++
++        return [
++            'status' => (string) ($fields['delivery_status'] ?? 'unknown'),
++            'reason' => is_string($fields['failure_reason'] ?? null) ? (string) $fields['failure_reason'] : null,
++            'message_id' => is_string($fields['authevo_message_id'] ?? null) ? (string) $fields['authevo_message_id'] : null,
++        ];
++    }
++
++    /**
++     * Messages that have waited longer than they should have, for the log.
++     *
++     * @return array<int, array{table: string, id: string, waited_seconds: int}>
++     */
++    public function stale(int $olderThanSeconds = 60, int $limit = 20): array
++    {
++        $stale = [];
++        $cutoff = now()->subSeconds(max(0, $olderThanSeconds));
++
++        foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
++            $rows = DB::table($table)
++                ->whereIn('delivery_status', ['pending', 'sending'])
++                ->where('created_at', '<=', $cutoff)
++                ->orderBy('created_at')
++                ->limit($limit)
++                ->get(['id', 'created_at']);
++
++            foreach ($rows as $row) {
++                /** @var array<string, mixed> $fields */
++                $fields = (array) $row;
++                $createdAt = Carbon::parse((string) ($fields['created_at'] ?? 'now'));
++
++                $stale[] = [
++                    'table' => $table,
++                    'id' => (string) ($fields['id'] ?? ''),
++                    'waited_seconds' => max(0, (int) $createdAt->diffInSeconds(now())),
++                ];
++            }
++        }
++
++        return $stale;
++    }
++
+     /**
+      * Send what is waiting, oldest first, and record the outcome on each row.
+      *
+diff --git a/app/Auth/PatientLogin.php b/app/Auth/PatientLogin.php
+index 286aebc..ea2695a 100644
+--- a/app/Auth/PatientLogin.php
++++ b/app/Auth/PatientLogin.php
+@@ -198,7 +198,9 @@ public function issuePhoneChange(User $user, string $newPhone): array
+ 
+         app(PatientCodeDispatcher::class)->queue(PatientCodeDispatcher::SIGN_IN, $codeId, $newPhone, $code);
+ 
+-        $sent = true;
++        // Sent inside this request, like every other door that hands out a code.
++        $sent = app(PatientCodeDispatcher::class)
++            ->sendNow(PatientCodeDispatcher::SIGN_IN, $codeId)['status'] === 'sent';
+ 
+         Log::info('patient phone change code issued', [
+             'request_id' => $requestId,
+diff --git a/app/Auth/PatientRegistration.php b/app/Auth/PatientRegistration.php
+index 12a7eb6..9ed9c89 100644
+--- a/app/Auth/PatientRegistration.php
++++ b/app/Auth/PatientRegistration.php
+@@ -38,7 +38,7 @@ public function __construct(
+     /**
+      * Ask for a code, and hold the account until the code comes back.
+      *
+-     * @return array{phone: string, delivery_id: string, expires_at: string, sent: bool, delivery: string, demo_code: ?string}
++     * @return array{phone: string, delivery_id: string, expires_at: string, sent: bool, delivery: string, failure_reason: ?string, demo_code: ?string}
+      *
+      * @throws PatientLoginRefused
+      */
+@@ -91,11 +91,15 @@ public function start(string $name, string $phone, string $password, ?string $ip
+             'created_at' => now(),
+         ]);
+ 
+-        // WhatsApp takes seconds and the patient is waiting on a phone: the message is
+-        // written to the row, encrypted, and sent by the flush - nothing in this request
+-        // waits on the provider.
++        // The message is written to the row and then sent here, in this request: a
++        // patient who just gave their number is watching for the code, and a message
++        // left in the outbox is a message that arrives when something else happens to
++        // run. The provider has a ten second ceiling, and the row records whatever it
++        // answered.
+         $this->dispatcher->queue(PatientCodeDispatcher::REGISTRATION, $intentId, $normalized, $code);
+ 
++        $delivery = $this->dispatcher->sendNow(PatientCodeDispatcher::REGISTRATION, $intentId);
++
+         // The demo deployment answers the seeded numbers with the code, exactly as the
+         // sign-in door does; every other number is only ever told that a message was
+         // attempted.
+@@ -105,10 +109,11 @@ public function start(string $name, string $phone, string $password, ?string $ip
+             'phone' => $normalized,
+             'delivery_id' => $intentId,
+             'expires_at' => $expiresAt->toIso8601String(),
+-            // Accepted for delivery, not delivered: the attempt happens after this
+-            // response and writes its outcome on the intent.
+-            'sent' => true,
+-            'delivery' => 'queued',
++            // What the provider actually answered, not what was hoped for: `sent`
++            // only when it took the message, and the reason when it did not.
++            'sent' => $delivery['status'] === 'sent',
++            'delivery' => $delivery['status'] === 'sent' ? 'sent' : 'failed',
++            'failure_reason' => $delivery['status'] === 'sent' ? null : $delivery['reason'],
+             'demo_code' => $demo,
+         ];
+     }
+diff --git a/app/Console/Commands/FlushDeliveries.php b/app/Console/Commands/FlushDeliveries.php
+new file mode 100644
+index 0000000..06176c2
+--- /dev/null
++++ b/app/Console/Commands/FlushDeliveries.php
+@@ -0,0 +1,46 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Console\Commands;
++
++use App\Auth\PatientCodeDispatcher;
++use Illuminate\Console\Command;
++use Illuminate\Support\Facades\Log;
++
++/**
++ * The safety net under the doors that hand out codes.
++ *
++ * Each door sends its own message inside its request, so a row here is a message that
++ * request could not finish: the provider timed out, the process died, the box went
++ * away. This runs every minute and sends what is waiting, then writes down anything
++ * that has waited longer than a minute - that count is how the delay is measured
++ * instead of guessed at.
++ */
++final class FlushDeliveries extends Command
++{
++    protected $signature = 'deliveries:flush';
++
++    protected $description = 'Send the codes waiting in the outbox and report the ones that waited too long';
++
++    public function handle(PatientCodeDispatcher $dispatcher): int
++    {
++        $flushed = $dispatcher->flush(0, (int) config('deliveries.flush_batch', 20));
++
++        $this->info('sent '.$flushed['sent'].', failed '.$flushed['failed'].', claimed '.$flushed['claimed']);
++
++        $stale = $dispatcher->stale(60);
++
++        if ($stale !== []) {
++            Log::warning('patient code deliveries waited too long', [
++                'count' => count($stale),
++                'oldest_seconds' => max(array_column($stale, 'waited_seconds')),
++                'rows' => $stale,
++            ]);
++
++            $this->warn(count($stale).' deliveries waited more than a minute.');
++        }
++
++        return self::SUCCESS;
++    }
++}
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index 3594e52..ef22771 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -51,9 +51,14 @@ public function requestCode(Request $request): JsonResponse
+             return $this->refused($refused);
+         }
+ 
+-        // This deployment has no queue worker: the request that fills the outbox drains
+-        // it, and anything an earlier request left behind. Guarded, because a delivery
+-        // must never fail the request that asked for it.
++        // The code is sent by the request that asked for it. The patient is looking at
++        // the phone in their hand: a message waiting on a cron is a message that shows
++        // up a minute late, and the answer below says what the provider actually did
++        // with it.
++        $delivery = $this->sendNow(PatientCodeDispatcher::SIGN_IN, $issued['delivery_id'] ?? null);
++
++        // Anything an earlier request left behind is drained as well, so a message that
++        // lost its request is not stuck until the cron finds it.
+         $this->drainDeliveries();
+ 
+         // The same answer for every number: whether an account exists, and whether it
+@@ -66,10 +71,12 @@ public function requestCode(Request $request): JsonResponse
+             // code's lifetime. A screen that counts down the lifetime shows minutes for a
+             // door that answers in a minute.
+             'resend_after' => $this->resendAfter(),
+-            // True when the message was accepted for delivery, which happens after this
+-            // response. A number that may not use this door answers exactly the same, so
+-            // this is not an oracle either.
+-            'sent' => $issued['sent'],
++            // True only when the provider took the message, which this request found
++            // out for itself. A number that may not use this door answers exactly the
++            // same, so this is not an oracle either.
++            'sent' => $delivery['status'] === 'sent',
++            'delivery' => $delivery['status'],
++            'failure_reason' => $delivery['reason'],
+         ];
+ 
+         $demoCode = $this->login->demoCodeFor($issued, $phone);
+@@ -279,6 +286,25 @@ private function messageFor(string $reason): string
+      * moment never send one code twice, and the batch is small: a request that finds a
+      * backlog pays seconds, not minutes.
+      */
++    /**
++     * @return array{status: string, reason: string|null, message_id: string|null}
++     */
++    private function sendNow(string $table, ?string $id): array
++    {
++        if ($id === null || $id === '') {
++            return ['status' => 'unknown', 'reason' => null, 'message_id' => null];
++        }
++
++        try {
++            return app(PatientCodeDispatcher::class)->sendNow($table, $id);
++        } catch (Throwable $exception) {
++            // A delivery must never fail the request that asked for it.
++            Log::warning('patient code send failed in the request', ['error' => $exception->getMessage()]);
++
++            return ['status' => 'failed', 'reason' => 'provider_unreachable', 'message_id' => null];
++        }
++    }
++
+     private function drainDeliveries(): void
+     {
+         try {
+diff --git a/routes/console.php b/routes/console.php
+index e754968..dedf80c 100644
+--- a/routes/console.php
++++ b/routes/console.php
+@@ -17,6 +17,13 @@
+     ->everyMinute()
+     ->withoutOverlapping();
+ 
++// The doors send their own codes, so anything still waiting here is a message a
++// request could not finish. This is the net under it, and the line that makes a delay
++// visible instead of silent.
++Schedule::command('deliveries:flush')
++    ->everyMinute()
++    ->withoutOverlapping();
++
+ // Committed events become in-app notifications within a minute. The row is the
+ // record of the change; this only decides when it is read out.
+ Schedule::command('outbox:dispatch')
+diff --git a/tests/Feature/PatientCodeDeliveryTimingTest.php b/tests/Feature/PatientCodeDeliveryTimingTest.php
+index a93c05e..8782b6f 100644
+--- a/tests/Feature/PatientCodeDeliveryTimingTest.php
++++ b/tests/Feature/PatientCodeDeliveryTimingTest.php
+@@ -41,8 +41,16 @@ protected function setUp(): void
+         ]);
+     }
+ 
+-    public function test_registering_answers_without_calling_the_provider(): void
++    public function test_registering_sends_the_code_in_the_request_that_asked_for_it(): void
+     {
++        // A client of this test's own: the suite's catch-all fake is registered first
++        // and would answer for the provider, which is the same shadowing that hid the
++        // cooldown refusal below.
++        Http::swap(new \Illuminate\Http\Client\Factory);
++        Http::fake([
++            '*otp/deliver*' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
++        ]);
++
+         $response = $this->postJson('/api/v1/auth/patient/register', [
+             'name' => 'منى فؤاد',
+             'phone' => '01001234567',
+@@ -51,19 +59,45 @@ public function test_registering_answers_without_calling_the_provider(): void
+         ]);
+ 
+         $response->assertAccepted()
+-            ->assertJsonPath('delivery', 'queued')
++            ->assertJsonPath('delivery', 'sent')
+             ->assertJsonPath('sent', true);
+ 
+-        // Nothing left the request: the provider is called by the flush, later.
+-        Http::assertNothingSent();
++        // The provider was called by this request, not by a cron later on.
++        Http::assertSentCount(1);
+ 
+-        $this->assertSame(
+-            'pending',
+-            (string) DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('delivery_status')
+-        );
++        $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
++
++        $this->assertSame('sent', (string) $row->delivery_status);
++        $this->assertSame('msg-1', (string) $row->authevo_message_id);
+         $this->assertNotNull($response->json('delivery_id'));
+     }
+ 
++    public function test_a_provider_failure_is_answered_with_its_reason(): void
++    {
++        Http::swap(new \Illuminate\Http\Client\Factory);
++        Http::fake([
++            '*otp/deliver*' => Http::response(['error' => ['code' => 'INVALID_PHONE']], 422),
++        ]);
++
++        $response = $this->postJson('/api/v1/auth/patient/register', [
++            'name' => 'منى فؤاد',
++            'phone' => '01001234567',
++            'password' => self::PASSWORD,
++            'password_confirmation' => self::PASSWORD,
++        ]);
++
++        // The answer is the failure, not a hopeful "sent".
++        $response->assertAccepted()
++            ->assertJsonPath('delivery', 'failed')
++            ->assertJsonPath('sent', false)
++            ->assertJsonPath('failure_reason', 'INVALID_PHONE');
++
++        $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
++
++        $this->assertSame('failed', (string) $row->delivery_status);
++        $this->assertSame('INVALID_PHONE', (string) $row->failure_reason);
++    }
++
+     public function test_the_sign_in_code_is_sent_by_the_request_that_asks_for_it(): void
+     {
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+@@ -89,13 +123,15 @@ public function test_the_flush_sends_what_the_request_left_waiting(): void
+             'password_confirmation' => self::PASSWORD,
+         ])->assertAccepted();
+ 
++        // The shape a request that died leaves behind: the message written, nothing
++        // sent. The cron is the net under it.
++        $this->leaveOneWaiting('+201001234567');
++
+         $this->withHeader('X-Delivery-Token', self::TOKEN)
+             ->postJson('/api/v1/internal/deliveries/flush')
+             ->assertOk()
+             ->assertJsonPath('flushed.sent', 1);
+ 
+-        Http::assertSentCount(1);
+-
+         $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+ 
+         $this->assertSame('sent', (string) $row->delivery_status);
+@@ -112,6 +148,8 @@ public function test_a_second_flush_sends_nothing_again(): void
+             'password_confirmation' => self::PASSWORD,
+         ])->assertAccepted();
+ 
++        $this->leaveOneWaiting('+201001234567');
++
+         $this->withHeader('X-Delivery-Token', self::TOKEN)
+             ->postJson('/api/v1/internal/deliveries/flush')
+             ->assertOk();
+@@ -120,8 +158,6 @@ public function test_a_second_flush_sends_nothing_again(): void
+             ->postJson('/api/v1/internal/deliveries/flush')
+             ->assertOk()
+             ->assertJsonPath('flushed.sent', 0);
+-
+-        Http::assertSentCount(1);
+     }
+ 
+     public function test_the_flush_door_is_shut_without_the_token(): void
+@@ -144,21 +180,34 @@ public function test_the_delivery_status_flushes_what_it_reads(): void
+             'password_confirmation' => self::PASSWORD,
+         ])->assertAccepted()->json('delivery_id');
+ 
+-        // Registration answered without sending; the client's first poll is what pushes
+-        // the message out, so a patient sitting on the code screen is not left waiting
+-        // for traffic that never comes.
+-        Http::assertNothingSent();
+-
++        // The code went out with the registration itself, so the poll confirms it
++        // rather than being what pushes it.
+         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$id)
+             ->assertOk()
+             ->assertJsonPath('delivery', 'sent');
+ 
+-        Http::assertSentCount(1);
+-
+         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id=00000000-0000-0000-0000-000000000000')
+             ->assertNotFound();
+     }
+ 
++    /** A message written to a row and never sent: what a request that died leaves. */
++    private function leaveOneWaiting(string $phone): void
++    {
++        $id = (string) DB::table('patient_registration_intents')->where('phone', $phone)->value('id');
++
++        DB::table('patient_registration_intents')->where('id', $id)->update([
++            'delivery_status' => 'pending',
++            'authevo_message_id' => null,
++        ]);
++
++        app(\App\Auth\PatientCodeDispatcher::class)->queue(
++            \App\Auth\PatientCodeDispatcher::REGISTRATION,
++            $id,
++            $phone,
++            '123456',
++        );
++    }
++
+     public function test_a_provider_cooldown_is_not_a_failed_code(): void
+     {
+         // A client of this test's own. The suite's fake is registered first and answers
+diff --git a/tests/Feature/PatientCodeLateFailureTest.php b/tests/Feature/PatientCodeLateFailureTest.php
+index 4e027ee..a22f5d9 100644
+--- a/tests/Feature/PatientCodeLateFailureTest.php
++++ b/tests/Feature/PatientCodeLateFailureTest.php
+@@ -47,11 +47,7 @@ public function test_the_provider_message_id_stays_on_the_row_after_sending(): v
+ 
+         $this->register();
+ 
+-        $this->withHeader('X-Delivery-Token', self::TOKEN)
+-            ->postJson('/api/v1/internal/deliveries/flush')
+-            ->assertOk()
+-            ->assertJsonPath('flushed.sent', 1);
+-
++        // The registration sent it: the provider's id is on the row before any flush.
+         $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+ 
+         $this->assertSame('sent', (string) $row->delivery_status);
+@@ -63,10 +59,6 @@ public function test_a_failure_the_provider_announces_later_corrects_the_row():
+         $this->fakeProvider('sent');
+         $this->register();
+ 
+-        $this->withHeader('X-Delivery-Token', self::TOKEN)
+-            ->postJson('/api/v1/internal/deliveries/flush')
+-            ->assertOk();
+-
+         // Two minutes later, with nothing in the request that sent it left running.
+         DB::table('patient_registration_intents')
+             ->where('phone', '+201001234567')
+@@ -90,10 +82,6 @@ public function test_a_fresh_message_is_not_asked_about_again(): void
+         $this->fakeProvider('sent');
+         $this->register();
+ 
+-        $this->withHeader('X-Delivery-Token', self::TOKEN)
+-            ->postJson('/api/v1/internal/deliveries/flush')
+-            ->assertOk();
+-
+         $this->fakeProvider('failed');
+ 
+         $this->withHeader('X-Delivery-Token', self::TOKEN)
