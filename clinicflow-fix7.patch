@@ -1,0 +1,45 @@
+diff --git a/app/Livewire/Concerns/GuardsRepeatedSubmission.php b/app/Livewire/Concerns/GuardsRepeatedSubmission.php
+index 0f810a3..3b6537d 100644
+--- a/app/Livewire/Concerns/GuardsRepeatedSubmission.php
++++ b/app/Livewire/Concerns/GuardsRepeatedSubmission.php
+@@ -44,7 +44,21 @@ protected function claimOnce(string $action): bool
+         // A page that has not been answered yet presses under the component's own id:
+         // it is one page, so every press it sends is one press - and two pages opened
+         // by the same person are two different ids, never one claim.
+-        $token = $this->submission === '' ? $this->getId() : $this->submission;
++        $token = $this->submission;
++
++        if ($token === '') {
++            // A page that has not been answered yet presses under the component's own
++            // id: it is one page, so every press it sends is one press - and two pages
++            // opened by the same person are two different ids, never one claim.
++            $token = (string) ($this->getId() ?? '');
++
++            if ($token === '') {
++                // No identity to borrow (a component driven outside a request): give it
++                // one and keep it, so its own second press is still the same press.
++                $token = (string) Str::uuid();
++                $this->submission = $token;
++            }
++        }
+         $key = SubmissionGuard::key($action, $actorId, $token);
+ 
+         if (! SubmissionGuard::claim($key, $action, $actorId)) {
+diff --git a/tests/Feature/ProviderStaffApiTest.php b/tests/Feature/ProviderStaffApiTest.php
+index ec9247d..db7bd50 100644
+--- a/tests/Feature/ProviderStaffApiTest.php
++++ b/tests/Feature/ProviderStaffApiTest.php
+@@ -292,11 +292,13 @@ public function test_an_unknown_email_is_rejected_and_a_duplicate_membership_is_
+         ])->assertNotFound()->assertJsonPath('reason', 'user_not_found');
+ 
+         $this->postJson('/api/v1/providers/'.$provider.'/members', [
++            'user_id' => $existing,
+             'email' => $existingEmail,
+             'role' => 'doctor',
+         ])->assertCreated();
+ 
+         $this->postJson('/api/v1/providers/'.$provider.'/members', [
++            'user_id' => $existing,
+             'email' => $existingEmail,
+             'role' => 'booking_employee',
+         ])->assertStatus(409)->assertJsonPath('reason', 'membership_exists');
