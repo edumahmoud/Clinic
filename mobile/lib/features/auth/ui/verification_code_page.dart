@@ -150,6 +150,14 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
                 }
               },
             ),
+            if (_devCode == null && !widget.challenge.sent) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                l10n.t('auth.noSmsHint'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+            ],
             if (_devCode != null) ...<Widget>[
               const SizedBox(height: AppSpacing.sm),
               Text(

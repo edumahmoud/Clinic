@@ -6,8 +6,9 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_field.dart';
 
-/// A new patient account. The API creates the account and signs it in, so the
-/// person lands in the app rather than back on a form.
+/// A new patient account: a name, a mobile number and a password. The API
+/// writes the account and its patient record and signs the person in, so they
+/// land in the app rather than back on a form.
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
@@ -18,7 +19,6 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
   final _name = TextEditingController();
-  final _email = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
   String? _error;
@@ -27,7 +27,6 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   void dispose() {
     _name.dispose();
-    _email.dispose();
     _phone.dispose();
     _password.dispose();
     super.dispose();
@@ -42,9 +41,8 @@ class _RegisterPageState extends State<RegisterPage> {
     try {
       await scope.session.register(
         name: _name.text,
-        email: _email.text,
-        password: _password.text,
         phone: _phone.text,
+        password: _password.text,
       );
       if (mounted) {
         Navigator.of(context).popUntil((route) => route.isFirst);
@@ -95,31 +93,24 @@ class _RegisterPageState extends State<RegisterPage> {
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppField(
-                  label: l10n.t('auth.email'),
-                  controller: _email,
-                  hint: 'name@example.com',
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const <String>[AutofillHints.email],
-                  validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty) {
-                      return l10n.t('common.required');
-                    }
-                    if (!text.contains('@') || !text.contains('.')) {
-                      return l10n.t('common.invalidEmail');
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppField(
                   label: l10n.t('auth.phone'),
                   controller: _phone,
-                  hint: '+201234567890',
+                  hint: l10n.t('auth.phoneHint'),
+                  prefixText: '+20 ',
+                  textDirection: TextDirection.ltr,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
                   autofillHints: const <String>[AutofillHints.telephoneNumber],
+                  validator: (value) {
+                    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+                    if (digits.isEmpty) {
+                      return l10n.t('common.required');
+                    }
+                    if (digits.length < 8) {
+                      return l10n.t('auth.phoneInvalid');
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 AppField(

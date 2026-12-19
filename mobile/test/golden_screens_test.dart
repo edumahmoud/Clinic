@@ -8,6 +8,8 @@ import 'package:clinicflow/features/appointments/ui/medical_record_page.dart';
 import 'package:clinicflow/features/appointments/ui/my_bookings_page.dart';
 import 'package:clinicflow/features/appointments/data/appointment_view.dart';
 import 'package:clinicflow/features/auth/data/auth_repository.dart';
+import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
+import 'package:clinicflow/features/auth/ui/register_page.dart';
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
 import 'package:clinicflow/features/profile/ui/profile_edit_page.dart';
@@ -109,6 +111,26 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/02_sign_in_en.png'),
+    );
+  });
+
+  testWidgets('golden: mobile and password sign in, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const PasswordSignInPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/20_password_sign_in_ar.png'),
+    );
+  });
+
+  testWidgets('golden: create account, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/21_register_ar.png'),
     );
   });
 

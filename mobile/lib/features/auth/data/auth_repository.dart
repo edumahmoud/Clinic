@@ -37,32 +37,35 @@ class AuthRepository {
 
   final ApiClient _api;
 
-  /// `POST /auth/token` — token-only sign-in, so no browser session is created
-  /// for a phone that does not need one.
-  Future<AuthSession> signIn({
-    required String email,
+  /// `POST /auth/patient/login` — the mobile number and the password chosen
+  /// when the account was created. The answer has the same shape as the code
+  /// door's, so a screen switches between them without a second response format.
+  Future<AuthSession> signInWithPassword({
+    required String phone,
     required String password,
   }) async {
     final json = await _api.post(
-      '/auth/token',
-      body: <String, String>{'email': email.trim(), 'password': password},
+      '/auth/patient/login',
+      body: <String, String>{'phone': phone.trim(), 'password': password},
     );
     return _session(json);
   }
 
-  /// `POST /auth/register` — creates the account and signs it in in one step.
-  Future<AuthSession> register({
+  /// `POST /auth/patient/register` — the patient creates the account and is
+  /// signed in with the token that comes back, so nobody registers twice.
+  Future<AuthSession> registerPatient({
     required String name,
-    required String email,
+    required String phone,
     required String password,
-    String? phone,
   }) async {
-    final json = await _api.post('/auth/register', body: <String, String?>{
-      'name': name.trim(),
-      'email': email.trim(),
-      'password': password,
-      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
-    });
+    final json = await _api.post(
+      '/auth/patient/register',
+      body: <String, String>{
+        'name': name.trim(),
+        'phone': phone.trim(),
+        'password': password,
+      },
+    );
     return _session(json);
   }
 
@@ -185,6 +188,11 @@ class AuthRepository {
         message: 'The server did not return a session.',
       );
     }
-    return AuthSession(token: token, user: User.fromJson(user));
+    final patient = json['patient'];
+    return AuthSession(
+      token: token,
+      user: User.fromJson(user),
+      patient: patient is Map<String, dynamic> ? Patient.fromJson(patient) : null,
+    );
   }
 }

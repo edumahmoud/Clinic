@@ -29,16 +29,16 @@ void main() {
 
     expect(find.byType(SignInPage), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بكلمة المرور'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالموبايل والباسورد'));
     await settle(tester);
 
-    await tester.enterText(find.byType(TextFormField).first, 'mahmoud@example.com');
+    await tester.enterText(find.byType(TextFormField).first, '1555614624');
     await tester.enterText(find.byType(TextFormField).last, 'password1234');
     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
     await settle(tester);
 
     expect(find.text('Smile Clinic'), findsWidgets);
-    expect(backend.requestedPaths, contains('POST /api/v1/auth/token'));
+    expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/login'));
   });
 
   testWidgets('the whole patient path: clinic, service, slot, confirm', (tester) async {
@@ -96,21 +96,21 @@ void main() {
     expect(find.text('القادمة'), findsOneWidget);
   });
 
-  testWidgets('an invalid email never reaches the API', (tester) async {
+  testWidgets('a short number never reaches the API', (tester) async {
     final backend = FakeBackend();
     final harness = Harness(backend: backend, token: null);
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بكلمة المرور'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالموبايل والباسورد'));
     await settle(tester);
 
-    await tester.enterText(find.byType(TextFormField).first, 'not-an-email');
+    await tester.enterText(find.byType(TextFormField).first, '123');
     await tester.enterText(find.byType(TextFormField).last, 'password1234');
     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
     await settle(tester);
 
-    expect(find.text('اكتب بريد صحيح'), findsOneWidget);
-    expect(backend.requestedPaths, isNot(contains('POST /api/v1/auth/token')));
+    expect(find.text('اكتب رقم موبايل صح بكود الدولة.'), findsOneWidget);
+    expect(backend.requestedPaths, isNot(contains('POST /api/v1/auth/patient/login')));
   });
 }

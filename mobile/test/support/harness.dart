@@ -63,12 +63,18 @@ class Harness {
   Future<void> signedIn() async {
     await session.bootstrap();
     if (session.status != SessionStatus.signedIn) {
-      await session.signIn(email: 'mahmoud@example.com', password: 'password1234');
+      await session.signInWithPassword(
+        phone: '+201555614624',
+        password: 'password1234',
+      );
     }
   }
 
   Future<void> signIn() async {
-    await session.signIn(email: 'mahmoud@example.com', password: 'password1234');
+    await session.signInWithPassword(
+      phone: '+201555614624',
+      password: 'password1234',
+    );
   }
 
   /// Bootstraps the session the way the app does at launch, then returns it.

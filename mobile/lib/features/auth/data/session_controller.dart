@@ -79,10 +79,16 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  Future<void> signIn({required String email, required String password}) async {
+  /// The mobile number and the password: the door a patient opens once the
+  /// account exists.
+  Future<void> signInWithPassword({
+    required String phone,
+    required String password,
+  }) async {
     _setBusy(true);
     try {
-      final session = await _auth.signIn(email: email, password: password);
+      final session =
+          await _auth.signInWithPassword(phone: phone, password: password);
       await _adopt(session);
     } finally {
       _setBusy(false);
@@ -103,24 +109,22 @@ class SessionController extends ChangeNotifier {
     }
   }
 
+  /// A new patient account. The API writes the account and the patient record
+  /// in one transaction and hands back a token, so there is no second sign-in
+  /// and no second call to create the record.
   Future<void> register({
     required String name,
-    required String email,
+    required String phone,
     required String password,
-    String? phone,
   }) async {
     _setBusy(true);
     try {
-      final session = await _auth.register(
+      final session = await _auth.registerPatient(
         name: name,
-        email: email,
-        password: password,
         phone: phone,
+        password: password,
       );
       await _adopt(session);
-      // Registration does not create a patient record; a booking needs one, so
-      // it is created here while the account is fresh.
-      await ensurePatient(displayName: session.user.name, phone: phone);
     } finally {
       _setBusy(false);
     }

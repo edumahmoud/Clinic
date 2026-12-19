@@ -6,8 +6,8 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_field.dart';
 
-/// The second door: an account that already has a password, such as one created
-/// on the web. Patients who signed in with a code never need this page.
+/// The door a patient opens with the number and the password they chose when
+/// they registered. It is the one door that works without an SMS provider.
 class PasswordSignInPage extends StatefulWidget {
   const PasswordSignInPage({super.key});
 
@@ -17,14 +17,14 @@ class PasswordSignInPage extends StatefulWidget {
 
 class _PasswordSignInPageState extends State<PasswordSignInPage> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
+  final _phone = TextEditingController();
   final _password = TextEditingController();
   String? _error;
   bool _obscure = true;
 
   @override
   void dispose() {
-    _email.dispose();
+    _phone.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -36,7 +36,10 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
     setState(() => _error = null);
     final session = AppScope.of(context).session;
     try {
-      await session.signIn(email: _email.text, password: _password.text);
+      await session.signInWithPassword(
+        phone: _phone.text,
+        password: _password.text,
+      );
       if (mounted) {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
@@ -66,19 +69,21 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 AppField(
-                  label: l10n.t('auth.email'),
-                  controller: _email,
-                  hint: 'name@example.com',
-                  keyboardType: TextInputType.emailAddress,
+                  label: l10n.t('auth.phone'),
+                  controller: _phone,
+                  hint: l10n.t('auth.phoneHint'),
+                  prefixText: '+20 ',
+                  textDirection: TextDirection.ltr,
+                  keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
-                  autofillHints: const <String>[AutofillHints.email],
+                  autofillHints: const <String>[AutofillHints.telephoneNumber],
                   validator: (value) {
-                    final text = value?.trim() ?? '';
-                    if (text.isEmpty) {
+                    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+                    if (digits.isEmpty) {
                       return l10n.t('common.required');
                     }
-                    if (!text.contains('@') || !text.contains('.')) {
-                      return l10n.t('common.invalidEmail');
+                    if (digits.length < 8) {
+                      return l10n.t('auth.phoneInvalid');
                     }
                     return null;
                   },

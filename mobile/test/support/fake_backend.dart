@@ -29,6 +29,8 @@ class FakeBackend {
   int cancelCalls = 0;
   final List<String> idempotencyKeys = <String>[];
   final List<String> requestedPaths = <String>[];
+  String? registeredName;
+  String? registeredPhone;
 
   late final http.Client client = MockClient(_handle);
 
@@ -230,6 +232,44 @@ class FakeBackend {
         patient['date_of_birth'] = lastProfilePatch!['date_of_birth'];
       }
       return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});
+    }
+    if (request.method == 'POST' && path == '/auth/patient/login') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if ('${body['password']}' != 'password1234') {
+        return _json(<String, dynamic>{
+          'reason': 'credentials_invalid',
+          'message': 'The mobile number or the password is incorrect.',
+        }, 422);
+      }
+      return _json(<String, dynamic>{
+        'token': 'test-token',
+        'user': <String, dynamic>{
+          'id': 'u1',
+          'name': 'Mahmoud Ramadan',
+          'phone': '${body['phone']}',
+        },
+        'patient': <String, dynamic>{'id': 'p1', 'display_name': 'Mahmoud Ramadan'},
+      });
+    }
+    if (request.method == 'POST' && path == '/auth/patient/register') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if ('${body['phone']}' == '+201000000000') {
+        return _json(<String, dynamic>{
+          'reason': 'phone_taken',
+          'message': 'This mobile number already has an account.',
+        }, 422);
+      }
+      registeredName = '${body['name']}';
+      registeredPhone = '${body['phone']}';
+      return _json(<String, dynamic>{
+        'token': 'test-token',
+        'user': <String, dynamic>{
+          'id': 'u2',
+          'name': registeredName,
+          'phone': registeredPhone,
+        },
+        'patient': <String, dynamic>{'id': 'p2', 'display_name': registeredName},
+      }, 201);
     }
     if (request.method == 'POST' && path == '/auth/token') {
       return _json(<String, dynamic>{
