@@ -87,11 +87,15 @@ jobs:
           # prefix; anything else travels as the one file the run names.
           parts=$(git ls-tree --name-only origin/design/web-mockups | grep -E "^${{ steps.params.outputs.patch_file }}-[0-9]+[.]patch$" | sort || true)
           if [ -n "$parts" ]; then
+            # The parts are ordered chunks of one diff, not separate diffs: joined
+            # first, so a file's own patch is never cut in half.
+            : > /tmp/change.diff
             for part in $parts; do
-              echo "applying $part"
-              git show "origin/design/web-mockups:${part}" > /tmp/change.diff
-              git apply --3way --binary --whitespace=nowarn /tmp/change.diff
+              git show "origin/design/web-mockups:${part}" >> /tmp/change.diff
             done
+            # Plain apply: the joined chunks are one diff against the target branch
+            # itself, so a three-way merge would only ask for blobs the remote lacks.
+            git apply --binary --whitespace=nowarn /tmp/change.diff
           else
             git show "origin/design/web-mockups:${{ steps.params.outputs.patch_file }}" > /tmp/change.diff
             # A patch that does not apply is a broken run, not a step to skip: continuing
