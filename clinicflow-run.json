@@ -1,10 +1,10 @@
 {
-  "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-fix.patch",
-  "commit_message": "G-06 collection first: a visit starts only after the payment is recorded",
-  "push_branch": "",
-  "php_checks": true,
-  "mobile_checks": false,
+  "target_branch": "feat/mobile-flutter",
+  "patch_file": "clinicflow-mobile.patch",
+  "commit_message": "mobile: a patient registers with a name, a number and a password, and signs in with the number",
+  "push_branch": "feat/mobile-patient-registration",
+  "php_checks": false,
+  "mobile_checks": true,
   "cleanup": false,
-  "attempt": 12
+  "attempt": 13
 }
