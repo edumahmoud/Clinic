@@ -460,6 +460,19 @@ class DoctorGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // One doctor alone in a two-column list would leave a wide empty band
+    // beside the tile, so it takes the middle of the row instead.
+    if (cards.length == 1) {
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double half = (constraints.maxWidth - spacing) / 2;
+          return Center(
+            child: SizedBox(width: half, child: cards.first),
+          );
+        },
+      );
+    }
+
     final List<Widget> rows = <Widget>[];
     for (int i = 0; i < cards.length; i += 2) {
       final bool hasSecond = i + 1 < cards.length;
