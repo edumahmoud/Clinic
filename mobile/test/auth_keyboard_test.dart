@@ -1,5 +1,6 @@
 import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/auth/data/auth_repository.dart';
+import 'package:clinicflow/features/auth/ui/auth_frame.dart';
 import 'package:clinicflow/features/auth/ui/brand_mark.dart';
 import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/register_page.dart';
@@ -98,6 +99,35 @@ void main() {
 
   for (final String locale in <String>['ar', 'en']) {
     for (final MapEntry<String, Widget Function()> screen in screens.entries) {
+      testWidgets('${screen.key}: the lockup stays whole inside the band ($locale)',
+          (tester) async {
+        final harness = await _harness(tester, locale);
+        await tester.pumpWidget(harness.screen(screen.value()));
+        await _settle(tester);
+
+        // The band shrinks with the keyboard, and the lockup shrinks with it:
+        // the whole mark plus both words stay inside the coral, with air on
+        // every side, never clipped by the band or by the top of the screen.
+        final Rect band = tester.getRect(find.byType(CoralWaveHeader));
+        final Rect mark = tester.getRect(find.byType(BrandMark));
+        expect(band.top, 0, reason: 'the coral is pinned to the top');
+        expect(mark.top, greaterThan(band.top + 4));
+        expect(mark.bottom, lessThan(band.bottom - 4));
+        expect(mark.left, greaterThan(band.left + 4));
+        expect(mark.right, lessThan(band.right - 4));
+        expect(mark.height / mark.width, closeTo(683 / 758, 0.02),
+            reason: 'the lockup keeps its own proportions');
+
+        // Scrolling the page never turns the band into a slice of red: the
+        // coral stays where it is while the form moves under it.
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, -260));
+        await _settle(tester);
+        final Rect after = tester.getRect(find.byType(CoralWaveHeader));
+        expect(after, band, reason: 'the coral scrolled away with the form');
+        expect(find.byType(BrandMark), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
       testWidgets('${screen.key}: the keyboard leaves the form usable ($locale)',
           (tester) async {
         final harness = await _harness(tester, locale);
@@ -152,4 +182,26 @@ void main() {
       });
     }
   }
+
+  testWidgets('a band too short for the lockup drops it and stays clean',
+      (tester) async {
+    // On a very short screen the coral cannot hold the two words readably. Half
+    // a brand is worse than none: the band keeps its shape and no mark at all,
+    // which reads as a compact header rather than a broken one.
+    tester.view.physicalSize = const Size(390, 500);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    addTearDown(tester.view.reset);
+    final harness = Harness(backend: FakeBackend());
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await _settle(tester);
+
+    final Rect band = tester.getRect(find.byType(CoralWaveHeader));
+    expect(band.height, lessThan(CoralWaveHeader.minMarkHeight));
+    expect(find.byType(BrandMark), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

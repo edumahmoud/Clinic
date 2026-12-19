@@ -54,9 +54,17 @@ class AuthScaffold extends StatelessWidget {
     // page below it is short, so the block gives height back to the form: it
     // keeps its shape and the mark stays whole, but the fields are not left
     // with a strip to work in.
-    final double headerHeight = ((typing ? screenHeight - keyboard : screenHeight) *
-            headerRatio)
-        .clamp(typing ? 132.0 : 200.0, 400.0);
+    final double visible = typing ? screenHeight - keyboard : screenHeight;
+    // While typing, the band is pinned (below), so it has to give the form
+    // enough of the short screen to reach the primary button without hunting.
+    final double headerHeight = typing
+        ? math.min(visible * headerRatio, visible * 0.32).clamp(96.0, 210.0)
+        : (visible * headerRatio).clamp(200.0, 400.0);
+    // The coral is pinned above the page rather than riding inside it: a header
+    // that scrolls leaves a slice of red with no mark in it, which reads as a
+    // broken screen instead of a compact one.
+    final double whiteHeight =
+        (visible - headerHeight).clamp(0.0, double.infinity);
     // The mark is sized from the coral it sits in, not from the screen: the
     // block's height less the same air above and below, so a shorter coral
     // gets a smaller mark and the artwork is never cut by the edge or the wave.
@@ -66,83 +74,80 @@ class AuthScaffold extends StatelessWidget {
       backgroundColor: Colors.white,
       body: Stack(
         children: <Widget>[
-          // The white page fills whatever the coral leaves. Nothing here is
-          // pinned to a share of the screen: a form that needs more room makes
-          // the page taller and it scrolls, a short one spreads over the space.
-          LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              const double side = AppSpacing.xl;
-              const double top = AppSpacing.lg;
-              const double bottom = AppSpacing.xxl;
-              // The form never runs wider than a comfortable line of text.
-              final double gutter =
-                  side + math.max(0.0, (constraints.maxWidth - 420) / 2);
-              final double whiteMin = (constraints.maxHeight - headerHeight)
-                  .clamp(0.0, double.infinity);
-              final double innerMin =
-                  (whiteMin - top - bottom).clamp(0.0, double.infinity);
-              final double bodyMin =
-                  (innerMin - (footer == null ? 0.0 : footerSpace))
-                      .clamp(0.0, double.infinity);
+          Column(
+            children: <Widget>[
+              CoralWaveHeader(height: headerHeight, markSize: markSize),
+              // The white page takes what the coral leaves and scrolls on its
+              // own, so the coral above it is never cut in half.
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (BuildContext context, BoxConstraints constraints) {
+                    const double side = AppSpacing.xl;
+                    const double top = AppSpacing.lg;
+                    const double bottom = AppSpacing.xxl;
+                    // The form never runs wider than a comfortable line.
+                    final double gutter =
+                        side + math.max(0.0, (constraints.maxWidth - 420) / 2);
+                    final double innerMin =
+                        (whiteHeight - top - bottom).clamp(0.0, double.infinity);
+                    final double bodyMin = (innerMin -
+                            (footer == null ? 0.0 : footerSpace))
+                        .clamp(0.0, double.infinity);
 
-              // The page scrolls; the keyboard is handled by the scaffold
-              // shrinking the body, so a focused field is scrolled above it
-              // and nothing is hidden behind the keyboard or drawn over.
-              return SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    CoralWaveHeader(height: headerHeight, markSize: markSize),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: whiteMin),
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(gutter, top, gutter, bottom),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: innerMin),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisAlignment: footer == null
-                                ? MainAxisAlignment.center
-                                : MainAxisAlignment.spaceBetween,
-                            children: <Widget>[
-                              // The form keeps its own height and sits in the
-                              // middle of the space above the footer. Its own
-                              // column has no ceiling, so a long form grows the
-                              // page instead of overflowing.
-                              ConstrainedBox(
-                                constraints: BoxConstraints(minHeight: bodyMin),
-                                // One group that fills the page: the heading,
-                                // the form, the button and the quiet lines under
-                                // it share the height with equal gaps, so the
-                                // space is never one dead band.
-                                child: Column(
-                                  key: const ValueKey<String>('auth.body'),
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceEvenly,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: <Widget>[
-                                    AuthTitle(title: title, subtitle: subtitle),
-                                    ...children,
-                                  ],
+                    return SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: whiteHeight),
+                        child: Padding(
+                          padding:
+                              EdgeInsets.fromLTRB(gutter, top, gutter, bottom),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(minHeight: innerMin),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisAlignment: footer == null
+                                  ? MainAxisAlignment.center
+                                  : MainAxisAlignment.spaceBetween,
+                              children: <Widget>[
+                                // The form keeps its own height and sits in the
+                                // middle of the space above the footer. Its own
+                                // column has no ceiling, so a long form grows
+                                // the page instead of overflowing.
+                                ConstrainedBox(
+                                  constraints:
+                                      BoxConstraints(minHeight: bodyMin),
+                                  // One group that fills the page: the heading,
+                                  // the form, the button and the quiet lines
+                                  // under it share the height with equal gaps,
+                                  // so the space is never one dead band.
+                                  child: Column(
+                                    key: const ValueKey<String>('auth.body'),
+                                    mainAxisSize: MainAxisSize.max,
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceEvenly,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: <Widget>[
+                                      AuthTitle(title: title, subtitle: subtitle),
+                                      ...children,
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              if (footer != null) ...<Widget>[
-                                const SizedBox(height: AppSpacing.lg),
-                                footer!,
+                                if (footer != null) ...<Widget>[
+                                  const SizedBox(height: AppSpacing.lg),
+                                  footer!,
+                                ],
                               ],
-                            ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    );
+                  },
                 ),
-              );
-            },
+              ),
+            ],
           ),
           if (showBack && Navigator.of(context).canPop())
             PositionedDirectional(
@@ -209,31 +214,40 @@ class CoralWaveHeader extends StatelessWidget {
   /// when the coral behind it is shorter.
   final double? markSize;
 
+  /// Below this the lockup's two words would be unreadable, and half a brand
+  /// is worse than none: the band stays clean instead.
+  static const double minMarkHeight = 108;
+
   @override
   Widget build(BuildContext context) {
     final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    // No plate around it: the mark is the anchor of the coral, not a tile
+    // sitting on it. Its height leaves equal air above and below inside the
+    // block, and it also has to fit the width, so a short band scales the whole
+    // lockup down rather than cropping it.
+    final double pad = height * 0.20;
+    final double byHeight = height - pad * 2;
+    final double byWidth =
+        (MediaQuery.sizeOf(context).width - AppSpacing.xxxl * 2) * 683 / 758;
+    final double fitted = markSize == null
+        ? math.min(byHeight, byWidth)
+        : math.min(markSize!, math.min(byHeight, byWidth));
+    final bool showMark = height >= minMarkHeight && fitted >= 30;
+
     return SizedBox(
       height: height,
       width: double.infinity,
       child: CustomPaint(
         painter: _WavePainter(mirror: rtl),
-        child: Align(
-          alignment: const Alignment(0, -0.2),
-          // No plate around it: the mark is the anchor of the coral, not a tile
-          // sitting on it. Its height is a share of the block, leaving equal
-          // air above and below, and the box it is given never lets the
-          // artwork be cut off however short the coral gets.
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: height * 0.56),
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: BrandMark(
-                size: markSize ?? height * 0.46,
-                bare: true,
-              ),
-            ),
-          ),
-        ),
+        child: showMark
+            ? Align(
+                alignment: Alignment.center,
+                child: SizedBox(
+                  height: fitted,
+                  child: BrandMark(size: fitted, bare: true),
+                ),
+              )
+            : const SizedBox.expand(),
       ),
     );
   }
