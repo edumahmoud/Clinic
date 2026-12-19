@@ -1,0 +1,63 @@
+name: pint-fix
+
+# Temporary scaffolding: format the tree with Pint, commit the result, prove that
+# `pint --test` now passes, and remove this workflow and its trigger file in a
+# second commit. A push that changes pint-fix.json is what starts it.
+
+on:
+  push:
+    branches:
+      - design/web-mockups
+    paths:
+      - pint-fix.json
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    name: Format, verify and clean up
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out design/web-mockups
+        uses: actions/checkout@v4
+        with:
+          ref: design/web-mockups
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, sodium, intl, bcmath, ctype, curl, dom, fileinfo, filter, hash, openssl, tokenizer, xml
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Format and push
+        run: |
+          set -euo pipefail
+          ./vendor/bin/pint || true
+          git diff --stat
+          git config user.name "ClinicFlow agent"
+          git config user.email "agent@clinicflow.local"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing to format."
+          else
+            git commit -m "pint: format the tree"
+            git push origin "HEAD:design/web-mockups"
+          fi
+
+      - name: Prove the style check passes and remove the scaffolding
+        run: |
+          set -euo pipefail
+          ./vendor/bin/pint --test
+          git fetch --no-tags origin design/web-mockups
+          git reset --hard origin/design/web-mockups
+          git rm -q pint-fix.json .github/workflows/pint-fix.yml
+          git commit -m "Remove the pint fix scaffolding"
+          git push origin "HEAD:design/web-mockups"
