@@ -188,10 +188,11 @@ final class PatientProfileController extends Controller
             'updated_at' => $now,
         ]], ['patient_id'], ['mime_type', 'byte_size', 'bytes_base64', 'updated_at']);
 
-        // The URL carries a version so a replaced picture is not the old one out of the
-        // app's cache: same patient, new URL, new bytes.
+        // The URL carries a version drawn from the bytes themselves, so a replaced
+        // picture is not the old one out of the app's cache - and two uploads in the
+        // same second are still two different pictures.
         DB::table('patients')->where('id', $patientId)->update([
-            'photo_url' => $this->photoPath($patientId, $now->getTimestamp()),
+            'photo_url' => $this->photoPath($patientId, substr(hash('sha256', $bytes), 0, 12)),
             'updated_at' => $now,
         ]);
 
@@ -320,8 +321,8 @@ final class PatientProfileController extends Controller
         ]);
     }
 
-    /** Where the picture is served from, versioned by the moment it was saved. */
-    private function photoPath(string $patientId, int $version): string
+    /** Where the picture is served from, versioned by the bytes it holds. */
+    private function photoPath(string $patientId, string $version): string
     {
         return '/api/v1/patients/'.$patientId.'/photo?v='.$version;
     }
