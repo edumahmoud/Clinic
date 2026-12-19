@@ -69,19 +69,20 @@ final class PatientCodeDelivery
             return ['accepted' => false, 'message_id' => null];
         }
 
-        $messageId = trim((string) $response->json('data.message_id', ''));
+        $rawMessageId = $response->json('data.message_id', '');
+        $messageId = is_string($rawMessageId) && $rawMessageId !== '' ? $rawMessageId : null;
 
         // "sent" is the provider accepting the message, not WhatsApp taking it: a number
         // that is not on WhatsApp fails a second later, and the patient waits for a code
         // that will never come. Ask what became of it before calling it delivered.
-        if ($messageId !== '' && ! $this->reachedWhatsApp($messageId)) {
+        if ($messageId !== null && ! $this->reachedWhatsApp($messageId)) {
             Log::warning('patient login code not delivered', [
                 'phone' => $phone,
                 'message_id' => $messageId,
                 'status' => 'failed',
             ]);
 
-            return ['accepted' => false, 'message_id' => $messageId === '' ? null : $messageId];
+            return ['accepted' => false, 'message_id' => $messageId];
         }
 
         Log::info('patient login code delivered', [
@@ -89,7 +90,7 @@ final class PatientCodeDelivery
             'message_id' => $messageId,
         ]);
 
-        return ['accepted' => true, 'message_id' => $messageId === '' ? null : $messageId];
+        return ['accepted' => true, 'message_id' => $messageId];
     }
 
     /**
