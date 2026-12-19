@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class ChangePassword extends Component
 {
+    use GuardsRepeatedSubmission;
+
     #[Validate('required|string')]
     public string $currentPassword = '';
 
@@ -38,6 +41,10 @@ final class ChangePassword extends Component
 
     public function save(): void
     {
+        if (! $this->claimOnce('change-password')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 

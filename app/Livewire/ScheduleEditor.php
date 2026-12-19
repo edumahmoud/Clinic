@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Booking\BranchTime;
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Scheduling\ScheduleLeaves;
 use App\Scheduling\ScheduleRefused;
@@ -27,6 +28,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class ScheduleEditor extends Component
 {
+    use GuardsRepeatedSubmission;
+
     public string $provider = '';
 
     public string $offering = '';
@@ -70,6 +73,10 @@ final class ScheduleEditor extends Component
 
     public function publish(ProviderCatalogue $catalogue): void
     {
+        if (! $this->claimOnce('publish-schedule')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 
@@ -121,6 +128,10 @@ final class ScheduleEditor extends Component
 
     public function addLeave(ScheduleLeaves $leaves): void
     {
+        if (! $this->claimOnce('add-leave')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 
@@ -152,6 +163,10 @@ final class ScheduleEditor extends Component
 
     public function deleteLeave(ScheduleLeaves $leaves, string $leaveId): void
     {
+        if (! $this->claimOnce('delete-leave')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 

@@ -36,7 +36,7 @@
                                 </div>
                             </div>
                             <div class="form-actions">
-                                <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">
+                                <button data-guard wire:target="save" class="btn btn-primary" type="submit" wire:loading.attr="disabled">
                                     {{ $record === null ? __('app.record.write') : __('app.record.correct') }}
                                 </button>
                             </div>

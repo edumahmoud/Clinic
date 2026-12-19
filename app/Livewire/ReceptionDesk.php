@@ -9,6 +9,7 @@ use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
 use App\Booking\AppointmentTransitions;
 use App\Booking\BranchTime;
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Payments\ObligationService;
 use App\Support\Display;
@@ -31,6 +32,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class ReceptionDesk extends Component
 {
+    use GuardsRepeatedSubmission;
+
     /** Staff actions the desk may offer. `approve`, `reject` and `payment_confirmed` are not staff actions. */
     private const DESK_ACTIONS = ['check-in', 'start', 'complete', 'no-show'];
 
@@ -61,6 +64,10 @@ final class ReceptionDesk extends Component
 
     public function act(string $appointmentId, string $action, AppointmentLifecycle $lifecycle): void
     {
+        if (! $this->claimOnce('desk-act')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 
@@ -122,6 +129,10 @@ final class ReceptionDesk extends Component
      */
     public function collect(string $appointmentId, ObligationService $obligations): void
     {
+        if (! $this->claimOnce('desk-collect')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 

@@ -42,7 +42,7 @@
                                         </div>
                                         <div style="text-align:end;white-space:nowrap;">
                                             <p class="money" style="font-weight:600;">{{ $offering['price'] }}</p>
-                                            <button class="btn btn-ghost btn-sm" type="button" wire:click="selectOffering('{{ $offering['id'] }}')">
+                                            <button data-guard wire:target="selectOffering" class="btn btn-ghost btn-sm" type="button" wire:click="selectOffering('{{ $offering['id'] }}')">
                                                 {{ $offeringId === $offering['id'] ? __('app.patient.chosen') : __('app.patient.choose') }}
                                             </button>
                                         </div>
@@ -61,7 +61,7 @@
                                 @else
                                     <div class="chips" style="margin-bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));">
                                         @foreach ($slots as $day)
-                                            <button type="button" class="chip @if ($activeDay !== null && $activeDay['day'] === $day['day']) is-on @endif"
+                                            <button data-guard wire:target="chooseDay" type="button" class="chip @if ($activeDay !== null && $activeDay['day'] === $day['day']) is-on @endif"
                                                     style="white-space:nowrap;justify-content:center;"
                                                     wire:key="day-{{ $day['day'] }}"
                                                     wire:click="chooseDay('{{ $day['day'] }}')">
@@ -72,7 +72,7 @@
                                     @if ($activeDay !== null)
                                         <div class="chips" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));">
                                             @foreach ($activeDay['slots'] as $candidate)
-                                                <button type="button" class="chip @if ($slotId === $candidate['id']) is-on @endif"
+                                                <button data-guard wire:target="chooseSlot" type="button" class="chip @if ($slotId === $candidate['id']) is-on @endif"
                                                         style="justify-content:center;"
                                                         wire:key="slot-{{ $candidate['id'] }}"
                                                         wire:click="chooseSlot('{{ $candidate['id'] }}')">
@@ -103,7 +103,7 @@
                                     </div>
                                 </div>
                                 <div class="form-actions">
-                                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.patient.confirm') }}</button>
+                                    <button data-guard wire:target="book" class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.patient.confirm') }}</button>
                                 </div>
                             </form>
                         </div>

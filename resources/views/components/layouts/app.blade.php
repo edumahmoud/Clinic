@@ -6,7 +6,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ?? __('app.name') }}</title>
+    {{-- The app's own typeface, so the web and the app read the same. --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="{{ asset('css/clinicflow.css') }}?v={{ $cssVersion }}">
+    @php($jsVersion = @filemtime(public_path('js/clinicflow.js')) ?: 1)
+    <script src="{{ asset('js/clinicflow.js') }}?v={{ $jsVersion }}" defer></script>
     {{-- The icon is the same file the screens show, so a centre that uploads a logo
          changes its favicon and its launcher icon with it. --}}
     @php($brandIcon = \App\Support\Branding::iconUrl())

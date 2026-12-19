@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Services\ProviderCatalogue;
 use App\Services\ProviderStaff;
@@ -28,6 +29,8 @@ use Livewire\WithFileUploads;
 #[Layout('components.layouts.app')]
 final class ClinicAdmin extends Component
 {
+    use GuardsRepeatedSubmission;
+
     use WithFileUploads;
 
     public string $provider = '';
@@ -84,6 +87,10 @@ final class ClinicAdmin extends Component
 
     public function addBranch(ProviderCatalogue $catalogue): void
     {
+        if (! $this->claimOnce('add-branch')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
         $this->validate([
@@ -114,6 +121,10 @@ final class ClinicAdmin extends Component
 
     public function addService(ProviderCatalogue $catalogue): void
     {
+        if (! $this->claimOnce('add-service')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
         $this->validate([
@@ -149,6 +160,10 @@ final class ClinicAdmin extends Component
      */
     public function addMember(ProviderStaff $staff): void
     {
+        if (! $this->claimOnce('add-member')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 
@@ -191,6 +206,10 @@ final class ClinicAdmin extends Component
      */
     public function saveLogo(): void
     {
+        if (! $this->claimOnce('save-logo')) {
+            return;
+        }
+
         $this->validate(['logo' => ['required', 'image', 'max:2048']]);
         $this->notice = null;
 

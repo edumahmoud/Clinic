@@ -57,7 +57,7 @@
                         </x-slot:action>
                     </x-ui.empty>
                 @else
-                    <table class="table">
+                    <div class="table-wrap"><table class="table">
                         <thead>
                             <tr>
                                 <th>{{ __('app.desk.time') }}</th>
@@ -117,7 +117,7 @@
 
                                         <span class="row" style="justify-content: flex-end;">
                                             @if ($appointment['can_collect'])
-                                                <button
+                                                <button data-guard
                                                     type="button"
                                                     class="btn btn-secondary btn-sm"
                                                     wire:click="collect('{{ $appointment['id'] }}')"
@@ -127,7 +127,7 @@
                                             @endif
 
                                             @foreach ($appointment['actions'] as $action)
-                                                <button
+                                                <button data-guard
                                                     type="button"
                                                     class="btn {{ $action === 'no-show' ? 'btn-secondary' : 'btn-primary' }} btn-sm"
                                                     wire:click="act('{{ $appointment['id'] }}', '{{ $action }}')"
@@ -140,7 +140,7 @@
                                 </tr>
                             @endforeach
                         </tbody>
-                    </table>
+                    </table></div>
                 @endif
             </section>
 

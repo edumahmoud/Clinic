@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Authorization\ProviderAccess;
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Medical\MedicalRecords;
 use App\Medical\MedicalRefused;
 use App\Models\User;
@@ -28,6 +29,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class MedicalRecordScreen extends Component
 {
+    use GuardsRepeatedSubmission;
+
     public string $provider = '';
 
     public string $appointment = '';
@@ -139,6 +142,10 @@ final class MedicalRecordScreen extends Component
 
     public function save(MedicalRecords $records): void
     {
+        if (! $this->claimOnce('save-record')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 

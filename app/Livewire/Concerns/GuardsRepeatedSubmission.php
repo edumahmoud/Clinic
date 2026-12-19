@@ -1,0 +1,61 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire\Concerns;
+
+use App\Support\SubmissionGuard;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
+
+/**
+ * The screen half of "one press, one change".
+ *
+ * `$submission` travels with the component: the page is rendered with one token, every
+ * request that page sends carries it, and the token is replaced the moment a press has
+ * been claimed. Two presses from the same rendered page therefore carry the same token,
+ * the second one finds the claim taken, and nothing runs twice - which is what a thumb
+ * that hit the button twice, on a connection slow enough to keep the button live, gets.
+ *
+ * One line at the top of an action is the whole contract:
+ *
+ *     if (! $this->claimOnce('add-branch')) {
+ *         return;
+ *     }
+ */
+trait GuardsRepeatedSubmission
+{
+    /** The token this rendered page submits under. Empty until the first press. */
+    public string $submission = '';
+
+    /** True when this press was a repeat of one already claimed, so nothing ran. */
+    public bool $repeatIgnored = false;
+
+    /**
+     * Claim this press. False means somebody already claimed it and the work must not run.
+     */
+    protected function claimOnce(string $action): bool
+    {
+        $this->repeatIgnored = false;
+
+        $actor = Auth::guard('web')->user();
+        $actorId = $actor === null ? null : (string) $actor->getAuthIdentifier();
+
+        // The first press of a freshly rendered page has no token yet, and every press
+        // from that page carries the same absence: it is one press, however many times
+        // the browser sends it.
+        $token = $this->submission === '' ? 'first-press' : $this->submission;
+        $key = SubmissionGuard::key($action, $actorId, $token);
+
+        if (! SubmissionGuard::claim($key, $action, $actorId)) {
+            $this->repeatIgnored = true;
+
+            return false;
+        }
+
+        // Answered from here on: the next deliberate press is a new press.
+        $this->submission = (string) Str::uuid();
+
+        return true;
+    }
+}

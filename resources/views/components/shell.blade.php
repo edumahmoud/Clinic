@@ -36,7 +36,7 @@
 @endphp
 
 <div class="shell">
-    <aside class="sidebar">
+    <aside class="sidebar" id="app-nav">
         <div class="brand">
             <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl($providerId) }}"
                  alt="{{ __('app.name') }}">
@@ -64,8 +64,14 @@
         </div>
     </aside>
 
+    <div class="nav-backdrop" data-nav-close hidden></div>
+
     <div class="main">
         <header class="topbar">
+            <button type="button" class="nav-toggle" data-nav-toggle
+                    aria-label="{{ __('app.menu') }}" aria-expanded="false" aria-controls="app-nav">
+                <span></span><span></span><span></span>
+            </button>
             <div class="crumbs">
                 @foreach ($crumbs as $crumb)
                     @if (! $loop->first)<span class="sep">/</span>@endif

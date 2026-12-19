@@ -8,6 +8,7 @@ return [
     'sign_in_hint' => 'One account for the clinic, the doctor and the front desk. Use the email the clinic manager added.',
     'email' => 'Email',
     'password' => 'Password',
+    'menu' => 'Menu',
     'sign_out' => 'Sign out',
     'workspace' => 'Workspace',
     'workspace_hint' => 'Choose the clinic and the branch you will work in today.',

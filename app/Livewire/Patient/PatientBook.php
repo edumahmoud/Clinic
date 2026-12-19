@@ -7,6 +7,7 @@ namespace App\Livewire\Patient;
 use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Booking\BranchTime;
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Patient\PatientContactRefused;
 use App\Patient\PatientProfile;
@@ -29,6 +30,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class PatientBook extends Component
 {
+    use GuardsRepeatedSubmission;
+
     public ?string $offeringId = null;
 
     public ?string $slotId = null;
@@ -93,6 +96,10 @@ final class PatientBook extends Component
 
     public function book(BookingService $bookings, PatientProfile $profiles): void
     {
+        if (! $this->claimOnce('patient-book')) {
+            return;
+        }
+
         $this->validate();
         $this->notice = null;
         $this->refusal = null;

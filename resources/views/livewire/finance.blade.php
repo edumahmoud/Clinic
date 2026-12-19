@@ -17,7 +17,7 @@
                     <input id="to" type="text" dir="ltr" maxlength="10" placeholder="YYYY-MM-DD" wire:model="to">
                     @error('to') <span class="error">{{ $message }}</span> @enderror
                 </div>
-                <button class="btn btn-primary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.finance.show') }}</button>
+                <button data-guard wire:target="refresh" class="btn btn-primary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.finance.show') }}</button>
             </form>
         </x-slot:actions>
 
@@ -40,7 +40,7 @@
 
             <div class="card">
                 <div class="card-head"><h2>{{ __('app.finance.totals') }}</h2></div>
-                <table class="table">
+                <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
                             <th>{{ __('app.finance.currency') }}</th>
@@ -61,13 +61,13 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                </table></div>
             </div>
 
             @if ($rows !== [])
                 <div class="card">
                     <div class="card-head"><h2>{{ __('app.finance.by_day') }}</h2></div>
-                    <table class="table">
+                    <div class="table-wrap"><table class="table">
                         <thead>
                             <tr>
                                 <th>{{ __('app.finance.day') }}</th>
@@ -90,7 +90,7 @@
                                 </tr>
                             @endforeach
                         </tbody>
-                    </table>
+                    </table></div>
                 </div>
             @endif
             <div class="card">
@@ -99,7 +99,7 @@
                 @if ($entries === [])
                     <div class="card-body"><p class="muted small">{{ __('app.finance.empty') }}</p></div>
                 @else
-                    <table class="table">
+                    <div class="table-wrap"><table class="table">
                         <thead>
                             <tr>
                                 <th>{{ __('app.desk.time') }}</th>
@@ -127,7 +127,7 @@
                                 </tr>
                             @endforeach
                         </tbody>
-                    </table>
+                    </table></div>
                 @endif
             </div>
         @endif

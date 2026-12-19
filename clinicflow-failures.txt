@@ -1,52 +1,76 @@
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PatientServerFixesTest[22m [90m>[39m the app photo route upload…   
-[39;1m  Expected response status code [200] but received 422.
-Failed asserting that 422 is identical to 200.
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\RepeatedSubmissionTest[22m [90m>[39m a second press…  [41;1m Error [49;22m  
+[39;1m  Call to undefined method Tests\Feature\Web\RepeatedSubmissionTest::supervisorFor()[39;22m
 
-The following errors occurred during the last request:
+  at [32mtests/Feature/Web/RepeatedSubmissionTest.php[39m:[32m53[39m
+     49▕ 
+     50▕     public function test_a_second_press_from_the_same_page_adds_no_second_branch(): void
+     51▕     {
+     52▕         $provider = $this->makeProvider();
+  ➜  53▕         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+     54▕ 
+     55▕         $screen = Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+     56▕             ->set('branchCode', 'giza')
+     57▕             ->set('branchName', 'Giza branch')
 
-{
-    "message": "The code field is required.",
-    "errors": {
-        "code": [
-            "The code field is required."
-        ]
-    }
-}[39;22m
+  [33m1   [39m[39;1mtests/Feature/Web/RepeatedSubmissionTest.php[39;22m:[39;1m53[39;22m
 
-  at [32mtests/Feature/PatientServerFixesTest.php[39m:[32m212[39m
-    208▕         // Signing in answers with the picture field too, so a fresh account reads null
-    209▕         // rather than having to guess whether the field exists.
-    210▕         $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01007654321'])->json('demo_code');
-    211▕         $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01007654321', 'code' => $code])
-  ➜ 212▕             ->assertOk()
-    213▕             ->assertJsonPath('patient.photo_url', null);
-    214▕ 
-    215▕         $cleared = $this->deleteJson('/api/v1/auth/patient/photo', [], ['Accept' => 'application/json'])
-    216▕             ->assertOk()
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\RepeatedSubmissionTest[22m [90m>[39m the next delibe… [41;1m Error [49;22m  
+[39;1m  Call to undefined method Tests\Feature\Web\RepeatedSubmissionTest::supervisorFor()[39;22m
+
+  at [32mtests/Feature/Web/RepeatedSubmissionTest.php[39m:[32m73[39m
+     69▕ 
+     70▕     public function test_the_next_deliberate_press_after_an_answer_still_writes(): void
+     71▕     {
+     72▕         $provider = $this->makeProvider();
+  ➜  73▕         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+     74▕ 
+     75▕         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+     76▕             ->set('branchCode', 'giza')
+     77▕             ->set('branchName', 'Giza branch')
+
+  [33m1   [39m[39;1mtests/Feature/Web/RepeatedSubmissionTest.php[39;22m:[39;1m73[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\RepeatedSubmissionTest[22m [90m>[39m two different a… [41;1m Error [49;22m  
+[39;1m  Call to undefined method Tests\Feature\Web\RepeatedSubmissionTest::supervisorFor()[39;22m
+
+  at [32mtests/Feature/Web/RepeatedSubmissionTest.php[39m:[32m91[39m
+     87▕ 
+     88▕     public function test_two_different_actions_from_the_same_page_are_two_presses(): void
+     89▕     {
+     90▕         $provider = $this->makeProvider();
+  ➜  91▕         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+     92▕ 
+     93▕         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+     94▕             ->set('submission', 'page-1')
+     95▕             ->set('branchCode', 'giza')
+
+  [33m1   [39m[39;1mtests/Feature/Web/RepeatedSubmissionTest.php[39;22m:[39;1m91[39;22m
 
 
-  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m466 passed[39;22m[90m (2004 assertions)[39m
-  [90mDuration:[39m [39m39.09s[39m
+  [90mTests:[39m    [31;1m3 failed[39;22m[90m,[39m[39m [39m[32;1m469 passed[39;22m[90m (2014 assertions)[39m
+  [90mDuration:[39m [39m42.38s[39m
 
 === targeted rerun of the login suite ===
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m5.81s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m5.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.01s[39m  
 
   [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
-  [90mDuration:[39m [39m6.17s[39m
+  [90mDuration:[39m [39m5.37s[39m
 

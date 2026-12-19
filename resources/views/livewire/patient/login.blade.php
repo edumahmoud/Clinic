@@ -34,7 +34,7 @@
                 @endif
             @endif
 
-            <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">
+            <button data-guard wire:target="submit" class="btn btn-primary" type="submit" wire:loading.attr="disabled">
                 {{ $codeSent ? __('app.patient.verify') : __('app.patient.send_code') }}
             </button>
 

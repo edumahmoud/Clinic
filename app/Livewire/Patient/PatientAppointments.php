@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire\Patient;
 
 use App\Booking\PatientCancellation;
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -21,6 +22,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class PatientAppointments extends Component
 {
+    use GuardsRepeatedSubmission;
+
     public ?string $selectedId = null;
 
     public ?string $notice = null;
@@ -36,6 +39,10 @@ final class PatientAppointments extends Component
 
     public function cancel(string $appointmentId, PatientCancellation $cancellation): void
     {
+        if (! $this->claimOnce('patient-cancel')) {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
 

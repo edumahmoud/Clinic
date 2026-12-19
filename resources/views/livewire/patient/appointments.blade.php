@@ -46,7 +46,7 @@
 
                     @if ($selected['cancellable'])
                         <div class="form-actions">
-                            <button class="btn btn-danger btn-sm" type="button" wire:click="cancel('{{ $selected['id'] }}')" wire:loading.attr="disabled">
+                            <button data-guard wire:target="cancel" class="btn btn-danger btn-sm" type="button" wire:click="cancel('{{ $selected['id'] }}')" wire:loading.attr="disabled">
                                 {{ __('app.patient.cancel_visit') }}
                             </button>
                         </div>
@@ -67,7 +67,7 @@
                             </x-slot:action>
                         </x-ui.empty>
                     @else
-                        <table class="table">
+                        <div class="table-wrap"><table class="table">
                             <thead>
                                 <tr>
                                     <th>{{ __('app.finance.day') }}</th>
@@ -98,12 +98,12 @@
                                             }">{{ __('app.appointment_status.'.$row['status']) }}</x-ui.badge>
                                         </td>
                                         <td class="cell-actions">
-                                            <button class="btn btn-secondary btn-sm" type="button" wire:click="select('{{ $row['id'] }}')">{{ __('app.patient.details') }}</button>
+                                            <button data-guard wire:target="select" class="btn btn-secondary btn-sm" type="button" wire:click="select('{{ $row['id'] }}')">{{ __('app.patient.details') }}</button>
                                         </td>
                                     </tr>
                                 @endforeach
                             </tbody>
-                        </table>
+                        </table></div>
                     @endif
                 </div>
 
@@ -113,7 +113,7 @@
                     @if ($past === [])
                         <div class="card-body"><p class="muted small">{{ __('app.patient.no_past') }}</p></div>
                     @else
-                        <table class="table">
+                        <div class="table-wrap"><table class="table">
                             <thead>
                                 <tr>
                                     <th>{{ __('app.finance.day') }}</th>
@@ -137,12 +137,12 @@
                                         <td class="num nowrap">{{ $row['reference'] }}</td>
                                         <td><x-ui.badge variant="neutral">{{ __('app.appointment_status.'.$row['status']) }}</x-ui.badge></td>
                                         <td class="cell-actions">
-                                            <button class="btn btn-ghost btn-sm" type="button" wire:click="select('{{ $row['id'] }}')">{{ __('app.patient.details') }}</button>
+                                            <button data-guard wire:target="select" class="btn btn-ghost btn-sm" type="button" wire:click="select('{{ $row['id'] }}')">{{ __('app.patient.details') }}</button>
                                         </td>
                                     </tr>
                                 @endforeach
                             </tbody>
-                        </table>
+                        </table></div>
                     @endif
                 </div>
             </div>

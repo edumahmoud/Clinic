@@ -22,7 +22,7 @@
                 }
             @endphp
 
-            <table class="table">
+            <div class="table-wrap"><table class="table">
                 <thead>
                     <tr>
                         <th>{{ __('app.schedule.weekday') }}</th>
@@ -54,7 +54,7 @@
                         </tr>
                     @endfor
                 </tbody>
-            </table>
+            </table></div>
         </div>
 
         <div class="card">
@@ -103,7 +103,7 @@
                 </div>
 
                 <div class="form-actions">
-                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.publish') }}</button>
+                    <button data-guard wire:target="publish" class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.publish') }}</button>
                 </div>
             </form>
         </div>
@@ -114,7 +114,7 @@
             @if ($leaves === [])
                 <div class="card-body"><p class="muted small">{{ __('app.schedule.no_leaves') }}</p></div>
             @else
-                <table class="table">
+                <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
                             <th>{{ __('app.schedule.from') }}</th>
@@ -130,7 +130,7 @@
                                 <td class="num nowrap">{{ $leave['to'] }}</td>
                                 <td>{{ $leave['reason'] ?? '—' }}</td>
                                 <td class="cell-actions">
-                                    <button
+                                    <button data-guard wire:target="publish"
                                         type="button"
                                         class="btn btn-danger btn-sm"
                                         wire:click="deleteLeave('{{ $leave['id'] }}')"
@@ -140,7 +140,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                </table></div>
             @endif
 
             <form class="card-body" wire:submit="addLeave" novalidate>
@@ -155,7 +155,7 @@
                         <input id="leaveReason" type="text" wire:model="leaveReason">
                         @error('leaveReason') <span class="error">{{ $message }}</span> @enderror
                     </div>
-                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.add_leave') }}</button>
+                    <button data-guard wire:target="addLeave" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.add_leave') }}</button>
                 </div>
             </form>
         </div>

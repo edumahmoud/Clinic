@@ -6,6 +6,7 @@ namespace App\Livewire\Patient;
 
 use App\Auth\PatientLogin as Codes;
 use App\Auth\PatientLoginRefused;
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -25,6 +26,8 @@ use Livewire\Component;
 #[Layout('components.layouts.guest')]
 final class PatientLogin extends Component
 {
+    use GuardsRepeatedSubmission;
+
     #[Validate('required|string|max:20')]
     public string $phone = '';
 
@@ -52,6 +55,10 @@ final class PatientLogin extends Component
 
     public function send(Codes $codes): void
     {
+        if (! $this->claimOnce('code-send')) {
+            return;
+        }
+
         $this->validateOnly('phone');
         $this->refusal = null;
 
@@ -78,6 +85,10 @@ final class PatientLogin extends Component
 
     public function verify(Codes $codes): void
     {
+        if (! $this->claimOnce('code-verify')) {
+            return;
+        }
+
         $this->validate();
         $this->refusal = null;
 

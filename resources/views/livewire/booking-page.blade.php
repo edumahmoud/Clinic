@@ -26,7 +26,7 @@
                     :text="__('app.booking.hint')"
                 />
             @else
-                <table class="table">
+                <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
                             <th>{{ __('app.booking.service') }}</th>
@@ -46,7 +46,7 @@
                                 <td class="num">{{ $offering['duration'] ?? '—' }}</td>
                                 <td class="money">{{ $offering['price'] ?? '—' }} @if (isset($offering['currency']))<span class="muted small">{{ $offering['currency'] }}</span>@endif</td>
                                 <td class="cell-actions">
-                                    <button
+                                    <button data-guard wire:target="selectOffering"
                                         type="button"
                                         class="btn btn-primary btn-sm"
                                         wire:click="selectOffering('{{ $offering['id'] }}')"
@@ -56,7 +56,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                </table></div>
             @endif
         </div>
 
@@ -88,7 +88,7 @@
                     <div class="card-body">
                         <div class="chips">
                             @foreach ($slots as $slot)
-                                <button
+                                <button data-guard wire:target="book"
                                     type="button"
                                     class="chip"
                                     wire:key="slot-{{ $slot['id'] }}"

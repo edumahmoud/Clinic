@@ -34,7 +34,7 @@
                 </div>
 
                 <div class="inline-form">
-                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.password_change.save') }}</button>
+                    <button data-guard wire:target="save" class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.password_change.save') }}</button>
                     <a class="btn btn-secondary" href="{{ route('app.home') }}">{{ __('app.back_to_workspace') }}</a>
                 </div>
             </form>

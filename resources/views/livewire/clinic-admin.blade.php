@@ -21,7 +21,7 @@
                 <form wire:submit="saveLogo" class="row">
                     <input type="file" wire:model="logo" accept="image/*">
                     @error('logo') <span class="field-error">{{ $message }}</span> @enderror
-                    <button type="submit" class="btn">{{ __('app.admin.logo_upload') }}</button>
+                    <button data-guard wire:target="saveLogo" type="submit" class="btn">{{ __('app.admin.logo_upload') }}</button>
                 </form>
             </div>
         </div>
@@ -32,7 +32,7 @@
             @if ($branches === [])
                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_branches') }}</p></div>
             @else
-                <table class="table">
+                <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
                             <th>{{ __('app.admin.code') }}</th>
@@ -57,7 +57,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                </table></div>
             @endif
 
             <form class="card-body" wire:submit="addBranch" novalidate>
@@ -84,7 +84,7 @@
                     </div>
                 </div>
                 <div class="form-actions">
-                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_branch') }}</button>
+                    <button data-guard wire:target="addBranch" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_branch') }}</button>
                 </div>
             </form>
         </div>
@@ -95,7 +95,7 @@
             @if ($services === [])
                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_services') }}</p></div>
             @else
-                <table class="table">
+                <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
                             <th>{{ __('app.admin.code') }}</th>
@@ -120,7 +120,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                </table></div>
             @endif
 
             <form class="card-body" wire:submit="addService" novalidate>
@@ -147,7 +147,7 @@
                     </div>
                 </div>
                 <div class="form-actions">
-                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_service') }}</button>
+                    <button data-guard wire:target="addService" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_service') }}</button>
                 </div>
             </form>
         </div>
@@ -158,7 +158,7 @@
             @if ($offerings === [])
                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_offerings') }}</p></div>
             @else
-                <table class="table">
+                <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
                             <th>{{ __('app.booking.service') }}</th>
@@ -194,7 +194,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                </table></div>
             @endif
         </div>
 
@@ -204,7 +204,7 @@
             @if ($members === [])
                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_staff') }}</p></div>
             @else
-                <table class="table">
+                <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
                             <th>{{ __('app.admin.member') }}</th>
@@ -233,7 +233,7 @@
                             </tr>
                         @endforeach
                     </tbody>
-                </table>
+                </table></div>
             @endif
 
             <form class="card-body" wire:submit="addMember" novalidate>
@@ -263,7 +263,7 @@
                         </select>
                         @error('memberRole') <span class="error">{{ $message }}</span> @enderror
                     </div>
-                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
+                    <button data-guard wire:target="addMember" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
                 </div>
             </form>
         </div>

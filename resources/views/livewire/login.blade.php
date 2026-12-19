@@ -24,7 +24,7 @@
                 @error('password') <span class="error">{{ $message }}</span> @enderror
             </div>
 
-            <button class="btn btn-primary" type="submit" wire:loading.attr="disabled" wire:target="signIn">
+            <button data-guard wire:target="signIn" class="btn btn-primary" type="submit" wire:loading.attr="disabled" wire:target="signIn">
                 {{ __('app.sign_in') }}
             </button>
 
