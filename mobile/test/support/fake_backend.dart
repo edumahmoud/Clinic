@@ -433,8 +433,8 @@ class FakeBackend {
         'branch_id': 'br1',
         'branch_name': 'Nasr City',
         'timezone': 'Africa/Cairo',
-        'from': '2026-12-19',
-        'to': '2027-01-02',
+        'from': '2027-03-10',
+        'to': '2027-03-24',
         'slots': <Map<String, dynamic>>[
           // A day with a gap in it: 11:00 and 11:30 are not free, so the
           // screen has to show them as taken.

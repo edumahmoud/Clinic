@@ -245,6 +245,8 @@ class Availability {
     required this.slots,
     this.doctorName,
     this.branchName,
+    this.from,
+    this.to,
   });
 
   final String offeringId;
@@ -253,11 +255,19 @@ class Availability {
   final String? doctorName;
   final String? branchName;
 
+  /// The window of branch-local dates the server answered for, when it names
+  /// one. The day cards are drawn from it, so the page shows the days the
+  /// patient can actually book in.
+  final String? from;
+  final String? to;
+
   factory Availability.fromJson(Map<String, dynamic> json) => Availability(
         offeringId: '${json['offering_id']}',
         timezone: (json['timezone'] as String?) ?? 'Africa/Cairo',
         doctorName: json['doctor_name'] as String?,
         branchName: json['branch_name'] as String?,
+        from: json['from'] as String?,
+        to: json['to'] as String?,
         slots: _list(json['slots']).map(Slot.fromJson).toList(growable: false),
       );
 
@@ -266,6 +276,8 @@ class Availability {
         'timezone': timezone,
         'doctor_name': doctorName,
         'branch_name': branchName,
+        'from': from,
+        'to': to,
         'slots': slots.map((slot) => slot.toJson()).toList(),
       };
 }

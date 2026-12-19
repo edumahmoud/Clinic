@@ -94,3 +94,28 @@ String formatStripDay(DateTime value, DateTime today, String locale, {String? to
   }
   return DateFormat('EEE d', locale).format(value);
 }
+
+/// The weekday alone, for a day card: "الأربعاء" / "Wednesday". Today and
+/// tomorrow get their own words, because that is how a patient says them.
+String formatWeekdayName(
+  DateTime value,
+  DateTime today,
+  String locale, {
+  String? todayLabel,
+  String? tomorrowLabel,
+}) {
+  final date = DateTime(value.year, value.month, value.day);
+  final base = DateTime(today.year, today.month, today.day);
+  final difference = date.difference(base).inDays;
+  if (difference == 0 && todayLabel != null) {
+    return todayLabel;
+  }
+  if (difference == 1 && tomorrowLabel != null) {
+    return tomorrowLabel;
+  }
+  return DateFormat('EEEE', locale).format(value);
+}
+
+/// The day and the month, for a day card: "١٠ مارس" / "10 Mar".
+String formatDayMonth(DateTime value, String locale) =>
+    DateFormat('d MMM', locale).format(value);
