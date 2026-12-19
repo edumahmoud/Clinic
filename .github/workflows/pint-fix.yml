@@ -1,8 +1,8 @@
 name: pint-fix
 
-# Temporary scaffolding: format the tree with Pint, then record what `pint --test`
-# still refuses, so the failing file names land on the branch. A push that changes
-# pint-fix.json is what starts it.
+# Temporary scaffolding: format the tree with Pint, prove that `pint --test` passes,
+# then remove this workflow and its trigger file in a second commit. A push that
+# changes pint-fix.json is what starts it.
 
 on:
   push:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   fix:
-    name: Format and record the style check
+    name: Format, prove and clean up
     runs-on: ubuntu-24.04
 
     steps:
@@ -37,28 +37,26 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
 
-      - name: Format and push
+      - name: Format, prove and push
         run: |
-          set -uo pipefail
-          ./vendor/bin/pint > /tmp/pint-fix.log 2>&1 || true
-          head -60 /tmp/pint-fix.log
-          git diff --stat
+          set -euo pipefail
           git config user.name "ClinicFlow agent"
           git config user.email "agent@clinicflow.local"
+          ./vendor/bin/pint || true
+          ./vendor/bin/pint --test
           git add -A
           if git diff --cached --quiet; then
             echo "Nothing to format."
           else
             git commit -m "pint: format the tree"
-            git push origin "HEAD:design/web-mockups" || true
+            git push origin "HEAD:design/web-mockups"
           fi
 
-      - name: Record the style check
+      - name: Remove the scaffolding
         run: |
-          set -uo pipefail
-          ./vendor/bin/pint --test > /tmp/pint.log 2>&1 || true
-          { echo "=== pint --test ==="; head -120 /tmp/pint.log; echo "=== pint (fix run) ==="; head -60 /tmp/pint-fix.log; } > pint-report.txt
-          git add pint-report.txt
-          git commit -m "Record the pint report" || true
+          set -euo pipefail
           git fetch --no-tags origin design/web-mockups
-          git push origin "HEAD:design/web-mockups" || true
+          git reset --hard origin/design/web-mockups
+          git rm -q pint-fix.json pint-report.txt .github/workflows/pint-fix.yml
+          git commit -m "Remove the pint fix scaffolding"
+          git push origin "HEAD:design/web-mockups"
