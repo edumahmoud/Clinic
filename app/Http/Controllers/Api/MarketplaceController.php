@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Booking\BranchTime;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MarketplaceAvailabilityRequest;
+use App\Support\BranchProfile;
 use App\Scheduling\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -33,10 +34,36 @@ final class MarketplaceController extends Controller
             ->orderBy('display_name')
             ->paginate($perPage);
 
+        // One query for every branch on the page, not one per clinic: a patient needs
+        // the street, the phone and the hours before they can go anywhere.
+        $providerIds = array_map(
+            static fn (object $row): string => (string) ((array) $row)['id'],
+            $page->items(),
+        );
+
+        $branchesByProvider = [];
+
+        if ($providerIds !== []) {
+            $branchRows = DB::table('branches')
+                ->whereIn('provider_id', $providerIds)
+                ->where('status', 'active')
+                ->orderBy('code')
+                ->get();
+
+            foreach ($branchRows as $branchRow) {
+                /** @var array<string, mixed> $branch */
+                $branch = (array) $branchRow;
+                $branchesByProvider[(string) $branch['provider_id']][] = BranchProfile::public($branchRow);
+            }
+        }
+
         return response()->json([
-            'data' => array_map(static function (object $row): array {
+            'data' => array_map(static function (object $row) use ($branchesByProvider): array {
                 /** @var array<string, mixed> $provider */
                 $provider = (array) $row;
+
+                $branches = $branchesByProvider[(string) $provider['id']] ?? [];
+                $nearest = $branches[0] ?? [];
 
                 return [
                     'id' => (string) $provider['id'],
@@ -44,6 +71,12 @@ final class MarketplaceController extends Controller
                     'provider_type' => (string) $provider['provider_type'],
                     'country_code' => (string) $provider['country_code'],
                     'default_currency' => (string) $provider['default_currency'],
+                    // The first branch answers the flat fields; the list carries all of
+                    // them, so a clinic with two doors is not flattened into one.
+                    'address' => $nearest['address'] ?? null,
+                    'phone' => $nearest['phone'] ?? null,
+                    'opening_hours' => $nearest['opening_hours'] ?? null,
+                    'branches' => $branches,
                 ];
             }, $page->items()),
             'meta' => [
@@ -71,31 +104,44 @@ final class MarketplaceController extends Controller
                 'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
             ]);
 
-        // Names, not just ids: a patient chooses a doctor by name, and the branch is
-        // where they will go. Neither is secret; the speciality is still open (Q-01).
-        $doctorNames = DB::table('doctor_profiles as d')
+        // Names, not just ids: a patient chooses a doctor by name and by face, and the
+        // branch is where they will go. None of it is clinical.
+        $doctors = DB::table('doctor_profiles as d')
             ->join('users as u', 'u.id', '=', 'd.user_id')
             ->whereIn('d.id', DB::table('doctor_service_branches')
                 ->where('provider_id', $provider)
                 ->where('status', 'active')
                 ->pluck('doctor_profile_id'))
-            ->pluck('u.name', 'd.id');
+            ->get(['d.id', 'u.name', 'd.specialty', 'd.gender', 'd.bio', 'd.photo_url'])
+            ->map(static fn (object $row): array => (array) $row)
+            ->keyBy('id');
 
-        $branchNames = DB::table('branches')
+        $branchRows = DB::table('branches')
             ->where('provider_id', $provider)
-            ->pluck('name', 'id');
+            ->get();
+
+        $branches = [];
+
+        foreach ($branchRows as $branchRow) {
+            /** @var array<string, mixed> $branch */
+            $branch = (array) $branchRow;
+            $branches[(string) $branch['id']] = BranchProfile::public($branchRow);
+        }
 
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
             ->where('status', 'active')
             ->orderBy('created_at')
             ->get()
-            ->map(static function (object $row) use ($doctorNames, $branchNames): array {
+            ->map(static function (object $row) use ($doctors, $branches): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
                 $doctorId = (string) $offering['doctor_profile_id'];
                 $branchId = $offering['branch_id'] === null ? null : (string) $offering['branch_id'];
+
+                /** @var array<string, mixed>|null $doctor */
+                $doctor = $doctors[$doctorId] ?? null;
 
                 return [
                     'id' => (string) $offering['id'],
@@ -107,8 +153,14 @@ final class MarketplaceController extends Controller
                     'price_minor' => (int) $offering['price_minor'],
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
-                    'doctor_name' => $doctorNames[$doctorId] ?? null,
-                    'branch_name' => $branchId === null ? null : ($branchNames[$branchId] ?? null),
+                    'doctor_name' => $doctor['name'] ?? null,
+                    'doctor_specialty' => $doctor['specialty'] ?? null,
+                    // A doctor who has not said is null, and the app draws letters.
+                    'doctor_gender' => $doctor['gender'] ?? null,
+                    'doctor_bio' => $doctor['bio'] ?? null,
+                    'doctor_photo_url' => $doctor['photo_url'] ?? null,
+                    'branch_name' => $branchId === null ? null : ($branches[$branchId]['name'] ?? null),
+                    'branch' => $branchId === null ? null : ($branches[$branchId] ?? null),
                 ];
             });
 

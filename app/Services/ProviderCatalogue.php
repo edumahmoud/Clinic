@@ -36,6 +36,10 @@ final class ProviderCatalogue
             'code' => strtoupper((string) $attributes['code']),
             'name' => (string) $attributes['name'],
             'address_line' => $attributes['address_line'] ?? null,
+            'phone' => $attributes['phone'] ?? null,
+            'opening_hours' => isset($attributes['opening_hours'])
+                ? (string) json_encode($attributes['opening_hours'], JSON_UNESCAPED_UNICODE)
+                : null,
             'city' => $attributes['city'] ?? null,
             'country_code' => strtoupper((string) ($attributes['country_code'] ?? 'EG')),
             'timezone' => (string) ($attributes['timezone'] ?? 'Africa/Cairo'),
@@ -54,7 +58,13 @@ final class ProviderCatalogue
     {
         $this->requireBranch($providerId, $branchId);
 
-        $update = array_intersect_key($attributes, array_flip(['name', 'address_line', 'city', 'country_code', 'timezone', 'status']));
+        $update = array_intersect_key($attributes, array_flip(['name', 'address_line', 'phone', 'city', 'country_code', 'timezone', 'status']));
+
+        if (array_key_exists('opening_hours', $attributes)) {
+            $update['opening_hours'] = $attributes['opening_hours'] === null
+                ? null
+                : (string) json_encode($attributes['opening_hours'], JSON_UNESCAPED_UNICODE);
+        }
 
         if (isset($attributes['code'])) {
             $update['code'] = strtoupper((string) $attributes['code']);

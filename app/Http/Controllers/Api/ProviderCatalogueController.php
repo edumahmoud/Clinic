@@ -8,6 +8,7 @@ use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\ProviderCatalogue;
+use App\Support\BranchProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,9 @@ final class ProviderCatalogueController extends Controller
             'code' => ['required', 'string', 'max:40'],
             'name' => ['required', 'string', 'max:255'],
             'address_line' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'opening_hours' => ['nullable', 'array'],
+            'opening_hours.*' => ['nullable', 'string', 'max:64'],
             'city' => ['nullable', 'string', 'max:120'],
             'country_code' => ['nullable', 'string', 'size:2'],
             'timezone' => ['nullable', 'string', 'max:64'],
@@ -55,6 +59,9 @@ final class ProviderCatalogueController extends Controller
             'code' => ['sometimes', 'string', 'max:40'],
             'name' => ['sometimes', 'string', 'max:255'],
             'address_line' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'opening_hours' => ['sometimes', 'nullable', 'array'],
+            'opening_hours.*' => ['sometimes', 'nullable', 'string', 'max:64'],
             'city' => ['sometimes', 'nullable', 'string', 'max:120'],
             'country_code' => ['sometimes', 'string', 'size:2'],
             'timezone' => ['sometimes', 'string', 'max:64'],
@@ -277,9 +284,11 @@ final class ProviderCatalogueController extends Controller
         $branches = DB::table('branches')
             ->where('provider_id', $provider)
             ->orderBy('code')
-            ->get(['id', 'code', 'name', 'city', 'timezone', 'status']);
+            ->get(['id', 'code', 'name', 'address_line', 'city', 'phone', 'opening_hours', 'latitude', 'longitude', 'timezone', 'status']);
 
-        return response()->json(['data' => $branches]);
+        return response()->json([
+            'data' => $branches->map(static fn (object $row): array => BranchProfile::public($row))->all(),
+        ]);
     }
 
     private function attempt(callable $work): JsonResponse

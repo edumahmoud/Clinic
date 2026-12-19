@@ -56,37 +56,43 @@ final class ClinicSeeder extends Seeder
         $reception = $this->account('reception@clinicflow.test', 'استقبال العيادة', '+201000000102');
         $this->membership($reception, 'booking_employee', ['operations', 'finance']);
 
-        $consult = $this->service('CONSULT', 'كشف', 'Consultation', 30);
+        $consult = $this->service('CONSULT', 'أسنان', 'Consultation', 30);
         $followUp = $this->service('FOLLOWUP', 'متابعة', 'Follow-up visit', 20);
 
         $doctors = [
             [
-                'doctor1@clinicflow.test',
-                'د. سارة عبد الرحمن',
-                '+201000000103',
-                '20260001',
-                [
+                'email' => 'doctor1@clinicflow.test',
+                'name' => 'د. سارة عبد الرحمن',
+                'phone' => '+201000000103',
+                'licence' => '20260001',
+                'specialty' => 'طب أسنان تجميلي',
+                'gender' => 'female',
+                'bio' => 'أخصائية تجميل الأسنان، خبرة عشر سنوات في التبييض وتركيب التيجان.',
+                'offerings' => [
                     ['service' => $consult, 'price_minor' => 30000],
                     ['service' => $followUp, 'price_minor' => 18000],
                 ],
             ],
             [
-                'doctor2@clinicflow.test',
-                'د. كريم منصور',
-                '+201000000104',
-                '20260002',
-                [
+                'email' => 'doctor2@clinicflow.test',
+                'name' => 'د. كريم منصور',
+                'phone' => '+201000000104',
+                'licence' => '20260002',
+                'specialty' => 'تقويم الأسنان',
+                'gender' => 'male',
+                'bio' => 'متخصص في تقويم الأسنان للأطفال والكبار.',
+                'offerings' => [
                     ['service' => $consult, 'price_minor' => 25000],
                 ],
             ],
         ];
 
-        foreach ($doctors as [$email, $name, $phone, $licence, $offerings]) {
-            $userId = $this->account($email, $name, $phone);
+        foreach ($doctors as $doctor) {
+            $userId = $this->account($doctor['email'], $doctor['name'], $doctor['phone']);
             $this->membership($userId, 'doctor', ['clinical', 'operations']);
-            $doctorId = $this->doctorProfile($userId, $licence);
+            $doctorId = $this->doctorProfile($userId, $doctor);
 
-            foreach ($offerings as $offering) {
+            foreach ($doctor['offerings'] as $offering) {
                 $offeringId = $this->offering($doctorId, $offering['service'], (int) $offering['price_minor']);
 
                 $this->week($offeringId);
@@ -125,6 +131,24 @@ final class ClinicSeeder extends Seeder
         $existing = DB::table('branches')->where('provider_id', $this->providerId)->where('code', 'MAIN')->value('id');
 
         if (is_string($existing)) {
+            // A branch seeded before the public fields existed still answers with them.
+            DB::table('branches')->where('id', $existing)->whereNull('phone')->update([
+                'address_line' => '٥ شارع ٢٦ يوليو، المعادي',
+                'phone' => '0223456789',
+                'opening_hours' => (string) json_encode([
+                    'sat' => '09:00-17:00',
+                    'sun' => '09:00-17:00',
+                    'mon' => '09:00-17:00',
+                    'tue' => '09:00-17:00',
+                    'wed' => '09:00-17:00',
+                    'thu' => '09:00-15:00',
+                    'fri' => 'مغلق',
+                ], JSON_UNESCAPED_UNICODE),
+                'city' => 'القاهرة',
+                'latitude' => 29.9601,
+                'longitude' => 31.2569,
+            ]);
+
             return $existing;
         }
 
@@ -135,6 +159,20 @@ final class ClinicSeeder extends Seeder
             'provider_id' => $this->providerId,
             'code' => 'MAIN',
             'name' => 'الفرع الرئيسي',
+            'address_line' => '٥ شارع ٢٦ يوليو، المعادي',
+            'phone' => '0223456789',
+            'opening_hours' => (string) json_encode([
+                'sat' => '09:00-17:00',
+                'sun' => '09:00-17:00',
+                'mon' => '09:00-17:00',
+                'tue' => '09:00-17:00',
+                'wed' => '09:00-17:00',
+                'thu' => '09:00-15:00',
+                'fri' => 'مغلق',
+            ], JSON_UNESCAPED_UNICODE),
+            'city' => 'القاهرة',
+            'latitude' => 29.9601,
+            'longitude' => 31.2569,
             'country_code' => 'EG',
             'timezone' => 'Africa/Cairo',
             'status' => 'active',
@@ -250,12 +288,25 @@ final class ClinicSeeder extends Seeder
      * A licence number is required and unique, so the seed carries its own: these are
      * demo licences, not numbers a real doctor holds.
      */
-    private function doctorProfile(string $userId, string $licenceNumber): string
+    /**
+     * @param  array{licence: string, specialty?: string, gender?: string, bio?: string, photo_url?: string}  $doctor
+     */
+    private function doctorProfile(string $userId, array $doctor): string
     {
         $existing = DB::table('doctor_profiles')->where('user_id', $userId)->value('id');
         $now = now();
 
+        $public = [
+            'specialty' => $doctor['specialty'] ?? null,
+            'gender' => $doctor['gender'] ?? null,
+            'bio' => $doctor['bio'] ?? null,
+            'photo_url' => $doctor['photo_url'] ?? null,
+        ];
+
         if (is_string($existing)) {
+            // The public half of a profile is filled in for a doctor seeded before it
+            // existed, without touching the licence that verification rests on.
+            DB::table('doctor_profiles')->where('id', $existing)->whereNull('specialty')->update($public);
             $doctorId = $existing;
         } else {
             $doctorId = (string) Str::uuid();
@@ -263,12 +314,12 @@ final class ClinicSeeder extends Seeder
             DB::table('doctor_profiles')->insert([
                 'id' => $doctorId,
                 'user_id' => $userId,
-                'license_number' => $licenceNumber,
+                'license_number' => $doctor['licence'],
                 'verification_status' => 'verified',
                 'verified_at' => $now,
                 'created_at' => $now,
                 'updated_at' => $now,
-            ]);
+            ] + $public);
         }
 
         $affiliated = DB::table('doctor_affiliations')
