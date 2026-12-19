@@ -140,7 +140,7 @@ jobs:
         if: ${{ steps.tests.outcome == 'failure' }}
         run: |
           set -euo pipefail
-          { grep -E '^  (FAILED|Tests:)|^  Failed asserting|^  Expected' /tmp/tests.log || true; } | head -80 > clinicflow-failures.txt
+          { grep -A6 -E 'FAILED|Tests:|Failed asserting' /tmp/tests.log || true; } | head -160 > clinicflow-failures.txt
           cat clinicflow-failures.txt
           git config user.name "ClinicFlow agent"
           git config user.email "agent@clinicflow.local"
