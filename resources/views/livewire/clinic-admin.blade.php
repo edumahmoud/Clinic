@@ -13,6 +13,20 @@
         @endif
 
         <div class="card">
+            <div class="card-head"><h2>{{ __('app.admin.logo') }}</h2></div>
+            <div class="card-body">
+                <p class="muted small">{{ __('app.admin.logo_hint') }}</p>
+                <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl($provider) }}"
+                     alt="{{ __('app.name') }}">
+                <form wire:submit="saveLogo" class="row">
+                    <input type="file" wire:model="logo" accept="image/*">
+                    @error('logo') <span class="field-error">{{ $message }}</span> @enderror
+                    <button type="submit" class="btn">{{ __('app.admin.logo_upload') }}</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card">
             <div class="card-head"><h2>{{ __('app.admin.branches') }}</h2></div>
 
             @if ($branches === [])

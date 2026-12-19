@@ -278,3 +278,10 @@ body.app { background: var(--bg); }
   .auth { grid-template-columns: 1fr; }
   .auth-panel { display: none; }
 }
+
+/* The centre's logo, from the one place that answers which logo it is. */
+.brand-logo {
+    height: 32px;
+    width: auto;
+    display: block;
+}

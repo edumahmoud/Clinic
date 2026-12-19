@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'name' => 'ClinicFlow',
+    'name' => 'Itqan',
     'sign_in' => 'Sign in',
     'sign_in_hint' => 'One account for the clinic, the doctor and the front desk. Use the email the clinic manager added.',
     'email' => 'Email',
@@ -247,6 +247,10 @@ return [
         ],
     ],
     'admin' => [
+        'logo' => 'The centre logo',
+        'logo_hint' => 'This logo is the one the web, the sign-in screen and the icon use.',
+        'logo_upload' => 'Upload the logo',
+        'logo_saved' => 'The logo is updated.',
         'offerings' => 'Offerings linked to doctors',
         'no_offerings' => 'No offerings linked yet.',
         'staff' => 'Team',

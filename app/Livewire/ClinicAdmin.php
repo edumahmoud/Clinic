@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * The clinic's own setup: its branches, the services it sells and the team.
@@ -27,6 +28,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class ClinicAdmin extends Component
 {
+    use WithFileUploads;
+
     public string $provider = '';
 
     #[Validate('required|string|min:2|max:20')]
@@ -66,6 +69,9 @@ final class ClinicAdmin extends Component
     public string $memberRole = 'booking_employee';
 
     public ?string $notice = null;
+
+    /** The centre's own logo, if it has uploaded one; the shipped file otherwise. */
+    public mixed $logo = null;
 
     public ?string $refusal = null;
 
@@ -178,6 +184,29 @@ final class ClinicAdmin extends Component
         $this->memberEmail = '';
         $this->memberName = '';
         $this->memberPassword = '';
+    }
+
+    /**
+     * The centre uploads its logo once; every screen and the favicon read it from there.
+     */
+    public function saveLogo(): void
+    {
+        $this->validate(['logo' => ['required', 'image', 'max:2048']]);
+        $this->notice = null;
+
+        if ($this->logo === null) {
+            return;
+        }
+
+        $path = $this->logo->store('branding', 'public');
+
+        DB::table('providers')->where('id', $this->provider)->update([
+            'logo_path' => $path,
+            'updated_at' => now(),
+        ]);
+
+        $this->logo = null;
+        $this->notice = __('app.admin.logo_saved');
     }
 
     public function render(): mixed

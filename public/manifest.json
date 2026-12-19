@@ -1,0 +1,11 @@
+{
+  "name": "إتقان",
+  "short_name": "إتقان",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1ba8b5",
+  "icons": [
+    { "src": "/branding/itqan-icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

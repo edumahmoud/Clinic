@@ -38,7 +38,8 @@
 <div class="shell">
     <aside class="sidebar">
         <div class="brand">
-            <span class="brand-mark">{{ mb_substr(__('app.name'), 0, 1) }}</span>
+            <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl($providerId) }}"
+                 alt="{{ __('app.name') }}">
             <span class="brand-name">{{ __('app.name') }}</span>
         </div>
         <nav class="nav">

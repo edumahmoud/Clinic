@@ -7,6 +7,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ?? __('app.name') }}</title>
     <link rel="stylesheet" href="{{ asset('css/clinicflow.css') }}?v={{ $cssVersion }}">
+    {{-- The icon is the same file the screens show, so a centre that uploads a logo
+         changes its favicon and its launcher icon with it. --}}
+    @php($brandIcon = \App\Support\Branding::iconUrl())
+    <link rel="icon" href="{{ $brandIcon }}">
+    <link rel="apple-touch-icon" href="{{ $brandIcon }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
 </head>
 <body class="app">
     {{ $slot }}

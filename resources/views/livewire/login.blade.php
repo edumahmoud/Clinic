@@ -2,7 +2,8 @@
     <div class="auth-form">
         <form class="auth-card" wire:submit="signIn" novalidate>
             <div class="brand">
-                <span class="brand-mark">{{ mb_substr(__('app.name'), 0, 1) }}</span>
+                <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl() }}"
+                     alt="{{ __('app.name') }}">
                 <span class="brand-name">{{ __('app.name') }}</span>
             </div>
 
