@@ -1,0 +1,30 @@
+name: pint
+
+on:
+  push:
+    paths:
+      - '.github/workflows/pint.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  pint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: design/web-mockups
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: ./vendor/bin/pint
+      - name: Commit the formatted files
+        run: |
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.local"
+          git rm --quiet .github/workflows/pint.yml
+          git add -A
+          git commit -m "Apply Pint code style"
+          git push origin HEAD:design/web-mockups
