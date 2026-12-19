@@ -39,8 +39,6 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [90mTests:[39m    [32;1m467 passed[39;22m[90m (2009 assertions)[39m
 --- smoke ---
-   booking_reference      null
-   status 200 (as expected)
    unread                 0
    types                  
 
@@ -57,10 +55,12 @@
    cancellation_rate      null
 
 == STEP 17: twenty callers race for one slot (patient app and front desk together)
+   slots written          
+   slots offered          0
    slot under race        
 
 == SUMMARY
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            ab250d2d-715b-4cea-b91e-3c4f22095f4c
+   provider_id            dd2e9cd3-a197-4b98-9ffd-7e820bbae42e
