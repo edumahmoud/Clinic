@@ -1,5 +1,4 @@
 diff --git a/.github/workflows/mobile-ci.yml b/.github/workflows/mobile-ci.yml
-index d9223c4..6530099 100644
 --- a/.github/workflows/mobile-ci.yml
 +++ b/.github/workflows/mobile-ci.yml
 @@ -34,7 +34,7 @@ jobs:
@@ -13,7 +12,6 @@ index d9223c4..6530099 100644
          run: flutter test
 diff --git a/.github/workflows/mobile-release.yml b/.github/workflows/mobile-release.yml
 new file mode 100644
-index 0000000..8aed0db
 --- /dev/null
 +++ b/.github/workflows/mobile-release.yml
 @@ -0,0 +1,62 @@
@@ -80,7 +78,6 @@ index 0000000..8aed0db
 +          path: mobile/${{ inputs.apk_name }}
 +          if-no-files-found: error
 diff --git a/mobile/.gitignore b/mobile/.gitignore
-index 79f7eca..6728a01 100644
 --- a/mobile/.gitignore
 +++ b/mobile/.gitignore
 @@ -46,3 +46,6 @@ app.*.map.json
@@ -91,7 +88,6 @@ index 79f7eca..6728a01 100644
 +# Per-centre build output (tools/build_center.sh writes here)
 +dist/
 diff --git a/mobile/README.md b/mobile/README.md
-index 134a557..bd41ea1 100644
 --- a/mobile/README.md
 +++ b/mobile/README.md
 @@ -9,7 +9,8 @@ what a status means) stays on the server.
@@ -202,7 +198,6 @@ index 134a557..bd41ea1 100644
 +Without `--provider` the app is the marketplace app it always was: a list of
 +clinics, search, and the five tabs.
 diff --git a/mobile/android/app/build.gradle.kts b/mobile/android/app/build.gradle.kts
-index 1f99fa4..30de100 100644
 --- a/mobile/android/app/build.gradle.kts
 +++ b/mobile/android/app/build.gradle.kts
 @@ -16,9 +16,14 @@ android {
@@ -269,7 +264,6 @@ index 1f99fa4..30de100 100644
 +    }
 +}
 diff --git a/mobile/android/app/src/main/AndroidManifest.xml b/mobile/android/app/src/main/AndroidManifest.xml
-index deef298..1577cbd 100644
 --- a/mobile/android/app/src/main/AndroidManifest.xml
 +++ b/mobile/android/app/src/main/AndroidManifest.xml
 @@ -1,6 +1,10 @@
@@ -285,7 +279,6 @@ index deef298..1577cbd 100644
          android:icon="@mipmap/ic_launcher">
          <activity
 diff --git a/mobile/android/app/src/main/res/drawable-v21/launch_background.xml b/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
-index f74085f..3cc4948 100644
 --- a/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
 +++ b/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
 @@ -1,12 +1,9 @@
@@ -309,7 +302,6 @@ index f74085f..3cc4948 100644
  </layer-list>
 diff --git a/mobile/android/app/src/main/res/drawable/ic_launcher_background.xml b/mobile/android/app/src/main/res/drawable/ic_launcher_background.xml
 deleted file mode 100644
-index 0b108b4..0000000
 --- a/mobile/android/app/src/main/res/drawable/ic_launcher_background.xml
 +++ /dev/null
 @@ -1,9 +0,0 @@
@@ -323,7 +315,6 @@ index 0b108b4..0000000
 -        android:type="linear" />
 -</shape>
 diff --git a/mobile/android/app/src/main/res/drawable/launch_background.xml b/mobile/android/app/src/main/res/drawable/launch_background.xml
-index 304732f..3cc4948 100644
 --- a/mobile/android/app/src/main/res/drawable/launch_background.xml
 +++ b/mobile/android/app/src/main/res/drawable/launch_background.xml
 @@ -1,12 +1,9 @@
@@ -346,7 +337,6 @@ index 304732f..3cc4948 100644
 +    </item>
  </layer-list>
 diff --git a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
-index 3ba4e35..d047760 100644
 --- a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 +++ b/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 @@ -1,5 +1,9 @@
@@ -363,7 +353,6 @@ index 3ba4e35..d047760 100644
  </adaptive-icon>
 diff --git a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 deleted file mode 100644
-index 3ba4e35..0000000
 --- a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
 +++ /dev/null
 @@ -1,5 +0,0 @@
@@ -374,7 +363,6 @@ index 3ba4e35..0000000
 -</adaptive-icon>
 diff --git a/mobile/android/app/src/main/res/values-en/strings.xml b/mobile/android/app/src/main/res/values-en/strings.xml
 new file mode 100644
-index 0000000..23e0f38
 --- /dev/null
 +++ b/mobile/android/app/src/main/res/values-en/strings.xml
 @@ -0,0 +1,4 @@
@@ -384,7 +372,6 @@ index 0000000..23e0f38
 +</resources>
 diff --git a/mobile/android/app/src/main/res/values-night-v31/styles.xml b/mobile/android/app/src/main/res/values-night-v31/styles.xml
 new file mode 100644
-index 0000000..1b8e45f
 --- /dev/null
 +++ b/mobile/android/app/src/main/res/values-night-v31/styles.xml
 @@ -0,0 +1,22 @@
@@ -411,7 +398,6 @@ index 0000000..1b8e45f
 +    </style>
 +</resources>
 diff --git a/mobile/android/app/src/main/res/values-night/styles.xml b/mobile/android/app/src/main/res/values-night/styles.xml
-index 06952be..dbc9ea9 100644
 --- a/mobile/android/app/src/main/res/values-night/styles.xml
 +++ b/mobile/android/app/src/main/res/values-night/styles.xml
 @@ -5,6 +5,10 @@
@@ -427,7 +413,6 @@ index 06952be..dbc9ea9 100644
           This theme determines the color of the Android Window while your
 diff --git a/mobile/android/app/src/main/res/values-v31/styles.xml b/mobile/android/app/src/main/res/values-v31/styles.xml
 new file mode 100644
-index 0000000..8012d02
 --- /dev/null
 +++ b/mobile/android/app/src/main/res/values-v31/styles.xml
 @@ -0,0 +1,22 @@
@@ -455,7 +440,6 @@ index 0000000..8012d02
 +</resources>
 diff --git a/mobile/android/app/src/main/res/values/strings.xml b/mobile/android/app/src/main/res/values/strings.xml
 new file mode 100644
-index 0000000..15d659a
 --- /dev/null
 +++ b/mobile/android/app/src/main/res/values/strings.xml
 @@ -0,0 +1,7 @@
@@ -467,7 +451,6 @@ index 0000000..15d659a
 +    <string name="app_name">إتقان</string>
 +</resources>
 diff --git a/mobile/android/app/src/main/res/values/styles.xml b/mobile/android/app/src/main/res/values/styles.xml
-index cb1ef88..0d1fa8f 100644
 --- a/mobile/android/app/src/main/res/values/styles.xml
 +++ b/mobile/android/app/src/main/res/values/styles.xml
 @@ -5,6 +5,10 @@
@@ -482,7 +465,6 @@ index cb1ef88..0d1fa8f 100644
      <!-- Theme applied to the Android Window as soon as the process has started.
           This theme determines the color of the Android Window while your
 diff --git a/mobile/android/gradle.properties b/mobile/android/gradle.properties
-index e96108c..6748751 100644
 --- a/mobile/android/gradle.properties
 +++ b/mobile/android/gradle.properties
 @@ -1,4 +1,9 @@
@@ -498,7 +480,6 @@ index e96108c..6748751 100644
  android.newDsl=false
 diff --git a/mobile/assets/branding/README.md b/mobile/assets/branding/README.md
 deleted file mode 100644
-index 184bfa0..0000000
 --- a/mobile/assets/branding/README.md
 +++ /dev/null
 @@ -1,26 +0,0 @@
@@ -529,7 +510,6 @@ index 184bfa0..0000000
 -the central 66 % of the 108 dp adaptive canvas; the launcher masks that area to
 -a circle, squircle or rounded square.
 diff --git a/mobile/lib/app.dart b/mobile/lib/app.dart
-index 4ff7ccc..bb4a267 100644
 --- a/mobile/lib/app.dart
 +++ b/mobile/lib/app.dart
 @@ -10,7 +10,8 @@ import 'features/auth/data/auth_repository.dart';
@@ -631,7 +611,6 @@ index 4ff7ccc..bb4a267 100644
        ),
      );
 diff --git a/mobile/lib/app_scope.dart b/mobile/lib/app_scope.dart
-index 48e86d8..f5fbe06 100644
 --- a/mobile/lib/app_scope.dart
 +++ b/mobile/lib/app_scope.dart
 @@ -5,6 +5,7 @@ import 'features/appointments/data/appointments_repository.dart';
@@ -659,7 +638,6 @@ index 48e86d8..f5fbe06 100644
    static AppScope of(BuildContext context) {
      final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
 diff --git a/mobile/lib/core/config.dart b/mobile/lib/core/config.dart
-index 34ce036..bc28416 100644
 --- a/mobile/lib/core/config.dart
 +++ b/mobile/lib/core/config.dart
 @@ -11,11 +11,68 @@ class AppConfig {
@@ -734,7 +712,6 @@ index 34ce036..bc28416 100644
    static const int availabilityWindowDays = 14;
 diff --git a/mobile/lib/core/errors.dart b/mobile/lib/core/errors.dart
 new file mode 100644
-index 0000000..70d5d1d
 --- /dev/null
 +++ b/mobile/lib/core/errors.dart
 @@ -0,0 +1,30 @@
@@ -769,7 +746,6 @@ index 0000000..70d5d1d
 +  return l10n.t('common.somethingWrong');
 +}
 diff --git a/mobile/lib/core/format.dart b/mobile/lib/core/format.dart
-index fdcffdc..bdf7242 100644
 --- a/mobile/lib/core/format.dart
 +++ b/mobile/lib/core/format.dart
 @@ -1,5 +1,41 @@
@@ -832,7 +808,6 @@ index fdcffdc..bdf7242 100644
  String formatDayTime(DateTime value, String locale) =>
      '${formatDay(value, locale)} · ${formatTime(value, locale)}';
 diff --git a/mobile/lib/core/i18n/l10n.dart b/mobile/lib/core/i18n/l10n.dart
-index f1cdf10..6e7784b 100644
 --- a/mobile/lib/core/i18n/l10n.dart
 +++ b/mobile/lib/core/i18n/l10n.dart
 @@ -1,5 +1,7 @@
@@ -1108,7 +1083,6 @@ index f1cdf10..6e7784b 100644
        'common.close': 'إغلاق',
        'common.loading': 'جاري التحميل…',
 diff --git a/mobile/lib/core/net/api_client.dart b/mobile/lib/core/net/api_client.dart
-index caf5682..d3723ee 100644
 --- a/mobile/lib/core/net/api_client.dart
 +++ b/mobile/lib/core/net/api_client.dart
 @@ -42,8 +42,9 @@ class ApiClient {
@@ -1147,7 +1121,6 @@ index caf5682..d3723ee 100644
      } catch (_) {
        throw ApiException(
 diff --git a/mobile/lib/core/net/api_exception.dart b/mobile/lib/core/net/api_exception.dart
-index ee7d0aa..fb27f43 100644
 --- a/mobile/lib/core/net/api_exception.dart
 +++ b/mobile/lib/core/net/api_exception.dart
 @@ -9,6 +9,7 @@ class ApiException implements Exception {
@@ -1172,7 +1145,6 @@ index ee7d0aa..fb27f43 100644
    bool get isValidation => statusCode == 422;
 diff --git a/mobile/lib/core/phone.dart b/mobile/lib/core/phone.dart
 new file mode 100644
-index 0000000..7f17306
 --- /dev/null
 +++ b/mobile/lib/core/phone.dart
 @@ -0,0 +1,65 @@
@@ -1242,7 +1214,6 @@ index 0000000..7f17306
 +  }
 +}
 diff --git a/mobile/lib/core/widgets/app_field.dart b/mobile/lib/core/widgets/app_field.dart
-index c538e8d..0d3a8e3 100644
 --- a/mobile/lib/core/widgets/app_field.dart
 +++ b/mobile/lib/core/widgets/app_field.dart
 @@ -20,6 +20,8 @@ class AppField extends StatelessWidget {
@@ -1283,7 +1254,6 @@ index c538e8d..0d3a8e3 100644
            style: const TextStyle(fontSize: 15, color: AppColors.text),
 diff --git a/mobile/lib/core/widgets/code_boxes.dart b/mobile/lib/core/widgets/code_boxes.dart
 new file mode 100644
-index 0000000..f785125
 --- /dev/null
 +++ b/mobile/lib/core/widgets/code_boxes.dart
 @@ -0,0 +1,147 @@
@@ -1435,7 +1405,6 @@ index 0000000..f785125
 +  }
 +}
 diff --git a/mobile/lib/core/widgets/initials_avatar.dart b/mobile/lib/core/widgets/initials_avatar.dart
-index f2efc94..272f1ba 100644
 --- a/mobile/lib/core/widgets/initials_avatar.dart
 +++ b/mobile/lib/core/widgets/initials_avatar.dart
 @@ -3,6 +3,38 @@ import 'package:flutter/material.dart';
@@ -1478,7 +1447,6 @@ index f2efc94..272f1ba 100644
    const InitialsAvatar({
      required this.initials,
 diff --git a/mobile/lib/features/appointments/ui/booking_details_page.dart b/mobile/lib/features/appointments/ui/booking_details_page.dart
-index c5d0933..01f62a5 100644
 --- a/mobile/lib/features/appointments/ui/booking_details_page.dart
 +++ b/mobile/lib/features/appointments/ui/booking_details_page.dart
 @@ -219,8 +219,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
@@ -1498,7 +1466,6 @@ index c5d0933..01f62a5 100644
      }
    }
 diff --git a/mobile/lib/features/auth/data/auth_repository.dart b/mobile/lib/features/auth/data/auth_repository.dart
-index 116514e..390e50b 100644
 --- a/mobile/lib/features/auth/data/auth_repository.dart
 +++ b/mobile/lib/features/auth/data/auth_repository.dart
 @@ -1,3 +1,4 @@
@@ -1762,7 +1729,6 @@ index 116514e..390e50b 100644
    }
  }
 diff --git a/mobile/lib/features/auth/data/session_controller.dart b/mobile/lib/features/auth/data/session_controller.dart
-index fc79c8c..701b782 100644
 --- a/mobile/lib/features/auth/data/session_controller.dart
 +++ b/mobile/lib/features/auth/data/session_controller.dart
 @@ -4,6 +4,7 @@ import '../../../core/net/api_exception.dart';
@@ -1989,7 +1955,6 @@ index fc79c8c..701b782 100644
      _status = status;
      notifyListeners();
 diff --git a/mobile/lib/features/auth/models/user.dart b/mobile/lib/features/auth/models/user.dart
-index 38caa68..293383e 100644
 --- a/mobile/lib/features/auth/models/user.dart
 +++ b/mobile/lib/features/auth/models/user.dart
 @@ -49,6 +49,8 @@ class Patient {
@@ -2051,7 +2016,6 @@ index 38caa68..293383e 100644
 +      };
 +}
 diff --git a/mobile/lib/features/auth/ui/brand_mark.dart b/mobile/lib/features/auth/ui/brand_mark.dart
-index ce43377..389a0a6 100644
 --- a/mobile/lib/features/auth/ui/brand_mark.dart
 +++ b/mobile/lib/features/auth/ui/brand_mark.dart
 @@ -1,8 +1,12 @@
@@ -2120,7 +2084,6 @@ index ce43377..389a0a6 100644
  }
 diff --git a/mobile/lib/features/auth/ui/password_sign_in_page.dart b/mobile/lib/features/auth/ui/password_sign_in_page.dart
 new file mode 100644
-index 0000000..13808d2
 --- /dev/null
 +++ b/mobile/lib/features/auth/ui/password_sign_in_page.dart
 @@ -0,0 +1,141 @@
@@ -2266,7 +2229,6 @@ index 0000000..13808d2
 +  }
 +}
 diff --git a/mobile/lib/features/auth/ui/register_page.dart b/mobile/lib/features/auth/ui/register_page.dart
-index c05e49e..dd3a204 100644
 --- a/mobile/lib/features/auth/ui/register_page.dart
 +++ b/mobile/lib/features/auth/ui/register_page.dart
 @@ -1,13 +1,18 @@
@@ -2515,7 +2477,6 @@ index c05e49e..dd3a204 100644
                  ],
 diff --git a/mobile/lib/features/auth/ui/registration_verification_page.dart b/mobile/lib/features/auth/ui/registration_verification_page.dart
 new file mode 100644
-index 0000000..655ad72
 --- /dev/null
 +++ b/mobile/lib/features/auth/ui/registration_verification_page.dart
 @@ -0,0 +1,211 @@
@@ -2731,7 +2692,6 @@ index 0000000..655ad72
 +  }
 +}
 diff --git a/mobile/lib/features/auth/ui/sign_in_page.dart b/mobile/lib/features/auth/ui/sign_in_page.dart
-index efa34ae..bba985f 100644
 --- a/mobile/lib/features/auth/ui/sign_in_page.dart
 +++ b/mobile/lib/features/auth/ui/sign_in_page.dart
 @@ -1,18 +1,23 @@
@@ -2984,7 +2944,6 @@ index efa34ae..bba985f 100644
        ),
 diff --git a/mobile/lib/features/auth/ui/verification_code_page.dart b/mobile/lib/features/auth/ui/verification_code_page.dart
 new file mode 100644
-index 0000000..369acc7
 --- /dev/null
 +++ b/mobile/lib/features/auth/ui/verification_code_page.dart
 @@ -0,0 +1,196 @@
@@ -3186,7 +3145,6 @@ index 0000000..369acc7
 +}
 diff --git a/mobile/lib/features/doctors/ui/doctors_page.dart b/mobile/lib/features/doctors/ui/doctors_page.dart
 new file mode 100644
-index 0000000..876b1d7
 --- /dev/null
 +++ b/mobile/lib/features/doctors/ui/doctors_page.dart
 @@ -0,0 +1,456 @@
