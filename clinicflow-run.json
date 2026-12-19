@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-c7a1e2.patch",
-  "commit_message": "Build the picture URL from the request, and keep the history test's window valid",
+  "patch_file": "clinicflow-9d2f41.patch",
+  "commit_message": "One builder for public URLs, and a moved visit that is findable",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 129
+  "attempt": 130
 }
