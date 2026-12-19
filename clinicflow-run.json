@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-fix6.patch",
-  "commit_message": "Take the race test out until it has a harness that commits",
+  "patch_file": "clinicflow-final.patch",
+  "commit_message": "The app's photo route, and a probe that races twenty callers for one slot",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 88
+  "attempt": 89
 }
