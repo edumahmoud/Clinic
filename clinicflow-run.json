@@ -1,0 +1,10 @@
+{
+  "target_branch": "design/web-mockups",
+  "patch_file": "clinicflow-single.patch",
+  "commit_message": "One centre per deployment: the dashboard opens on the configured clinic and the web carries no platform layer",
+  "push_branch": "",
+  "php_checks": true,
+  "mobile_checks": false,
+  "cleanup": false,
+  "attempt": 30
+}
