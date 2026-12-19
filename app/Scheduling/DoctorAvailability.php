@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Scheduling;
 
 use App\Booking\BranchTime;
-use App\Support\CardPalette;
 use App\Services\ProviderCatalogue;
+use App\Support\CardPalette;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;

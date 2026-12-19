@@ -207,8 +207,8 @@ final class PatientServerFixesTest extends TestCase
 
         // Signing in answers with the picture field too, so a fresh account reads null
         // rather than having to guess whether the field exists.
-        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01007654321'])->json('demo_code');
-        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01007654321', 'code' => $code])
+        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->json('demo_code');
+        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01001234567', 'code' => $code])
             ->assertOk()
             ->assertJsonPath('patient.photo_url', null);
 

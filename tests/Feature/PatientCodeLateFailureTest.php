@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -127,7 +128,7 @@ final class PatientCodeLateFailureTest extends TestCase
             ->assertJsonPath('delivery', 'failed');
     }
 
-    private function register(): \Illuminate\Testing\TestResponse
+    private function register(): TestResponse
     {
         return $this->postJson('/api/v1/auth/patient/register', [
             'name' => 'منى فؤاد',

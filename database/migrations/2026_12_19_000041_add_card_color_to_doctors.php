@@ -29,8 +29,8 @@ return new class extends Migration
         ));
 
         DB::statement(
-            "ALTER TABLE `doctor_profiles` ADD CONSTRAINT `doctor_profiles_card_color_chk`
-             CHECK (`card_color` IS NULL OR `card_color` IN (".$allowed.'))'
+            'ALTER TABLE `doctor_profiles` ADD CONSTRAINT `doctor_profiles_card_color_chk`
+             CHECK (`card_color` IS NULL OR `card_color` IN ('.$allowed.'))'
         );
     }
 
