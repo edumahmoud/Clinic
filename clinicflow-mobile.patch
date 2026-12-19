@@ -264,7 +264,7 @@ index efa34ae..f9ee766 100644
                      const SizedBox(height: AppSpacing.lg),
                      AppField(
 diff --git a/mobile/test/booking_flow_test.dart b/mobile/test/booking_flow_test.dart
-index 46a7ff1..cf474fc 100644
+index 46a7ff1..795708d 100644
 --- a/mobile/test/booking_flow_test.dart
 +++ b/mobile/test/booking_flow_test.dart
 @@ -35,7 +35,7 @@ void main() {
@@ -276,7 +276,21 @@ index 46a7ff1..cf474fc 100644
    });
  
    testWidgets('the whole patient path: clinic, service, slot, confirm', (tester) async {
-@@ -105,6 +105,6 @@ void main() {
+@@ -93,18 +93,18 @@ void main() {
+     expect(find.text('القادمة'), findsOneWidget);
+   });
+ 
+-  testWidgets('an invalid email never reaches the API', (tester) async {
++  testWidgets('an empty number never reaches the API', (tester) async {
+     final backend = FakeBackend();
+     final harness = Harness(backend: backend, token: null);
+     await tester.pumpWidget(await harness.readyApp());
+     await settle(tester);
+ 
+-    await tester.enterText(find.byType(TextFormField).first, 'not-an-email');
++    await tester.enterText(find.byType(TextFormField).first, '');
+     await tester.enterText(find.byType(TextFormField).last, 'password1234');
+     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
      await settle(tester);
  
      expect(find.byType(SignInPage), findsOneWidget);
