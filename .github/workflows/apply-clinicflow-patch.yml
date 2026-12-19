@@ -14,6 +14,9 @@ on:
   push:
     branches:
       - design/web-mockups
+      # A scratch branch runs the same checks before anything reaches the branch the
+      # deployment follows.
+      - ci/batch-check
     paths:
       - clinicflow-run.json
   workflow_dispatch:
