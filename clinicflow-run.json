@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-loginphoto.patch",
-  "commit_message": "The login response carries the account picture",
+  "patch_file": "clinicflow-race2.patch",
+  "commit_message": "The race probe reads its own seed output",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 93
+  "attempt": 94
 }
