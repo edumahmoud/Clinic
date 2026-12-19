@@ -1,0 +1,1231 @@
+diff --git a/app/Auth/PatientCodeDelivery.php b/app/Auth/PatientCodeDelivery.php
+index c98890e..ba8f1d2 100644
+--- a/app/Auth/PatientCodeDelivery.php
++++ b/app/Auth/PatientCodeDelivery.php
+@@ -25,13 +25,27 @@ final class PatientCodeDelivery
+ {
+     /** True when the provider accepted the message for delivery. */
+     public function send(string $phone, string $code): bool
++    {
++        return $this->deliver($phone, $code)['accepted'];
++    }
++
++    /**
++     * Send, and hand back the provider's message id with the answer.
++     *
++     * The id is what a later check needs: "sent" is the provider taking the message, and
++     * a number that is not on WhatsApp fails a second or a minute later, when nothing is
++     * left in the request to notice it.
++     *
++     * @return array{accepted: bool, message_id: string|null}
++     */
++    public function deliver(string $phone, string $code): array
+     {
+         $key = (string) config('services.authevo.key', '');
+ 
+         if ($key === '') {
+             Log::info('patient login code not delivered: no provider configured', ['phone' => $phone]);
+ 
+-            return false;
++            return ['accepted' => false, 'message_id' => null];
+         }
+ 
+         $response = Http::withToken($key)
+@@ -52,7 +66,7 @@ public function send(string $phone, string $code): bool
+                 'error' => $response->json('error.code'),
+             ]);
+ 
+-            return false;
++            return ['accepted' => false, 'message_id' => null];
+         }
+ 
+         $messageId = (string) $response->json('data.message_id', '');
+@@ -60,14 +74,14 @@ public function send(string $phone, string $code): bool
+         // "sent" is the provider accepting the message, not WhatsApp taking it: a number
+         // that is not on WhatsApp fails a second later, and the patient waits for a code
+         // that will never come. Ask what became of it before calling it delivered.
+-        if ($messageId !== '' && ! $this->reachedWhatsApp($messageId, $key)) {
++        if ($messageId !== '' && ! $this->reachedWhatsApp($messageId)) {
+             Log::warning('patient login code not delivered', [
+                 'phone' => $phone,
+                 'message_id' => $messageId,
+                 'status' => 'failed',
+             ]);
+ 
+-            return false;
++            return ['accepted' => false, 'message_id' => $messageId === '' ? null : $messageId];
+         }
+ 
+         Log::info('patient login code delivered', [
+@@ -75,31 +89,58 @@ public function send(string $phone, string $code): bool
+             'message_id' => $messageId,
+         ]);
+ 
+-        return true;
++        return ['accepted' => true, 'message_id' => $messageId === '' ? null : $messageId];
+     }
+ 
+     /**
+-     * Whether WhatsApp took the message.
++     * What the provider says about one message now.
+      *
+-     * A failed status is the only answer that blocks the send: `sent` means it is on its
+-     * way and a later `delivered` or `read` only confirms it. An answer we cannot read
+-     * is not treated as a failure, because the message may well have gone out.
++     * `status` is null when the answer could not be read: that is not a failure, it is
++     * not knowing, and the caller decides what to do with it.
++     *
++     * @return array{status: string|null, reason: string|null}
+      */
+-    private function reachedWhatsApp(string $messageId, string $key): bool
++    public function statusOf(string $messageId): array
+     {
++        $key = (string) config('services.authevo.key', '');
++
++        if ($key === '' || $messageId === '') {
++            return ['status' => null, 'reason' => null];
++        }
++
+         $url = rtrim((string) config('services.authevo.base_url', 'https://api.authevo.dev'), '/')
+             .'/v1/otp/status/'.rawurlencode($messageId);
+ 
+-        for ($attempt = 0; $attempt < 3; $attempt++) {
+-            $status = '';
++        try {
++            $response = Http::withToken($key)->acceptJson()->timeout(8)->get($url);
++        } catch (Throwable) {
++            return ['status' => null, 'reason' => null];
++        }
+ 
+-            try {
+-                $response = Http::withToken($key)->acceptJson()->timeout(8)->get($url);
++        if (! $response->successful()) {
++            return ['status' => null, 'reason' => null];
++        }
+ 
+-                $status = (string) ($response->successful() ? $response->json('data.status', '') : '');
+-            } catch (Throwable) {
+-                $status = '';
+-            }
++        $status = (string) $response->json('data.status', '');
++        $reason = $response->json('data.error.code') ?? $response->json('data.failure_reason');
++
++        return [
++            'status' => $status === '' ? null : $status,
++            'reason' => is_string($reason) && $reason !== '' ? $reason : null,
++        ];
++    }
++
++    /**
++     * Whether WhatsApp took the message.
++     *
++     * A failed status is the only answer that blocks the send: `sent` means it is on its
++     * way and a later `delivered` or `read` only confirms it. An answer we cannot read
++     * is not treated as a failure, because the message may well have gone out.
++     */
++    private function reachedWhatsApp(string $messageId): bool
++    {
++        for ($attempt = 0; $attempt < 3; $attempt++) {
++            $status = (string) ($this->statusOf($messageId)['status'] ?? '');
+ 
+             if ($status === 'failed') {
+                 return false;
+diff --git a/app/Auth/PatientCodeDispatcher.php b/app/Auth/PatientCodeDispatcher.php
+index 4504f99..131d162 100644
+--- a/app/Auth/PatientCodeDispatcher.php
++++ b/app/Auth/PatientCodeDispatcher.php
+@@ -4,6 +4,7 @@
+ 
+ namespace App\Auth;
+ 
++use Carbon\CarbonImmutable as Carbon;
+ use Illuminate\Support\Facades\Crypt;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Log;
+@@ -29,6 +30,9 @@ final class PatientCodeDispatcher
+ 
+     public const SIGN_IN = 'patient_login_codes';
+ 
++    /** How long a message's own answer stays good enough before it is asked again. */
++    private const RECHECK_EVERY_MINUTES = 2;
++
+     public function __construct(private readonly PatientCodeDelivery $delivery) {}
+ 
+     /** Write the message the flush will send, encrypted, on the row it belongs to. */
+@@ -93,6 +97,90 @@ public function status(string $id): ?string
+         return null;
+     }
+ 
++    /**
++     * Ask the provider again about messages it accepted a while ago.
++     *
++     * A number that is not on WhatsApp fails after the request that sent it has gone, so
++     * "sent" is corrected here rather than at send time. Only rows old enough to have an
++     * answer are asked about, and only once per window, so a flush every minute does not
++     * turn into a poll of the provider.
++     *
++     * @return array{checked: int, failed: int}
++     */
++    public function recheck(int $afterSeconds = 120, int $limit = 25): array
++    {
++        $result = ['checked' => 0, 'failed' => 0];
++
++        foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
++            $rows = DB::table($table)
++                ->where('delivery_status', 'sent')
++                ->whereNotNull('authevo_message_id')
++                ->where('created_at', '<=', now()->subSeconds(max(0, $afterSeconds)))
++                ->where(function ($query): void {
++                    $query->whereNull('delivery_checked_at')
++                        ->orWhere('delivery_checked_at', '<=', now()->subMinutes(self::RECHECK_EVERY_MINUTES));
++                })
++                ->orderBy('created_at')
++                ->limit(max(1, $limit))
++                ->get(['id', 'authevo_message_id']);
++
++            foreach ($rows as $row) {
++                /** @var array<string, mixed> $fields */
++                $fields = (array) $row;
++                $result['checked']++;
++                $result[$this->recheckRow($table, (string) $fields['id'], (string) $fields['authevo_message_id'])]++;
++            }
++        }
++
++        return $result;
++    }
++
++    /**
++     * Ask about the one message a client is polling, and correct its row first.
++     *
++     * The client is already waiting on this id, so the answer it gets is the provider's
++     * latest word, not the one the send happened to leave behind.
++     */
++    public function recheckOne(string $id, int $afterSeconds = 120): void
++    {
++        foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
++            $row = DB::table($table)->where('id', $id)->first();
++
++            if ($row === null) {
++                continue;
++            }
++
++            /** @var array<string, mixed> $fields */
++            $fields = (array) $row;
++
++            if ((string) ($fields['delivery_status'] ?? '') !== 'sent') {
++                return;
++            }
++
++            $messageId = $fields['authevo_message_id'] ?? null;
++
++            if (! is_string($messageId) || $messageId === '') {
++                return;
++            }
++
++            $createdAt = $fields['created_at'] ?? null;
++
++            if (is_string($createdAt) && now()->lt(Carbon::parse($createdAt)->addSeconds(max(0, $afterSeconds)))) {
++                return;
++            }
++
++            $checkedAt = $fields['delivery_checked_at'] ?? null;
++
++            if (is_string($checkedAt) && now()->lt(Carbon::parse($checkedAt)->addMinutes(self::RECHECK_EVERY_MINUTES))) {
++                return;
++            }
++
++            $this->recheckRow($table, $id, $messageId);
++
++            return;
++        }
++    }
++
+     /** Send one claimed row and write `sent` or `failed` on it. */
+     private function deliver(string $table, string $id): string
+     {
+@@ -109,8 +197,12 @@ private function deliver(string $table, string $id): string
+             return 'failed';
+         }
+ 
++        $messageId = null;
++
+         try {
+-            $status = $this->delivery->send($payload['phone'], $payload['code']) ? 'sent' : 'failed';
++            $receipt = $this->delivery->deliver($payload['phone'], $payload['code']);
++            $status = $receipt['accepted'] ? 'sent' : 'failed';
++            $messageId = $receipt['message_id'];
+         } catch (Throwable $exception) {
+             $status = 'failed';
+ 
+@@ -123,6 +215,9 @@ private function deliver(string $table, string $id): string
+         DB::table($table)->where('id', $id)->update([
+             'delivery_status' => $status,
+             'delivery_payload' => null,
++            // The provider's id stays on the row: it is the handle a late failure is
++            // found by, and the only way to ask about this exact message later.
++            'authevo_message_id' => $messageId,
+         ]);
+ 
+         if ($status === 'failed') {
+@@ -132,6 +227,31 @@ private function deliver(string $table, string $id): string
+         return $status;
+     }
+ 
++    /** Ask the provider about one message and write the answer on its row. */
++    private function recheckRow(string $table, string $id, string $messageId): string
++    {
++        $answer = $this->delivery->statusOf($messageId);
++
++        if ($answer['status'] !== 'failed') {
++            DB::table($table)->where('id', $id)->update(['delivery_checked_at' => now()]);
++
++            return 'checked';
++        }
++
++        DB::table($table)->where('id', $id)->update([
++            'delivery_status' => 'failed',
++            'failure_reason' => $answer['reason'] ?? 'provider_failed',
++            'delivery_checked_at' => now(),
++        ]);
++
++        Log::warning('patient code delivery failed after the fact', [
++            'row' => $table.'#'.$id,
++            'message_id' => $messageId,
++        ]);
++
++        return 'failed';
++    }
++
+     /**
+      * @return array{phone: string, code: string}|null
+      */
+diff --git a/app/Booking/BookingResult.php b/app/Booking/BookingResult.php
+index 16ba5b0..63836ee 100644
+--- a/app/Booking/BookingResult.php
++++ b/app/Booking/BookingResult.php
+@@ -34,6 +34,7 @@
+         'slot_already_reserved' => 'الميعاد ده اتحجز، اختار ميعاد تاني.',
+         'slot_not_open' => 'الميعاد ده مش متاح، اختار ميعاد تاني.',
+         'slot_not_found' => 'الميعاد ده مش موجود.',
++        'outside_the_doctors_window' => 'الدكتور مش بيعمل في الوقت ده، اختار ميعاد تاني.',
+         'doctor_busy' => 'الدكتور مشغول في الوقت ده، اختار ميعاد تاني.',
+         'daily_limit_reached' => 'الدكتور وصل للحد الأقصى من الحجوزات في اليوم ده.',
+         'offering_not_found' => 'الخدمة دي مش متاحة للحجز.',
+diff --git a/app/Booking/BookingService.php b/app/Booking/BookingService.php
+index 0ee5b3b..29f94dd 100644
+--- a/app/Booking/BookingService.php
++++ b/app/Booking/BookingService.php
+@@ -176,6 +176,13 @@ public function book(
+                     return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
+                 }
+ 
++                // The slot must sit inside the week the doctor actually works: an
++                // available day, inside its window, clear of its break. A schedule with
++                // no rules has no week to check against, and is left to the slot itself.
++                if ($this->outsideTheDoctorsWeek($providerId, (string) $lockedRow['offering_id'], (int) $lockedRow['schedule_version'], $startsAt, $endsAt)) {
++                    return new BookingResult('slot_unavailable', null, 'outside_the_doctors_window');
++                }
++
+                 // The slot's own schedule version has to be the published one: republishing
+                 // a doctor's week retires the old slots, and a stale id must not book a time
+                 // the clinic no longer works.
+@@ -815,6 +822,83 @@ public function reschedule(
+      * and the count is taken inside the caller's transaction after the guard row is
+      * held, so two writers cannot both see room for the last place.
+      */
++    /**
++     * Whether the slot falls outside the doctor's published week.
++     *
++     * The window is the doctor's own, expressed in the schedule's timezone, so the check
++     * is made in local wall-clock time: 09:00 means 09:00 at the clinic, not 09:00 UTC.
++     */
++    private function outsideTheDoctorsWeek(
++        string $providerId,
++        string $offeringId,
++        int $scheduleVersion,
++        CarbonImmutable $startsAt,
++        CarbonImmutable $endsAt
++    ): bool {
++        $schedule = DB::table('doctor_schedules')
++            ->where('provider_id', $providerId)
++            ->where('offering_id', $offeringId)
++            ->where('schedule_version', $scheduleVersion)
++            ->first(['id', 'timezone']);
++
++        if ($schedule === null) {
++            return false;
++        }
++
++        /** @var array<string, mixed> $scheduleRow */
++        $scheduleRow = (array) $schedule;
++        $scheduleId = (string) $scheduleRow['id'];
++        $timezone = (string) ($scheduleRow['timezone'] ?? 'Africa/Cairo');
++
++        $rules = DB::table('doctor_schedule_rules')
++            ->where('provider_id', $providerId)
++            ->where('schedule_id', $scheduleId)
++            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end']);
++
++        if ($rules->isEmpty()) {
++            return false;
++        }
++
++        $localStart = $startsAt->setTimezone($timezone);
++        $localEnd = $endsAt->setTimezone($timezone);
++
++        foreach ($rules as $rule) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $rule;
++
++            if ((int) $row['weekday'] !== $localStart->dayOfWeek) {
++                continue;
++            }
++
++            $windowStart = $this->atLocalTime($localStart, (string) $row['local_start']);
++            $windowEnd = $this->atLocalTime($localStart, (string) $row['local_end']);
++
++            if ($localStart->lessThan($windowStart) || $localEnd->greaterThan($windowEnd)) {
++                continue;
++            }
++
++            $breakStart = $row['break_start'] === null ? null : $this->atLocalTime($localStart, (string) $row['break_start']);
++            $breakEnd = $row['break_end'] === null ? null : $this->atLocalTime($localStart, (string) $row['break_end']);
++
++            if ($breakStart !== null && $breakEnd !== null
++                && $localStart->lessThan($breakEnd) && $localEnd->greaterThan($breakStart)) {
++                continue;
++            }
++
++            return false;
++        }
++
++        return true;
++    }
++
++    /** The same day as the slot, at a wall-clock time the rule states. */
++    private function atLocalTime(CarbonImmutable $day, string $time): CarbonImmutable
++    {
++        $parts = explode(':', $time);
++
++        return $day->setTime((int) ($parts[0] ?? 0), (int) ($parts[1] ?? 0));
++    }
++
+     private function dailyLimitReached(
+         string $providerId,
+         string $doctorProfileId,
+diff --git a/app/Http/Controllers/Api/DoctorAvailabilityController.php b/app/Http/Controllers/Api/DoctorAvailabilityController.php
+new file mode 100644
+index 0000000..4945b3e
+--- /dev/null
++++ b/app/Http/Controllers/Api/DoctorAvailabilityController.php
+@@ -0,0 +1,101 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Http\Controllers\Api;
++
++use App\Http\Controllers\Controller;
++use App\Models\User;
++use App\Scheduling\DoctorAvailability;
++use Illuminate\Http\JsonResponse;
++use Illuminate\Http\Request;
++use Illuminate\Validation\ValidationException;
++use InvalidArgumentException;
++
++/**
++ * The days a doctor works, the window on each of them, and how long a visit is.
++ *
++ * One shape for reading and writing, per branch: the clinic sets a doctor's week once,
++ * and the app shows the same week the slots are generated from. Nothing here books or
++ * prices anything; it only says when the doctor is in.
++ */
++final class DoctorAvailabilityController extends Controller
++{
++    public function __construct(private readonly DoctorAvailability $availability) {}
++
++    public function show(string $provider, string $doctor): JsonResponse
++    {
++        return response()->json($this->availability->read($provider, $doctor));
++    }
++
++    public function update(Request $request, string $provider, string $doctor): JsonResponse
++    {
++        $data = $request->validate([
++            'branch_id' => ['required', 'string', 'max:36'],
++            'consultation_duration_minutes' => ['sometimes', 'integer', 'between:5,240'],
++            'days' => ['required', 'array', 'min:1', 'max:7'],
++            'days.*.weekday' => ['required', 'integer', 'between:0,6'],
++            'days.*.from' => ['required', 'date_format:H:i'],
++            'days.*.to' => ['required', 'date_format:H:i'],
++            'days.*.break_from' => ['sometimes', 'nullable', 'date_format:H:i'],
++            'days.*.break_to' => ['sometimes', 'nullable', 'date_format:H:i'],
++        ]);
++
++        /** @var list<array<string, mixed>> $days */
++        $days = array_values($data['days']);
++
++        $seen = [];
++
++        foreach ($days as $day) {
++            $weekday = (int) $day['weekday'];
++
++            if (isset($seen[$weekday])) {
++                throw ValidationException::withMessages(['days' => 'weekday_repeated']);
++            }
++
++            $seen[$weekday] = true;
++
++            // A window that ends before it starts is a typo, not a shift.
++            if (strcmp((string) $day['from'], (string) $day['to']) >= 0) {
++                throw ValidationException::withMessages(['days' => 'window_must_end_after_it_starts']);
++            }
++
++            $breakFrom = $day['break_from'] ?? null;
++            $breakTo = $day['break_to'] ?? null;
++
++            if (($breakFrom === null) !== ($breakTo === null)) {
++                throw ValidationException::withMessages(['days' => 'break_needs_both_ends']);
++            }
++
++            if (is_string($breakFrom) && is_string($breakTo)) {
++                if (strcmp($breakFrom, $breakTo) >= 0) {
++                    throw ValidationException::withMessages(['days' => 'break_must_end_after_it_starts']);
++                }
++
++                if (strcmp($breakFrom, (string) $day['from']) < 0 || strcmp($breakTo, (string) $day['to']) > 0) {
++                    throw ValidationException::withMessages(['days' => 'break_must_sit_inside_the_window']);
++                }
++            }
++        }
++
++        /** @var User|null $actor */
++        $actor = $request->user();
++
++        abort_unless($actor instanceof User, 401);
++
++        try {
++            $saved = $this->availability->save(
++                $provider,
++                $doctor,
++                (string) $data['branch_id'],
++                (string) $actor->id,
++                isset($data['consultation_duration_minutes']) ? (int) $data['consultation_duration_minutes'] : null,
++                $days,
++            );
++        } catch (InvalidArgumentException $refused) {
++            throw ValidationException::withMessages(['days' => $refused->getMessage()]);
++        }
++
++        return response()->json($this->availability->read($provider, $doctor) + ['saved' => $saved]);
++    }
++}
+diff --git a/app/Http/Controllers/Api/Internal/DeliveryFlushController.php b/app/Http/Controllers/Api/Internal/DeliveryFlushController.php
+index e276c2f..caa8565 100644
+--- a/app/Http/Controllers/Api/Internal/DeliveryFlushController.php
++++ b/app/Http/Controllers/Api/Internal/DeliveryFlushController.php
+@@ -29,8 +29,13 @@ public function __invoke(Request $request, PatientCodeDispatcher $dispatcher): J
+             abort(403, 'delivery_flush_forbidden');
+         }
+ 
++        $batch = max(1, (int) config('deliveries.flush_batch', 20));
++
+         return response()->json([
+-            'flushed' => $dispatcher->flush(0, max(1, (int) config('deliveries.flush_batch', 20))),
++            'flushed' => $dispatcher->flush(0, $batch),
++            // What the provider said later about messages it had already accepted: a
++            // number that is not on WhatsApp is only answered for after the send.
++            'rechecked' => $dispatcher->recheck(120, $batch),
+         ]);
+     }
+ }
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index 12ee90a..4f3ad9c 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -120,6 +120,11 @@ public function deliveryStatus(Request $request, PatientCodeDispatcher $dispatch
+     {
+         $data = $request->validate(['delivery_id' => ['required', 'string', 'max:64']]);
+ 
++        // The provider announces a failure a while after it accepts a message, so the
++        // row is corrected before it is read: a client polling this id must not be told
++        // "sent" about a message that has already failed.
++        $dispatcher->recheckOne((string) $data['delivery_id']);
++
+         $status = $dispatcher->status((string) $data['delivery_id']);
+ 
+         if ($status === null) {
+diff --git a/app/Scheduling/DoctorAvailability.php b/app/Scheduling/DoctorAvailability.php
+new file mode 100644
+index 0000000..cf107ee
+--- /dev/null
++++ b/app/Scheduling/DoctorAvailability.php
+@@ -0,0 +1,209 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Scheduling;
++
++use App\Booking\BranchTime;
++use App\Services\ProviderCatalogue;
++use Carbon\CarbonImmutable;
++use Illuminate\Support\Facades\DB;
++use InvalidArgumentException;
++
++/**
++ * When a doctor works, in the one shape the clinic and the app both read.
++ *
++ * A doctor works on some weekdays, inside a window on each of them, for one length of
++ * visit. The window is stored per offering (an offering is a doctor in a branch with a
++ * service), so saving here writes the same week to every offering that doctor has in
++ * that branch: one answer for the doctor, not a different week per service.
++ *
++ * A save publishes a new schedule version and materialises the slots it describes, so
++ * the change is visible to patients immediately rather than at the next generation.
++ */
++final class DoctorAvailability
++{
++    /** How far ahead slots are materialised after a change. */
++    private const GENERATE_DAYS = 30;
++
++    public function __construct(private readonly ProviderCatalogue $catalogue) {}
++
++    /**
++     * @return array{
++     *     doctor_profile_id: string,
++     *     consultation_duration_minutes: int,
++     *     branches: list<array{branch_id: string, branch_name: string, days: list<array<string, mixed>>}>
++     * }
++     */
++    public function read(string $providerId, string $doctorId): array
++    {
++        $doctor = DB::table('doctor_profiles')->where('id', $doctorId)->first();
++
++        if ($doctor === null) {
++            abort(404);
++        }
++
++        /** @var array<string, mixed> $doctorRow */
++        $doctorRow = (array) $doctor;
++
++        $branches = [];
++
++        $offerings = DB::table('doctor_service_branches')
++            ->where('provider_id', $providerId)
++            ->where('doctor_profile_id', $doctorId)
++            ->where('status', 'active')
++            ->whereNotNull('branch_id')
++            ->orderBy('created_at')
++            ->get(['id', 'branch_id']);
++
++        foreach ($offerings as $offering) {
++            /** @var array<string, mixed> $offeringRow */
++            $offeringRow = (array) $offering;
++            $branchId = (string) $offeringRow['branch_id'];
++
++            if (isset($branches[$branchId])) {
++                continue;
++            }
++
++            $branches[$branchId] = [
++                'branch_id' => $branchId,
++                'branch_name' => (string) (DB::table('branches')->where('id', $branchId)->value('name') ?? ''),
++                'days' => $this->daysOf($providerId, (string) $offeringRow['id']),
++            ];
++        }
++
++        return [
++            'doctor_profile_id' => $doctorId,
++            'consultation_duration_minutes' => (int) ($doctorRow['consultation_duration_minutes'] ?? 30),
++            'branches' => array_values($branches),
++        ];
++    }
++
++    /**
++     * Write one branch's week for this doctor, and materialise the slots it describes.
++     *
++     * @param  list<array<string, mixed>>  $days
++     * @return array{offerings: int, slots_written: int, version_of_first_offering: int|null}
++     */
++    public function save(string $providerId, string $doctorId, string $branchId, string $actorId, ?int $durationMinutes, array $days): array
++    {
++        if ($days === []) {
++            throw new InvalidArgumentException('availability_needs_days');
++        }
++
++        $offerings = DB::table('doctor_service_branches')
++            ->where('provider_id', $providerId)
++            ->where('doctor_profile_id', $doctorId)
++            ->where('branch_id', $branchId)
++            ->where('status', 'active')
++            ->pluck('id');
++
++        if ($offerings->isEmpty()) {
++            throw new InvalidArgumentException('doctor_has_no_offering_in_that_branch');
++        }
++
++        if ($durationMinutes !== null) {
++            DB::table('doctor_profiles')->where('id', $doctorId)->update([
++                'consultation_duration_minutes' => $durationMinutes,
++                'updated_at' => now(),
++            ]);
++        }
++
++        $timezone = BranchTime::timezone($providerId, $branchId);
++        $rules = $this->rules($days);
++
++        $written = 0;
++        $firstVersion = null;
++
++        $from = CarbonImmutable::now($timezone)->startOfDay()->utc();
++        $to = CarbonImmutable::now($timezone)->addDays(self::GENERATE_DAYS)->endOfDay()->utc();
++
++        foreach ($offerings as $offeringId) {
++            $published = $this->catalogue->publishSchedule($providerId, (string) $offeringId, $actorId, $timezone, $rules);
++            $firstVersion ??= $published['version'];
++
++            $generated = $this->catalogue->generateSlots(
++                $providerId,
++                (string) $offeringId,
++                $from->toDateTimeString(),
++                $to->toDateTimeString(),
++            );
++
++            $written += $generated['slots_written'];
++        }
++
++        return [
++            'offerings' => $offerings->count(),
++            'slots_written' => $written,
++            'version_of_first_offering' => $firstVersion,
++        ];
++    }
++
++    /**
++     * @return list<array<string, mixed>>
++     */
++    private function daysOf(string $providerId, string $offeringId): array
++    {
++        $schedule = DB::table('doctor_schedules')
++            ->where('provider_id', $providerId)
++            ->where('offering_id', $offeringId)
++            ->where('status', 'published')
++            ->orderByDesc('schedule_version')
++            ->first();
++
++        if ($schedule === null) {
++            return [];
++        }
++
++        /** @var array<string, mixed> $scheduleRow */
++        $scheduleRow = (array) $schedule;
++
++        return DB::table('doctor_schedule_rules')
++            ->where('provider_id', $providerId)
++            ->where('schedule_id', (string) $scheduleRow['id'])
++            ->orderBy('weekday')
++            ->orderBy('local_start')
++            ->get()
++            ->map(static function (object $rule): array {
++                /** @var array<string, mixed> $row */
++                $row = (array) $rule;
++
++                return [
++                    'weekday' => (int) $row['weekday'],
++                    'from' => substr((string) $row['local_start'], 0, 5),
++                    'to' => substr((string) $row['local_end'], 0, 5),
++                    'break_from' => $row['break_start'] === null ? null : substr((string) $row['break_start'], 0, 5),
++                    'break_to' => $row['break_end'] === null ? null : substr((string) $row['break_end'], 0, 5),
++                ];
++            })
++            ->values()
++            ->all();
++    }
++
++    /**
++     * @param  list<array<string, mixed>>  $days
++     * @return list<array<string, mixed>>
++     */
++    private function rules(array $days): array
++    {
++        $rules = [];
++
++        foreach ($days as $day) {
++            $rules[] = [
++                'weekday' => (int) $day['weekday'],
++                'local_start' => $this->time((string) $day['from']),
++                'local_end' => $this->time((string) $day['to']),
++                'break_start' => isset($day['break_from']) && $day['break_from'] !== '' ? $this->time((string) $day['break_from']) : null,
++                'break_end' => isset($day['break_to']) && $day['break_to'] !== '' ? $this->time((string) $day['break_to']) : null,
++            ];
++        }
++
++        return $rules;
++    }
++
++    /** "09:00" is stored as a time, not as a string a database has to guess at. */
++    private function time(string $value): string
++    {
++        return strlen($value) === 5 ? $value.':00' : $value;
++    }
++}
+diff --git a/app/Scheduling/SlotGenerator.php b/app/Scheduling/SlotGenerator.php
+index 95a8d4c..83faa1a 100644
+--- a/app/Scheduling/SlotGenerator.php
++++ b/app/Scheduling/SlotGenerator.php
+@@ -63,7 +63,17 @@ public function generate(
+ 
+         /** @var array<string, mixed> $offeringRow */
+         $offeringRow = (array) $offering;
+-        $duration = max(5, (int) ($offeringRow['duration_minutes'] ?? 30));
++
++        // A visit is the doctor's length, not the service's: the same consultation is
++        // the same minutes under every service name. An offering's own duration is only
++        // the fallback for a doctor who has not been given one.
++        $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
++
++        $doctorDuration = $doctorId === ''
++            ? null
++            : DB::table('doctor_profiles')->where('id', $doctorId)->value('consultation_duration_minutes');
++
++        $duration = max(5, (int) ($doctorDuration ?? $offeringRow['duration_minutes'] ?? 30));
+ 
+         $rules = DB::table('doctor_schedule_rules')
+             ->where('provider_id', $providerId)
+@@ -74,7 +84,6 @@ public function generate(
+             return 0;
+         }
+ 
+-        $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
+         $exceptions = $this->exceptions($providerId, $scheduleId);
+         $occupancy = $this->occupancy($doctorId);
+ 
+diff --git a/database/migrations/2026_12_19_000039_add_provider_message_to_patient_codes.php b/database/migrations/2026_12_19_000039_add_provider_message_to_patient_codes.php
+new file mode 100644
+index 0000000..64caf49
+--- /dev/null
++++ b/database/migrations/2026_12_19_000039_add_provider_message_to_patient_codes.php
+@@ -0,0 +1,41 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * The provider's own message id, so a late failure can still be found.
++ *
++ * Authevo accepts a message and answers "sent"; a number that is not on WhatsApp fails
++ * seconds later, after the request that sent it is gone. Keeping the provider's message
++ * id on the row is what lets a later check ask about that exact message and correct the
++ * row the client polls.
++ */
++return new class extends Migration
++{
++    /** @var list<string> */
++    private const TABLES = ['patient_registration_intents', 'patient_login_codes'];
++
++    public function up(): void
++    {
++        foreach (self::TABLES as $name) {
++            Schema::table($name, function (Blueprint $table): void {
++                $table->string('authevo_message_id', 120)->nullable()->after('delivery_status');
++                $table->dateTime('delivery_checked_at', 6)->nullable()->after('authevo_message_id');
++                $table->string('failure_reason', 120)->nullable()->after('delivery_checked_at');
++            });
++        }
++    }
++
++    public function down(): void
++    {
++        foreach (self::TABLES as $name) {
++            Schema::table($name, function (Blueprint $table): void {
++                $table->dropColumn(['authevo_message_id', 'delivery_checked_at', 'failure_reason']);
++            });
++        }
++    }
++};
+diff --git a/database/migrations/2026_12_19_000040_add_consultation_duration_to_doctors.php b/database/migrations/2026_12_19_000040_add_consultation_duration_to_doctors.php
+new file mode 100644
+index 0000000..cd8c3fe
+--- /dev/null
++++ b/database/migrations/2026_12_19_000040_add_consultation_duration_to_doctors.php
+@@ -0,0 +1,42 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * One length for a doctor's visit, on the doctor.
++ *
++ * A visit is the doctor's time, not a property of the service: the same consultation
++ * is the same twenty minutes whoever books it and whichever service name it carries.
++ * The column is what slot generation steps by and what a booking is checked against.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('doctor_profiles', function (Blueprint $table): void {
++            $table->unsignedSmallInteger('consultation_duration_minutes')
++                ->nullable()
++                ->after('photo_url');
++        });
++
++        DB::statement(
++            'ALTER TABLE `doctor_profiles` ADD CONSTRAINT `doctor_profiles_duration_chk`
++             CHECK (`consultation_duration_minutes` IS NULL
++                 OR (`consultation_duration_minutes` BETWEEN 5 AND 240))'
++        );
++    }
++
++    public function down(): void
++    {
++        DB::statement('ALTER TABLE `doctor_profiles` DROP CONSTRAINT `doctor_profiles_duration_chk`');
++
++        Schema::table('doctor_profiles', function (Blueprint $table): void {
++            $table->dropColumn('consultation_duration_minutes');
++        });
++    }
++};
+diff --git a/routes/api.php b/routes/api.php
+index 7f154c0..a04f841 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -9,6 +9,7 @@
+ use App\Http\Controllers\Api\CatalogueController;
+ use App\Http\Controllers\Api\CheckInController;
+ use App\Http\Controllers\Api\DoctorAppointmentController;
++use App\Http\Controllers\Api\DoctorAvailabilityController;
+ use App\Http\Controllers\Api\Internal\DeliveryFlushController;
+ use App\Http\Controllers\Api\MarketplaceController;
+ use App\Http\Controllers\Api\MedicalRecordAttachmentController;
+@@ -128,6 +129,14 @@
+                 ->name('providers.services.index');
+             Route::get('providers/{provider}/doctors/{doctor}/schedule', [ScheduleController::class, 'show'])
+                 ->name('providers.doctors.schedule');
++
++            // The doctor's week as the clinic reads it: which days, which window on each,
++            // and how long a visit is. The same rules the slots are generated from.
++            Route::get('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'show'])
++                ->name('providers.doctors.availability.show');
++            Route::put('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'update'])
++                ->middleware(['provider.capability:operations', 'throttle:30,1'])
++                ->name('providers.doctors.availability.update');
+             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
+                 ->name('providers.availability');
+             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])
+diff --git a/tests/Feature/DoctorAvailabilityTest.php b/tests/Feature/DoctorAvailabilityTest.php
+new file mode 100644
+index 0000000..e2e907b
+--- /dev/null
++++ b/tests/Feature/DoctorAvailabilityTest.php
+@@ -0,0 +1,144 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * A doctor's week: which days, the window on each, and how long a visit is.
++ *
++ * The clinic writes it once per branch and every offering of that doctor in the branch
++ * follows, because a visit is the doctor's time and not the service's.
++ */
++final class DoctorAvailabilityTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_clinic_sets_the_week_and_the_slots_follow_it(): void
++    {
++        $context = $this->context();
++        $this->authenticate($context['member']);
++
++        $day = CarbonImmutable::now('Africa/Cairo')->addDays(3);
++
++        $response = $this->putJson("/api/v1/providers/{$context['provider']}/doctors/{$context['doctor']}/availability", [
++            'branch_id' => $context['branch'],
++            'consultation_duration_minutes' => 20,
++            'days' => [
++                ['weekday' => $day->dayOfWeek, 'from' => '09:00', 'to' => '11:00'],
++            ],
++        ]);
++
++        $response->assertOk();
++        $response->assertJsonPath('consultation_duration_minutes', 20);
++        $response->assertJsonPath('branches.0.branch_id', $context['branch']);
++        $response->assertJsonPath('branches.0.days.0.weekday', $day->dayOfWeek);
++        $response->assertJsonPath('branches.0.days.0.from', '09:00');
++        $response->assertJsonPath('branches.0.days.0.to', '11:00');
++
++        $this->assertSame(
++            20,
++            (int) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('consultation_duration_minutes')
++        );
++
++        // Two hours in twenty-minute visits is six slots, not four half-hours.
++        $slots = DB::table('appointment_slots')
++            ->where('provider_id', $context['provider'])
++            ->where('offering_id', $context['offering'])
++            ->where('status', 'open')
++            ->count();
++
++        $this->assertSame(6, $slots);
++    }
++
++    public function test_a_window_that_ends_before_it_starts_is_refused(): void
++    {
++        $context = $this->context();
++        $this->authenticate($context['member']);
++
++        $this->putJson("/api/v1/providers/{$context['provider']}/doctors/{$context['doctor']}/availability", [
++            'branch_id' => $context['branch'],
++            'days' => [
++                ['weekday' => 1, 'from' => '17:00', 'to' => '09:00'],
++            ],
++        ])->assertStatus(422);
++    }
++
++    public function test_a_slot_outside_the_published_window_cannot_be_booked(): void
++    {
++        $context = $this->context();
++        $schedule = $this->makeSchedule($context['provider'], $context['offering'], 1);
++
++        $day = CarbonImmutable::now('Africa/Cairo')->addDays(5)->startOfDay();
++
++        DB::table('doctor_schedule_rules')->insert([
++            'id' => (string) \Illuminate\Support\Str::uuid(),
++            'provider_id' => $context['provider'],
++            'schedule_id' => $schedule,
++            'weekday' => $day->dayOfWeek,
++            'local_start' => '09:00:00',
++            'local_end' => '17:00:00',
++        ]);
++
++        // 22:00 on a day the doctor works, but hours after the window closed.
++        $slot = $this->makeSlot(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            1,
++            $day->setTime(22, 0)->utc()->format('Y-m-d H:i:s'),
++        );
++
++        $result = (new \App\Booking\BookingService)->book(
++            $context['provider'],
++            $slot,
++            $context['patient'],
++            $context['member'],
++            (string) \Illuminate\Support\Str::uuid(),
++        );
++
++        $this->assertFalse($result->isSuccess());
++        $this->assertSame('outside_the_doctors_window', $result->reason);
++    }
++
++    /**
++     * @return array{provider: string, branch: string, service: string, doctor: string, offering: string, patient: string, member: string}
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++
++        $member = $this->makeUser();
++        $membership = $this->makeMembership($provider, $member);
++        $this->makeCapabilityGrant($provider, $membership, 'operations');
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'service' => $service,
++            'doctor' => $doctor,
++            'offering' => $offering,
++            'patient' => $this->makePatient(),
++            'member' => $member,
++        ];
++    }
++
++    private function authenticate(string $userId): void
++    {
++        $user = User::query()->findOrFail($userId);
++
++        $this->withToken((string) $user->createToken('doctor-availability')->plainTextToken);
++    }
++}
+diff --git a/tests/Feature/PatientCodeLateFailureTest.php b/tests/Feature/PatientCodeLateFailureTest.php
+new file mode 100644
+index 0000000..c79a969
+--- /dev/null
++++ b/tests/Feature/PatientCodeLateFailureTest.php
+@@ -0,0 +1,150 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Http;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * A message the provider accepted is not the same as a message WhatsApp took.
++ *
++ * Authevo answers "sent" and announces a failure a while later, so the row keeps the
++ * provider's message id and is asked about again after a couple of minutes. What the
++ * client polls is the corrected row, never the word the send left behind.
++ */
++final class PatientCodeLateFailureTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    private const PASSWORD = 'Patient!Passw0rd2026';
++
++    private const TOKEN = 'flush-token-for-tests';
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        config([
++            'services.authevo.key' => 'test-key',
++            'deliveries.flush_token' => self::TOKEN,
++            'deliveries.lazy_flush' => false,
++        ]);
++    }
++
++    public function test_the_provider_message_id_stays_on_the_row_after_sending(): void
++    {
++        $this->fakeProvider('sent');
++
++        $this->register();
++
++        $this->withHeader('X-Delivery-Token', self::TOKEN)
++            ->postJson('/api/v1/internal/deliveries/flush')
++            ->assertOk()
++            ->assertJsonPath('flushed.sent', 1);
++
++        $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
++
++        $this->assertSame('sent', (string) $row->delivery_status);
++        $this->assertSame('msg-1', (string) $row->authevo_message_id);
++    }
++
++    public function test_a_failure_the_provider_announces_later_corrects_the_row(): void
++    {
++        $this->fakeProvider('sent');
++        $this->register();
++
++        $this->withHeader('X-Delivery-Token', self::TOKEN)
++            ->postJson('/api/v1/internal/deliveries/flush')
++            ->assertOk();
++
++        // Two minutes later, with nothing in the request that sent it left running.
++        DB::table('patient_registration_intents')
++            ->where('phone', '+201001234567')
++            ->update(['created_at' => now()->subMinutes(5), 'delivery_checked_at' => null]);
++
++        $this->fakeProvider('failed');
++
++        $this->withHeader('X-Delivery-Token', self::TOKEN)
++            ->postJson('/api/v1/internal/deliveries/flush')
++            ->assertOk()
++            ->assertJsonPath('rechecked.failed', 1);
++
++        $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
++
++        $this->assertSame('failed', (string) $row->delivery_status);
++        $this->assertSame('not_on_whatsapp', (string) $row->failure_reason);
++    }
++
++    public function test_a_fresh_message_is_not_asked_about_again(): void
++    {
++        $this->fakeProvider('sent');
++        $this->register();
++
++        $this->withHeader('X-Delivery-Token', self::TOKEN)
++            ->postJson('/api/v1/internal/deliveries/flush')
++            ->assertOk();
++
++        $this->fakeProvider('failed');
++
++        $this->withHeader('X-Delivery-Token', self::TOKEN)
++            ->postJson('/api/v1/internal/deliveries/flush')
++            ->assertOk()
++            ->assertJsonPath('rechecked.checked', 0);
++
++        $this->assertSame(
++            'sent',
++            (string) DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('delivery_status')
++        );
++    }
++
++    public function test_polling_the_delivery_id_gets_the_providers_latest_word(): void
++    {
++        $this->fakeProvider('sent');
++
++        $deliveryId = (string) $this->register()->json('delivery_id');
++
++        $this->withHeader('X-Delivery-Token', self::TOKEN)
++            ->postJson('/api/v1/internal/deliveries/flush')
++            ->assertOk();
++
++        DB::table('patient_registration_intents')
++            ->where('id', $deliveryId)
++            ->update(['created_at' => now()->subMinutes(5), 'delivery_checked_at' => null]);
++
++        $this->fakeProvider('failed');
++
++        $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$deliveryId)
++            ->assertOk()
++            ->assertJsonPath('delivery', 'failed');
++    }
++
++    private function register(): \Illuminate\Testing\TestResponse
++    {
++        return $this->postJson('/api/v1/auth/patient/register', [
++            'name' => 'منى فؤاد',
++            'phone' => '01001234567',
++            'password' => self::PASSWORD,
++            'password_confirmation' => self::PASSWORD,
++        ])->assertAccepted();
++    }
++
++    /** The provider accepts the message, and says whatever the caller asks for later. */
++    private function fakeProvider(string $status): void
++    {
++        Http::fake([
++            '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
++            '*/v1/otp/status/*' => Http::response([
++                'data' => [
++                    'status' => $status,
++                    'error' => $status === 'failed' ? ['code' => 'not_on_whatsapp'] : null,
++                ],
++            ], 200),
++        ]);
++    }
++}
