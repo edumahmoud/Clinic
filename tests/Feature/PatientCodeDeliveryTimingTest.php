@@ -11,13 +11,13 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * The answer is the row, and the message leaves from outside the request.
+ * The request that asks for a code is the request that sends it.
  *
- * The provider takes seconds to accept a message, and the platform this runs on sends
- * the body only when the request's process ends: work left in the request is time the
- * patient spends looking at a spinner. So the request writes the message and answers,
- * and the flush sends it - from the cron door, or from an ordinary request that finds
- * it waiting. Each test below is one of those promises.
+ * This deployment has no queue worker: nothing outlives the request that wrote the
+ * message. So the patient door drains the outbox itself - the code request sends the
+ * code it just wrote, and the status poll pushes out what an earlier request left - and
+ * the internal flush door stays for a cron, and for the ordinary requests that find a
+ * message waiting. Each test below is one of those promises.
  */
 final class PatientCodeDeliveryTimingTest extends TestCase
 {
@@ -63,13 +63,20 @@ final class PatientCodeDeliveryTimingTest extends TestCase
         $this->assertNotNull($response->json('delivery_id'));
     }
 
-    public function test_the_sign_in_code_answers_without_calling_the_provider(): void
+    public function test_the_sign_in_code_is_sent_by_the_request_that_asks_for_it(): void
     {
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
             ->assertOk()
             ->assertJsonPath('sent', true);
 
-        Http::assertNothingSent();
+        // Nothing sends this later: there is no worker, and a patient waiting on a code
+        // screen is not traffic this application can count on. The door drains itself.
+        Http::assertSentCount(1);
+
+        $this->assertSame(
+            'sent',
+            (string) DB::table('patient_login_codes')->where('phone', '+201001234567')->value('delivery_status')
+        );
     }
 
     public function test_the_flush_sends_what_the_request_left_waiting(): void
@@ -127,7 +134,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_the_delivery_status_is_readable_by_the_id_the_client_was_given(): void
+    public function test_the_delivery_status_flushes_what_it_reads(): void
     {
         $id = $this->postJson('/api/v1/auth/patient/register', [
             'name' => 'منى فؤاد',
@@ -136,17 +143,16 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'password_confirmation' => self::PASSWORD,
         ])->assertAccepted()->json('delivery_id');
 
-        $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$id)
-            ->assertOk()
-            ->assertJsonPath('delivery', 'pending');
-
-        $this->withHeader('X-Delivery-Token', self::TOKEN)
-            ->postJson('/api/v1/internal/deliveries/flush')
-            ->assertOk();
+        // Registration answered without sending; the client's first poll is what pushes
+        // the message out, so a patient sitting on the code screen is not left waiting
+        // for traffic that never comes.
+        Http::assertNothingSent();
 
         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$id)
             ->assertOk()
             ->assertJsonPath('delivery', 'sent');
+
+        Http::assertSentCount(1);
 
         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id=00000000-0000-0000-0000-000000000000')
             ->assertNotFound();
