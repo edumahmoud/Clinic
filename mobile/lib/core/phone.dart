@@ -38,28 +38,52 @@ String? _checked(String candidate) {
 /// True when [raw] normalises to something the API will take.
 bool isPhoneNumber(String raw) => toE164(raw) != null;
 
-/// Drops the trunk zero as it is typed.
+/// The number as it is typed, untouched.
 ///
-/// The field already shows a `+20` in front of it, so a number that keeps its
-/// leading zero reads as `+20 01555614624` — which is not the number anybody
-/// means. Taking the zero away while typing keeps the field honest, and pasting
-/// a full `+20…` number is left alone.
-class TrunkZeroFormatter extends TextInputFormatter {
-  const TrunkZeroFormatter();
+/// Earlier versions regrouped the digits while typing and put the caret at the
+/// end; in a right-to-left screen that reordered them, and a patient's code went
+/// to the wrong number. The field now keeps exactly what was typed: digits only,
+/// at most eleven of them.
+class PhoneDigitsFormatter extends TextInputFormatter {
+  const PhoneDigitsFormatter();
+
+  static const int _maxDigits = 11;
 
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final text = newValue.text;
-    if (!text.startsWith('0')) {
+    var text = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (text.length > _maxDigits) {
+      text = text.substring(0, _maxDigits);
+    }
+    if (text == newValue.text) {
       return newValue;
     }
-    final trimmed = text.replaceFirst(RegExp(r'^0+'), '');
     return TextEditingValue(
-      text: trimmed,
-      selection: TextSelection.collapsed(offset: trimmed.length),
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
+}
+
+/// An Egyptian mobile as people write it: eleven digits with a leading zero, or
+/// ten without it. Anything else is worth asking about before a code is sent.
+bool isEgyptianMobile(String raw) {
+  final digits = raw.replaceAll(RegExp(r'\D'), '');
+  final local = digits.startsWith('20')
+      ? '0${digits.substring(2)}'
+      : digits;
+  return RegExp(r'^01[0-9]{9}$').hasMatch(local) ||
+      RegExp(r'^1[0-9]{9}$').hasMatch(local);
+}
+
+/// What to say about a number the app will not send: empty when it is fine.
+String? phoneProblem(String raw) {
+  final digits = raw.replaceAll(RegExp(r'\D'), '');
+  if (digits.isEmpty) {
+    return 'empty';
+  }
+  return isEgyptianMobile(raw) ? null : 'shape';
 }

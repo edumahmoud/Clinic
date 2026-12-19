@@ -213,7 +213,8 @@ class FakeBackend {
       return _json(<String, dynamic>{
         'phone': phone,
         'expires_in': 300,
-        'sent': false,
+        'resend_after': 60,
+        'sent': true,
         'code': code,
       });
     }

@@ -71,7 +71,9 @@ class AppConfig {
 
   /// Signing up and asking for a code make the API send a WhatsApp message
   /// before it answers, so they get a longer line than a list request does.
-  static const Duration authTimeout = Duration(seconds: 45);
+  // Sending a code makes the API hand a message to the provider before it
+  // answers; delivery takes a minute, so the request waits longer than it.
+  static const Duration authTimeout = Duration(seconds: 120);
 
   /// The window the availability screen asks for in one call. The API refuses
   /// more than 62 days, so 14 is comfortably inside it.

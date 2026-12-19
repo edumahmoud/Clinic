@@ -114,7 +114,22 @@ class ApiClient {
       message: _message(decoded, response.statusCode),
       fieldErrors: _fieldErrors(decoded),
       reason: decoded?['reason'] is String ? decoded!['reason'] as String : null,
+      retryAfterSeconds: _retryAfter(decoded, response),
     );
+  }
+
+  /// How long a 429 asks the app to wait, in seconds: the body's `retry_after`
+  /// when the API sends one, else the `Retry-After` header.
+  int? _retryAfter(Map<String, dynamic>? decoded, dynamic response) {
+    for (final String key in <String>['retry_after', 'retry_after_seconds']) {
+      final int? value = int.tryParse('${decoded?[key] ?? ''}');
+      if (value != null && value > 0) {
+        return value;
+      }
+    }
+    final String? header = response.headers['retry-after'] as String?;
+    final int? fromHeader = int.tryParse(header ?? '');
+    return fromHeader != null && fromHeader > 0 ? fromHeader : null;
   }
 
   Map<String, dynamic>? _decode(String body) {

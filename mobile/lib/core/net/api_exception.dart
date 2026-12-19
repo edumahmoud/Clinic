@@ -10,6 +10,7 @@ class ApiException implements Exception {
     this.reason,
     this.isNetwork = false,
     this.isTimeout = false,
+    this.retryAfterSeconds,
   });
 
   /// Null when the request never reached the server.
@@ -30,6 +31,12 @@ class ApiException implements Exception {
   /// code requests make the API send a WhatsApp message first, so they are slow
   /// by nature.
   final bool isTimeout;
+
+  /// On a 429, how long the server wants the app to wait before trying again.
+  /// Null when it did not say.
+  final int? retryAfterSeconds;
+
+  bool get isTooManyRequests => statusCode == 429;
 
   bool get isUnauthorized => statusCode == 401;
 

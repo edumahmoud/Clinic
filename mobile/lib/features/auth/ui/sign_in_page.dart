@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,8 +35,29 @@ class _SignInPageState extends State<SignInPage> {
 
   @override
   void dispose() {
+    _waitTimer?.cancel();
     _phone.dispose();
     super.dispose();
+  }
+
+  /// Seconds left before the server will take another code request. A 429 is a
+  /// wait, not an error, so it is counted down instead of printed as one.
+  Timer? _waitTimer;
+  int _waitLeft = 0;
+
+  void _startWait(int seconds) {
+    _waitTimer?.cancel();
+    setState(() => _waitLeft = seconds);
+    _waitTimer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() => _waitLeft = _waitLeft > 0 ? _waitLeft - 1 : 0);
+      if (_waitLeft == 0) {
+        timer.cancel();
+      }
+    });
   }
 
   Future<void> _sendCode() async {
@@ -53,6 +76,13 @@ class _SignInPageState extends State<SignInPage> {
       if (!mounted) {
         return;
       }
+      // `sent` is the server's own word on whether a message left. When it says
+      // no, the number is the problem, and the screen says so instead of opening
+      // a box for a code that will never arrive.
+      if (!challenge.sent) {
+        setState(() => _error = L10n.of(context).t('auth.whatsappUnreachable'));
+        return;
+      }
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => VerificationCodePage(challenge: challenge),
@@ -62,10 +92,16 @@ class _SignInPageState extends State<SignInPage> {
       if (!mounted) {
         return;
       }
+      if (error.isTooManyRequests) {
+        _startWait(error.retryAfterSeconds ?? 60);
+        return;
+      }
       setState(() {
-        _error = error.fieldErrors.isNotEmpty
-            ? L10n.of(context).t('auth.phoneInvalid')
-            : error.message;
+        _error = error.isTimeout
+            ? L10n.of(context).t('auth.codeSlow')
+            : error.fieldErrors.isNotEmpty
+                ? L10n.of(context).t('auth.phoneInvalid')
+                : error.message;
       });
     } finally {
       if (mounted) {
@@ -129,10 +165,9 @@ class _SignInPageState extends State<SignInPage> {
                       label: l10n.t('auth.phone'),
                       controller: _phone,
                       hint: l10n.t('auth.phoneHint'),
-                      prefixText: '+20 ',
                       textDirection: TextDirection.ltr,
                       keyboardType: TextInputType.phone,
-                      inputFormatters: const <TextInputFormatter>[TrunkZeroFormatter()],
+                      inputFormatters: const <TextInputFormatter>[PhoneDigitsFormatter()],
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _sendCode(),
                       autofillHints: const <String>[AutofillHints.telephoneNumber],
@@ -140,7 +175,7 @@ class _SignInPageState extends State<SignInPage> {
                         if ((value ?? '').trim().isEmpty) {
                           return l10n.t('common.required');
                         }
-                        if (!isPhoneNumber(value!)) {
+                        if (!isEgyptianMobile(value!)) {
                           return l10n.t('auth.phoneInvalid');
                         }
                         return null;
@@ -152,7 +187,7 @@ class _SignInPageState extends State<SignInPage> {
                     ],
                     const SizedBox(height: AppSpacing.xl),
                     FilledButton(
-                      onPressed: _sending ? null : _sendCode,
+                      onPressed: _sending || _waitLeft > 0 ? null : _sendCode,
                       child: _sending
                           ? const SizedBox(
                               width: 18,
@@ -164,6 +199,19 @@ class _SignInPageState extends State<SignInPage> {
                             )
                           : Text(l10n.t('auth.sendCode')),
                     ),
+                    if (_waitLeft > 0) ...<Widget>[
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        l10n.t('auth.resendIn', <String, Object?>{
+                          'seconds': '$_waitLeft',
+                        }),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: AppSpacing.lg),
                     const _OrDivider(),
                     const SizedBox(height: AppSpacing.lg),

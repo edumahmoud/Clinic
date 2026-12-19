@@ -73,17 +73,16 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
                   label: l10n.t('auth.phone'),
                   controller: _phone,
                   hint: l10n.t('auth.phoneHint'),
-                  prefixText: '+20 ',
                   textDirection: TextDirection.ltr,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
-                  inputFormatters: const <TextInputFormatter>[TrunkZeroFormatter()],
+                  inputFormatters: const <TextInputFormatter>[PhoneDigitsFormatter()],
                   autofillHints: const <String>[AutofillHints.telephoneNumber],
                   validator: (value) {
                     if ((value ?? '').trim().isEmpty) {
                       return l10n.t('common.required');
                     }
-                    if (!isPhoneNumber(value!)) {
+                    if (!isEgyptianMobile(value!)) {
                       return l10n.t('auth.phoneInvalid');
                     }
                     return null;

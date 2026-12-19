@@ -110,7 +110,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
     await settle(tester);
 
-    expect(find.text('اكتب رقم موبايل صح بكود الدولة.'), findsOneWidget);
+    expect(find.textContaining('الرقم مش مظبوط'), findsOneWidget);
     expect(backend.requestedPaths, isNot(contains('POST /api/v1/auth/patient/login')));
   });
 }
