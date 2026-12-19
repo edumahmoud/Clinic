@@ -707,10 +707,10 @@ index 10ee81f..5077c58 100644
      }
  
 diff --git a/tests/Feature/PatientRegistrationApiTest.php b/tests/Feature/PatientRegistrationApiTest.php
-index a3ed1e0..b4bf2cf 100644
+index a3ed1e0..3dbe660 100644
 --- a/tests/Feature/PatientRegistrationApiTest.php
 +++ b/tests/Feature/PatientRegistrationApiTest.php
-@@ -9,173 +9,113 @@
+@@ -9,173 +9,116 @@
  use Illuminate\Support\Facades\DB;
  use Illuminate\Support\Facades\Hash;
  use Illuminate\Testing\TestResponse;
@@ -755,8 +755,7 @@ index a3ed1e0..b4bf2cf 100644
      }
  
 -    public function test_a_patient_registers_with_a_name_a_number_and_a_password(): void
-+    private function verify(string $phone, string $code): TestResponse
-     {
+-    {
 -        $response = $this->register();
 -
 -        $response->assertCreated()
@@ -781,32 +780,20 @@ index a3ed1e0..b4bf2cf 100644
 -        $this->assertNotNull($patient);
 -        $this->assertSame('منى فؤاد', (string) $patient->display_name);
 -        $this->assertSame('+201001234567', (string) $patient->phone);
-+        return $this->postJson('/api/v1/auth/patient/register/verify', [
-+            'phone' => $phone,
-+            'code' => $code,
-+        ]);
-     }
- 
+-    }
+-
 -    public function test_the_token_is_a_patient_token_and_reaches_no_clinic_screen(): void
-+    public function test_registering_starts_with_a_code_and_creates_nothing(): void
++    private function verify(string $phone, string $code): TestResponse
      {
 -        $token = (string) $this->register()->json('token');
 -
 -        $row = PersonalAccessToken::findToken($token);
-+        $response = $this->start();
- 
+-
 -        $this->assertNotNull($row);
 -        $this->assertSame(['patient'], $row->abilities);
-+        $response->assertAccepted()
-+            ->assertJsonPath('phone', '+201001234567')
-+            ->assertJsonPath('sent', true)
-+            ->assertJsonStructure(['phone', 'expires_at', 'sent', 'demo_code']);
- 
+-
 -        $user = User::query()->where('phone', '+201001234567')->firstOrFail();
-+        // No account, no patient record: the number has not proved itself yet.
-+        $this->assertSame(0, DB::table('users')->where('phone', '+201001234567')->count());
-+        $this->assertSame(0, DB::table('patients')->count());
- 
+-
 -        $this->assertSame(0, DB::table('provider_memberships')->where('user_id', (string) $user->id)->count());
 -        $this->assertSame(0, DB::table('platform_role_assignments')->where('user_id', (string) $user->id)->count());
 -
@@ -815,41 +802,56 @@ index a3ed1e0..b4bf2cf 100644
 -        $this->withToken($token)
 -            ->getJson('/api/v1/providers/'.$provider.'/members')
 -            ->assertForbidden();
++        return $this->postJson('/api/v1/auth/patient/register/verify', [
++            'phone' => $phone,
++            'code' => $code,
++        ]);
+     }
+ 
+-    public function test_registration_can_never_create_a_platform_administrator(): void
++    public function test_registering_starts_with_a_code_and_creates_nothing(): void
+     {
+-        $this->register()->assertCreated();
++        $response = $this->start();
+ 
+-        $this->assertSame(0, DB::table('platform_role_assignments')->count());
+-    }
++        $response->assertAccepted()
++            ->assertJsonPath('phone', '+201001234567')
++            ->assertJsonStructure(['phone', 'expires_at', 'sent', 'demo_code']);
+ 
+-    public function test_a_number_that_already_has_an_account_is_refused(): void
+-    {
+-        $this->register()->assertCreated();
++        // The demo deployment answers a seeded number with its code; no message leaves
++        // the test environment, which is what `sent` reports.
++        $this->assertMatchesRegularExpression('/^[0-9]{6}$/', (string) $response->json('demo_code'));
+ 
+-        $this->register(['name' => 'شخص آخر'])
+-            ->assertStatus(422)
+-            ->assertJsonPath('reason', 'phone_taken');
++        // No account, no patient record: the number has not proved itself yet.
++        $this->assertSame(0, DB::table('users')->where('phone', '+201001234567')->count());
++        $this->assertSame(0, DB::table('patients')->count());
+ 
+-        $this->assertSame(1, User::query()->where('phone', '+201001234567')->count());
 +        $intent = (array) DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
 +        $this->assertNotNull($intent);
 +        $this->assertNotSame((string) $response->json('demo_code'), $intent['code_hash']);
 +        $this->assertTrue(Hash::check(self::PASSWORD, (string) $intent['password_hash']));
      }
  
--    public function test_registration_can_never_create_a_platform_administrator(): void
+-    public function test_the_number_of_a_clinic_account_cannot_be_registered_as_a_patient(): void
 +    public function test_the_code_creates_the_account_with_a_verified_number(): void
      {
--        $this->register()->assertCreated();
--
--        $this->assertSame(0, DB::table('platform_role_assignments')->count());
--    }
-+        $code = (string) $this->start()->assertAccepted()->json('demo_code');
- 
--    public function test_a_number_that_already_has_an_account_is_refused(): void
--    {
--        $this->register()->assertCreated();
-+        $response = $this->verify('0100 123 4567', $code);
- 
--        $this->register(['name' => 'شخص آخر'])
--            ->assertStatus(422)
--            ->assertJsonPath('reason', 'phone_taken');
--
--        $this->assertSame(1, User::query()->where('phone', '+201001234567')->count());
--    }
--
--    public function test_the_number_of_a_clinic_account_cannot_be_registered_as_a_patient(): void
--    {
 -        $provider = $this->makeProvider();
 -        $userId = $this->makeUser();
--
++        $code = (string) $this->start()->assertAccepted()->json('demo_code');
+ 
 -        DB::table('users')->where('id', $userId)->update(['phone' => '+201001234567']);
 -        $this->makeMembership($provider, $userId);
--
++        $response = $this->verify('0100 123 4567', $code);
+ 
 -        $this->register()->assertStatus(422)->assertJsonPath('reason', 'phone_taken');
 +        $response->assertCreated()
 +            ->assertJsonPath('user.phone', '+201001234567')
@@ -944,10 +946,22 @@ index a3ed1e0..b4bf2cf 100644
      }
  }
 diff --git a/tests/Feature/PaymentBeforeVisitTest.php b/tests/Feature/PaymentBeforeVisitTest.php
-index 854e86f..7e9712c 100644
+index 854e86f..36f8013 100644
 --- a/tests/Feature/PaymentBeforeVisitTest.php
 +++ b/tests/Feature/PaymentBeforeVisitTest.php
-@@ -197,6 +197,31 @@ public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
+@@ -127,7 +127,10 @@ public function test_the_desk_shows_what_is_due_and_offers_collection(): void
+     {
+         $context = $this->context();
+ 
+-        // The desk works today's list, so the visit has to be today's.
++        // The desk works today's list, so the visit has to be today's - and still ahead,
++        // because a visit whose time has passed leaves the list.
++        $this->travelTo(CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime(8, 0));
++
+         $appointment = $this->makeAppointment(
+             $context['provider'],
+             $context['branch'],
+@@ -197,6 +200,31 @@ public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
          $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
      }
  
@@ -980,7 +994,7 @@ index 854e86f..7e9712c 100644
      {
          $context = $this->context();
 diff --git a/tests/Feature/Web/ReceptionDeskTest.php b/tests/Feature/Web/ReceptionDeskTest.php
-index 0d6ddd5..a40e028 100644
+index 0d6ddd5..9f224e0 100644
 --- a/tests/Feature/Web/ReceptionDeskTest.php
 +++ b/tests/Feature/Web/ReceptionDeskTest.php
 @@ -96,6 +96,29 @@ public function test_the_gate_closes_the_actions_the_same_way_it_closes_the_api(
@@ -1013,6 +1027,17 @@ index 0d6ddd5..a40e028 100644
      public function test_the_day_boundary_is_the_branchs_midnight_and_not_utcs(): void
      {
          $context = $this->context();
+@@ -145,6 +168,10 @@ private function todayAt(int $hour, int $minute = 0): string
+      */
+     private function context(bool $withGrant = true): array
+     {
++        // The desk's list is today's work, and a visit whose time has passed leaves it.
++        // The fixture day starts in the morning so its 09:00 visits are still ahead.
++        $this->travelTo(CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime(8, 0));
++
+         $provider = $this->makeProvider();
+         $branch = $this->makeBranch($provider);
+         $service = $this->makeService($provider);
 diff --git a/tests/Support/TenantFixtures.php b/tests/Support/TenantFixtures.php
 index d275e8b..e0f7738 100644
 --- a/tests/Support/TenantFixtures.php
