@@ -18,31 +18,22 @@ class _Destination {
     required this.icon,
     required this.selectedIcon,
     required this.label,
-    this.prominent = false,
   });
 
   final IconData icon;
   final IconData selectedIcon;
   final String label;
-
-  /// The tab in the middle of the bar: home, lifted out of the bar on a disc.
-  final bool prominent;
 }
 
 /// The patient's tabs.
 ///
-/// A centre build has five, with home in the middle standing proud of the bar:
-/// departments, doctors, home, appointments, account. The marketplace build
-/// keeps its own five without the centre tab.
-///
-/// Moving between them is one motion: a pill slides under the chosen
-/// destination and the new page fades in with a short horizontal push. Every
-/// page stays mounted, so coming back never reloads anything.
+/// A centre build has five: departments, doctors, home, appointments, account.
+/// The marketplace build keeps its own five. Every tab looks the same; the only
+/// thing that moves is the pill under the open one.
 class AppShell extends StatefulWidget {
   const AppShell({this.initialIndex, super.key});
 
-  /// Omitted, a centre build opens on home and the marketplace on its home
-  /// too.
+  /// Omitted, a centre build opens on home.
   final int? initialIndex;
 
   @override
@@ -50,8 +41,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  late int _index =
-      widget.initialIndex ?? (AppConfig.isSingleProvider ? 2 : 0);
+  late int _index = widget.initialIndex ?? (AppConfig.isSingleProvider ? 2 : 0);
   late int _previous = _index;
 
   static const Duration _motion = Duration(milliseconds: 260);
@@ -111,7 +101,6 @@ class _AppShellState extends State<AppShell> {
               icon: Icons.home_outlined,
               selectedIcon: Icons.home_rounded,
               label: l10n.t('nav.home'),
-              prominent: true,
             ),
             _Destination(
               icon: Icons.calendar_month_outlined,
@@ -185,8 +174,7 @@ class _AppShellState extends State<AppShell> {
 }
 
 /// The bar itself: a pale pill slides under the open tab, its icon grows a
-/// little, and everything else stays quiet and grey. The middle tab sits on a
-/// disc of its own, lifted above the bar.
+/// little, and everything else stays quiet and grey.
 class _BottomBar extends StatelessWidget {
   const _BottomBar({
     super.key,
@@ -201,34 +189,25 @@ class _BottomBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final bool reduceMotion;
 
-  static const Color _activePill = Color(0xFF3FB6B0);
-
-  /// The band the tabs sit in, and the room the lifted disc takes above it.
-  static const double _band = 64;
-  static const double _lift = 22;
+  static const Color _activePill = Color(0xFFC9452F);
+  static const double _height = 64;
 
   @override
   Widget build(BuildContext context) {
     final duration =
         reduceMotion ? Duration.zero : const Duration(milliseconds: 260);
     final count = destinations.length;
-    final lifted = destinations.indexWhere(
-      (_Destination destination) => destination.prominent,
-    );
-    final hasLift = lifted >= 0;
 
     return SizedBox(
-      height: _band + (hasLift ? _lift : 0),
+      height: _height,
       child: Stack(
         children: <Widget>[
-          // The bar's own surface starts below the lifted disc, so the disc
-          // floats over the page instead of being cut off by the bar.
-          Positioned(
+          const Positioned(
             left: 0,
             right: 0,
-            top: hasLift ? _lift : 0,
+            top: 0,
             bottom: 0,
-            child: const DecoratedBox(
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 color: AppColors.background,
                 border: Border(top: BorderSide(color: AppColors.border)),
@@ -238,12 +217,12 @@ class _BottomBar extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            top: hasLift ? _lift : 0,
+            top: 0,
             bottom: 0,
             child: SafeArea(
               top: false,
               child: SizedBox(
-                height: _band,
+                height: _height,
                 child: LayoutBuilder(
                   builder: (BuildContext context, BoxConstraints constraints) {
                     final itemWidth = constraints.maxWidth / count;
@@ -256,28 +235,12 @@ class _BottomBar extends StatelessWidget {
 
                     return Stack(
                       children: <Widget>[
-                        if (index != lifted)
-                          AnimatedAlign(
-                            alignment: AlignmentDirectional(alignment, 0),
-                            duration: duration,
-                            curve: Curves.easeOutCubic,
-                            child: SizedBox(
-                              width: itemWidth,
-                              height: 56,
-                              child: Center(
-                                child: AnimatedContainer(
-                                  duration: duration,
-                                  curve: Curves.easeOutCubic,
-                                  width: itemWidth - 14,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: _activePill,
-                                    borderRadius: BorderRadius.circular(19),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+                        TabIndicator(
+                          alignment: alignment,
+                          itemWidth: itemWidth,
+                          duration: duration,
+                          color: _activePill,
+                        ),
                         Row(
                           children: <Widget>[
                             for (int i = 0; i < count; i++)
@@ -286,7 +249,6 @@ class _BottomBar extends StatelessWidget {
                                   destination: destinations[i],
                                   active: i == index,
                                   duration: duration,
-                                  lift: hasLift && i == lifted,
                                   onTap: () => onSelect(i),
                                 ),
                               ),
@@ -305,13 +267,56 @@ class _BottomBar extends StatelessWidget {
   }
 }
 
+/// The pill that slides under the open tab.
+///
+/// It is its own widget on purpose: the motion is the only thing that changes
+/// when the design changes, so it changes here and nowhere else.
+class TabIndicator extends StatelessWidget {
+  const TabIndicator({
+    required this.alignment,
+    required this.itemWidth,
+    required this.duration,
+    required this.color,
+    super.key,
+  });
+
+  final double alignment;
+  final double itemWidth;
+  final Duration duration;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedAlign(
+      alignment: AlignmentDirectional(alignment, 0),
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      child: SizedBox(
+        width: itemWidth,
+        height: 56,
+        child: Center(
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            width: itemWidth - 14,
+            height: 38,
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(19),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TabButton extends StatelessWidget {
   const _TabButton({
     required this.destination,
     required this.active,
     required this.duration,
     required this.onTap,
-    this.lift = false,
   });
 
   final _Destination destination;
@@ -319,100 +324,46 @@ class _TabButton extends StatelessWidget {
   final Duration duration;
   final VoidCallback onTap;
 
-  /// This is the middle tab: its icon rides a disc above the bar.
-  final bool lift;
-
   static const Color _idle = Color(0xFF8A9AA5);
 
   @override
   Widget build(BuildContext context) {
-    final TextStyle labelStyle =
-        (Theme.of(context).textTheme.labelSmall ?? const TextStyle()).copyWith(
-      fontSize: lift ? 11 : 10.5,
-      height: 1.1,
-      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-      color: active ? (lift ? AppColors.primary : Colors.white) : _idle,
-    );
-
     return Semantics(
       button: true,
       selected: active,
       label: destination.label,
       child: InkWell(
         onTap: onTap,
-        child: lift
-            ? Stack(
-                clipBehavior: Clip.none,
-                alignment: Alignment.bottomCenter,
-                children: <Widget>[
-                  // The disc is drawn from the top of the bar's own box, so it
-                  // stands proud of the band; the label keeps the bottom.
-                  Positioned(
-                    top: -_BottomBar._lift + 4,
-                    child: AnimatedScale(
-                      scale: active ? 1.06 : 1,
-                      duration: duration,
-                      curve: Curves.easeOutCubic,
-                      child: Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.primary,
-                          border: Border.all(
-                            color: AppColors.background,
-                            width: 3,
-                          ),
-                          boxShadow: const <BoxShadow>[
-                            BoxShadow(
-                              color: Color(0x1F0F7355),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        // Home is a tooth, not a house: it is a dental
-                        // centre's app. Drawn, so it stays sharp at any size.
-                        child: Image.asset(
-                          'assets/icons/tooth.png',
-                          width: 26,
-                          height: 26,
-                          errorBuilder: (_, __, ___) => const Icon(
-                            Icons.home_rounded,
-                            size: 26,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  // No label under the middle tab: the disc itself is the sign,
-                  // and the other tabs keep their words.
-                ],
-              )
-            : Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  AnimatedScale(
-                    scale: active ? 1.12 : 1,
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    child: Icon(
-                      active ? destination.selectedIcon : destination.icon,
-                      size: 22,
-                      color: active ? Colors.white : _idle,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  AnimatedDefaultTextStyle(
-                    duration: duration,
-                    // The theme's own style, so the Arabic face is the one the
-                    // rest of the app uses.
-                    style: labelStyle,
-                    child: Text(destination.label, maxLines: 1),
-                  ),
-                ],
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            AnimatedScale(
+              scale: active ? 1.12 : 1,
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              child: Icon(
+                active ? destination.selectedIcon : destination.icon,
+                size: 22,
+                color: active ? Colors.white : _idle,
               ),
+            ),
+            const SizedBox(height: 3),
+            AnimatedDefaultTextStyle(
+              duration: duration,
+              // The theme's own style, so the Arabic face is the one the rest of
+              // the app uses.
+              style:
+                  (Theme.of(context).textTheme.labelSmall ?? const TextStyle())
+                      .copyWith(
+                        fontSize: 10.5,
+                        height: 1.1,
+                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                        color: active ? Colors.white : _idle,
+                      ),
+              child: Text(destination.label, maxLines: 1),
+            ),
+          ],
+        ),
       ),
     );
   }

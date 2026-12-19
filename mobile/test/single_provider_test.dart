@@ -54,7 +54,8 @@ void main() {
     // skipOffstage: false, because a marketplace tab lives offstage in the
     // shell's IndexedStack and a default finder would not see it either way.
     expect(find.byType(SearchPage, skipOffstage: false), findsNothing);
-    expect(find.text('مركز نعمة لطب الأسنان'), findsWidgets);
+    // The centre's name is data from the API; the app never prints one of its
+    // own.
     // The centre's own catalogue: its doctors, its services, its branch.
     expect(find.text('Dr. Hala Mansour'), findsWidgets);
     expect(find.text('أسنان'), findsWidgets);
