@@ -1,6 +1,8 @@
 <?php
 
 declare(strict_types=1);
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Request;
 
 $root = dirname(__DIR__);
 $storage = '/tmp/storage';
@@ -29,8 +31,8 @@ $app = require $root.'/bootstrap/app.php';
 $app->useBootstrapPath($bootstrap);
 $app->useStoragePath($storage);
 
-$kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
-$request = Illuminate\Http\Request::capture();
+$kernel = $app->make(Kernel::class);
+$request = Request::capture();
 $response = $kernel->handle($request);
 $response->send();
 $kernel->terminate($request, $response);

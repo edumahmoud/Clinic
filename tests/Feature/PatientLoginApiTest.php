@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -24,7 +25,7 @@ final class PatientLoginApiTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    private function requestCode(string $phone): \Illuminate\Testing\TestResponse
+    private function requestCode(string $phone): TestResponse
     {
         return $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone]);
     }
