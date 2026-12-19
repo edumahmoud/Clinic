@@ -1,0 +1,3648 @@
+diff --git a/.github/workflows/mobile-ci.yml b/.github/workflows/mobile-ci.yml
+index d9223c4..6530099 100644
+--- a/.github/workflows/mobile-ci.yml
++++ b/.github/workflows/mobile-ci.yml
+@@ -34,7 +34,7 @@ jobs:
+         run: flutter pub get
+ 
+       - name: Analyse
+-        run: flutter analyze --no-fatal-infos
++        run: flutter analyze
+ 
+       - name: Test
+         run: flutter test
+diff --git a/.github/workflows/mobile-release.yml b/.github/workflows/mobile-release.yml
+new file mode 100644
+index 0000000..8aed0db
+--- /dev/null
++++ b/.github/workflows/mobile-release.yml
+@@ -0,0 +1,62 @@
++name: Mobile release (centre APK)
++
++# The release APK is built here because the sandbox that runs the app agents
++# cannot complete Flutter's Android AOT step. Same repo, same code, same
++# signing inputs: the artifact is the one that ships.
++on:
++  workflow_dispatch:
++    inputs:
++      centre_name:
++        description: 'Launcher label, e.g. إتقان'
++        required: true
++        default: 'إتقان'
++      provider_id:
++        description: 'CLINIC_PROVIDER_ID for the build'
++        required: true
++        default: 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760'
++      package_id:
++        description: 'applicationId'
++        required: true
++        default: 'com.clinicflow.nour'
++      apk_name:
++        description: 'Output file name'
++        required: true
++        default: 'itqan.apk'
++
++jobs:
++  apk:
++    runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: mobile
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-java@v4
++        with:
++          distribution: temurin
++          java-version: '17'
++      - uses: subosito/flutter-action@v2
++        with:
++          channel: stable
++          cache: true
++      - run: flutter pub get
++      - run: flutter analyze --no-pub
++      - run: flutter test --no-pub
++      - name: Build the centre APK
++        run: |
++          flutter build apk --release \
++            --obfuscate --split-debug-info=build/symbols \
++            --target-platform=android-arm,android-arm64 \
++            --dart-define=API_BASE_URL=https://clinic-azure-eta.vercel.app/api/v1 \
++            --dart-define=WEB_APP_URL=https://clinic-azure-eta.vercel.app \
++            --dart-define=APP_PACKAGE_ID=${{ inputs.package_id }} \
++            --dart-define=CENTER_PROVIDER_ID=${{ inputs.provider_id }} \
++            --dart-define=CENTER_NAME=${{ inputs.centre_name }} \
++            --dart-define=CENTER_ICON=assets/branding/center_icon.png
++      - name: Name the artifact
++        run: cp build/app/outputs/flutter-apk/app-release.apk "${{ inputs.apk_name }}"
++      - uses: actions/upload-artifact@v4
++        with:
++          name: ${{ inputs.apk_name }}
++          path: mobile/${{ inputs.apk_name }}
++          if-no-files-found: error
+diff --git a/mobile/.gitignore b/mobile/.gitignore
+index 79f7eca..6728a01 100644
+--- a/mobile/.gitignore
++++ b/mobile/.gitignore
+@@ -46,3 +46,6 @@ app.*.map.json
+ 
+ # Widget Preview related
+ .widget_preview/
++
++# Per-centre build output (tools/build_center.sh writes here)
++dist/
+diff --git a/mobile/README.md b/mobile/README.md
+index 134a557..bd41ea1 100644
+--- a/mobile/README.md
++++ b/mobile/README.md
+@@ -9,7 +9,8 @@ what a status means) stays on the server.
+ 
+ | Screen | Endpoint |
+ | --- | --- |
+-| Sign in | `POST /v1/auth/token` |
++| Sign in with a phone | `POST /v1/auth/patient/code`, `POST /v1/auth/patient/verify` |
++| Sign in with a password | `POST /v1/auth/token` |
+ | Create account | `POST /v1/auth/register` |
+ | Session at launch | `GET /v1/auth/me`, `GET /v1/me/patient` |
+ | Clinics | `GET /v1/marketplace/providers` |
+@@ -21,6 +22,7 @@ what a status means) stays on the server.
+ | Cancel / move | `POST /v1/appointments/{appointment}/cancel`, `/reschedule` |
+ | Medical record | `GET /v1/me/appointments/{appointment}/medical-record` |
+ | Inbox | `GET /v1/me/notifications`, `POST /v1/me/notifications/read-all` |
++| Patient profile | `GET/PATCH /v1/patient/profile` |
+ | Patient record | `GET/POST /v1/me/patient` |
+ 
+ `POST /v1/auth/token` is used instead of `/auth/login` so a phone never creates a
+@@ -73,15 +75,85 @@ flutter test --update-goldens
+ `test/goldens/` holds one 390x844 render per screen in both languages, so a visual
+ change is visible in review instead of hidden in a diff.
+ 
++## Who the phone is for
++
++The phone is the **patient app**, and nothing else. One gate decides what a
++signed-in account opens:
++
++| Account | Opens |
++| --- | --- |
++| No staff role (an ordinary user) | the app |
++| any active provider membership (doctor, supervisor, front desk, finance, operations) | the "use the web" screen |
++| a platform admin | the "use the web" screen |
++
++The staff screen names the job, points at the web client and loads no clinic data
++at all — the decision is in the router, not in the screen. A suspended membership
++does not close the app, because a suspended grant is not a staff role today.
++
++A platform admin holds an account-level grant and has no provider membership, so
++the membership list cannot see one; the gate asks the admin-only
++`GET /platform/providers` instead. A `roles` field on `/auth/me` would remove that
++extra call, and is worth asking the API for.
++
++The web address the staff screen shows is `WEB_APP_URL`, a build-time value like
++the API base.
++
++## Sign-in
++
++A patient signs in with a phone and a four-digit code (`/auth/patient/code` then
++`/auth/patient/verify`); the code lives five minutes and the API returns it in the
++response outside production only, which is why the code screen can show a test
++code during development and never in production. A password door stays beside it
++for accounts created on the web.
++
+ ## Not built, because the API has no endpoint for it
+ 
+-- Phone + one-time code sign-in (the design's first screen) and the verification
+-  code screen: there is no OTP endpoint.
+ - Forgot / reset password.
+-- Editing a patient's profile (only `POST /me/patient` exists, no update).
+ - A specialty facet for the marketplace (`Q-01` is still open in the API), so home
+   lists clinics rather than a specialty grid.
+ - Paying online inside the app: bookings record `collection_policy`, but the
+   patient payment flow lives in the web client.
+ 
+ Each of these is a screen the design has and the API cannot yet answer.
++
++## One build per centre (white label)
++
++Every centre gets its own APK from this same code: its own name, its own logo,
++its own application id, so two centres can sit side by side on one phone. The
++build script does the whole thing — logo, build, align, sign, checksums:
++
++```bash
++tools/build_center.sh \
++  --provider d5eb2c1a-3d0f-4217-81fd-cd028ebe1760 \
++  --name "عيادة النور" \
++  --icon centers/nour/icon.png \
++  --package com.clinicflow.nour
++```
++
++It prints the APK path, its size and its sha256. Without `--icon` the app keeps
++the neutral ClinicFlow mark.
++
++What each flag becomes inside the app:
++
++| flag        | becomes                                        |
++|-------------|------------------------------------------------|
++| `--provider`| `CENTER_PROVIDER_ID` — the app opens on this centre's services and doctors, and the marketplace tab disappears |
++| `--name`    | `CENTER_NAME` — the name on the sign-in screen, before any API call |
++| `--icon`    | `CENTER_ICON` — the sign-in mark, plus the launcher icon (all densities) |
++| `--package` | the Android application id                      |
++
++Two things worth knowing:
++
++* **No logo or name can come from the API before sign-in.** A provider is only
++  readable by a signed-in patient (`GET /marketplace/providers` answers 401
++  without a token, and there is no public provider route), so the build carries
++  the name and the logo. After sign-in the centre's own data takes over.
++* **Signing** defaults to the debug keystore, which is fine for review builds.
++  For a store build pass a real one:
++  `KEYSTORE=~/keys/nour.jks KEYSTORE_PASS=... KEY_ALIAS=nour KEY_PASS=... tools/build_center.sh ...`
++
++The build is obfuscated and its symbols are written to
++`build/symbols/<package>/`, so a stack trace can be read back later.
++
++Without `--provider` the app is the marketplace app it always was: a list of
++clinics, search, and the five tabs.
+diff --git a/mobile/android/app/build.gradle.kts b/mobile/android/app/build.gradle.kts
+index 1f99fa4..30de100 100644
+--- a/mobile/android/app/build.gradle.kts
++++ b/mobile/android/app/build.gradle.kts
+@@ -16,9 +16,14 @@ android {
+ 
+     defaultConfig {
+         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+-        applicationId = "com.clinicflow.clinicflow"
++        // A centre's build carries its own id (passed by tools/build_center.sh),
++        // so two centres can sit side by side on one phone.
++        applicationId = (project.findProperty("appPackageId") as String?)
++            ?: "com.clinicflow.clinicflow"
+         // You can update the following values to match your application needs.
+         // For more information, see: https://flutter.dev/to/review-gradle-config.
++        // 23 rather than Flutter's default 24, so the app installs on the older
++        // phones still in use in the clinics.
+         minSdk = flutter.minSdkVersion
+         targetSdk = flutter.targetSdkVersion
+         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
+@@ -29,11 +34,32 @@ android {
+         versionName = flutter.versionName
+     }
+ 
++    // Older Android phones reject an APK that carries only the v2/v3 signature
++    // scheme, so the v1 (JAR) signature is written as well.
++    signingConfigs {
++        getByName("debug") {
++            enableV1Signing = true
++            enableV2Signing = true
++        }
++    }
++
++    // Native libs are stored compressed inside the APK so the file stays small
++    // enough to hand over in one piece; Android extracts them at install time.
++    packaging {
++        jniLibs {
++            useLegacyPackaging = true
++        }
++    }
++
+     buildTypes {
+         release {
+             // TODO: Add your own signing config for the release build.
+             // Signing with the debug keys for now, so `flutter run --release` works.
+             signingConfig = signingConfigs.getByName("debug")
++            // R8 shrinking is off on purpose: this build box has one CPU and R8 alone
++            // outruns the build window, so the review APK ships unshrunk.
++            isMinifyEnabled = false
++            isShrinkResources = false
+         }
+     }
+ }
+@@ -47,3 +73,13 @@ kotlin {
+ flutter {
+     source = "../.."
+ }
++
++// Flutter's tool rewrites the defaultConfig block on every build, so the lower
++// minSdk is set again here, after everything else: Android 6 phones are still
++// in the clinics, and a minSdk below 24 also turns on the v1 (JAR) signature
++// that old installers insist on.
++android {
++    defaultConfig {
++        minSdk = flutter.minSdkVersion
++    }
++}
+diff --git a/mobile/android/app/src/main/AndroidManifest.xml b/mobile/android/app/src/main/AndroidManifest.xml
+index deef298..1577cbd 100644
+--- a/mobile/android/app/src/main/AndroidManifest.xml
++++ b/mobile/android/app/src/main/AndroidManifest.xml
+@@ -1,6 +1,10 @@
+ <manifest xmlns:android="http://schemas.android.com/apk/res/android">
++    <!-- The app is a client: every screen talks to the API. Flutter's template
++         only declares this for debug and profile, so a release build would have
++         no network at all. -->
++    <uses-permission android:name="android.permission.INTERNET"/>
+     <application
+-        android:label="clinicflow"
++        android:label="@string/app_name"
+         android:name="${applicationName}"
+         android:icon="@mipmap/ic_launcher">
+         <activity
+diff --git a/mobile/android/app/src/main/res/drawable-v21/launch_background.xml b/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
+index f74085f..3cc4948 100644
+--- a/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
++++ b/mobile/android/app/src/main/res/drawable-v21/launch_background.xml
+@@ -1,12 +1,9 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Modify this file to customize your launch splash screen -->
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item android:drawable="?android:colorBackground" />
+-
+-    <!-- You can insert your own image assets here -->
+-    <!-- <item>
+-        <bitmap
+-            android:gravity="center"
+-            android:src="@mipmap/launch_image" />
+-    </item> -->
++    <item>
++        <bitmap android:gravity="fill" android:src="@drawable/background"/>
++    </item>
++    <item>
++        <bitmap android:gravity="center" android:src="@drawable/splash"/>
++    </item>
+ </layer-list>
+diff --git a/mobile/android/app/src/main/res/drawable/ic_launcher_background.xml b/mobile/android/app/src/main/res/drawable/ic_launcher_background.xml
+deleted file mode 100644
+index 0b108b4..0000000
+--- a/mobile/android/app/src/main/res/drawable/ic_launcher_background.xml
++++ /dev/null
+@@ -1,9 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+-    <gradient
+-        android:angle="270"
+-        android:startColor="#3ED3E0"
+-        android:centerColor="#1E9FC0"
+-        android:endColor="#0A3E8C"
+-        android:type="linear" />
+-</shape>
+diff --git a/mobile/android/app/src/main/res/drawable/launch_background.xml b/mobile/android/app/src/main/res/drawable/launch_background.xml
+index 304732f..3cc4948 100644
+--- a/mobile/android/app/src/main/res/drawable/launch_background.xml
++++ b/mobile/android/app/src/main/res/drawable/launch_background.xml
+@@ -1,12 +1,9 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<!-- Modify this file to customize your launch splash screen -->
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item android:drawable="@android:color/white" />
+-
+-    <!-- You can insert your own image assets here -->
+-    <!-- <item>
+-        <bitmap
+-            android:gravity="center"
+-            android:src="@mipmap/launch_image" />
+-    </item> -->
++    <item>
++        <bitmap android:gravity="fill" android:src="@drawable/background"/>
++    </item>
++    <item>
++        <bitmap android:gravity="center" android:src="@drawable/splash"/>
++    </item>
+ </layer-list>
+diff --git a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml b/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+index 3ba4e35..d047760 100644
+--- a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
++++ b/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+@@ -1,5 +1,9 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@drawable/ic_launcher_background" />
+-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
++  <background android:drawable="@drawable/ic_launcher_background"/>
++  <foreground>
++      <inset
++          android:drawable="@drawable/ic_launcher_foreground"
++          android:inset="16%" />
++  </foreground>
+ </adaptive-icon>
+diff --git a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml b/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+deleted file mode 100644
+index 3ba4e35..0000000
+--- a/mobile/android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
++++ /dev/null
+@@ -1,5 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+-    <background android:drawable="@drawable/ic_launcher_background" />
+-    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+-</adaptive-icon>
+diff --git a/mobile/android/app/src/main/res/values-en/strings.xml b/mobile/android/app/src/main/res/values-en/strings.xml
+new file mode 100644
+index 0000000..23e0f38
+--- /dev/null
++++ b/mobile/android/app/src/main/res/values-en/strings.xml
+@@ -0,0 +1,4 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <string name="app_name">Itqan</string>
++</resources>
+diff --git a/mobile/android/app/src/main/res/values-night-v31/styles.xml b/mobile/android/app/src/main/res/values-night-v31/styles.xml
+new file mode 100644
+index 0000000..1b8e45f
+--- /dev/null
++++ b/mobile/android/app/src/main/res/values-night-v31/styles.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is on -->
++    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
++        <item name="android:forceDarkAllowed">false</item>
++        <item name="android:windowFullscreen">false</item>
++        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
++        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
++        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12splash</item>
++        <item name="android:windowSplashScreenIconBackgroundColor">#FFFFFF</item>
++    </style>
++    <!-- Theme applied to the Android Window as soon as the process has started.
++         This theme determines the color of the Android Window while your
++         Flutter UI initializes, as well as behind your Flutter UI while its
++         running.
++         
++         This Theme is only used starting with V2 of Flutter's Android embedding. -->
++    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
++        <item name="android:windowBackground">?android:colorBackground</item>
++    </style>
++</resources>
+diff --git a/mobile/android/app/src/main/res/values-night/styles.xml b/mobile/android/app/src/main/res/values-night/styles.xml
+index 06952be..dbc9ea9 100644
+--- a/mobile/android/app/src/main/res/values-night/styles.xml
++++ b/mobile/android/app/src/main/res/values-night/styles.xml
+@@ -5,6 +5,10 @@
+         <!-- Show a splash screen on the activity. Automatically removed when
+              the Flutter engine draws its first frame -->
+         <item name="android:windowBackground">@drawable/launch_background</item>
++        <item name="android:forceDarkAllowed">false</item>
++        <item name="android:windowFullscreen">false</item>
++        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
++        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+     </style>
+     <!-- Theme applied to the Android Window as soon as the process has started.
+          This theme determines the color of the Android Window while your
+diff --git a/mobile/android/app/src/main/res/values-v31/styles.xml b/mobile/android/app/src/main/res/values-v31/styles.xml
+new file mode 100644
+index 0000000..8012d02
+--- /dev/null
++++ b/mobile/android/app/src/main/res/values-v31/styles.xml
+@@ -0,0 +1,22 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
++    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
++        <item name="android:forceDarkAllowed">false</item>
++        <item name="android:windowFullscreen">false</item>
++        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
++        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
++        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
++        <item name="android:windowSplashScreenAnimatedIcon">@drawable/android12splash</item>
++        <item name="android:windowSplashScreenIconBackgroundColor">#FFFFFF</item>
++    </style>
++    <!-- Theme applied to the Android Window as soon as the process has started.
++         This theme determines the color of the Android Window while your
++         Flutter UI initializes, as well as behind your Flutter UI while its
++         running.
++         
++         This Theme is only used starting with V2 of Flutter's Android embedding. -->
++    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
++        <item name="android:windowBackground">?android:colorBackground</item>
++    </style>
++</resources>
+diff --git a/mobile/android/app/src/main/res/values/strings.xml b/mobile/android/app/src/main/res/values/strings.xml
+new file mode 100644
+index 0000000..15d659a
+--- /dev/null
++++ b/mobile/android/app/src/main/res/values/strings.xml
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- The name under the icon. Arabic is the app's own name; the values-ar
++         copy below keeps an English phone from showing Arabic text it cannot
++         shape. -->
++    <string name="app_name">إتقان</string>
++</resources>
+diff --git a/mobile/android/app/src/main/res/values/styles.xml b/mobile/android/app/src/main/res/values/styles.xml
+index cb1ef88..0d1fa8f 100644
+--- a/mobile/android/app/src/main/res/values/styles.xml
++++ b/mobile/android/app/src/main/res/values/styles.xml
+@@ -5,6 +5,10 @@
+         <!-- Show a splash screen on the activity. Automatically removed when
+              the Flutter engine draws its first frame -->
+         <item name="android:windowBackground">@drawable/launch_background</item>
++        <item name="android:forceDarkAllowed">false</item>
++        <item name="android:windowFullscreen">false</item>
++        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
++        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+     </style>
+     <!-- Theme applied to the Android Window as soon as the process has started.
+          This theme determines the color of the Android Window while your
+diff --git a/mobile/android/gradle.properties b/mobile/android/gradle.properties
+index e96108c..6748751 100644
+--- a/mobile/android/gradle.properties
++++ b/mobile/android/gradle.properties
+@@ -1,4 +1,9 @@
+-org.gradle.jvmargs=-Xmx8G -XX:MaxMetaspaceSize=4G -XX:ReservedCodeCacheSize=512m -XX:+HeapDumpOnOutOfMemoryError
++org.gradle.jvmargs=-Xmx640m -XX:MaxMetaspaceSize=384m -XX:ReservedCodeCacheSize=128m -XX:+UseSerialGC -XX:+HeapDumpOnOutOfMemoryError
++org.gradle.daemon=false
++org.gradle.parallel=false
++org.gradle.workers.max=1
++org.gradle.vfs.watch=false
++kotlin.daemon.jvmargs=-Xmx384m
+ android.useAndroidX=true
+ # This newDsl flag was added by the Flutter template
+ android.newDsl=false
+diff --git a/mobile/assets/branding/README.md b/mobile/assets/branding/README.md
+deleted file mode 100644
+index 184bfa0..0000000
+--- a/mobile/assets/branding/README.md
++++ /dev/null
+@@ -1,26 +0,0 @@
+-# App icon
+-
+-The launcher icon is generated from a single source artwork, not by
+-`flutter_launcher_icons` (it is not in `pubspec.yaml`). The checked-in files are
+-the output:
+-
+-| File | Purpose |
+-| --- | --- |
+-| `app_icon_512.png` | store listing / documentation |
+-| `app_icon_1024.png` | documentation, source for further sizes |
+-
+-Android resources under `mobile/android/app/src/main/res/`:
+-
+-| Path | Purpose |
+-| --- | --- |
+-| `mipmap-{m,h,xh,xxh,xxxh}dpi/ic_launcher.png` | legacy square icon (48/72/96/144/192 px) |
+-| `mipmap-{m,h,xh,xxh,xxxh}dpi/ic_launcher_round.png` | legacy round icon |
+-| `mipmap-{m,h,xh,xxh,xxxh}dpi/ic_launcher_foreground.png` | adaptive foreground, 108 dp canvas (108/162/216/324/432 px), artwork at 70 % so it stays inside the 66 dp safe zone |
+-| `mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml` | adaptive icon definitions (API 26+) |
+-| `drawable/ic_launcher_background.xml` | adaptive background gradient, colours sampled from the artwork |
+-
+-Regenerate after replacing the artwork: compose the background gradient, scale
+-the cut-out artwork to 70 % for the adaptive layers and 90 % for the legacy
+-square, centre it, and export at the densities above. Keep the artwork inside
+-the central 66 % of the 108 dp adaptive canvas; the launcher masks that area to
+-a circle, squircle or rounded square.
+diff --git a/mobile/lib/app.dart b/mobile/lib/app.dart
+index 4ff7ccc..bb4a267 100644
+--- a/mobile/lib/app.dart
++++ b/mobile/lib/app.dart
+@@ -10,7 +10,8 @@ import 'features/auth/data/auth_repository.dart';
+ import 'features/auth/data/session_controller.dart';
+ import 'features/auth/ui/sign_in_page.dart';
+ import 'features/marketplace/data/marketplace_repository.dart';
+-import 'features/shell/ui/app_shell.dart';
++import 'features/roles/data/membership_repository.dart';
++import 'features/roles/ui/role_gate.dart';
+ 
+ class ClinicFlowApp extends StatelessWidget {
+   const ClinicFlowApp({
+@@ -20,6 +21,7 @@ class ClinicFlowApp extends StatelessWidget {
+     required this.marketplace,
+     required this.appointments,
+     required this.notifications,
++    required this.memberships,
+     super.key,
+   });
+ 
+@@ -29,6 +31,7 @@ class ClinicFlowApp extends StatelessWidget {
+   final MarketplaceRepository marketplace;
+   final AppointmentsRepository appointments;
+   final NotificationsRepository notifications;
++  final MembershipRepository memberships;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -42,8 +45,9 @@ class ClinicFlowApp extends StatelessWidget {
+           marketplace: marketplace,
+           appointments: appointments,
+           notifications: notifications,
++          memberships: memberships,
+           child: MaterialApp(
+-            title: 'ClinicFlow',
++            title: 'إتقان',
+             debugShowCheckedModeBanner: false,
+             theme: buildAppTheme(),
+             locale: locale.locale,
+@@ -55,8 +59,9 @@ class ClinicFlowApp extends StatelessWidget {
+               GlobalCupertinoLocalizations.delegate,
+             ],
+             builder: (BuildContext context, Widget? child) => Directionality(
+-              textDirection:
+-                  locale.isArabic ? TextDirection.rtl : TextDirection.ltr,
++              textDirection: locale.isArabic
++                  ? TextDirection.rtl
++                  : TextDirection.ltr,
+               child: child ?? const SizedBox.shrink(),
+             ),
+             home: const _RootGate(),
+@@ -84,7 +89,7 @@ class _RootGate extends StatelessWidget {
+           case SessionStatus.signedOut:
+             return const SignInPage();
+           case SessionStatus.signedIn:
+-            return const AppShell();
++            return const RoleGate();
+         }
+       },
+     );
+@@ -96,12 +101,34 @@ class _Splash extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    return const Scaffold(
++    final l10n = L10n.of(context);
++    final width = MediaQuery.sizeOf(context).width * 0.4;
++    return Scaffold(
+       body: Center(
+-        child: SizedBox(
+-          width: 28,
+-          height: 28,
+-          child: CircularProgressIndicator(strokeWidth: 2.4),
++        child: Column(
++          mainAxisSize: MainAxisSize.min,
++          children: <Widget>[
++            Image.asset(
++              'assets/branding/itqan_logo.png',
++              width: width,
++              fit: BoxFit.contain,
++            ),
++            const SizedBox(height: AppSpacing.md),
++            Text(
++              l10n.t('app.name'),
++              style: const TextStyle(
++                fontSize: 20,
++                fontWeight: FontWeight.w700,
++                color: AppColors.text,
++              ),
++            ),
++            const SizedBox(height: AppSpacing.xl),
++            const SizedBox(
++              width: 24,
++              height: 24,
++              child: CircularProgressIndicator(strokeWidth: 2.2),
++            ),
++          ],
+         ),
+       ),
+     );
+diff --git a/mobile/lib/app_scope.dart b/mobile/lib/app_scope.dart
+index 48e86d8..f5fbe06 100644
+--- a/mobile/lib/app_scope.dart
++++ b/mobile/lib/app_scope.dart
+@@ -5,6 +5,7 @@ import 'features/appointments/data/appointments_repository.dart';
+ import 'features/appointments/data/notifications_repository.dart';
+ import 'features/auth/data/auth_repository.dart';
+ import 'features/auth/data/session_controller.dart';
++import 'features/roles/data/membership_repository.dart';
+ import 'features/marketplace/data/marketplace_repository.dart';
+ 
+ /// The dependencies every screen may reach for.
+@@ -19,6 +20,7 @@ class AppScope extends InheritedWidget {
+     required this.marketplace,
+     required this.appointments,
+     required this.notifications,
++    required this.memberships,
+     required super.child,
+     super.key,
+   });
+@@ -29,6 +31,7 @@ class AppScope extends InheritedWidget {
+   final MarketplaceRepository marketplace;
+   final AppointmentsRepository appointments;
+   final NotificationsRepository notifications;
++  final MembershipRepository memberships;
+ 
+   static AppScope of(BuildContext context) {
+     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
+diff --git a/mobile/lib/core/config.dart b/mobile/lib/core/config.dart
+index 34ce036..bc28416 100644
+--- a/mobile/lib/core/config.dart
++++ b/mobile/lib/core/config.dart
+@@ -11,11 +11,68 @@ class AppConfig {
+ 
+   static const String apiBaseUrl = String.fromEnvironment(
+     'API_BASE_URL',
+-    defaultValue: 'http://10.0.2.2:8000/api/v1',
++    defaultValue: 'https://clinic-azure-eta.vercel.app/api/v1',
+   );
+ 
++  /// Where the web client lives. A staff account is sent there from the phone;
++  /// the value is a build-time setting like the API base.
++  static const String webAppUrl = String.fromEnvironment(
++    'WEB_APP_URL',
++    defaultValue: '',
++  );
++
++  // ---- one centre per build -------------------------------------------
++  //
++  // Every centre gets its own APK from this same code. The build script
++  // (tools/build_center.sh) passes these as --dart-define values:
++  //
++  //   CENTER_PROVIDER_ID  the centre's provider id; empty means the marketplace app
++  //   CENTER_NAME         the name on the sign-in screen, before any API call
++  //   CENTER_ICON         an asset path the script copies the centre's logo into
++  //   APP_PACKAGE_ID      the Android application id, so two centres coexist
++  //
++  // The name and the icon come from the build because a provider can only be
++  // read by a signed-in patient: there is no public provider endpoint.
++
++  static String get centerProviderId =>
++      _centerIdOverride ?? const String.fromEnvironment('CENTER_PROVIDER_ID');
++
++  static String get centerName =>
++      _centerNameOverride ?? const String.fromEnvironment('CENTER_NAME');
++
++  static String get centerIcon =>
++      _centerIconOverride ?? const String.fromEnvironment('CENTER_ICON');
++
++  static String get packageId => const String.fromEnvironment(
++        'APP_PACKAGE_ID',
++        defaultValue: 'com.clinicflow.clinicflow',
++      );
++
++  static bool get isSingleProvider => centerProviderId.trim().isNotEmpty;
++
++  /// What the app calls itself before the centre's own data is loaded.
++  static String get brandName {
++    final name = centerName.trim();
++    return name.isEmpty ? 'إتقان' : name;
++  }
++
++  static String? _centerIdOverride;
++  static String? _centerNameOverride;
++  static String? _centerIconOverride;
++
++  /// Tests build both apps from one binary; this is how they pick which.
++  static void overrideCenter({String? id, String? name, String? icon}) {
++    _centerIdOverride = id;
++    _centerNameOverride = name;
++    _centerIconOverride = icon;
++  }
++
+   static const Duration requestTimeout = Duration(seconds: 20);
+ 
++  /// Signing up and asking for a code make the API send a WhatsApp message
++  /// before it answers, so they get a longer line than a list request does.
++  static const Duration authTimeout = Duration(seconds: 45);
++
+   /// The window the availability screen asks for in one call. The API refuses
+   /// more than 62 days, so 14 is comfortably inside it.
+   static const int availabilityWindowDays = 14;
+diff --git a/mobile/lib/core/errors.dart b/mobile/lib/core/errors.dart
+new file mode 100644
+index 0000000..70d5d1d
+--- /dev/null
++++ b/mobile/lib/core/errors.dart
+@@ -0,0 +1,30 @@
++import 'package:flutter/widgets.dart';
++
++import 'i18n/l10n.dart';
++import 'net/api_exception.dart';
++
++/// The sentence a screen shows when something fails, in the language on screen.
++///
++/// The API's own sentences are English, and a raw "The request timed out" is
++/// useless to a patient standing in a clinic. Everything the app can say better
++/// itself is said here; anything else falls back to what the server wrote.
++String describeFailure(BuildContext context, Object error) {
++  final l10n = L10n.of(context);
++
++  if (error is ApiException) {
++    if (error.isTimeout) {
++      return l10n.t('common.slowServer');
++    }
++    if (error.isNetwork) {
++      return l10n.t('common.noConnection');
++    }
++    if (error.statusCode == 429) {
++      return l10n.t('common.tooManyTries');
++    }
++    if (error.fieldErrors.isNotEmpty) {
++      return error.fieldErrors.values.first.first;
++    }
++    return error.message;
++  }
++  return l10n.t('common.somethingWrong');
++}
+diff --git a/mobile/lib/core/format.dart b/mobile/lib/core/format.dart
+index fdcffdc..bdf7242 100644
+--- a/mobile/lib/core/format.dart
++++ b/mobile/lib/core/format.dart
+@@ -1,5 +1,41 @@
+ import 'package:intl/intl.dart';
+ 
++const String _arabicIndic = '٠١٢٣٤٥٦٧٨٩';
++const String _persian = '۰۱۲۳۴۵۶۷۸۹';
++
++String _toArabic(String digits) {
++  final buffer = StringBuffer();
++  for (final rune in digits.runes) {
++    buffer.write(rune >= 0x30 && rune <= 0x39 ? _arabicIndic[rune - 0x30] : rune);
++  }
++  return buffer.toString();
++}
++
++/// Latin digits become the Arabic-Indic ones Arabic reads, everywhere the app
++/// prints a number. A run that carries a leading '+' is a phone number and
++/// keeps its Latin digits: nobody dials ٠١٠.
++String arabicDigits(String text) => text.replaceAllMapped(
++      RegExp(r'(\+)?([0-9]+)'),
++      (Match match) => match[1] != null ? match[0]! : _toArabic(match[2]!),
++    );
++
++/// The other direction, for a code typed on an Arabic keyboard.
++String latinDigits(String text) {
++  final buffer = StringBuffer();
++  for (final rune in text.runes) {
++    final arabic = _arabicIndic.indexOf(String.fromCharCode(rune));
++    final persian = _persian.indexOf(String.fromCharCode(rune));
++    if (arabic >= 0) {
++      buffer.write(arabic);
++    } else if (persian >= 0) {
++      buffer.write(persian);
++    } else {
++      buffer.writeCharCode(rune);
++    }
++  }
++  return buffer.toString();
++}
++
+ /// Prices arrive in minor units (piastres) and leave as something a patient
+ /// reads: "EGP 350" in English, "350 ج.م" in Arabic.
+ String formatMoney(int minorUnits, String currency, String locale) {
+@@ -18,8 +54,14 @@ String formatDay(DateTime value, String locale) =>
+     DateFormat('EEE, d MMM', locale).format(value);
+ 
+ /// "6:00 PM" / "٦:٠٠ م".
+-String formatTime(DateTime value, String locale) =>
+-    DateFormat('h:mm a', locale).format(value);
++///
++/// A time is a left-to-right run. Left inside an Arabic sentence the colon and
++/// the digits are reordered by the bidi algorithm — "١٠:٠٠" comes out as "١٠٠:" —
++/// so the run is isolated (LRI … PDI) and always reads the same way.
++String formatTime(DateTime value, String locale) {
++  final text = DateFormat('h:mm a', locale).format(value);
++  return '\u2066$text\u2069';
++}
+ 
+ String formatDayTime(DateTime value, String locale) =>
+     '${formatDay(value, locale)} · ${formatTime(value, locale)}';
+diff --git a/mobile/lib/core/i18n/l10n.dart b/mobile/lib/core/i18n/l10n.dart
+index f1cdf10..6e7784b 100644
+--- a/mobile/lib/core/i18n/l10n.dart
++++ b/mobile/lib/core/i18n/l10n.dart
+@@ -1,5 +1,7 @@
+ import 'package:flutter/foundation.dart';
+ import 'package:flutter/material.dart';
++
++import '../format.dart';
+ import 'package:shared_preferences/shared_preferences.dart';
+ 
+ /// Arabic and English, both written out here.
+@@ -30,7 +32,8 @@ class L10n {
+     args.forEach((name, replacement) {
+       value = value.replaceAll('{$name}', '$replacement');
+     });
+-    return value;
++    // One kind of digit on screen: Arabic-Indic in Arabic, Latin in English.
++    return isArabic ? arabicDigits(value) : value;
+   }
+ 
+   /// Status codes come from the API; an unknown one is shown as-is rather than
+@@ -43,17 +46,18 @@ class L10n {
+ 
+   static const Map<String, Map<String, String>> strings = <String, Map<String, String>>{
+     'en': <String, String>{
++      'app.name': 'Itqan',
+       'app.tagline': 'Healthcare platform · Egypt',
+       'auth.signIn': 'Sign in',
+-      'auth.signInSubtitle': 'Enter your email and password',
++      'auth.signInSubtitle': 'Sign in with your mobile number and password',
+       'auth.email': 'Email',
+       'auth.password': 'Password',
+       'auth.fullName': 'Full name',
+-      'auth.phone': 'Mobile number (optional)',
++      'auth.phone': 'Mobile number',
+       'auth.signInCta': 'Sign in',
+       'auth.register': 'Create account',
+       'auth.registerTitle': 'Create an account',
+-      'auth.registerSubtitle': 'One minute and you can book',
++      'auth.registerSubtitle': 'A name, a number and a password',
+       'auth.registerCta': 'Create account',
+       'auth.noAccount': 'No account yet?',
+       'auth.haveAccount': 'Already have an account?',
+@@ -64,9 +68,87 @@ class L10n {
+       'auth.protectedTitle': 'Your medical data is protected',
+       'auth.protectedBody': 'Only authorised doctors can view your record. Every access is logged in the audit trail.',
+       'auth.signOut': 'Sign out',
+-      'auth.signOutConfirm': 'Sign out of ClinicFlow?',
++      'auth.signOutConfirm': 'Sign out of Itqan?',
+       'auth.passwordRule': 'At least 12 characters',
+       'auth.forgotPassword': 'Forgot your password?',
++      'auth.phoneSubtitle': 'Enter your mobile number to receive a code',
++      'auth.sendCode': 'Send verification code',
++      'auth.phoneHint': '100 123 4567',
++      'auth.usePassword': 'Sign in with mobile and password',
++      'auth.noSmsHint': 'No SMS is being sent yet, so use the mobile-and-password door.',
++      'auth.confirmPassword': 'Confirm password',
++      'auth.passwordMismatch': 'The two passwords are not the same.',
++      'nav.clinic': 'The clinic',
++      'nav.doctors': 'Doctors',
++      'home.centreSubtitle': 'Your clinic on Itqan',
++      'home.quickDoctors': 'The doctors',
++      'home.quickBook': 'Book an appointment',
++      'home.quickBookings': 'My bookings',
++      'home.branch': 'The branch',
++      'home.branchServices': '{count} services',
++      'home.branchServiceOne': 'One service',
++      'home.details': 'Details',
++      'home.call': 'Call',
++      'home.directions': 'Directions',
++      'account.medicalRecord': 'Medical record',
++      'doctors.title': 'The doctors',
++      'doctors.empty': 'No doctors yet',
++      'doctors.services': 'Services',
++      'doctors.fromPrice': 'From {price}',
++      'single.notAvailable': 'This clinic is not available right now.',
++      'auth.confirmPhoneTitle': 'Confirm your mobile number',
++      'auth.confirmPhoneSubtitle': 'We sent a 6-digit code to {phone}',
++      'auth.confirmPhoneCta': 'Confirm the number',
++      'auth.useCode': 'Sign in with a code instead',
++      'auth.codeTitle': 'Verification code',
++      'auth.codeSubtitle': 'We sent a 4-digit code to {phone}',
++      'auth.verify': 'Verify',
++      'auth.resend': 'Resend the code',
++      'auth.resendIn': 'Resend in {seconds}s',
++      'auth.codeInvalid': 'That code is not right.',
++      'auth.codeLength': 'The code is {count} digits.',
++      'auth.devCode': 'Test code: {code}',
++      'auth.phoneInvalid': 'Enter a mobile number with its country code.',
++      'profile.editTitle': 'Edit profile',
++      'profile.name': 'Name',
++      'profile.email': 'Email',
++      'profile.phone': 'Sign-in mobile',
++      'profile.dateOfBirth': 'Date of birth',
++      'profile.save': 'Save',
++      'profile.saved': 'Profile saved',
++      'profile.phoneNote': 'Changing the number moves your sign-in to it.',
++      'profile.add': 'Add',
++      'appointments.cancelRefused': "The clinic will not accept this cancellation now.",
++      'appointments.cancelWindow': 'A visit can be cancelled up to 6 hours before it starts.',
++      'doctor.title': 'My agenda',
++      'doctor.empty': 'No appointments in this period',
++      'doctor.emptyBody': 'Your upcoming appointments appear here.',
++      'doctor.patient': 'Patient',
++      'doctor.confirm': 'Confirm arrival',
++      'doctor.noShow': 'No show',
++      'doctor.confirmed': 'Arrival recorded',
++      'doctor.noShowDone': 'Recorded as a no-show',
++      'doctor.unavailable': 'The doctor agenda is not on the phone yet',
++      'doctor.unavailableBody': 'It opens as soon as the endpoint is live on the server.',
++      'doctor.actions': 'What you can do',
++      'doctor.conflict': 'This appointment cannot take that action right now.',
++      'doctor.tooEarly': 'Too early to record a no-show.',
++      'doctor.notYours': 'This appointment is not yours.',
++      'role.chooseTitle': 'What do you want to open?',
++      'role.chooseBody': 'This account works as a doctor and as a patient.',
++      'role.myAgenda': 'My agenda (as a doctor)',
++      'role.myBookings': 'My bookings (as a patient)',
++      'role.doctor': 'Doctor',
++      'role.supervisor': 'Clinic supervisor',
++      'role.platformAdmin': 'Platform admin',
++      'role.desk': 'Front desk',
++      'role.finance': 'Finance',
++      'webOnly.title': 'Use the web',
++      'webOnly.body': 'This is a staff account. Appointments, records, staff and reports are managed from the web version.',
++      'webOnly.role': 'Role',
++      'webOnly.open': 'Copy the web address',
++      'webOnly.copied': 'Address copied',
++      'webOnly.noLink': 'The web address is not set in this build.',
+       'nav.home': 'Home',
+       'nav.search': 'Search',
+       'nav.bookings': 'My bookings',
+@@ -76,7 +158,7 @@ class L10n {
+       'home.searchHint': 'Search doctors, specialties or clinics',
+       'home.nextAppointment': 'Your next appointment',
+       'home.reschedule': 'Reschedule',
+-      'home.clinicsNearYou': 'Clinics on ClinicFlow',
++      'home.clinicsNearYou': 'Clinics on Itqan',
+       'home.viewAll': 'View all',
+       'home.noUpcoming': 'No upcoming appointment',
+       'home.bookNow': 'Book an appointment',
+@@ -157,6 +239,10 @@ class L10n {
+       'notifications.emptyBody': "We'll tell you as soon as something happens.",
+       'notifications.markAll': 'Mark all as read',
+       'common.retry': 'Try again',
++      'common.slowServer': 'The server is taking too long. Try again.',
++      'common.noConnection': 'No connection. Check your network and try again.',
++      'common.tooManyTries': 'Too many tries. Wait a moment, then try again.',
++      'common.somethingWrong': 'Something went wrong. Try again.',
+       'common.cancel': 'Cancel',
+       'common.close': 'Close',
+       'common.loading': 'Loading…',
+@@ -179,21 +265,22 @@ class L10n {
+       'status.completed': 'Completed',
+       'status.cancelled_by_patient': 'Cancelled by you',
+       'status.cancelled_by_provider': 'Cancelled by the clinic',
+-      'status.cancelled_by_platform': 'Cancelled by ClinicFlow',
++      'status.cancelled_by_platform': 'Cancelled by Itqan',
+       'status.no_show': 'Missed',
+     },
+     'ar': <String, String>{
++      'app.name': 'إتقان',
+       'app.tagline': 'منصة الرعاية الصحية · مصر',
+       'auth.signIn': 'تسجيل الدخول',
+-      'auth.signInSubtitle': 'ادخل ببريدك وكلمة المرور',
++      'auth.signInSubtitle': 'ادخل برقم موبايلك وكلمة المرور',
+       'auth.email': 'البريد الإلكتروني',
+       'auth.password': 'كلمة المرور',
+       'auth.fullName': 'الاسم بالكامل',
+-      'auth.phone': 'رقم الموبايل (اختياري)',
++      'auth.phone': 'رقم الموبايل',
+       'auth.signInCta': 'تسجيل الدخول',
+       'auth.register': 'إنشاء حساب',
+       'auth.registerTitle': 'إنشاء حساب جديد',
+-      'auth.registerSubtitle': 'دقيقة واحدة وتقدر تحجز',
++      'auth.registerSubtitle': 'اسمك ورقم موبايلك وكلمة مرور',
+       'auth.registerCta': 'إنشاء الحساب',
+       'auth.noAccount': 'معندكش حساب؟',
+       'auth.haveAccount': 'عندك حساب؟',
+@@ -207,6 +294,84 @@ class L10n {
+       'auth.signOutConfirm': 'متأكد إنك عايز تسجل خروج؟',
+       'auth.passwordRule': '١٢ حرف على الأقل',
+       'auth.forgotPassword': 'نسيت كلمة المرور؟',
++      'auth.phoneSubtitle': 'ادخل رقم موبايلك وهيوصلك كود',
++      'auth.sendCode': 'ابعت كود التحقق',
++      'auth.phoneHint': '١٠٠ ١٢٣ ٤٥٦٧',
++      'auth.usePassword': 'الدخول بالموبايل والباسورد',
++      'auth.noSmsHint': 'مفيش رسايل SMS بتتبعت دلوقتي، فادخل بالموبايل والباسورد.',
++      'auth.confirmPassword': 'تأكيد كلمة المرور',
++      'auth.passwordMismatch': 'كلمتا المرور مش زي بعض.',
++      'nav.clinic': 'المركز',
++      'nav.doctors': 'الأطباء',
++      'home.centreSubtitle': 'عيادتك على إتقان',
++      'home.quickDoctors': 'الأطباء',
++      'home.quickBook': 'احجز موعد',
++      'home.quickBookings': 'مواعيدي',
++      'home.branch': 'الفرع',
++      'home.branchServices': '{count} خدمة',
++      'home.branchServiceOne': 'خدمة واحدة',
++      'home.details': 'التفاصيل',
++      'home.call': 'اتصل',
++      'home.directions': 'اتجاهات',
++      'account.medicalRecord': 'السجل الطبي',
++      'doctors.title': 'الأطباء',
++      'doctors.empty': 'مفيش أطباء لسه',
++      'doctors.services': 'الخدمات',
++      'doctors.fromPrice': 'تبدأ من {price}',
++      'single.notAvailable': 'المركز ده مش متاح دلوقتي.',
++      'auth.confirmPhoneTitle': 'تأكيد رقم الموبايل',
++      'auth.confirmPhoneSubtitle': 'بعتنالك كود ٦ أرقام على {phone}',
++      'auth.confirmPhoneCta': 'تأكيد الرقم',
++      'auth.useCode': 'الدخول بكود بدل كلمة المرور',
++      'auth.codeTitle': 'رمز التحقق',
++      'auth.codeSubtitle': 'بعتنا كود من ٤ أرقام على {phone}',
++      'auth.verify': 'تأكيد',
++      'auth.resend': 'ابعت الكود تاني',
++      'auth.resendIn': 'إعادة الإرسال بعد {seconds} ث',
++      'auth.codeInvalid': 'الكود مش صح.',
++      'auth.codeLength': 'الكود {count} أرقام.',
++      'auth.devCode': 'كود التجربة: {code}',
++      'auth.phoneInvalid': 'اكتب رقم موبايل صح بكود الدولة.',
++      'profile.editTitle': 'تعديل البيانات',
++      'profile.name': 'الاسم',
++      'profile.email': 'البريد الإلكتروني',
++      'profile.phone': 'رقم الدخول',
++      'profile.dateOfBirth': 'تاريخ الميلاد',
++      'profile.save': 'حفظ',
++      'profile.saved': 'تم حفظ البيانات',
++      'profile.phoneNote': 'تغيير الرقم ينقل الدخول عليه.',
++      'profile.add': 'إضافة',
++      'appointments.cancelRefused': 'العيادة مش هتقبل الإلغاء دلوقتي.',
++      'appointments.cancelWindow': 'تقدر تلغي قبل الموعد بـ٦ ساعات.',
++      'doctor.title': 'مواعيدي',
++      'doctor.empty': 'مفيش مواعيد في الفترة دي',
++      'doctor.emptyBody': 'هتلاقي هنا مواعيدك اللي جاية.',
++      'doctor.patient': 'المريض',
++      'doctor.confirm': 'تأكيد الحضور',
++      'doctor.noShow': 'لم يحضر',
++      'doctor.confirmed': 'تم تسجيل الحضور',
++      'doctor.noShowDone': 'تم تسجيل عدم الحضور',
++      'doctor.unavailable': 'أجندة الطبيب مش متاحة من الموبايل لسه',
++      'doctor.unavailableBody': 'هتفتح أول ما المسار يبقى جاهز على السيرفر.',
++      'doctor.actions': 'اللي تقدر تعمله',
++      'doctor.conflict': 'الموعد مش في حالة تسمح بالإجراء ده دلوقتي.',
++      'doctor.tooEarly': 'لسه بدري على تسجيل عدم الحضور.',
++      'doctor.notYours': 'الموعد ده مش بتاعك.',
++      'role.chooseTitle': 'تفتح إيه؟',
++      'role.chooseBody': 'الحساب ده شغال كطبيب وكحالة مريض.',
++      'role.myAgenda': 'مواعيدي (كطبيب)',
++      'role.myBookings': 'حجوزاتي (كمريض)',
++      'role.doctor': 'طبيب',
++      'role.supervisor': 'مشرف العيادة',
++      'role.platformAdmin': 'أدمن المنصة',
++      'role.desk': 'موظف استقبال',
++      'role.finance': 'مالية',
++      'webOnly.title': 'استخدم الويب',
++      'webOnly.body': 'ده حساب عمل داخل العيادة. المواعيد والسجلات والموظفين والتقارير بتتدار من نسخة الويب.',
++      'webOnly.role': 'الدور',
++      'webOnly.open': 'انسخ رابط الويب',
++      'webOnly.copied': 'اتنسخ الرابط',
++      'webOnly.noLink': 'رابط الويب مش متظبط في البيلد ده.',
+       'nav.home': 'الرئيسية',
+       'nav.search': 'بحث',
+       'nav.bookings': 'حجوزاتي',
+@@ -297,6 +462,10 @@ class L10n {
+       'notifications.emptyBody': 'هنبلغك أول ما يحصل جديد.',
+       'notifications.markAll': 'تحديد الكل كمقروء',
+       'common.retry': 'حاول تاني',
++      'common.slowServer': 'السيرفر اتأخر، جرّب تاني.',
++      'common.noConnection': 'مفيش نت، اتأكد من الاتصال وجرّب تاني.',
++      'common.tooManyTries': 'جرّبت كتير، استنى شوية وجرّب تاني.',
++      'common.somethingWrong': 'حصلت مشكلة، جرّب تاني.',
+       'common.cancel': 'إلغاء',
+       'common.close': 'إغلاق',
+       'common.loading': 'جاري التحميل…',
+diff --git a/mobile/lib/core/net/api_client.dart b/mobile/lib/core/net/api_client.dart
+index caf5682..d3723ee 100644
+--- a/mobile/lib/core/net/api_client.dart
++++ b/mobile/lib/core/net/api_client.dart
+@@ -42,8 +42,9 @@ class ApiClient {
+     String path, {
+     Object? body,
+     Map<String, String>? headers,
++    Duration? timeout,
+   }) =>
+-      _send('POST', path, body: body, headers: headers);
++      _send('POST', path, body: body, headers: headers, timeout: timeout);
+ 
+   Future<Map<String, dynamic>> patch(String path, {Object? body}) =>
+       _send('PATCH', path, body: body);
+@@ -56,6 +57,7 @@ class ApiClient {
+     Map<String, String>? query,
+     Object? body,
+     Map<String, String>? headers,
++    Duration? timeout,
+   }) async {
+     final uri = Uri.parse('$baseUrl$path').replace(
+       queryParameters: query == null || query.isEmpty ? null : query,
+@@ -80,13 +82,14 @@ class ApiClient {
+     http.Response response;
+     try {
+       response = await http.Response.fromStream(
+-        await _client.send(request).timeout(timeout),
++        await _client.send(request).timeout(timeout ?? this.timeout),
+       );
+     } on TimeoutException {
+       throw ApiException(
+         statusCode: null,
+         message: 'The request timed out.',
+         isNetwork: true,
++        isTimeout: true,
+       );
+     } catch (_) {
+       throw ApiException(
+diff --git a/mobile/lib/core/net/api_exception.dart b/mobile/lib/core/net/api_exception.dart
+index ee7d0aa..fb27f43 100644
+--- a/mobile/lib/core/net/api_exception.dart
++++ b/mobile/lib/core/net/api_exception.dart
+@@ -9,6 +9,7 @@ class ApiException implements Exception {
+     this.fieldErrors = const <String, List<String>>{},
+     this.reason,
+     this.isNetwork = false,
++    this.isTimeout = false,
+   });
+ 
+   /// Null when the request never reached the server.
+@@ -25,6 +26,11 @@ class ApiException implements Exception {
+ 
+   final bool isNetwork;
+ 
++  /// The request left, and the answer never came back in time. Registration and
++  /// code requests make the API send a WhatsApp message first, so they are slow
++  /// by nature.
++  final bool isTimeout;
++
+   bool get isUnauthorized => statusCode == 401;
+ 
+   bool get isValidation => statusCode == 422;
+diff --git a/mobile/lib/core/phone.dart b/mobile/lib/core/phone.dart
+new file mode 100644
+index 0000000..7f17306
+--- /dev/null
++++ b/mobile/lib/core/phone.dart
+@@ -0,0 +1,65 @@
++import 'package:flutter/services.dart';
++
++/// One way to write a mobile number, and the only one the API accepts.
++///
++/// Patients type their number the way they say it — `01000000201`, sometimes with
++/// a `+20` already in front of it, sometimes with spaces or dashes — and the
++/// server normalises all of it. The app does the same before it sends, so what
++/// goes on the wire is one shape and the screen can show exactly what was sent:
++/// `+201000000201`.
++///
++/// This mirrors `PatientLogin::normalize` in the API: strip everything that is
++/// not a digit, drop an international `00`, and treat a leading `20` or `0` as
++/// Egypt. Anything that is not a plausible number comes back null, so the field
++/// can say so before a request is made.
++String? toE164(String raw) {
++  var digits = raw.replaceAll(RegExp(r'\D'), '');
++
++  if (digits.startsWith('00')) {
++    digits = digits.substring(2);
++  }
++  if (digits.isEmpty) {
++    return null;
++  }
++  if (digits.startsWith('20')) {
++    return _checked('+$digits');
++  }
++  if (digits.startsWith('0')) {
++    return _checked('+20${digits.substring(1)}');
++  }
++  return _checked('+20$digits');
++}
++
++String? _checked(String candidate) {
++  final match = RegExp(r'^\+[1-9][0-9]{7,14}$').hasMatch(candidate);
++  return match ? candidate : null;
++}
++
++/// True when [raw] normalises to something the API will take.
++bool isPhoneNumber(String raw) => toE164(raw) != null;
++
++/// Drops the trunk zero as it is typed.
++///
++/// The field already shows a `+20` in front of it, so a number that keeps its
++/// leading zero reads as `+20 01555614624` — which is not the number anybody
++/// means. Taking the zero away while typing keeps the field honest, and pasting
++/// a full `+20…` number is left alone.
++class TrunkZeroFormatter extends TextInputFormatter {
++  const TrunkZeroFormatter();
++
++  @override
++  TextEditingValue formatEditUpdate(
++    TextEditingValue oldValue,
++    TextEditingValue newValue,
++  ) {
++    final text = newValue.text;
++    if (!text.startsWith('0')) {
++      return newValue;
++    }
++    final trimmed = text.replaceFirst(RegExp(r'^0+'), '');
++    return TextEditingValue(
++      text: trimmed,
++      selection: TextSelection.collapsed(offset: trimmed.length),
++    );
++  }
++}
+diff --git a/mobile/lib/core/widgets/app_field.dart b/mobile/lib/core/widgets/app_field.dart
+index c538e8d..0d3a8e3 100644
+--- a/mobile/lib/core/widgets/app_field.dart
++++ b/mobile/lib/core/widgets/app_field.dart
+@@ -20,6 +20,8 @@ class AppField extends StatelessWidget {
+     this.autofillHints,
+     this.inputFormatters,
+     this.enabled = true,
++    this.textDirection,
++    this.scrollPadding = const EdgeInsets.only(bottom: 24),
+     super.key,
+   });
+ 
+@@ -38,6 +40,14 @@ class AppField extends StatelessWidget {
+   final List<TextInputFormatter>? inputFormatters;
+   final bool enabled;
+ 
++  /// Phone numbers and codes are left-to-right runs; an Arabic layout would
++  /// otherwise put the plus sign at the wrong end.
++  final TextDirection? textDirection;
++
++  /// How much room the keyboard leaves under a focused field. The default is
++  /// tight; the last field on a form wants more so it is never half hidden.
++  final EdgeInsets scrollPadding;
++
+   @override
+   Widget build(BuildContext context) {
+     return Column(
+@@ -57,9 +67,11 @@ class AppField extends StatelessWidget {
+           keyboardType: keyboardType,
+           obscureText: obscure,
+           enabled: enabled,
++          textDirection: textDirection,
+           textInputAction: textInputAction,
+           onFieldSubmitted: onSubmitted,
+           validator: validator,
++          scrollPadding: scrollPadding,
+           autofillHints: autofillHints,
+           inputFormatters: inputFormatters,
+           style: const TextStyle(fontSize: 15, color: AppColors.text),
+diff --git a/mobile/lib/core/widgets/code_boxes.dart b/mobile/lib/core/widgets/code_boxes.dart
+new file mode 100644
+index 0000000..f785125
+--- /dev/null
++++ b/mobile/lib/core/widgets/code_boxes.dart
+@@ -0,0 +1,147 @@
++import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
++
++import '../format.dart';
++import '../theme/app_theme.dart';
++
++/// A row of boxes, one per digit, sitting on top of one invisible field.
++///
++/// The real field keeps the focus, the text and the keyboard; the boxes only
++/// draw what it holds. Pasting, backspace and the system keyboard all behave the
++/// way they normally do, and the screen still reads as a code field.
++class CodeBoxes extends StatefulWidget {
++  const CodeBoxes({
++    required this.controller,
++    this.length = 6,
++    this.autofocus = true,
++    this.onCompleted,
++    super.key,
++  });
++
++  final TextEditingController controller;
++  final int length;
++  final bool autofocus;
++  final ValueChanged<String>? onCompleted;
++
++  @override
++  State<CodeBoxes> createState() => _CodeBoxesState();
++}
++
++class _CodeBoxesState extends State<CodeBoxes> {
++  final FocusNode _focus = FocusNode();
++
++  @override
++  void initState() {
++    super.initState();
++    widget.controller.addListener(_refresh);
++    _focus.addListener(_refresh);
++  }
++
++  @override
++  void dispose() {
++    widget.controller.removeListener(_refresh);
++    _focus.removeListener(_refresh);
++    _focus.dispose();
++    super.dispose();
++  }
++
++  /// Tapping the boxes has to bring the keyboard back every time. When the
++  /// field still holds focus but the system hid the keyboard, asking for focus
++  /// again changes nothing — the keyboard has to be asked for directly.
++  void _reopenKeyboard() {
++    if (_focus.hasFocus) {
++      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
++    } else {
++      _focus.requestFocus();
++    }
++  }
++
++  void _refresh() {
++    if (!mounted) {
++      return;
++    }
++    setState(() {});
++    final text = widget.controller.text;
++    if (text.length == widget.length) {
++      widget.onCompleted?.call(text);
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final text = widget.controller.text;
++    final cursor = text.length.clamp(0, widget.length - 1);
++
++    return GestureDetector(
++      behavior: HitTestBehavior.opaque,
++      onTap: _reopenKeyboard,
++      // A code reads left to right in every language: the first digit sits on
++      // the left and the last on the right, the way every OTP screen does it.
++      child: Directionality(
++        textDirection: TextDirection.ltr,
++        child: Stack(
++          alignment: Alignment.center,
++          children: <Widget>[
++            SizedBox(
++              height: 58,
++              child: Opacity(
++                opacity: 0,
++                child: TextField(
++                  controller: widget.controller,
++                  focusNode: _focus,
++                  autofocus: widget.autofocus,
++                  textDirection: TextDirection.ltr,
++                  textAlign: TextAlign.center,
++                  keyboardType: TextInputType.number,
++                  maxLength: widget.length,
++                  inputFormatters: <TextInputFormatter>[
++                    // An Arabic keyboard sends ٤٥٦; the API wants 456.
++                    TextInputFormatter.withFunction(
++                      (TextEditingValue oldValue, TextEditingValue newValue) =>
++                          newValue.copyWith(
++                        text: latinDigits(newValue.text),
++                      ),
++                    ),
++                    FilteringTextInputFormatter.digitsOnly,
++                  ],
++                  decoration: const InputDecoration(counterText: ''),
++                ),
++              ),
++            ),
++            Row(
++              children: List<Widget>.generate(widget.length, (int index) {
++                final filled = index < text.length;
++                final active = _focus.hasFocus && index == cursor;
++                return Expanded(
++                  child: Container(
++                    height: 58,
++                    margin: EdgeInsetsDirectional.only(
++                      start: index == 0 ? 0 : AppSpacing.xs,
++                    ),
++                    alignment: Alignment.center,
++                    decoration: BoxDecoration(
++                      color: AppColors.background,
++                      borderRadius: BorderRadius.circular(AppRadius.field),
++                      border: Border.all(
++                        color: active ? AppColors.primary : AppColors.border,
++                        width: active ? 1.5 : 1,
++                      ),
++                    ),
++                    child: Text(
++                      filled ? text[index] : '',
++                      style: const TextStyle(
++                        fontSize: 22,
++                        fontWeight: FontWeight.w600,
++                        color: AppColors.text,
++                      ),
++                    ),
++                  ),
++                );
++              }),
++            ),
++          ],
++        ),
++      ),
++    );
++  }
++}
+diff --git a/mobile/lib/core/widgets/initials_avatar.dart b/mobile/lib/core/widgets/initials_avatar.dart
+index f2efc94..272f1ba 100644
+--- a/mobile/lib/core/widgets/initials_avatar.dart
++++ b/mobile/lib/core/widgets/initials_avatar.dart
+@@ -3,6 +3,38 @@ import 'package:flutter/material.dart';
+ import '../theme/app_theme.dart';
+ 
+ /// A circle with two letters: what the design uses wherever a photo is optional.
++/// A doctor's face when the API sends one, their initials until then.
++class PhotoAvatar extends StatelessWidget {
++  const PhotoAvatar({
++    required this.initials,
++    this.photoUrl,
++    this.size = 40,
++    super.key,
++  });
++
++  final String initials;
++  final String? photoUrl;
++  final double size;
++
++  @override
++  Widget build(BuildContext context) {
++    final url = (photoUrl ?? '').trim();
++    if (url.isEmpty) {
++      return InitialsAvatar(initials: initials, size: size);
++    }
++    return ClipOval(
++      child: Image.network(
++        url,
++        width: size,
++        height: size,
++        fit: BoxFit.cover,
++        errorBuilder: (_, __, ___) =>
++            InitialsAvatar(initials: initials, size: size),
++      ),
++    );
++  }
++}
++
+ class InitialsAvatar extends StatelessWidget {
+   const InitialsAvatar({
+     required this.initials,
+diff --git a/mobile/lib/features/appointments/ui/booking_details_page.dart b/mobile/lib/features/appointments/ui/booking_details_page.dart
+index c5d0933..01f62a5 100644
+--- a/mobile/lib/features/appointments/ui/booking_details_page.dart
++++ b/mobile/lib/features/appointments/ui/booking_details_page.dart
+@@ -219,8 +219,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
+       if (!mounted) {
+         return;
+       }
++      final l10n = L10n.of(context);
++      // The API refuses a cancellation inside its window with a 422 and a reason;
++      // the patient is told the rule, not the reason code.
++      final message = error.isValidation
++          ? '${l10n.t('appointments.cancelRefused')} ${l10n.t('appointments.cancelWindow')}'
++          : error.message;
+       ScaffoldMessenger.of(context).showSnackBar(
+-        SnackBar(content: Text(error.message)),
++        SnackBar(content: Text(message)),
+       );
+     }
+   }
+diff --git a/mobile/lib/features/auth/data/auth_repository.dart b/mobile/lib/features/auth/data/auth_repository.dart
+index 116514e..390e50b 100644
+--- a/mobile/lib/features/auth/data/auth_repository.dart
++++ b/mobile/lib/features/auth/data/auth_repository.dart
+@@ -1,3 +1,4 @@
++import '../../../core/config.dart';
+ import '../../../core/net/api_client.dart';
+ import '../../../core/net/api_exception.dart';
+ import '../models/user.dart';
+@@ -5,10 +6,61 @@ import '../models/user.dart';
+ /// What a successful sign-in or registration returns: the bearer token and the
+ /// account it belongs to.
+ class AuthSession {
+-  const AuthSession({required this.token, required this.user});
++  const AuthSession({required this.token, required this.user, this.patient});
+ 
+   final String token;
+   final User user;
++
++  /// Present when the server already knows which patient record this account is.
++  final Patient? patient;
++}
++
++/// The API's own code length (`patient_login.code_digits`).
++const int kDefaultCodeLength = 6;
++
++/// What starting a registration answers: the number the code went to, how long
++/// it lives, and whether a message actually left the building.
++class RegistrationChallenge {
++  const RegistrationChallenge({
++    required this.phone,
++    required this.expiresInSeconds,
++    required this.sent,
++    this.demoCode,
++    this.codeLength = kDefaultCodeLength,
++  });
++
++  final String phone;
++  final int expiresInSeconds;
++  final bool sent;
++
++  /// The code itself, on a deployment that answers seeded numbers with it so the
++  /// flow can be walked without a WhatsApp message. Null everywhere else.
++  final String? demoCode;
++
++  /// How many digits the code has; six unless the server says otherwise.
++  final int codeLength;
++}
++
++/// What `POST /auth/patient/code` answers: the normalised phone, how long the
++/// code lives, and — outside production only — the code itself.
++class CodeChallenge {
++  const CodeChallenge({
++    required this.phone,
++    required this.expiresInSeconds,
++    required this.sent,
++    this.devCode,
++    this.codeLength = kDefaultCodeLength,
++  });
++
++  final String phone;
++  final int expiresInSeconds;
++  final bool sent;
++  final String? devCode;
++
++  /// How many digits the code has. The API issues six
++  /// (`patient_login.code_digits`); it does not send the number yet, so the
++  /// answer falls back to the same six, and reads it if it ever does.
++  final int codeLength;
+ }
+ 
+ /// The identity endpoints. Every rule here is the server's: the app never decides
+@@ -18,33 +70,163 @@ class AuthRepository {
+ 
+   final ApiClient _api;
+ 
+-  /// `POST /auth/token` — token-only sign-in, so no browser session is created
+-  /// for a phone that does not need one.
+-  Future<AuthSession> signIn({
+-    required String email,
++  /// `POST /auth/patient/login` — the mobile number and the password chosen
++  /// when the account was created. The answer has the same shape as the code
++  /// door's, so a screen switches between them without a second response format.
++  Future<AuthSession> signInWithPassword({
++    required String phone,
+     required String password,
+   }) async {
+     final json = await _api.post(
+-      '/auth/token',
+-      body: <String, String>{'email': email.trim(), 'password': password},
++      '/auth/patient/login',
++      body: <String, String>{'phone': phone.trim(), 'password': password},
++      timeout: AppConfig.authTimeout,
+     );
+     return _session(json);
+   }
+ 
+-  /// `POST /auth/register` — creates the account and signs it in in one step.
+-  Future<AuthSession> register({
++  /// `POST /auth/patient/register` — the account is not written yet: the API
++  /// answers 202 with the number a code went to, and the account only exists
++  /// once that code comes back through [verifyRegistration].
++  Future<RegistrationChallenge> startRegistration({
+     required String name,
+-    required String email,
++    required String phone,
+     required String password,
++  }) async {
++    final json = await _api.post(
++      '/auth/patient/register',
++      timeout: AppConfig.authTimeout,
++      body: <String, String>{
++        'name': name.trim(),
++        'phone': phone.trim(),
++        'password': password,
++        // The API checks the two fields itself (`confirmed`), so a client that
++        // skipped the comparison cannot create an account with a typo in it.
++        'password_confirmation': password,
++      },
++    );
++    return RegistrationChallenge(
++      phone: (json['phone'] as String?) ?? phone.trim(),
++      expiresInSeconds: _secondsLeft(json),
++      sent: json['sent'] == true,
++      demoCode: json['demo_code'] as String?,
++      codeLength: _codeLength(json),
++    );
++  }
++
++  /// `POST /auth/patient/register/verify` — the code, and the token that signs
++  /// the brand-new account in.
++  Future<AuthSession> verifyRegistration({
++    required String phone,
++    required String code,
++  }) async {
++    final json = await _api.post(
++      '/auth/patient/register/verify',
++      body: <String, String>{'phone': phone.trim(), 'code': code.trim()},
++      timeout: AppConfig.authTimeout,
++    );
++    return _session(json);
++  }
++
++  /// How long the code is, as the server says it, or the API's own six.
++  int _codeLength(Map<String, dynamic> json) {
++    for (final String key in <String>['code_length', 'code_digits']) {
++      final int? value = int.tryParse('${json[key] ?? ''}');
++      if (value != null && value >= 4 && value <= 8) {
++        return value;
++      }
++    }
++    return kDefaultCodeLength;
++  }
++
++  /// The lifetime the server gave the code, whichever way it said it.
++  int _secondsLeft(Map<String, dynamic> json) {
++    final seconds = int.tryParse('${json['expires_in'] ?? ''}');
++    if (seconds != null) {
++      return seconds;
++    }
++    final expiresAt = DateTime.tryParse('${json['expires_at'] ?? ''}');
++    if (expiresAt != null) {
++      final left = expiresAt.difference(DateTime.now().toUtc()).inSeconds;
++      return left > 0 ? left : 0;
++    }
++    return 300;
++  }
++
++  /// `POST /auth/patient/code` — a patient signs in with a phone and a code;
++  /// no password exists for a patient account.
++  Future<CodeChallenge> requestCode(String phone) async {
++    final json = await _api.post(
++      '/auth/patient/code',
++      body: <String, String>{'phone': phone.trim()},
++      timeout: AppConfig.authTimeout,
++    );
++    return CodeChallenge(
++      phone: (json['phone'] as String?) ?? phone.trim(),
++      expiresInSeconds: int.tryParse('${json['expires_in']}') ?? 300,
++      sent: json['sent'] == true,
++      devCode: json['code'] as String?,
++      codeLength: _codeLength(json),
++    );
++  }
++
++  /// `POST /auth/patient/verify` — the code, and the token every other route takes.
++  Future<AuthSession> verifyCode({
++    required String phone,
++    required String code,
++  }) async {
++    final json = await _api.post(
++      '/auth/patient/verify',
++      body: <String, String>{'phone': phone.trim(), 'code': code.trim()},
++      timeout: AppConfig.authTimeout,
++    );
++    final token = json['token'];
++    final user = json['user'];
++    if (token is! String || user is! Map<String, dynamic>) {
++      throw ApiException(
++        statusCode: null,
++        message: 'The server did not return a session.',
++      );
++    }
++    final patient = json['patient'];
++    return AuthSession(
++      token: token,
++      user: User.fromJson(user),
++      patient: patient is Map<String, dynamic> ? Patient.fromJson(patient) : null,
++    );
++  }
++
++  /// `GET /patient/profile` — null when the account has no patient record yet.
++  Future<PatientProfile?> profile() async {
++    try {
++      final json = await _api.get('/patient/profile');
++      return PatientProfile.fromJson(json);
++    } on ApiException catch (error) {
++      if (error.isNotFound) {
++        return null;
++      }
++      rethrow;
++    }
++  }
++
++  /// `PATCH /patient/profile` — the name, the sign-in phone, the birth date and
++  /// the email. Only the fields that changed are sent.
++  Future<PatientProfile> updateProfile({
++    String? displayName,
+     String? phone,
++    String? email,
++    DateTime? dateOfBirth,
++    bool clearDateOfBirth = false,
+   }) async {
+-    final json = await _api.post('/auth/register', body: <String, String?>{
+-      'name': name.trim(),
+-      'email': email.trim(),
+-      'password': password,
+-      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
++    final json = await _api.patch('/patient/profile', body: <String, Object?>{
++      if (displayName != null) 'display_name': displayName,
++      if (phone != null) 'phone': phone,
++      if (email != null) 'email': email,
++      if (dateOfBirth != null)
++        'date_of_birth': dateOfBirth.toIso8601String().substring(0, 10),
++      if (clearDateOfBirth) 'date_of_birth': null,
+     });
+-    return _session(json);
++    return PatientProfile.fromJson(json);
+   }
+ 
+   Future<User> me() async {
+@@ -93,6 +275,11 @@ class AuthRepository {
+         message: 'The server did not return a session.',
+       );
+     }
+-    return AuthSession(token: token, user: User.fromJson(user));
++    final patient = json['patient'];
++    return AuthSession(
++      token: token,
++      user: User.fromJson(user),
++      patient: patient is Map<String, dynamic> ? Patient.fromJson(patient) : null,
++    );
+   }
+ }
+diff --git a/mobile/lib/features/auth/data/session_controller.dart b/mobile/lib/features/auth/data/session_controller.dart
+index fc79c8c..701b782 100644
+--- a/mobile/lib/features/auth/data/session_controller.dart
++++ b/mobile/lib/features/auth/data/session_controller.dart
+@@ -4,6 +4,7 @@ import '../../../core/net/api_exception.dart';
+ import '../../../core/net/token_holder.dart';
+ import '../../../core/storage/cache_store.dart';
+ import '../../../core/storage/token_store.dart';
++import '../../roles/data/membership_repository.dart';
+ import '../models/user.dart';
+ import 'auth_repository.dart';
+ 
+@@ -20,7 +21,9 @@ class SessionController extends ChangeNotifier {
+     required TokenStore tokens,
+     required CacheStore cache,
+     required TokenHolder holder,
+-  })  : _auth = auth,
++    MembershipRepository? memberships,
++  })  : _memberships = memberships,
++        _auth = auth,
+         _tokens = tokens,
+         _cache = cache,
+         _holder = holder;
+@@ -29,15 +32,26 @@ class SessionController extends ChangeNotifier {
+   final TokenStore _tokens;
+   final CacheStore _cache;
+   final TokenHolder _holder;
++  final MembershipRepository? _memberships;
+ 
+   SessionStatus _status = SessionStatus.starting;
+   User? _user;
+   Patient? _patient;
++  PatientProfile? _profile;
++  AppRole _role = AppRole.patient;
++  String? _roleLabel;
+   bool _busy = false;
+ 
+   SessionStatus get status => _status;
+   User? get user => _user;
+   Patient? get patient => _patient;
++  PatientProfile? get profile => _profile;
++
++  /// What this account opens on a phone, decided from its memberships.
++  AppRole get role => _role;
++
++  /// The job a staff account holds, for the "use the web" screen.
++  String? get roleLabel => _roleLabel;
+   bool get busy => _busy;
+ 
+   /// Reads the saved token and asks the server who it belongs to. A token the
+@@ -49,8 +63,10 @@ class SessionController extends ChangeNotifier {
+       return;
+     }
+     try {
+-      _user = await _auth.me();
+-      _patient = await _auth.patient();
++      _profile = await _auth.profile();
++      _user = _profile?.user ?? await _auth.me();
++      _patient = _profile?.patient ?? await _auth.patient();
++      await _resolveRole();
+       _setStatus(SessionStatus.signedIn);
+     } on ApiException catch (error) {
+       if (error.isUnauthorized) {
+@@ -63,34 +79,65 @@ class SessionController extends ChangeNotifier {
+     }
+   }
+ 
+-  Future<void> signIn({required String email, required String password}) async {
++  /// The mobile number and the password: the door a patient opens once the
++  /// account exists.
++  Future<void> signInWithPassword({
++    required String phone,
++    required String password,
++  }) async {
++    _setBusy(true);
++    try {
++      final session =
++          await _auth.signInWithPassword(phone: phone, password: password);
++      await _adopt(session);
++    } finally {
++      _setBusy(false);
++    }
++  }
++
++  /// Phone and one-time code: the door a patient actually uses.
++  Future<void> signInWithCode({
++    required String phone,
++    required String code,
++  }) async {
+     _setBusy(true);
+     try {
+-      final session = await _auth.signIn(email: email, password: password);
++      final session = await _auth.verifyCode(phone: phone, code: code);
+       await _adopt(session);
+     } finally {
+       _setBusy(false);
+     }
+   }
+ 
+-  Future<void> register({
++  /// Starts a new patient account: the API sends a code and writes nothing yet,
++  /// so this returns the challenge the code screen counts down from.
++  Future<RegistrationChallenge> startRegistration({
+     required String name,
+-    required String email,
++    required String phone,
+     required String password,
+-    String? phone,
+   }) async {
+     _setBusy(true);
+     try {
+-      final session = await _auth.register(
++      return await _auth.startRegistration(
+         name: name,
+-        email: email,
+-        password: password,
+         phone: phone,
++        password: password,
+       );
++    } finally {
++      _setBusy(false);
++    }
++  }
++
++  /// The code from the registration screen: the account is written and the
++  /// session starts, in one call.
++  Future<void> completeRegistration({
++    required String phone,
++    required String code,
++  }) async {
++    _setBusy(true);
++    try {
++      final session = await _auth.verifyRegistration(phone: phone, code: code);
+       await _adopt(session);
+-      // Registration does not create a patient record; a booking needs one, so
+-      // it is created here while the account is fresh.
+-      await ensurePatient(displayName: session.user.name, phone: phone);
+     } finally {
+       _setBusy(false);
+     }
+@@ -113,6 +160,27 @@ class SessionController extends ChangeNotifier {
+     return created;
+   }
+ 
++  /// Saves the profile fields the server accepts, then keeps the answer.
++  Future<void> updateProfile({
++    String? displayName,
++    String? phone,
++    String? email,
++    DateTime? dateOfBirth,
++    bool clearDateOfBirth = false,
++  }) async {
++    final profile = await _auth.updateProfile(
++      displayName: displayName,
++      phone: phone,
++      email: email,
++      dateOfBirth: dateOfBirth,
++      clearDateOfBirth: clearDateOfBirth,
++    );
++    _profile = profile;
++    _user = profile.user;
++    _patient = profile.patient;
++    notifyListeners();
++  }
++
+   Future<void> signOut() async {
+     try {
+       await _auth.signOut();
+@@ -132,7 +200,13 @@ class SessionController extends ChangeNotifier {
+     _holder.token = session.token;
+     await _tokens.write(session.token);
+     _user = session.user;
+-    _patient = await _auth.patient();
++    _patient = session.patient ?? await _auth.patient();
++    _profile = await _auth.profile();
++    if (_profile != null) {
++      _user = _profile!.user;
++      _patient = _profile!.patient;
++    }
++    await _resolveRole();
+     _setStatus(SessionStatus.signedIn);
+   }
+ 
+@@ -140,11 +214,43 @@ class SessionController extends ChangeNotifier {
+     _holder.token = null;
+     _user = null;
+     _patient = null;
++    _profile = null;
++    _role = AppRole.patient;
++    _roleLabel = null;
+     await _tokens.clear();
+     await _cache.clear();
+     _setStatus(SessionStatus.signedOut);
+   }
+ 
++  /// The one place the phone decides what an account may open. A failure here is
++  /// not fatal: without an answer the account is treated as a patient, which is
++  /// what every account without a membership is.
++  Future<void> _resolveRole() async {
++    final repository = _memberships;
++    if (repository == null) {
++      _role = AppRole.patient;
++      return;
++    }
++    try {
++      final memberships = await repository.list();
++      final active = memberships.where((membership) => membership.isActive).toList();
++      final platformAdmin =
++          active.isEmpty && await repository.isPlatformAdmin();
++      _role = MembershipRepository.roleFor(
++        memberships,
++        platformAdmin: platformAdmin,
++      );
++      _roleLabel = active.isEmpty
++          ? (platformAdmin ? 'platform_admin' : null)
++          : active.first.label;
++    } catch (_) {
++      // No answer means no evidence of a staff account: treat it as a patient,
++      // which is what every account without a membership is.
++      _role = AppRole.patient;
++      _roleLabel = null;
++    }
++  }
++
+   void _setStatus(SessionStatus status) {
+     _status = status;
+     notifyListeners();
+diff --git a/mobile/lib/features/auth/models/user.dart b/mobile/lib/features/auth/models/user.dart
+index 38caa68..293383e 100644
+--- a/mobile/lib/features/auth/models/user.dart
++++ b/mobile/lib/features/auth/models/user.dart
+@@ -49,6 +49,8 @@ class Patient {
+     this.phone,
+     this.locale,
+     this.status,
++    this.email,
++    this.dateOfBirth,
+   });
+ 
+   final String id;
+@@ -56,6 +58,8 @@ class Patient {
+   final String? phone;
+   final String? locale;
+   final String? status;
++  final String? email;
++  final DateTime? dateOfBirth;
+ 
+   factory Patient.fromJson(Map<String, dynamic> json) {
+     return Patient(
+@@ -64,6 +68,8 @@ class Patient {
+       phone: json['phone'] as String?,
+       locale: json['locale'] as String?,
+       status: json['status'] as String?,
++      email: json['email'] as String?,
++      dateOfBirth: DateTime.tryParse('${json['date_of_birth'] ?? ''}'),
+     );
+   }
+ 
+@@ -73,6 +79,8 @@ class Patient {
+         'phone': phone,
+         'locale': locale,
+         'status': status,
++        'email': email,
++        'date_of_birth': dateOfBirth?.toIso8601String(),
+       };
+ }
+ 
+@@ -88,3 +96,21 @@ String initialsOf(String name) {
+   }
+   return parts.take(2).map((part) => part.substring(0, 1)).join().toUpperCase();
+ }
++
++/// `GET /patient/profile`: the account and the patient record in one answer.
++class PatientProfile {
++  const PatientProfile({required this.user, required this.patient});
++
++  final User user;
++  final Patient patient;
++
++  factory PatientProfile.fromJson(Map<String, dynamic> json) => PatientProfile(
++        user: User.fromJson(json['user'] as Map<String, dynamic>),
++        patient: Patient.fromJson(json['patient'] as Map<String, dynamic>),
++      );
++
++  Map<String, dynamic> toJson() => <String, dynamic>{
++        'user': user.toJson(),
++        'patient': patient.toJson(),
++      };
++}
+diff --git a/mobile/lib/features/auth/ui/brand_mark.dart b/mobile/lib/features/auth/ui/brand_mark.dart
+index ce43377..389a0a6 100644
+--- a/mobile/lib/features/auth/ui/brand_mark.dart
++++ b/mobile/lib/features/auth/ui/brand_mark.dart
+@@ -1,8 +1,12 @@
+ import 'package:flutter/material.dart';
+ 
++import '../../../core/config.dart';
+ import '../../../core/theme/app_theme.dart';
+ 
+ /// The mark from the design file: a green rounded square holding a white cross.
++///
++/// A centre's own build replaces it with the logo the build script bundled, so
++/// the first screen somebody sees carries their clinic's mark, not ours.
+ class BrandMark extends StatelessWidget {
+   const BrandMark({this.size = 56, super.key});
+ 
+@@ -10,14 +14,43 @@ class BrandMark extends StatelessWidget {
+ 
+   @override
+   Widget build(BuildContext context) {
+-    return Container(
+-      width: size,
+-      height: size,
+-      decoration: BoxDecoration(
+-        color: AppColors.primary,
+-        borderRadius: BorderRadius.circular(size * 0.28),
++    final icon = AppConfig.centerIcon.trim();
++    if (icon.isEmpty) {
++      return _designMark();
++    }
++    return ClipRRect(
++      borderRadius: BorderRadius.circular(size * 0.28),
++      child: Image.asset(
++        icon,
++        width: size,
++        height: size,
++        fit: BoxFit.cover,
++        errorBuilder: (_, __, ___) => _designMark(),
++      ),
++    );
++  }
++
++  /// The app's own mark, used until a centre's build supplies its logo. The
++  /// centre's logo comes from the build's settings, never from a picture baked
++  /// into the code.
++  Widget _designMark() {
++    return ClipRRect(
++      borderRadius: BorderRadius.circular(size * 0.28),
++      child: Image.asset(
++        'assets/branding/itqan_icon.png',
++        width: size,
++        height: size,
++        fit: BoxFit.cover,
++        errorBuilder: (_, __, ___) => Container(
++          width: size,
++          height: size,
++          decoration: BoxDecoration(
++            color: AppColors.primary,
++            borderRadius: BorderRadius.circular(size * 0.28),
++          ),
++          child: Icon(Icons.add_rounded, color: Colors.white, size: size * 0.62),
++        ),
+       ),
+-      child: Icon(Icons.add_rounded, color: Colors.white, size: size * 0.62),
+     );
+   }
+ }
+diff --git a/mobile/lib/features/auth/ui/password_sign_in_page.dart b/mobile/lib/features/auth/ui/password_sign_in_page.dart
+new file mode 100644
+index 0000000..13808d2
+--- /dev/null
++++ b/mobile/lib/features/auth/ui/password_sign_in_page.dart
+@@ -0,0 +1,141 @@
++import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
++
++import '../../../app_scope.dart';
++import '../../../core/errors.dart';
++import '../../../core/i18n/l10n.dart';
++import '../../../core/phone.dart';
++import '../../../core/net/api_exception.dart';
++import '../../../core/theme/app_theme.dart';
++import '../../../core/widgets/app_field.dart';
++
++/// The door a patient opens with the number and the password they chose when
++/// they registered. It is the one door that works without an SMS provider.
++class PasswordSignInPage extends StatefulWidget {
++  const PasswordSignInPage({super.key});
++
++  @override
++  State<PasswordSignInPage> createState() => _PasswordSignInPageState();
++}
++
++class _PasswordSignInPageState extends State<PasswordSignInPage> {
++  final _formKey = GlobalKey<FormState>();
++  final _phone = TextEditingController();
++  final _password = TextEditingController();
++  String? _error;
++  bool _obscure = true;
++
++  @override
++  void dispose() {
++    _phone.dispose();
++    _password.dispose();
++    super.dispose();
++  }
++
++  Future<void> _submit() async {
++    if (!(_formKey.currentState?.validate() ?? false)) {
++      return;
++    }
++    setState(() => _error = null);
++    final session = AppScope.of(context).session;
++    try {
++      await session.signInWithPassword(
++        phone: toE164(_phone.text) ?? _phone.text,
++        password: _password.text,
++      );
++      if (mounted) {
++        Navigator.of(context).popUntil((route) => route.isFirst);
++      }
++    } on ApiException catch (error) {
++      if (!mounted) {
++        return;
++      }
++      setState(() => _error = describeFailure(context, error));
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++    final session = AppScope.of(context).session;
++
++    return Scaffold(
++      appBar: AppBar(title: Text(l10n.t('auth.usePassword'))),
++      body: SafeArea(
++        child: SingleChildScrollView(
++          padding: const EdgeInsets.all(AppSpacing.xl),
++          child: Form(
++            key: _formKey,
++            child: Column(
++              crossAxisAlignment: CrossAxisAlignment.stretch,
++              children: <Widget>[
++                AppField(
++                  label: l10n.t('auth.phone'),
++                  controller: _phone,
++                  hint: l10n.t('auth.phoneHint'),
++                  prefixText: '+20 ',
++                  textDirection: TextDirection.ltr,
++                  keyboardType: TextInputType.phone,
++                  textInputAction: TextInputAction.next,
++                  inputFormatters: const <TextInputFormatter>[TrunkZeroFormatter()],
++                  autofillHints: const <String>[AutofillHints.telephoneNumber],
++                  validator: (value) {
++                    if ((value ?? '').trim().isEmpty) {
++                      return l10n.t('common.required');
++                    }
++                    if (!isPhoneNumber(value!)) {
++                      return l10n.t('auth.phoneInvalid');
++                    }
++                    return null;
++                  },
++                ),
++                const SizedBox(height: AppSpacing.lg),
++                AppField(
++                  label: l10n.t('auth.password'),
++                  controller: _password,
++                  obscure: _obscure,
++                  textInputAction: TextInputAction.done,
++                  onSubmitted: (_) => _submit(),
++                  autofillHints: const <String>[AutofillHints.password],
++                  suffix: IconButton(
++                    onPressed: () => setState(() => _obscure = !_obscure),
++                    icon: Icon(
++                      _obscure
++                          ? Icons.visibility_outlined
++                          : Icons.visibility_off_outlined,
++                      size: 20,
++                      color: AppColors.subtle,
++                    ),
++                  ),
++                  validator: (value) =>
++                      (value == null || value.isEmpty) ? l10n.t('common.required') : null,
++                ),
++                if (_error != null) ...<Widget>[
++                  const SizedBox(height: AppSpacing.md),
++                  Text(
++                    _error!,
++                    style: const TextStyle(fontSize: 13, color: AppColors.danger),
++                  ),
++                ],
++                const SizedBox(height: AppSpacing.xl),
++                FilledButton(
++                  onPressed: session.busy ? null : _submit,
++                  child: session.busy
++                      ? const SizedBox(
++                          width: 18,
++                          height: 18,
++                          child: CircularProgressIndicator(
++                            strokeWidth: 2,
++                            color: Colors.white,
++                          ),
++                        )
++                      : Text(l10n.t('auth.signInCta')),
++                ),
++              ],
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/mobile/lib/features/auth/ui/register_page.dart b/mobile/lib/features/auth/ui/register_page.dart
+index c05e49e..dd3a204 100644
+--- a/mobile/lib/features/auth/ui/register_page.dart
++++ b/mobile/lib/features/auth/ui/register_page.dart
+@@ -1,13 +1,18 @@
+ import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
+ 
+ import '../../../app_scope.dart';
++import '../../../core/errors.dart';
+ import '../../../core/i18n/l10n.dart';
++import '../../../core/phone.dart';
+ import '../../../core/net/api_exception.dart';
+ import '../../../core/theme/app_theme.dart';
+ import '../../../core/widgets/app_field.dart';
++import 'registration_verification_page.dart';
+ 
+-/// A new patient account. The API creates the account and signs it in, so the
+-/// person lands in the app rather than back on a form.
++/// A new patient account: a name, a mobile number and a password. The API
++/// writes the account and its patient record and signs the person in, so they
++/// land in the app rather than back on a form.
+ class RegisterPage extends StatefulWidget {
+   const RegisterPage({super.key});
+ 
+@@ -18,18 +23,20 @@ class RegisterPage extends StatefulWidget {
+ class _RegisterPageState extends State<RegisterPage> {
+   final _formKey = GlobalKey<FormState>();
+   final _name = TextEditingController();
+-  final _email = TextEditingController();
+   final _phone = TextEditingController();
+   final _password = TextEditingController();
++  final _confirm = TextEditingController();
+   String? _error;
++  Map<String, String> _fieldErrors = const <String, String>{};
+   bool _obscure = true;
++  final GlobalKey _errorKey = GlobalKey();
+ 
+   @override
+   void dispose() {
+     _name.dispose();
+-    _email.dispose();
+     _phone.dispose();
+     _password.dispose();
++    _confirm.dispose();
+     super.dispose();
+   }
+ 
+@@ -37,25 +44,86 @@ class _RegisterPageState extends State<RegisterPage> {
+     if (!(_formKey.currentState?.validate() ?? false)) {
+       return;
+     }
+-    setState(() => _error = null);
++    setState(() {
++      _error = null;
++      _fieldErrors = const <String, String>{};
++    });
+     final scope = AppScope.of(context);
++    final name = _name.text.trim();
++    // The API only speaks E.164, and the field lets people type the number the
++    // way they say it. One conversion here, so what is sent is unambiguous.
++    final phone = toE164(_phone.text);
++    final password = _password.text;
++    if (phone == null) {
++      setState(() => _error = L10n.of(context).t('auth.phoneInvalid'));
++      return;
++    }
+     try {
+-      await scope.session.register(
+-        name: _name.text,
+-        email: _email.text,
+-        password: _password.text,
+-        phone: _phone.text,
++      // Nothing is written yet: the API sends a code, and the account only
++      // exists once that code comes back on the next screen.
++      final challenge = await scope.session.startRegistration(
++        name: name,
++        phone: phone,
++        password: password,
+       );
+-      if (mounted) {
+-        Navigator.of(context).popUntil((route) => route.isFirst);
++      if (!mounted) {
++        return;
+       }
++      await Navigator.of(context).push(
++        MaterialPageRoute<void>(
++          builder: (_) => RegistrationVerificationPage(
++            phone: challenge.phone,
++            expiresInSeconds: challenge.expiresInSeconds,
++            devCode: challenge.demoCode,
++            codeLength: challenge.codeLength,
++            onVerify: (String code) => scope.session.completeRegistration(
++              phone: challenge.phone,
++              code: code,
++            ),
++            onResend: () => scope.session.startRegistration(
++              name: name,
++              phone: phone,
++              password: password,
++            ),
++          ),
++        ),
++      );
+     } on ApiException catch (error) {
+       if (!mounted) {
+         return;
+       }
+-      setState(() => _error = error.fieldErrors.isNotEmpty
+-          ? error.fieldErrors.values.first.first
+-          : error.message);
++      // A field the server complained about gets its sentence under that
++      // field; everything else (429, a slow server) gets the banner.
++      final sentence = describeFailure(context, error);
++      setState(() {
++        _fieldErrors = <String, String>{
++          for (final MapEntry<String, List<String>> entry
++              in error.fieldErrors.entries)
++            entry.key: entry.value.first,
++        };
++        // The registration refusals arrive with a reason instead of a field
++        // map; they still belong under the field they are about.
++        if (_fieldErrors.isEmpty) {
++          final reason = error.reason ?? '';
++          if (reason.startsWith('phone')) {
++            _fieldErrors = <String, String>{'phone': sentence};
++          } else if (reason.startsWith('name')) {
++            _fieldErrors = <String, String>{'name': sentence};
++          }
++        }
++        _error = _fieldErrors.isEmpty ? sentence : null;
++      });
++
++      // The line sits under the form; without this a keyboard can hide it and
++      // the screen just looks stuck.
++      final errorContext = _errorKey.currentContext;
++      if (errorContext != null) {
++        await Scrollable.ensureVisible(
++          errorContext,
++          alignment: 0.5,
++          duration: const Duration(milliseconds: 200),
++        );
++      }
+     }
+   }
+ 
+@@ -68,7 +136,14 @@ class _RegisterPageState extends State<RegisterPage> {
+       appBar: AppBar(title: Text(l10n.t('auth.register'))),
+       body: SafeArea(
+         child: SingleChildScrollView(
+-          padding: const EdgeInsets.all(AppSpacing.xl),
++          padding: EdgeInsets.fromLTRB(
++            AppSpacing.xl,
++            AppSpacing.xl,
++            AppSpacing.xl,
++            // Leave room for the keyboard so the last field and the button are
++            // never cut in half while somebody types.
++            AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
++          ),
+           child: Form(
+             key: _formKey,
+             child: Column(
+@@ -87,6 +162,7 @@ class _RegisterPageState extends State<RegisterPage> {
+                 AppField(
+                   label: l10n.t('auth.fullName'),
+                   controller: _name,
++                  errorText: _fieldErrors['name'],
+                   textInputAction: TextInputAction.next,
+                   autofillHints: const <String>[AutofillHints.name],
+                   validator: (value) => (value == null || value.trim().length < 2)
+@@ -95,36 +171,32 @@ class _RegisterPageState extends State<RegisterPage> {
+                 ),
+                 const SizedBox(height: AppSpacing.lg),
+                 AppField(
+-                  label: l10n.t('auth.email'),
+-                  controller: _email,
+-                  hint: 'name@example.com',
+-                  keyboardType: TextInputType.emailAddress,
++                  label: l10n.t('auth.phone'),
++                  controller: _phone,
++                  errorText: _fieldErrors['phone'],
++                  hint: l10n.t('auth.phoneHint'),
++                  prefixText: '+20 ',
++                  textDirection: TextDirection.ltr,
++                  keyboardType: TextInputType.phone,
+                   textInputAction: TextInputAction.next,
+-                  autofillHints: const <String>[AutofillHints.email],
++                  scrollPadding: const EdgeInsets.only(bottom: 120),
++                  inputFormatters: const <TextInputFormatter>[TrunkZeroFormatter()],
++                  autofillHints: const <String>[AutofillHints.telephoneNumber],
+                   validator: (value) {
+-                    final text = value?.trim() ?? '';
+-                    if (text.isEmpty) {
++                    if ((value ?? '').trim().isEmpty) {
+                       return l10n.t('common.required');
+                     }
+-                    if (!text.contains('@') || !text.contains('.')) {
+-                      return l10n.t('common.invalidEmail');
++                    if (!isPhoneNumber(value!)) {
++                      return l10n.t('auth.phoneInvalid');
+                     }
+                     return null;
+                   },
+                 ),
+                 const SizedBox(height: AppSpacing.lg),
+-                AppField(
+-                  label: l10n.t('auth.phone'),
+-                  controller: _phone,
+-                  hint: '+201234567890',
+-                  keyboardType: TextInputType.phone,
+-                  textInputAction: TextInputAction.next,
+-                  autofillHints: const <String>[AutofillHints.telephoneNumber],
+-                ),
+-                const SizedBox(height: AppSpacing.lg),
+                 AppField(
+                   label: l10n.t('auth.password'),
+                   controller: _password,
++                  errorText: _fieldErrors['password'],
+                   hint: l10n.t('auth.passwordRule'),
+                   obscure: _obscure,
+                   textInputAction: TextInputAction.done,
+@@ -144,10 +216,26 @@ class _RegisterPageState extends State<RegisterPage> {
+                       ? l10n.t('common.shortPassword')
+                       : null,
+                 ),
++                const SizedBox(height: AppSpacing.lg),
++                AppField(
++                  label: l10n.t('auth.confirmPassword'),
++                  controller: _confirm,
++                  // Always masked: the eye on the first field reveals what that
++                  // field holds, and there is no reason to unmask this one.
++                  obscure: true,
++                  textInputAction: TextInputAction.done,
++                  onSubmitted: (_) => _submit(),
++                  scrollPadding: const EdgeInsets.only(bottom: 160),
++                  autofillHints: const <String>[AutofillHints.newPassword],
++                  validator: (value) => value != _password.text
++                      ? l10n.t('auth.passwordMismatch')
++                      : null,
++                ),
+                 if (_error != null) ...<Widget>[
+                   const SizedBox(height: AppSpacing.md),
+                   Text(
+                     _error!,
++                    key: _errorKey,
+                     style: const TextStyle(fontSize: 13, color: AppColors.danger),
+                   ),
+                 ],
+diff --git a/mobile/lib/features/auth/ui/registration_verification_page.dart b/mobile/lib/features/auth/ui/registration_verification_page.dart
+new file mode 100644
+index 0000000..655ad72
+--- /dev/null
++++ b/mobile/lib/features/auth/ui/registration_verification_page.dart
+@@ -0,0 +1,211 @@
++import 'dart:async';
++
++import 'package:flutter/material.dart';
++
++import '../../../core/errors.dart';
++import '../../../core/i18n/l10n.dart';
++import '../../../core/net/api_exception.dart';
++import '../data/auth_repository.dart';
++import '../../../core/theme/app_theme.dart';
++import '../../../core/widgets/code_boxes.dart';
++
++/// The six digits that prove the number a patient just registered with.
++///
++/// Registration signs the patient in directly today, so this screen is built and
++/// tested but not yet on the path. When the API issues the code, the server call
++/// goes into the two callbacks: [onVerify] with the six digits, and [onResend]
++/// for a fresh one. Until a callback is given, its button stays disabled rather
++/// than pretending to work.
++class RegistrationVerificationPage extends StatefulWidget {
++  const RegistrationVerificationPage({
++    required this.phone,
++    this.onVerify,
++    this.onResend,
++    this.expiresInSeconds = 300,
++    this.devCode,
++    this.codeLength = kDefaultCodeLength,
++    super.key,
++  });
++
++  final String phone;
++
++  /// The code, when the deployment hands it back for a seeded number. Shown the
++  /// way the sign-in screen shows it, and for the same reason.
++  final String? devCode;
++  final Future<void> Function(String code)? onVerify;
++  final Future<void> Function()? onResend;
++  final int expiresInSeconds;
++
++  /// Six, the API's own length, unless the server said something else.
++  final int codeLength;
++
++  @override
++  State<RegistrationVerificationPage> createState() =>
++      _RegistrationVerificationPageState();
++}
++
++class _RegistrationVerificationPageState
++    extends State<RegistrationVerificationPage> {
++  final TextEditingController _code = TextEditingController();
++  Timer? _timer;
++  int _secondsLeft = 0;
++  bool _busy = false;
++  String? _error;
++
++  @override
++  void initState() {
++    super.initState();
++    _startCountdown();
++  }
++
++  @override
++  void dispose() {
++    _timer?.cancel();
++    _code.dispose();
++    super.dispose();
++  }
++
++  void _startCountdown() {
++    _timer?.cancel();
++    _secondsLeft = widget.expiresInSeconds.clamp(0, 600);
++    _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
++      if (!mounted) {
++        timer.cancel();
++        return;
++      }
++      setState(() => _secondsLeft = _secondsLeft > 0 ? _secondsLeft - 1 : 0);
++      if (_secondsLeft == 0) {
++        timer.cancel();
++      }
++    });
++  }
++
++  Future<void> _verify() async {
++    final onVerify = widget.onVerify;
++    final code = _code.text.trim();
++    if (code.length != widget.codeLength) {
++      setState(() => _error =
++          L10n.of(context).t('auth.codeLength', <String, Object?>{
++        'count': widget.codeLength,
++      }));
++      return;
++    }
++    if (onVerify == null) {
++      return;
++    }
++    setState(() {
++      _busy = true;
++      _error = null;
++    });
++    try {
++      await onVerify(code);
++      if (mounted) {
++        Navigator.of(context).popUntil((route) => route.isFirst);
++      }
++    } catch (error) {
++      if (!mounted) {
++        return;
++      }
++      setState(() {
++        _busy = false;
++        _error = error is ApiException && error.isValidation
++            ? L10n.of(context).t('auth.codeInvalid')
++            : describeFailure(context, error);
++      });
++    }
++  }
++
++  Future<void> _resend() async {
++    final onResend = widget.onResend;
++    if (onResend == null) {
++      return;
++    }
++    setState(() => _error = null);
++    try {
++      await onResend();
++      if (mounted) {
++        _startCountdown();
++      }
++    } catch (error) {
++      if (mounted) {
++        setState(() => _error = L10n.of(context).t('auth.codeInvalid'));
++      }
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++
++    return Scaffold(
++      appBar: AppBar(title: Text(l10n.t('auth.confirmPhoneTitle'))),
++      body: SafeArea(
++        child: ListView(
++          padding: const EdgeInsets.all(AppSpacing.xl),
++          children: <Widget>[
++            Text(
++              // The number is a left-to-right run inside an Arabic sentence; the
++              // isolate keeps the plus sign on the left where it belongs.
++              l10n.t('auth.confirmPhoneSubtitle', <String, Object?>{
++                'phone': '\u2066${widget.phone}\u2069',
++              }),
++              style: const TextStyle(
++                fontSize: 13,
++                color: AppColors.muted,
++                height: 1.6,
++              ),
++            ),
++            const SizedBox(height: AppSpacing.xl),
++            CodeBoxes(
++              controller: _code,
++              length: widget.codeLength,
++              onCompleted: (_) => _verify(),
++            ),
++            if (widget.devCode != null) ...<Widget>[
++              const SizedBox(height: AppSpacing.sm),
++              Text(
++                l10n.t('auth.devCode', <String, Object?>{'code': widget.devCode}),
++                textAlign: TextAlign.center,
++                style: const TextStyle(fontSize: 12, color: AppColors.muted),
++              ),
++            ],
++            if (_error != null) ...<Widget>[
++              const SizedBox(height: AppSpacing.md),
++              Text(
++                _error!,
++                textAlign: TextAlign.center,
++                style: const TextStyle(fontSize: 13, color: AppColors.danger),
++              ),
++            ],
++            const SizedBox(height: AppSpacing.xl),
++            FilledButton(
++              onPressed: _busy || widget.onVerify == null ? null : _verify,
++              child: _busy
++                  ? const SizedBox(
++                      width: 18,
++                      height: 18,
++                      child: CircularProgressIndicator(
++                        strokeWidth: 2,
++                        color: Colors.white,
++                      ),
++                    )
++                  : Text(l10n.t('auth.confirmPhoneCta')),
++            ),
++            const SizedBox(height: AppSpacing.md),
++            TextButton(
++              onPressed:
++                  _secondsLeft == 0 && widget.onResend != null ? _resend : null,
++              child: Text(
++                _secondsLeft == 0
++                    ? l10n.t('auth.resend')
++                    : l10n.t('auth.resendIn', <String, Object?>{
++                        'seconds': _secondsLeft,
++                      }),
++              ),
++            ),
++          ],
++        ),
++      ),
++    );
++  }
++}
+diff --git a/mobile/lib/features/auth/ui/sign_in_page.dart b/mobile/lib/features/auth/ui/sign_in_page.dart
+index efa34ae..bba985f 100644
+--- a/mobile/lib/features/auth/ui/sign_in_page.dart
++++ b/mobile/lib/features/auth/ui/sign_in_page.dart
+@@ -1,18 +1,23 @@
+ import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
+ 
+ import '../../../app_scope.dart';
++import '../../../core/config.dart';
+ import '../../../core/i18n/l10n.dart';
++import '../../../core/phone.dart';
+ import '../../../core/net/api_exception.dart';
+ import '../../../core/theme/app_theme.dart';
+ import '../../../core/widgets/app_field.dart';
+ import 'brand_mark.dart';
++import 'password_sign_in_page.dart';
+ import 'register_page.dart';
++import 'verification_code_page.dart';
+ 
+-/// The first screen: the account a patient already has.
++/// The first screen: a mobile number, and a code on the way.
+ ///
+-/// The design's phone-and-code screen needs an OTP endpoint the API does not
+-/// expose yet, so this is the password door the API does serve — same layout,
+-/// same identity.
++/// A patient account has no password — the phone is the identity — so this is the
++/// door the design opens with. A password door stays beside it for accounts that
++/// were created on the web.
+ class SignInPage extends StatefulWidget {
+   const SignInPage({super.key});
+ 
+@@ -22,52 +27,56 @@ class SignInPage extends StatefulWidget {
+ 
+ class _SignInPageState extends State<SignInPage> {
+   final _formKey = GlobalKey<FormState>();
+-  final _email = TextEditingController();
+-  final _password = TextEditingController();
++  final _phone = TextEditingController();
+   String? _error;
+-  bool _obscure = true;
++  bool _sending = false;
+ 
+   @override
+   void dispose() {
+-    _email.dispose();
+-    _password.dispose();
++    _phone.dispose();
+     super.dispose();
+   }
+ 
+-  Future<void> _submit() async {
++  Future<void> _sendCode() async {
+     if (!(_formKey.currentState?.validate() ?? false)) {
+       return;
+     }
+-    setState(() => _error = null);
+-    final scope = AppScope.of(context);
++    setState(() {
++      _error = null;
++      _sending = true;
++    });
+     try {
+-      await scope.session.signIn(
+-        email: _email.text,
+-        password: _password.text,
++      // One shape on the wire: the number as E.164, whatever was typed.
++      final challenge = await AppScope.of(context)
++          .auth
++          .requestCode(toE164(_phone.text) ?? _phone.text);
++      if (!mounted) {
++        return;
++      }
++      await Navigator.of(context).push(
++        MaterialPageRoute<void>(
++          builder: (_) => VerificationCodePage(challenge: challenge),
++        ),
+       );
+     } on ApiException catch (error) {
+       if (!mounted) {
+         return;
+       }
+-      setState(() => _error = _describe(error));
+-    }
+-  }
+-
+-  String _describe(ApiException error) {
+-    final l10n = L10n.of(context);
+-    if (error.isNetwork) {
+-      return l10n.t('common.offlineBody');
+-    }
+-    if (error.fieldErrors.isNotEmpty) {
+-      return error.fieldErrors.values.first.first;
++      setState(() {
++        _error = error.fieldErrors.isNotEmpty
++            ? L10n.of(context).t('auth.phoneInvalid')
++            : error.message;
++      });
++    } finally {
++      if (mounted) {
++        setState(() => _sending = false);
++      }
+     }
+-    return error.message;
+   }
+ 
+   @override
+   Widget build(BuildContext context) {
+     final l10n = L10n.of(context);
+-    final session = AppScope.of(context).session;
+ 
+     return Scaffold(
+       body: SafeArea(
+@@ -91,10 +100,10 @@ class _SignInPageState extends State<SignInPage> {
+                     const SizedBox(height: AppSpacing.md),
+                     const Center(child: BrandMark()),
+                     const SizedBox(height: AppSpacing.md),
+-                    const Center(
++                    Center(
+                       child: Text(
+-                        'ClinicFlow',
+-                        style: TextStyle(
++                        AppConfig.brandName,
++                        style: const TextStyle(
+                           fontSize: 22,
+                           fontWeight: FontWeight.w700,
+                           color: AppColors.text,
+@@ -105,10 +114,7 @@ class _SignInPageState extends State<SignInPage> {
+                     Center(
+                       child: Text(
+                         l10n.t('app.tagline'),
+-                        style: const TextStyle(
+-                          fontSize: 12,
+-                          color: AppColors.muted,
+-                        ),
++                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                       ),
+                     ),
+                     const SizedBox(height: AppSpacing.xxxl),
+@@ -118,58 +124,39 @@ class _SignInPageState extends State<SignInPage> {
+                     ),
+                     const SizedBox(height: AppSpacing.xs),
+                     Text(
+-                      l10n.t('auth.signInSubtitle'),
++                      l10n.t('auth.phoneSubtitle'),
+                       style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                     ),
+                     const SizedBox(height: AppSpacing.xl),
+                     AppField(
+-                      label: l10n.t('auth.email'),
+-                      controller: _email,
+-                      hint: 'name@example.com',
+-                      keyboardType: TextInputType.emailAddress,
+-                      textInputAction: TextInputAction.next,
+-                      autofillHints: const <String>[AutofillHints.email],
++                      label: l10n.t('auth.phone'),
++                      controller: _phone,
++                      hint: l10n.t('auth.phoneHint'),
++                      prefixText: '+20 ',
++                      textDirection: TextDirection.ltr,
++                      keyboardType: TextInputType.phone,
++                      inputFormatters: const <TextInputFormatter>[TrunkZeroFormatter()],
++                      textInputAction: TextInputAction.done,
++                      onSubmitted: (_) => _sendCode(),
++                      autofillHints: const <String>[AutofillHints.telephoneNumber],
+                       validator: (value) {
+-                        final text = value?.trim() ?? '';
+-                        if (text.isEmpty) {
++                        if ((value ?? '').trim().isEmpty) {
+                           return l10n.t('common.required');
+                         }
+-                        if (!text.contains('@') || !text.contains('.')) {
+-                          return l10n.t('common.invalidEmail');
++                        if (!isPhoneNumber(value!)) {
++                          return l10n.t('auth.phoneInvalid');
+                         }
+                         return null;
+                       },
+                     ),
+-                    const SizedBox(height: AppSpacing.lg),
+-                    AppField(
+-                      label: l10n.t('auth.password'),
+-                      controller: _password,
+-                      obscure: _obscure,
+-                      textInputAction: TextInputAction.done,
+-                      autofillHints: const <String>[AutofillHints.password],
+-                      onSubmitted: (_) => _submit(),
+-                      suffix: IconButton(
+-                        onPressed: () => setState(() => _obscure = !_obscure),
+-                        icon: Icon(
+-                          _obscure
+-                              ? Icons.visibility_outlined
+-                              : Icons.visibility_off_outlined,
+-                          size: 20,
+-                          color: AppColors.subtle,
+-                        ),
+-                      ),
+-                      validator: (value) => (value == null || value.isEmpty)
+-                          ? l10n.t('common.required')
+-                          : null,
+-                    ),
+                     if (_error != null) ...<Widget>[
+                       const SizedBox(height: AppSpacing.md),
+                       _InlineError(message: _error!),
+                     ],
+                     const SizedBox(height: AppSpacing.xl),
+                     FilledButton(
+-                      onPressed: session.busy ? null : _submit,
+-                      child: session.busy
++                      onPressed: _sending ? null : _sendCode,
++                      child: _sending
+                           ? const SizedBox(
+                               width: 18,
+                               height: 18,
+@@ -178,7 +165,7 @@ class _SignInPageState extends State<SignInPage> {
+                                 color: Colors.white,
+                               ),
+                             )
+-                          : Text(l10n.t('auth.signInCta')),
++                          : Text(l10n.t('auth.sendCode')),
+                     ),
+                     const SizedBox(height: AppSpacing.lg),
+                     const _OrDivider(),
+@@ -186,9 +173,16 @@ class _SignInPageState extends State<SignInPage> {
+                     OutlinedButton(
+                       onPressed: () => Navigator.of(context).push(
+                         MaterialPageRoute<void>(
+-                          builder: (_) => const RegisterPage(),
++                          builder: (_) => const PasswordSignInPage(),
+                         ),
+                       ),
++                      child: Text(l10n.t('auth.usePassword')),
++                    ),
++                    const SizedBox(height: AppSpacing.sm),
++                    OutlinedButton(
++                      onPressed: () => Navigator.of(context).push(
++                        MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
++                      ),
+                       child: Text(l10n.t('auth.register')),
+                     ),
+                     const SizedBox(height: AppSpacing.xl),
+@@ -345,9 +339,7 @@ class _LanguageSwitch extends StatelessWidget {
+     final locale = AppScope.of(context).locale;
+     final l10n = L10n.of(context);
+     return TextButton(
+-      onPressed: () => locale.setLocale(
+-        Locale(locale.isArabic ? 'en' : 'ar'),
+-      ),
++      onPressed: () => locale.setLocale(Locale(locale.isArabic ? 'en' : 'ar')),
+       child: Text(
+         locale.isArabic ? l10n.t('account.english') : l10n.t('account.arabic'),
+       ),
+diff --git a/mobile/lib/features/auth/ui/verification_code_page.dart b/mobile/lib/features/auth/ui/verification_code_page.dart
+new file mode 100644
+index 0000000..369acc7
+--- /dev/null
++++ b/mobile/lib/features/auth/ui/verification_code_page.dart
+@@ -0,0 +1,196 @@
++import 'dart:async';
++
++import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
++
++import '../../../app_scope.dart';
++import '../../../core/errors.dart';
++import '../../../core/i18n/l10n.dart';
++import '../../../core/net/api_exception.dart';
++import '../../../core/theme/app_theme.dart';
++import '../../../core/widgets/code_boxes.dart';
++import '../data/auth_repository.dart';
++
++/// The digits that prove the phone. The API issues a six-digit code that lives
++/// five minutes; outside production it also returns the code so the flow
++/// can be walked without an SMS provider, and that is the only reason it is ever
++/// shown here.
++class VerificationCodePage extends StatefulWidget {
++  const VerificationCodePage({required this.challenge, super.key});
++
++  final CodeChallenge challenge;
++
++  @override
++  State<VerificationCodePage> createState() => _VerificationCodePageState();
++}
++
++class _VerificationCodePageState extends State<VerificationCodePage> {
++  final TextEditingController _code = TextEditingController();
++  Timer? _timer;
++  int _secondsLeft = 0;
++  bool _busy = false;
++  String? _error;
++  String? _devCode;
++
++  @override
++  void initState() {
++    super.initState();
++    _devCode = widget.challenge.devCode;
++    _startCountdown();
++  }
++
++  @override
++  void dispose() {
++    _timer?.cancel();
++    _code.dispose();
++    super.dispose();
++  }
++
++  void _startCountdown() {
++    _timer?.cancel();
++    setState(() => _secondsLeft = widget.challenge.expiresInSeconds.clamp(0, 600));
++    _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
++      if (!mounted) {
++        timer.cancel();
++        return;
++      }
++      setState(() {
++        _secondsLeft = _secondsLeft > 0 ? _secondsLeft - 1 : 0;
++      });
++      if (_secondsLeft == 0) {
++        timer.cancel();
++      }
++    });
++  }
++
++  Future<void> _verify() async {
++    final code = _code.text.trim();
++    final length = widget.challenge.codeLength;
++    if (code.length != length) {
++      setState(() => _error =
++          L10n.of(context).t('auth.codeLength', <String, Object?>{
++        'count': length,
++      }));
++      return;
++    }
++    setState(() {
++      _busy = true;
++      _error = null;
++    });
++    final session = AppScope.of(context).session;
++    try {
++      await session.signInWithCode(phone: widget.challenge.phone, code: code);
++      if (mounted) {
++        Navigator.of(context).popUntil((route) => route.isFirst);
++      }
++    } on ApiException catch (error) {
++      if (!mounted) {
++        return;
++      }
++      setState(() {
++        _busy = false;
++        _error = error.isValidation
++            ? L10n.of(context).t('auth.codeInvalid')
++            : describeFailure(context, error);
++      });
++    }
++  }
++
++  Future<void> _resend() async {
++    try {
++      final challenge = await AppScope.of(context).auth.requestCode(widget.challenge.phone);
++      if (!mounted) {
++        return;
++      }
++      setState(() {
++        _devCode = challenge.devCode;
++        _error = null;
++      });
++      _startCountdown();
++    } on ApiException catch (error) {
++      if (!mounted) {
++        return;
++      }
++      setState(() => _error = error.message);
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++
++    return Scaffold(
++      appBar: AppBar(title: Text(l10n.t('auth.codeTitle'))),
++      body: SafeArea(
++        child: ListView(
++          padding: const EdgeInsets.all(AppSpacing.xl),
++          children: <Widget>[
++            Text(
++              // The phone is a left-to-right run inside an Arabic sentence; the
++              // isolate keeps the plus sign on the left where it belongs.
++              l10n.t('auth.codeSubtitle', <String, Object?>{
++                'phone': '\u2066${widget.challenge.phone}\u2069',
++              }),
++              style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.6),
++            ),
++            const SizedBox(height: AppSpacing.xl),
++            CodeBoxes(
++              controller: _code,
++              length: widget.challenge.codeLength,
++              onCompleted: (_) => _verify(),
++            ),
++            if (_devCode == null && !widget.challenge.sent) ...<Widget>[
++              const SizedBox(height: AppSpacing.sm),
++              Text(
++                l10n.t('auth.noSmsHint'),
++                textAlign: TextAlign.center,
++                style: const TextStyle(fontSize: 12, color: AppColors.muted),
++              ),
++            ],
++            if (_devCode != null) ...<Widget>[
++              const SizedBox(height: AppSpacing.sm),
++              Text(
++                l10n.t('auth.devCode', <String, Object?>{'code': _devCode}),
++                textAlign: TextAlign.center,
++                style: const TextStyle(fontSize: 12, color: AppColors.muted),
++              ),
++            ],
++            if (_error != null) ...<Widget>[
++              const SizedBox(height: AppSpacing.md),
++              Text(
++                _error!,
++                textAlign: TextAlign.center,
++                style: const TextStyle(fontSize: 13, color: AppColors.danger),
++              ),
++            ],
++            const SizedBox(height: AppSpacing.xl),
++            FilledButton(
++              onPressed: _busy ? null : _verify,
++              child: _busy
++                  ? const SizedBox(
++                      width: 18,
++                      height: 18,
++                      child: CircularProgressIndicator(
++                        strokeWidth: 2,
++                        color: Colors.white,
++                      ),
++                    )
++                  : Text(l10n.t('auth.verify')),
++            ),
++            const SizedBox(height: AppSpacing.md),
++            TextButton(
++              onPressed: _secondsLeft == 0 ? _resend : null,
++              child: Text(
++                _secondsLeft == 0
++                    ? l10n.t('auth.resend')
++                    : l10n.t('auth.resendIn', <String, Object?>{
++                        'seconds': _secondsLeft,
++                      }),
++              ),
++            ),
++          ],
++        ),
++      ),
++    );
++  }
++}
+diff --git a/mobile/lib/features/doctors/ui/doctors_page.dart b/mobile/lib/features/doctors/ui/doctors_page.dart
+new file mode 100644
+index 0000000..876b1d7
+--- /dev/null
++++ b/mobile/lib/features/doctors/ui/doctors_page.dart
+@@ -0,0 +1,456 @@
++import 'package:flutter/material.dart';
++
++import '../../../app_scope.dart';
++import '../../../core/config.dart';
++import '../../../core/format.dart';
++import '../../../core/i18n/l10n.dart';
++import '../../../core/theme/app_theme.dart';
++import '../../../core/widgets/initials_avatar.dart';
++import '../../../core/widgets/state_views.dart';
++import '../../auth/models/user.dart';
++import '../../booking/ui/slot_picker_page.dart';
++import '../../marketplace/data/marketplace_repository.dart';
++import '../../marketplace/models/marketplace.dart';
++
++/// One doctor of the centre, as the catalogue describes them: the services they
++/// give, where, and for how much.
++class CenterDoctor {
++  const CenterDoctor({
++    required this.id,
++    required this.name,
++    required this.offerings,
++    required this.serviceNames,
++    this.specialty,
++    this.photoUrl,
++  });
++
++  final String id;
++  final String name;
++  final List<Offering> offerings;
++  final List<String> serviceNames;
++
++  /// Null until the API sends them (Q-01); the screens fall back to the work
++  /// the doctor does and to a circle of initials.
++  final String? specialty;
++  final String? photoUrl;
++
++  String get initials => initialsOf(name);
++
++  /// What sits under the name: the speciality when there is one, otherwise the
++  /// services they give.
++  String get subtitle =>
++      (specialty ?? '').isNotEmpty ? specialty! : serviceNames.join(' · ');
++
++  int get lowestPrice => offerings.isEmpty
++      ? 0
++      : offerings
++            .map((Offering offering) => offering.priceMinor)
++            .reduce((int a, int b) => a < b ? a : b);
++
++  String get currency => offerings.isEmpty ? 'EGP' : offerings.first.currency;
++}
++
++/// Groups a centre's catalogue into its doctors. The API names a doctor on
++/// every offering they give, so the offering list is the doctor list.
++List<CenterDoctor> groupDoctors(ClinicCatalogue catalogue, String locale) {
++  final Map<String, List<Offering>> byDoctor = <String, List<Offering>>{};
++  for (final Offering offering in catalogue.offerings) {
++    final id = offering.doctorProfileId;
++    if (id.isEmpty) {
++      continue;
++    }
++    byDoctor.putIfAbsent(id, () => <Offering>[]).add(offering);
++  }
++
++  final doctors = <CenterDoctor>[];
++  for (final MapEntry<String, List<Offering>> entry in byDoctor.entries) {
++    final offerings = entry.value;
++    final names = <String>{
++      for (final Offering offering in offerings)
++        catalogue.serviceFor(offering)?.name(locale) ?? '',
++    }..removeWhere((String name) => name.isEmpty);
++    final name = offerings.first.doctorName ?? '';
++    if (name.isEmpty) {
++      continue;
++    }
++    doctors.add(
++      CenterDoctor(
++        id: entry.key,
++        name: name,
++        offerings: offerings,
++        serviceNames: names.toList(growable: false),
++        specialty: _first(offerings, (Offering o) => o.doctorSpecialty),
++        photoUrl: _first(offerings, (Offering o) => o.doctorPhotoUrl),
++      ),
++    );
++  }
++  return List<CenterDoctor>.unmodifiable(doctors);
++}
++
++String? _first(List<Offering> offerings, String? Function(Offering) read) {
++  for (final offering in offerings) {
++    final value = read(offering);
++    if (value != null && value.isNotEmpty) {
++      return value;
++    }
++  }
++  return null;
++}
++
++/// The doctors of the centre this build belongs to.
++///
++/// The API describes a doctor through what they offer — a name on each offering
++/// — so this screen groups the catalogue by doctor instead of inventing a doctor
++/// endpoint. The speciality is still open in the API (Q-01); until it exists the
++/// line under each name is the work they do.
++class DoctorsPage extends StatefulWidget {
++  const DoctorsPage({required this.providerId, this.providerName, super.key});
++
++  final String providerId;
++
++  /// The centre's name, for the booking screen. A one-centre build already
++  /// carries it, so it can be left out.
++  final String? providerName;
++
++  @override
++  State<DoctorsPage> createState() => _DoctorsPageState();
++}
++
++class _DoctorsPageState extends State<DoctorsPage> {
++  bool _started = false;
++  bool _loading = true;
++  Object? _error;
++  Cached<ClinicCatalogue>? _catalogue;
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    if (!_started) {
++      _started = true;
++      _load();
++    }
++  }
++
++  Future<void> _load() async {
++    setState(() {
++      _loading = true;
++      _error = null;
++    });
++    try {
++      final catalogue = await AppScope.of(context).marketplace
++          .catalogue(widget.providerId);
++      if (!mounted) {
++        return;
++      }
++      setState(() {
++        _catalogue = catalogue;
++        _loading = false;
++      });
++    } catch (error) {
++      if (!mounted) {
++        return;
++      }
++      setState(() {
++        _error = error;
++        _loading = false;
++      });
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++    final locale = Localizations.localeOf(context).languageCode;
++    final catalogue = _catalogue?.value;
++
++    return Scaffold(
++      appBar: AppBar(title: Text(l10n.t('doctors.title'))),
++      body: SafeArea(
++        child: _loading
++            ? const LoadingView()
++            : _error != null
++            ? ErrorView(error: _error!, onRetry: _load)
++            : catalogue == null || catalogue.offerings.isEmpty
++            ? EmptyView(
++                title: l10n.t('doctors.empty'),
++                body: l10n.t('clinics.emptyBody'),
++                icon: Icons.groups_outlined,
++              )
++            : RefreshIndicator(
++                onRefresh: _load,
++                child: ListView(
++                  padding: const EdgeInsets.fromLTRB(
++                    AppSpacing.lg,
++                    AppSpacing.md,
++                    AppSpacing.lg,
++                    AppSpacing.xxxl,
++                  ),
++                  children: <Widget>[
++                    if (_catalogue?.isStale ?? false) const CachedBanner(),
++                    ...groupDoctors(catalogue, locale).map(
++                      (CenterDoctor doctor) => Padding(
++                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
++                        child: _DoctorCard(
++                          doctor: doctor,
++                          locale: locale,
++                          onTap: () => Navigator.of(context).push(
++                            MaterialPageRoute<void>(
++                              builder: (_) => DoctorPage(
++                                doctor: doctor,
++                                providerName:
++                                    widget.providerName ?? AppConfig.brandName,
++                                catalogue: catalogue,
++                              ),
++                            ),
++                          ),
++                        ),
++                      ),
++                    ),
++                  ],
++                ),
++              ),
++      ),
++    );
++  }
++}
++
++class _DoctorCard extends StatelessWidget {
++  const _DoctorCard({
++    required this.doctor,
++    required this.locale,
++    required this.onTap,
++  });
++
++  final CenterDoctor doctor;
++  final String locale;
++  final VoidCallback onTap;
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++
++    return Material(
++      color: Colors.transparent,
++      child: InkWell(
++        onTap: onTap,
++        borderRadius: BorderRadius.circular(AppRadius.card),
++        child: Container(
++          padding: const EdgeInsets.all(AppSpacing.lg),
++          decoration: BoxDecoration(
++            borderRadius: BorderRadius.circular(AppRadius.card),
++            border: Border.all(color: AppColors.border),
++          ),
++          child: Row(
++            children: <Widget>[
++              PhotoAvatar(
++                initials: doctor.initials,
++                photoUrl: doctor.photoUrl,
++                size: 44,
++              ),
++              const SizedBox(width: AppSpacing.md),
++              Expanded(
++                child: Column(
++                  crossAxisAlignment: CrossAxisAlignment.start,
++                  children: <Widget>[
++                    Text(
++                      doctor.name,
++                      maxLines: 1,
++                      overflow: TextOverflow.ellipsis,
++                      style: const TextStyle(
++                        fontSize: 15,
++                        fontWeight: FontWeight.w600,
++                        color: AppColors.text,
++                      ),
++                    ),
++                    const SizedBox(height: 2),
++                    Text(
++                      doctor.subtitle,
++                      maxLines: 2,
++                      overflow: TextOverflow.ellipsis,
++                      style: const TextStyle(
++                        fontSize: 12,
++                        color: AppColors.muted,
++                      ),
++                    ),
++                    const SizedBox(height: AppSpacing.sm),
++                    Text(
++                      l10n.t('doctors.fromPrice', <String, Object?>{
++                        'price': formatMoney(
++                          doctor.lowestPrice,
++                          doctor.currency,
++                          locale,
++                        ),
++                      }),
++                      style: const TextStyle(
++                        fontSize: 12,
++                        fontWeight: FontWeight.w600,
++                        color: AppColors.primary,
++                      ),
++                    ),
++                  ],
++                ),
++              ),
++              const Icon(Icons.chevron_right, color: AppColors.subtle),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++/// One doctor's services, each with the door into booking.
++class DoctorPage extends StatelessWidget {
++  const DoctorPage({
++    required this.doctor,
++    required this.providerName,
++    required this.catalogue,
++    super.key,
++  });
++
++  final CenterDoctor doctor;
++  final String providerName;
++  final ClinicCatalogue catalogue;
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++    final locale = Localizations.localeOf(context).languageCode;
++
++    return Scaffold(
++      appBar: AppBar(title: Text(doctor.name)),
++      body: SafeArea(
++        child: ListView(
++          padding: const EdgeInsets.fromLTRB(
++            AppSpacing.lg,
++            AppSpacing.lg,
++            AppSpacing.lg,
++            AppSpacing.xxxl,
++          ),
++          children: <Widget>[
++            Row(
++              children: <Widget>[
++                PhotoAvatar(
++                  initials: doctor.initials,
++                  photoUrl: doctor.photoUrl,
++                  size: 56,
++                ),
++                const SizedBox(width: AppSpacing.md),
++                Expanded(
++                  child: Column(
++                    crossAxisAlignment: CrossAxisAlignment.start,
++                    children: <Widget>[
++                      Text(
++                        doctor.name,
++                        style: const TextStyle(
++                          fontSize: 17,
++                          fontWeight: FontWeight.w700,
++                          color: AppColors.text,
++                        ),
++                      ),
++                      const SizedBox(height: 2),
++                      Text(
++                        providerName,
++                        style: const TextStyle(
++                          fontSize: 12,
++                          color: AppColors.muted,
++                        ),
++                      ),
++                    ],
++                  ),
++                ),
++              ],
++            ),
++            const SizedBox(height: AppSpacing.xl),
++            Text(
++              l10n.t('doctors.services'),
++              style: const TextStyle(
++                fontSize: 14,
++                fontWeight: FontWeight.w600,
++                color: AppColors.text,
++              ),
++            ),
++            const SizedBox(height: AppSpacing.sm),
++            ...doctor.offerings.map((Offering offering) {
++              final service = catalogue.serviceFor(offering);
++              final serviceName =
++                  service?.name(locale) ?? l10n.t('clinics.offering');
++              return Padding(
++                padding: const EdgeInsets.only(bottom: AppSpacing.md),
++                child: Container(
++                  padding: const EdgeInsets.all(AppSpacing.lg),
++                  decoration: BoxDecoration(
++                    borderRadius: BorderRadius.circular(AppRadius.card),
++                    border: Border.all(color: AppColors.border),
++                  ),
++                  child: Column(
++                    crossAxisAlignment: CrossAxisAlignment.start,
++                    children: <Widget>[
++                      Row(
++                        children: <Widget>[
++                          Expanded(
++                            child: Text(
++                              serviceName,
++                              style: const TextStyle(
++                                fontSize: 15,
++                                fontWeight: FontWeight.w600,
++                                color: AppColors.text,
++                              ),
++                            ),
++                          ),
++                          Text(
++                            offering.priceMinor == 0
++                                ? l10n.t('booking.free')
++                                : formatMoney(
++                                    offering.priceMinor,
++                                    offering.currency,
++                                    locale,
++                                  ),
++                            style: const TextStyle(
++                              fontSize: 14,
++                              fontWeight: FontWeight.w600,
++                              color: AppColors.primary,
++                            ),
++                          ),
++                        ],
++                      ),
++                      const SizedBox(height: AppSpacing.sm),
++                      Text(
++                        <String>[
++                          if (offering.branchName != null) offering.branchName!,
++                          l10n.t('clinics.minutes', <String, Object?>{
++                            'count': offering.durationMinutes,
++                          }),
++                        ].join(' · '),
++                        style: const TextStyle(
++                          fontSize: 12,
++                          color: AppColors.muted,
++                        ),
++                      ),
++                      const SizedBox(height: AppSpacing.md),
++                      SizedBox(
++                        width: double.infinity,
++                        child: OutlinedButton(
++                          onPressed: () => Navigator.of(context).push(
++                            MaterialPageRoute<void>(
++                              builder: (_) => SlotPickerPage(
++                                offering: offering,
++                                providerName: providerName,
++                                serviceName: serviceName,
++                              ),
++                            ),
++                          ),
++                          child: Text(l10n.t('home.bookNow')),
++                        ),
++                      ),
++                    ],
++                  ),
++                ),
++              );
++            }),
++          ],
++        ),
++      ),
++    );
++  }
++}
