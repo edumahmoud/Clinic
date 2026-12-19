@@ -350,28 +350,14 @@ class _DoctorCardState extends State<DoctorCard> {
     final doctor = widget.doctor;
     final Color accent = doctorCardColor(widget.cardColor, doctor.id);
 
-    final Widget face = Container(
-      // A white ring and a glow of the doctor's own colour: the face lifts off
-      // the surface instead of sitting flat on it.
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white,
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: accent.withValues(alpha: 0.38),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: DoctorAvatar(
-        name: doctor.name,
-        id: doctor.id,
-        gender: doctor.gender,
-        photoUrl: doctor.photoUrl,
-        size: widget.avatarSize,
-      ),
+    // The face sits straight on the tint: no ring, no glow, nothing drawn
+    // around it.
+    final Widget face = DoctorAvatar(
+      name: doctor.name,
+      id: doctor.id,
+      gender: doctor.gender,
+      photoUrl: doctor.photoUrl,
+      size: widget.avatarSize,
     );
 
     return AnimatedScale(

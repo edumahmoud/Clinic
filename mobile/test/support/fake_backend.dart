@@ -436,7 +436,9 @@ class FakeBackend {
         'from': '2026-12-19',
         'to': '2027-01-02',
         'slots': <Map<String, dynamic>>[
-          for (final minute in <int>[0, 30, 60])
+          // A day with a gap in it: 11:00 and 11:30 are not free, so the
+          // screen has to show them as taken.
+          for (final minute in <int>[0, 30, 120])
             <String, dynamic>{
               'id': 'slot-$minute',
               'starts_at': start

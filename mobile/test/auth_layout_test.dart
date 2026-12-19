@@ -99,6 +99,23 @@ void main() {
     expect(block.top, greaterThan(80));
   });
 
+  for (final String locale in <String>['ar', 'en']) {
+    testWidgets('create account ends on the phone, no scroll, $locale', (
+      tester,
+    ) async {
+      final harness = await harnessFor(tester, locale: locale);
+      await tester.pumpWidget(harness.screen(const RegisterPage()));
+      await tester.pump();
+
+      final ScrollPosition position =
+          tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+      expect(position.maxScrollExtent, 0,
+          reason: 'the whole form, footer included, fits a 390x844 phone');
+      final Rect footer = tester.getRect(find.byType(AuthFooter));
+      expect(footer.bottom, lessThanOrEqualTo(844 - AppSpacing.xxl));
+    });
+  }
+
   testWidgets('every auth page fills the page, footer or not', (tester) async {
     final List<Widget> pages = <Widget>[
       const PasswordSignInPage(),
@@ -126,12 +143,27 @@ void main() {
 
       final double headerBottom =
           tester.getRect(find.byType(CoralWaveHeader)).bottom;
+      final Rect group =
+          tester.getRect(find.byKey(const ValueKey<String>('auth.body')));
+      // What is above the form and what is below it, in the white page.
+      final double gapAbove = group.top - headerBottom;
+      final Finder footerFinder = find.byType(AuthFooter);
+      final double gapBelow = footerFinder.evaluate().isNotEmpty
+          ? tester.getRect(footerFinder).top - group.bottom
+          : 844 - AppSpacing.xxl - group.bottom;
+      // ignore: avoid_print
+      print('${page.runtimeType} gapAbove=$gapAbove gapBelow=$gapBelow');
       final double above = tester.getRect(find.byType(AuthTitle)).top -
           headerBottom;
       // ignore: avoid_print
       print('${page.runtimeType} above=$above');
       expect(above, greaterThanOrEqualTo(AppSpacing.lg),
           reason: 'the form starts under the coral, never under it');
+      // Evenly distributed, not dumped in one band: the gap under the coral
+      // and the gap under the form (down to the footer, when there is one)
+      // are the same.
+      expect((gapAbove - gapBelow).abs(), lessThan(20),
+          reason: 'the space above and below the form is even');
 
       final ScrollPosition position =
           tester.state<ScrollableState>(find.byType(Scrollable).first).position;

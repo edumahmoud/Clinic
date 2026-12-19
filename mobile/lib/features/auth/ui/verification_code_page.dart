@@ -153,6 +153,9 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
       subtitle: l10n.t('auth.codeSubtitle', <String, Object?>{
         'phone': '\u2066${widget.challenge.phone}\u2069',
       }),
+      // A short page: the coral takes a smaller share and the group below it
+      // sits tight, so the space is even above and below instead of a band.
+      headerRatio: 0.26,
       children: <Widget>[
         CodeBoxes(
           controller: _code,

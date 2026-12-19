@@ -8,13 +8,25 @@ import '../../../core/theme/app_theme.dart';
 /// A centre's own build replaces it with the logo the build script bundled, so
 /// the first screen somebody sees carries their clinic's mark, not ours.
 class BrandMark extends StatelessWidget {
-  const BrandMark({this.size = 56, super.key});
+  const BrandMark({this.size = 56, this.bare = false, super.key});
 
   final double size;
+
+  /// The mark alone, with no plate behind it: the artwork has its own
+  /// transparent ground, so it sits straight on whatever is behind it.
+  final bool bare;
 
   @override
   Widget build(BuildContext context) {
     final icon = AppConfig.centerIcon.trim();
+    if (icon.isEmpty && bare) {
+      return Image.asset(
+        'assets/branding/itqan_logo.png',
+        height: size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _designMark(),
+      );
+    }
     if (icon.isEmpty) {
       return _designMark();
     }

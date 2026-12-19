@@ -135,6 +135,9 @@ class _RegisterPageState extends State<RegisterPage> {
     return AuthScaffold(
       title: l10n.t('auth.registerTitle'),
       subtitle: l10n.t('auth.registerSubtitle'),
+      // Four fields and their labels are taller than the other forms, so the
+      // coral gives up some height here and the page still ends on the phone.
+      headerRatio: 0.30,
       children: <Widget>[
         Form(
           key: _formKey,
@@ -152,7 +155,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     ? l10n.t('common.required')
                     : null,
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
               AuthField(
                 label: l10n.t('auth.phone'),
                 icon: Icons.smartphone_rounded,
@@ -177,7 +180,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   return null;
                 },
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
               AuthField(
                 label: l10n.t('auth.password'),
                 icon: Icons.lock_outline_rounded,
@@ -202,7 +205,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     ? l10n.t('common.shortPassword')
                     : null,
               ),
-              const SizedBox(height: AppSpacing.lg),
+              const SizedBox(height: AppSpacing.md),
               AuthField(
                 label: l10n.t('auth.confirmPassword'),
                 icon: Icons.lock_reset_rounded,

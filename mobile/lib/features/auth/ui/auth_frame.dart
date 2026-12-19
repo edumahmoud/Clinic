@@ -22,7 +22,7 @@ class AuthScaffold extends StatelessWidget {
     this.footerSpace = 0,
     this.topAction,
     this.showBack = true,
-    this.headerRatio = 0.40,
+    this.headerRatio = 0.32,
     super.key,
   });
 
@@ -51,7 +51,9 @@ class AuthScaffold extends StatelessWidget {
     // keeps its size when a field is focused.
     final double screenHeight = MediaQuery.sizeOf(context).height;
     final double headerHeight =
-        (screenHeight * headerRatio).clamp(230.0, 400.0);
+        (screenHeight * headerRatio).clamp(200.0, 400.0);
+    // One mark size on every auth screen, whatever the coral's own height is.
+    final double markSize = (screenHeight * 0.19).clamp(96.0, 190.0);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -83,7 +85,7 @@ class AuthScaffold extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    CoralWaveHeader(height: headerHeight),
+                    CoralWaveHeader(height: headerHeight, markSize: markSize),
                     ConstrainedBox(
                       constraints: BoxConstraints(minHeight: whiteMin),
                       child: Padding(
@@ -107,9 +109,23 @@ class AuthScaffold extends StatelessWidget {
                                       CrossAxisAlignment.stretch,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: <Widget>[
-                                    AuthTitle(title: title, subtitle: subtitle),
-                                    const SizedBox(height: AppSpacing.xl),
-                                    ...children,
+                                    // One tight group: the heading and the form
+                                    // move together, and the space around the
+                                    // group is what gets distributed.
+                                    Column(
+                                      key: const ValueKey<String>('auth.body'),
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: <Widget>[
+                                        AuthTitle(
+                                          title: title,
+                                          subtitle: subtitle,
+                                        ),
+                                        const SizedBox(height: AppSpacing.xl),
+                                        ...children,
+                                      ],
+                                    ),
                                   ],
                                 ),
                               ),
@@ -184,9 +200,13 @@ class _CoralIconButton extends StatelessWidget {
 
 /// The coral block and its wave.
 class CoralWaveHeader extends StatelessWidget {
-  const CoralWaveHeader({required this.height, super.key});
+  const CoralWaveHeader({required this.height, this.markSize, super.key});
 
   final double height;
+
+  /// The mark's own size, passed in so it reads the same on every screen even
+  /// when the coral behind it is shorter.
+  final double? markSize;
 
   @override
   Widget build(BuildContext context) {
@@ -198,8 +218,11 @@ class CoralWaveHeader extends StatelessWidget {
         painter: _WavePainter(mirror: rtl),
         child: Align(
           alignment: const Alignment(0, -0.2),
-          // Its own fixed size, independent of the block behind it.
-          child: const BrandMark(size: 120),
+          // Its own fixed size, independent of the block behind it, and no
+          // plate around it: the mark is the anchor of the coral, not a tile
+          // sitting on it. It is sized against the block so it reads the same
+          // on every screen and in both languages.
+          child: BrandMark(size: markSize ?? (height * 0.46).clamp(96.0, 190.0), bare: true),
         ),
       ),
     );

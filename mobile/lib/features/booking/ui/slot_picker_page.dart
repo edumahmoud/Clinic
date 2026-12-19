@@ -270,40 +270,15 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
             },
           ),
         ),
-        const SizedBox(height: AppSpacing.xl),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: daySlots.map((slot) {
-            final selected = _selected?.id == slot.id;
-            return GestureDetector(
-              onTap: () => setState(() => _selected = slot),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.md,
-                ),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? AppColors.primarySoft
-                      : AppColors.background,
-                  borderRadius: BorderRadius.circular(AppRadius.field),
-                  border: Border.all(
-                    color: selected ? AppColors.primary : AppColors.border,
-                    width: selected ? 1.4 : 1,
-                  ),
-                ),
-                child: Text(
-                  formatTime(slot.startsAt, locale),
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: selected ? AppColors.primaryDark : AppColors.text,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
+        const SizedBox(height: AppSpacing.lg),
+        // The day's own schedule as a grid: the times the doctor is free in the
+        // app's colour, the times between them grey and out of reach. Tapping a
+        // day up there redraws this, so the page always carries a working day.
+        _TimeGrid(
+          slots: daySlots,
+          locale: locale,
+          selectedId: _selected?.id,
+          onPick: (Slot slot) => setState(() => _selected = slot),
         ),
       ],
     );
@@ -347,4 +322,135 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
           .showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
+}
+
+/// One day's times, laid out as a grid. A free time is a filled chip in the
+/// app's colour; a time inside the doctor's day that is not free is grey, and
+/// there is nothing to press.
+class _TimeGrid extends StatelessWidget {
+  const _TimeGrid({
+    required this.slots,
+    required this.locale,
+    required this.selectedId,
+    required this.onPick,
+  });
+
+  final List<Slot> slots;
+  final String locale;
+  final String? selectedId;
+  final ValueChanged<Slot> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<_TimeCell> timeline = _timeline(slots);
+    if (timeline.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        const double gap = AppSpacing.sm;
+        final double width = (constraints.maxWidth - gap * 3) / 4;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: <Widget>[
+            for (final _TimeCell cell in timeline)
+              SizedBox(
+                width: width,
+                height: 42,
+                child: _cell(context, cell),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _cell(BuildContext context, _TimeCell cell) {
+    final Slot? slot = cell.slot;
+    final bool selected = slot != null && slot.id == selectedId;
+    final bool open = slot != null;
+
+    final Widget face = Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: !open
+            ? AppColors.surfaceAlt
+            : selected
+                ? AppColors.primaryDark
+                : AppColors.primary,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        border: Border.all(
+          color: open ? Colors.transparent : AppColors.border,
+        ),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(
+            formatTime(cell.time, locale),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: open ? FontWeight.w600 : FontWeight.w500,
+              color: open ? Colors.white : AppColors.subtle,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!open) {
+      // Not free: no tap, and nothing that looks pressable.
+      return ExcludeSemantics(child: face);
+    }
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(onTap: () => onPick(slot), child: face),
+    );
+  }
+
+  /// The day from its first free time to its last, with the times in between
+  /// that are not free. The step is the doctor's own: the smallest gap between
+  /// two free times, never more than half an hour.
+  List<_TimeCell> _timeline(List<Slot> slots) {
+    if (slots.isEmpty) {
+      return const <_TimeCell>[];
+    }
+    final sorted = <Slot>[...slots]
+      ..sort((Slot a, Slot b) => a.startsAt.compareTo(b.startsAt));
+
+    int step = 30;
+    for (int i = 1; i < sorted.length; i++) {
+      final int gap =
+          sorted[i].startsAt.difference(sorted[i - 1].startsAt).inMinutes;
+      if (gap > 0 && gap < step) {
+        step = gap;
+      }
+    }
+
+    final Map<int, Slot> free = <int, Slot>{
+      for (final Slot slot in sorted)
+        slot.startsAt.millisecondsSinceEpoch ~/ 60000: slot,
+    };
+
+    final List<_TimeCell> cells = <_TimeCell>[];
+    final DateTime last = sorted.last.startsAt;
+    DateTime at = sorted.first.startsAt;
+    while (!at.isAfter(last)) {
+      cells.add(
+        _TimeCell(at, free[at.millisecondsSinceEpoch ~/ 60000]),
+      );
+      at = at.add(Duration(minutes: step));
+    }
+    return cells;
+  }
+}
+
+class _TimeCell {
+  const _TimeCell(this.time, this.slot);
+
+  final DateTime time;
+  final Slot? slot;
 }

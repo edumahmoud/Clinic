@@ -145,6 +145,7 @@ class _RegistrationVerificationPageState
       subtitle: l10n.t('auth.confirmPhoneSubtitle', <String, Object?>{
         'phone': '\u2066${widget.phone}\u2069',
       }),
+      headerRatio: 0.26,
       children: <Widget>[
         CodeBoxes(
           controller: _code,
