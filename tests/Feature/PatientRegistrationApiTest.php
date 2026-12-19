@@ -39,6 +39,7 @@ final class PatientRegistrationApiTest extends TestCase
         ], $overrides));
     }
 
+<<<<<<< ours
     public function test_a_patient_registers_with_a_name_a_number_and_a_password(): void
     {
         $response = $this->register();
@@ -86,6 +87,14 @@ final class PatientRegistrationApiTest extends TestCase
         $this->withToken($token)
             ->getJson('/api/v1/providers/'.$provider.'/members')
             ->assertForbidden();
+=======
+    private function verify(string $phone, string $code): TestResponse
+    {
+        return $this->postJson('/api/v1/auth/patient/register/verify', [
+            'phone' => $phone,
+            'code' => $code,
+        ]);
+>>>>>>> theirs
     }
 
     public function test_registration_can_never_create_a_platform_administrator(): void
@@ -114,7 +123,14 @@ final class PatientRegistrationApiTest extends TestCase
         DB::table('users')->where('id', $userId)->update(['phone' => '+201001234567']);
         $this->makeMembership($provider, $userId);
 
+<<<<<<< ours
         $this->register()->assertStatus(422)->assertJsonPath('reason', 'phone_taken');
+=======
+        $response->assertCreated()
+            ->assertJsonPath('user.phone', '+201001234567')
+            ->assertJsonPath('user.name', 'منى فؤاد')
+            ->assertJsonStructure(['token', 'user' => ['id', 'name', 'phone'], 'patient' => ['id', 'display_name']]);
+>>>>>>> theirs
 
         // The clinic account is untouched: this door does not rewrite an existing row.
         $this->assertSame('Fixture User', (string) DB::table('users')->where('id', $userId)->value('name'));
