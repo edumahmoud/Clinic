@@ -10,47 +10,130 @@
     PASS   ......................................................... 325 files  
 
 === phpstan ===
-  47     Access to an undefined property                                        
-         App\Livewire\Patient\PatientBook::$id.                                 
-         🪪  property.notFound                                                  
-         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
-         efined-property                                                        
- ------ ----------------------------------------------------------------------- 
+Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
 
- ------ ----------------------------------------------------------------------- 
-  Line   app/Livewire/Concerns/GuardsRepeatedSubmission.php (in context of      
-         class App\Livewire\Patient\PatientLogin)                               
- ------ ----------------------------------------------------------------------- 
-  47     Access to an undefined property                                        
-         App\Livewire\Patient\PatientLogin::$id.                                
-         🪪  property.notFound                                                  
-         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
-         efined-property                                                        
- ------ ----------------------------------------------------------------------- 
-
- ------ ----------------------------------------------------------------------- 
-  Line   app/Livewire/Concerns/GuardsRepeatedSubmission.php (in context of      
-         class App\Livewire\ReceptionDesk)                                      
- ------ ----------------------------------------------------------------------- 
-  47     Access to an undefined property App\Livewire\ReceptionDesk::$id.       
-         🪪  property.notFound                                                  
-         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
-         efined-property                                                        
- ------ ----------------------------------------------------------------------- 
-
- ------ ----------------------------------------------------------------------- 
-  Line   app/Livewire/Concerns/GuardsRepeatedSubmission.php (in context of      
-         class App\Livewire\ScheduleEditor)                                     
- ------ ----------------------------------------------------------------------- 
-  47     Access to an undefined property App\Livewire\ScheduleEditor::$id.      
-         🪪  property.notFound                                                  
-         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
-         efined-property                                                        
- ------ ----------------------------------------------------------------------- 
-
- [ERROR] Found 8 errors                                                         
+ [OK] No errors                                                                 
 
 === tests log (tail) ===
-no tests log
+  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
+  [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m the desk collec… [41;1m TypeError [49;22m  
+[39;1m  App\Support\SubmissionGuard::key(): Argument #3 ($token) must be of type string, null given, called in /home/runner/work/Clinic/Clinic/app/Livewire/Concerns/GuardsRepeatedSubmission.php on line 48[39;22m
+
+  at [32mapp/Support/SubmissionGuard.php[39m:[32m71[39m
+     67▕         DB::table('submission_tokens')->where('key', $key)->delete();
+     68▕     }
+     69▕ 
+     70▕     /** The key a press is claimed under: one action, one person, one rendered token. */
+  ➜  71▕     public static function key(string $action, ?string $actorId, string $token): string
+     72▕     {
+     73▕         return hash('sha256', $action.'|'.($actorId ?? 'guest').'|'.$token);
+     74▕     }
+     75▕
+
+  [33m1   [39m[39;1mapp/Support/SubmissionGuard.php[39;22m:[39;1m71[39;22m
+  [33m2   [39m[39;1mapp/Livewire/Concerns/GuardsRepeatedSubmission.php[39;22m:[39;1m48[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a second collec… [41;1m TypeError [49;22m  
+[39;1m  App\Support\SubmissionGuard::key(): Argument #3 ($token) must be of type string, null given, called in /home/runner/work/Clinic/Clinic/app/Livewire/Concerns/GuardsRepeatedSubmission.php on line 48[39;22m
+
+  at [32mapp/Support/SubmissionGuard.php[39m:[32m71[39m
+     67▕         DB::table('submission_tokens')->where('key', $key)->delete();
+     68▕     }
+     69▕ 
+     70▕     /** The key a press is claimed under: one action, one person, one rendered token. */
+  ➜  71▕     public static function key(string $action, ?string $actorId, string $token): string
+     72▕     {
+     73▕         return hash('sha256', $action.'|'.($actorId ?? 'guest').'|'.$token);
+     74▕     }
+     75▕
+
+  [33m1   [39m[39;1mapp/Support/SubmissionGuard.php[39;22m:[39;1m71[39;22m
+  [33m2   [39m[39;1mapp/Livewire/Concerns/GuardsRepeatedSubmission.php[39;22m:[39;1m48[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a member withou… [41;1m TypeError [49;22m  
+[39;1m  App\Support\SubmissionGuard::key(): Argument #3 ($token) must be of type string, null given, called in /home/runner/work/Clinic/Clinic/app/Livewire/Concerns/GuardsRepeatedSubmission.php on line 48[39;22m
+
+  at [32mapp/Support/SubmissionGuard.php[39m:[32m71[39m
+     67▕         DB::table('submission_tokens')->where('key', $key)->delete();
+     68▕     }
+     69▕ 
+     70▕     /** The key a press is claimed under: one action, one person, one rendered token. */
+  ➜  71▕     public static function key(string $action, ?string $actorId, string $token): string
+     72▕     {
+     73▕         return hash('sha256', $action.'|'.($actorId ?? 'guest').'|'.$token);
+     74▕     }
+     75▕
+
+  [33m1   [39m[39;1mapp/Support/SubmissionGuard.php[39;22m:[39;1m71[39;22m
+  [33m2   [39m[39;1mapp/Livewire/Concerns/GuardsRepeatedSubmission.php[39;22m:[39;1m48[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\ProviderStaffApiTest[22m [90m>[39m an unknown email is rejected…   
+[39;1m  Expected response status code [201] but received 409.
+Failed asserting that 409 is identical to 201.[39;22m
+
+  at [32mtests/Feature/ProviderStaffApiTest.php[39m:[32m297[39m
+    293▕ 
+    294▕         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+    295▕             'email' => $existingEmail,
+    296▕             'role' => 'doctor',
+  ➜ 297▕         ])->assertCreated();
+    298▕ 
+    299▕         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+    300▕             'email' => $existingEmail,
+    301▕             'role' => 'booking_employee',
+
+
+  [90mTests:[39m    [31;1m4 failed[39;22m[90m,[39m[39m [39m[32;1m472 passed[39;22m[90m (2021 assertions)[39m
+  [90mDuration:[39m [39m25.29s[39m
+
 === smoke log (tail) ===
 no smoke log
