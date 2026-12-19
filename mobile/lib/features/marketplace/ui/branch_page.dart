@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/i18n/l10n.dart';
+import '../../../core/theme/app_theme.dart';
+
+/// One branch of the centre: where it is, how to ring it, and when it works.
+///
+/// Nothing is fetched here. The branches route is refused for a patient token
+/// (403: it sits inside the centre's own membership group), and every offering
+/// already carries its branch with the address, the phone and the week. A field
+/// the data does not have is shown as «—», never as an empty line.
+class BranchPage extends StatelessWidget {
+  const BranchPage({
+    required this.providerName,
+    required this.name,
+    this.address,
+    this.phone,
+    this.hours,
+    super.key,
+  });
+
+  final String providerName;
+  final String name;
+  final String? address;
+  final String? phone;
+  final String? hours;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.t('clinics.branch'))),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: <Widget>[
+            Text(
+              name,
+              style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              providerName,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            _Field(
+              icon: Icons.place_outlined,
+              label: l10n.t('branch.address'),
+              value: address,
+            ),
+            _Field(
+              icon: Icons.call_outlined,
+              label: l10n.t('branch.phone'),
+              value: phone,
+              latin: true,
+            ),
+            _Hours(hours: hours),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One line of the branch: its label, and the fact or a dash.
+class _Field extends StatelessWidget {
+  const _Field({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.latin = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? value;
+  final bool latin;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final String text = (value ?? '').trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(icon, size: 18, color: AppColors.muted),
+          const SizedBox(width: AppSpacing.sm),
+          SizedBox(
+            width: 84,
+            child: Text(
+              label,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Directionality(
+              // A number and an address are Latin runs: left to right even on
+              // an Arabic row, or the plus sign jumps to the end.
+              textDirection: latin
+                  ? TextDirection.ltr
+                  : Directionality.of(context),
+              child: Text(
+                text.isEmpty ? l10n.t('branch.empty') : text,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: text.isEmpty ? AppColors.subtle : AppColors.text,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The week as the branch states it, or a dash when the data carries none.
+class _Hours extends StatelessWidget {
+  const _Hours({required this.hours});
+
+  final String? hours;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final String text = (hours ?? '').trim();
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            l10n.t('branch.hours'),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.text,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            text.isEmpty ? l10n.t('branch.empty') : text,
+            style: const TextStyle(fontSize: 13, color: AppColors.text),
+          ),
+        ],
+      ),
+    );
+  }
+}

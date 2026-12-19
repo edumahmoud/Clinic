@@ -14,6 +14,7 @@ import '../../marketplace/data/marketplace_repository.dart';
 import '../../departments/ui/departments_page.dart';
 import '../../marketplace/data/service_category.dart';
 import '../../marketplace/models/marketplace.dart';
+import '../../marketplace/ui/branch_page.dart';
 import 'home_page.dart';
 
 const TextStyle _sectionTitle = TextStyle(
@@ -357,7 +358,20 @@ class _CenterHomeState extends State<CenterHome> {
                 for (final _Branch branch in branches.values)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: _BranchCard(branch: branch),
+                    child: _BranchCard(
+                      branch: branch,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BranchPage(
+                            providerName: provider.displayName,
+                            name: branch.name,
+                            address: branch.address,
+                            phone: branch.phone,
+                            hours: branch.hours,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
               ],
             ],
@@ -462,9 +476,10 @@ class _Branch {
 }
 
 class _BranchCard extends StatelessWidget {
-  const _BranchCard({required this.branch});
+  const _BranchCard({required this.branch, required this.onTap});
 
   final _Branch branch;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -476,119 +491,123 @@ class _BranchCard extends StatelessWidget {
             'count': branch.services.length,
           });
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                  color: Color(0x66FAC372),
-                  shape: BoxShape.circle,
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: const BoxDecoration(
+                    color: Color(0x66FAC372),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.place_outlined,
+                    size: 20,
+                    color: AppColors.primary,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.place_outlined,
-                  size: 20,
-                  color: AppColors.primary,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      branch.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.text,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        branch.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.text,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      count,
+                      const SizedBox(height: 2),
+                      Text(
+                        count,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (branch.address != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                branch.address!,
+                style: const TextStyle(fontSize: 13, color: AppColors.text),
+              ),
+            ],
+            if (branch.hours != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.schedule_outlined,
+                    size: 15,
+                    color: AppColors.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      branch.hours!,
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.muted,
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ],
+            if (branch.lat != null && branch.lng != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              // The pin goes to the clipboard, so it can be pasted into any maps
+              // app. Opening one directly needs a plugin the app does not carry.
+              TextButton.icon(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  await Clipboard.setData(
+                    ClipboardData(
+                      text:
+                          'https://maps.google.com/?q=${branch.lat},${branch.lng}',
+                    ),
+                  );
+                  messenger?.showSnackBar(
+                    SnackBar(content: Text(l10n.t('home.directionsCopied'))),
+                  );
+                },
+                icon: const Icon(Icons.directions_outlined, size: 18),
+                label: Text(l10n.t('home.directions')),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  foregroundColor: AppColors.primary,
+                  textStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
-          ),
-          if (branch.address != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              branch.address!,
-              style: const TextStyle(fontSize: 13, color: AppColors.text),
-            ),
           ],
-          if (branch.hours != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: <Widget>[
-                const Icon(
-                  Icons.schedule_outlined,
-                  size: 15,
-                  color: AppColors.muted,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    branch.hours!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.muted,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (branch.lat != null && branch.lng != null) ...<Widget>[
-            const SizedBox(height: AppSpacing.md),
-            // The pin goes to the clipboard, so it can be pasted into any maps
-            // app. Opening one directly needs a plugin the app does not carry.
-            TextButton.icon(
-              onPressed: () async {
-                final messenger = ScaffoldMessenger.maybeOf(context);
-                await Clipboard.setData(
-                  ClipboardData(
-                    text:
-                        'https://maps.google.com/?q=${branch.lat},${branch.lng}',
-                  ),
-                );
-                messenger?.showSnackBar(
-                  SnackBar(content: Text(l10n.t('home.directionsCopied'))),
-                );
-              },
-              icon: const Icon(Icons.directions_outlined, size: 18),
-              label: Text(l10n.t('home.directions')),
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: const Size(0, 34),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: AppColors.primary,
-                textStyle: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

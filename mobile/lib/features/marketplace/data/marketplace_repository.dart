@@ -2,6 +2,7 @@ import '../../../core/config.dart';
 import '../../../core/net/api_client.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/storage/cache_store.dart';
+import '../models/branch.dart';
 import '../models/marketplace.dart';
 
 /// A value that may have come from the cache instead of the network.
@@ -90,6 +91,18 @@ class MarketplaceRepository {
   ///
   /// A failure here is not the home's failure: the row falls back to the
   /// services it already has, so this answers with what it can or with nothing.
+  /// `GET /providers/{provider}/branches` — the centre's branches with the
+  /// contact details the patient needs to turn up. Not the marketplace prefix:
+  /// the marketplace routes answer 404 for branches.
+  Future<List<Branch>> branches(String providerId) async {
+    final json = await _api.get('/providers/$providerId/branches');
+    final List<Map<String, dynamic>> rows = _mapList(json['data']);
+    return <Branch>[
+      for (final Map<String, dynamic> row in rows)
+        if ('${row['name'] ?? ''}'.trim().isNotEmpty) Branch.fromJson(row),
+    ];
+  }
+
   Future<List<ServiceCategory>> categories(
     String providerId, {
     bool strict = false,
