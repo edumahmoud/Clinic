@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -395,4 +396,40 @@ final class ProviderStaffApiTest extends TestCase
 
         $this->withToken((string) $user->createToken('provider-staff-api-test')->plainTextToken);
     }
+
+    public function test_a_supervisor_resets_a_members_password_and_holds_the_account_to_the_change_screen(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $member);
+
+        $this->authenticate($this->supervisorFor($provider));
+
+        $response = $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/reset-password');
+
+        $response->assertOk();
+        $response->assertJsonPath('data.membership_id', $membershipId);
+
+        $temporary = (string) $response->json('temporary_password');
+
+        $this->assertGreaterThanOrEqual(12, strlen($temporary));
+        $this->assertTrue(Hash::check($temporary, (string) DB::table('users')->where('id', $member)->value('password')));
+        $this->assertSame(1, (int) DB::table('users')->where('id', $member)->value('password_change_required'));
+        $this->assertSame(1, DB::table('provider_audit_log')->where('action', 'member.password_reset')->count());
+    }
+
+    public function test_a_plain_member_cannot_reset_a_password(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $member);
+
+        $this->authenticate($member);
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/reset-password')
+            ->assertForbidden();
+
+        $this->assertSame(0, DB::table('provider_audit_log')->where('action', 'member.password_reset')->count());
+    }
+
 }

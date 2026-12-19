@@ -84,6 +84,9 @@ final class ClinicAdmin extends Component
 
     public ?string $refusal = null;
 
+    /** The temporary password the manager just handed over; shown once, then dropped. */
+    public ?array $resetFor = null;
+
     public function mount(string $provider): void
     {
         $this->provider = $provider;
@@ -99,6 +102,7 @@ final class ClinicAdmin extends Component
 
         $this->notice = null;
         $this->refusal = null;
+        $this->resetFor = null;
         $this->validate([
             'branchCode' => ['required', 'string', 'min:2', 'max:20'],
             'branchName' => ['required', 'string', 'min:2', 'max:120'],
@@ -133,6 +137,7 @@ final class ClinicAdmin extends Component
 
         $this->notice = null;
         $this->refusal = null;
+        $this->resetFor = null;
         $this->validate([
             'serviceCode' => ['required', 'string', 'min:2', 'max:30'],
             'serviceNameAr' => ['required', 'string', 'min:2', 'max:120'],
@@ -181,6 +186,7 @@ final class ClinicAdmin extends Component
 
         $this->notice = null;
         $this->refusal = null;
+        $this->resetFor = null;
 
         $this->validate([
             'memberName' => ['required', 'string', 'min:2', 'max:255'],
@@ -255,6 +261,50 @@ final class ClinicAdmin extends Component
         $this->memberLicense = '';
     }
 
+    /**
+     * Replaces a member's password with a temporary one the manager reads out once.
+     *
+     * The screen shows it in the same response and drops it on the next action: there is
+     * no stored copy to come back for, so a manager who loses it resets again.
+     */
+    public function resetMemberPassword(string $membershipId, ProviderStaff $staff): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+        $this->resetFor = null;
+
+        if (! $this->claimOnce('reset-password-'.$membershipId)) {
+            return;
+        }
+
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        try {
+            $result = $staff->resetPassword($this->provider, $membershipId, (string) $user->id);
+        } catch (StaffRefused $refused) {
+            $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
+
+            return;
+        }
+
+        $this->resetFor = [
+            'membership_id' => $membershipId,
+            'name' => (string) ($result['member']['user']['name'] ?? ''),
+            'password' => $result['temporary_password'],
+        ];
+
+        $this->notice = __('app.admin.password_reset');
+    }
+
+    public function dismissReset(): void
+    {
+        $this->resetFor = null;
+    }
+
     public function saveLogo(): void
     {
         if (! $this->claimOnce('save-logo')) {
@@ -263,6 +313,7 @@ final class ClinicAdmin extends Component
 
         $this->validate(['logo' => ['required', 'image', 'max:2048']]);
         $this->notice = null;
+        $this->resetFor = null;
 
         if ($this->logo === null) {
             return;

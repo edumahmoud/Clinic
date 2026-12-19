@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -298,6 +299,80 @@ final class ProviderStaff
         });
 
         return $this->member($providerId, $membershipId);
+    }
+
+    /**
+     * A temporary password the administration hands over in person.
+     *
+     * The manager reads it once and the account is held to the change screen at the
+     * next sign-in, exactly like a new hire, so the password that was read out loud is
+     * not the one the member keeps. Tokens issued under the old password are dropped:
+     * they belong to whoever held the password that just stopped working.
+     *
+     * The trail is written here rather than by the caller, because both doors into this
+     * operation (the screen and the API) must leave the same line behind.
+     *
+     * @return array{temporary_password: string, member: array<string, mixed>}
+     */
+    public function resetPassword(string $providerId, string $membershipId, string $actorId): array
+    {
+        $temporary = $this->temporaryPassword();
+
+        $userId = DB::transaction(function () use ($providerId, $membershipId, $actorId, $temporary): string {
+            $membership = $this->lockedMembership($providerId, $membershipId);
+
+            $this->assertActorMayTouchTarget($providerId, $actorId, $membershipId);
+
+            $userId = (string) $membership['user_id'];
+
+            DB::table('users')->where('id', $userId)->update([
+                'password' => Hash::make($temporary),
+                'password_change_required' => true,
+                'updated_at' => now(),
+            ]);
+
+            DB::table('personal_access_tokens')->where('tokenable_id', $userId)->delete();
+
+            return $userId;
+        });
+
+        (new AuditLog)->record(
+            $providerId,
+            $actorId,
+            null,
+            'member.password_reset',
+            'provider_membership',
+            $membershipId,
+            [],
+            ['user_id' => $userId, 'password_change_required' => true],
+        );
+
+        return [
+            'temporary_password' => $temporary,
+            'member' => $this->member($providerId, $membershipId),
+        ];
+    }
+
+    /**
+     * Twelve characters in three groups, from an alphabet with no look-alikes, so the
+     * password can be read out across a desk without a second question.
+     */
+    private function temporaryPassword(): string
+    {
+        $alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $groups = [];
+
+        for ($group = 0; $group < 3; $group++) {
+            $chunk = '';
+
+            for ($i = 0; $i < 4; $i++) {
+                $chunk .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+
+            $groups[] = $chunk;
+        }
+
+        return implode('-', $groups);
     }
 
     /**

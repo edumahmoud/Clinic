@@ -117,6 +117,26 @@ final class ProviderStaffController extends Controller
     }
 
     /**
+     * Hands the member a temporary password and holds the account to the change screen.
+     *
+     * The plain password appears in this one response and nowhere else: it is not stored
+     * and it is not in the audit line the service writes.
+     */
+    public function resetPassword(Request $request, string $provider, string $membership): JsonResponse
+    {
+        $actor = $this->user($request);
+
+        return $this->attempt(function () use ($provider, $membership, $actor): JsonResponse {
+            $result = $this->staff->resetPassword($provider, $membership, $actor);
+
+            return response()->json([
+                'data' => $result['member'],
+                'temporary_password' => $result['temporary_password'],
+            ]);
+        });
+    }
+
+    /**
      * The membership and the grants that hang off it, as the audit entry keeps them.
      *
      * The roles and capabilities are the part of a membership that actually changes

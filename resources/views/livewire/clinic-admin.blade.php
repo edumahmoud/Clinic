@@ -211,6 +211,7 @@
                             <th>{{ __('app.admin.email') }}</th>
                             <th>{{ __('app.role') }}</th>
                             <th>{{ __('app.status') }}</th>
+                            <th>{{ __('app.admin.actions') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -230,10 +231,32 @@
                                         {{ __('app.statuses.'.($member['status'] ?? 'inactive')) }}
                                     </x-ui.badge>
                                 </td>
+                                <td class="cell-actions">
+                                    <button type="button" class="btn btn-sm btn-secondary" data-guard
+                                            wire:click="resetMemberPassword('{{ $member['membership_id'] }}')"
+                                            wire:loading.attr="disabled">
+                                        {{ __('app.admin.reset_password') }}
+                                    </button>
+                                </td>
                             </tr>
                         @endforeach
                     </tbody>
                 </table></div>
+            @endif
+
+            @if ($resetFor !== null)
+                <div class="card-body">
+                    <div class="notice" role="status">
+                        <div>
+                            <p>{{ __('app.admin.password_reset_for', ['name' => $resetFor['name']]) }}</p>
+                            <p dir="ltr" style="font-weight:700;letter-spacing:.06em;font-size:var(--t-lg);">{{ $resetFor['password'] }}</p>
+                            <p class="small">{{ __('app.admin.password_reset_once') }}</p>
+                            <button type="button" class="btn btn-sm" wire:click="dismissReset">
+                                {{ __('app.admin.password_reset_done') }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
             @endif
 
             <form class="card-body" wire:submit="addMember" novalidate>

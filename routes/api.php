@@ -280,6 +280,8 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.members.suspend');
                 Route::post('providers/{provider}/members/{membership}/activate', [ProviderStaffController::class, 'activate'])
                     ->name('providers.members.activate');
+                Route::post('providers/{provider}/members/{membership}/reset-password', [ProviderStaffController::class, 'resetPassword'])
+                    ->name('providers.members.reset-password');
             });
         });
 

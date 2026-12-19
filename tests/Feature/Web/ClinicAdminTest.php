@@ -243,4 +243,33 @@ final class ClinicAdminTest extends TestCase
 
         return $userId;
     }
+
+    public function test_the_manager_resets_a_members_password_and_sees_it_once(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $member);
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $screen = Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->call('resetMemberPassword', $membershipId)
+            ->assertSet('refusal', null)
+            ->assertSet('notice', __('app.admin.password_reset'));
+
+        /** @var array{password: string} $resetFor */
+        $resetFor = $screen->get('resetFor');
+        $temporary = (string) $resetFor['password'];
+
+        $this->assertGreaterThanOrEqual(12, strlen($temporary));
+        $this->assertTrue(Hash::check($temporary, (string) DB::table('users')->where('id', $member)->value('password')));
+        $this->assertSame(1, (int) DB::table('users')->where('id', $member)->value('password_change_required'));
+        $this->assertSame(
+            'member.password_reset',
+            (string) DB::table('provider_audit_log')->where('entity_id', $membershipId)->value('action')
+        );
+
+        // Nothing on the server holds the plain password: the panel is the only copy.
+        $screen->call('dismissReset')->assertSet('resetFor', null);
+    }
+
 }
