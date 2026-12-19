@@ -9,6 +9,7 @@ use App\Payments\Gateway\GatewayEvent;
 use App\Payments\Gateway\PaymentGateway;
 use App\Payments\Gateway\PaymentIntent;
 use App\Payments\Gateway\WebhookRejected;
+use App\Support\PublicUrl;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -131,8 +132,8 @@ final class OnlinePayments
                 amountMinor: $outstanding,
                 currency: $currency,
                 description: 'Clinic visit '.$obligationId,
-                notificationUrl: url('/api/v1/payments/webhook/'.$this->gateway->name()),
-                redirectionUrl: url('/api/v1/me/appointments/'.$obligation['appointment_id'].'/obligation'),
+                notificationUrl: PublicUrl::to('/api/v1/payments/webhook/'.$this->gateway->name()),
+                redirectionUrl: PublicUrl::to('/api/v1/me/appointments/'.$obligation['appointment_id'].'/obligation'),
                 patientFirstName: $contact['first_name'],
                 patientLastName: $contact['last_name'],
                 patientPhone: $contact['phone'],

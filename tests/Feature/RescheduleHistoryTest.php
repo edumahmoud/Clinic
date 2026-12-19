@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -47,19 +48,34 @@ final class RescheduleHistoryTest extends TestCase
         $original = $this->book($context);
         $moved = $this->reschedule($original, $context['free_slot']);
 
-        // The old visit is in the past as far as the list is concerned, but its row is
-        // still there and says what became of it.
-        DB::table('appointments')->where('id', $original)->update([
-            'starts_at' => now()->subDay(),
-            'ends_at' => now()->subDay()->addMinutes(30),
-        ]);
-
+        // The old visit still carries its original time, which is still ahead. It is in
+        // the history because it was moved, not because its hour passed - and the list
+        // has to find it either way.
         $history = $this->getJson('/api/v1/me/appointments?scope=past')->assertOk();
 
         $history->assertJsonPath('data.0.id', $original);
         $history->assertJsonPath('data.0.status', 'rescheduled');
         $history->assertJsonPath('data.0.status_note', __('app.appointment_status.rescheduled'));
         $history->assertJsonPath('data.0.replaced_by_id', $moved);
+    }
+
+    public function test_the_picture_url_a_client_is_given_is_one_it_can_call(): void
+    {
+        config(['app.url' => 'https://clinic.example.test/api']);
+
+        $userId = $this->makeUser();
+        $patientId = $this->makePatient($userId);
+        $this->authenticate($userId);
+
+        $url = (string) $this->post('/api/v1/auth/patient/photo', [
+            'photo' => UploadedFile::fake()->image('face.png', 120, 120),
+        ], ['Accept' => 'application/json'])->assertOk()->json('photo_url');
+
+        // One /api, https, and the patient's own id: the root already carries the
+        // prefix, so the path must not repeat it.
+        $this->assertStringStartsWith('https://clinic.example.test/api/v1/patients/'.$patientId.'/photo', $url);
+        $this->assertStringNotContainsString('/api/api/', $url);
+        $this->assertStringNotContainsString('http://', $url);
     }
 
     public function test_moving_a_visit_twice_still_leaves_one_appointment_to_attend(): void
@@ -105,6 +121,16 @@ final class RescheduleHistoryTest extends TestCase
         );
 
         $this->assertSame('confirmed', $again->status);
+    }
+
+    /**
+     * @param  array<string, string>  $context
+     */
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->withToken((string) $user->createToken('reschedule-history-test-2')->plainTextToken);
     }
 
     /**

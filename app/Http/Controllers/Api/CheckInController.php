@@ -10,6 +10,7 @@ use App\Booking\CheckInRefused;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\PublicUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -67,7 +68,7 @@ final class CheckInController extends Controller
             'code' => $pass['code'],
             'expires_at' => $pass['expires_at'],
             // What the QR encodes: one URL, so any scanner opens the same thing.
-            'check_in_url' => url('/api/v1/check-in/'.$pass['code']),
+            'check_in_url' => PublicUrl::to('/api/v1/check-in/'.$pass['code']),
         ], 201);
     }
 

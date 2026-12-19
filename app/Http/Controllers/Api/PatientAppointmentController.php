@@ -43,7 +43,15 @@ final class PatientAppointmentController extends Controller
             ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
             ->select('appointments.*', 'po.payment_method as payment_method', 'po.state as payment_state')
             ->whereIn('patient_id', $patientIds)
-            ->when($past, static fn (Builder $query): Builder => $query->where('starts_at', '<', now()))
+            // The history is everything the patient is not going to attend: visits
+            // whose time has passed, and visits that were moved or cancelled - a moved
+            // visit keeps its old time, which may still be ahead, so time alone would
+            // hide it from both lists.
+            ->when($past, static fn (Builder $query): Builder => $query->where(
+                static fn (Builder $inner): Builder => $inner
+                    ->where('starts_at', '<', now())
+                    ->orWhereNotIn('appointments.status', self::LIVE_STATUSES)
+            ))
             // Upcoming is what the patient is going to attend. A visit that was
             // rescheduled, cancelled or never happened is history: it keeps its row and
             // its reason, and it does not sit in the list as a second appointment on a

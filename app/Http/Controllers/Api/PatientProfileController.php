@@ -9,6 +9,7 @@ use App\Auth\PatientLoginRefused;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Patient\PatientProfile;
+use App\Support\PublicUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -380,10 +381,7 @@ final class PatientProfileController extends Controller
      */
     private function absolute(string $path): string
     {
-        $relative = str_starts_with($path, '/') ? $path : '/'.$path;
-        $host = request()->getSchemeAndHttpHost();
-
-        return $host === '' ? url($relative) : $host.$relative;
+        return PublicUrl::to($path);
     }
 
     /** The path of the picture in the row, versioned by its bytes, or null. */
