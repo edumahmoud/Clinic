@@ -16,7 +16,7 @@ use App\Livewire\Patient\PatientLogin;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
 use App\Livewire\WorkspaceHome;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;\nuse Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Route;
 | web screens call the same services and the same authorisation, never a copy.
 */
 
-Route::get('/', fn () => auth()->check() ? redirect('/app') : redirect('/login'));
+Route::get('/', fn () => Auth::check() ? redirect('/app') : redirect('/login'));
 
 Route::get('health', function () {
     $connection = DB::connection();
