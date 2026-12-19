@@ -65,6 +65,10 @@ if [[ -n "$ICON" ]]; then
   python3 tools/make_icon.py "$ICON" "$ICON_ASSET"
 fi
 
+# The launcher icon is the brand's own lockup on the coral band's colour, not
+# the centre's square upload: that square is the in-app mark only.
+python3 tools/make_launcher_icon.py assets/branding/itqan_logo.png
+
 SYMBOLS="${SYMBOLS_DIR:-$ROOT/build/symbols/$(echo "$PACKAGE" | tr '.' '-')}"
 mkdir -p "$SYMBOLS"
 
