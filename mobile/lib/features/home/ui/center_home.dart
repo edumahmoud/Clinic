@@ -313,7 +313,7 @@ class _CenterHomeState extends State<CenterHome> {
                           builder: (_) => DepartmentDoctorsPage(
                             providerId: provider.id,
                             providerName: provider.displayName,
-                            category: categoryOfName(department.name),
+                            category: department.name,
                             categoryName: department.name,
                             catalogue: catalogue,
                           ),
@@ -324,7 +324,7 @@ class _CenterHomeState extends State<CenterHome> {
                 else
                   _CategoryChips(
                     categories: <String>[
-                      for (final String category in serviceCategories)
+                      for (final String category in categoriesOf(catalogue!))
                         if (services.any(
                           (ProviderService s) => categoryOf(s) == category,
                         ))
@@ -743,7 +743,7 @@ class _CategoryChips extends StatelessWidget {
   /// A category's own picture, and a plain green disc for anything the API
   /// sends that is not one of the centre's seven.
   Widget _disc(String? category) {
-    final image = categoryImage(category);
+    final image = categoryImage(matchCategoryName(category ?? ''));
     return ClipOval(
       child: SizedBox(
         width: _size,
@@ -762,12 +762,11 @@ class _CategoryChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
     // Only real departments: an "all" disc that opens the doctors list was a
     // green circle with nothing behind it.
     final entries = <MapEntry<String?, String>>[
       for (final String category in categories)
-        MapEntry<String?, String>(category, l10n.t('cat.$category')),
+        MapEntry<String?, String>(category, category),
     ];
 
     return SizedBox(

@@ -2,11 +2,57 @@ import 'package:flutter/material.dart';
 
 import '../models/marketplace.dart';
 
-/// The categories a centre's services fall into, in the order the chips show
-/// them: the client's seven, then everything else. The API has no category
-/// field yet; the slug travels on the service when it arrives, and until then
-/// the name decides.
-const List<String> serviceCategories = <String>[
+/// The department a service belongs to, exactly as the API names it.
+///
+/// The API sends the department on every service and on every offering, so the
+/// app shows that name as it arrives. It never guesses a department from a
+/// service's name: a guess put a service in a department the centre does not
+/// have, and it disagreed with what the centre itself had chosen.
+String categoryOf(ProviderService service) => (service.category ?? '').trim();
+
+/// The department an offering belongs to: its own field first, then the
+/// service it points at.
+String categoryOfOffering(ClinicCatalogue catalogue, Offering offering) {
+  final String own = (offering.category ?? '').trim();
+  if (own.isNotEmpty) {
+    return own;
+  }
+  final ProviderService? service = catalogue.serviceFor(offering);
+  return service == null ? '' : categoryOf(service);
+}
+
+/// The departments the catalogue actually has, in the order the API lists them:
+/// the centre's own order, never a list of slugs kept in the app.
+List<String> categoriesOf(ClinicCatalogue catalogue) {
+  final List<String> order = <String>[];
+  for (final Offering offering in catalogue.offerings) {
+    final String category = categoryOfOffering(catalogue, offering);
+    if (category.isNotEmpty && !order.contains(category)) {
+      order.add(category);
+    }
+  }
+  return order;
+}
+
+/// The department whose words appear in [name], or null when none does.
+///
+/// Only the department's picture asks this: the photographs the client supplied
+/// are filed under their department, and the name the centre typed is what ties
+/// the two together. A name the app cannot place keeps its icon.
+String? matchCategoryName(String name) {
+  final String text = name.toLowerCase();
+  for (final String category in _photoKeys) {
+    for (final String hint in _hints[category] ?? const <String>[]) {
+      if (text.contains(hint)) {
+        return category;
+      }
+    }
+  }
+  return null;
+}
+
+/// The departments the client supplied a photograph for.
+const List<String> _photoKeys = <String>[
   'exam',
   'filling',
   'surgery',
@@ -16,6 +62,7 @@ const List<String> serviceCategories = <String>[
   'gum',
 ];
 
+/// The words that place a department name beside one of the photographs.
 const Map<String, List<String>> _hints = <String, List<String>>{
   'exam': <String>['كشف', 'فحص', 'استشار', 'exam', 'checkup', 'consult'],
   'filling': <String>['حشو', 'تسوس', 'تركيب', 'filling', 'caries'],
@@ -43,45 +90,6 @@ const Map<String, List<String>> _hints = <String, List<String>>{
     'clean',
   ],
 };
-
-/// The category whose words appear in [name], or null when none does.
-///
-/// The departments row asks this of the name the API sent: a department the app
-/// can place wears that category's picture, and one it cannot keeps its icon.
-String? matchCategoryName(String name) {
-  final String text = name.toLowerCase();
-  for (final String category in serviceCategories) {
-    for (final String hint in _hints[category] ?? const <String>[]) {
-      if (text.contains(hint)) {
-        return category;
-      }
-    }
-  }
-  return null;
-}
-
-/// Which chip a service belongs under.
-String categoryOf(ProviderService service) {
-  final declared = (service.category ?? '').trim().toLowerCase();
-  if (declared.isNotEmpty) {
-    return declared;
-  }
-  return categoryOfName('${service.nameAr} ${service.nameEn}');
-}
-
-/// The same guess from a name alone, for the screens that only carry the name
-/// of what was booked.
-String categoryOfName(String text) {
-  final name = text.toLowerCase();
-  for (final String category in serviceCategories) {
-    for (final String hint in _hints[category] ?? const <String>[]) {
-      if (name.contains(hint)) {
-        return category;
-      }
-    }
-  }
-  return 'exam';
-}
 
 /// The picture that stands for a category: the client's own artwork, one file
 /// per department. The chips on the home page and the cards on the departments

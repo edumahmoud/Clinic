@@ -4,11 +4,11 @@ import '../../../app_scope.dart';
 import '../../../core/format.dart';
 import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
-import '../../marketplace/data/service_category.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../appointments/data/appointments_repository.dart';
 import '../../marketplace/models/marketplace.dart';
+import '../../auth/ui/phone_verify.dart';
 import 'booking_confirmed_page.dart';
 
 /// The last screen before the booking exists: everything the patient is about to
@@ -36,6 +36,12 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
   String? _key;
   bool _busy = false;
   String? _error;
+
+  /// The API refused because the phone is not confirmed. The button stops
+  /// working and the screen says why, with the one button that fixes it: a
+  /// banner saying "not open to your account" over a button that still worked
+  /// was a contradiction the patient had no way out of.
+  bool _phoneBlocked = false;
 
   Future<void> _confirm() async {
     final scope = AppScope.of(context);
@@ -75,9 +81,13 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
       if (!mounted) {
         return;
       }
+      final bool blocked = isPhoneUnverified(error);
       setState(() {
         _busy = false;
-        _error = error.isConflict
+        _phoneBlocked = blocked;
+        _error = blocked
+            ? null
+            : error.isConflict
             ? L10n.of(context).t('booking.noSlots')
             : describeFailure(context, error);
         // A refused booking needs a fresh key only if the slot itself changed;
@@ -121,10 +131,13 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
                     label: l10n.t('clinics.offering'),
                     value: widget.serviceName,
                   ),
-                  _Row(
-                    label: l10n.t('booking.category'),
-                    value: l10n.t('cat.${categoryOfName(widget.serviceName)}'),
-                  ),
+                  // The department the centre put this offering in, as the API
+                  // names it. The app keeps no list of its own.
+                  if ((widget.offering.category ?? '').isNotEmpty)
+                    _Row(
+                      label: l10n.t('booking.category'),
+                      value: widget.offering.category!,
+                    ),
                   _Row(
                     label: l10n.t('clinics.doctors'),
                     value: widget.offering.doctorName ?? widget.providerName,
@@ -179,9 +192,20 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
                 ),
               ),
             ],
+            if (_phoneBlocked) ...<Widget>[
+              const SizedBox(height: AppSpacing.lg),
+              PhoneVerifyBanner(
+                onVerify: () async {
+                  final bool done = await openPhoneVerification(context);
+                  if (done && mounted) {
+                    setState(() => _phoneBlocked = false);
+                  }
+                },
+              ),
+            ],
             const SizedBox(height: AppSpacing.xl),
             FilledButton(
-              onPressed: _busy ? null : _confirm,
+              onPressed: _busy || _phoneBlocked ? null : _confirm,
               child: _busy
                   ? const SizedBox(
                       width: 18,

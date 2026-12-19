@@ -21,6 +21,16 @@ String describeFailure(BuildContext context, Object error) {
     if (error.statusCode == 429) {
       return l10n.t('common.tooManyTries');
     }
+    // The API's own reason comes first. A 403 that says the phone is not
+    // confirmed yet is not "this part is not open to your account": saying so
+    // left the patient on a screen whose button still worked, with no way out.
+    final String? reason = error.reason;
+    if (reason != null) {
+      final String? known = _reason(l10n, reason);
+      if (known != null) {
+        return known;
+      }
+    }
     // A code the app knows, said in the patient's language. The server's own
     // sentence is English, and it never goes on screen.
     switch (error.statusCode) {
@@ -38,12 +48,6 @@ String describeFailure(BuildContext context, Object error) {
       case 502:
       case 503:
         return l10n.t('errors.server');
-    }
-    if (error.reason != null) {
-      final String? known = _reason(l10n, error.reason!);
-      if (known != null) {
-        return known;
-      }
     }
     return l10n.t('errors.unknown');
   }
@@ -65,4 +69,31 @@ String? _reason(L10n l10n, String reason) {
       return l10n.t('errors.alreadyBooked');
   }
   return null;
+}
+
+/// Whether the API refused because the account's phone is not confirmed yet.
+///
+/// The answer travels as a machine-readable reason on newer deployments and as
+/// the server's own sentence on older ones, so both are read. A booking is the
+/// only thing this blocks: browsing stays open.
+bool isPhoneUnverified(Object error) {
+  if (error is! ApiException) {
+    return false;
+  }
+  final String reason = (error.reason ?? '').toLowerCase();
+  if (reason.contains('phone_unverified') ||
+      reason.contains('phone_not_verified') ||
+      reason.contains('unverified_phone')) {
+    return true;
+  }
+  final String text = error.message;
+  if (text.contains('تأكد رقم الموبايل') ||
+      text.contains('تأكيد رقم الموبايل') ||
+      text.contains('رقم الموبايل مش متأكد') ||
+      text.contains('الرقم غير مؤكد')) {
+    return true;
+  }
+  final String lower = text.toLowerCase();
+  return lower.contains('phone') &&
+      (lower.contains('verif') || lower.contains('confirm'));
 }

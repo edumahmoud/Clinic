@@ -1,0 +1,233 @@
+import 'package:clinicflow/core/errors.dart';
+import 'package:clinicflow/core/net/api_exception.dart';
+import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
+import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
+import 'package:clinicflow/features/departments/ui/departments_page.dart';
+import 'package:clinicflow/features/marketplace/models/marketplace.dart';
+import 'package:clinicflow/features/profile/ui/account_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_backend.dart';
+import 'support/harness.dart';
+
+/// The offering the booking screens are given, read out of the fake catalogue.
+Offering _offering(FakeBackend backend) => Offering.fromJson(
+  (backend.catalogue(FakeBackend.previewProviderId)['offerings'] as List<dynamic>)
+          .first
+      as Map<String, dynamic>,
+);
+
+Slot _slot() => Slot.fromJson(<String, dynamic>{
+  'id': 'slot-1',
+  'starts_at': '2027-03-10T08:00:00Z',
+  'ends_at': '2027-03-10T08:30:00Z',
+});
+
+void main() {
+  group('a refusal the API explains', () {
+    test('a 403 with the phone reason is a phone problem, not a closed door', () {
+      final error = ApiException(
+        statusCode: 403,
+        message: 'تأكد رقم الموبايل الأول قبل الحجز',
+        reason: 'phone_unverified',
+      );
+      expect(isPhoneUnverified(error), isTrue);
+    });
+
+    test('the same refusal with no reason is read from its sentence', () {
+      final error = ApiException(
+        statusCode: 403,
+        message: 'تأكد رقم الموبايل الأول قبل الحجز',
+      );
+      expect(isPhoneUnverified(error), isTrue);
+    });
+
+    test('a plain 403 is not a phone problem', () {
+      final error = ApiException(statusCode: 403, message: 'Forbidden');
+      expect(isPhoneUnverified(error), isFalse);
+    });
+
+    test('a network failure is not a phone problem', () {
+      final error = ApiException(
+        statusCode: null,
+        message: 'offline',
+        isNetwork: true,
+      );
+      expect(isPhoneUnverified(error), isFalse);
+    });
+  });
+
+  testWidgets('the account says the number is confirmed', (tester) async {
+    final backend = FakeBackend();
+    backend.patient['phone_verified_at'] = '2026-12-19T20:00:00+00:00';
+    backend.user['phone_verified_at'] = '2026-12-19T20:00:00+00:00';
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الرقم مؤكد'), findsOneWidget);
+    expect(find.text('الرقم غير مؤكد'), findsNothing);
+  });
+
+  testWidgets('an unconfirmed number says so, and offers the way to fix it', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    backend.patient['phone_verified_at'] = null;
+    backend.user['phone_verified_at'] = null;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الرقم غير مؤكد'), findsOneWidget);
+    expect(find.text('تأكيد الرقم'), findsOneWidget);
+  });
+
+  testWidgets('the account shows the number of the account it is showing', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    backend.user['phone'] = '+201555614624';
+    backend.patient['phone'] = '+201150804903';
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await tester.pumpAndSettle();
+
+    // The account's own number, and the record's when the two disagree.
+    expect(find.text('+201555614624'), findsOneWidget);
+    expect(
+      find.text('الملف الطبي مسجل برقم +201150804903'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a refused booking says why and stops the button', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..refuseBookingForPhone = true;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+
+    await tester.pumpWidget(
+      harness.screen(
+        ConfirmBookingPage(
+          offering: _offering(backend),
+          slot: _slot(),
+          providerName: 'مركز إتقان لطب الأسنان',
+          serviceName: 'متابعة',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('مش هينفع نأكد الحجز قبل ما تأكد رقم الموبايل.'),
+      findsOneWidget,
+    );
+    // The contradiction he saw: a banner saying the part is not open to the
+    // account over a button that still worked.
+    expect(find.text('هذا الجزء غير متاح لحسابك.'), findsNothing);
+    expect(find.text('تأكيد الرقم'), findsOneWidget);
+
+    // The banner pushed the button below the fold, and a list builds only what
+    // it shows: scroll to it before reading it.
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    final FilledButton cta = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'تأكيد الحجز'),
+    );
+    expect(
+      cta.onPressed,
+      isNull,
+      reason: 'the button stops while it cannot work',
+    );
+  });
+
+  testWidgets('a reschedule the API refuses offers the code, not a dead retry', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..refuseAvailabilityForPhone = true;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+
+    await tester.pumpWidget(
+      harness.screen(
+        SlotPickerPage(
+          offering: _offering(backend),
+          providerName: 'مركز إتقان لطب الأسنان',
+          serviceName: 'متابعة',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('أكّد رقم هاتفك أولًا.'), findsOneWidget);
+    expect(find.text('تأكيد الرقم'), findsOneWidget);
+    expect(find.text('حاول مرة أخرى'), findsOneWidget);
+  });
+
+  testWidgets('the departments tab reads the same route the home does', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+
+    await tester.pumpWidget(
+      harness.screen(
+        DepartmentsPage(
+          providerId: FakeBackend.previewProviderId,
+          providerName: 'مركز إتقان لطب الأسنان',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('تقويم'), findsOneWidget);
+    expect(find.text('لا توجد أقسام بعد'), findsNothing);
+    expect(
+      backend.requestedPaths.any(
+        (String path) => path.endsWith('/categories'),
+      ),
+      isTrue,
+      reason: 'the tab asks the departments route, like the home',
+    );
+  });
+
+  testWidgets('a departments request that failed says so, and offers a retry', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..failCategories = true;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+
+    await tester.pumpWidget(
+      harness.screen(
+        DepartmentsPage(
+          providerId: FakeBackend.previewProviderId,
+          providerName: 'مركز إتقان لطب الأسنان',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Not "no departments yet": the request failed, the screen says so, and
+    // the departments the catalogue still knows are shown under it.
+    expect(find.text('لا توجد أقسام بعد'), findsNothing);
+    expect(
+      find.text('مش قادرين نحدّث الأقسام دلوقتي. دي آخر أقسام معروفة.'),
+      findsOneWidget,
+    );
+    expect(find.text('كشف'), findsOneWidget);
+  });
+}

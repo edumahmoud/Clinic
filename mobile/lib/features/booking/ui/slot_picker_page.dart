@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/errors.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/models/appointment.dart';
+import '../../auth/ui/phone_verify.dart';
 import '../../marketplace/models/marketplace.dart';
 import 'confirm_booking_page.dart';
 import 'day_cards.dart';
@@ -43,6 +45,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
   bool _started = false;
   bool _loading = true;
   Object? _error;
+  bool _phoneBlocked = false;
   Availability? _availability;
   String? _selectedDay;
   Slot? _selected;
@@ -83,6 +86,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       }
       setState(() {
         _error = error;
+        _phoneBlocked = isPhoneUnverified(error);
         _loading = false;
       });
     }
@@ -128,7 +132,9 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         child: _loading
             ? const LoadingView()
             : _error != null
-            ? ErrorView(error: _error!, onRetry: _load)
+            ? (_phoneBlocked
+                  ? _phoneBlockedView(l10n)
+                  : ErrorView(error: _error!, onRetry: _load))
             : _buildSlots(l10n, isReschedule),
       ),
       bottomNavigationBar: _selected == null
@@ -146,6 +152,25 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                 ),
               ),
             ),
+    );
+  }
+
+  /// The API will not hand out a slot until the number is confirmed. The screen
+  /// says that, and gives the one button that fixes it, instead of a retry that
+  /// fails for the same reason every time.
+  Widget _phoneBlockedView(L10n l10n) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: PhoneVerifyBanner(
+        message: l10n.t('errors.phoneUnverified'),
+        onVerify: () async {
+          final bool done = await openPhoneVerification(context);
+          if (done && mounted) {
+            await _load();
+          }
+        },
+        onRetry: _load,
+      ),
     );
   }
 

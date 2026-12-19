@@ -26,6 +26,13 @@ class AppColors {
   static const Color danger = Color(0xFFB42318);
   static const Color dangerSoft = Color(0xFFFEF3F2);
   static const Color star = Color(0xFFF59E0B);
+
+  /// A state that needs the patient's attention but is not a failure: the phone
+  /// is not confirmed yet, so a booking waits. Peach, not red: nothing is
+  /// broken, something is missing.
+  static const Color caution = Color(0xFF8A5A00);
+  static const Color cautionSoft = Color(0xFFFFF6E5);
+  static const Color cautionBorder = Color(0xFFFAC372);
 }
 
 /// Spacing scale: everything in the app is a multiple of four.

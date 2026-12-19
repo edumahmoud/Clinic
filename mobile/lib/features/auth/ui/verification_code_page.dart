@@ -17,9 +17,24 @@ import 'auth_frame.dart';
 /// can be walked without an SMS provider, and that is the only reason it is ever
 /// shown here.
 class VerificationCodePage extends StatefulWidget {
-  const VerificationCodePage({required this.challenge, super.key});
+  const VerificationCodePage({required this.challenge, super.key})
+    : phone = null,
+      returnOnVerified = false;
 
-  final CodeChallenge challenge;
+  /// The same screen for an account that is already signed in: it asks the API
+  /// for a code to [phone] itself, says so plainly when the send fails, and
+  /// hands the answer back instead of opening the app again.
+  const VerificationCodePage.forPhone({
+    required String this.phone,
+    super.key,
+  }) : challenge = null,
+       returnOnVerified = true;
+
+  final CodeChallenge? challenge;
+  final String? phone;
+
+  /// True when the caller is waiting for a yes/no, not for a new session.
+  final bool returnOnVerified;
 
   @override
   State<VerificationCodePage> createState() => _VerificationCodePageState();
@@ -36,12 +51,64 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   /// on purpose: it is only here so a test can read it, never a patient.
   String? _devCode;
 
+  /// The challenge the screen is working from. Null while the first code is
+  /// still being asked for.
+  CodeChallenge? _challenge;
+
+  /// The first send failed: the screen says so and offers the retry, rather
+  /// than a row of empty boxes with no code behind them.
+  String? _sendError;
+  bool _sending = false;
+
   @override
   void initState() {
     super.initState();
-    _devCode = widget.challenge.devCode;
+    _challenge = widget.challenge;
+    if (_challenge != null) {
+      _afterChallenge();
+    } else {
+      _send();
+    }
+  }
+
+  void _afterChallenge() {
+    _devCode = _challenge!.devCode;
     _startCountdown();
+    _deliveryTimer?.cancel();
     _deliveryTimer = Timer(const Duration(seconds: 5), _checkDelivery);
+  }
+
+  /// Asks the API for a code to the account's own number.
+  Future<void> _send() async {
+    final phone = (widget.phone ?? '').trim();
+    if (phone.isEmpty) {
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
+    try {
+      final challenge = await AppScope.of(context).auth.requestCode(phone);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _challenge = challenge;
+        _sending = false;
+      });
+      _afterChallenge();
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _sending = false;
+        _sendError = error.isNetwork || error.isTimeout
+            ? L10n.of(context).t('phone.sendFailed')
+            : describeFailure(context, error);
+      });
+    }
   }
 
   /// Fires once, five seconds after the screen opens. Cancelled with the screen
@@ -52,7 +119,7 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   /// once — a code screen should not wait on a delivery report — and comes back
   /// with the truth a few seconds later if the message never left.
   Future<void> _checkDelivery() async {
-    final phone = widget.challenge.phone.trim();
+    final phone = (_challenge?.phone ?? '').trim();
     if (phone.isEmpty || !mounted) {
       return;
     }
@@ -76,7 +143,7 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   void _startCountdown() {
     _timer?.cancel();
     setState(
-      () => _secondsLeft = widget.challenge.resendAfterSeconds.clamp(0, 600),
+      () => _secondsLeft = _challenge!.resendAfterSeconds.clamp(0, 600),
     );
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
       if (!mounted) {
@@ -94,7 +161,11 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
 
   Future<void> _verify() async {
     final code = _code.text.trim();
-    final length = widget.challenge.codeLength;
+    final challenge = _challenge;
+    if (challenge == null) {
+      return;
+    }
+    final length = challenge.codeLength;
     if (code.length != length) {
       setState(
         () =>
@@ -109,8 +180,13 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
     });
     final session = AppScope.of(context).session;
     try {
-      await session.signInWithCode(phone: widget.challenge.phone, code: code);
-      if (mounted) {
+      await session.signInWithCode(phone: challenge.phone, code: code);
+      if (!mounted) {
+        return;
+      }
+      if (widget.returnOnVerified) {
+        Navigator.of(context).pop(true);
+      } else {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     } on ApiException catch (error) {
@@ -128,13 +204,14 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
 
   Future<void> _resend() async {
     try {
-      final challenge = await AppScope.of(context).auth
-          .requestCode(widget.challenge.phone);
+      final fresh = await AppScope.of(context).auth
+          .requestCode(_challenge?.phone ?? widget.phone ?? '');
       if (!mounted) {
         return;
       }
       setState(() {
-        _devCode = challenge.devCode;
+        _challenge = fresh;
+        _devCode = fresh.devCode;
         _error = null;
       });
       _startCountdown();
@@ -142,59 +219,96 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
       if (!mounted) {
         return;
       }
-      setState(() => _error = error.message);
+      setState(
+        () => _error = error.isNetwork || error.isTimeout
+            ? L10n.of(context).t('phone.sendFailed')
+            : describeFailure(context, error),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final challenge = _challenge;
+    final String phone = (challenge?.phone ?? widget.phone ?? '').trim();
 
     return AuthScaffold(
       title: l10n.t('auth.codeTitle'),
       // The phone is a left-to-right run inside an Arabic sentence; the isolate
       // keeps the plus sign on the left where it belongs.
-      subtitle: l10n.t('auth.codeSubtitle', <String, Object?>{
-        'phone': '\u2066${widget.challenge.phone}\u2069',
-      }),
+      subtitle: phone.isEmpty
+          ? null
+          : l10n.t('auth.codeSubtitle', <String, Object?>{
+              'phone': '\u2066$phone\u2069',
+            }),
       // A short page: the coral takes a smaller share and the group below it
       // sits tight, so the space is even above and below instead of a band.
       children: <Widget>[
-        CodeBoxes(
-          controller: _code,
-          length: widget.challenge.codeLength,
-          onCompleted: (_) => _verify(),
-        ),
-        if (_error != null) AuthInlineError(message: _error!),
-        AuthPillButton(
-          label: l10n.t('auth.verify'),
-          busy: _busy,
-          onPressed: _verify,
-        ),
-        AuthTextLink(
-          label: _secondsLeft == 0
-              ? l10n.t('auth.resend')
-              : l10n.t('auth.resendIn', <String, Object?>{
-                  'seconds': _secondsLeft,
-                }),
-          onPressed: _secondsLeft == 0 ? _resend : null,
-        ),
-        Text(
-          l10n.t('auth.codeHelp'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 11.5,
-            height: 1.6,
-            color: AppColors.muted,
+        if (challenge == null) ...<Widget>[
+          // The first code is still being asked for, or the send failed. Either
+          // way the screen says what is happening and offers the way forward
+          // instead of six empty boxes with no code behind them.
+          if (_sending)
+            Text(
+              l10n.t('phone.sending'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
+          if (_sendError != null) AuthInlineError(message: _sendError!),
+          AuthPillButton(
+            label: _sendError == null
+                ? l10n.t('auth.resend')
+                : l10n.t('common.retry'),
+            busy: _sending,
+            onPressed: _sending ? null : _send,
           ),
-        ),
-        if (_devCode == null && !widget.challenge.sent) ...<Widget>[
-          const SizedBox(height: AppSpacing.sm),
           Text(
-            l10n.t('auth.noSmsHint'),
+            l10n.t('phone.codeOnItsWay'),
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+            style: const TextStyle(
+              fontSize: 11.5,
+              height: 1.6,
+              color: AppColors.muted,
+            ),
           ),
+        ] else ...<Widget>[
+          CodeBoxes(
+            controller: _code,
+            length: challenge.codeLength,
+            onCompleted: (_) => _verify(),
+          ),
+          if (_error != null) AuthInlineError(message: _error!),
+          AuthPillButton(
+            label: l10n.t('auth.verify'),
+            busy: _busy,
+            onPressed: _verify,
+          ),
+          AuthTextLink(
+            label: _secondsLeft == 0
+                ? l10n.t('auth.resend')
+                : l10n.t('auth.resendIn', <String, Object?>{
+                    'seconds': _secondsLeft,
+                  }),
+            onPressed: _secondsLeft == 0 ? _resend : null,
+          ),
+          Text(
+            l10n.t('auth.codeHelp'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 11.5,
+              height: 1.6,
+              color: AppColors.muted,
+            ),
+          ),
+          if (_devCode == null && !challenge.sent) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              l10n.t('auth.noSmsHint'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+            ),
+          ],
         ],
       ],
     );

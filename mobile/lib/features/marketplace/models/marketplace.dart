@@ -84,6 +84,7 @@ class Offering {
     required this.priceMinor,
     required this.currency,
     required this.collectionPolicy,
+    this.category,
     this.branchId,
     this.doctorName,
     this.branchName,
@@ -109,6 +110,10 @@ class Offering {
   final String collectionPolicy;
   final String? doctorName;
   final String? branchName;
+
+  /// The department the centre put this offering in, as the API names it.
+  /// Shown as it arrives: the app does not carry its own list of departments.
+  final String? category;
 
   // The API does not send these yet. They are read when they arrive, so the
   // screens that need them light up without another round of app changes.
@@ -139,6 +144,11 @@ class Offering {
     collectionPolicy: (json['collection_policy'] as String?) ?? '',
     doctorName: json['doctor_name'] as String?,
     branchName: json['branch_name'] as String?,
+    category: _firstUrl(json, <String>[
+      'category',
+      'category_name',
+      'category_slug',
+    ]),
     doctorSpecialty: json['doctor_specialty'] as String?,
     doctorPhotoUrl: _firstUrl(json, <String>[
       'doctor_photo_url',
@@ -169,6 +179,7 @@ class Offering {
     'collection_policy': collectionPolicy,
     'doctor_name': doctorName,
     'branch_name': branchName,
+    if (category != null) 'category': category,
     if (doctorSpecialty != null) 'doctor_specialty': doctorSpecialty,
     if (doctorPhotoUrl != null) 'doctor_photo_url': doctorPhotoUrl,
     if (doctorGender != null) 'doctor_gender': doctorGender,

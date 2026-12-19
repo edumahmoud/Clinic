@@ -19,6 +19,17 @@ class FakeBackend {
   final Set<String> emptyOfferings = <String>{};
   bool emptyBookings = false;
   bool refuseCancel = false;
+
+  /// The API refuses a booking because the phone is not confirmed: a 403 that
+  /// carries the machine-readable reason, the shape the live API sends.
+  bool refuseBookingForPhone = false;
+
+  /// The same refusal on the availability route, which is where the reschedule
+  /// screen asks first.
+  bool refuseAvailabilityForPhone = false;
+
+  /// The departments route fails: the tab has to say so, not "no departments".
+  bool failCategories = false;
   String code = '123456';
   String phone = '+201555614624';
   Map<String, dynamic>? lastProfilePatch;
@@ -46,6 +57,9 @@ class FakeBackend {
     'phone': '+201555614624',
     'account_status': 'active',
     'last_authenticated_at': '2026-12-18T20:00:00+00:00',
+    // Confirmed at sign-in: the account screen says so, and a test that wants
+    // the unconfirmed state sets this to null.
+    'phone_verified_at': '2026-12-18T20:00:00+00:00',
   };
 
   final Map<String, dynamic> patient = <String, dynamic>{
@@ -56,6 +70,7 @@ class FakeBackend {
     'status': 'active',
     'email': 'mahmoud@example.com',
     'date_of_birth': null,
+    'phone_verified_at': '2026-12-18T20:00:00+00:00',
   };
 
   Map<String, dynamic> profilePatient() => patient;
@@ -113,6 +128,7 @@ class FakeBackend {
             'collection_policy': 'at_clinic',
             'doctor_name': 'د. هالة منصور',
             'doctor_gender': 'female',
+            'category': 'كشف',
             'photo_url': 'https://example.test/hala.jpg',
             'branch_name': 'فرع مدينة نصر',
           },
@@ -122,14 +138,16 @@ class FakeBackend {
   /// Seven departments, four doctors: the shape the client described, so a
   /// department card shows a real count.
   Map<String, dynamic> departmentCatalogue(String providerId) {
+    // The department each service sits in, exactly as the API names it: the
+    // centre's own words, not a slug the app has to translate.
     const List<List<String>> services = <List<String>>[
-      <String>['svc-exam', 'كشف أسنان', 'Dental checkup', 'exam', '30', '35000'],
-      <String>['svc-fill', 'حشو وضرس', 'Filling', 'filling', '45', '45000'],
-      <String>['svc-surg', 'خلع جراحي', 'Surgery', 'surgery', '60', '90000'],
-      <String>['svc-ortho', 'تقويم أسنان', 'Orthodontics', 'ortho', '45', '60000'],
-      <String>['svc-cosm', 'تبييض أسنان', 'Whitening', 'cosmetic', '45', '70000'],
-      <String>['svc-kids', 'أسنان أطفال', 'Kids dentistry', 'kids', '30', '30000'],
-      <String>['svc-gum', 'علاج لثة', 'Gum treatment', 'gum', '40', '40000'],
+      <String>['svc-exam', 'كشف أسنان', 'Dental checkup', 'كشف', '30', '35000'],
+      <String>['svc-fill', 'حشو وضرس', 'Filling', 'حشو تجميلي', '45', '45000'],
+      <String>['svc-surg', 'خلع جراحي', 'Surgery', 'جراحة فم', '60', '90000'],
+      <String>['svc-ortho', 'تقويم أسنان', 'Orthodontics', 'تقويم', '45', '60000'],
+      <String>['svc-cosm', 'تبييض أسنان', 'Whitening', 'تجميل', '45', '70000'],
+      <String>['svc-kids', 'أسنان أطفال', 'Kids dentistry', 'أسنان أطفال', '30', '30000'],
+      <String>['svc-gum', 'علاج لثة', 'Gum treatment', 'أمراض لثة', '40', '40000'],
     ];
     const Map<String, List<String>> work = <String, List<String>>{
       'doc1': <String>['svc-exam', 'svc-cosm'],
@@ -167,6 +185,7 @@ class FakeBackend {
           'collection_policy': 'at_clinic',
           'doctor_name': names[entry.key],
           'doctor_gender': genders[entry.key],
+          'category': service[3],
           'photo_url': 'https://example.test/${entry.key}.jpg',
           'branch_name': 'فرع مدينة نصر',
         });
@@ -438,6 +457,9 @@ class FakeBackend {
     }
     if (path.startsWith('/marketplace/providers/') &&
         path.endsWith('/categories')) {
+      if (failCategories) {
+        return _json(<String, dynamic>{'message': 'Server Error'}, 500);
+      }
       // The shape the live API answers with: an Arabic name, an order and how
       // many services sit under it. No English name, no picture.
       return _json(<String, dynamic>{
@@ -461,6 +483,12 @@ class FakeBackend {
       });
     }
     if (path.startsWith('/marketplace/offerings/') && path.endsWith('/availability')) {
+      if (refuseAvailabilityForPhone) {
+        return _json(<String, dynamic>{
+          'message': 'تأكد رقم الموبايل الأول قبل الحجز',
+          'reason': 'phone_unverified',
+        }, 403);
+      }
       final offeringId = path.split('/')[3];
       final start = slotDay;
       if (emptyOfferings.contains(offeringId)) {
@@ -570,6 +598,12 @@ class FakeBackend {
       return _json(<String, dynamic>{'appointment': appointment()});
     }
     if (request.method == 'POST' && path == '/appointments') {
+      if (refuseBookingForPhone) {
+        return _json(<String, dynamic>{
+          'message': 'تأكد رقم الموبايل الأول قبل الحجز',
+          'reason': 'phone_unverified',
+        }, 403);
+      }
       final key = request.headers['Idempotency-Key'];
       if (key != null) {
         idempotencyKeys.add(key);

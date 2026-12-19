@@ -818,7 +818,9 @@ void main() {
         DepartmentDoctorsPage(
           providerId: FakeBackend.departmentProviderId,
           providerName: 'مركز إتقان لطب الأسنان',
-          category: 'exam',
+          // The department as the API names it, which is what the screen shows.
+          category: 'كشف',
+          categoryName: 'كشف',
           catalogue: ClinicCatalogue.fromJson(
             backend.departmentCatalogue(FakeBackend.departmentProviderId),
           ),
@@ -1171,6 +1173,7 @@ Offering _offering() => Offering.fromJson(<String, dynamic>{
       'currency': 'EGP',
       'collection_policy': 'at_clinic',
       'doctor_name': 'د. هالة منصور',
+      'category': 'كشف',
       'branch_name': 'فرع مدينة نصر',
     });
 
@@ -1181,8 +1184,8 @@ Map<String, dynamic> _doctorCatalogue({required bool arabic}) {
   final String nasr = arabic ? 'فرع مدينة نصر' : 'Nasr City';
   final String zamalek = arabic ? 'فرع الزمالك' : 'Zamalek branch';
   final List<List<String>> services = <List<String>>[
-    <String>['svc-follow', 'متابعة', 'Follow-up', '30', '35000', nasr],
-    <String>['svc-consult', 'استشارة باطنة', 'Internal medicine consult', '45', '25000', zamalek],
+    <String>['svc-follow', 'متابعة', 'Follow-up', '30', '35000', nasr, 'كشف'],
+    <String>['svc-consult', 'استشارة باطنة', 'Internal medicine consult', '45', '25000', zamalek, 'كشف'],
   ];
   final List<Map<String, dynamic>> offerings = <Map<String, dynamic>>[];
   for (final List<String> service in services) {
@@ -1198,6 +1201,7 @@ Map<String, dynamic> _doctorCatalogue({required bool arabic}) {
         'currency': 'EGP',
         'collection_policy': 'at_clinic',
         'doctor_name': doctor,
+        'category': service[6],
         'photo_url': 'https://example.test/rania.jpg',
         'branch_name': service[5],
       });
@@ -1211,6 +1215,7 @@ Map<String, dynamic> _doctorCatalogue({required bool arabic}) {
           'id': service[0],
           'name_ar': service[1],
           'name_en': service[2],
+          'category': service[6],
           'default_duration_minutes': int.parse(service[3]),
         },
     ],

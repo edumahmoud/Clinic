@@ -8,6 +8,7 @@ class User {
     this.accountStatus,
     this.lastAuthenticatedAt,
     this.photoUrl,
+    this.phoneVerified,
   });
 
   final String id;
@@ -20,6 +21,10 @@ class User {
   /// The picture the patient uploaded, when there is one.
   final String? photoUrl;
 
+  /// Whether the phone is confirmed, when the API says so. Null when the
+  /// payload does not carry the answer.
+  final bool? phoneVerified;
+
   factory User.fromJson(Map<String, dynamic> json) {
     return User(
       id: '${json['id']}',
@@ -31,6 +36,7 @@ class User {
         '${json['last_authenticated_at'] ?? ''}',
       ),
       photoUrl: _photoUrl(json),
+      phoneVerified: phoneVerifiedOf(json),
     );
   }
 
@@ -42,6 +48,7 @@ class User {
     'account_status': accountStatus,
     'last_authenticated_at': lastAuthenticatedAt?.toIso8601String(),
     'photo_url': photoUrl,
+    if (phoneVerified != null) 'phone_verified': phoneVerified,
   };
 
   /// The same person with a different picture: used when the upload's own
@@ -54,6 +61,7 @@ class User {
         accountStatus: accountStatus,
         lastAuthenticatedAt: lastAuthenticatedAt,
         photoUrl: url,
+        phoneVerified: phoneVerified,
       );
 
   /// Two letters for the avatar circle: first letter of the first two words.
@@ -71,6 +79,7 @@ class Patient {
     this.email,
     this.dateOfBirth,
     this.photoUrl,
+    this.phoneVerified,
   });
 
   final String id;
@@ -81,6 +90,7 @@ class Patient {
   final String? email;
   final DateTime? dateOfBirth;
   final String? photoUrl;
+  final bool? phoneVerified;
 
   factory Patient.fromJson(Map<String, dynamic> json) {
     return Patient(
@@ -92,6 +102,7 @@ class Patient {
       email: json['email'] as String?,
       dateOfBirth: DateTime.tryParse('${json['date_of_birth'] ?? ''}'),
       photoUrl: _photoUrl(json),
+      phoneVerified: phoneVerifiedOf(json),
     );
   }
 
@@ -104,7 +115,25 @@ class Patient {
     'email': email,
     'date_of_birth': dateOfBirth?.toIso8601String(),
     'photo_url': photoUrl,
+    if (phoneVerified != null) 'phone_verified': phoneVerified,
   };
+}
+
+/// Whether the API says the account's phone is confirmed.
+///
+/// The flag travels as `phone_verified` on some deployments and as the moment
+/// it was confirmed (`phone_verified_at`) on others; a key that is present and
+/// empty means "not confirmed", and a payload with neither says nothing.
+bool? phoneVerifiedOf(Map<String, dynamic> json) {
+  final Object? flag = json['phone_verified'];
+  if (flag is bool) {
+    return flag;
+  }
+  if (json.containsKey('phone_verified_at')) {
+    final Object? at = json['phone_verified_at'];
+    return at != null && '$at'.isNotEmpty;
+  }
+  return null;
 }
 
 /// Two letters for an avatar circle: the first letter of the first two words.

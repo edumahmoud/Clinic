@@ -90,7 +90,10 @@ class MarketplaceRepository {
   ///
   /// A failure here is not the home's failure: the row falls back to the
   /// services it already has, so this answers with what it can or with nothing.
-  Future<List<ServiceCategory>> categories(String providerId) async {
+  Future<List<ServiceCategory>> categories(
+    String providerId, {
+    bool strict = false,
+  }) async {
     final key = 'marketplace.categories.$providerId';
     try {
       final json = await _api.get(
@@ -113,6 +116,9 @@ class MarketplaceRepository {
       );
       return list;
     } on ApiException catch (error) {
+      if (strict) {
+        rethrow;
+      }
       if (!error.isNetwork) {
         return const <ServiceCategory>[];
       }

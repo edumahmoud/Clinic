@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/photo_picker.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
+import '../../auth/ui/phone_verify.dart';
 import '../../appointments/ui/medical_record_tab.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
@@ -68,7 +69,26 @@ class AccountPage extends StatelessWidget {
             _InfoRow(
               icon: Icons.phone_outlined,
               label: l10n.t('account.phone'),
-              value: patient?.phone ?? user?.phone ?? '—',
+              // The number on the signed-in account, read from the answer the
+              // app just got for it. Nothing here is kept from an earlier
+              // account: signing out clears the lot.
+              value: user?.phone ?? patient?.phone ?? '—',
+            ),
+            // When the medical record carries a different number, saying so is
+            // better than showing one of the two and letting the other stand
+            // unexplained.
+            if ((patient?.phone ?? '').isNotEmpty &&
+                (user?.phone ?? '').isNotEmpty &&
+                patient!.phone != user!.phone)
+              _NoteRow(
+                icon: Icons.badge_outlined,
+                text: l10n.t('account.recordPhone', <String, Object?>{
+                  'phone': patient.phone ?? '',
+                }),
+              ),
+            _PhoneStateRow(
+              verified: scope.session.phoneVerified,
+              onVerify: () => openPhoneVerification(context),
             ),
             if (patient?.dateOfBirth != null)
               _InfoRow(
@@ -593,6 +613,92 @@ class _LanguagePill extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The phone's own line: confirmed, or not yet, with the button that fixes it.
+///
+/// The state is the API's answer when it sends one; when it sends none the line
+/// stays quiet rather than claiming either way, and the booking screen says the
+/// truth the moment the API refuses.
+class _PhoneStateRow extends StatelessWidget {
+  const _PhoneStateRow({required this.verified, required this.onVerify});
+
+  final bool? verified;
+  final Future<bool> Function() onVerify;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    if (verified == null) {
+      return const SizedBox.shrink();
+    }
+    final bool done = verified!;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: 26 + AppSpacing.sm,
+        top: AppSpacing.xs,
+        bottom: AppSpacing.xs,
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(
+            done ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+            size: 16,
+            color: done ? AppColors.teal : AppColors.caution,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              done
+                  ? l10n.t('phone.statusVerified')
+                  : l10n.t('phone.statusUnverified'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: done ? AppColors.muted : AppColors.caution,
+              ),
+            ),
+          ),
+          if (!done)
+            TextButton(
+              onPressed: () => onVerify(),
+              child: Text(l10n.t('phone.verifyCta')),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A quiet line under a row: a fact that belongs to the row above it.
+class _NoteRow extends StatelessWidget {
+  const _NoteRow({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(
+        start: 26 + AppSpacing.sm,
+        bottom: AppSpacing.sm,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(icon, size: 14, color: AppColors.subtle),
+          const SizedBox(width: AppSpacing.xs),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+            ),
+          ),
+        ],
       ),
     );
   }

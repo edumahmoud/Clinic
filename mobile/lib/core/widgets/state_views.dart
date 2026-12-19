@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../errors.dart';
 import '../i18n/l10n.dart';
 import '../net/api_exception.dart';
 import '../theme/app_theme.dart';
@@ -40,7 +41,9 @@ class ErrorView extends StatelessWidget {
     final title = offline
         ? l10n.t('common.offlineTitle')
         : l10n.t('common.errorTitle');
-    final body = offline ? l10n.t('common.offlineBody') : _body(l10n, error);
+    final body = offline
+        ? l10n.t('common.offlineBody')
+        : _body(context, l10n, error);
 
     return _CenteredState(
       icon: offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
@@ -51,7 +54,7 @@ class ErrorView extends StatelessWidget {
     );
   }
 
-  String _body(L10n l10n, Object error) {
+  String _body(BuildContext context, L10n l10n, Object error) {
     if (error is ApiException) {
       if (error.isUnauthorized) {
         return l10n.t('common.sessionExpired');
@@ -59,9 +62,9 @@ class ErrorView extends StatelessWidget {
       if (error.fieldErrors.isNotEmpty) {
         return error.fieldErrors.values.first.first;
       }
-      if (error.message.isNotEmpty && !error.message.startsWith('HTTP')) {
-        return error.message;
-      }
+      // A 500 arrives as the words "Server Error", which tell a patient
+      // nothing. Every failure gets the sentence the app has for it.
+      return describeFailure(context, error);
     }
     return l10n.t('common.genericError');
   }

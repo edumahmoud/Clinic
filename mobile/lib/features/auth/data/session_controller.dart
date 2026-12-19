@@ -46,6 +46,20 @@ class SessionController extends ChangeNotifier {
   SessionStatus get status => _status;
   User? get user => _user;
   Patient? get patient => _patient;
+
+  /// Whether the phone is confirmed. The API's own answer when it sends one;
+  /// otherwise a code accepted during this session is the proof, because that
+  /// is exactly what confirming means.
+  bool? get phoneVerified =>
+      _phoneConfirmedNow ? true : (_patient?.phoneVerified ?? _user?.phoneVerified);
+
+  bool _phoneConfirmedNow = false;
+
+  /// Called when the API accepted a code for this account's number.
+  void markPhoneConfirmed() {
+    _phoneConfirmedNow = true;
+    notifyListeners();
+  }
   PatientProfile? get profile => _profile;
 
   /// What this account opens on a phone, decided from its memberships.
@@ -271,6 +285,7 @@ class SessionController extends ChangeNotifier {
     _user = null;
     _patient = null;
     _profile = null;
+    _phoneConfirmedNow = false;
     _role = AppRole.patient;
     _roleLabel = null;
     await _tokens.clear();
