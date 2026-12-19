@@ -219,8 +219,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       if (!mounted) {
         return;
       }
+      final l10n = L10n.of(context);
+      // The API refuses a cancellation inside its window with a 422 and a reason;
+      // the patient is told the rule, not the reason code.
+      final message = error.isValidation
+          ? '${l10n.t('appointments.cancelRefused')} ${l10n.t('appointments.cancelWindow')}'
+          : error.message;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
+        SnackBar(content: Text(message)),
       );
     }
   }

@@ -6,13 +6,15 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_field.dart';
 import 'brand_mark.dart';
+import 'password_sign_in_page.dart';
 import 'register_page.dart';
+import 'verification_code_page.dart';
 
-/// The first screen: the account a patient already has.
+/// The first screen: a mobile number, and a code on the way.
 ///
-/// The design's phone-and-code screen needs an OTP endpoint the API does not
-/// expose yet, so this is the password door the API does serve — same layout,
-/// same identity.
+/// A patient account has no password — the phone is the identity — so this is the
+/// door the design opens with. A password door stays beside it for accounts that
+/// were created on the web.
 class SignInPage extends StatefulWidget {
   const SignInPage({super.key});
 
@@ -22,52 +24,53 @@ class SignInPage extends StatefulWidget {
 
 class _SignInPageState extends State<SignInPage> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
+  final _phone = TextEditingController();
   String? _error;
-  bool _obscure = true;
+  bool _sending = false;
 
   @override
   void dispose() {
-    _email.dispose();
-    _password.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _sendCode() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
-    setState(() => _error = null);
-    final scope = AppScope.of(context);
+    setState(() {
+      _error = null;
+      _sending = true;
+    });
     try {
-      await scope.session.signIn(
-        email: _email.text,
-        password: _password.text,
+      final challenge = await AppScope.of(context).auth.requestCode(_phone.text);
+      if (!mounted) {
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => VerificationCodePage(challenge: challenge),
+        ),
       );
     } on ApiException catch (error) {
       if (!mounted) {
         return;
       }
-      setState(() => _error = _describe(error));
+      setState(() {
+        _error = error.fieldErrors.isNotEmpty
+            ? L10n.of(context).t('auth.phoneInvalid')
+            : error.message;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _sending = false);
+      }
     }
-  }
-
-  String _describe(ApiException error) {
-    final l10n = L10n.of(context);
-    if (error.isNetwork) {
-      return l10n.t('common.offlineBody');
-    }
-    if (error.fieldErrors.isNotEmpty) {
-      return error.fieldErrors.values.first.first;
-    }
-    return error.message;
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final session = AppScope.of(context).session;
 
     return Scaffold(
       body: SafeArea(
@@ -105,10 +108,7 @@ class _SignInPageState extends State<SignInPage> {
                     Center(
                       child: Text(
                         l10n.t('app.tagline'),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.muted,
-                        ),
+                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xxxl),
@@ -118,49 +118,29 @@ class _SignInPageState extends State<SignInPage> {
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      l10n.t('auth.signInSubtitle'),
+                      l10n.t('auth.phoneSubtitle'),
                       style: const TextStyle(fontSize: 13, color: AppColors.muted),
                     ),
                     const SizedBox(height: AppSpacing.xl),
                     AppField(
-                      label: l10n.t('auth.email'),
-                      controller: _email,
-                      hint: 'name@example.com',
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const <String>[AutofillHints.email],
+                      label: l10n.t('auth.phone'),
+                      controller: _phone,
+                      hint: l10n.t('auth.phoneHint'),
+                      prefixText: '+20 ',
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (_) => _sendCode(),
+                      autofillHints: const <String>[AutofillHints.telephoneNumber],
                       validator: (value) {
-                        final text = value?.trim() ?? '';
-                        if (text.isEmpty) {
+                        final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+                        if (digits.isEmpty) {
                           return l10n.t('common.required');
                         }
-                        if (!text.contains('@') || !text.contains('.')) {
-                          return l10n.t('common.invalidEmail');
+                        if (digits.length < 8) {
+                          return l10n.t('auth.phoneInvalid');
                         }
                         return null;
                       },
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    AppField(
-                      label: l10n.t('auth.password'),
-                      controller: _password,
-                      obscure: _obscure,
-                      textInputAction: TextInputAction.done,
-                      autofillHints: const <String>[AutofillHints.password],
-                      onSubmitted: (_) => _submit(),
-                      suffix: IconButton(
-                        onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(
-                          _obscure
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          size: 20,
-                          color: AppColors.subtle,
-                        ),
-                      ),
-                      validator: (value) => (value == null || value.isEmpty)
-                          ? l10n.t('common.required')
-                          : null,
                     ),
                     if (_error != null) ...<Widget>[
                       const SizedBox(height: AppSpacing.md),
@@ -168,8 +148,8 @@ class _SignInPageState extends State<SignInPage> {
                     ],
                     const SizedBox(height: AppSpacing.xl),
                     FilledButton(
-                      onPressed: session.busy ? null : _submit,
-                      child: session.busy
+                      onPressed: _sending ? null : _sendCode,
+                      child: _sending
                           ? const SizedBox(
                               width: 18,
                               height: 18,
@@ -178,7 +158,7 @@ class _SignInPageState extends State<SignInPage> {
                                 color: Colors.white,
                               ),
                             )
-                          : Text(l10n.t('auth.signInCta')),
+                          : Text(l10n.t('auth.sendCode')),
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     const _OrDivider(),
@@ -186,8 +166,15 @@ class _SignInPageState extends State<SignInPage> {
                     OutlinedButton(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) => const RegisterPage(),
+                          builder: (_) => const PasswordSignInPage(),
                         ),
+                      ),
+                      child: Text(l10n.t('auth.usePassword')),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
                       ),
                       child: Text(l10n.t('auth.register')),
                     ),
@@ -345,9 +332,7 @@ class _LanguageSwitch extends StatelessWidget {
     final locale = AppScope.of(context).locale;
     final l10n = L10n.of(context);
     return TextButton(
-      onPressed: () => locale.setLocale(
-        Locale(locale.isArabic ? 'en' : 'ar'),
-      ),
+      onPressed: () => locale.setLocale(Locale(locale.isArabic ? 'en' : 'ar')),
       child: Text(
         locale.isArabic ? l10n.t('account.english') : l10n.t('account.arabic'),
       ),

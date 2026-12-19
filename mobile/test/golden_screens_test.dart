@@ -7,7 +7,10 @@ import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
 import 'package:clinicflow/features/appointments/ui/medical_record_page.dart';
 import 'package:clinicflow/features/appointments/ui/my_bookings_page.dart';
 import 'package:clinicflow/features/appointments/data/appointment_view.dart';
+import 'package:clinicflow/features/auth/data/auth_repository.dart';
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
+import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
+import 'package:clinicflow/features/profile/ui/profile_edit_page.dart';
 import 'package:clinicflow/features/booking/ui/booking_confirmed_page.dart';
 import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
 import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
@@ -298,6 +301,37 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/14_offline_ar.png'),
+    );
+  });
+
+  testWidgets('golden: verification code, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(
+      harness.screen(
+        const VerificationCodePage(
+          challenge: CodeChallenge(
+            phone: '+201555614624',
+            expiresInSeconds: 300,
+            sent: false,
+            devCode: '1234',
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/16_code_ar.png'),
+    );
+  });
+
+  testWidgets('golden: profile editor, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const ProfileEditPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/17_profile_edit_ar.png'),
     );
   });
 

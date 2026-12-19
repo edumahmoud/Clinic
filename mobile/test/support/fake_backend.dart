@@ -15,6 +15,10 @@ class FakeBackend {
 
   bool offline = false;
   bool emptyBookings = false;
+  bool refuseCancel = false;
+  String code = '1234';
+  String phone = '+201555614624';
+  Map<String, dynamic>? lastProfilePatch;
   int bookings = 0;
   int cancelCalls = 0;
   final List<String> idempotencyKeys = <String>[];
@@ -37,7 +41,11 @@ class FakeBackend {
     'phone': '+201555614624',
     'locale': 'ar',
     'status': 'active',
+    'email': 'mahmoud@example.com',
+    'date_of_birth': null,
   };
+
+  Map<String, dynamic> profilePatient() => patient;
 
   final List<Map<String, dynamic>> providers = <Map<String, dynamic>>[
     <String, dynamic>{
@@ -114,6 +122,51 @@ class FakeBackend {
 
     final path = request.url.path.replaceFirst('/api/v1', '');
 
+    if (request.method == 'POST' && path == '/auth/patient/code') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      phone = '${body['phone']}'.startsWith('+') ? '${body['phone']}' : '+20${body['phone']}';
+      return _json(<String, dynamic>{
+        'phone': phone,
+        'expires_in': 300,
+        'sent': false,
+        'code': code,
+      });
+    }
+    if (request.method == 'POST' && path == '/auth/patient/verify') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if ('${body['code']}' != code) {
+        return _json(<String, dynamic>{
+          'message': 'The given data was invalid.',
+          'errors': <String, dynamic>{
+            'code': <String>['code_invalid'],
+          },
+        }, 422);
+      }
+      return _json(<String, dynamic>{
+        'token': 'patient-token',
+        'user': <String, dynamic>{'id': 'u1', 'name': 'Mahmoud Ramadan', 'phone': phone},
+        'patient': <String, dynamic>{'id': 'p1', 'display_name': 'Mahmoud Ramadan'},
+      });
+    }
+    if (path == '/patient/profile' && request.method == 'GET') {
+      return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});
+    }
+    if (path == '/patient/profile' && request.method == 'PATCH') {
+      lastProfilePatch = jsonDecode(request.body) as Map<String, dynamic>;
+      if (lastProfilePatch!.containsKey('display_name')) {
+        patient['display_name'] = lastProfilePatch!['display_name'];
+      }
+      if (lastProfilePatch!.containsKey('email')) {
+        patient['email'] = lastProfilePatch!['email'];
+      }
+      if (lastProfilePatch!.containsKey('phone')) {
+        patient['phone'] = lastProfilePatch!['phone'];
+      }
+      if (lastProfilePatch!.containsKey('date_of_birth')) {
+        patient['date_of_birth'] = lastProfilePatch!['date_of_birth'];
+      }
+      return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});
+    }
     if (request.method == 'POST' && path == '/auth/token') {
       return _json(<String, dynamic>{
         'user': user,
@@ -249,7 +302,13 @@ class FakeBackend {
     }
     if (request.method == 'POST' && path.endsWith('/cancel')) {
       cancelCalls += 1;
-      return _json(<String, dynamic>{'status': 'cancelled_by_patient'});
+      if (refuseCancel) {
+        return _json(<String, dynamic>{
+          'status': 'refused',
+          'reason': 'cancellation_window_closed',
+        }, 422);
+      }
+      return _json(<String, dynamic>{'status': 'cancelled'});
     }
     if (path == '/me/notifications') {
       return _json(<String, dynamic>{

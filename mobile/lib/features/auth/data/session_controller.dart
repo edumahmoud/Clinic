@@ -33,11 +33,13 @@ class SessionController extends ChangeNotifier {
   SessionStatus _status = SessionStatus.starting;
   User? _user;
   Patient? _patient;
+  PatientProfile? _profile;
   bool _busy = false;
 
   SessionStatus get status => _status;
   User? get user => _user;
   Patient? get patient => _patient;
+  PatientProfile? get profile => _profile;
   bool get busy => _busy;
 
   /// Reads the saved token and asks the server who it belongs to. A token the
@@ -49,8 +51,9 @@ class SessionController extends ChangeNotifier {
       return;
     }
     try {
-      _user = await _auth.me();
-      _patient = await _auth.patient();
+      _profile = await _auth.profile();
+      _user = _profile?.user ?? await _auth.me();
+      _patient = _profile?.patient ?? await _auth.patient();
       _setStatus(SessionStatus.signedIn);
     } on ApiException catch (error) {
       if (error.isUnauthorized) {
@@ -67,6 +70,20 @@ class SessionController extends ChangeNotifier {
     _setBusy(true);
     try {
       final session = await _auth.signIn(email: email, password: password);
+      await _adopt(session);
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  /// Phone and one-time code: the door a patient actually uses.
+  Future<void> signInWithCode({
+    required String phone,
+    required String code,
+  }) async {
+    _setBusy(true);
+    try {
+      final session = await _auth.verifyCode(phone: phone, code: code);
       await _adopt(session);
     } finally {
       _setBusy(false);
@@ -113,6 +130,27 @@ class SessionController extends ChangeNotifier {
     return created;
   }
 
+  /// Saves the profile fields the server accepts, then keeps the answer.
+  Future<void> updateProfile({
+    String? displayName,
+    String? phone,
+    String? email,
+    DateTime? dateOfBirth,
+    bool clearDateOfBirth = false,
+  }) async {
+    final profile = await _auth.updateProfile(
+      displayName: displayName,
+      phone: phone,
+      email: email,
+      dateOfBirth: dateOfBirth,
+      clearDateOfBirth: clearDateOfBirth,
+    );
+    _profile = profile;
+    _user = profile.user;
+    _patient = profile.patient;
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     try {
       await _auth.signOut();
@@ -132,7 +170,12 @@ class SessionController extends ChangeNotifier {
     _holder.token = session.token;
     await _tokens.write(session.token);
     _user = session.user;
-    _patient = await _auth.patient();
+    _patient = session.patient ?? await _auth.patient();
+    _profile = await _auth.profile();
+    if (_profile != null) {
+      _user = _profile!.user;
+      _patient = _profile!.patient;
+    }
     _setStatus(SessionStatus.signedIn);
   }
 
@@ -140,6 +183,7 @@ class SessionController extends ChangeNotifier {
     _holder.token = null;
     _user = null;
     _patient = null;
+    _profile = null;
     await _tokens.clear();
     await _cache.clear();
     _setStatus(SessionStatus.signedOut);

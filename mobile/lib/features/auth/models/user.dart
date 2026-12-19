@@ -49,6 +49,8 @@ class Patient {
     this.phone,
     this.locale,
     this.status,
+    this.email,
+    this.dateOfBirth,
   });
 
   final String id;
@@ -56,6 +58,8 @@ class Patient {
   final String? phone;
   final String? locale;
   final String? status;
+  final String? email;
+  final DateTime? dateOfBirth;
 
   factory Patient.fromJson(Map<String, dynamic> json) {
     return Patient(
@@ -64,6 +68,8 @@ class Patient {
       phone: json['phone'] as String?,
       locale: json['locale'] as String?,
       status: json['status'] as String?,
+      email: json['email'] as String?,
+      dateOfBirth: DateTime.tryParse('${json['date_of_birth'] ?? ''}'),
     );
   }
 
@@ -73,6 +79,8 @@ class Patient {
         'phone': phone,
         'locale': locale,
         'status': status,
+        'email': email,
+        'date_of_birth': dateOfBirth?.toIso8601String(),
       };
 }
 
@@ -87,4 +95,22 @@ String initialsOf(String name) {
     return '?';
   }
   return parts.take(2).map((part) => part.substring(0, 1)).join().toUpperCase();
+}
+
+/// `GET /patient/profile`: the account and the patient record in one answer.
+class PatientProfile {
+  const PatientProfile({required this.user, required this.patient});
+
+  final User user;
+  final Patient patient;
+
+  factory PatientProfile.fromJson(Map<String, dynamic> json) => PatientProfile(
+        user: User.fromJson(json['user'] as Map<String, dynamic>),
+        patient: Patient.fromJson(json['patient'] as Map<String, dynamic>),
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'user': user.toJson(),
+        'patient': patient.toJson(),
+      };
 }

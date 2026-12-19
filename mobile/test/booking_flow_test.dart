@@ -29,6 +29,9 @@ void main() {
 
     expect(find.byType(SignInPage), findsOneWidget);
 
+    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بكلمة المرور'));
+    await settle(tester);
+
     await tester.enterText(find.byType(TextFormField).first, 'mahmoud@example.com');
     await tester.enterText(find.byType(TextFormField).last, 'password1234');
     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
@@ -99,12 +102,15 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
+    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بكلمة المرور'));
+    await settle(tester);
+
     await tester.enterText(find.byType(TextFormField).first, 'not-an-email');
     await tester.enterText(find.byType(TextFormField).last, 'password1234');
     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
     await settle(tester);
 
-    expect(find.byType(SignInPage), findsOneWidget);
+    expect(find.text('اكتب بريد صحيح'), findsOneWidget);
     expect(backend.requestedPaths, isNot(contains('POST /api/v1/auth/token')));
   });
 }

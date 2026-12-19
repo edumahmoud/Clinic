@@ -5,10 +5,29 @@ import '../models/user.dart';
 /// What a successful sign-in or registration returns: the bearer token and the
 /// account it belongs to.
 class AuthSession {
-  const AuthSession({required this.token, required this.user});
+  const AuthSession({required this.token, required this.user, this.patient});
 
   final String token;
   final User user;
+
+  /// Present when the server already knows which patient record this account is.
+  final Patient? patient;
+}
+
+/// What `POST /auth/patient/code` answers: the normalised phone, how long the
+/// code lives, and — outside production only — the code itself.
+class CodeChallenge {
+  const CodeChallenge({
+    required this.phone,
+    required this.expiresInSeconds,
+    required this.sent,
+    this.devCode,
+  });
+
+  final String phone;
+  final int expiresInSeconds;
+  final bool sent;
+  final String? devCode;
 }
 
 /// The identity endpoints. Every rule here is the server's: the app never decides
@@ -45,6 +64,79 @@ class AuthRepository {
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
     });
     return _session(json);
+  }
+
+  /// `POST /auth/patient/code` — a patient signs in with a phone and a code;
+  /// no password exists for a patient account.
+  Future<CodeChallenge> requestCode(String phone) async {
+    final json = await _api.post(
+      '/auth/patient/code',
+      body: <String, String>{'phone': phone.trim()},
+    );
+    return CodeChallenge(
+      phone: (json['phone'] as String?) ?? phone.trim(),
+      expiresInSeconds: int.tryParse('${json['expires_in']}') ?? 300,
+      sent: json['sent'] == true,
+      devCode: json['code'] as String?,
+    );
+  }
+
+  /// `POST /auth/patient/verify` — the code, and the token every other route takes.
+  Future<AuthSession> verifyCode({
+    required String phone,
+    required String code,
+  }) async {
+    final json = await _api.post(
+      '/auth/patient/verify',
+      body: <String, String>{'phone': phone.trim(), 'code': code.trim()},
+    );
+    final token = json['token'];
+    final user = json['user'];
+    if (token is! String || user is! Map<String, dynamic>) {
+      throw ApiException(
+        statusCode: null,
+        message: 'The server did not return a session.',
+      );
+    }
+    final patient = json['patient'];
+    return AuthSession(
+      token: token,
+      user: User.fromJson(user),
+      patient: patient is Map<String, dynamic> ? Patient.fromJson(patient) : null,
+    );
+  }
+
+  /// `GET /patient/profile` — null when the account has no patient record yet.
+  Future<PatientProfile?> profile() async {
+    try {
+      final json = await _api.get('/patient/profile');
+      return PatientProfile.fromJson(json);
+    } on ApiException catch (error) {
+      if (error.isNotFound) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  /// `PATCH /patient/profile` — the name, the sign-in phone, the birth date and
+  /// the email. Only the fields that changed are sent.
+  Future<PatientProfile> updateProfile({
+    String? displayName,
+    String? phone,
+    String? email,
+    DateTime? dateOfBirth,
+    bool clearDateOfBirth = false,
+  }) async {
+    final json = await _api.patch('/patient/profile', body: <String, Object?>{
+      if (displayName != null) 'display_name': displayName,
+      if (phone != null) 'phone': phone,
+      if (email != null) 'email': email,
+      if (dateOfBirth != null)
+        'date_of_birth': dateOfBirth.toIso8601String().substring(0, 10),
+      if (clearDateOfBirth) 'date_of_birth': null,
+    });
+    return PatientProfile.fromJson(json);
   }
 
   Future<User> me() async {

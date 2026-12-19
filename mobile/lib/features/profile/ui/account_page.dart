@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
 import 'notifications_page.dart';
+import 'profile_edit_page.dart';
 
 /// The patient's own details, the language switch, and the way out.
 class AccountPage extends StatelessWidget {
@@ -16,6 +17,7 @@ class AccountPage extends StatelessWidget {
     final l10n = L10n.of(context);
     final scope = AppScope.of(context);
     final user = scope.session.user;
+    final patient = scope.session.profile?.patient;
 
     return Scaffold(
       body: SafeArea(
@@ -68,13 +70,29 @@ class AccountPage extends StatelessWidget {
             _InfoRow(
               icon: Icons.mail_outline_rounded,
               label: l10n.t('account.email'),
-              value: user?.email ?? '—',
+              value: patient?.email ?? user?.email ?? '—',
             ),
             _InfoRow(
               icon: Icons.phone_outlined,
               label: l10n.t('account.phone'),
-              value: user?.phone ?? '—',
+              value: patient?.phone ?? user?.phone ?? '—',
             ),
+            if (patient?.dateOfBirth != null)
+              _InfoRow(
+                icon: Icons.cake_outlined,
+                label: l10n.t('profile.dateOfBirth'),
+                value:
+                    '${patient!.dateOfBirth!.year}-${patient.dateOfBirth!.month.toString().padLeft(2, '0')}-${patient.dateOfBirth!.day.toString().padLeft(2, '0')}',
+              ),
+            const SizedBox(height: AppSpacing.sm),
+            _ActionRow(
+              icon: Icons.edit_outlined,
+              label: l10n.t('profile.editTitle'),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ProfileEditPage()),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
             const SizedBox(height: AppSpacing.xl),
             Text(
               l10n.t('account.language'),

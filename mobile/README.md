@@ -9,7 +9,8 @@ what a status means) stays on the server.
 
 | Screen | Endpoint |
 | --- | --- |
-| Sign in | `POST /v1/auth/token` |
+| Sign in with a phone | `POST /v1/auth/patient/code`, `POST /v1/auth/patient/verify` |
+| Sign in with a password | `POST /v1/auth/token` |
 | Create account | `POST /v1/auth/register` |
 | Session at launch | `GET /v1/auth/me`, `GET /v1/me/patient` |
 | Clinics | `GET /v1/marketplace/providers` |
@@ -21,6 +22,7 @@ what a status means) stays on the server.
 | Cancel / move | `POST /v1/appointments/{appointment}/cancel`, `/reschedule` |
 | Medical record | `GET /v1/me/appointments/{appointment}/medical-record` |
 | Inbox | `GET /v1/me/notifications`, `POST /v1/me/notifications/read-all` |
+| Patient profile | `GET/PATCH /v1/patient/profile` |
 | Patient record | `GET/POST /v1/me/patient` |
 
 `POST /v1/auth/token` is used instead of `/auth/login` so a phone never creates a
@@ -73,12 +75,17 @@ flutter test --update-goldens
 `test/goldens/` holds one 390x844 render per screen in both languages, so a visual
 change is visible in review instead of hidden in a diff.
 
+## Sign-in
+
+A patient signs in with a phone and a four-digit code (`/auth/patient/code` then
+`/auth/patient/verify`); the code lives five minutes and the API returns it in the
+response outside production only, which is why the code screen can show a test
+code during development and never in production. A password door stays beside it
+for accounts created on the web.
+
 ## Not built, because the API has no endpoint for it
 
-- Phone + one-time code sign-in (the design's first screen) and the verification
-  code screen: there is no OTP endpoint.
 - Forgot / reset password.
-- Editing a patient's profile (only `POST /me/patient` exists, no update).
 - A specialty facet for the marketplace (`Q-01` is still open in the API), so home
   lists clinics rather than a specialty grid.
 - Paying online inside the app: bookings record `collection_policy`, but the
