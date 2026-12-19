@@ -11,7 +11,7 @@ class AppColors {
   // stays for accents.
   static const Color primary = Color(0xFFC9452F);
   static const Color primaryDark = Color(0xFFA83824);
-  static const Color primarySoft = Color(0xFFFCEAE5);
+  static const Color primarySoft = Color(0xFFE6F6F3);
   static const Color coral = Color(0xFFE25845);
   static const Color coralLight = Color(0xFFF18357);
   static const Color peach = Color(0xFFFAC372);

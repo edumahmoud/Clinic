@@ -179,29 +179,6 @@ class _CenterHomeState extends State<CenterHome> {
             children: <Widget>[
               _Header(name: _patientName()),
               const SizedBox(height: AppSpacing.md),
-              Row(
-                children: <Widget>[
-                  const Icon(
-                    Icons.storefront_outlined,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      provider.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xl),
               Text(l10n.t('home.nextAppointment'), style: _sectionTitle),
               const SizedBox(height: AppSpacing.sm),
               if (_next == null)

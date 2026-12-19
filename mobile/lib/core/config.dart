@@ -50,11 +50,9 @@ class AppConfig {
 
   static bool get isSingleProvider => centerProviderId.trim().isNotEmpty;
 
-  /// What the app calls itself before the centre's own data is loaded.
-  static String get brandName {
-    final name = centerName.trim();
-    return name.isEmpty ? 'إتقان' : name;
-  }
+  /// The app's own name. A centre's name is data from the API; it is never
+  /// taken from the build, so a build can never print a name nobody typed.
+  static String get brandName => 'إتقان';
 
   static String? _centerIdOverride;
   static String? _centerNameOverride;

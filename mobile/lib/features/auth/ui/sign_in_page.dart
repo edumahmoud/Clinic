@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
-import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
@@ -136,20 +135,8 @@ class _SignInPageState extends State<SignInPage> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     const Center(child: BrandMark(size: 96)),
-                    const SizedBox(height: AppSpacing.md),
-                    // One name, from the same setting the rest of the app
-                    // reads: the centre's own, never a second clinic name.
-                    Center(
-                      child: Text(
-                        AppConfig.brandName,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ),
+                    // No name here: the centre's name comes from the API once
+                    // there is one to ask, never from a string in the code.
                     const SizedBox(height: AppSpacing.xxl),
                     Text(
                       l10n.t('auth.signIn'),
