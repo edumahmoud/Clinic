@@ -20,9 +20,12 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final icon = AppConfig.centerIcon.trim();
     if (icon.isEmpty && bare) {
+      // The whole mark, in its own colours: the filled orange and peach stay,
+      // nothing is knocked out, and there is no plate behind it. It is wider
+      // than it is tall, so it is sized by its width.
       return Image.asset(
-        'assets/branding/itqan_logo.png',
-        height: size,
+        'assets/branding/itqan_mark.png',
+        width: size * 1.6,
         fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => _designMark(),
       );

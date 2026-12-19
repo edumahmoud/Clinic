@@ -104,28 +104,20 @@ class AuthScaffold extends StatelessWidget {
                               // page instead of overflowing.
                               ConstrainedBox(
                                 constraints: BoxConstraints(minHeight: bodyMin),
+                                // One group that fills the page: the heading,
+                                // the form, the button and the quiet lines under
+                                // it share the height with equal gaps, so the
+                                // space is never one dead band.
                                 child: Column(
+                                  key: const ValueKey<String>('auth.body'),
+                                  mainAxisSize: MainAxisSize.max,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceEvenly,
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
-                                  mainAxisAlignment: MainAxisAlignment.center,
                                   children: <Widget>[
-                                    // One tight group: the heading and the form
-                                    // move together, and the space around the
-                                    // group is what gets distributed.
-                                    Column(
-                                      key: const ValueKey<String>('auth.body'),
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: <Widget>[
-                                        AuthTitle(
-                                          title: title,
-                                          subtitle: subtitle,
-                                        ),
-                                        const SizedBox(height: AppSpacing.xl),
-                                        ...children,
-                                      ],
-                                    ),
+                                    AuthTitle(title: title, subtitle: subtitle),
+                                    ...children,
                                   ],
                                 ),
                               ),

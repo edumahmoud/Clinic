@@ -162,17 +162,13 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
           length: widget.challenge.codeLength,
           onCompleted: (_) => _verify(),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        if (_error != null) ...<Widget>[
+        if (_error != null)
           AuthInlineError(message: _error!),
-          const SizedBox(height: AppSpacing.md),
-        ],
         AuthPillButton(
           label: l10n.t('auth.verify'),
           busy: _busy,
           onPressed: _verify,
         ),
-        const SizedBox(height: AppSpacing.sm),
         AuthTextLink(
           label: _secondsLeft == 0
               ? l10n.t('auth.resend')
@@ -181,7 +177,6 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
                 }),
           onPressed: _secondsLeft == 0 ? _resend : null,
         ),
-        const SizedBox(height: AppSpacing.md),
         Text(
           l10n.t('auth.codeHelp'),
           textAlign: TextAlign.center,

@@ -150,35 +150,31 @@ class _SignInPageState extends State<SignInPage> {
                 const SizedBox(height: AppSpacing.md),
                 AuthInlineError(message: _error!),
               ],
-              const SizedBox(height: AppSpacing.xl),
-              AuthPillButton(
-                label: l10n.t('auth.sendCode'),
-                busy: _sending,
-                onPressed: _waitLeft > 0 ? null : _sendCode,
-              ),
-              if (_waitLeft > 0) ...<Widget>[
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  l10n.t('auth.resendIn', <String, Object?>{
-                    'seconds': '$_waitLeft',
-                  }),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.muted,
-                  ),
-                ),
-              ],
-              const SizedBox(height: AppSpacing.sm),
-              AuthTextLink(
-                label: l10n.t('auth.usePassword'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const PasswordSignInPage(),
-                  ),
-                ),
-              ),
             ],
+          ),
+        ),
+        AuthPillButton(
+          label: l10n.t('auth.sendCode'),
+          busy: _sending,
+          onPressed: _waitLeft > 0 ? null : _sendCode,
+        ),
+        if (_waitLeft > 0)
+          Text(
+            l10n.t('auth.resendIn', <String, Object?>{
+              'seconds': '$_waitLeft',
+            }),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.muted,
+            ),
+          ),
+        AuthTextLink(
+          label: l10n.t('auth.usePassword'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const PasswordSignInPage(),
+            ),
           ),
         ),
       ],

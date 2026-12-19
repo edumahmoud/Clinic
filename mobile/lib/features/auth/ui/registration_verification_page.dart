@@ -6,7 +6,6 @@ import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
 import '../data/auth_repository.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/code_boxes.dart';
 import 'auth_frame.dart';
 
@@ -152,17 +151,13 @@ class _RegistrationVerificationPageState
           length: widget.codeLength,
           onCompleted: (_) => _verify(),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        if (_error != null) ...<Widget>[
+        if (_error != null)
           AuthInlineError(message: _error!),
-          const SizedBox(height: AppSpacing.md),
-        ],
         AuthPillButton(
           label: l10n.t('auth.confirmPhoneCta'),
           busy: _busy,
           onPressed: widget.onVerify == null ? null : _verify,
         ),
-        const SizedBox(height: AppSpacing.sm),
         AuthTextLink(
           label: _secondsLeft == 0
               ? l10n.t('auth.resend')

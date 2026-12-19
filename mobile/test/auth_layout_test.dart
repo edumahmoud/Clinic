@@ -116,8 +116,9 @@ void main() {
     });
   }
 
-  testWidgets('every auth page fills the page, footer or not', (tester) async {
+  testWidgets('every auth page fills the page with even gaps', (tester) async {
     final List<Widget> pages = <Widget>[
+      const SignInPage(),
       const PasswordSignInPage(),
       const RegisterPage(),
       RegistrationVerificationPage(
@@ -136,47 +137,42 @@ void main() {
       ),
     ];
     for (final Widget page in pages) {
-      final harness = await harnessFor(tester);
-      await tester.pumpWidget(harness.screen(page));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
+      for (final String locale in <String>['ar', 'en']) {
+        final harness = await harnessFor(tester, locale: locale);
+        await tester.pumpWidget(harness.screen(page));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
 
-      final double headerBottom =
-          tester.getRect(find.byType(CoralWaveHeader)).bottom;
-      final Rect group =
-          tester.getRect(find.byKey(const ValueKey<String>('auth.body')));
-      // What is above the form and what is below it, in the white page.
-      final double gapAbove = group.top - headerBottom;
-      final Finder footerFinder = find.byType(AuthFooter);
-      final double gapBelow = footerFinder.evaluate().isNotEmpty
-          ? tester.getRect(footerFinder).top - group.bottom
-          : 844 - AppSpacing.xxl - group.bottom;
-      // ignore: avoid_print
-      print('${page.runtimeType} gapAbove=$gapAbove gapBelow=$gapBelow');
-      final double above = tester.getRect(find.byType(AuthTitle)).top -
-          headerBottom;
-      // ignore: avoid_print
-      print('${page.runtimeType} above=$above');
-      expect(above, greaterThanOrEqualTo(AppSpacing.lg),
-          reason: 'the form starts under the coral, never under it');
-      // Evenly distributed, not dumped in one band: the gap under the coral
-      // and the gap under the form (down to the footer, when there is one)
-      // are the same.
-      expect((gapAbove - gapBelow).abs(), lessThan(20),
-          reason: 'the space above and below the form is even');
+        // Every gap inside the form group is the same, so the page reads full
+        // from the coral to the bottom instead of holding one dead band.
+        final Element group = find
+            .byKey(const ValueKey<String>('auth.body'))
+            .evaluate()
+            .single;
+        final RenderBox box = group.renderObject! as RenderBox;
+        final List<double> gaps = <double>[];
+        double edge = box.localToGlobal(Offset.zero).dy;
+        for (final Element child in <Element>[]) {
+          // (never runs; kept for readability of the loop below)
+        }
+        final List<Element> children = <Element>[];
+        group.visitChildren(children.add);
+        for (final Element child in children) {
+          final RenderBox childBox = child.renderObject! as RenderBox;
+          final double top = childBox.localToGlobal(Offset.zero).dy;
+          gaps.add(top - edge);
+          edge = top + childBox.size.height;
+        }
+        gaps.add(box.localToGlobal(Offset.zero).dy + box.size.height - edge);
 
-      final ScrollPosition position =
-          tester.state<ScrollableState>(find.byType(Scrollable).first).position;
-      final bool scrolls = position.maxScrollExtent > 0;
-
-      if (!scrolls && find.byType(AuthFooter).evaluate().isNotEmpty) {
-        final double formBottom = tester.getRect(find.byType(Form)).bottom;
-        final double below =
-            tester.getRect(find.byType(AuthFooter)).top - formBottom;
+        final double smallest = gaps.reduce((double a, double b) => a < b ? a : b);
+        final double largest = gaps.reduce((double a, double b) => a > b ? a : b);
         // ignore: avoid_print
-        print('${page.runtimeType} below=$below');
-        expect((above - below).abs(), lessThan(12),
-            reason: 'the form is centred between the coral and its footer');
+        print('${page.runtimeType} $locale gaps=${gaps.map((double g) => g.round()).toList()}');
+        expect(largest - smallest, lessThan(6),
+            reason: 'the gaps in the group are equal');
+        expect(smallest, greaterThan(AppSpacing.md),
+            reason: 'nothing is squeezed against anything else');
       }
     }
   });
