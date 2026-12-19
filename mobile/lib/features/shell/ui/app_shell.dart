@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/tooth_icon.dart';
 import '../../appointments/ui/medical_record_tab.dart';
 import '../../appointments/ui/my_bookings_page.dart';
 import '../../departments/ui/departments_page.dart';
@@ -374,24 +373,21 @@ class _TabButton extends StatelessWidget {
                         ),
                         // Home is a tooth, not a house: it is a dental
                         // centre's app. Drawn, so it stays sharp at any size.
-                        child: const ToothIcon(size: 26, color: Colors.white),
+                        child: Image.asset(
+                          'assets/icons/tooth.png',
+                          width: 26,
+                          height: 26,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.home_rounded,
+                            size: 26,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                  // The label sits on the bar's own surface, under the disc,
-                  // never across it.
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 4,
-                    child: Center(
-                      child: AnimatedDefaultTextStyle(
-                        duration: duration,
-                        style: labelStyle,
-                        child: Text(destination.label, maxLines: 1),
-                      ),
-                    ),
-                  ),
+                  // No label under the middle tab: the disc itself is the sign,
+                  // and the other tabs keep their words.
                 ],
               )
             : Column(

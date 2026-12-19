@@ -51,6 +51,7 @@ flutter:
     - assets/branding/
     - assets/doctors/
     - assets/categories/
+    - assets/icons/
   fonts:
     - family: IBMPlexSansArabic
       fonts:

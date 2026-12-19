@@ -105,7 +105,12 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 
   Map<String, List<Slot>> _groupByDay(List<Slot> slots) {
     final grouped = <String, List<Slot>>{};
+    final now = DateTime.now();
     for (final slot in slots) {
+      // The server hides the past too; the screen does not take it on trust.
+      if (!slot.startsAt.isAfter(now)) {
+        continue;
+      }
       final key = _dayKey(slot.startsAt);
       grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
     }

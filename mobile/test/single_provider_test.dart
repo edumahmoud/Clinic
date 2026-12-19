@@ -76,13 +76,7 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    for (final String label in <String>[
-      'الأقسام',
-      'الأطباء',
-      'الرئيسية',
-      'مواعيدي',
-      'حسابي',
-    ]) {
+    for (final String label in <String>['الأقسام', 'الأطباء', 'مواعيدي', 'حسابي']) {
       expect(
         find.descendant(
           of: find.byKey(const Key('bottom-bar')),

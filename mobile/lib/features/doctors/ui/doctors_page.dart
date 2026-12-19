@@ -422,7 +422,11 @@ class _DoctorPageState extends State<DoctorPage> {
 
   Map<String, List<Slot>> _byDay() {
     final grouped = <String, List<Slot>>{};
+    final now = DateTime.now();
     for (final Slot slot in _availability?.slots ?? const <Slot>[]) {
+      if (!slot.startsAt.isAfter(now)) {
+        continue;
+      }
       final day = slot.startsAt;
       final key =
           '${day.year}-${day.month.toString().padLeft(2, '0')}-'

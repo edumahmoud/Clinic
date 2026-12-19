@@ -110,10 +110,8 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await settle(tester);
 
-    expect(
-      find.text('This mobile number already has an account.'),
-      findsOneWidget,
-    );
+    // The server's English sentence never reaches the screen.
+    expect(find.textContaining('This mobile number'), findsNothing);
   });
 
   testWidgets('a dead network says so in Arabic, not in English',

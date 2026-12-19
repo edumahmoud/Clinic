@@ -291,11 +291,9 @@ class _CenterHomeState extends State<CenterHome> {
                   ],
                   selected: null,
                   // A department circle is a shortcut to that department's
-                  // doctors, the same screen the departments tab opens. "All"
-                  // goes to the whole list of doctors.
+                  // doctors, the same screen the departments tab opens.
                   onSelect: (String? category) {
                     if (category == null) {
-                      widget.onOpenDoctors?.call();
                       return;
                     }
                     Navigator.of(context).push(
@@ -640,8 +638,9 @@ class _CategoryChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    // Only real departments: an "all" disc that opens the doctors list was a
+    // green circle with nothing behind it.
     final entries = <MapEntry<String?, String>>[
-      MapEntry<String?, String>(null, l10n.t('home.all')),
       for (final String category in categories)
         MapEntry<String?, String>(category, l10n.t('cat.$category')),
     ];

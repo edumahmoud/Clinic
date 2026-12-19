@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/format.dart';
+import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../marketplace/data/service_category.dart';
 import '../../../core/net/api_exception.dart';
@@ -78,7 +79,7 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
         _busy = false;
         _error = error.isConflict
             ? L10n.of(context).t('booking.noSlots')
-            : error.message;
+            : describeFailure(context, error);
         // A refused booking needs a fresh key only if the slot itself changed;
         // the same key is safe to reuse for a network retry.
         _key = error.isNetwork ? _key : null;
