@@ -1,0 +1,24 @@
+name: cleanup
+
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: design/web-mockups
+      - name: Remove the applied patch file and redeploy
+        run: |
+          git config user.name "Instinct Agent"
+          git config user.email "agent@instinct.local"
+          git rm --quiet _merge2.patch .github/workflows/cleanup.yml
+          git commit -m "Remove the applied merge patch"
+          git push origin HEAD:design/web-mockups
