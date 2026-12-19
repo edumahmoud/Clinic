@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
@@ -10,6 +9,7 @@ use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
+use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;

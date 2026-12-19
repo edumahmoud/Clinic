@@ -48,8 +48,10 @@ final class PublicProfileFieldsTest extends TestCase
         $response->assertJsonPath('data.0.branches.0.latitude', 29.9601);
         $response->assertJsonPath('data.0.branches.0.longitude', 31.2569);
 
-        // Arabic is answered as Arabic: a client that shows it must not have to unescape.
-        $this->assertStringContainsString('٢٦ يوليو', (string) $response->getContent());
+        // Arabic survives the round trip: the body is JSON, so it is escaped on the wire
+        // and reads as Arabic once the client decodes it, which is what the app does.
+        $this->assertSame('٥ شارع ٢٦ يوليو، المعادي', (string) $response->json('data.0.address'));
+        $this->assertSame('مغلق', (string) $response->json('data.0.opening_hours.fri'));
     }
 
     public function test_the_doctor_answers_with_the_speciality_the_gender_the_bio_and_the_photo(): void

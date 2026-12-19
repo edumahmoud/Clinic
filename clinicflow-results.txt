@@ -1,26 +1,66 @@
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PlatformAdminSeederTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProductionHardeningTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProfileApiTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderAppointmentListApiTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderCapabilityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderStaffApiTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderStatusApiTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PublicProfileFieldsTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReadinessTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportApiTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportExportApiTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleEditApiTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleIntegrityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleVersionTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\StaffAccountCreationTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\TokenLifecycleTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\BookingPageTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ClinicAdminTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DoctorPanelTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\FinanceScreenTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\PatientPortalTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ReceptionDeskTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SignInTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SingleClinicTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
+  [90mTests:[39m    [32;1m444 passed[39;22m[90m (1914 assertions)[39m
 --- smoke ---
-    "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
-    "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
-    "line": 47,
-    "trace": [
-        {
-            "file": "/home/runner/work/Clinic/Clinic/vendor/laravel
-   totals                 null
-   status 404 — expected 200 (rates report)
-   body: {
-    "message": "The route api/v1/providers//reports/rates could not be found.",
-    "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
-    "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
-    "line": 47,
-    "trace": [
-        {
-            "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/f
-   counts                 null
+   status                 null
+   reference in list      null
+   status 200 (as expected)
+   booking_reference      null
+   status 200 (as expected)
+   unread                 0
+   types                  
+
+== STEP 16: the clinic reads its reports
+   status 200 (as expected)
+   appointments           0
+   by_status              []
+   day_basis              branch local day
+   status 200 (as expected)
+   totals                 []
+   status 200 (as expected)
+   counts                 {"total":0,"completed":0,"no_show":0,"cancelled":0,"other":0}
    no_show_rate           null
    cancellation_rate      null
 
 == SUMMARY
    steps                  16
-   unexpected statuses    37
+   unexpected statuses    12
    booking_reference      
-   provider_id            
+   provider_id            6848f5ea-b422-4014-a7c0-8a83c1e4ff2c
