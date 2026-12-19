@@ -1,16 +1,11 @@
 diff --git a/.env.example b/.env.example
-index 8695c15..fb5092d 100644
+index 8695c15..cf335b1 100644
 --- a/.env.example
 +++ b/.env.example
-@@ -135,6 +135,18 @@ SANCTUM_EXPIRATION=43200
+@@ -135,6 +135,13 @@ SANCTUM_EXPIRATION=43200
  # the demo, and only those. The flag is independent of APP_ENV on purpose: a
  # deployment cannot switch it on by leaving APP_ENV at its default.
  # ---------------------------------------------------------------------------
-+# The prefix the versioned API is served under. The default is what every client
-+# and the suite use: /api/v1. A deployment that rewrites the prefix away before the
-+# request reaches the application (Vercel) sets it empty.
-+API_PREFIX=api
-+
 +# The first platform administrator, seeded once by `php artisan db:seed`.
 +# Leave either value empty and nothing is seeded: there is no default password, and
 +# no route can create a platform administrator.
@@ -820,7 +815,7 @@ index 922f6c1..b7570bc 100644
  
      private function resolveBranch(string $providerId, ?string $branchId): ?string
 diff --git a/bootstrap/app.php b/bootstrap/app.php
-index 42535fd..b801fe5 100644
+index 42535fd..3297a54 100644
 --- a/bootstrap/app.php
 +++ b/bootstrap/app.php
 @@ -4,6 +4,7 @@
@@ -831,22 +826,21 @@ index 42535fd..b801fe5 100644
  use App\Http\Middleware\EnsurePlatformAdmin;
  use App\Http\Middleware\EnsureProviderAccess;
  use App\Http\Middleware\EnsureProviderAudit;
-@@ -19,8 +20,13 @@
+@@ -19,8 +20,12 @@
  return Application::configure(basePath: dirname(__DIR__))
      ->withRouting(
          web: __DIR__.'/../routes/web.php',
 +        // The API is served at /api/v1: the `api` prefix plus the `v1` group inside
-+        // routes/api.php. The prefix is configuration because one deployment rewrites
-+        // it away before the request reaches this application: on Vercel the function
-+        // is reached at /v1 while the client asked for /api/v1, so that environment
-+        // sets API_PREFIX empty. Everywhere else the default keeps the contract.
++        // routes/api.php. Vercel is the one exception, and it says so itself: the
++        // platform rewrites /api/v1 to /v1 before the request reaches this application
++        // and sets VERCEL in the environment, so there the prefix is already gone.
          api: __DIR__.'/../routes/api.php',
 -        apiPrefix: '',
-+        apiPrefix: (string) env('API_PREFIX', 'api'),
++        apiPrefix: env('VERCEL') ? '' : 'api',
          commands: __DIR__.'/../routes/console.php',
          health: '/up',
      )
-@@ -49,6 +55,7 @@
+@@ -49,6 +54,7 @@
          // route, so the user is resolved before the account is checked.
          $middleware->alias([
              'account.active' => EnsureAccountIsActive::class,
@@ -1926,12 +1920,28 @@ index 1b0845b..466d320 100644
  
          $this->postJson('/api/v1/providers/'.$provider.'/members', [
              'email' => $existingEmail,
+diff --git a/tests/Feature/ReadinessTest.php b/tests/Feature/ReadinessTest.php
+index 3a79e1c..73c98ec 100644
+--- a/tests/Feature/ReadinessTest.php
++++ b/tests/Feature/ReadinessTest.php
+@@ -10,7 +10,10 @@ final class ReadinessTest extends TestCase
+ {
+     public function test_readiness_endpoint_reports_a_live_mysql_84_connection(): void
+     {
+-        $response = $this->getJson('/');
++        // `/` belongs to the people who open the site: it sends a signed-in visitor to
++        // the workspace and a stranger to the sign-in screen. The readiness answer is
++        // the health route.
++        $response = $this->getJson('/health');
+ 
+         $response->assertOk();
+         $response->assertJsonPath('status', 'ok');
 diff --git a/tests/Feature/StaffAccountCreationTest.php b/tests/Feature/StaffAccountCreationTest.php
 new file mode 100644
-index 0000000..6cfe11e
+index 0000000..e8b77cc
 --- /dev/null
 +++ b/tests/Feature/StaffAccountCreationTest.php
-@@ -0,0 +1,247 @@
+@@ -0,0 +1,248 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -2081,7 +2091,8 @@ index 0000000..6cfe11e
 +        ])->assertForbidden()->assertJsonPath('reason', 'supervisor_required');
 +
 +        $this->assertSame(0, DB::table('users')->where('email', 'sneaky.manager@clinic.test')->count());
-+        $this->assertSame(1, DB::table('provider_memberships')->where('provider_id', $provider)->count());
++        // The supervisor and the delegate; the refused hire added no third.
++        $this->assertSame(2, DB::table('provider_memberships')->where('provider_id', $provider)->count());
 +    }
 +
 +    public function test_the_caller_cannot_grant_themselves_an_account(): void
