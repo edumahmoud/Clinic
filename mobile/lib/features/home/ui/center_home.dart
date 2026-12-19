@@ -177,7 +177,21 @@ class _CenterHomeState extends State<CenterHome> {
               AppSpacing.xxxl,
             ),
             children: <Widget>[
-              _Header(name: _patientName()),
+              // A soft teal wash at the top of the page, the palette's own
+              // light surface, so the header reads as the centre's.
+              Container(
+                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                    colors: <Color>[Color(0x5588D5C9), Color(0x00FFFFFF)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: _Header(name: _patientName()),
+              ),
               const SizedBox(height: AppSpacing.md),
               Text(l10n.t('home.nextAppointment'), style: _sectionTitle),
               const SizedBox(height: AppSpacing.sm),
@@ -467,11 +481,11 @@ class _BranchCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primarySoft,
-                  borderRadius: BorderRadius.circular(AppRadius.field),
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: Color(0x66FAC372),
+                  shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.place_outlined,
@@ -623,7 +637,8 @@ class _CategoryChips extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: _size + _captionGap + _captionHeight,
+      // The disc, its teal halo, and the name under it.
+      height: _size + 8 + _captionGap + _captionHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.zero,
@@ -641,30 +656,40 @@ class _CategoryChips extends StatelessWidget {
                 children: <Widget>[
                   // One disc of exactly 76 for every category; the chosen
                   // one wears a ring drawn on top, so nothing changes size.
-                  SizedBox(
-                    width: _size,
-                    height: _size,
-                    child: Stack(
-                      children: <Widget>[
-                        Positioned.fill(child: _disc(entry.key)),
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeOutCubic,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: active
-                                      ? AppColors.primary
-                                      : Colors.transparent,
-                                  width: 2.5,
+                  Container(
+                    width: _size + 8,
+                    height: _size + 8,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0x3388D5C9),
+                    ),
+                    child: Center(
+                      child: SizedBox(
+                        width: _size,
+                        height: _size,
+                        child: Stack(
+                          children: <Widget>[
+                            Positioned.fill(child: _disc(entry.key)),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutCubic,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: active
+                                          ? AppColors.primary
+                                          : Colors.transparent,
+                                      width: 2.5,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: _captionGap),

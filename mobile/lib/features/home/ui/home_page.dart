@@ -373,12 +373,17 @@ class NextAppointmentCard extends StatelessWidget {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
-                    child: Text(
-                      formatDayTime(appointment.startsAt, locale),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        formatDayTime(appointment.startsAt, locale),
+                        maxLines: 1,
                       style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xF21F2A33),
+                          color: Color(0xF21F2A33),
+                        ),
                       ),
                     ),
                   ),

@@ -158,9 +158,11 @@ ThemeData buildAppTheme() {
       behavior: SnackBarBehavior.floating,
     ),
     filledButtonTheme: FilledButtonThemeData(
+      // The palette's coral, carried by the dark ink: white on this coral is
+      // 2.6:1, and a button nobody can read is not a button.
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.coralLight,
+        foregroundColor: AppColors.text,
         minimumSize: const Size.fromHeight(52),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.button),
@@ -168,8 +170,8 @@ ThemeData buildAppTheme() {
         textStyle: const TextStyle(
           fontFamily: kFontFamily,
           fontFamilyFallback: kFontFallback,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
         ),
       ),
     ),
