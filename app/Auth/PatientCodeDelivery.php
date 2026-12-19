@@ -69,7 +69,7 @@ final class PatientCodeDelivery
             return ['accepted' => false, 'message_id' => null];
         }
 
-        $messageId = (string) $response->json('data.message_id', '');
+        $messageId = trim((string) $response->json('data.message_id', ''));
 
         // "sent" is the provider accepting the message, not WhatsApp taking it: a number
         // that is not on WhatsApp fails a second later, and the patient waits for a code

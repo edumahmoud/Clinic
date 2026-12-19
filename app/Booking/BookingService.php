@@ -896,7 +896,7 @@ final class BookingService
     {
         $parts = explode(':', $time);
 
-        return $day->setTime((int) ($parts[0] ?? 0), (int) ($parts[1] ?? 0));
+        return $day->setTime((int) $parts[0], (int) ($parts[1] ?? 0));
     }
 
     private function dailyLimitReached(

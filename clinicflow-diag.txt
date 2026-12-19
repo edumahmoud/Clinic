@@ -12,7 +12,6 @@
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
 ::error file=app/Auth/PatientCodeDelivery.php,line=84,col=0::Strict comparison using === between non-empty-string and '' will always evaluate to false.%0A🪪  identical.alwaysFalse: https://phpstan.org/error-identifiers/identical.alwaysFalse
-::error file=app/Booking/BookingService.php,line=899,col=0::Offset 0 on non-empty-list<string> on left side of ?? always exists and is not nullable.%0A🪪  nullCoalesce.offset: https://phpstan.org/error-identifiers/nullCoalesce.offset
  ------ ------------------------------------------------------------------ 
   Line   app/Auth/PatientCodeDelivery.php                                  
  ------ ------------------------------------------------------------------ 
@@ -21,15 +20,8 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
          🪪  identical.alwaysFalse                                         
  ------ ------------------------------------------------------------------ 
 
- ------ --------------------------------------------------------------------- 
-  Line   app/Booking/BookingService.php                                       
- ------ --------------------------------------------------------------------- 
-  899    Offset 0 on non-empty-list<string> on left side of ?? always exists  
-         and is not nullable.                                                 
-         🪪  nullCoalesce.offset                                              
- ------ --------------------------------------------------------------------- 
 
- [ERROR] Found 2 errors                                                         
+ [ERROR] Found 1 error                                                          
 
 === tests log (tail) ===
 no tests log
