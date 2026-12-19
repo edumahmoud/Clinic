@@ -13,8 +13,10 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * The patient door: register an account, then sign in with the password chosen at
@@ -48,6 +50,11 @@ final class PatientAuthController extends Controller
         } catch (PatientLoginRefused $refused) {
             return $this->refused($refused);
         }
+
+        // This deployment has no queue worker: the request that fills the outbox drains
+        // it, and anything an earlier request left behind. Guarded, because a delivery
+        // must never fail the request that asked for it.
+        $this->drainDeliveries();
 
         // The same answer for every number: whether an account exists, and whether it
         // may use this door, are not questions this endpoint answers.
@@ -119,6 +126,10 @@ final class PatientAuthController extends Controller
     public function deliveryStatus(Request $request, PatientCodeDispatcher $dispatcher): JsonResponse
     {
         $data = $request->validate(['delivery_id' => ['required', 'string', 'max:64']]);
+
+        // A client polling this id is a request arriving after the one that asked for the
+        // code: drain first, so the message it is waiting for is on its way.
+        $this->drainDeliveries();
 
         // The provider announces a failure a while after it accepts a message, so the
         // row is corrected before it is read: a client polling this id must not be told
@@ -246,6 +257,22 @@ final class PatientAuthController extends Controller
             'registration_failed' => 'The account could not be created.',
             default => 'The request was refused.',
         };
+    }
+
+    /**
+     * Send what the outbox is holding, without ever failing the request that drains it.
+     *
+     * The flush claims each row before it sends, so two requests draining at the same
+     * moment never send one code twice, and the batch is small: a request that finds a
+     * backlog pays seconds, not minutes.
+     */
+    private function drainDeliveries(): void
+    {
+        try {
+            app(PatientCodeDispatcher::class)->flush(0, 2);
+        } catch (Throwable $exception) {
+            Log::warning('patient code flush failed', ['error' => $exception->getMessage()]);
+        }
     }
 
     private function refused(PatientLoginRefused $refused): JsonResponse
