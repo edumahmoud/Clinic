@@ -1,0 +1,41 @@
+diff --git a/app/Auth/PatientLogin.php b/app/Auth/PatientLogin.php
+index e6fb0e4..837069d 100644
+--- a/app/Auth/PatientLogin.php
++++ b/app/Auth/PatientLogin.php
+@@ -297,13 +297,20 @@ public function patientFor(User $user): ?object
+      */
+     public function mayUsePatientDoor(string $phone): bool
+     {
+-        $userId = DB::table('users')->where('phone', $phone)->value('id');
++        $user = DB::table('users')->where('phone', $phone)->first(['id', 'account_status']);
+ 
+-        if ($userId === null) {
++        if ($user === null) {
+             return true;
+         }
+ 
+-        return $this->mayUsePatientDoorForUser((string) $userId);
++        // A suspended or closed account is not sent a code: issuing one would spend a
++        // message on an account this door will refuse anyway, and would tell whoever
++        // holds the number that the account is still here.
++        if ((string) $user->account_status !== 'active') {
++            return false;
++        }
++
++        return $this->mayUsePatientDoorForUser((string) $user->id);
+     }
+ 
+     public function mayUsePatientDoorForUser(string $userId): bool
+diff --git a/tests/Feature/ProductionHardeningTest.php b/tests/Feature/ProductionHardeningTest.php
+index 78b72bf..fd7fc08 100644
+--- a/tests/Feature/ProductionHardeningTest.php
++++ b/tests/Feature/ProductionHardeningTest.php
+@@ -20,7 +20,7 @@ public function test_the_public_health_page_hides_the_server_version_in_producti
+     {
+         $this->app->detectEnvironment(static fn (): string => 'production');
+ 
+-        $response = $this->getJson('/');
++        $response = $this->getJson('/health');
+ 
+         $response->assertOk()->assertJsonPath('status', 'ok');
+         $this->assertArrayNotHasKey('server_version', (array) $response->json());
