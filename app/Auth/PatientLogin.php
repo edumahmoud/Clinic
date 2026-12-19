@@ -5,21 +5,36 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
  * Signing a patient in with their phone and a one-time code.
  *
- * The code is stored hashed, is single-use, and expires after five minutes. It is six
- * digits, and it leaves the application only as a WhatsApp message through Authevo:
- * nothing about it is written to the log, and `sent` reports whether a provider took it.
+ * The code is a credential, and this class treats it like one:
+ *
+ * - it is stored as an HMAC keyed by the application key, never in the clear, so a
+ *   copy of the table is not a set of codes;
+ * - it is six digits, single-use, and dies after a few minutes;
+ * - it is never returned to a client and never written to a log. A demo deployment
+ *   with no SMS provider can show it for the numbers seeded for the demo, and only
+ *   those (see config/patient_login.php);
+ * - a code is only ever issued for a number that may use this door at all: an
+ *   account holding a clinic role or a platform grant signs in with its password,
+ *   and this path refuses it rather than handing out a weaker second credential.
+ *
+ * Attempts are counted twice: against the code row, and against the phone for an
+ * hour. The second count is the one that matters - a fresh code must not reset the
+ * budget an attacker has already spent.
  */
 final class PatientLogin
 {
-    public const TTL_MINUTES = 5;
+    public const SIGN_IN = 'sign_in';
 
-    public const MAX_ATTEMPTS = 5;
+    public const PHONE_CHANGE = 'phone_change';
 
     /** A local or international Egyptian number, normalised to E.164. */
     public function normalize(string $phone): ?string
@@ -41,62 +56,202 @@ final class PatientLogin
         return preg_match('/^\+[1-9][0-9]{7,14}$/', $digits) === 1 ? $digits : null;
     }
 
+    public function ttlSeconds(): int
+    {
+        return $this->ttlMinutes() * 60;
+    }
+
     /**
      * Issue a code for this phone, retiring any code still open for it.
      *
-     * @return array{code: string, expires_at: string, sent: bool}
+     * `deliverable` is false when the number belongs to an account that may not use
+     * this door: no code is stored and nothing is sent, and the caller must answer as
+     * if one had been, so the endpoint is not a way to ask who works at a clinic.
+     *
+     * @return array{code: string, expires_at: string, request_id: string, deliverable: bool, sent: bool}
+     *
+     * @throws PatientLoginRefused when the number is asking too often
      */
     public function issue(string $phone): array
     {
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $expiresAt = now()->addMinutes(self::TTL_MINUTES);
+        $this->guardRequestRate(self::SIGN_IN.':'.$phone);
 
-        DB::table('patient_login_codes')
-            ->where('phone', $phone)
-            ->whereNull('consumed_at')
-            ->update(['consumed_at' => now()]);
+        $deliverable = $this->mayUsePatientDoor($phone);
+        $code = $this->generateCode();
+        $expiresAt = now()->addMinutes($this->ttlMinutes());
+        $requestId = (string) Str::uuid();
 
-        DB::table('patient_login_codes')->insert([
-            'id' => (string) Str::uuid(),
+        if ($deliverable) {
+            $this->store($phone, $code, self::SIGN_IN, null, $expiresAt);
+        }
+
+        $sent = $deliverable && $this->deliver($phone, $code);
+
+        // The phone and the request id are enough to trace a delivery. The code is
+        // not, and never goes to a log.
+        Log::info('patient login code issued', [
+            'request_id' => $requestId,
             'phone' => $phone,
-            'code_hash' => hash('sha256', $code),
-            'attempts' => 0,
-            'expires_at' => $expiresAt,
-            'consumed_at' => null,
-            'created_at' => now(),
+            'deliverable' => $deliverable,
         ]);
 
-        $sent = app(PatientCodeDelivery::class)->send($phone, $code);
+        return [
+            'code' => $code,
+            'expires_at' => $expiresAt->toDateTimeString(),
+            'request_id' => $requestId,
+            'deliverable' => $deliverable,
+            'sent' => $sent,
+        ];
+    }
 
-        return ['code' => $code, 'expires_at' => $expiresAt->toDateTimeString(), 'sent' => $sent];
+    /**
+     * The code to show in a demo deployment, or null.
+     *
+     * The demo flag alone is not enough: the number has to be one of the seeded demo
+     * numbers, and the request has to have been deliverable at all. Anything else is
+     * a code that stays between this process and the log line that does not have it.
+     *
+     * @param  array{code: string, deliverable: bool}  $issued
+     */
+    public function demoCodeFor(array $issued, string $phone): ?string
+    {
+        if (! $this->demoEnabled()) {
+            return null;
+        }
+
+        if (($issued['deliverable'] ?? false) !== true) {
+            return null;
+        }
+
+        return in_array($phone, $this->demoPhones(), true) ? (string) $issued['code'] : null;
     }
 
     /** The user this code signs in, or null when the code is wrong, spent or expired. */
     public function verify(string $phone, string $code): ?User
     {
-        $row = DB::table('patient_login_codes')
-            ->where('phone', $phone)
-            ->whereNull('consumed_at')
-            ->orderByDesc('created_at')
-            ->first();
+        $this->guardVerifyRate(self::SIGN_IN.':'.$phone);
+
+        $row = $this->openCode($phone, self::SIGN_IN, null);
 
         if ($row === null) {
-            return null;
-        }
-
-        if (now()->greaterThan($row->expires_at) || (int) $row->attempts >= self::MAX_ATTEMPTS) {
-            return null;
-        }
-
-        if (! hash_equals((string) $row->code_hash, hash('sha256', $code))) {
-            DB::table('patient_login_codes')->where('id', $row->id)->increment('attempts');
+            RateLimiter::hit($this->verifyKey(self::SIGN_IN.':'.$phone), 3600);
 
             return null;
         }
 
-        DB::table('patient_login_codes')->where('id', $row->id)->update(['consumed_at' => now()]);
+        if ($this->spentOrExpired($row)) {
+            return null;
+        }
+
+        if (! $this->matches($row, $code)) {
+            $this->countFailure($row, self::SIGN_IN.':'.$phone);
+
+            return null;
+        }
+
+        $this->consume($row);
+        RateLimiter::clear($this->verifyKey(self::SIGN_IN.':'.$phone));
+
+        // A number that may not use this door is refused even if a code reached it.
+        if (! $this->mayUsePatientDoor($phone)) {
+            return null;
+        }
 
         return $this->userFor($phone);
+    }
+
+    /**
+     * Ask the new number to prove itself before it becomes the sign-in handle.
+     *
+     * @return array{code: string, expires_at: string, request_id: string, deliverable: bool, sent: bool}
+     *
+     * @throws PatientLoginRefused when the number is asking too often
+     */
+    public function issuePhoneChange(User $user, string $newPhone): array
+    {
+        $this->guardRequestRate(self::PHONE_CHANGE.':'.$newPhone);
+
+        $code = $this->generateCode();
+        $expiresAt = now()->addMinutes($this->ttlMinutes());
+        $requestId = (string) Str::uuid();
+
+        $this->store($newPhone, $code, self::PHONE_CHANGE, (string) $user->id, $expiresAt);
+
+        $sent = $this->deliver($newPhone, $code);
+
+        Log::info('patient phone change code issued', [
+            'request_id' => $requestId,
+            'user_id' => (string) $user->id,
+            'phone' => $newPhone,
+        ]);
+
+        return [
+            'code' => $code,
+            'expires_at' => $expiresAt->toDateTimeString(),
+            'request_id' => $requestId,
+            'deliverable' => true,
+            'sent' => $sent,
+        ];
+    }
+
+    /**
+     * Prove the new number and move the login onto it.
+     *
+     * Nothing about the account changes until the code comes back: the old number
+     * keeps working, and a typo cannot hand the account to whoever owns the number
+     * that was typed.
+     */
+    public function confirmPhoneChange(User $user, string $newPhone, string $code): bool
+    {
+        $this->guardVerifyRate(self::PHONE_CHANGE.':'.$newPhone);
+
+        $row = $this->openCode($newPhone, self::PHONE_CHANGE, (string) $user->id);
+
+        if ($row === null) {
+            RateLimiter::hit($this->verifyKey(self::PHONE_CHANGE.':'.$newPhone), 3600);
+
+            return false;
+        }
+
+        if ($this->spentOrExpired($row)) {
+            return false;
+        }
+
+        if (! $this->matches($row, $code)) {
+            $this->countFailure($row, self::PHONE_CHANGE.':'.$newPhone);
+
+            return false;
+        }
+
+        $this->consume($row);
+        RateLimiter::clear($this->verifyKey(self::PHONE_CHANGE.':'.$newPhone));
+
+        // The number may have been taken while the code was in flight.
+        $taken = User::query()
+            ->where('phone', $newPhone)
+            ->where('id', '!=', (string) $user->id)
+            ->exists();
+
+        if ($taken) {
+            return false;
+        }
+
+        DB::transaction(function () use ($user, $newPhone): void {
+            $now = now();
+
+            DB::table('users')->where('id', (string) $user->id)->update([
+                'phone' => $newPhone,
+                'phone_verified_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            DB::table('patients')->where('user_id', (string) $user->id)->update([
+                'phone' => $newPhone,
+                'updated_at' => $now,
+            ]);
+        });
+
+        return true;
     }
 
     /** The patient record behind this user, created on first sign-in. */
@@ -106,6 +261,11 @@ final class PatientLogin
 
         if ($patient !== null) {
             return $patient;
+        }
+
+        // A staff account is not a patient because it signed in once.
+        if (! $this->mayUsePatientDoorForUser((string) $user->id)) {
+            return null;
         }
 
         if ($user->phone === null) {
@@ -128,14 +288,53 @@ final class PatientLogin
         return DB::table('patients')->where('id', $id)->first();
     }
 
-    private function userFor(string $phone): User
+    /**
+     * Whether this number may use the patient door at all.
+     *
+     * A number nobody holds is a new patient. A number that belongs to an account with
+     * a clinic role or a platform grant is not: that account signs in with its
+     * password, and this path would be a weaker second credential for it.
+     */
+    public function mayUsePatientDoor(string $phone): bool
+    {
+        $userId = DB::table('users')->where('phone', $phone)->value('id');
+
+        if ($userId === null) {
+            return true;
+        }
+
+        return $this->mayUsePatientDoorForUser((string) $userId);
+    }
+
+    public function mayUsePatientDoorForUser(string $userId): bool
+    {
+        $holdsClinicRole = DB::table('provider_memberships')
+            ->where('user_id', $userId)
+            ->where('status', 'active')
+            ->exists();
+
+        if ($holdsClinicRole) {
+            return false;
+        }
+
+        return DB::table('platform_role_assignments')
+            ->where('user_id', $userId)
+            ->where('status', 'active')
+            ->whereNull('revoked_at')
+            ->exists() === false;
+    }
+
+    private function userFor(string $phone): ?User
     {
         $existing = User::query()->where('phone', $phone)->first();
 
         if ($existing !== null) {
+            // A suspended or closed account stays closed. This door does not reopen it.
             if ($existing->account_status !== 'active') {
-                $existing->forceFill(['account_status' => 'active', 'phone_verified_at' => now()])->save();
-            } elseif ($existing->phone_verified_at === null) {
+                return null;
+            }
+
+            if ($existing->phone_verified_at === null) {
                 $existing->forceFill(['phone_verified_at' => now()])->save();
             }
 
@@ -150,5 +349,192 @@ final class PatientLogin
             'phone_verified_at' => now(),
             'account_status' => 'active',
         ]);
+    }
+
+    /**
+     * @return object|null the open code row for this phone and purpose
+     */
+    private function openCode(string $phone, string $purpose, ?string $userId): ?object
+    {
+        return DB::table('patient_login_codes')
+            ->where('phone', $phone)
+            ->where('purpose', $purpose)
+            ->when(
+                $userId !== null,
+                static fn ($query) => $query->where('user_id', $userId),
+            )
+            ->whereNull('consumed_at')
+            ->orderByDesc('created_at')
+            ->first();
+    }
+
+    private function spentOrExpired(object $row): bool
+    {
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        if (now()->greaterThan($data['expires_at'])) {
+            return true;
+        }
+
+        return (int) $data['attempts'] >= $this->maxAttemptsPerCode();
+    }
+
+    private function matches(object $row, string $code): bool
+    {
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        return hash_equals((string) $data['code_hash'], $this->hash($code));
+    }
+
+    private function countFailure(object $row, string $rateKey): void
+    {
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        DB::table('patient_login_codes')->where('id', (string) $data['id'])->increment('attempts');
+        RateLimiter::hit($this->verifyKey($rateKey), 3600);
+    }
+
+    private function consume(object $row): void
+    {
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        DB::table('patient_login_codes')->where('id', (string) $data['id'])->update(['consumed_at' => now()]);
+    }
+
+    private function store(string $phone, string $code, string $purpose, ?string $userId, Carbon $expiresAt): void
+    {
+        DB::transaction(function () use ($phone, $code, $purpose, $userId, $expiresAt): void {
+            DB::table('patient_login_codes')
+                ->where('phone', $phone)
+                ->where('purpose', $purpose)
+                ->whereNull('consumed_at')
+                ->update(['consumed_at' => now()]);
+
+            DB::table('patient_login_codes')->insert([
+                'id' => (string) Str::uuid(),
+                'phone' => $phone,
+                'user_id' => $userId,
+                'purpose' => $purpose,
+                'code_hash' => $this->hash($code),
+                'attempts' => 0,
+                'expires_at' => $expiresAt,
+                'consumed_at' => null,
+                'created_at' => now(),
+            ]);
+        });
+    }
+
+    /**
+     * Hand the code to the delivery provider.
+     *
+     * Delivery is WhatsApp through Authevo, and it is the only way a code leaves this
+     * process: the provider is given the code to carry, not the code's storage. A
+     * number that may not use this door is not messaged either - the endpoint answers
+     * the same way whether a message went out or not.
+     */
+    private function deliver(string $phone, string $code): bool
+    {
+        return app(PatientCodeDelivery::class)->send($phone, $code);
+    }
+
+    /**
+     * The stored form of a code: an HMAC keyed by the application key, so a copy of
+     * the table cannot be turned back into codes by trying the ten thousand values a
+     * short numeric code has.
+     */
+    private function hash(string $code): string
+    {
+        return hash_hmac('sha256', $code, (string) config('app.key'));
+    }
+
+    private function generateCode(): string
+    {
+        $digits = max(4, min(8, (int) config('patient_login.code_digits', 6)));
+
+        return str_pad((string) random_int(0, (10 ** $digits) - 1), $digits, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @throws PatientLoginRefused
+     */
+    private function guardRequestRate(string $scope): void
+    {
+        $cooldownKey = 'patient-login:resend:'.$scope;
+        $cooldown = max(1, (int) config('patient_login.resend_cooldown_seconds', 60));
+
+        if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
+            throw new PatientLoginRefused('code_recently_sent', 429, RateLimiter::availableIn($cooldownKey));
+        }
+
+        $hourlyKey = 'patient-login:hourly:'.$scope;
+        $perHour = max(1, (int) config('patient_login.codes_per_hour', 5));
+
+        if (RateLimiter::tooManyAttempts($hourlyKey, $perHour)) {
+            throw new PatientLoginRefused('code_limit_reached', 429, RateLimiter::availableIn($hourlyKey));
+        }
+
+        RateLimiter::hit($cooldownKey, $cooldown);
+        RateLimiter::hit($hourlyKey, 3600);
+    }
+
+    /**
+     * @throws PatientLoginRefused
+     */
+    private function guardVerifyRate(string $scope): void
+    {
+        $key = $this->verifyKey($scope);
+
+        if (RateLimiter::tooManyAttempts($key, $this->maxAttemptsPerPhone())) {
+            throw new PatientLoginRefused('code_attempts_exhausted', 429, RateLimiter::availableIn($key));
+        }
+    }
+
+    private function verifyKey(string $scope): string
+    {
+        return 'patient-login:verify:'.$scope;
+    }
+
+    private function demoEnabled(): bool
+    {
+        return (bool) config('patient_login.demo', false);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function demoPhones(): array
+    {
+        $raw = (string) config('patient_login.demo_phones', '');
+
+        $phones = [];
+
+        foreach (explode(',', $raw) as $candidate) {
+            $normalized = $this->normalize(trim($candidate));
+
+            if ($normalized !== null) {
+                $phones[] = $normalized;
+            }
+        }
+
+        return array_values(array_unique($phones));
+    }
+
+    private function ttlMinutes(): int
+    {
+        return max(1, (int) config('patient_login.ttl_minutes', 5));
+    }
+
+    private function maxAttemptsPerCode(): int
+    {
+        return max(1, (int) config('patient_login.max_attempts_per_code', 5));
+    }
+
+    private function maxAttemptsPerPhone(): int
+    {
+        return max(1, (int) config('patient_login.max_attempts_per_phone', 10));
     }
 }
