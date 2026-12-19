@@ -125,6 +125,22 @@ class _DoctorsPageState extends State<DoctorsPage> {
   Object? _error;
   Cached<ClinicCatalogue>? _catalogue;
 
+  /// What the patient typed in the search box: a name, or the work a doctor
+  /// does, so "تقويم" finds the orthodontist too.
+  final TextEditingController _query = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _query.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -160,6 +176,23 @@ class _DoctorsPageState extends State<DoctorsPage> {
     }
   }
 
+  List<CenterDoctor> _search(List<CenterDoctor> doctors) {
+    final text = _query.text.trim().toLowerCase();
+    if (text.isEmpty) {
+      return doctors;
+    }
+    return doctors
+        .where(
+          (CenterDoctor doctor) =>
+              doctor.name.toLowerCase().contains(text) ||
+              doctor.subtitle.toLowerCase().contains(text) ||
+              doctor.serviceNames.any(
+                (String name) => name.toLowerCase().contains(text),
+              ),
+        )
+        .toList(growable: false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
@@ -179,46 +212,63 @@ class _DoctorsPageState extends State<DoctorsPage> {
                 body: l10n.t('clinics.emptyBody'),
                 icon: Icons.groups_outlined,
               )
-            : RefreshIndicator(
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                    AppSpacing.lg,
-                    AppSpacing.xxxl,
-                  ),
-                  children: <Widget>[
-                    if (_catalogue?.isStale ?? false) const CachedBanner(),
-                    ...groupDoctors(catalogue, locale).map(
-                      (CenterDoctor doctor) => Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                        child: _DoctorCard(
-                          doctor: doctor,
-                          locale: locale,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => DoctorPage(
-                                doctor: doctor,
-                                providerName:
-                                    widget.providerName ?? AppConfig.brandName,
-                                catalogue: catalogue,
+            : Builder(
+                builder: (BuildContext context) {
+                  final all = groupDoctors(catalogue, locale);
+                  final found = _search(all);
+                  return RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                        AppSpacing.xxxl,
+                      ),
+                      children: <Widget>[
+                        if (_catalogue?.isStale ?? false) const CachedBanner(),
+                        _SearchBox(controller: _query),
+                        const SizedBox(height: AppSpacing.md),
+                        if (found.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: AppSpacing.xxl),
+                            child: EmptyView(
+                              title: l10n.t('doctors.searchEmpty'),
+                              body: l10n.t('clinics.emptyBody'),
+                              icon: Icons.search_off_rounded,
+                            ),
+                          ),
+                        ...found.map(
+                          (CenterDoctor doctor) => Padding(
+                            padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                            child: DoctorCard(
+                              doctor: doctor,
+                              locale: locale,
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DoctorPage(
+                                    doctor: doctor,
+                                    providerName:
+                                        widget.providerName ?? AppConfig.brandName,
+                                    catalogue: catalogue,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
-                ),
+                  );
+                },
               ),
       ),
     );
   }
 }
 
-class _DoctorCard extends StatelessWidget {
-  const _DoctorCard({
+class DoctorCard extends StatelessWidget {
+  const DoctorCard({
     required this.doctor,
     required this.locale,
     required this.onTap,
@@ -625,3 +675,33 @@ const TextStyle _sectionTitle = TextStyle(
   fontWeight: FontWeight.w600,
   color: AppColors.text,
 );
+
+/// The search box above the doctors: type a name, or the work they do.
+class _SearchBox extends StatelessWidget {
+  const _SearchBox({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return TextField(
+      key: const Key('doctors-search'),
+      controller: controller,
+      textInputAction: TextInputAction.search,
+      style: const TextStyle(fontSize: 14, color: AppColors.text),
+      decoration: InputDecoration(
+        hintText: l10n.t('doctors.searchHint'),
+        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        isDense: true,
+        filled: true,
+        fillColor: AppColors.surfaceAlt,
+        contentPadding: const EdgeInsets.symmetric(vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+}

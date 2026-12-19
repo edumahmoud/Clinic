@@ -13,6 +13,7 @@ import '../../auth/ui/brand_mark.dart';
 import '../../booking/ui/service_doctors_page.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
+import '../../departments/ui/departments_page.dart';
 import '../../marketplace/data/service_category.dart';
 import '../../marketplace/models/marketplace.dart';
 import 'home_page.dart';
@@ -45,7 +46,6 @@ class _CenterHomeState extends State<CenterHome> {
   ClinicProvider? _provider;
   Cached<ClinicCatalogue>? _catalogue;
   AppointmentView? _next;
-  String? _category;
 
   @override
   void didChangeDependencies() {
@@ -272,9 +272,26 @@ class _CenterHomeState extends State<CenterHome> {
                       ))
                         category,
                   ],
-                  selected: _category,
-                  onSelect: (String? category) =>
-                      setState(() => _category = category),
+                  selected: null,
+                  // A department circle is a shortcut to that department's
+                  // doctors, the same screen the departments tab opens. "All"
+                  // goes to the whole list of doctors.
+                  onSelect: (String? category) {
+                    if (category == null) {
+                      widget.onOpenDoctors?.call();
+                      return;
+                    }
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => DepartmentDoctorsPage(
+                          providerId: provider.id,
+                          providerName: provider.displayName,
+                          category: category,
+                          catalogue: catalogue,
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 GridView.count(
@@ -288,8 +305,7 @@ class _CenterHomeState extends State<CenterHome> {
                   mainAxisExtent: 66,
                   children: <Widget>[
                     for (final ProviderService service in services)
-                      if (_category == null || categoryOf(service) == _category)
-                        _ServiceTile(
+                      _ServiceTile(
                           name: service.name(locale),
                           price: _lowestPrice(catalogue!, service),
                           currency: _currency(catalogue, service),
@@ -678,9 +694,11 @@ class _BranchCard extends StatelessWidget {
   }
 }
 
-/// The centre's categories: a row of round pictures with the name written on
-/// them, "all" first. Choosing one filters the grid below without moving the
-/// page.
+/// The centre's categories: a row of round pictures with the name written
+/// under each one, "all" first.
+///
+/// The picture carries no text on it: a name across a face hides the face. The
+/// name is a caption under the circle, in the same ink as the rest of the page.
 class _CategoryChips extends StatelessWidget {
   const _CategoryChips({
     required this.categories,
@@ -693,63 +711,25 @@ class _CategoryChips extends StatelessWidget {
   final ValueChanged<String?> onSelect;
 
   static const double _size = 76;
+  static const double _captionGap = 6;
+  static const double _captionHeight = 22;
 
   /// A category's own picture, and a plain green disc for anything the API
   /// sends that is not one of the centre's seven.
-  Widget _disc(String? category, String label, bool active) {
-    // The chips use the client's word for the category; the pictures are named
-    // after the work.
-    const Map<String, String> files = <String, String>{
-      'exam': 'checkup',
-      'filling': 'filling',
-      'surgery': 'surgery',
-      'ortho': 'ortho',
-      'cosmetic': 'cosmetic',
-      'kids': 'kids',
-      'gum': 'gum',
-    };
-    final file = category == null ? null : files[category];
-    final image = file == null ? null : 'assets/categories/img-$file.png';
-    final text = Text(
-      label,
-      textAlign: TextAlign.center,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        fontSize: 12.5,
-        height: 1.15,
-        fontWeight: FontWeight.w700,
-        color: Colors.white,
-        shadows: <Shadow>[
-          Shadow(blurRadius: 4, color: Color(0x59000000), offset: Offset(0, 1)),
-        ],
-      ),
-    );
-
+  Widget _disc(String? category) {
+    final image = categoryImage(category);
     return ClipOval(
       child: SizedBox(
         width: _size,
         height: _size,
-        child: Stack(
-          fit: StackFit.expand,
-          children: <Widget>[
-            if (image == null)
-              const ColoredBox(color: AppColors.primary)
-            else
-              Image.asset(
+        child: image == null
+            ? const ColoredBox(color: AppColors.primary)
+            : Image.asset(
                 image,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) =>
                     const ColoredBox(color: AppColors.primary),
               ),
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: text,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -764,7 +744,7 @@ class _CategoryChips extends StatelessWidget {
     ];
 
     return SizedBox(
-      height: 88,
+      height: _size + _captionGap + _captionHeight,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.zero,
@@ -775,26 +755,56 @@ class _CategoryChips extends StatelessWidget {
           final active = entry.key == selected;
           return GestureDetector(
             onTap: () => onSelect(entry.key),
-            child: AnimatedScale(
-              scale: active ? 1.04 : 1,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                width: _size,
-                height: _size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: active ? AppColors.primary : Colors.transparent,
-                    width: active ? 2.5 : 1,
+            child: SizedBox(
+              width: _size,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  AnimatedScale(
+                    scale: active ? 1.04 : 1,
+                    duration: const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      width: _size,
+                      height: _size,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: active
+                              ? AppColors.primary
+                              : Colors.transparent,
+                          width: active ? 2.5 : 1,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2.5),
+                        child: _disc(entry.key),
+                      ),
+                    ),
                   ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(2.5),
-                  child: _disc(entry.key, entry.value, active),
-                ),
+                  const SizedBox(height: _captionGap),
+                  SizedBox(
+                    height: _captionHeight,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          entry.value,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1F2A33),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           );

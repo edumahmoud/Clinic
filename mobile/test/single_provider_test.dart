@@ -64,7 +64,7 @@ void main() {
     expect(find.text('Nasr City'), findsWidgets);
   });
 
-  testWidgets('the centre bar is home, doctors, bookings, account', (
+  testWidgets('the centre bar is departments, doctors, home, appointments, account', (
     tester,
   ) async {
     AppConfig.overrideCenter(
@@ -76,7 +76,13 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    for (final String label in <String>['الرئيسية', 'الأطباء', 'حجوزاتي', 'حسابي']) {
+    for (final String label in <String>[
+      'الأقسام',
+      'الأطباء',
+      'الرئيسية',
+      'مواعيدي',
+      'حسابي',
+    ]) {
       expect(
         find.descendant(
           of: find.byKey(const Key('bottom-bar')),

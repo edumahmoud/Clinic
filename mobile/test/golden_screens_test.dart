@@ -22,6 +22,7 @@ import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
 import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/home/ui/home_page.dart';
 import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
+import 'package:clinicflow/features/departments/ui/departments_page.dart';
 import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
@@ -74,6 +75,30 @@ Future<void> _loadFonts() async {
       await loader.load();
     }
   }
+}
+
+/// The category pictures are big photographs, so their first frame arrives a
+/// few frames late. A golden waits for them instead of photographing an empty
+/// circle.
+Future<void> _precacheCategories(WidgetTester tester) async {
+  const List<String> names = <String>[
+    'checkup',
+    'filling',
+    'surgery',
+    'ortho',
+    'cosmetic',
+    'kids',
+    'gum',
+  ];
+  await tester.runAsync(() async {
+    final BuildContext context = tester.element(find.byType(MaterialApp));
+    for (final String name in names) {
+      await precacheImage(
+        AssetImage('assets/categories/img-$name.png'),
+        context,
+      );
+    }
+  });
 }
 
 Future<void> _settle(WidgetTester tester, {int steps = 10}) async {
@@ -512,10 +537,86 @@ void main() {
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
+    await _precacheCategories(tester);
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/27_center_shell_ar.png'),
+    );
+  });
+
+  testWidgets('golden: the departments grid, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'عيادة النور',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'عيادة النور',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(
+        DepartmentsPage(
+          providerId: FakeBackend.departmentProviderId,
+          providerName: 'عيادة النور',
+        ),
+      ),
+    );
+    await _precacheCategories(tester);
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/31_departments_ar.png'),
+    );
+  });
+
+  testWidgets('golden: the doctors of one department, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'عيادة النور',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'عيادة النور',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(
+        DepartmentDoctorsPage(
+          providerId: FakeBackend.departmentProviderId,
+          providerName: 'عيادة النور',
+          category: 'exam',
+          catalogue: ClinicCatalogue.fromJson(
+            backend.departmentCatalogue(FakeBackend.departmentProviderId),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/32_department_doctors_ar.png'),
     );
   });
 

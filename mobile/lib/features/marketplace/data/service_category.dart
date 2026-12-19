@@ -54,3 +54,28 @@ String categoryOfName(String text) {
   }
   return 'exam';
 }
+
+/// The picture that stands for a category: the client's own artwork, one file
+/// per department. The chips on the home page and the cards on the departments
+/// page show the same picture, so a department looks the same wherever it
+/// appears.
+const Map<String, String> _images = <String, String>{
+  'exam': 'checkup',
+  'filling': 'filling',
+  'surgery': 'surgery',
+  'ortho': 'ortho',
+  'cosmetic': 'cosmetic',
+  'kids': 'kids',
+  'gum': 'gum',
+};
+
+/// The asset path for a category, or null when the API sent a category the app
+/// has no picture for.
+String? categoryImage(String? category) {
+  final file = category == null ? null : _images[category];
+  return file == null ? null : 'assets/categories/img-$file.png';
+}
+
+/// The word the client uses for a category, for screens that need it without a
+/// translation lookup.
+String categoryLabelKey(String category) => 'cat.$category';

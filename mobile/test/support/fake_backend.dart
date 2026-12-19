@@ -59,6 +59,10 @@ class FakeBackend {
 
   static const String previewProviderId = 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760';
 
+  /// A centre with the client's seven departments and four doctors, for the
+  /// screens that count doctors per department.
+  static const String departmentProviderId = 'prov-departments';
+
   final List<Map<String, dynamic>> providers = <Map<String, dynamic>>[
     <String, dynamic>{
       'id': 'prov1',
@@ -103,6 +107,74 @@ class FakeBackend {
           },
         ],
       };
+
+  /// Seven departments, four doctors: the shape the client described, so a
+  /// department card shows a real count.
+  Map<String, dynamic> departmentCatalogue(String providerId) {
+    const List<List<String>> services = <List<String>>[
+      <String>['svc-exam', 'كشف أسنان', 'Dental checkup', 'exam', '30', '35000'],
+      <String>['svc-fill', 'حشو وضرس', 'Filling', 'filling', '45', '45000'],
+      <String>['svc-surg', 'خلع جراحي', 'Surgery', 'surgery', '60', '90000'],
+      <String>['svc-ortho', 'تقويم أسنان', 'Orthodontics', 'ortho', '45', '60000'],
+      <String>['svc-cosm', 'تبييض أسنان', 'Whitening', 'cosmetic', '45', '70000'],
+      <String>['svc-kids', 'أسنان أطفال', 'Kids dentistry', 'kids', '30', '30000'],
+      <String>['svc-gum', 'علاج لثة', 'Gum treatment', 'gum', '40', '40000'],
+    ];
+    const Map<String, List<String>> work = <String, List<String>>{
+      'doc1': <String>['svc-exam', 'svc-cosm'],
+      'doc2': <String>['svc-exam', 'svc-fill'],
+      'doc3': <String>['svc-surg', 'svc-ortho'],
+      'doc4': <String>['svc-kids', 'svc-gum'],
+    };
+    const Map<String, String> names = <String, String>{
+      'doc1': 'Dr. Hala Mansour',
+      'doc2': 'Dr. Omar Fathy',
+      'doc3': 'Dr. Yara Adel',
+      'doc4': 'Dr. Nour Hassan',
+    };
+    const Map<String, String> genders = <String, String>{
+      'doc1': 'female',
+      'doc2': 'male',
+      'doc3': 'female',
+      'doc4': 'female',
+    };
+    final offerings = <Map<String, dynamic>>[];
+    int n = 0;
+    for (final MapEntry<String, List<String>> entry in work.entries) {
+      for (final String serviceId in entry.value) {
+        final service = services.firstWhere((List<String> s) => s[0] == serviceId);
+        n++;
+        offerings.add(<String, dynamic>{
+          'id': 'doff-$n',
+          'service_id': serviceId,
+          'doctor_profile_id': entry.key,
+          'branch_id': 'br1',
+          'booking_mode': 'instant',
+          'duration_minutes': int.parse(service[4]),
+          'price_minor': int.parse(service[5]),
+          'currency': 'EGP',
+          'collection_policy': 'at_clinic',
+          'doctor_name': names[entry.key],
+          'doctor_gender': genders[entry.key],
+          'branch_name': 'Nasr City',
+        });
+      }
+    }
+    return <String, dynamic>{
+      'provider_id': providerId,
+      'services': <Map<String, dynamic>>[
+        for (final List<String> service in services)
+          <String, dynamic>{
+            'id': service[0],
+            'name_ar': service[1],
+            'name_en': service[2],
+            'category': service[3],
+            'default_duration_minutes': int.parse(service[4]),
+          },
+      ],
+      'offerings': offerings,
+    };
+  }
 
   /// A fixed future day: goldens must not change when the clock does.
   DateTime get slotDay => DateTime(2027, 3, 10, 10);
@@ -329,7 +401,11 @@ class FakeBackend {
     }
     if (path.startsWith('/marketplace/providers/') && path.endsWith('/offerings')) {
       final providerId = path.split('/')[3];
-      return _json(catalogue(providerId));
+      return _json(
+        providerId == departmentProviderId
+            ? departmentCatalogue(providerId)
+            : catalogue(providerId),
+      );
     }
     if (path.startsWith('/marketplace/offerings/') && path.endsWith('/availability')) {
       final offeringId = path.split('/')[3];
