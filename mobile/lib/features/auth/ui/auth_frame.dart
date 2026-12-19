@@ -55,7 +55,7 @@ class AuthScaffold extends StatelessWidget {
     // The mark is sized from the coral it sits in, not from the screen: the
     // block's height less the same air above and below, so a shorter coral
     // gets a smaller mark and the artwork is never cut by the edge or the wave.
-    final double markSize = headerHeight * 0.46;
+    final double markSize = headerHeight * 0.50;
 
     return Scaffold(
       backgroundColor: Colors.white,

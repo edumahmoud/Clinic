@@ -15,7 +15,7 @@ class BrandMark extends StatelessWidget {
   /// The mark alone, with no plate behind it: the artwork has its own
   /// transparent ground, so it sits straight on whatever is behind it.
   ///
-  /// On the bare form [size] is the mark's height, and its width follows the
+  /// On the bare form [size] is the lockup's height, and its width follows the
   /// artwork's own proportions, so it can be sized from the block it sits in.
   final bool bare;
 
@@ -23,12 +23,13 @@ class BrandMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final icon = AppConfig.centerIcon.trim();
     if (icon.isEmpty && bare) {
-      // The whole mark, in its own colours: the filled orange and peach stay,
-      // nothing is knocked out, and there is no plate behind it. It is wider
-      // than it is tall, so it is sized by its width.
+      // The brand's own lockup, exactly as it ships: the calligraphy with
+      // «مركز» above it and «لطب الأسنان» below, in the file's own colours.
+      // Nothing is keyed out, knocked out, recoloured or cropped; only the
+      // height is ours to set. Its width follows the file's proportions.
       return Image.asset(
-        'assets/branding/itqan_mark.png',
-        width: size * 1.817,
+        'assets/branding/itqan_logo.png',
+        width: size * 758 / 683,
         height: size,
         fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => _designMark(),
