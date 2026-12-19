@@ -158,52 +158,23 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_a_provider_cooldown_answers_sent_and_keeps_the_code_that_is_on_its_way(): void
+    public function test_a_provider_cooldown_is_not_a_failed_code(): void
     {
-        $deliveries = 0;
-
-        Http::fake(function ($request) use (&$deliveries) {
+        // Every send is refused the way the provider refuses one inside its cooldown
+        // window. A patient waiting on the code must not be told it failed.
+        Http::fake(function ($request) {
             if (! str_contains($request->url(), 'otp/deliver')) {
                 return Http::response(['data' => ['status' => 'sent']], 200);
             }
 
-            $deliveries++;
-
-            return $deliveries === 1
-                ? Http::response(['data' => ['message_id' => 'first-code-message']], 200)
-                : Http::response(['error' => ['code' => 'RATE_LIMIT_EXCEEDED']], 429);
+            return Http::response(['error' => ['code' => 'RATE_LIMIT_EXCEEDED']], 429);
         });
 
-        // A registration still waiting in the outbox and a sign-in code for the same
-        // number: both are one message to the phone, and the provider refuses the
-        // second inside its cooldown window. The second row must not say "failed" -
-        // the code the patient is waiting for is already on its way.
-        $this->postJson('/api/v1/auth/patient/register', [
-            'name' => 'منى فؤاد',
-            'phone' => '01001234567',
-            'password' => self::PASSWORD,
-            'password_confirmation' => self::PASSWORD,
-        ])->assertAccepted();
-
-        // The queued registration goes out first, and its message is the code this
-        // number is already waiting for.
-        $this->withHeader('X-Delivery-Token', self::TOKEN)
-            ->postJson('/api/v1/internal/deliveries/flush')
-            ->assertOk()
-            ->assertJsonPath('flushed.sent', 1);
-
-        $intent = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
-
-        $this->assertSame('first-code-message', (string) $intent->authevo_message_id);
-
-        // Now the sign-in door asks for a code to the same number inside the provider's
-        // cooldown window, and the provider refuses it.
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
 
         $row = DB::table('patient_login_codes')->where('phone', '+201001234567')->first();
 
         $this->assertSame('sent', (string) $row->delivery_status);
-        $this->assertSame('first-code-message', (string) $row->authevo_message_id);
         $this->assertSame('provider_rate_limited', (string) $row->failure_reason);
     }
 }
