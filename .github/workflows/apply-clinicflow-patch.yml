@@ -144,9 +144,11 @@ jobs:
       - name: Record the failing tests and stop
         if: ${{ steps.tests.outcome == 'failure' }}
         run: |
-          set -euo pipefail
-          { grep -A6 -E 'FAILED|Tests:|Failed asserting' /tmp/tests.log || true; } | head -160 > clinicflow-failures.txt
-          cat clinicflow-failures.txt
+          set -uo pipefail
+          { grep -B2 -A25 -E 'FAILED|Tests:|Failed asserting' /tmp/tests.log || true; } | head -300 > clinicflow-failures.txt
+          echo "=== targeted rerun of the login suite ===" >> clinicflow-failures.txt
+          php artisan test --without-tty --filter='PatientLoginApiTest' >> clinicflow-failures.txt 2>&1 || true
+          head -60 clinicflow-failures.txt
           git config user.name "ClinicFlow agent"
           git config user.email "agent@clinicflow.local"
           git add clinicflow-failures.txt
