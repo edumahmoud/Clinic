@@ -62,14 +62,22 @@ class _CenterHomeState extends State<CenterHome> {
     final scope = AppScope.of(context);
     final id = AppConfig.centerProviderId.trim();
     try {
-      final clinics = await scope.marketplace.providers();
+      // The centre's name, its catalogue and the patient's next visit do not
+      // depend on each other, so they are asked for at once: the home opens on
+      // one round trip instead of three in a row.
+      final List<Object> answers = await Future.wait<Object>(<Future<Object>>[
+        scope.marketplace.providers(),
+        scope.marketplace.catalogue(id),
+        scope.appointments.list(),
+      ]);
+      final clinics = answers[0] as Cached<List<ClinicProvider>>;
+      final catalogue = answers[1] as Cached<ClinicCatalogue>;
+      final upcoming = answers[2] as Cached<List<Appointment>>;
       final match = clinics.value
           .where((ClinicProvider p) => p.id == id)
           .toList();
-      final catalogue = await scope.marketplace.catalogue(id);
 
       AppointmentView? next;
-      final upcoming = await scope.appointments.list();
       if (upcoming.value.isNotEmpty) {
         final Appointment first = upcoming.value.first;
         next = await AppointmentPresenter(scope.marketplace).resolve(first);

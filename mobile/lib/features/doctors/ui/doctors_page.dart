@@ -544,42 +544,46 @@ class _DoctorPageState extends State<DoctorPage> {
     });
 
     // The API answers per offering, so the strip is one offering's calendar.
-    // The cheapest one speaks first; when it has nothing free, the next is
-    // asked rather than showing an empty week under a heading that promises
-    // free days. Three at most: enough to find a free day, few enough to keep
-    // the screen to a few requests.
-    Availability? first;
-    Object? failure;
-    for (final Offering offering in sorted.take(3)) {
-      try {
-        final availability = await AppScope.of(context).marketplace
-            .availability(offering.id);
-        if (!mounted) {
-          return;
-        }
-        first ??= availability;
-        if (_openDays(availability).isNotEmpty) {
-          setState(() {
-            _availability = availability;
-            _calendarOffering = offering;
-            _loading = false;
-          });
-          return;
-        }
-      } catch (error) {
-        failure = error;
-      }
-    }
-
+    // The cheapest speaks first; when it has nothing free the next one does,
+    // rather than showing an empty week under a heading that promises free
+    // days. The three are asked at once: one round trip instead of three in a
+    // row, and the cheapest with a free day is the one shown.
+    final List<Offering> asked = sorted.take(3).toList(growable: false);
+    final List<Availability?> answers = await Future.wait(
+      <Future<Availability?>>[
+        for (final Offering offering in asked)
+          AppScope.of(context)
+              .marketplace
+              .availability(offering.id)
+              .then<Availability?>((Availability value) => value)
+              .catchError((Object _) => null),
+      ],
+    );
     if (!mounted) {
       return;
     }
+
+    Availability? first;
+    Availability? chosen;
+    Offering? chosenOffering;
+    for (int i = 0; i < asked.length; i++) {
+      final Availability? answer = answers[i];
+      if (answer == null) {
+        continue;
+      }
+      first ??= answer;
+      if (chosen == null && _openDays(answer).isNotEmpty) {
+        chosen = answer;
+        chosenOffering = asked[i];
+      }
+    }
+
     setState(() {
-      _availability = first;
-      _calendarOffering = sorted.first;
+      _availability = chosen ?? first;
+      _calendarOffering = chosenOffering ?? asked.first;
       // Nothing came back at all: the screen says so instead of pretending the
       // doctor is fully booked.
-      _error = first == null ? (failure ?? StateError('availability')) : null;
+      _error = first == null ? StateError('availability') : null;
       _loading = false;
     });
   }
