@@ -88,7 +88,16 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     final l10n = L10n.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.t('appointments.details'))),
+      appBar: AppBar(
+        title: Text(l10n.t('appointments.details')),
+        // Back leaves the booking flow instead of walking through the steps
+        // that led here: the day, the doctor, the confirmation. A patient who
+        // is done with a booking does not want to see them again.
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: _leave,
+        ),
+      ),
       body: SafeArea(
         child: _loading
             ? const LoadingView(rows: 3)
@@ -97,6 +106,11 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             : _buildDetails(l10n),
       ),
     );
+  }
+
+  /// Home, with the booking steps behind it dropped.
+  void _leave() {
+    Navigator.of(context).popUntil((Route<dynamic> route) => route.isFirst);
   }
 
   Widget _buildDetails(L10n l10n) {
@@ -153,6 +167,20 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
+        // A booking that was moved points at the one it moved to.
+        if ((appointment.replacedById ?? '').isNotEmpty) ...<Widget>[
+          FilledButton(
+            onPressed: () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute<void>(
+                builder: (_) => BookingDetailsPage(
+                  appointmentId: appointment.replacedById!,
+                ),
+              ),
+            ),
+            child: Text(l10n.t('appointments.goToNew')),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         if (appointment.status == 'completed')
           OutlinedButton(
             onPressed: () => Navigator.of(context).push(
@@ -190,6 +218,12 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             child: Text(l10n.t('appointments.cancel')),
           ),
         ],
+        const SizedBox(height: AppSpacing.lg),
+        // Always a way home, whatever the booking's state.
+        OutlinedButton(
+          onPressed: _leave,
+          child: Text(l10n.t('booking.backHome')),
+        ),
       ],
     );
   }

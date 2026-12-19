@@ -210,6 +210,10 @@ class FakeBackend {
   /// A fixed future day: goldens must not change when the clock does.
   DateTime get slotDay => DateTime(2027, 3, 10, 10);
 
+  /// When set, the appointment it is asked for comes back as a booking that
+  /// was moved to this id.
+  String? replacedById;
+
   Map<String, dynamic> appointment({String status = 'confirmed', bool past = false}) {
     final start = past ? DateTime(2026, 12, 11, 10) : slotDay;
     return <String, dynamic>{
@@ -226,6 +230,7 @@ class FakeBackend {
       'currency': 'EGP',
       'booking_reference': past ? 'BK-PAST' : 'BK-1001',
       'rescheduled_from_id': null,
+      if (replacedById != null) 'replaced_by_id': replacedById,
     };
   }
 
@@ -595,7 +600,11 @@ class FakeBackend {
       return _json(<String, dynamic>{'reason': 'medical_record_not_found'}, 404);
     }
     if (path.startsWith('/me/appointments/')) {
-      return _json(<String, dynamic>{'appointment': appointment()});
+      return _json(<String, dynamic>{
+        'appointment': appointment(
+          status: replacedById == null ? 'confirmed' : 'rescheduled',
+        ),
+      });
     }
     if (request.method == 'POST' && path == '/appointments') {
       if (refuseBookingForPhone) {

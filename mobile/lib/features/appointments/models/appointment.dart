@@ -14,6 +14,7 @@ class Appointment {
     required this.currency,
     this.bookingReference,
     this.rescheduledFromId,
+    this.replacedById,
   });
 
   final String id;
@@ -29,6 +30,10 @@ class Appointment {
   final String currency;
   final String? bookingReference;
   final String? rescheduledFromId;
+
+  /// The appointment this one was moved to, when the API says. The details of a
+  /// moved booking point at the new one.
+  final String? replacedById;
 
   bool get isLive => const <String>{
     'pending_approval',
@@ -55,6 +60,9 @@ class Appointment {
     currency: (json['currency'] as String?) ?? '',
     bookingReference: json['booking_reference'] as String?,
     rescheduledFromId: json['rescheduled_from_id'] as String?,
+    replacedById:
+        (json['replaced_by_id'] as String?) ??
+        (json['rescheduled_to_id'] as String?),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -71,6 +79,7 @@ class Appointment {
     'currency': currency,
     'booking_reference': bookingReference,
     'rescheduled_from_id': rescheduledFromId,
+    if (replacedById != null) 'replaced_by_id': replacedById,
   };
 }
 
