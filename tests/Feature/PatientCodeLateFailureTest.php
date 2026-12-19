@@ -26,6 +26,9 @@ final class PatientCodeLateFailureTest extends TestCase
 
     private const TOKEN = 'flush-token-for-tests';
 
+    /** What the provider currently says about a message it already accepted. */
+    private ?array $providerState = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -134,17 +137,33 @@ final class PatientCodeLateFailureTest extends TestCase
         ])->assertAccepted();
     }
 
-    /** The provider accepts the message, and says whatever the caller asks for later. */
+    /**
+     * The provider accepts the message, and answers about it with whatever the test
+     * has set at that moment. The fake is installed once: a second `Http::fake` would
+     * be queued behind the first, so the test moves the answer instead of re-faking.
+     */
     private function fakeProvider(string $status): void
     {
-        Http::fake([
-            '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
-            '*/v1/otp/status/*' => Http::response([
-                'data' => [
-                    'status' => $status,
-                    'error' => $status === 'failed' ? ['code' => 'not_on_whatsapp'] : null,
-                ],
-            ], 200),
-        ]);
+        if ($this->providerState === null) {
+            $this->providerState = ['status' => $status];
+
+            Http::fake([
+                '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
+                '*/v1/otp/status/*' => function () {
+                    $current = (string) ($this->providerState['status'] ?? 'sent');
+
+                    return Http::response([
+                        'data' => [
+                            'status' => $current,
+                            'error' => $current === 'failed' ? ['code' => 'not_on_whatsapp'] : null,
+                        ],
+                    ], 200);
+                },
+            ]);
+
+            return;
+        }
+
+        $this->providerState['status'] = $status;
     }
 }

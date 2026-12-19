@@ -1,58 +1,96 @@
-  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.26s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeLateFailureTest[22m [90m>[39m a failure the provider…   
-[39;1m  Failed asserting that 0 is identical to 1.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingRaceTest[22m [90m>[39m twenty caller… [41;1m QueryException [49;22m  
+[39;1m  SQLSTATE[HY000]: General error: 1553 Cannot drop index 'medical_records_one_correction_unique': needed in a foreign key constraint (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: clinicflow_test, SQL: ALTER TABLE `medical_records` DROP INDEX `medical_records_one_correction_unique`)[39;22m
 
-  at [32mtests/Feature/PatientCodeLateFailureTest.php[39m:[32m77[39m
-     73▕ 
-     74▕         $this->withHeader('X-Delivery-Token', self::TOKEN)
-     75▕             ->postJson('/api/v1/internal/deliveries/flush')
-     76▕             ->assertOk()
-  ➜  77▕             ->assertJsonPath('rechecked.failed', 1);
-     78▕ 
-     79▕         $row = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
-     80▕ 
-     81▕         $this->assertSame('failed', (string) $row->delivery_status);
+  at [32mvendor/laravel/framework/src/Illuminate/Database/Connection.php[39m:[32m866[39m
+    862▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    863▕                 ? UniqueConstraintViolationException::class
+    864▕                 : QueryException::class;
+    865▕ 
+  ➜ 866▕             $exception = new $exceptionType(
+    867▕                 $this->getNameWithReadWriteType(),
+    868▕                 $query,
+    869▕                 $this->prepareBindings($bindings),
+    870▕                 $e,
+
+      [2m+8 vendor frames [22m
+  [33m9   [39m[39;1mdatabase/migrations/2026_12_18_000023_add_medical_record_chain_constraint.php[39;22m:[39;1m30[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeLateFailureTest[22m [90m>[39m polling the delivery i…   
-[39;1m  Failed asserting that two strings are identical.
-  [39;22m[31m-'failed'[39m[39;1m
-  [39;22m[32m+'sent'[39m[39;1m
-  [39;22m
+  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingRaceTest[22m [90m>[39m a patient and… [41;1m QueryException [49;22m  
+[39;1m  SQLSTATE[HY000]: General error: 1553 Cannot drop index 'medical_records_one_correction_unique': needed in a foreign key constraint (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: clinicflow_test, SQL: ALTER TABLE `medical_records` DROP INDEX `medical_records_one_correction_unique`)[39;22m
 
-  at [32mtests/Feature/PatientCodeLateFailureTest.php[39m:[32m125[39m
-    121▕         $this->fakeProvider('failed');
-    122▕ 
-    123▕         $this->getJson('/api/v1/auth/patient/delivery-status?delivery_id='.$deliveryId)
-    124▕             ->assertOk()
-  ➜ 125▕             ->assertJsonPath('delivery', 'failed');
-    126▕     }
-    127▕ 
-    128▕     private function register(): TestResponse
-    129▕     {
+  at [32mvendor/laravel/framework/src/Illuminate/Database/Connection.php[39m:[32m866[39m
+    862▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    863▕                 ? UniqueConstraintViolationException::class
+    864▕                 : QueryException::class;
+    865▕ 
+  ➜ 866▕             $exception = new $exceptionType(
+    867▕                 $this->getNameWithReadWriteType(),
+    868▕                 $query,
+    869▕                 $this->prepareBindings($bindings),
+    870▕                 $e,
+
+      [2m+8 vendor frames [22m
+  [33m9   [39m[39;1mdatabase/migrations/2026_12_18_000023_add_medical_record_chain_constraint.php[39;22m:[39;1m30[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingRaceTest[22m [90m>[39m the same pers… [41;1m QueryException [49;22m  
+[39;1m  SQLSTATE[HY000]: General error: 1553 Cannot drop index 'medical_records_one_correction_unique': needed in a foreign key constraint (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: clinicflow_test, SQL: ALTER TABLE `medical_records` DROP INDEX `medical_records_one_correction_unique`)[39;22m
+
+  at [32mvendor/laravel/framework/src/Illuminate/Database/Connection.php[39m:[32m866[39m
+    862▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    863▕                 ? UniqueConstraintViolationException::class
+    864▕                 : QueryException::class;
+    865▕ 
+  ➜ 866▕             $exception = new $exceptionType(
+    867▕                 $this->getNameWithReadWriteType(),
+    868▕                 $query,
+    869▕                 $this->prepareBindings($bindings),
+    870▕                 $e,
+
+      [2m+8 vendor frames [22m
+  [33m9   [39m[39;1mdatabase/migrations/2026_12_18_000023_add_medical_record_chain_constraint.php[39;22m:[39;1m30[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Concurrency\CrossBranchGuardTest[22m [90m>[39m an overlapping booking i…   
+[39;1m  Failed asserting that 1 is identical to 0.[39;22m
+
+  at [32mtests/Concurrency/CrossBranchGuardTest.php[39m:[32m59[39m
+     55▕ 
+     56▕         // It waited on the row the other session holds, so the key is timezone-free.
+     57▕         $this->assertFalse($blocked->isSuccess());
+     58▕         $this->assertSame('lock_wait_timeout', $blocked->reason);
+  ➜  59▕         $this->assertSame(0, DB::table('appointments')->count());
+     60▕ 
+     61▕         $pdo->rollBack();
+     62▕ 
+     63▕         // With the row free the same booking goes through, and the second, overlapping
+
+  [33m1   [39m[39;1mtests/Concurrency/CrossBranchGuardTest.php[39;22m:[39;1m59[39;22m
 
 
-  [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m464 passed[39;22m[90m (1999 assertions)[39m
-  [90mDuration:[39m [39m42.92s[39m
+  [90mTests:[39m    [31;1m4 failed[39;22m[90m,[39m[39m [39m[32;1m465 passed[39;22m[90m (2003 assertions)[39m
+  [90mDuration:[39m [39m40.82s[39m
 
 === targeted rerun of the login suite ===
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m7.23s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m2.90s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.01s[39m  
 
   [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
-  [90mDuration:[39m [39m7.58s[39m
+  [90mDuration:[39m [39m3.17s[39m
 
