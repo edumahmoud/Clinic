@@ -1,6 +1,5 @@
 diff --git a/mobile/lib/features/home/ui/center_home.dart b/mobile/lib/features/home/ui/center_home.dart
 new file mode 100644
-index 0000000..83e704f
 --- /dev/null
 +++ b/mobile/lib/features/home/ui/center_home.dart
 @@ -0,0 +1,629 @@
@@ -634,7 +633,6 @@ index 0000000..83e704f
 +  }
 +}
 diff --git a/mobile/lib/features/home/ui/home_page.dart b/mobile/lib/features/home/ui/home_page.dart
-index 6cc3149..f2e1654 100644
 --- a/mobile/lib/features/home/ui/home_page.dart
 +++ b/mobile/lib/features/home/ui/home_page.dart
 @@ -108,7 +108,7 @@ class _HomePageState extends State<HomePage> {
@@ -681,7 +679,6 @@ index 6cc3149..f2e1654 100644
              ],
            ),
 diff --git a/mobile/lib/features/marketplace/models/marketplace.dart b/mobile/lib/features/marketplace/models/marketplace.dart
-index c942c2b..f9d22ca 100644
 --- a/mobile/lib/features/marketplace/models/marketplace.dart
 +++ b/mobile/lib/features/marketplace/models/marketplace.dart
 @@ -76,6 +76,13 @@ class Offering {
@@ -744,7 +741,6 @@ index c942c2b..f9d22ca 100644
  }
  
 diff --git a/mobile/lib/features/profile/ui/account_page.dart b/mobile/lib/features/profile/ui/account_page.dart
-index 49eaad1..b257062 100644
 --- a/mobile/lib/features/profile/ui/account_page.dart
 +++ b/mobile/lib/features/profile/ui/account_page.dart
 @@ -1,11 +1,14 @@
@@ -896,7 +892,6 @@ index 49eaad1..b257062 100644
                const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),
 diff --git a/mobile/lib/features/profile/ui/profile_edit_page.dart b/mobile/lib/features/profile/ui/profile_edit_page.dart
 new file mode 100644
-index 0000000..3e67f39
 --- /dev/null
 +++ b/mobile/lib/features/profile/ui/profile_edit_page.dart
 @@ -0,0 +1,191 @@
@@ -1093,7 +1088,6 @@ index 0000000..3e67f39
 +}
 diff --git a/mobile/lib/features/roles/data/membership_repository.dart b/mobile/lib/features/roles/data/membership_repository.dart
 new file mode 100644
-index 0000000..fec935c
 --- /dev/null
 +++ b/mobile/lib/features/roles/data/membership_repository.dart
 @@ -0,0 +1,107 @@
@@ -1206,7 +1200,6 @@ index 0000000..fec935c
 +}
 diff --git a/mobile/lib/features/roles/ui/role_gate.dart b/mobile/lib/features/roles/ui/role_gate.dart
 new file mode 100644
-index 0000000..0018b50
 --- /dev/null
 +++ b/mobile/lib/features/roles/ui/role_gate.dart
 @@ -0,0 +1,31 @@
@@ -1243,7 +1236,6 @@ index 0000000..0018b50
 +}
 diff --git a/mobile/lib/features/roles/ui/web_only_screen.dart b/mobile/lib/features/roles/ui/web_only_screen.dart
 new file mode 100644
-index 0000000..7bf5f97
 --- /dev/null
 +++ b/mobile/lib/features/roles/ui/web_only_screen.dart
 @@ -0,0 +1,144 @@
@@ -1392,7 +1384,6 @@ index 0000000..7bf5f97
 +  }
 +}
 diff --git a/mobile/lib/features/shell/ui/app_shell.dart b/mobile/lib/features/shell/ui/app_shell.dart
-index 3c4e2fa..74bacb2 100644
 --- a/mobile/lib/features/shell/ui/app_shell.dart
 +++ b/mobile/lib/features/shell/ui/app_shell.dart
 @@ -1,10 +1,13 @@
@@ -1489,7 +1480,6 @@ index 3c4e2fa..74bacb2 100644
                icon: const Icon(Icons.person_outline_rounded),
                selectedIcon: const Icon(Icons.person_rounded),
 diff --git a/mobile/lib/main.dart b/mobile/lib/main.dart
-index 73e424e..93577be 100644
 --- a/mobile/lib/main.dart
 +++ b/mobile/lib/main.dart
 @@ -12,6 +12,7 @@ import 'features/appointments/data/appointments_repository.dart';
@@ -1517,7 +1507,6 @@ index 73e424e..93577be 100644
    );
  }
 diff --git a/mobile/pubspec.lock b/mobile/pubspec.lock
-index d52c94f..2224597 100644
 --- a/mobile/pubspec.lock
 +++ b/mobile/pubspec.lock
 @@ -1,6 +1,22 @@
@@ -1725,7 +1714,6 @@ index d52c94f..2224597 100644
      dependency: transitive
      description:
 diff --git a/mobile/pubspec.yaml b/mobile/pubspec.yaml
-index 5b1ec56..c48b702 100644
 --- a/mobile/pubspec.yaml
 +++ b/mobile/pubspec.yaml
 @@ -1,7 +1,7 @@
@@ -1773,7 +1761,6 @@ index 5b1ec56..c48b702 100644
      - family: IBMPlexSansArabic
        fonts:
 diff --git a/mobile/test/booking_flow_test.dart b/mobile/test/booking_flow_test.dart
-index 46a7ff1..d4b6e07 100644
 --- a/mobile/test/booking_flow_test.dart
 +++ b/mobile/test/booking_flow_test.dart
 @@ -29,13 +29,16 @@ void main() {
@@ -1832,7 +1819,6 @@ index 46a7ff1..d4b6e07 100644
  }
 diff --git a/mobile/test/code_boxes_test.dart b/mobile/test/code_boxes_test.dart
 new file mode 100644
-index 0000000..56f5eea
 --- /dev/null
 +++ b/mobile/test/code_boxes_test.dart
 @@ -0,0 +1,114 @@
@@ -1951,7 +1937,6 @@ index 0000000..56f5eea
 +  });
 +}
 diff --git a/mobile/test/golden_screens_test.dart b/mobile/test/golden_screens_test.dart
-index b1e93b2..c0429c8 100644
 --- a/mobile/test/golden_screens_test.dart
 +++ b/mobile/test/golden_screens_test.dart
 @@ -7,11 +7,21 @@ import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
@@ -2235,7 +2220,6 @@ index b1e93b2..c0429c8 100644
      final backend = FakeBackend();
 diff --git a/mobile/test/patient_auth_test.dart b/mobile/test/patient_auth_test.dart
 new file mode 100644
-index 0000000..6860979
 --- /dev/null
 +++ b/mobile/test/patient_auth_test.dart
 @@ -0,0 +1,117 @@
@@ -2358,7 +2342,6 @@ index 0000000..6860979
 +}
 diff --git a/mobile/test/patient_flow_test.dart b/mobile/test/patient_flow_test.dart
 new file mode 100644
-index 0000000..493bf10
 --- /dev/null
 +++ b/mobile/test/patient_flow_test.dart
 @@ -0,0 +1,110 @@
@@ -2474,7 +2457,6 @@ index 0000000..493bf10
 +}
 diff --git a/mobile/test/registration_test.dart b/mobile/test/registration_test.dart
 new file mode 100644
-index 0000000..892346c
 --- /dev/null
 +++ b/mobile/test/registration_test.dart
 @@ -0,0 +1,220 @@
@@ -2700,7 +2682,6 @@ index 0000000..892346c
 +}
 diff --git a/mobile/test/roles_test.dart b/mobile/test/roles_test.dart
 new file mode 100644
-index 0000000..a3a876a
 --- /dev/null
 +++ b/mobile/test/roles_test.dart
 @@ -0,0 +1,103 @@
@@ -2809,7 +2790,6 @@ index 0000000..a3a876a
 +}
 diff --git a/mobile/test/single_provider_test.dart b/mobile/test/single_provider_test.dart
 new file mode 100644
-index 0000000..c01b00c
 --- /dev/null
 +++ b/mobile/test/single_provider_test.dart
 @@ -0,0 +1,168 @@
@@ -2982,7 +2962,6 @@ index 0000000..c01b00c
 +  });
 +}
 diff --git a/mobile/test/support/fake_backend.dart b/mobile/test/support/fake_backend.dart
-index 8f46abf..8d9d75b 100644
 --- a/mobile/test/support/fake_backend.dart
 +++ b/mobile/test/support/fake_backend.dart
 @@ -15,10 +15,24 @@ class FakeBackend {
@@ -3210,7 +3189,6 @@ index 8f46abf..8d9d75b 100644
      if (path == '/me/notifications') {
        return _json(<String, dynamic>{
 diff --git a/mobile/test/support/harness.dart b/mobile/test/support/harness.dart
-index 5f1bbe7..873070b 100644
 --- a/mobile/test/support/harness.dart
 +++ b/mobile/test/support/harness.dart
 @@ -10,6 +10,7 @@ import 'package:clinicflow/features/appointments/data/appointments_repository.da
@@ -3282,7 +3260,6 @@ index 5f1bbe7..873070b 100644
          theme: buildAppTheme(),
 diff --git a/mobile/tools/build_center.sh b/mobile/tools/build_center.sh
 new file mode 100755
-index 0000000..ef38760
 --- /dev/null
 +++ b/mobile/tools/build_center.sh
 @@ -0,0 +1,103 @@
@@ -3391,7 +3368,6 @@ index 0000000..ef38760
 +echo "symbols: $SYMBOLS"
 diff --git a/mobile/tools/make_icon.py b/mobile/tools/make_icon.py
 new file mode 100644
-index 0000000..2e5c8f2
 --- /dev/null
 +++ b/mobile/tools/make_icon.py
 @@ -0,0 +1,64 @@
@@ -3461,7 +3437,6 @@ index 0000000..2e5c8f2
 +    raise SystemExit(main())
 diff --git a/mobile/tools/prune_abis.py b/mobile/tools/prune_abis.py
 new file mode 100644
-index 0000000..63e6c34
 --- /dev/null
 +++ b/mobile/tools/prune_abis.py
 @@ -0,0 +1,50 @@
