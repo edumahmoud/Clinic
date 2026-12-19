@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-utf8.patch",
-  "commit_message": "The Arabic is asserted on the decoded body, where a client reads it",
+  "patch_file": "clinicflow-categories.patch",
+  "commit_message": "The centre names its service categories, and the marketplace answers with them",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 63
+  "attempt": 64
 }
