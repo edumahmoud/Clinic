@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-why.patch",
-  "commit_message": "An appointment says which service it is for, and the centre carries its real name",
+  "patch_file": "clinicflow-brand",
+  "commit_message": "The centre has one logo, and every screen and icon reads it from there",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 71
+  "attempt": 72
 }
