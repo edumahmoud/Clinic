@@ -213,8 +213,23 @@ final class PatientBook extends Component
             }
         }
 
+        $branches = DB::table('branches as b')
+            ->join('providers as pr', 'pr.id', '=', 'b.provider_id')
+            ->where('b.status', 'active')
+            ->where('pr.status', 'active')
+            ->orderBy('pr.display_name')
+            ->orderBy('b.name')
+            ->get(['b.name', 'b.address_line', 'b.city', 'pr.display_name as provider_name'])
+            ->map(static fn (object $row): array => [
+                'name' => (string) $row->name,
+                'address' => trim(((string) $row->address_line).' · '.((string) $row->city), ' ·'),
+                'provider' => (string) $row->provider_name,
+            ])
+            ->all();
+
         return view('livewire.patient.book', [
             'offerings' => $offerings,
+            'branches' => $branches,
             'chosen' => $chosen,
             'slots' => $slots,
             'activeDay' => $activeDay,
