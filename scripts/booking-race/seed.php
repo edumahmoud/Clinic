@@ -32,14 +32,12 @@ $patients = [];
 
 DB::table('providers')->insert([
     'id' => $provider,
-    'display_name' => 'Race Clinic',
-    'legal_name' => 'Race Clinic',
     'provider_type' => 'clinic',
+    'legal_name' => 'Race Clinic LLC',
+    'display_name' => 'Race Clinic',
     'country_code' => 'EG',
     'default_currency' => 'EGP',
     'status' => 'active',
-    'created_at' => $now,
-    'updated_at' => $now,
 ]);
 
 DB::table('branches')->insert([
@@ -49,8 +47,6 @@ DB::table('branches')->insert([
     'name' => 'Race Branch',
     'timezone' => 'Africa/Cairo',
     'status' => 'active',
-    'created_at' => $now,
-    'updated_at' => $now,
 ]);
 
 DB::table('users')->insert([
@@ -76,8 +72,20 @@ DB::table('users')->insert([
 DB::table('doctor_profiles')->insert([
     'id' => $doctor,
     'user_id' => $doctorUser,
-    'licence_number' => (string) random_int(1000000, 9999999),
+    'license_number' => (string) random_int(1000000, 9999999),
+    'verification_status' => 'verified',
+    'verified_at' => $now,
+]);
+
+// A provider may only sell for a doctor who works there.
+DB::table('doctor_affiliations')->insert([
+    'id' => (string) Str::uuid(),
+    'provider_id' => $provider,
+    'doctor_profile_id' => $doctor,
+    'branch_id' => $branch,
     'status' => 'active',
+    'verification_status' => 'verified',
+    'starts_at' => $now,
     'created_at' => $now,
     'updated_at' => $now,
 ]);
@@ -85,13 +93,11 @@ DB::table('doctor_profiles')->insert([
 DB::table('provider_services')->insert([
     'id' => $service,
     'provider_id' => $provider,
-    'code' => 'CONSULT',
+    'service_code' => 'CONSULT',
     'name_ar' => 'استشارة',
     'name_en' => 'Consultation',
     'default_duration_minutes' => 30,
     'status' => 'active',
-    'created_at' => $now,
-    'updated_at' => $now,
 ]);
 
 DB::table('doctor_service_branches')->insert([
@@ -106,8 +112,6 @@ DB::table('doctor_service_branches')->insert([
     'currency' => 'EGP',
     'collection_policy' => 'pay_at_clinic',
     'status' => 'active',
-    'created_at' => $now,
-    'updated_at' => $now,
 ]);
 
 DB::table('doctor_schedules')->insert([
@@ -117,8 +121,6 @@ DB::table('doctor_schedules')->insert([
     'schedule_version' => 1,
     'timezone' => 'Africa/Cairo',
     'status' => 'published',
-    'created_at' => $now,
-    'updated_at' => $now,
 ]);
 
 DB::table('appointment_slots')->insert([
@@ -151,11 +153,8 @@ for ($index = 0; $index < 20; $index++) {
         'id' => $patientId,
         'user_id' => $userId,
         'display_name' => 'Racer '.$index,
-        'phone' => '+2010000'.str_pad((string) $index, 5, '0', STR_PAD_LEFT),
         'locale' => 'ar',
         'status' => 'active',
-        'created_at' => $now,
-        'updated_at' => $now,
     ]);
 
     $patients[] = ['user' => $userId, 'patient' => $patientId];
