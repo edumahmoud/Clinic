@@ -9,6 +9,11 @@ use App\Livewire\ReceptionDesk;
 use App\Models\User;
 use App\Payments\ObligationService;
 <<<<<<< ours
+<<<<<<< ours
+=======
+use App\Support\Display;
+use Carbon\CarbonImmutable;
+>>>>>>> theirs
 =======
 use App\Support\Display;
 use Carbon\CarbonImmutable;
@@ -127,7 +132,10 @@ final class PaymentBeforeVisitTest extends TestCase
     }
 
 <<<<<<< ours
+<<<<<<< ours
 =======
+=======
+>>>>>>> theirs
     public function test_the_desk_shows_what_is_due_and_offers_collection(): void
     {
         $context = $this->context();
@@ -161,6 +169,9 @@ final class PaymentBeforeVisitTest extends TestCase
             ->assertSee(__('app.desk.collect'));
     }
 
+<<<<<<< ours
+>>>>>>> theirs
+=======
 >>>>>>> theirs
     public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
     {
@@ -171,11 +182,14 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->actingAsMember($context, ['operations', 'finance']);
 
 <<<<<<< ours
+<<<<<<< ours
         Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->call('collect', $appointment)
             ->assertSee(__('app.desk.collected'));
 
 =======
+=======
+>>>>>>> theirs
         // The desk action itself, without the browser round trip: what it decides is
         // the money, and the transition it unlocks is the lifecycle's.
         $desk = $this->desk($context);
@@ -183,6 +197,9 @@ final class PaymentBeforeVisitTest extends TestCase
 
         $this->assertSame(__('app.desk.collected'), $desk->notice);
         $this->assertNull($desk->refusal);
+<<<<<<< ours
+>>>>>>> theirs
+=======
 >>>>>>> theirs
         $this->assertSame(
             'paid',
@@ -196,10 +213,13 @@ final class PaymentBeforeVisitTest extends TestCase
         );
 
 <<<<<<< ours
+<<<<<<< ours
         Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->call('act', $appointment, 'start')
             ->assertSee(__('app.desk.done.start'));
 =======
+=======
+>>>>>>> theirs
         // Collecting twice does not take the money twice: the second press is a notice.
         $desk->collect($appointment, app(ObligationService::class));
         $this->assertSame(__('app.desk.already_paid'), $desk->notice);
@@ -211,6 +231,9 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
             ->assertOk()
             ->assertJsonPath('status', 'in_progress');
+<<<<<<< ours
+>>>>>>> theirs
+=======
 >>>>>>> theirs
 
         $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
@@ -224,15 +247,21 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->actingAsMember($context, ['operations']);
 
 <<<<<<< ours
+<<<<<<< ours
         Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->call('collect', $appointment)
             ->assertSee(__('app.refusals.finance_forbidden'));
 
 =======
+=======
+>>>>>>> theirs
         $desk = $this->desk($context);
         $desk->collect($appointment, app(ObligationService::class));
 
         $this->assertSame(__('app.refusals.finance_forbidden'), $desk->refusal);
+<<<<<<< ours
+>>>>>>> theirs
+=======
 >>>>>>> theirs
         $this->assertSame(
             'unpaid',
@@ -242,7 +271,10 @@ final class PaymentBeforeVisitTest extends TestCase
 
     /**
 <<<<<<< ours
+<<<<<<< ours
 =======
+=======
+>>>>>>> theirs
      * The desk component with its two properties set, as the route sets them.
      *
      * The actions are called directly here: what this test holds is the decision the
@@ -260,6 +292,9 @@ final class PaymentBeforeVisitTest extends TestCase
     }
 
     /**
+<<<<<<< ours
+>>>>>>> theirs
+=======
 >>>>>>> theirs
      * Record the money the way the desk does: through the ledger, for the full amount.
      *
@@ -354,13 +389,19 @@ final class PaymentBeforeVisitTest extends TestCase
         }
 
 <<<<<<< ours
+<<<<<<< ours
         $this->actingAs(User::query()->findOrFail($context['member']));
         $this->authenticate($context['member']);
 =======
+=======
+>>>>>>> theirs
         // The API routes read the bearer token; the desk screen reads the web guard.
         // The token goes first because authenticate() forgets the resolved guards.
         $this->authenticate($context['member']);
         $this->actingAs(User::query()->findOrFail($context['member']));
+<<<<<<< ours
+>>>>>>> theirs
+=======
 >>>>>>> theirs
     }
 
@@ -372,13 +413,19 @@ final class PaymentBeforeVisitTest extends TestCase
     }
 
 <<<<<<< ours
+<<<<<<< ours
 =======
+=======
+>>>>>>> theirs
     /** The desk works on today's appointments, so a rendered row has to be today's. */
     private function todayAt(int $hour, int $minute = 0): string
     {
         return CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime($hour, $minute)->utc()->toDateTimeString();
     }
 
+<<<<<<< ours
+>>>>>>> theirs
+=======
 >>>>>>> theirs
     private function authenticate(string $userId): void
     {

@@ -96,6 +96,45 @@ final class ReceptionDeskTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'));
     }
 
+    public function test_the_day_boundary_is_the_branchs_midnight_and_not_utcs(): void
+    {
+        $context = $this->context();
+
+        // Half past midnight in Cairo is still the previous evening in UTC. The desk's
+        // day is the branch's: the visit just after midnight belongs to it, and the one
+        // from late yesterday does not.
+        $this->travelTo(CarbonImmutable::parse('2026-12-20 00:30:00', 'Africa/Cairo'));
+
+        $inside = $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $context['patient'],
+            null,
+            '2026-12-19 22:15:00',
+            '2026-12-19 22:45:00',
+        );
+
+        $lateYesterday = $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $context['patient'],
+            null,
+            '2026-12-19 21:45:00',
+            '2026-12-19 22:00:00',
+        );
+
+        $insideReference = (string) DB::table('appointments')->where('id', $inside)->value('booking_reference');
+        $yesterdayReference = (string) DB::table('appointments')->where('id', $lateYesterday)->value('booking_reference');
+
+        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
+            ->assertSee($insideReference)
+            ->assertDontSee($yesterdayReference);
+    }
+
     private function todayAt(int $hour, int $minute = 0): string
     {
         return CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime($hour, $minute)->utc()->toDateTimeString();
