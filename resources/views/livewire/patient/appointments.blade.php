@@ -12,13 +12,51 @@
             <p class="alert" role="alert">{{ $refusal }}</p>
         @endif
 
-        <div class="stats">
+        <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr));">
             <x-ui.stat :label="__('app.patient.upcoming')" :value="count($upcoming)" :foot="__('app.patient.upcoming_foot')" />
             <x-ui.stat :label="__('app.patient.past')" :value="count($past)" :foot="__('app.patient.past_foot')" />
+            <x-ui.stat :label="__('app.patient.cancelled_count')" :value="$cancelledCount" :foot="__('app.patient.cancelled_foot')" />
         </div>
 
-        <div class="split">
-            <div class="stack">
+        @if ($selected !== null)
+            <div class="card">
+                <div class="card-head">
+                    <h2>{{ __('app.patient.visit_details') }}</h2>
+                    <span class="badge badge-info">{{ $selected['date'] }} · <span class="num">{{ $selected['time'] }}</span></span>
+                </div>
+                <div class="card-body">
+                    <div class="grid-2">
+                        <dl class="record" style="grid-template-columns:96px 1fr;">
+                            <dt>{{ __('app.booking.service') }}</dt>
+                            <dd>{{ $selected['service'] }}</dd>
+                            <dt>{{ __('app.desk.doctor') }}</dt>
+                            <dd>{{ $selected['doctor'] }}</dd>
+                            <dt>{{ __('app.desk.branch') }}</dt>
+                            <dd>{{ $selected['branch'] }}</dd>
+                        </dl>
+                        <dl class="record" style="grid-template-columns:96px 1fr;">
+                            <dt>{{ __('app.desk.reference') }}</dt>
+                            <dd class="num">{{ $selected['reference'] }}</dd>
+                            <dt>{{ __('app.patient.price') }}</dt>
+                            <dd class="money">{{ $selected['price'] }}</dd>
+                            <dt>{{ __('app.status') }}</dt>
+                            <dd><x-ui.badge variant="ok">{{ __('app.appointment_status.'.$selected['status']) }}</x-ui.badge></dd>
+                        </dl>
+                    </div>
+
+                    @if ($selected['cancellable'])
+                        <div class="form-actions">
+                            <button class="btn btn-danger btn-sm" type="button" wire:click="cancel('{{ $selected['id'] }}')" wire:loading.attr="disabled">
+                                {{ __('app.patient.cancel_visit') }}
+                            </button>
+                        </div>
+                        <p class="muted small" style="margin-top:8px;">{{ __('app.patient.cancel_hint') }}</p>
+                    @endif
+                </div>
+            </div>
+        @endif
+
+        <div class="stack">
                 <div class="card">
                     <div class="card-head"><h2>{{ __('app.patient.upcoming') }}</h2></div>
 
@@ -109,51 +147,22 @@
                 </div>
             </div>
 
-            <aside class="stack">
-                @if ($selected !== null)
-                    <div class="card">
-                        <div class="card-head"><h2>{{ __('app.patient.visit_details') }}</h2></div>
-                        <div class="card-body">
-                            <dl class="record" style="grid-template-columns:88px 1fr;">
-                                <dt>{{ __('app.booking.service') }}</dt>
-                                <dd>{{ $selected['service'] }}</dd>
-                                <dt>{{ __('app.desk.doctor') }}</dt>
-                                <dd>{{ $selected['doctor'] }}</dd>
-                                <dt>{{ __('app.desk.branch') }}</dt>
-                                <dd>{{ $selected['branch'] }}</dd>
-                                <dt>{{ __('app.patient.time') }}</dt>
-                                <dd class="num">{{ $selected['date'] }} · {{ $selected['time'] }}</dd>
-                                <dt>{{ __('app.desk.reference') }}</dt>
-                                <dd class="num">{{ $selected['reference'] }}</dd>
-                                <dt>{{ __('app.patient.price') }}</dt>
-                                <dd class="money">{{ $selected['price'] }}</dd>
-                            </dl>
-
-                            @if ($selected['cancellable'])
-                                <div class="form-actions">
-                                    <button class="btn btn-danger btn-sm" type="button" wire:click="cancel('{{ $selected['id'] }}')" wire:loading.attr="disabled">
-                                        {{ __('app.patient.cancel_visit') }}
-                                    </button>
-                                </div>
-                                <p class="muted small">{{ __('app.patient.cancel_hint') }}</p>
-                            @endif
-                        </div>
-                    </div>
-                @endif
-
-                <div class="card" id="profile">
-                    <div class="card-head"><h2>{{ __('app.patient.nav_profile') }}</h2></div>
-                    <div class="card-body">
-                        <dl class="record" style="grid-template-columns:88px 1fr;">
+            <div class="card" id="profile">
+                <div class="card-head"><h2>{{ __('app.patient.nav_profile') }}</h2></div>
+                <div class="card-body">
+                    <div class="grid-2">
+                        <dl class="record" style="grid-template-columns:96px 1fr;">
                             <dt>{{ __('app.patient.name') }}</dt>
                             <dd>{{ $patientName }}</dd>
+                        </dl>
+                        <dl class="record" style="grid-template-columns:96px 1fr;">
                             <dt>{{ __('app.patient.phone') }}</dt>
                             <dd class="num" dir="ltr">{{ $patientPhone }}</dd>
                         </dl>
-                        <p class="muted small" style="margin-top:12px;">{{ __('app.patient.profile_hint') }}</p>
                     </div>
+                    <p class="muted small" style="margin-top:12px;">{{ __('app.patient.profile_hint') }}</p>
                 </div>
-            </aside>
+            </div>
         </div>
     </x-shell>
 </div>

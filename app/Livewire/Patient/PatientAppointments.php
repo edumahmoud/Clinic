@@ -71,6 +71,10 @@ final class PatientAppointments extends Component
         }
 
         return view('livewire.patient.appointments', [
+            'cancelledCount' => count(array_filter(
+                [...$rows['upcoming'], ...$rows['past']],
+                static fn (array $row): bool => in_array((string) $row['status'], ['cancelled', 'no_show'], true),
+            )),
             'upcoming' => $rows['upcoming'],
             'past' => $rows['past'],
             'selected' => $selected,

@@ -108,6 +108,21 @@
                             </form>
                         </div>
                     @endif
+                    @if ($branches !== [])
+                        <div class="card">
+                            <div class="card-head"><h2>{{ __('app.patient.branches') }}</h2></div>
+                            <div class="card-body">
+                                <div class="stack" style="gap:10px;">
+                                    @foreach ($branches as $branch)
+                                        <div>
+                                            <p class="small" style="margin:0;font-weight:600;">{{ $branch['name'] }}</p>
+                                            <p class="muted small" style="margin:0;">{{ $branch['address'] }}</p>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
                 <aside class="stack">
@@ -129,6 +144,18 @@
                             <p class="muted small" style="margin-top:12px;">{{ __('app.patient.next_hint') }}</p>
                         </div>
                     </div>
+
+                    <div class="card">
+                        <div class="card-head"><h2>{{ __('app.patient.after_booking') }}</h2></div>
+                        <div class="card-body">
+                            <div class="stack" style="gap:10px;">
+                                <p class="small" style="margin:0;">{{ __('app.patient.after_1') }}</p>
+                                <p class="small" style="margin:0;">{{ __('app.patient.after_2') }}</p>
+                                <p class="small" style="margin:0;">{{ __('app.patient.after_3') }}</p>
+                            </div>
+                        </div>
+                    </div>
+
                 </aside>
             </div>
         @endif
