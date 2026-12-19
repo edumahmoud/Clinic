@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -279,7 +280,38 @@ final class PatientAuthController extends Controller
      * moment never send one code twice, and the batch is small: a request that finds a
      * backlog pays seconds, not minutes.
      */
+    /**
+     * Start the outbox drain without making this request wait for the provider.
+     *
+     * Nothing outlives the request on this deployment, so the drain is a second request
+     * to our own flush door: it carries the shared token, is fired and forgotten, and the
+     * patient gets an answer while the message goes out. With no token configured there
+     * is no door to call, so the drain stays inside this request.
+     */
     private function drainDeliveries(): void
+    {
+        $token = (string) config('deliveries.flush_token', '');
+
+        if ($token === '') {
+            $this->drainNow();
+
+            return;
+        }
+
+        try {
+            Http::withHeaders(['X-Delivery-Token' => $token])
+                ->connectTimeout(2)
+                ->timeout(2)
+                ->post(url('/api/v1/internal/deliveries/flush'));
+        } catch (Throwable $exception) {
+            // The message is already written to the outbox, so a kick that dies costs
+            // seconds, not the code: the patient's next status poll drains the row too.
+            Log::warning('patient code flush kick failed', ['error' => $exception->getMessage()]);
+        }
+    }
+
+    /** Send what the outbox is holding, inside the request that is running now. */
+    private function drainNow(): void
     {
         try {
             app(PatientCodeDispatcher::class)->flush(0, 1);
