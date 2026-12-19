@@ -10,7 +10,7 @@ import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
 import '../../appointments/models/appointment.dart';
 import '../../auth/ui/brand_mark.dart';
-import '../../booking/ui/slot_picker_page.dart';
+import '../../booking/ui/service_doctors_page.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
 import '../../marketplace/data/service_category.dart';
@@ -294,19 +294,20 @@ class _CenterHomeState extends State<CenterHome> {
                           price: _lowestPrice(catalogue!, service),
                           currency: _currency(catalogue, service),
                           onTap: () {
-                            final offering = _cheapestOffering(
-                              catalogue,
-                              service,
-                            );
-                            if (offering == null) {
+                            final forService = catalogue.offerings
+                                .where(
+                                  (Offering o) => o.serviceId == service.id,
+                                )
+                                .toList(growable: false);
+                            if (forService.isEmpty) {
                               return;
                             }
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => SlotPickerPage(
-                                  offering: offering,
-                                  providerName: provider.displayName,
+                                builder: (_) => ServiceDoctorsPage(
                                   serviceName: service.name(locale),
+                                  providerName: provider.displayName,
+                                  offerings: forService,
                                 ),
                               ),
                             );

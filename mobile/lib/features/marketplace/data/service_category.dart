@@ -1,18 +1,24 @@
 import '../models/marketplace.dart';
 
 /// The categories a centre's services fall into, in the order the chips show
-/// them. The API has no category field yet; the slug travels on the service
-/// when it arrives, and until then the name decides.
+/// them: the client's seven, then everything else. The API has no category
+/// field yet; the slug travels on the service when it arrives, and until then
+/// the name decides.
 const List<String> serviceCategories = <String>[
-  'cosmetic',
+  'exam',
+  'filling',
   'surgery',
   'ortho',
-  'root',
-  'general',
+  'cosmetic',
   'kids',
+  'gum',
 ];
 
 const Map<String, List<String>> _hints = <String, List<String>>{
+  'exam': <String>['كشف', 'فحص', 'استشار', 'exam', 'checkup', 'consult'],
+  'filling': <String>['حشو', 'تسوس', 'filling', 'caries'],
+  'surgery': <String>['جراح', 'خلع', 'زرع', 'surgery', 'extract', 'implant'],
+  'ortho': <String>['تقويم', 'ortho', 'align'],
   'cosmetic': <String>[
     'تجميل',
     'تبييض',
@@ -22,20 +28,8 @@ const Map<String, List<String>> _hints = <String, List<String>>{
     'whiten',
     'veneer',
   ],
-  'surgery': <String>['جراح', 'خلع', 'زرع', 'surgery', 'extract', 'implant'],
-  'ortho': <String>['تقويم', 'ortho', 'align'],
-  'root': <String>['جذور', 'عصب', 'لب', 'root', 'canal'],
   'kids': <String>['أطفال', 'اطفال', 'طفل', 'kids', 'child', 'pedo'],
-  'general': <String>[
-    'كشف',
-    'فحص',
-    'حشو',
-    'تنظيف',
-    'general',
-    'checkup',
-    'filling',
-    'clean',
-  ],
+  'gum': <String>['لثة', 'جذور', 'عصب', 'تنظيف', 'gum', 'perio', 'root', 'canal', 'clean'],
 };
 
 /// Which chip a service belongs under.
@@ -58,5 +52,5 @@ String categoryOfName(String text) {
       }
     }
   }
-  return 'general';
+  return 'exam';
 }

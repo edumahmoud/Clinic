@@ -17,6 +17,7 @@ import 'package:clinicflow/features/profile/ui/profile_edit_page.dart';
 import 'package:clinicflow/features/roles/ui/web_only_screen.dart';
 import 'package:clinicflow/features/booking/ui/booking_confirmed_page.dart';
 import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
+import 'package:clinicflow/features/booking/ui/service_doctors_page.dart';
 import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
 import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/home/ui/home_page.dart';
@@ -557,6 +558,28 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/28_splash_ar.png'),
+    );
+  });
+
+  testWidgets('golden: who gives this service, Arabic', (tester) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    final backend = FakeBackend();
+    final offerings = (backend.catalogue('prov1')['offerings'] as List<dynamic>)
+        .map((dynamic json) => Offering.fromJson(json as Map<String, dynamic>))
+        .toList();
+    await tester.pumpWidget(
+      harness.screen(
+        ServiceDoctorsPage(
+          serviceName: 'أسنان',
+          providerName: 'عيادة النور',
+          offerings: offerings,
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/30_service_doctors_ar.png'),
     );
   });
 

@@ -401,7 +401,7 @@ class NextAppointmentCard extends StatelessWidget {
         ),
         if (hasFace)
           PositionedDirectional(
-            bottom: -18,
+            top: -20,
             end: 6,
             child: DoctorAvatar(
               name: view!.doctorName ?? '',
