@@ -115,3 +115,45 @@ for accounts created on the web.
   patient payment flow lives in the web client.
 
 Each of these is a screen the design has and the API cannot yet answer.
+
+## One build per centre (white label)
+
+Every centre gets its own APK from this same code: its own name, its own logo,
+its own application id, so two centres can sit side by side on one phone. The
+build script does the whole thing — logo, build, align, sign, checksums:
+
+```bash
+tools/build_center.sh \
+  --provider d5eb2c1a-3d0f-4217-81fd-cd028ebe1760 \
+  --name "عيادة النور" \
+  --icon centers/nour/icon.png \
+  --package com.clinicflow.nour
+```
+
+It prints the APK path, its size and its sha256. Without `--icon` the app keeps
+the neutral ClinicFlow mark.
+
+What each flag becomes inside the app:
+
+| flag        | becomes                                        |
+|-------------|------------------------------------------------|
+| `--provider`| `CENTER_PROVIDER_ID` — the app opens on this centre's services and doctors, and the marketplace tab disappears |
+| `--name`    | `CENTER_NAME` — the name on the sign-in screen, before any API call |
+| `--icon`    | `CENTER_ICON` — the sign-in mark, plus the launcher icon (all densities) |
+| `--package` | the Android application id                      |
+
+Two things worth knowing:
+
+* **No logo or name can come from the API before sign-in.** A provider is only
+  readable by a signed-in patient (`GET /marketplace/providers` answers 401
+  without a token, and there is no public provider route), so the build carries
+  the name and the logo. After sign-in the centre's own data takes over.
+* **Signing** defaults to the debug keystore, which is fine for review builds.
+  For a store build pass a real one:
+  `KEYSTORE=~/keys/nour.jks KEYSTORE_PASS=... KEY_ALIAS=nour KEY_PASS=... tools/build_center.sh ...`
+
+The build is obfuscated and its symbols are written to
+`build/symbols/<package>/`, so a stack trace can be read back later.
+
+Without `--provider` the app is the marketplace app it always was: a list of
+clinics, search, and the five tabs.

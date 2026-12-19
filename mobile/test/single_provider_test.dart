@@ -20,11 +20,11 @@ void main() {
     await initializeDateFormatting();
   });
 
-  tearDown(() => AppConfig.overrideProvider());
+  tearDown(() => AppConfig.overrideCenter());
 
   testWidgets('a build that names one clinic opens on that clinic',
       (tester) async {
-    AppConfig.overrideProvider(
+    AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
       name: 'عيادة النور',
     );
@@ -54,7 +54,7 @@ void main() {
 
   testWidgets('without a provider id the marketplace is unchanged',
       (tester) async {
-    AppConfig.overrideProvider();
+    AppConfig.overrideCenter();
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
 
@@ -67,7 +67,7 @@ void main() {
   });
 
   testWidgets('a provider id that is not on the server says so', (tester) async {
-    AppConfig.overrideProvider(id: 'no-such-provider');
+    AppConfig.overrideCenter(id: 'no-such-provider');
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
 

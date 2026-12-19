@@ -152,6 +152,27 @@ void main() {
     );
   });
 
+  testWidgets('golden: sign in with a centre brand, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.previewProviderId,
+      name: 'عيادة النور',
+      icon: 'assets/branding/center_icon.png',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    final harness = await harnessFor(tester);
+    // The centre's logo is a real image, and a golden has to wait for the
+    // decode; runAsync lets that happen before the frame is captured.
+    await tester.runAsync(() async {
+      await tester.pumpWidget(harness.screen(const SignInPage()));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/24_sign_in_center_ar.png'),
+    );
+  });
+
   testWidgets('golden: home, Arabic', (tester) async {
     final harness = await harnessFor(tester);
     await tester.pumpWidget(harness.screen(const HomePage()));
@@ -389,11 +410,11 @@ void main() {
   });
 
   testWidgets('golden: one clinic, Arabic', (tester) async {
-    AppConfig.overrideProvider(
+    AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
       name: 'عيادة النور',
     );
-    addTearDown(() => AppConfig.overrideProvider());
+    addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);

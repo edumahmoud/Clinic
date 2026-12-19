@@ -41,7 +41,7 @@ class _SingleProviderHomeState extends State<SingleProviderHome> {
       _error = null;
     });
     try {
-      final id = AppConfig.providerId.trim();
+      final id = AppConfig.centerProviderId.trim();
       final clinics = await AppScope.of(context).marketplace.providers();
       final match = clinics.value.where((ClinicProvider p) => p.id == id).toList();
       if (!mounted) {

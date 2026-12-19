@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/config.dart';
 import '../../../core/theme/app_theme.dart';
 
 /// The mark from the design file: a green rounded square holding a white cross.
+///
+/// A centre's own build replaces it with the logo the build script bundled, so
+/// the first screen somebody sees carries their clinic's mark, not ours.
 class BrandMark extends StatelessWidget {
   const BrandMark({this.size = 56, super.key});
 
@@ -10,6 +14,23 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final icon = AppConfig.centerIcon.trim();
+    if (icon.isEmpty) {
+      return _designMark();
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.28),
+      child: Image.asset(
+        icon,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _designMark(),
+      ),
+    );
+  }
+
+  Widget _designMark() {
     return Container(
       width: size,
       height: size,

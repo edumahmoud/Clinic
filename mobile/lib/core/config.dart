@@ -21,36 +21,50 @@ class AppConfig {
     defaultValue: '',
   );
 
-  /// One clinic, one app. When a provider id is given, the app opens on that
-  /// provider's own services and doctors and never shows the marketplace list:
-  /// `--dart-define=CLINICFLOW_PROVIDER_ID=<provider uuid>`
-  ///
-  /// Empty means the marketplace app, which is what every build was before.
-  static String get providerId =>
-      _providerIdOverride ?? const String.fromEnvironment('CLINICFLOW_PROVIDER_ID');
+  // ---- one centre per build -------------------------------------------
+  //
+  // Every centre gets its own APK from this same code. The build script
+  // (tools/build_center.sh) passes these as --dart-define values:
+  //
+  //   CENTER_PROVIDER_ID  the centre's provider id; empty means the marketplace app
+  //   CENTER_NAME         the name on the sign-in screen, before any API call
+  //   CENTER_ICON         an asset path the script copies the centre's logo into
+  //   APP_PACKAGE_ID      the Android application id, so two centres coexist
+  //
+  // The name and the icon come from the build because a provider can only be
+  // read by a signed-in patient: there is no public provider endpoint.
 
-  /// The name to put on the sign-in screen before any provider data can be
-  /// fetched — a signed-in call is the only way to read a provider, so the
-  /// branding has to be given to the build as well:
-  /// `--dart-define=CLINICFLOW_PROVIDER_NAME="عيادة النور"`
-  static String get providerName =>
-      _providerNameOverride ?? const String.fromEnvironment('CLINICFLOW_PROVIDER_NAME');
+  static String get centerProviderId =>
+      _centerIdOverride ?? const String.fromEnvironment('CENTER_PROVIDER_ID');
 
-  static bool get isSingleProvider => providerId.trim().isNotEmpty;
+  static String get centerName =>
+      _centerNameOverride ?? const String.fromEnvironment('CENTER_NAME');
 
-  /// What the app calls itself before the provider's own name is known.
+  static String get centerIcon =>
+      _centerIconOverride ?? const String.fromEnvironment('CENTER_ICON');
+
+  static String get packageId => const String.fromEnvironment(
+        'APP_PACKAGE_ID',
+        defaultValue: 'com.clinicflow.clinicflow',
+      );
+
+  static bool get isSingleProvider => centerProviderId.trim().isNotEmpty;
+
+  /// What the app calls itself before the centre's own data is loaded.
   static String get brandName {
-    final name = providerName.trim();
+    final name = centerName.trim();
     return name.isEmpty ? 'ClinicFlow' : name;
   }
 
-  static String? _providerIdOverride;
-  static String? _providerNameOverride;
+  static String? _centerIdOverride;
+  static String? _centerNameOverride;
+  static String? _centerIconOverride;
 
   /// Tests build both apps from one binary; this is how they pick which.
-  static void overrideProvider({String? id, String? name}) {
-    _providerIdOverride = id;
-    _providerNameOverride = name;
+  static void overrideCenter({String? id, String? name, String? icon}) {
+    _centerIdOverride = id;
+    _centerNameOverride = name;
+    _centerIconOverride = icon;
   }
 
   static const Duration requestTimeout = Duration(seconds: 20);
