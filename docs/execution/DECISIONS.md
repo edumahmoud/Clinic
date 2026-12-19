@@ -237,6 +237,7 @@ Anything still open is listed at the end.
 | P23-07 | A refund asks the gateway first and writes the ledger entry only when the gateway accepted it | the ledger records money that actually moved, and a refused refund must leave no trace of one |
 | P23-08 | Adding a member still requires an existing account, so the endpoint answers whether an address has one; the staff routes are rate limited (30/min) as the interim bound, and the enumeration is closed only by member invitations | an invite-shaped answer needs a notification layer that does not exist yet, and inventing one here would be a feature the owner has not decided; the leak is bounded and stays inside supervisors |
 
+| P24-01 | The mobile app is the patient's; a doctor on the phone gets a narrow pair of routes — their own visits (`GET /me/doctor/appointments`) and two decisions on one (`POST /me/doctor/appointments/{id}/confirm` with `check-in` or `no-show`) | the owner decided on 19 December 2026 that the doctor's mobile surface is their own day, not the clinic's; the scope is the doctor's own profile so a visit that is not theirs is invisible and refused, the doctor role gains no `operations` capability, and this route does not depend on G-06, which stays as it is |
 ## Still open
 
 | # | Question | Current state |

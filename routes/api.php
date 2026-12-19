@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CheckInController;
+use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
@@ -248,6 +249,14 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/doctor', [ProfileController::class, 'showDoctor'])->name('me.doctor.show');
         Route::post('me/doctor', [ProfileController::class, 'storeDoctor'])->name('me.doctor.store');
         Route::patch('me/doctor', [ProfileController::class, 'updateDoctor'])->name('me.doctor.update');
+
+        // The doctor's own day on the mobile app: their visits only, and the two
+        // decisions they make on one (arrival or no-show). The scope is the doctor's
+        // own profile, and the route is deliberately narrow: it does not open G-06.
+        Route::get('me/doctor/appointments', [DoctorAppointmentController::class, 'index'])
+            ->name('me.doctor.appointments.index');
+        Route::post('me/doctor/appointments/{appointment}/confirm', [DoctorAppointmentController::class, 'confirm'])
+            ->name('me.doctor.appointments.confirm');
 
         // The signed-in user's own inbox.
         Route::get('me/notifications', [NotificationController::class, 'index'])->name('me.notifications.index');
