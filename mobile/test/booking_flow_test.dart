@@ -29,7 +29,7 @@ void main() {
 
     expect(find.byType(SignInPage), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالهاتف وكلمة المرور'));
+    await tester.tap(find.widgetWithText(TextButton, 'الدخول بالهاتف وكلمة المرور'));
     await settle(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '1555614624');
@@ -102,7 +102,7 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالهاتف وكلمة المرور'));
+    await tester.tap(find.widgetWithText(TextButton, 'الدخول بالهاتف وكلمة المرور'));
     await settle(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '123');
