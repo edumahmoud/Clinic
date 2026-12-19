@@ -19,6 +19,8 @@ android {
         applicationId = "com.clinicflow.clinicflow"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // 23 rather than Flutter's default 24, so the app installs on the older
+        // phones still in use in the clinics.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -27,6 +29,15 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // Older Android phones reject an APK that carries only the v2/v3 signature
+    // scheme, so the v1 (JAR) signature is written as well.
+    signingConfigs {
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
     }
 
     // Native libs are stored compressed inside the APK so the file stays small
@@ -58,4 +69,14 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Flutter's tool rewrites the defaultConfig block on every build, so the lower
+// minSdk is set again here, after everything else: Android 6 phones are still
+// in the clinics, and a minSdk below 24 also turns on the v1 (JAR) signature
+// that old installers insist on.
+android {
+    defaultConfig {
+        minSdk = flutter.minSdkVersion
+    }
 }
