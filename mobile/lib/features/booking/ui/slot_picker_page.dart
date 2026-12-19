@@ -70,7 +70,8 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       final days = _groupByDay(availability.slots).keys.toList();
       setState(() {
         _availability = availability;
-        _selectedDay = widget.initialDay != null && days.contains(widget.initialDay)
+        _selectedDay =
+            widget.initialDay != null && days.contains(widget.initialDay)
             ? widget.initialDay
             : (days.isEmpty ? null : days.first);
         _selected = null;
@@ -183,15 +184,16 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         );
         // What is left for the cards and the times once the page's own padding
         // and the doctor's name are taken out.
-        final double room = constraints.maxHeight -
+        final double room =
+            constraints.maxHeight -
             padding.vertical -
             headerHeight -
             AppSpacing.lg;
 
         // The cards keep a compact height and the times take everything that is
         // left, so the page is full without a band of white under the last row.
-        double cardsHeight = dayRows * DayCards.defaultCardHeight +
-            (dayRows - 1) * rowGap;
+        double cardsHeight =
+            dayRows * DayCards.defaultCardHeight + (dayRows - 1) * rowGap;
         if (timeline.isNotEmpty) {
           final double cardRoom = dayRows * 24.0;
           final double slack = room - cardsHeight;
@@ -204,10 +206,6 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         }
         final double cardHeight =
             (cardsHeight - (dayRows - 1) * rowGap) / dayRows;
-        final double timesHeight =
-            timeline.isEmpty ? 0 : (room - cardsHeight - AppSpacing.lg).clamp(0.0, room);
-        final int timeColumns =
-            _timeColumns(timeline.length, timesHeight, rowGap);
 
         // On a phone the two blocks fill the height exactly. On a short
         // screen they keep their minimum sizes and the page scrolls, rather
@@ -219,45 +217,41 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
               minHeight: constraints.maxHeight - padding.vertical,
             ),
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text(
-                <String>[
-                  if (widget.offering.doctorName != null)
-                    widget.offering.doctorName!,
-                  widget.providerName,
-                ].join(' · '),
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              DayCards(
-                days: days,
-                grouped: grouped,
-                selectedDay: _selectedDay,
-                today: today,
-                locale: locale,
-                l10n: l10n,
-                cardHeight: cardHeight,
-                onPick: (String key) => setState(() {
-                  _selectedDay = key;
-                  _selected = null;
-                }),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              // The day's own schedule: the times the doctor is free in the
-              // app's colour, the times between them grey and out of reach.
-              // Tapping a day up there redraws this.
-              SizedBox(
-                height: timesHeight,
-                child: _TimeGrid(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  <String>[
+                    if (widget.offering.doctorName != null)
+                      widget.offering.doctorName!,
+                    widget.providerName,
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                DayCards(
+                  days: days,
+                  grouped: grouped,
+                  selectedDay: _selectedDay,
+                  today: today,
+                  locale: locale,
+                  l10n: l10n,
+                  cardHeight: cardHeight,
+                  onPick: (String key) => setState(() {
+                    _selectedDay = key;
+                    _selected = null;
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                // The day's own schedule: the times the doctor is free in the
+                // app's colour, the times between them grey and out of reach.
+                // Tapping a day up there redraws this.
+                _TimeGrid(
                   cells: timeline,
-                  columns: timeColumns,
                   locale: locale,
                   selectedId: _selected?.id,
                   onPick: (Slot slot) => setState(() => _selected = slot),
                 ),
-              ),
-            ],
+              ],
             ),
           ),
         );
@@ -316,17 +310,21 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
 class _TimeGrid extends StatelessWidget {
   const _TimeGrid({
     required this.cells,
-    required this.columns,
     required this.locale,
     required this.selectedId,
     required this.onPick,
   });
 
   final List<_TimeCell> cells;
-  final int columns;
   final String locale;
   final String? selectedId;
   final ValueChanged<Slot> onPick;
+
+  /// Four to a row, and each tile nearly square: a time is a word, not a bar.
+  /// A short tile keeps a whole day on one screen instead of stretching six
+  /// times down the page.
+  static const int columns = 4;
+  static const double gap = AppSpacing.sm;
 
   @override
   Widget build(BuildContext context) {
@@ -335,16 +333,12 @@ class _TimeGrid extends StatelessWidget {
     }
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        const double gap = AppSpacing.sm;
         final int count = cells.length;
         final int rows = (count / columns).ceil();
         final double width =
             (constraints.maxWidth - gap * (columns - 1)) / columns;
-        // The rows share the height the day cards leave, so the times fill the
-        // page instead of huddling at the top of it.
-        final double height =
-            ((constraints.maxHeight - gap * (rows - 1)) / rows).clamp(40.0, 160.0);
-        final double scale = (height / 56).clamp(0.85, 1.35);
+        // Square: four to a row, and a time reads as a tile rather than a bar.
+        final double height = width.clamp(38.0, 96.0);
 
         final List<Widget> rowsOfTiles = <Widget>[];
         for (int row = 0; row < rows; row++) {
@@ -356,7 +350,7 @@ class _TimeGrid extends StatelessWidget {
                 width: width,
                 height: height,
                 child: index < count
-                    ? _cell(context, cells[index], scale)
+                    ? _cell(context, cells[index], height)
                     : const SizedBox.shrink(),
               ),
             );
@@ -370,15 +364,12 @@ class _TimeGrid extends StatelessWidget {
           }
         }
 
-        return Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: rowsOfTiles,
-        );
+        return Column(mainAxisSize: MainAxisSize.min, children: rowsOfTiles);
       },
     );
   }
 
-  Widget _cell(BuildContext context, _TimeCell cell, double scale) {
+  Widget _cell(BuildContext context, _TimeCell cell, double tileHeight) {
     final Slot? slot = cell.slot;
     final bool selected = slot != null && slot.id == selectedId;
     final bool open = slot != null;
@@ -389,12 +380,10 @@ class _TimeGrid extends StatelessWidget {
         color: !open
             ? AppColors.surfaceAlt
             : selected
-                ? AppColors.primaryDark
-                : AppColors.primary,
+            ? AppColors.primaryDark
+            : AppColors.primary,
         borderRadius: BorderRadius.circular(AppRadius.field),
-        border: Border.all(
-          color: open ? Colors.transparent : AppColors.border,
-        ),
+        border: Border.all(color: open ? Colors.transparent : AppColors.border),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -403,7 +392,7 @@ class _TimeGrid extends StatelessWidget {
           child: Text(
             formatTime(cell.time, locale),
             style: TextStyle(
-              fontSize: 13 * scale,
+              fontSize: (tileHeight * 0.28).clamp(11.0, 13.5),
               fontWeight: open ? FontWeight.w600 : FontWeight.w500,
               color: open ? Colors.white : AppColors.subtle,
             ),
@@ -422,29 +411,6 @@ class _TimeGrid extends StatelessWidget {
       child: GestureDetector(onTap: () => onPick(slot), child: face),
     );
   }
-
-}
-
-/// How many tiles go in a row. Two rules decide it: a row never carries a
-/// single tile on its own (that reads as a mistake), and of the layouts that
-/// leave no lone tile the one whose tiles land nearest a comfortable height
-/// wins, so the grid fills the space it is given instead of leaving a band.
-int _timeColumns(int count, double height, double gap) {
-  int best = 4;
-  double bestScore = double.infinity;
-  for (final int candidate in <int>[4, 3, 2]) {
-    if (count > candidate && count % candidate == 1) {
-      continue;
-    }
-    final int rows = (count / candidate).ceil();
-    final double tile = (height - gap * (rows - 1)) / rows;
-    final double score = (tile - 88).abs();
-    if (score < bestScore) {
-      bestScore = score;
-      best = candidate;
-    }
-  }
-  return best;
 }
 
 /// The day from its first free time to its last, with the times in between
@@ -459,8 +425,9 @@ List<_TimeCell> _timelineFor(List<Slot> slots) {
 
   int step = 30;
   for (int i = 1; i < sorted.length; i++) {
-    final int gap =
-        sorted[i].startsAt.difference(sorted[i - 1].startsAt).inMinutes;
+    final int gap = sorted[i].startsAt
+        .difference(sorted[i - 1].startsAt)
+        .inMinutes;
     if (gap > 0 && gap < step) {
       step = gap;
     }
