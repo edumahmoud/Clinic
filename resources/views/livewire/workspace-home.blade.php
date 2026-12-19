@@ -79,7 +79,7 @@
                                 <div class="next-list">
                                     @foreach ($nextSteps as $step)
                                         <div class="next-item">
-                                            <span class="n">\App\Support\Display::number($loop->iteration)</span>
+                                            <span class="n">{{ \App\Support\Display::number($loop->iteration) }}</span>
                                             <div>
                                                 <p>{{ $step['title'] }}</p>
                                                 <small>{{ $step['note'] }}</small>
