@@ -1,0 +1,10 @@
+{
+  "target_branch": "design/web-mockups",
+  "patch_file": "clinicflow-local.patch",
+  "commit_message": "Local Windows setup without Docker, a production guard on the centre seed, and the registration test without merge markers",
+  "push_branch": "",
+  "php_checks": true,
+  "mobile_checks": false,
+  "cleanup": false,
+  "attempt": 40
+}
