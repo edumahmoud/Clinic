@@ -33,6 +33,21 @@ if ($path === '/v1' || str_starts_with($path, '/v1/')) {
     $_SERVER['REQUEST_URI'] = '/api'.$path.($query !== '' ? '?'.$query : '');
 }
 
+if (str_contains((string) ($_SERVER['REQUEST_URI'] ?? ''), '__diag')) {
+    header('Content-Type: application/json');
+    echo json_encode([
+        'REQUEST_URI' => $_SERVER['REQUEST_URI'] ?? null,
+        'SCRIPT_NAME' => $_SERVER['SCRIPT_NAME'] ?? null,
+        'PATH_INFO' => $_SERVER['PATH_INFO'] ?? null,
+        'ORIGINAL_URL' => $_SERVER['HTTP_X_ORIGINAL_URL'] ?? null,
+        'MATCHED_PATH' => $_SERVER['HTTP_X_MATCHED_PATH'] ?? null,
+        'VERCEL_URL' => $_SERVER['HTTP_X_VERCEL_...'] ?? null,
+        'QUERY' => $_SERVER['QUERY_STRING'] ?? null,
+        'ALL_KEYS' => array_values(array_filter(array_keys($_SERVER), static fn ($k) => str_starts_with($k, 'HTTP_X_') || str_starts_with($k, 'VERCEL'))),
+    ]);
+    exit;
+}
+
 require $root.'/vendor/autoload.php';
 
 $app = require $root.'/bootstrap/app.php';
