@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-outbox.patch",
-  "commit_message": "The message waits in the outbox and leaves from the flush door, so the answer never waits on the provider",
+  "patch_file": "clinicflow-budget.patch",
+  "commit_message": "The lazy flush costs one query, so the endpoint budgets hold",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 58
+  "attempt": 59
 }
