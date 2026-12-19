@@ -37,7 +37,7 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [90mTests:[39m    [32;1m450 passed[39;22m[90m (1932 assertions)[39m
+  [90mTests:[39m    [32;1m458 passed[39;22m[90m (1964 assertions)[39m
 --- smoke ---
    status                 null
    reference in list      null
@@ -63,4 +63,4 @@
    steps                  16
    unexpected statuses    12
    booking_reference      
-   provider_id            091cc51f-2ea9-4bb9-a9cc-105b8a4d18bd
+   provider_id            a0ebe969-914f-4944-9827-3aa555ed49c6
