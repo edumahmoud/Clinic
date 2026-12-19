@@ -177,6 +177,19 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'password_confirmation' => self::PASSWORD,
         ])->assertAccepted();
 
+        // The queued registration goes out first, and its message is the code this
+        // number is already waiting for.
+        $this->withHeader('X-Delivery-Token', self::TOKEN)
+            ->postJson('/api/v1/internal/deliveries/flush')
+            ->assertOk()
+            ->assertJsonPath('flushed.sent', 1);
+
+        $intent = DB::table('patient_registration_intents')->where('phone', '+201001234567')->first();
+
+        $this->assertSame('first-code-message', (string) $intent->authevo_message_id);
+
+        // Now the sign-in door asks for a code to the same number inside the provider's
+        // cooldown window, and the provider refuses it.
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
 
         $row = DB::table('patient_login_codes')->where('phone', '+201001234567')->first();
