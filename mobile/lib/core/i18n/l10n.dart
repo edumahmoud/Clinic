@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 
 import '../format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'strings.dart';
 
-/// Arabic and English, both written out here.
+/// Three written sets: فصحى, عامية and English, all spelled out in
+/// `strings.dart`.
 ///
-/// The platform is Arabic-first with English beside it, and the app keeps the
-/// same promise: every string the patient reads exists in both languages, and a
-/// test fails if one language is missing a key the other has.
+/// A patient reads one of them; the choice is theirs and it is remembered. The
+/// two Arabic sets share a script, a direction and a set of digits, so they
+/// differ only in wording. A test fails if one set is missing a key another
+/// has, so nothing ever falls back to a raw key.
 class L10n {
   const L10n(this.locale);
 
@@ -16,19 +19,38 @@ class L10n {
 
   bool get isArabic => locale.languageCode == 'ar';
 
-  static L10n of(BuildContext context) =>
-      Localizations.of<L10n>(context, L10n) ?? const L10n(Locale('ar'));
+  static L10n of(BuildContext context) {
+    final String? chosen = L10nScope.tagOf(context);
+    if (chosen != null) {
+      return L10n(LocaleController.localeFor(chosen));
+    }
+    return Localizations.of<L10n>(context, L10n) ?? const L10n(Locale('ar'));
+  }
 
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
+    Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG'),
     Locale('en'),
   ];
+
+  /// Which written set a locale reads. The two Arabic registers are told apart
+  /// by region: plain `ar` is فصحى, `ar-EG` is عامية.
+  static String tagOf(Locale locale) {
+    if (locale.languageCode != 'ar') {
+      return locale.languageCode;
+    }
+    return locale.countryCode == 'EG' ? 'ar-EG' : 'ar';
+  }
+
+  String get tag => tagOf(locale);
+
+  /// Egyptian colloquial, as opposed to the standard Arabic.
+  bool get isColloquial => tag == 'ar-EG';
 
   static const LocalizationsDelegate<L10n> delegate = _L10nDelegate();
 
   String t(String key, [Map<String, Object?> args = const <String, Object?>{}]) {
-    final table = strings[locale.languageCode] ?? strings['en']!;
-    var value = table[key] ?? strings['en']![key] ?? key;
+    var value = strings[tag]?[key] ?? strings['ar']![key] ?? strings['en']![key] ?? key;
     args.forEach((name, replacement) {
       value = value.replaceAll('{$name}', '$replacement');
     });
@@ -40,552 +62,24 @@ class L10n {
   /// as a missing-translation key.
   String status(String code) {
     final key = 'status.$code';
-    final table = strings[locale.languageCode] ?? strings['en']!;
-    return table[key] ?? code;
+    return strings[tag]?[key] ?? strings['ar']![key] ?? code;
   }
 
-  static const Map<String, Map<String, String>> strings = <String, Map<String, String>>{
-    'en': <String, String>{
-      'app.name': 'Itqan',
-      'app.tagline': 'Healthcare platform · Egypt',
-      'auth.signIn': 'Sign in',
-      'auth.signInSubtitle': 'Sign in with your mobile number and password',
-      'auth.email': 'Email',
-      'auth.password': 'Password',
-      'auth.fullName': 'Full name',
-      'auth.phone': 'Mobile number',
-      'auth.signInCta': 'Sign in',
-      'auth.register': 'Create account',
-      'auth.registerTitle': 'Create an account',
-      'auth.registerSubtitle': 'A name, a number and a password',
-      'auth.registerCta': 'Create account',
-      'auth.noAccount': 'No account yet?',
-      'auth.haveAccount': 'Already have an account?',
-      'auth.termsPrefix': 'By continuing you agree to our',
-      'auth.terms': 'Terms',
-      'auth.and': 'and',
-      'auth.privacy': 'Privacy Policy',
-      'auth.protectedTitle': 'Your medical data is safe',
-      'auth.protectedBody': 'Only authorised doctors can view your record. Every access is logged in the audit trail.',
-      'auth.signOut': 'Sign out',
-      'auth.signOutConfirm': 'Sign out of Itqan?',
-      'auth.passwordRule': 'At least 12 characters',
-      'auth.forgotPassword': 'Forgot your password?',
-      'auth.phoneSubtitle': 'Enter your mobile number to receive a code',
-      'auth.sendCode': 'Send verification code',
-      'auth.phoneHint': '0100 201 2723',
-      'auth.usePassword': 'Sign in with mobile and password',
-      'auth.noSmsHint': 'No SMS is being sent yet, so use the mobile-and-password door.',
-      'auth.confirmPassword': 'Confirm password',
-      'auth.passwordMismatch': 'The two passwords are not the same.',
-      'nav.clinic': 'The clinic',
-      'nav.doctors': 'Doctors',
-      'nav.departments': 'Departments',
-      'nav.appointments': 'My appointments',
-      'home.centreSubtitle': 'Your clinic on Itqan',
-      'home.quickDoctors': 'The doctors',
-      'home.quickBook': 'Book an appointment',
-      'home.quickBookings': 'My bookings',
-      'home.branch': 'The branch',
-      'home.branchServices': '{count} services',
-      'home.branchServiceOne': 'One service',
-      'home.details': 'Details',
-      'home.call': 'Call',
-      'home.directions': 'Directions',
-      'home.directionsCopied': 'The pin is copied',
-      'account.medicalRecord': 'Medical record',
-      'doctors.title': 'The doctors',
-      'doctors.empty': 'No doctors yet',
-      'doctors.services': 'Services',
-      'doctors.fromPrice': 'From {price}',
-      'doctors.searchHint': 'Search by name',
-      'doctors.searchEmpty': 'No doctor with that name',
-      'departments.title': 'Departments',
-      'departments.subtitle': 'Pick a department to see its doctors',
-      'departments.empty': 'No departments yet',
-      'departments.emptyBody': 'No doctor in this department yet. Try another one.',
-      'departments.countNone': 'No doctors',
-      'departments.countOne': '1 doctor',
-      'departments.countTwo': '2 doctors',
-      'departments.countMany': '{count} doctors',
-      'departments.countOther': '{count} doctors',
-      'home.all': 'All',
-      'common.none': 'None',
-      'errors.unauthorized': 'Please sign in again.',
-      'errors.forbidden': 'This part is not open to your account.',
-      'errors.notFound': 'That is not available any more.',
-      'errors.conflict': 'That was already taken. Pick another.',
-      'errors.validation': 'Check the details and try again.',
-      'errors.server': 'The server is having a moment. Try again in a minute.',
-      'errors.unknown': 'Something went wrong. Try again.',
-      'errors.phoneUnverified': 'Confirm your mobile number first.',
-      'errors.slotTaken': 'That time was just taken. Pick another.',
-      'errors.alreadyBooked': 'You already have an appointment at that time.',
-      'booking.category': 'Category',
-      'booking.chooseDoctor': 'Who do you want to see?',
-      'booking.freeDays': 'Days with a free slot',
-      'booking.examFee': 'The visit: {price}',
-      'booking.nearest': 'Nearest: {when}',
-      'booking.noFreeTime': 'No free time yet',
-      'booking.pickDay': 'Pick a day above to see its times.',
-      'booking.continue': 'Continue',
-      'booking.examFeeLabel': 'Visit price',
-      'booking.total': 'Total',
-      'cat.exam': 'Checkup',
-      'cat.filling': 'Filling',
-      'cat.surgery': 'Surgery',
-      'cat.ortho': 'Orthodontics',
-      'cat.cosmetic': 'Cosmetic',
-      'cat.kids': 'Children',
-      'cat.gum': 'Gums',
-      'single.notAvailable': 'This clinic is not available right now.',
-      'auth.confirmPhoneTitle': 'Confirm your mobile number',
-      'auth.confirmPhoneSubtitle': 'We sent a 6-digit code to {phone}',
-      'auth.confirmPhoneCta': 'Confirm the number',
-      'auth.useCode': 'Sign in with a code instead',
-      'auth.codeTitle': 'Verification code',
-      'auth.codeSubtitle': 'We sent a 6-digit code to {phone}',
-      'auth.verify': 'Verify',
-      'auth.resend': 'Resend the code',
-      'auth.resendIn': 'Resend in {seconds}s',
-      'auth.codeSlow': 'The code is taking a while to send. Check your messages in a minute.',
-      'auth.codeInvalid': 'That code is not right.',
-      'auth.codeLength': 'The code is {count} digits.',
-      'auth.devCode': 'Test code: {code}',
-      'auth.phoneInvalid': 'That number is not right. Eleven digits, starting 010, 011, 012 or 015.',
-      'auth.whatsappUnreachable': 'This number cannot receive WhatsApp messages. Check it, or try a number that has WhatsApp.',
-      'auth.codeHelp': 'We sent a code on WhatsApp from a number called Authevo.\nIf it has not arrived in a minute: check that this number has WhatsApp, and that you typed it right.',
-      'shell.pressAgainToExit': 'Press again to exit',
-      'profile.editTitle': 'Edit profile',
-      'profile.name': 'Name',
-      'profile.email': 'Email',
-      'profile.phone': 'Sign-in mobile',
-      'profile.dateOfBirth': 'Date of birth',
-      'profile.save': 'Save',
-      'profile.saved': 'Profile saved',
-      'profile.phoneNote': 'Changing the number moves your sign-in to it.',
-      'profile.add': 'Add',
-      'appointments.cancelRefused': "The clinic will not accept this cancellation now.",
-      'appointments.cancelWindow': 'A visit can be cancelled up to 6 hours before it starts.',
-      'doctor.title': 'My agenda',
-      'doctor.empty': 'No appointments in this period',
-      'doctor.emptyBody': 'Your upcoming appointments appear here.',
-      'doctor.patient': 'Patient',
-      'doctor.confirm': 'Confirm arrival',
-      'doctor.noShow': 'No show',
-      'doctor.confirmed': 'Arrival recorded',
-      'doctor.noShowDone': 'Recorded as a no-show',
-      'doctor.unavailable': 'The doctor agenda is not on the phone yet',
-      'doctor.unavailableBody': 'It opens as soon as the endpoint is live on the server.',
-      'doctor.actions': 'What you can do',
-      'doctor.conflict': 'This appointment cannot take that action right now.',
-      'doctor.tooEarly': 'Too early to record a no-show.',
-      'doctor.notYours': 'This appointment is not yours.',
-      'role.chooseTitle': 'What do you want to open?',
-      'role.chooseBody': 'This account works as a doctor and as a patient.',
-      'role.myAgenda': 'My agenda (as a doctor)',
-      'role.myBookings': 'My bookings (as a patient)',
-      'role.doctor': 'Doctor',
-      'role.supervisor': 'Clinic supervisor',
-      'role.platformAdmin': 'Platform admin',
-      'role.desk': 'Front desk',
-      'role.finance': 'Finance',
-      'webOnly.title': 'Use the web',
-      'webOnly.body': 'This is a staff account. Appointments, records, staff and reports are managed from the web version.',
-      'webOnly.role': 'Role',
-      'webOnly.open': 'Copy the web address',
-      'webOnly.copied': 'Address copied',
-      'webOnly.noLink': 'The web address is not set in this build.',
-      'nav.home': 'Home',
-      'nav.search': 'Search',
-      'nav.bookings': 'My bookings',
-      'nav.record': 'My record',
-      'nav.account': 'Account',
-      'home.welcome': 'Welcome',
-      'home.searchHint': 'Search doctors, specialties or clinics',
-      'home.nextAppointment': 'Your next appointment',
-      'home.reschedule': 'Reschedule',
-      'home.clinicsNearYou': 'Clinics on Itqan',
-      'home.viewAll': 'View all',
-      'home.noUpcoming': 'No upcoming appointment',
-      'home.bookNow': 'Book an appointment',
-      'home.quickActions': 'Quick actions',
-      'clinics.title': 'Clinics',
-      'clinics.empty': 'No clinics available yet',
-      'clinics.emptyBody': 'Try again in a moment, or search another name.',
-      'clinics.noResults': 'No clinics match that search',
-      'clinics.search': 'Search',
-      'clinics.services': 'Services',
-      'clinics.doctors': 'Doctors',
-      'clinics.branch': 'Branch',
-      'clinics.minutes': '{count} min',
-      'clinics.egp': 'EGP {amount}',
-      'clinics.offering': 'Service',
-      'clinics.noOfferings': 'This clinic has no bookable services yet',
-      'clinics.doctorCount': '{count} services',
-      'booking.chooseTime': 'Choose a time',
-      'booking.noSlots': 'No free slots in this period',
-      'booking.noSlotsBody': 'Try another day from the strip above.',
-      'booking.morning': 'Morning',
-      'booking.afternoon': 'Afternoon',
-      'booking.evening': 'Evening',
-      'booking.continueCta': 'Continue',
-      'booking.confirmTitle': 'Confirm booking',
-      'booking.summary': 'Booking summary',
-      'booking.patient': 'Patient',
-      'booking.payAtClinic': 'Pay at the clinic',
-      'booking.payOnline': 'Pay online',
-      'booking.confirmCta': 'Confirm and book',
-      'booking.confirmedTitle': 'Booking confirmed',
-      'booking.confirmedBody': 'A payment receipt was sent to your email. The booking is in My bookings.',
-      'booking.viewBooking': 'View booking',
-      'booking.backHome': 'Home',
-      'booking.reference': 'Booking reference',
-      'booking.free': 'Free',
-      'appointments.title': 'My bookings',
-      'appointments.upcoming': 'Upcoming',
-      'appointments.past': 'Past',
-      'appointments.empty': 'No bookings yet',
-      'appointments.emptyBody': 'Your first booking will appear here.',
-      'appointments.emptyPast': 'No past visits',
-      'appointments.emptyPastBody': 'After your first visit its record appears here.',
-      'appointments.details': 'Booking details',
-      'appointments.cancel': 'Cancel booking',
-      'appointments.cancelConfirm': 'Cancel this booking?',
-      'appointments.cancelYes': 'Yes, cancel it',
-      'appointments.keep': 'Keep it',
-      'appointments.cancelled': 'Booking cancelled',
-      'appointments.rescheduleTitle': 'Reschedule',
-      'appointments.rescheduled': 'Booking moved',
-      'appointments.status': 'Status',
-      'appointments.duration': 'Duration',
-      'appointments.price': 'Price',
-      'appointments.record': 'Medical record',
-      'appointments.viewRecord': 'View record',
-      'appointments.noRecord': 'No clinical note for this visit',
-      'appointments.noRecordBody': 'The doctor writes it after the visit.',
-      'record.title': 'My record',
-      'record.diagnosis': 'Diagnosis',
-      'record.notes': "Doctor's notes",
-      'record.corrected': 'Corrected {count} times',
-      'record.locked': 'This record is not available',
-      'record.visit': 'Visit',
-      'record.doctor': 'Doctor',
-      'record.empty': 'Your medical record is empty',
-      'record.emptyBody': "After your first visit the doctor's diagnosis appears here.",
-      'account.title': 'My account',
-      'account.language': 'Language',
-      'account.arabic': 'العربية',
-      'account.english': 'English',
-      'account.name': 'Name',
-      'account.email': 'Email',
-      'account.phone': 'Mobile',
-      'account.signedInAs': 'Signed in as',
-      'notifications.title': 'Notifications',
-      'notifications.empty': 'No notifications',
-      'notifications.emptyBody': "We'll tell you as soon as something happens.",
-      'notifications.markAll': 'Mark all as read',
-      'common.retry': 'Try again',
-      'common.slowServer': 'The server is taking too long. Try again.',
-      'common.noConnection': 'No connection. Check your network and try again.',
-      'common.tooManyTries': 'Too many tries. Wait a moment, then try again.',
-      'common.somethingWrong': 'Something went wrong. Try again.',
-      'common.cancel': 'Cancel',
-      'common.close': 'Close',
-      'common.loading': 'Loading…',
-      'common.errorTitle': 'Something went wrong',
-      'common.offlineTitle': "You're offline",
-      'common.offlineBody': 'Showing the last saved data.',
-      'common.sessionExpired': 'Your session ended. Sign in again.',
-      'common.genericError': 'Please try again in a moment.',
-      'common.required': 'This field is required',
-      'common.invalidEmail': 'Enter a valid email',
-      'common.shortPassword': 'Use at least 12 characters',
-      'common.today': 'Today',
-      'common.tomorrow': 'Tomorrow',
-      'common.cached': 'Saved copy',
-      'common.all': 'All',
-      'status.pending_approval': 'Pending approval',
-      'status.awaiting_payment': 'Awaiting payment',
-      'status.confirmed': 'Confirmed',
-      'status.checked_in': 'Checked in',
-      'status.completed': 'Completed',
-      'status.cancelled_by_patient': 'Cancelled by you',
-      'status.cancelled_by_provider': 'Cancelled by the clinic',
-      'status.cancelled_by_platform': 'Cancelled by Itqan',
-      'status.no_show': 'Missed',
-    },
-    'ar': <String, String>{
-      'app.name': 'إتقان',
-      'app.tagline': 'منصة الرعاية الصحية · مصر',
-      'auth.signIn': 'تسجيل الدخول',
-      'auth.signInSubtitle': 'ادخل برقم موبايلك وكلمة المرور',
-      'auth.email': 'البريد الإلكتروني',
-      'auth.password': 'كلمة المرور',
-      'auth.fullName': 'الاسم بالكامل',
-      'auth.phone': 'رقم الموبايل',
-      'auth.signInCta': 'تسجيل الدخول',
-      'auth.register': 'إنشاء حساب',
-      'auth.registerTitle': 'إنشاء حساب جديد',
-      'auth.registerSubtitle': 'اسمك ورقم موبايلك وكلمة مرور',
-      'auth.registerCta': 'إنشاء الحساب',
-      'auth.noAccount': 'معندكش حساب؟',
-      'auth.haveAccount': 'عندك حساب؟',
-      'auth.termsPrefix': 'بالاستمرار أنت توافق على',
-      'auth.terms': 'الشروط',
-      'auth.and': 'و',
-      'auth.privacy': 'سياسة الخصوصية',
-      'auth.protectedTitle': 'بياناتك الطبية في أمان',
-      'auth.protectedBody': 'الأطباء المصرح لهم فقط يشوفوا سجلك، وكل دخول بيتسجل في سجل التدقيق.',
-      'auth.signOut': 'تسجيل الخروج',
-      'auth.signOutConfirm': 'متأكد إنك عايز تسجل خروج؟',
-      'auth.passwordRule': '١٢ حرف على الأقل',
-      'auth.forgotPassword': 'نسيت كلمة المرور؟',
-      'auth.phoneSubtitle': 'ادخل رقم موبايلك وهيوصلك كود',
-      'auth.sendCode': 'ابعت كود التحقق',
-      'auth.phoneHint': '0100 201 2723',
-      'auth.usePassword': 'الدخول بالموبايل والباسورد',
-      'auth.noSmsHint': 'مفيش رسايل SMS بتتبعت دلوقتي، فادخل بالموبايل والباسورد.',
-      'auth.confirmPassword': 'تأكيد كلمة المرور',
-      'auth.passwordMismatch': 'كلمتا المرور مش زي بعض.',
-      'nav.clinic': 'المركز',
-      'nav.doctors': 'الأطباء',
-      'nav.departments': 'الأقسام',
-      'nav.appointments': 'مواعيدي',
-      'home.centreSubtitle': 'عيادتك على إتقان',
-      'home.quickDoctors': 'الأطباء',
-      'home.quickBook': 'احجز موعد',
-      'home.quickBookings': 'مواعيدي',
-      'home.branch': 'الفرع',
-      'home.branchServices': '{count} خدمة',
-      'home.branchServiceOne': 'خدمة واحدة',
-      'home.details': 'التفاصيل',
-      'home.call': 'اتصل',
-      'home.directions': 'اتجاهات',
-      'home.directionsCopied': 'رابط الاتجاهات اتنسخ',
-      'account.medicalRecord': 'السجل الطبي',
-      'doctors.title': 'الأطباء',
-      'doctors.empty': 'مفيش أطباء لسه',
-      'doctors.services': 'الخدمات',
-      'doctors.fromPrice': 'تبدأ من {price}',
-      'doctors.searchHint': 'دوّر بالاسم',
-      'doctors.searchEmpty': 'مفيش طبيب بالاسم ده',
-      'departments.title': 'الأقسام',
-      'departments.subtitle': 'اختار القسم تشوف أطباءه',
-      'departments.empty': 'مفيش أقسام لسه',
-      'departments.emptyBody': 'مفيش أطباء في القسم ده لسه، جرّب قسم تاني.',
-      'departments.countNone': 'مفيش أطباء',
-      'departments.countOne': 'طبيب واحد',
-      'departments.countTwo': 'طبيبان',
-      'departments.countMany': '{count} أطباء',
-      'departments.countOther': '{count} طبيب',
-      'home.all': 'الكل',
-      'common.none': 'مفيش',
-      'errors.unauthorized': 'سجّل الدخول تاني.',
-      'errors.forbidden': 'الجزء ده مش متاح لحسابك.',
-      'errors.notFound': 'الحاجة دي مش متاحة خلاص.',
-      'errors.conflict': 'الحاجة دي محجوزة بالفعل، اختار غيرها.',
-      'errors.validation': 'راجع البيانات وجرّب تاني.',
-      'errors.server': 'السيرفر عنده مشكلة دلوقتي، جرّب بعد دقيقة.',
-      'errors.unknown': 'حصلت مشكلة، جرّب تاني.',
-      'errors.phoneUnverified': 'أكد رقم موبايلك الأول.',
-      'errors.slotTaken': 'الميعاد ده اتحجز للتو، اختار غيره.',
-      'errors.alreadyBooked': 'عندك ميعاد في نفس الوقت ده.',
-      'booking.category': 'التصنيف',
-      'booking.chooseDoctor': 'تحب تشوف مين؟',
-      'booking.freeDays': 'أيام فيها مواعيد فاضية',
-      'booking.examFee': 'الكشف {price}',
-      'booking.nearest': 'أقرب ميعاد: {when}',
-      'booking.noFreeTime': 'مفيش مواعيد فاضية',
-      'booking.pickDay': 'اختار يوم من فوق تشوف مواعيده.',
-      'booking.continue': 'كمّل',
-      'booking.examFeeLabel': 'سعر الكشف',
-      'booking.total': 'الإجمالي',
-      'cat.exam': 'كشف',
-      'cat.filling': 'حشو',
-      'cat.surgery': 'جراحة',
-      'cat.ortho': 'تقويم',
-      'cat.cosmetic': 'تجميل',
-      'cat.kids': 'أطفال',
-      'cat.gum': 'علاج اللثة',
-      'single.notAvailable': 'المركز ده مش متاح دلوقتي.',
-      'auth.confirmPhoneTitle': 'تأكيد رقم الموبايل',
-      'auth.confirmPhoneSubtitle': 'بعتنالك كود ٦ أرقام على {phone}',
-      'auth.confirmPhoneCta': 'تأكيد الرقم',
-      'auth.useCode': 'الدخول بكود بدل كلمة المرور',
-      'auth.codeTitle': 'رمز التحقق',
-      'auth.codeSubtitle': 'بعتنالك كود من ٦ أرقام على {phone}',
-      'auth.verify': 'تأكيد',
-      'auth.resend': 'ابعت الكود تاني',
-      'auth.resendIn': 'إعادة الإرسال بعد {seconds} ث',
-      'auth.codeSlow': 'الكود بيتأخر شوية في الإرسال. استنى دقيقة وشوف رسايلك.',
-      'auth.codeInvalid': 'الكود مش صح.',
-      'auth.codeLength': 'الكود {count} أرقام.',
-      'auth.devCode': 'كود التجربة: {code}',
-      'auth.phoneInvalid': 'الرقم مش مظبوط. لازم ١١ رقم ويبدأ بـ ٠١٠ أو ٠١١ أو ٠١٢ أو ٠١٥.',
-      'auth.whatsappUnreachable': 'الرقم ده مش بيستقبل رسايل واتساب. راجع الرقم أو جرّب رقم عليه واتساب.',
-      'auth.codeHelp': 'بعتنالك كود على واتساب من رقم اسمه Authevo.\nلو مجاش في دقيقة: اتأكد إن الرقم ده عليه واتساب، وإنك كتبته صح.',
-      'shell.pressAgainToExit': 'اضغط تاني للخروج',
-      'profile.editTitle': 'تعديل البيانات',
-      'profile.name': 'الاسم',
-      'profile.email': 'البريد الإلكتروني',
-      'profile.phone': 'رقم الدخول',
-      'profile.dateOfBirth': 'تاريخ الميلاد',
-      'profile.save': 'حفظ',
-      'profile.saved': 'تم حفظ البيانات',
-      'profile.phoneNote': 'تغيير الرقم ينقل الدخول عليه.',
-      'profile.add': 'إضافة',
-      'appointments.cancelRefused': 'العيادة مش هتقبل الإلغاء دلوقتي.',
-      'appointments.cancelWindow': 'تقدر تلغي قبل الموعد بـ٦ ساعات.',
-      'doctor.title': 'مواعيدي',
-      'doctor.empty': 'مفيش مواعيد في الفترة دي',
-      'doctor.emptyBody': 'هتلاقي هنا مواعيدك اللي جاية.',
-      'doctor.patient': 'المريض',
-      'doctor.confirm': 'تأكيد الحضور',
-      'doctor.noShow': 'لم يحضر',
-      'doctor.confirmed': 'تم تسجيل الحضور',
-      'doctor.noShowDone': 'تم تسجيل عدم الحضور',
-      'doctor.unavailable': 'أجندة الطبيب مش متاحة من الموبايل لسه',
-      'doctor.unavailableBody': 'هتفتح أول ما المسار يبقى جاهز على السيرفر.',
-      'doctor.actions': 'اللي تقدر تعمله',
-      'doctor.conflict': 'الموعد مش في حالة تسمح بالإجراء ده دلوقتي.',
-      'doctor.tooEarly': 'لسه بدري على تسجيل عدم الحضور.',
-      'doctor.notYours': 'الموعد ده مش بتاعك.',
-      'role.chooseTitle': 'تفتح إيه؟',
-      'role.chooseBody': 'الحساب ده شغال كطبيب وكحالة مريض.',
-      'role.myAgenda': 'مواعيدي (كطبيب)',
-      'role.myBookings': 'حجوزاتي (كمريض)',
-      'role.doctor': 'طبيب',
-      'role.supervisor': 'مشرف العيادة',
-      'role.platformAdmin': 'أدمن المنصة',
-      'role.desk': 'موظف استقبال',
-      'role.finance': 'مالية',
-      'webOnly.title': 'استخدم الويب',
-      'webOnly.body': 'ده حساب عمل داخل العيادة. المواعيد والسجلات والموظفين والتقارير بتتدار من نسخة الويب.',
-      'webOnly.role': 'الدور',
-      'webOnly.open': 'انسخ رابط الويب',
-      'webOnly.copied': 'اتنسخ الرابط',
-      'webOnly.noLink': 'رابط الويب مش متظبط في البيلد ده.',
-      'nav.home': 'الرئيسية',
-      'nav.search': 'بحث',
-      'nav.bookings': 'حجوزاتي',
-      'nav.record': 'سجلي',
-      'nav.account': 'حسابي',
-      'home.welcome': 'أهلاً',
-      'home.searchHint': 'ابحث عن دكتور أو تخصص أو عيادة',
-      'home.nextAppointment': 'موعدك القادم',
-      'home.reschedule': 'تغيير الموعد',
-      'home.clinicsNearYou': 'عيادات على المنصة',
-      'home.viewAll': 'الكل',
-      'home.noUpcoming': 'مفيش موعد قادم',
-      'home.bookNow': 'احجز موعد',
-      'home.quickActions': 'إجراءات سريعة',
-      'clinics.title': 'العيادات',
-      'clinics.empty': 'مفيش عيادات متاحة دلوقتي',
-      'clinics.emptyBody': 'جرّب تاني بعد شوية أو ابحث باسم تاني.',
-      'clinics.noResults': 'مفيش نتائج للبحث ده',
-      'clinics.search': 'ابحث',
-      'clinics.services': 'الخدمات',
-      'clinics.doctors': 'الأطباء',
-      'clinics.branch': 'الفرع',
-      'clinics.minutes': '{count} دقيقة',
-      'clinics.egp': '{amount} ج.م',
-      'clinics.offering': 'الخدمة',
-      'clinics.noOfferings': 'العيادة دي لسه مضافتش خدمات قابلة للحجز',
-      'clinics.doctorCount': '{count} خدمة',
-      'booking.chooseTime': 'اختار الميعاد',
-      'booking.noSlots': 'مفيش مواعيد فاضية في الفترة دي',
-      'booking.noSlotsBody': 'جرّب يوم تاني من الشريط فوق.',
-      'booking.morning': 'صباحاً',
-      'booking.afternoon': 'بعد الظهر',
-      'booking.evening': 'مساءً',
-      'booking.continueCta': 'متابعة',
-      'booking.confirmTitle': 'تأكيد الحجز',
-      'booking.summary': 'ملخص الحجز',
-      'booking.patient': 'المريض',
-      'booking.payAtClinic': 'الدفع في العيادة',
-      'booking.payOnline': 'الدفع أونلاين',
-      'booking.confirmCta': 'تأكيد الحجز',
-      'booking.confirmedTitle': 'تم تأكيد الحجز',
-      'booking.confirmedBody': 'بعتنالك إيصال على بريدك، والحجز موجود في «حجوزاتي».',
-      'booking.viewBooking': 'عرض الحجز',
-      'booking.backHome': 'الرئيسية',
-      'booking.reference': 'رقم الحجز',
-      'booking.free': 'مجاناً',
-      'appointments.title': 'حجوزاتي',
-      'appointments.upcoming': 'القادمة',
-      'appointments.past': 'السابقة',
-      'appointments.empty': 'مفيش حجوزات',
-      'appointments.emptyBody': 'لما تحجز أول موعد هيظهر هنا.',
-      'appointments.emptyPast': 'مفيش زيارات سابقة',
-      'appointments.emptyPastBody': 'بعد أول زيارة هتلاقي سجلها هنا.',
-      'appointments.details': 'تفاصيل الحجز',
-      'appointments.cancel': 'إلغاء الحجز',
-      'appointments.cancelConfirm': 'متأكد إنك عايز تلغي الحجز؟',
-      'appointments.cancelYes': 'إلغاء الحجز',
-      'appointments.keep': 'سيب الحجز',
-      'appointments.cancelled': 'تم إلغاء الحجز',
-      'appointments.rescheduleTitle': 'تغيير الموعد',
-      'appointments.rescheduled': 'تم تغيير الموعد',
-      'appointments.status': 'الحالة',
-      'appointments.duration': 'المدة',
-      'appointments.price': 'السعر',
-      'appointments.record': 'السجل الطبي',
-      'appointments.viewRecord': 'عرض السجل',
-      'appointments.noRecord': 'مفيش سجل طبي للزيارة دي',
-      'appointments.noRecordBody': 'الطبيب بيكتب السجل بعد الزيارة.',
-      'record.title': 'سجلي الطبي',
-      'record.diagnosis': 'التشخيص',
-      'record.notes': 'ملاحظات الطبيب',
-      'record.corrected': 'السجل ده اتعدّل {count} مرة',
-      'record.locked': 'السجل ده مش متاح',
-      'record.visit': 'الزيارة',
-      'record.doctor': 'الطبيب',
-      'record.empty': 'سجلك الطبي لسه فاضي',
-      'record.emptyBody': 'بعد أول زيارة هتلاقي تشخيص الطبيب هنا.',
-      'account.title': 'حسابي',
-      'account.language': 'اللغة',
-      'account.arabic': 'العربية',
-      'account.english': 'English',
-      'account.name': 'الاسم',
-      'account.email': 'البريد الإلكتروني',
-      'account.phone': 'الموبايل',
-      'account.signedInAs': 'مسجل الدخول باسم',
-      'notifications.title': 'الإشعارات',
-      'notifications.empty': 'مفيش إشعارات',
-      'notifications.emptyBody': 'هنبلغك أول ما يحصل جديد.',
-      'notifications.markAll': 'تحديد الكل كمقروء',
-      'common.retry': 'حاول تاني',
-      'common.slowServer': 'السيرفر اتأخر، جرّب تاني.',
-      'common.noConnection': 'مفيش نت، اتأكد من الاتصال وجرّب تاني.',
-      'common.tooManyTries': 'جرّبت كتير، استنى شوية وجرّب تاني.',
-      'common.somethingWrong': 'حصلت مشكلة، جرّب تاني.',
-      'common.cancel': 'إلغاء',
-      'common.close': 'إغلاق',
-      'common.loading': 'جاري التحميل…',
-      'common.errorTitle': 'حصلت مشكلة',
-      'common.offlineTitle': 'مفيش اتصال',
-      'common.offlineBody': 'بنعرض آخر بيانات محفوظة.',
-      'common.sessionExpired': 'انتهت الجلسة، سجّل الدخول تاني.',
-      'common.genericError': 'جرّب تاني بعد شوية.',
-      'common.required': 'الحقل ده مطلوب',
-      'common.invalidEmail': 'اكتب بريد صحيح',
-      'common.shortPassword': 'كلمة المرور ١٢ حرف على الأقل',
-      'common.today': 'النهاردة',
-      'common.tomorrow': 'بكرة',
-      'common.cached': 'بيانات محفوظة',
-      'common.all': 'الكل',
-      'status.pending_approval': 'في انتظار الموافقة',
-      'status.awaiting_payment': 'في انتظار الدفع',
-      'status.confirmed': 'مؤكد',
-      'status.checked_in': 'تم تسجيل الحضور',
-      'status.completed': 'مكتمل',
-      'status.cancelled_by_patient': 'ملغي بواسطتك',
-      'status.cancelled_by_provider': 'ملغي بواسطة العيادة',
-      'status.cancelled_by_platform': 'ملغي بواسطة المنصة',
-      'status.no_show': 'لم تحضر',
-    },
-  };
+  static const Map<String, Map<String, String>> strings = kStrings;
+}
+
+/// The register the patient picked, carried above the navigator so every screen
+/// reads it, whatever Flutter resolved the platform locale to.
+class L10nScope extends InheritedWidget {
+  const L10nScope({required this.tag, required super.child, super.key});
+
+  final String tag;
+
+  static String? tagOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<L10nScope>()?.tag;
+
+  @override
+  bool updateShouldNotify(L10nScope oldWidget) => oldWidget.tag != tag;
 }
 
 class _L10nDelegate extends LocalizationsDelegate<L10n> {
@@ -616,24 +110,41 @@ class LocaleController extends ChangeNotifier {
 
   Locale get locale => _locale;
 
+  /// 'ar' (فصحى), 'ar-EG' (عامية) or 'en'.
+  String get tag => L10n.tagOf(_locale);
+
   bool get isArabic => _locale.languageCode == 'ar';
+
+  static const List<String> tags = <String>['ar', 'ar-EG', 'en'];
+
+  static Locale localeFor(String tag) {
+    if (tag == 'ar-EG') {
+      return const Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG');
+    }
+    if (tag == 'en') {
+      return const Locale('en');
+    }
+    return const Locale('ar');
+  }
 
   Future<void> load() async {
     _prefs ??= await SharedPreferences.getInstance();
     final saved = _prefs!.getString(_key);
-    if (saved == 'ar' || saved == 'en') {
-      _locale = Locale(saved!);
+    if (saved != null && tags.contains(saved)) {
+      _locale = localeFor(saved);
       notifyListeners();
     }
   }
 
-  Future<void> setLocale(Locale locale) async {
-    if (locale.languageCode == _locale.languageCode) {
+  Future<void> setTag(String tag) async {
+    if (!tags.contains(tag) || tag == this.tag) {
       return;
     }
-    _locale = Locale(locale.languageCode);
+    _locale = localeFor(tag);
     notifyListeners();
     _prefs ??= await SharedPreferences.getInstance();
-    await _prefs!.setString(_key, _locale.languageCode);
+    await _prefs!.setString(_key, tag);
   }
+
+  Future<void> setLocale(Locale locale) => setTag(L10n.tagOf(locale));
 }

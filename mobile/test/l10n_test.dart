@@ -4,12 +4,53 @@ import 'package:clinicflow/core/i18n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('every English key exists in Arabic and the other way round', () {
-    final english = L10n.strings['en']!.keys.toSet();
-    final arabic = L10n.strings['ar']!.keys.toSet();
+  test('all three written sets carry the same keys', () {
+    const List<String> tags = <String>['en', 'ar', 'ar-EG'];
+    final Set<String> reference = L10n.strings['en']!.keys.toSet();
+    for (final String tag in tags) {
+      expect(
+        L10n.strings[tag]!.keys.toSet().difference(reference),
+        isEmpty,
+        reason: 'only in $tag',
+      );
+      expect(
+        reference.difference(L10n.strings[tag]!.keys.toSet()),
+        isEmpty,
+        reason: 'missing in $tag',
+      );
+    }
+  });
 
-    expect(english.difference(arabic), isEmpty, reason: 'missing in Arabic');
-    expect(arabic.difference(english), isEmpty, reason: 'missing in English');
+  test('the colloquial set is its own writing, not the standard one', () {
+    final fusha = L10n.strings['ar']!;
+    final ameya = L10n.strings['ar-EG']!;
+    final int differing = fusha.keys.where((k) => fusha[k] != ameya[k]).length;
+    expect(differing, greaterThan(80));
+  });
+
+  test('both Arabic sets keep Latin letters out of their own words', () {
+    // Names of things that are Latin by nature: a brand, a product, a language
+    // written in its own script, and the placeholders that get filled in.
+    const Set<String> exempt = <String>{'account.english'};
+    final RegExp placeholder = RegExp(r'\{[a-zA-Z]+\}');
+    final RegExp latinWord = RegExp(r'[A-Za-z]{4,}');
+    for (final String tag in <String>['ar', 'ar-EG']) {
+      for (final MapEntry<String, String> e in L10n.strings[tag]!.entries) {
+        if (exempt.contains(e.key)) {
+          continue;
+        }
+        final String text = e.value
+            .replaceAll(placeholder, ' ')
+            .replaceAll('Authevo', ' ')
+            .replaceAll('SMS', ' ')
+            .replaceAll('Itqan', ' ');
+        expect(
+          latinWord.hasMatch(text),
+          isFalse,
+          reason: '$tag/${e.key} was never translated',
+        );
+      }
+    }
   });
 
   test('no string is left empty', () {

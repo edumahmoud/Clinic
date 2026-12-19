@@ -583,9 +583,12 @@ class _DoctorPageState extends State<DoctorPage> {
                                 border: Border.all(color: AppColors.border),
                                 color: AppColors.background,
                               ),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: <Widget>[
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
                                   Text(
                                     formatStripDay(
                                       date,
@@ -614,6 +617,7 @@ class _DoctorPageState extends State<DoctorPage> {
                                     ),
                                   ),
                                 ],
+                                ),
                               ),
                             ),
                           ),

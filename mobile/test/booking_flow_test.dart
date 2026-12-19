@@ -29,7 +29,7 @@ void main() {
 
     expect(find.byType(SignInPage), findsOneWidget);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالموبايل والباسورد'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالهاتف وكلمة المرور'));
     await settle(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '1555614624');
@@ -102,7 +102,7 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالموبايل والباسورد'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالهاتف وكلمة المرور'));
     await settle(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '123');
@@ -110,7 +110,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
     await settle(tester);
 
-    expect(find.textContaining('الرقم مش مظبوط'), findsOneWidget);
+    expect(find.textContaining('هذا الرقم غير صحيح'), findsOneWidget);
     expect(backend.requestedPaths, isNot(contains('POST /api/v1/auth/patient/login')));
   });
 }

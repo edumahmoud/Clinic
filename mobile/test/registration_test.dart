@@ -62,7 +62,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await settle(tester);
 
-    expect(find.text('كلمتا المرور مش زي بعض.'), findsOneWidget);
+    expect(find.text('كلمتا المرور غير متطابقتين.'), findsOneWidget);
     expect(
       backend.requestedPaths,
       isNot(contains('POST /api/v1/auth/patient/register')),
@@ -89,7 +89,7 @@ void main() {
     expect(backend.registeredName, 'Nour Hassan');
     // Typed the way people say it, sent the one way the API takes it.
     expect(backend.registeredPhone, '+201112223334');
-    expect(find.text('تأكيد رقم الموبايل'), findsOneWidget);
+    expect(find.text('تأكيد رقم الهاتف'), findsOneWidget);
   });
 
   testWidgets('a number the server refuses is named under the phone field',
@@ -132,7 +132,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await settle(tester);
 
-    expect(find.text('مفيش نت، اتأكد من الاتصال وجرّب تاني.'), findsOneWidget);
+    expect(find.text('لا يوجد اتصال. تحقّق من الشبكة وحاول مرة أخرى.'), findsOneWidget);
   });
 
   testWidgets('the code on the next screen writes the account and signs in',
@@ -198,7 +198,7 @@ void main() {
 
     expect(calls, 0);
     // Four digits where the API sends six: the screen says how many, not "wrong".
-    expect(find.text('الكود ٦ أرقام.'), findsOneWidget);
+    expect(find.text('الرمز ٦ أرقام.'), findsOneWidget);
   });
 
   testWidgets('the screen does nothing on its own until it is wired',

@@ -110,17 +110,22 @@ class Harness {
         theme: buildAppTheme(),
         locale: activeLocale,
         supportedLocales: L10n.supportedLocales,
+        localeResolutionCallback: (Locale? device, Iterable<Locale> supported) =>
+            activeLocale,
         localizationsDelegates: const <LocalizationsDelegate<Object>>[
           L10n.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        builder: (BuildContext context, Widget? inner) => Directionality(
-          textDirection: activeLocale.languageCode == 'ar'
-              ? TextDirection.rtl
-              : TextDirection.ltr,
-          child: inner ?? const SizedBox.shrink(),
+        builder: (BuildContext context, Widget? inner) => L10nScope(
+          tag: L10n.tagOf(activeLocale),
+          child: Directionality(
+            textDirection: activeLocale.languageCode == 'ar'
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: inner ?? const SizedBox.shrink(),
+          ),
         ),
         home: child,
       ),

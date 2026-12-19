@@ -363,9 +363,62 @@ class _LanguageSwitch extends StatelessWidget {
     final locale = AppScope.of(context).locale;
     final l10n = L10n.of(context);
     return TextButton(
-      onPressed: () => locale.setLocale(Locale(locale.isArabic ? 'en' : 'ar')),
-      child: Text(
-        locale.isArabic ? l10n.t('account.english') : l10n.t('account.arabic'),
+      onPressed: () => _pick(context, locale, l10n),
+      child: Text(l10n.t('account.language')),
+    );
+  }
+
+  void _pick(BuildContext context, LocaleController controller, L10n l10n) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+      ),
+      builder: (BuildContext sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.sm,
+              ),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  l10n.t('account.language'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+            ),
+            for (final MapEntry<String, String> option in <MapEntry<String, String>>[
+              MapEntry<String, String>('ar', l10n.t('account.arabicFusha')),
+              MapEntry<String, String>('ar-EG', l10n.t('account.arabicAmeya')),
+              MapEntry<String, String>('en', l10n.t('account.english')),
+            ])
+              ListTile(
+                title: Text(
+                  option.value,
+                  style: const TextStyle(fontSize: 14, color: AppColors.text),
+                ),
+                trailing: controller.tag == option.key
+                    ? const Icon(Icons.check_rounded, color: AppColors.primary)
+                    : null,
+                onTap: () {
+                  controller.setTag(option.key);
+                  Navigator.of(sheetContext).pop();
+                },
+              ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+        ),
       ),
     );
   }

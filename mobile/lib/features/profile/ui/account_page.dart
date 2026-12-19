@@ -132,10 +132,11 @@ class AccountPage extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.field),
                 border: Border.all(color: AppColors.border),
               ),
-              child: Row(
+              child: Column(
                 children: <Widget>[
-                  _languageTab(context, 'ar', l10n.t('account.arabic')),
-                  _languageTab(context, 'en', l10n.t('account.english')),
+                  _languageTile(context, 'ar', l10n.t('account.arabicFusha')),
+                  _languageTile(context, 'ar-EG', l10n.t('account.arabicAmeya')),
+                  _languageTile(context, 'en', l10n.t('account.english')),
                 ],
               ),
             ),
@@ -164,30 +165,43 @@ class AccountPage extends StatelessWidget {
     );
   }
 
-  Widget _languageTab(BuildContext context, String code, String label) {
-    final locale = AppScope.of(context).locale;
-    final active = locale.locale.languageCode == code;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => locale.setLocale(Locale(code)),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: active ? AppColors.background : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppRadius.field - 2),
-            border: Border.all(
-              color: active ? AppColors.border : Colors.transparent,
-            ),
+  Widget _languageTile(BuildContext context, String tag, String label) {
+    final controller = AppScope.of(context).locale;
+    final active = controller.tag == tag;
+    return InkWell(
+      onTap: () => controller.setTag(tag),
+      borderRadius: BorderRadius.circular(AppRadius.field - 2),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.md,
+        ),
+        decoration: BoxDecoration(
+          color: active ? AppColors.background : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.field - 2),
+          border: Border.all(
+            color: active ? AppColors.border : Colors.transparent,
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: active ? AppColors.text : AppColors.muted,
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: active ? AppColors.text : AppColors.muted,
+                ),
+              ),
             ),
-          ),
+            if (active)
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
+          ],
         ),
       ),
     );
@@ -242,11 +256,17 @@ class _InfoRow extends StatelessWidget {
           ),
           const Spacer(),
           Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            // A number and an address are Latin runs: left to right even on an
+            // Arabic row, or the plus sign jumps to the end.
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+              ),
             ),
           ),
         ],

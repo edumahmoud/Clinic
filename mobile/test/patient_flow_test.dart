@@ -28,13 +28,13 @@ void main() {
     expect(find.byType(SignInPage), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).first, '1001234567');
-    await tester.tap(find.widgetWithText(FilledButton, 'ابعت كود التحقق'));
+    await tester.tap(find.widgetWithText(FilledButton, 'إرسال رمز التحقق'));
     await settle(tester);
 
     expect(find.byType(VerificationCodePage), findsOneWidget);
     // The code the server hands back in development never reaches the screen.
     expect(find.textContaining('كود التجربة'), findsNothing);
-    expect(find.textContaining('بعتنالك كود من ٦ أرقام'), findsOneWidget);
+    expect(find.textContaining('أرسلنا رمزًا من ٦ أرقام'), findsOneWidget);
     expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/code'));
 
     await tester.enterText(find.byType(TextField).first, '123456');
@@ -54,14 +54,14 @@ void main() {
     await settle(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '1001234567');
-    await tester.tap(find.widgetWithText(FilledButton, 'ابعت كود التحقق'));
+    await tester.tap(find.widgetWithText(FilledButton, 'إرسال رمز التحقق'));
     await settle(tester);
 
     await tester.enterText(find.byType(TextField).first, '1234');
     await tester.tap(find.widgetWithText(FilledButton, 'تأكيد'));
     await settle(tester);
 
-    expect(find.text('الكود ٦ أرقام.'), findsOneWidget);
+    expect(find.text('الرمز ٦ أرقام.'), findsOneWidget);
     expect(
       backend.requestedPaths,
       isNot(contains('POST /api/v1/auth/patient/verify')),
@@ -77,14 +77,14 @@ void main() {
     await settle(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '1001234567');
-    await tester.tap(find.widgetWithText(FilledButton, 'ابعت كود التحقق'));
+    await tester.tap(find.widgetWithText(FilledButton, 'إرسال رمز التحقق'));
     await settle(tester);
 
     await tester.enterText(find.byType(TextField).first, '999999');
     await settle(tester);
 
     expect(find.byType(VerificationCodePage), findsOneWidget);
-    expect(find.text('الكود مش صح.'), findsOneWidget);
+    expect(find.text('هذا الرمز غير صحيح.'), findsOneWidget);
   });
 
   test('the profile is read and saved through the patient endpoints', () async {

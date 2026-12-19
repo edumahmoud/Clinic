@@ -104,7 +104,7 @@ void main() {
 
     expect(find.byType(DoctorPage), findsOneWidget);
     expect(find.text('أسنان'), findsWidgets);
-    expect(find.text('احجز موعد'), findsWidgets);
+    expect(find.text('حجز موعد'), findsWidgets);
   });
 
   testWidgets('a doctor is one entry however many services they give', (
@@ -170,6 +170,6 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    expect(find.text('المركز ده مش متاح دلوقتي.'), findsOneWidget);
+    expect(find.text('هذا المركز غير متاح الآن.'), findsOneWidget);
   });
 }

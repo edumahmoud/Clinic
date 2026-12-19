@@ -52,17 +52,24 @@ class ClinicFlowApp extends StatelessWidget {
             theme: buildAppTheme(),
             locale: locale.locale,
             supportedLocales: L10n.supportedLocales,
+            // The chosen register is exactly what the patient picked: فصحى is
+            // `ar`, عامية is `ar-EG`, and neither is rounded to the other.
+            localeResolutionCallback: (Locale? device, Iterable<Locale> supported) =>
+                locale.locale,
             localizationsDelegates: const <LocalizationsDelegate<Object>>[
               L10n.delegate,
               GlobalMaterialLocalizations.delegate,
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            builder: (BuildContext context, Widget? child) => Directionality(
-              textDirection: locale.isArabic
-                  ? TextDirection.rtl
-                  : TextDirection.ltr,
-              child: child ?? const SizedBox.shrink(),
+            builder: (BuildContext context, Widget? child) => L10nScope(
+              tag: locale.tag,
+              child: Directionality(
+                textDirection: locale.isArabic
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
             home: const _RootGate(),
           ),
