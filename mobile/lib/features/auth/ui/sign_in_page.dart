@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_field.dart';
@@ -44,7 +46,10 @@ class _SignInPageState extends State<SignInPage> {
       _sending = true;
     });
     try {
-      final challenge = await AppScope.of(context).auth.requestCode(_phone.text);
+      // One shape on the wire: the number as E.164, whatever was typed.
+      final challenge = await AppScope.of(context)
+          .auth
+          .requestCode(toE164(_phone.text) ?? _phone.text);
       if (!mounted) {
         return;
       }
@@ -130,15 +135,15 @@ class _SignInPageState extends State<SignInPage> {
                       prefixText: '+20 ',
                       textDirection: TextDirection.ltr,
                       keyboardType: TextInputType.phone,
+                      inputFormatters: const <TextInputFormatter>[TrunkZeroFormatter()],
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _sendCode(),
                       autofillHints: const <String>[AutofillHints.telephoneNumber],
                       validator: (value) {
-                        final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
-                        if (digits.isEmpty) {
+                        if ((value ?? '').trim().isEmpty) {
                           return l10n.t('common.required');
                         }
-                        if (digits.length < 8) {
+                        if (!isPhoneNumber(value!)) {
                           return l10n.t('auth.phoneInvalid');
                         }
                         return null;

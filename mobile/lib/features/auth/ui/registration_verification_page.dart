@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/code_boxes.dart';
 
@@ -98,7 +100,9 @@ class _RegistrationVerificationPageState
       }
       setState(() {
         _busy = false;
-        _error = L10n.of(context).t('auth.codeInvalid');
+        _error = error is ApiException && error.isValidation
+            ? L10n.of(context).t('auth.codeInvalid')
+            : describeFailure(context, error);
       });
     }
   }

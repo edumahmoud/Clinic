@@ -1,3 +1,4 @@
+import '../../../core/config.dart';
 import '../../../core/net/api_client.dart';
 import '../../../core/net/api_exception.dart';
 import '../models/user.dart';
@@ -66,6 +67,7 @@ class AuthRepository {
     final json = await _api.post(
       '/auth/patient/login',
       body: <String, String>{'phone': phone.trim(), 'password': password},
+      timeout: AppConfig.authTimeout,
     );
     return _session(json);
   }
@@ -80,6 +82,7 @@ class AuthRepository {
   }) async {
     final json = await _api.post(
       '/auth/patient/register',
+      timeout: AppConfig.authTimeout,
       body: <String, String>{
         'name': name.trim(),
         'phone': phone.trim(),
@@ -106,6 +109,7 @@ class AuthRepository {
     final json = await _api.post(
       '/auth/patient/register/verify',
       body: <String, String>{'phone': phone.trim(), 'code': code.trim()},
+      timeout: AppConfig.authTimeout,
     );
     return _session(json);
   }
@@ -130,6 +134,7 @@ class AuthRepository {
     final json = await _api.post(
       '/auth/patient/code',
       body: <String, String>{'phone': phone.trim()},
+      timeout: AppConfig.authTimeout,
     );
     return CodeChallenge(
       phone: (json['phone'] as String?) ?? phone.trim(),
@@ -147,6 +152,7 @@ class AuthRepository {
     final json = await _api.post(
       '/auth/patient/verify',
       body: <String, String>{'phone': phone.trim(), 'code': code.trim()},
+      timeout: AppConfig.authTimeout,
     );
     final token = json['token'];
     final user = json['user'];

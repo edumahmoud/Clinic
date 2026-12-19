@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_field.dart';
@@ -37,7 +40,7 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
     final session = AppScope.of(context).session;
     try {
       await session.signInWithPassword(
-        phone: _phone.text,
+        phone: toE164(_phone.text) ?? _phone.text,
         password: _password.text,
       );
       if (mounted) {
@@ -47,9 +50,7 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
       if (!mounted) {
         return;
       }
-      setState(() => _error = error.fieldErrors.isNotEmpty
-          ? error.fieldErrors.values.first.first
-          : error.message);
+      setState(() => _error = describeFailure(context, error));
     }
   }
 
@@ -76,13 +77,13 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
                   textDirection: TextDirection.ltr,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
+                  inputFormatters: const <TextInputFormatter>[TrunkZeroFormatter()],
                   autofillHints: const <String>[AutofillHints.telephoneNumber],
                   validator: (value) {
-                    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
-                    if (digits.isEmpty) {
+                    if ((value ?? '').trim().isEmpty) {
                       return l10n.t('common.required');
                     }
-                    if (digits.length < 8) {
+                    if (!isPhoneNumber(value!)) {
                       return l10n.t('auth.phoneInvalid');
                     }
                     return null;

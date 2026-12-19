@@ -21,6 +21,7 @@ class AppField extends StatelessWidget {
     this.inputFormatters,
     this.enabled = true,
     this.textDirection,
+    this.scrollPadding = const EdgeInsets.only(bottom: 24),
     super.key,
   });
 
@@ -42,6 +43,10 @@ class AppField extends StatelessWidget {
   /// Phone numbers and codes are left-to-right runs; an Arabic layout would
   /// otherwise put the plus sign at the wrong end.
   final TextDirection? textDirection;
+
+  /// How much room the keyboard leaves under a focused field. The default is
+  /// tight; the last field on a form wants more so it is never half hidden.
+  final EdgeInsets scrollPadding;
 
   @override
   Widget build(BuildContext context) {
@@ -66,6 +71,7 @@ class AppField extends StatelessWidget {
           textInputAction: textInputAction,
           onFieldSubmitted: onSubmitted,
           validator: validator,
+          scrollPadding: scrollPadding,
           autofillHints: autofillHints,
           inputFormatters: inputFormatters,
           style: const TextStyle(fontSize: 15, color: AppColors.text),

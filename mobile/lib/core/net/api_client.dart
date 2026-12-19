@@ -42,8 +42,9 @@ class ApiClient {
     String path, {
     Object? body,
     Map<String, String>? headers,
+    Duration? timeout,
   }) =>
-      _send('POST', path, body: body, headers: headers);
+      _send('POST', path, body: body, headers: headers, timeout: timeout);
 
   Future<Map<String, dynamic>> patch(String path, {Object? body}) =>
       _send('PATCH', path, body: body);
@@ -56,6 +57,7 @@ class ApiClient {
     Map<String, String>? query,
     Object? body,
     Map<String, String>? headers,
+    Duration? timeout,
   }) async {
     final uri = Uri.parse('$baseUrl$path').replace(
       queryParameters: query == null || query.isEmpty ? null : query,
@@ -80,13 +82,14 @@ class ApiClient {
     http.Response response;
     try {
       response = await http.Response.fromStream(
-        await _client.send(request).timeout(timeout),
+        await _client.send(request).timeout(timeout ?? this.timeout),
       );
     } on TimeoutException {
       throw ApiException(
         statusCode: null,
         message: 'The request timed out.',
         isNetwork: true,
+        isTimeout: true,
       );
     } catch (_) {
       throw ApiException(

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
@@ -85,7 +86,7 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
         _busy = false;
         _error = error.isValidation
             ? L10n.of(context).t('auth.codeInvalid')
-            : error.message;
+            : describeFailure(context, error);
       });
     }
   }

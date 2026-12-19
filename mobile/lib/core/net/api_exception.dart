@@ -9,6 +9,7 @@ class ApiException implements Exception {
     this.fieldErrors = const <String, List<String>>{},
     this.reason,
     this.isNetwork = false,
+    this.isTimeout = false,
   });
 
   /// Null when the request never reached the server.
@@ -24,6 +25,11 @@ class ApiException implements Exception {
   final String? reason;
 
   final bool isNetwork;
+
+  /// The request left, and the answer never came back in time. Registration and
+  /// code requests make the API send a WhatsApp message first, so they are slow
+  /// by nature.
+  final bool isTimeout;
 
   bool get isUnauthorized => statusCode == 401;
 

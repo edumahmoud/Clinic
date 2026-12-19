@@ -137,6 +137,23 @@ void main() {
     );
   });
 
+  testWidgets('golden: create account, filled in, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await _settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'نور حسن');
+    await tester.enterText(find.byType(TextFormField).at(1), '01555614624');
+    await tester.enterText(find.byType(TextFormField).at(2), 'a long password');
+    await tester.enterText(find.byType(TextFormField).at(3), 'a long password');
+    await _settle(tester);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/25_register_filled_ar.png'),
+    );
+  });
+
   testWidgets('golden: six-digit number confirmation, Arabic', (tester) async {
     final harness = await harnessFor(tester);
     await tester.pumpWidget(harness.screen(RegistrationVerificationPage(

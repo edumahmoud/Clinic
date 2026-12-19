@@ -1,3 +1,4 @@
+import 'package:clinicflow/core/phone.dart';
 import 'package:clinicflow/features/auth/data/session_controller.dart';
 import 'package:clinicflow/features/auth/ui/register_page.dart';
 import 'package:clinicflow/features/auth/ui/registration_verification_page.dart';
@@ -17,6 +18,30 @@ Future<void> settle(WidgetTester tester, {int steps = 8}) async {
 void main() {
   setUpAll(() async {
     await initializeDateFormatting();
+  });
+
+  group('a number becomes E.164 before it is sent', () {
+    test('a local number with the trunk zero loses it', () {
+      expect(toE164('01000000201'), '+201000000201');
+    });
+
+    test('a number already carrying +20 stays as it is', () {
+      expect(toE164('+201000000201'), '+201000000201');
+    });
+
+    test('a number written with 00 goes through the same door', () {
+      expect(toE164('00201000000201'), '+201000000201');
+    });
+
+    test('spaces and dashes are not part of a number', () {
+      expect(toE164('010 0000 0201'), '+201000000201');
+      expect(toE164('0100-000-0201'), '+201000000201');
+    });
+
+    test('a number too short to be real is refused', () {
+      expect(toE164('123'), isNull);
+      expect(toE164(''), isNull);
+    });
   });
 
   testWidgets('the two passwords must match before anything is sent',
@@ -62,8 +87,54 @@ void main() {
     await settle(tester);
 
     expect(backend.registeredName, 'Nour Hassan');
-    expect(backend.registeredPhone, '1112223334');
+    // Typed the way people say it, sent the one way the API takes it.
+    expect(backend.registeredPhone, '+201112223334');
     expect(find.text('تأكيد رقم الموبايل'), findsOneWidget);
+  });
+
+  testWidgets('a number the server refuses is named under the phone field',
+      (tester) async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend, token: null);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
+    await tester.enterText(find.byType(TextFormField).at(1), '1000000000');
+    await tester.enterText(
+        find.byType(TextFormField).at(2), 'a long enough password');
+    await tester.enterText(
+        find.byType(TextFormField).at(3), 'a long enough password');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await settle(tester);
+
+    expect(
+      find.text('This mobile number already has an account.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a dead network says so in Arabic, not in English',
+      (tester) async {
+    final backend = FakeBackend()..offline = true;
+    final harness = Harness(backend: backend, token: null);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
+    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
+    await tester.enterText(
+        find.byType(TextFormField).at(2), 'a long enough password');
+    await tester.enterText(
+        find.byType(TextFormField).at(3), 'a long enough password');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await settle(tester);
+
+    expect(find.text('مفيش نت، اتأكد من الاتصال وجرّب تاني.'), findsOneWidget);
   });
 
   testWidgets('the code on the next screen writes the account and signs in',
