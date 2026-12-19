@@ -56,6 +56,8 @@ class FakeBackend {
 
   Map<String, dynamic> profilePatient() => patient;
 
+  static const String previewProviderId = 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760';
+
   final List<Map<String, dynamic>> providers = <Map<String, dynamic>>[
     <String, dynamic>{
       'id': 'prov1',

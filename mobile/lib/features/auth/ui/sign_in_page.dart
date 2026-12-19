@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
@@ -94,10 +95,10 @@ class _SignInPageState extends State<SignInPage> {
                     const SizedBox(height: AppSpacing.md),
                     const Center(child: BrandMark()),
                     const SizedBox(height: AppSpacing.md),
-                    const Center(
+                    Center(
                       child: Text(
-                        'ClinicFlow',
-                        style: TextStyle(
+                        AppConfig.brandName,
+                        style: const TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w700,
                           color: AppColors.text,

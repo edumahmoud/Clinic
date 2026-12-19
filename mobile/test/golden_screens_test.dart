@@ -18,7 +18,9 @@ import 'package:clinicflow/features/roles/ui/web_only_screen.dart';
 import 'package:clinicflow/features/booking/ui/booking_confirmed_page.dart';
 import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
 import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
+import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/home/ui/home_page.dart';
+import 'package:clinicflow/features/home/ui/single_provider_home.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
 import 'package:clinicflow/features/marketplace/ui/search_page.dart';
@@ -383,6 +385,34 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/19_web_only_ar.png'),
+    );
+  });
+
+  testWidgets('golden: one clinic, Arabic', (tester) async {
+    AppConfig.overrideProvider(
+      id: FakeBackend.previewProviderId,
+      name: 'عيادة النور',
+    );
+    addTearDown(() => AppConfig.overrideProvider());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.previewProviderId,
+      'display_name': 'عيادة النور',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(harness.screen(const SingleProviderHome()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/23_single_provider_ar.png'),
     );
   });
 
