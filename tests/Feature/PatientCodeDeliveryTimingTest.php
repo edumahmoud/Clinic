@@ -160,11 +160,19 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
     public function test_a_provider_cooldown_answers_sent_and_keeps_the_code_that_is_on_its_way(): void
     {
-        Http::fake([
-            '*otp/deliver*' => Http::sequence()
-                ->push(['data' => ['message_id' => 'first-code-message']], 200)
-                ->push(['error' => ['code' => 'RATE_LIMIT_EXCEEDED']], 429),
-        ]);
+        $deliveries = 0;
+
+        Http::fake(function ($request) use (&$deliveries) {
+            if (! str_contains($request->url(), 'otp/deliver')) {
+                return Http::response(['data' => ['status' => 'sent']], 200);
+            }
+
+            $deliveries++;
+
+            return $deliveries === 1
+                ? Http::response(['data' => ['message_id' => 'first-code-message']], 200)
+                : Http::response(['error' => ['code' => 'RATE_LIMIT_EXCEEDED']], 429);
+        });
 
         // A registration still waiting in the outbox and a sign-in code for the same
         // number: both are one message to the phone, and the provider refuses the
