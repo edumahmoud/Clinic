@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-jsroute.patch",
-  "commit_message": "Serve the button guard from the platform",
-  "push_branch": "",
+  "patch_file": "clinicflow-centre.patch",
+  "commit_message": "The centre is named by its own settings",
+  "push_branch": "fix/centre-name",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 109
+  "attempt": 110
 }
