@@ -41,6 +41,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
   Availability? _availability;
   String? _selectedDay;
   Slot? _selected;
+  final ScrollController _strip = ScrollController();
 
   @override
   void didChangeDependencies() {
@@ -71,6 +72,10 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         _selected = null;
         _loading = false;
       });
+      // The first day with a free time can be weeks out, and the strip starts
+      // at today: bring the chosen day's chip into view so the times below
+      // always belong to a day the patient can see.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelectedDay());
     } catch (error) {
       if (!mounted) {
         return;
@@ -80,6 +85,33 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         _loading = false;
       });
     }
+  }
+
+  void _revealSelectedDay() {
+    if (!mounted || !_strip.hasClients) {
+      return;
+    }
+    final day = _selectedDay;
+    if (day == null) {
+      return;
+    }
+    final days = _window(_groupByDay(_availability?.slots ?? const <Slot>[]));
+    final int index = days.indexOf(day);
+    if (index <= 0) {
+      return;
+    }
+    const double chip = 84 + AppSpacing.sm;
+    final double offset = (index * chip).clamp(
+      0.0,
+      _strip.position.maxScrollExtent,
+    );
+    _strip.jumpTo(offset);
+  }
+
+  @override
+  void dispose() {
+    _strip.dispose();
+    super.dispose();
   }
 
   /// The days the strip shows: from today to the last day with a slot, at
@@ -201,6 +233,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
         SizedBox(
           height: 72,
           child: ListView.separated(
+            controller: _strip,
             scrollDirection: Axis.horizontal,
             itemCount: days.length,
             separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),

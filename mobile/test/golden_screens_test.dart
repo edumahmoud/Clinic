@@ -318,6 +318,24 @@ void main() {
     );
   });
 
+  testWidgets('golden: slot picker, Arabic', (tester) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(
+      harness.screen(
+        SlotPickerPage(
+          offering: _offering(),
+          providerName: 'Smile Clinic',
+          serviceName: 'Dental checkup',
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/06_slots_ar.png'),
+    );
+  });
+
   testWidgets('golden: confirm booking, English', (tester) async {
     final harness = await harnessFor(tester, locale: 'en');
     final slot = Slot(
