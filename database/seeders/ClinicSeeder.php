@@ -59,16 +59,21 @@ final class ClinicSeeder extends Seeder
         // The categories a dental centre starts with, in the order the owner chose. The
         // centre renames, reorders and adds its own from the dashboard, with no release.
         $checkup = $this->serviceCategory('كشف', 1);
-        $this->serviceCategory('حشو', 2);
-        $this->serviceCategory('جراحة', 3);
+        $filling = $this->serviceCategory('حشو', 2);
+        $surgery = $this->serviceCategory('جراحة', 3);
         $orthodontics = $this->serviceCategory('تقويم', 4);
-        $this->serviceCategory('تجميل', 5);
-        $this->serviceCategory('أطفال', 6);
-        $this->serviceCategory('علاج اللثة', 7);
+        $prosthetics = $this->serviceCategory('تركيبات', 5);
+        $endodontics = $this->serviceCategory('علاج جذور', 6);
+        $paediatrics = $this->serviceCategory('أسنان أطفال', 7);
 
-        $consult = $this->service('CONSULT', 'أسنان', 'Consultation', 30, $checkup);
+        $consult = $this->service('CONSULT', 'كشف', 'Consultation', 30, $checkup);
         $followUp = $this->service('FOLLOWUP', 'متابعة', 'Follow-up visit', 20, $checkup);
+        $fillingService = $this->service('FILLING', 'حشو', 'Filling', 45, $filling);
+        $extraction = $this->service('EXTRACT', 'خلع جراحي', 'Surgical extraction', 40, $surgery);
         $braces = $this->service('ORTHO', 'تقويم', 'Orthodontics', 45, $orthodontics);
+        $crown = $this->service('CROWN', 'تركيب تاج', 'Crown fitting', 60, $prosthetics);
+        $rootCanal = $this->service('ENDO', 'علاج جذور', 'Root canal treatment', 60, $endodontics);
+        $childVisit = $this->service('CHILD', 'كشف أطفال', 'Child visit', 30, $paediatrics);
 
         $doctors = [
             [
@@ -76,12 +81,13 @@ final class ClinicSeeder extends Seeder
                 'name' => 'د. سارة عبد الرحمن',
                 'phone' => '+201000000103',
                 'licence' => '20260001',
-                'specialty' => 'طب أسنان تجميلي',
+                'specialty' => 'حشو وتجميل الأسنان',
                 'gender' => 'female',
-                'bio' => 'أخصائية تجميل الأسنان، خبرة عشر سنوات في التبييض وتركيب التيجان.',
+                'bio' => 'أخصائية حشو وتجميل الأسنان، خبرة عشر سنوات.',
                 'offerings' => [
                     ['service' => $consult, 'price_minor' => 30000],
                     ['service' => $followUp, 'price_minor' => 18000],
+                    ['service' => $fillingService, 'price_minor' => 55000],
                 ],
             ],
             [
@@ -95,6 +101,71 @@ final class ClinicSeeder extends Seeder
                 'offerings' => [
                     ['service' => $consult, 'price_minor' => 25000],
                     ['service' => $braces, 'price_minor' => 45000],
+                ],
+            ],
+            [
+                'email' => 'doctor3@clinicflow.test',
+                'name' => 'د. مروان الشاذلي',
+                'phone' => '+201000000105',
+                'licence' => '20260003',
+                'specialty' => 'جراحة الفم والأسنان',
+                'gender' => 'male',
+                'bio' => 'جراح فم وأسنان، خلع جراحي وجراحات اللثة.',
+                'offerings' => [
+                    ['service' => $consult, 'price_minor' => 30000],
+                    ['service' => $extraction, 'price_minor' => 90000],
+                ],
+            ],
+            [
+                'email' => 'doctor4@clinicflow.test',
+                'name' => 'د. نهى عادل',
+                'phone' => '+201000000106',
+                'licence' => '20260004',
+                'specialty' => 'تركيبات الأسنان',
+                'gender' => 'female',
+                'bio' => 'أخصائية تركيبات وتيجان وجسور.',
+                'offerings' => [
+                    ['service' => $consult, 'price_minor' => 30000],
+                    ['service' => $crown, 'price_minor' => 250000],
+                ],
+            ],
+            [
+                'email' => 'doctor5@clinicflow.test',
+                'name' => 'د. طارق حسّان',
+                'phone' => '+201000000107',
+                'licence' => '20260005',
+                'specialty' => 'علاج جذور الأسنان',
+                'gender' => 'male',
+                'bio' => 'متخصص في علاج الجذور واللب.',
+                'offerings' => [
+                    ['service' => $consult, 'price_minor' => 30000],
+                    ['service' => $rootCanal, 'price_minor' => 180000],
+                ],
+            ],
+            [
+                'email' => 'doctor6@clinicflow.test',
+                'name' => 'د. هبة سليم',
+                'phone' => '+201000000108',
+                'licence' => '20260006',
+                'specialty' => 'أسنان الأطفال',
+                'gender' => 'female',
+                'bio' => 'طبيبة أسنان أطفال، تعامل هادئ مع الأطفال.',
+                'offerings' => [
+                    ['service' => $childVisit, 'price_minor' => 22000],
+                    ['service' => $followUp, 'price_minor' => 18000],
+                ],
+            ],
+            [
+                'email' => 'doctor7@clinicflow.test',
+                'name' => 'د. أحمد فتحي',
+                'phone' => '+201000000109',
+                'licence' => '20260007',
+                'specialty' => 'طب أسنان عام',
+                'gender' => 'male',
+                'bio' => 'طب أسنان عام: كشف وحشو ومتابعة.',
+                'offerings' => [
+                    ['service' => $consult, 'price_minor' => 25000],
+                    ['service' => $fillingService, 'price_minor' => 50000],
                 ],
             ],
         ];
@@ -494,7 +565,7 @@ final class ClinicSeeder extends Seeder
         }
     }
 
-    /** A week of slots for one offering, in the branch's own days. */
+    /** Two weeks of slots for one offering, in the branch's own days. */
     private function slots(string $offeringId): void
     {
         $offering = DB::table('doctor_service_branches')
@@ -508,7 +579,9 @@ final class ClinicSeeder extends Seeder
         // calendar forward instead of holding the day it started on.
         $firstDay = now('Africa/Cairo')->startOfDay();
 
-        for ($offset = 0; $offset < 7; $offset++) {
+        // Two weeks ahead, not one: a patient booking next Thursday should find the
+        // time, and a centre that opens its diary for a fortnight is the ordinary case.
+        for ($offset = 0; $offset < 14; $offset++) {
             $day = $firstDay->copy()->addDays($offset);
 
             for ($hour = 9; $hour < 14; $hour++) {

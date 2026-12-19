@@ -99,6 +99,10 @@ final class ReceptionDeskTest extends TestCase
 
     public function test_a_visit_whose_time_has_passed_leaves_the_desk_list(): void
     {
+        // A fixed morning, not the clock the machine happens to have: a suite that runs
+        // at 00:03 must not decide that 00:05 has already happened.
+        $this->travelTo(CarbonImmutable::parse('2026-12-20 10:00:00', 'Africa/Cairo'));
+
         $context = $this->context();
 
         // 00:05 today: the desk is open, the visit's half hour is behind it.
@@ -122,12 +126,15 @@ final class ReceptionDeskTest extends TestCase
 
     public function test_the_day_boundary_is_the_branchs_midnight_and_not_utcs(): void
     {
-        $context = $this->context();
-
         // Half past midnight in Cairo is still the previous evening in UTC. The desk's
         // day is the branch's: the visit just after midnight belongs to it, and the one
         // from late yesterday does not.
-        $this->travelTo(CarbonImmutable::parse('2026-12-20 00:30:00', 'Africa/Cairo'));
+        //
+        // The hour is handed to the fixture rather than travelled to here, because the
+        // desk drops a visit once its half hour is behind it: at eight in the morning the
+        // visit that ended at 00:45 is gone from the list for a reason that has nothing to
+        // do with which day it belongs to.
+        $context = $this->context(at: '2026-12-20 00:30:00');
 
         $inside = $this->makeAppointment(
             $context['provider'],
@@ -167,11 +174,14 @@ final class ReceptionDeskTest extends TestCase
     /**
      * @return array<string, string>
      */
-    private function context(bool $withGrant = true): array
+    private function context(bool $withGrant = true, ?string $at = null): array
     {
         // The desk's list is today's work, and a visit whose time has passed leaves it.
-        // The fixture day starts in the morning so its 09:00 visits are still ahead.
-        $this->travelTo(CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime(8, 0));
+        // The fixture day starts in the morning so its 09:00 visits are still ahead, and a
+        // test whose subject is the hour brings its own.
+        $this->travelTo($at === null
+            ? CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime(8, 0)
+            : CarbonImmutable::parse($at, 'Africa/Cairo'));
 
         $provider = $this->makeProvider();
         $branch = $this->makeBranch($provider);

@@ -197,6 +197,21 @@ final class ProviderCatalogue
         $this->refuseRetiredBookingMode($attributes['booking_mode'] ?? null);
         $this->refuseOnlineCollection($attributes['collection_policy'] ?? null);
 
+        // The same doctor, service and branch is one offering, however many times the
+        // catalogue is asked for it. A seeder that runs twice, a manager who presses the
+        // button twice, two workers racing: the unique key decides, and the row that
+        // already exists is the answer instead of a second copy of it.
+        $existing = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', (string) $attributes['doctor_profile_id'])
+            ->where('provider_service_id', (string) $attributes['provider_service_id'])
+            ->where('branch_id', $branchId)
+            ->value('id');
+
+        if (is_string($existing)) {
+            return $existing;
+        }
+
         $id = (string) Str::uuid();
         $now = now();
 
