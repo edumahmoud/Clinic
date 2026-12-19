@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-race.patch",
-  "commit_message": "A race probe that runs twenty separate processes",
+  "patch_file": "clinicflow-loginphoto.patch",
+  "commit_message": "The login response carries the account picture",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 92
+  "attempt": 93
 }
