@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "buildCommand": "php artisan route:cache && php artisan view:cache",
   "functions": {
     "api/index.php": {
       "runtime": "vercel-php@0.8.0",
