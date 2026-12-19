@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-t2.patch",
-  "commit_message": "The race needs a free slot to race over",
+  "patch_file": "clinicflow-race.patch",
+  "commit_message": "A race probe that runs twenty separate processes",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 91
+  "attempt": 92
 }
