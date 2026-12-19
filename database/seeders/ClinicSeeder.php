@@ -56,21 +56,15 @@ final class ClinicSeeder extends Seeder
         $reception = $this->account('reception@clinicflow.test', 'استقبال العيادة', '+201000000102');
         $this->membership($reception, 'booking_employee', ['operations', 'finance']);
 
-        // The categories a dental centre starts with: the eight it works in today, and
-        // four it may open later, seeded inactive so they are ready and not shown. The
+        // The categories a dental centre starts with, in the order the owner chose. The
         // centre renames, reorders and adds its own from the dashboard, with no release.
-        $checkup = $this->serviceCategory('الكشف والوقاية', 1);
-        $this->serviceCategory('الحشو والترميم', 2);
-        $this->serviceCategory('علاج الجذور والأعصاب', 3);
-        $this->serviceCategory('الجراحة والخلع', 4);
-        $this->serviceCategory('التركيبات والتيجان والجسور', 5);
-        $orthodontics = $this->serviceCategory('التقويم', 6);
-        $this->serviceCategory('التجميل والتبييض', 7);
-        $this->serviceCategory('أسنان الأطفال', 8);
-        $this->serviceCategory('زراعة الأسنان', 9, false);
-        $this->serviceCategory('علاج اللثة', 10, false);
-        $this->serviceCategory('الأشعة والتشخيص', 11, false);
-        $this->serviceCategory('الطوارئ', 12, false);
+        $checkup = $this->serviceCategory('كشف', 1);
+        $this->serviceCategory('حشو', 2);
+        $this->serviceCategory('جراحة', 3);
+        $orthodontics = $this->serviceCategory('تقويم', 4);
+        $this->serviceCategory('تجميل', 5);
+        $this->serviceCategory('أطفال', 6);
+        $this->serviceCategory('علاج اللثة', 7);
 
         $consult = $this->service('CONSULT', 'أسنان', 'Consultation', 30, $checkup);
         $followUp = $this->service('FOLLOWUP', 'متابعة', 'Follow-up visit', 20, $checkup);
@@ -362,9 +356,6 @@ final class ClinicSeeder extends Seeder
         return $doctorId;
     }
 
-    /**
-     * @return array{id: string, minutes: int}
-     */
     /** One category the centre sorts its services by; idempotent by name. */
     private function serviceCategory(string $name, int $sortOrder, bool $isActive = true): string
     {
@@ -393,6 +384,9 @@ final class ClinicSeeder extends Seeder
         return $id;
     }
 
+    /**
+     * @return array{id: string, minutes: int}
+     */
     private function service(string $code, string $nameAr, string $nameEn, int $minutes, ?string $categoryId = null): array
     {
         $existing = DB::table('provider_services')
