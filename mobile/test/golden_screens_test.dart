@@ -209,7 +209,7 @@ void main() {
   testWidgets('golden: sign in with a centre brand, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'عيادة النور',
+      name: 'مركز نعمة لطب الأسنان',
       icon: 'assets/branding/center_icon.png',
     );
     addTearDown(() => AppConfig.overrideCenter());
@@ -466,7 +466,7 @@ void main() {
   testWidgets('golden: one clinic, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'عيادة النور',
+      name: 'مركز نعمة لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -475,7 +475,7 @@ void main() {
     final backend = FakeBackend();
     backend.providers.add(<String, dynamic>{
       'id': FakeBackend.previewProviderId,
-      'display_name': 'عيادة النور',
+      'display_name': 'مركز نعمة لطب الأسنان',
       'provider_type': 'clinic',
       'country_code': 'EG',
       'default_currency': 'EGP',
@@ -494,7 +494,7 @@ void main() {
   testWidgets('golden: the centre doctors, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'عيادة النور',
+      name: 'مركز نعمة لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -503,7 +503,7 @@ void main() {
     final backend = FakeBackend();
     backend.providers.add(<String, dynamic>{
       'id': FakeBackend.previewProviderId,
-      'display_name': 'عيادة النور',
+      'display_name': 'مركز نعمة لطب الأسنان',
       'provider_type': 'clinic',
       'country_code': 'EG',
       'default_currency': 'EGP',
@@ -515,7 +515,7 @@ void main() {
       harness.screen(
         DoctorsPage(
           providerId: FakeBackend.previewProviderId,
-          providerName: 'عيادة النور',
+          providerName: 'مركز نعمة لطب الأسنان',
         ),
       ),
     );
@@ -528,8 +528,8 @@ void main() {
 
   testWidgets('golden: the centre home with its bar, Arabic', (tester) async {
     AppConfig.overrideCenter(
-      id: FakeBackend.previewProviderId,
-      name: 'عيادة النور',
+      id: FakeBackend.departmentProviderId,
+      name: 'مركز نعمة لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -537,8 +537,8 @@ void main() {
     addTearDown(tester.view.reset);
     final backend = FakeBackend();
     backend.providers.add(<String, dynamic>{
-      'id': FakeBackend.previewProviderId,
-      'display_name': 'عيادة النور',
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز نعمة لطب الأسنان',
       'provider_type': 'clinic',
       'country_code': 'EG',
       'default_currency': 'EGP',
@@ -558,7 +558,7 @@ void main() {
   testWidgets('golden: the departments grid, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'عيادة النور',
+      name: 'مركز نعمة لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -567,7 +567,7 @@ void main() {
     final backend = FakeBackend();
     backend.providers.add(<String, dynamic>{
       'id': FakeBackend.departmentProviderId,
-      'display_name': 'عيادة النور',
+      'display_name': 'مركز نعمة لطب الأسنان',
       'provider_type': 'clinic',
       'country_code': 'EG',
       'default_currency': 'EGP',
@@ -579,7 +579,7 @@ void main() {
       harness.screen(
         DepartmentsPage(
           providerId: FakeBackend.departmentProviderId,
-          providerName: 'عيادة النور',
+          providerName: 'مركز نعمة لطب الأسنان',
         ),
       ),
     );
@@ -594,7 +594,7 @@ void main() {
   testWidgets('golden: the doctors of one department, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'عيادة النور',
+      name: 'مركز نعمة لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -603,7 +603,7 @@ void main() {
     final backend = FakeBackend();
     backend.providers.add(<String, dynamic>{
       'id': FakeBackend.departmentProviderId,
-      'display_name': 'عيادة النور',
+      'display_name': 'مركز نعمة لطب الأسنان',
       'provider_type': 'clinic',
       'country_code': 'EG',
       'default_currency': 'EGP',
@@ -615,7 +615,7 @@ void main() {
       harness.screen(
         DepartmentDoctorsPage(
           providerId: FakeBackend.departmentProviderId,
-          providerName: 'عيادة النور',
+          providerName: 'مركز نعمة لطب الأسنان',
           category: 'exam',
           catalogue: ClinicCatalogue.fromJson(
             backend.departmentCatalogue(FakeBackend.departmentProviderId),
@@ -683,7 +683,7 @@ void main() {
       harness.screen(
         ServiceDoctorsPage(
           serviceName: 'أسنان',
-          providerName: 'عيادة النور',
+          providerName: 'مركز نعمة لطب الأسنان',
           offerings: offerings,
         ),
       ),
@@ -709,7 +709,7 @@ void main() {
             startsAt: DateTime(2027, 3, 10, 10),
             endsAt: DateTime(2027, 3, 10, 10, 30),
           ),
-          providerName: 'عيادة النور',
+          providerName: 'مركز نعمة لطب الأسنان',
           serviceName: 'أسنان',
         ),
       ),

@@ -20,7 +20,7 @@ FakeBackend centreBackend() {
   final backend = FakeBackend();
   backend.providers.add(<String, dynamic>{
     'id': FakeBackend.previewProviderId,
-    'display_name': 'عيادة النور',
+    'display_name': 'مركز نعمة لطب الأسنان',
     'provider_type': 'clinic',
     'country_code': 'EG',
     'default_currency': 'EGP',
@@ -40,7 +40,7 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'عيادة النور',
+      name: 'مركز نعمة لطب الأسنان',
     );
     final harness = Harness(backend: centreBackend());
     await harness.signIn();
@@ -54,7 +54,7 @@ void main() {
     // skipOffstage: false, because a marketplace tab lives offstage in the
     // shell's IndexedStack and a default finder would not see it either way.
     expect(find.byType(SearchPage, skipOffstage: false), findsNothing);
-    expect(find.text('عيادة النور'), findsWidgets);
+    expect(find.text('مركز نعمة لطب الأسنان'), findsWidgets);
     // The centre's own catalogue: its doctors, its services, its branch.
     expect(find.text('Dr. Hala Mansour'), findsWidgets);
     expect(find.text('أسنان'), findsWidgets);
@@ -69,7 +69,7 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'عيادة النور',
+      name: 'مركز نعمة لطب الأسنان',
     );
     final harness = Harness(backend: centreBackend());
     await harness.signIn();

@@ -3,7 +3,7 @@
 #
 #   tools/build_center.sh \
 #     --provider d5eb2c1a-3d0f-4217-81fd-cd028ebe1760 \
-#     --name "عيادة النور" \
+#     --name "مركز نعمة لطب الأسنان" \
 #     --icon centers/nour/icon.png \
 #     --package com.clinicflow.nour
 #

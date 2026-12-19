@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/tooth_icon.dart';
 import '../../appointments/ui/medical_record_tab.dart';
 import '../../appointments/ui/my_bookings_page.dart';
 import '../../departments/ui/departments_page.dart';
@@ -348,14 +349,14 @@ class _TabButton extends StatelessWidget {
                   // The disc is drawn from the top of the bar's own box, so it
                   // stands proud of the band; the label keeps the bottom.
                   Positioned(
-                    top: -_BottomBar._lift + 2,
+                    top: -_BottomBar._lift + 4,
                     child: AnimatedScale(
                       scale: active ? 1.06 : 1,
                       duration: duration,
                       curve: Curves.easeOutCubic,
                       child: Container(
-                        width: 54,
-                        height: 54,
+                        width: 50,
+                        height: 50,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: AppColors.primary,
@@ -371,22 +372,24 @@ class _TabButton extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: Icon(
-                          active
-                              ? destination.selectedIcon
-                              : destination.icon,
-                          size: 28,
-                          color: Colors.white,
-                        ),
+                        // Home is a tooth, not a house: it is a dental
+                        // centre's app. Drawn, so it stays sharp at any size.
+                        child: const ToothIcon(size: 26, color: Colors.white),
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: AnimatedDefaultTextStyle(
-                      duration: duration,
-                      style: labelStyle,
-                      child: Text(destination.label, maxLines: 1),
+                  // The label sits on the bar's own surface, under the disc,
+                  // never across it.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 4,
+                    child: Center(
+                      child: AnimatedDefaultTextStyle(
+                        duration: duration,
+                        style: labelStyle,
+                        child: Text(destination.label, maxLines: 1),
+                      ),
                     ),
                   ),
                 ],

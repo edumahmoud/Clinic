@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
@@ -473,42 +474,11 @@ class _BranchCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
 
-    final details = branch.address != null || branch.hours != null;
     final count = branch.services.length == 1
         ? l10n.t('home.branchServiceOne')
         : l10n.t('home.branchServices', <String, Object?>{
             'count': branch.services.length,
           });
-
-    // Nothing but a name: one line, the way a shop lists its second branch.
-    if (!details) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
-          children: <Widget>[
-            const Icon(Icons.place_outlined, size: 16, color: AppColors.muted),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                branch.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.text,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              count,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
-            ),
-          ],
-        ),
-      );
-    }
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -591,6 +561,36 @@ class _BranchCard extends StatelessWidget {
               ],
             ),
           ],
+          if (branch.lat != null && branch.lng != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            // The pin goes to the clipboard, so it can be pasted into any maps
+            // app. Opening one directly needs a plugin the app does not carry.
+            TextButton.icon(
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.maybeOf(context);
+                await Clipboard.setData(
+                  ClipboardData(
+                    text: 'https://maps.google.com/?q=${branch.lat},${branch.lng}',
+                  ),
+                );
+                messenger?.showSnackBar(
+                  SnackBar(content: Text(l10n.t('home.directionsCopied'))),
+                );
+              },
+              icon: const Icon(Icons.directions_outlined, size: 18),
+              label: Text(l10n.t('home.directions')),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, 34),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: AppColors.primary,
+                textStyle: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -663,23 +663,32 @@ class _CategoryChips extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  // Every circle is the same size: the ring's 2.5 is always
-                  // reserved, and choosing one only colours it.
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
+                  // One disc of exactly 76 for every category; the chosen
+                  // one wears a ring drawn on top, so nothing changes size.
+                  SizedBox(
                     width: _size,
                     height: _size,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: active ? AppColors.primary : Colors.transparent,
-                        width: 2.5,
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(2.5),
-                      child: _disc(entry.key),
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned.fill(child: _disc(entry.key)),
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: active
+                                      ? AppColors.primary
+                                      : Colors.transparent,
+                                  width: 2.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: _captionGap),
