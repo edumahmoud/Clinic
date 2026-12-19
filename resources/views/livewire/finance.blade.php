@@ -7,11 +7,11 @@
             <div class="row">
                 <div>
                     <label for="from">{{ __('app.finance.from') }}</label>
-                    <input id="from" type="date" wire:model="from">
+                    <input id="from" type="text" dir="ltr" maxlength="10" placeholder="YYYY-MM-DD" wire:model="from">
                 </div>
                 <div>
                     <label for="to">{{ __('app.finance.to') }}</label>
-                    <input id="to" type="date" wire:model="to">
+                    <input id="to" type="text" dir="ltr" maxlength="10" placeholder="YYYY-MM-DD" wire:model="to">
                 </div>
             </div>
             <button type="submit" wire:loading.attr="disabled">{{ __('app.finance.show') }}</button>
