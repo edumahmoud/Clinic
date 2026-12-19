@@ -1,0 +1,18 @@
+=== tests log (tail) ===
+
+
+An error occurred inside PHPUnit.
+
+Message:  syntax error, unexpected token "<<"
+Location: /home/runner/work/Clinic/Clinic/tests/Feature/PatientCodeDeliveryTimingTest.php:41
+
+#0 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Runner/TestSuiteLoader.php(49): PHPUnit\Runner\TestSuiteLoader->loadSuiteClassFile()
+#1 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(242): PHPUnit\Runner\TestSuiteLoader->load()
+#2 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Configuration/Xml/TestSuiteMapper.php(104): PHPUnit\Framework\TestSuite->addTestFile()
+#3 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Configuration/TestSuiteBuilder.php(75): PHPUnit\TextUI\XmlConfiguration\TestSuiteMapper->map()
+#4 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Application.php(387): PHPUnit\TextUI\Configuration\TestSuiteBuilder->build()
+#5 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Application.php(196): PHPUnit\TextUI\Application->buildTestSuite()
+#6 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#7 {main}
+=== smoke log (tail) ===
+no smoke log
