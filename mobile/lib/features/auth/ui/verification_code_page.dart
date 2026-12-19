@@ -48,7 +48,8 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
 
   void _startCountdown() {
     _timer?.cancel();
-    setState(() => _secondsLeft = widget.challenge.expiresInSeconds.clamp(0, 600));
+    setState(() =>
+        _secondsLeft = widget.challenge.resendAfterSeconds.clamp(0, 600));
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
       if (!mounted) {
         timer.cancel();

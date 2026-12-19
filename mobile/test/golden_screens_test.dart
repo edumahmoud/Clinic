@@ -197,7 +197,7 @@ void main() {
       phone: '+201555614624',
       onVerify: (String code) async {},
       onResend: () async {},
-      expiresInSeconds: 0,
+      resendAfterSeconds: 0,
     )));
     await _settle(tester);
     await expectLater(
@@ -428,6 +428,7 @@ void main() {
           challenge: CodeChallenge(
             phone: '+201555614624',
             expiresInSeconds: 300,
+            resendAfterSeconds: 60,
             sent: false,
             devCode: '123456',
           ),

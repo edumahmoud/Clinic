@@ -171,7 +171,7 @@ void main() {
       phone: '+201555614624',
       onVerify: (String code) async => received = code,
       onResend: () async {},
-      expiresInSeconds: 0,
+      resendAfterSeconds: 0,
     )));
     await settle(tester);
 
@@ -189,7 +189,7 @@ void main() {
       phone: '+201555614624',
       onVerify: (String code) async => calls++,
       onResend: () async {},
-      expiresInSeconds: 0,
+      resendAfterSeconds: 0,
     )));
     await settle(tester);
 

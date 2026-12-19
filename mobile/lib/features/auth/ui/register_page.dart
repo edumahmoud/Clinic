@@ -73,7 +73,7 @@ class _RegisterPageState extends State<RegisterPage> {
         MaterialPageRoute<void>(
           builder: (_) => RegistrationVerificationPage(
             phone: challenge.phone,
-            expiresInSeconds: challenge.expiresInSeconds,
+            resendAfterSeconds: challenge.resendAfterSeconds,
             devCode: challenge.demoCode,
             codeLength: challenge.codeLength,
             onVerify: (String code) => scope.session.completeRegistration(

@@ -21,7 +21,7 @@ class RegistrationVerificationPage extends StatefulWidget {
     required this.phone,
     this.onVerify,
     this.onResend,
-    this.expiresInSeconds = 300,
+    this.resendAfterSeconds = kDefaultResendSeconds,
     this.devCode,
     this.codeLength = kDefaultCodeLength,
     super.key,
@@ -34,7 +34,7 @@ class RegistrationVerificationPage extends StatefulWidget {
   final String? devCode;
   final Future<void> Function(String code)? onVerify;
   final Future<void> Function()? onResend;
-  final int expiresInSeconds;
+  final int resendAfterSeconds;
 
   /// Six, the API's own length, unless the server said something else.
   final int codeLength;
@@ -67,7 +67,7 @@ class _RegistrationVerificationPageState
 
   void _startCountdown() {
     _timer?.cancel();
-    _secondsLeft = widget.expiresInSeconds.clamp(0, 600);
+    _secondsLeft = widget.resendAfterSeconds.clamp(0, 600);
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
       if (!mounted) {
         timer.cancel();

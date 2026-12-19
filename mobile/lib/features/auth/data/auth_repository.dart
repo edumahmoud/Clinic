@@ -18,6 +18,10 @@ class AuthSession {
 /// The API's own code length (`patient_login.code_digits`).
 const int kDefaultCodeLength = 6;
 
+/// How long the app waits before it offers to send another code. The server
+/// owns this (`resend_after`); a minute is the fallback.
+const int kDefaultResendSeconds = 60;
+
 /// What starting a registration answers: the number the code went to, how long
 /// it lives, and whether a message actually left the building.
 class RegistrationChallenge {
@@ -27,11 +31,16 @@ class RegistrationChallenge {
     required this.sent,
     this.demoCode,
     this.codeLength = kDefaultCodeLength,
+    this.resendAfterSeconds = kDefaultResendSeconds,
   });
 
   final String phone;
   final int expiresInSeconds;
   final bool sent;
+
+  /// How long before another code may be asked for. Not the code's lifetime:
+  /// the code lives five minutes, the resend is a minute.
+  final int resendAfterSeconds;
 
   /// The code itself, on a deployment that answers seeded numbers with it so the
   /// flow can be walked without a WhatsApp message. Null everywhere else.
@@ -50,12 +59,16 @@ class CodeChallenge {
     required this.sent,
     this.devCode,
     this.codeLength = kDefaultCodeLength,
+    this.resendAfterSeconds = kDefaultResendSeconds,
   });
 
   final String phone;
   final int expiresInSeconds;
   final bool sent;
   final String? devCode;
+
+  /// How long before another code may be asked for, as the server said it.
+  final int resendAfterSeconds;
 
   /// How many digits the code has. The API issues six
   /// (`patient_login.code_digits`); it does not send the number yet, so the
@@ -111,6 +124,7 @@ class AuthRepository {
       sent: json['sent'] == true,
       demoCode: json['demo_code'] as String?,
       codeLength: _codeLength(json),
+      resendAfterSeconds: _resendAfter(json),
     );
   }
 
@@ -137,6 +151,21 @@ class AuthRepository {
       }
     }
     return kDefaultCodeLength;
+  }
+
+  /// How long the server wants the app to wait before resending, in seconds.
+  int _resendAfter(Map<String, dynamic> json) {
+    for (final String key in <String>[
+      'resend_after',
+      'resend_after_seconds',
+      'resend_in',
+    ]) {
+      final int? seconds = int.tryParse('${json[key] ?? ''}');
+      if (seconds != null && seconds > 0) {
+        return seconds.clamp(1, 600);
+      }
+    }
+    return kDefaultResendSeconds;
   }
 
   /// The lifetime the server gave the code, whichever way it said it.
@@ -167,6 +196,7 @@ class AuthRepository {
       sent: json['sent'] == true,
       devCode: json['code'] as String?,
       codeLength: _codeLength(json),
+      resendAfterSeconds: _resendAfter(json),
     );
   }
 
