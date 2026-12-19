@@ -1,0 +1,183 @@
+<div>
+    <x-shell
+        :clinic="$clinic"
+        :branch-name="$branchName"
+        :heading="__('app.desk.title')"
+        :sub="__('app.desk.sub')"
+        :role="$roleLabel"
+        :provider="$provider"
+        :branch="$branch"
+    >
+        <div class="stats">
+            <x-ui.stat :label="__('app.appointment_status.confirmed')" :value="$counts['expected']" :foot="__('app.desk.step.check-in')" />
+            <x-ui.stat :label="__('app.appointment_status.checked_in')" :value="$counts['arrived']" :foot="__('app.desk.step.start')" />
+            <x-ui.stat :label="__('app.appointment_status.in_progress')" :value="$counts['waiting']" :foot="__('app.desk.step.record')" />
+            <x-ui.stat :label="__('app.appointment_status.completed')" :value="$counts['done']" :foot="__('app.desk.step.complete')" />
+        </div>
+
+        <div class="split">
+            <section class="card">
+                <div class="card-head">
+                    <h2>{{ __('app.desk.title') }}</h2>
+                    <span class="chip"><span class="num">{{ $day }}</span> · {{ \App\Support\ShellContext::timezoneLabel($timezone) }}</span>
+                </div>
+
+                @if ($notice !== null)
+                    <div class="card-body tight">
+                        <p class="notice" role="status">{{ $notice }}</p>
+                    </div>
+                @endif
+
+                @if ($refusal !== null)
+                    <div class="card-body tight">
+                        <p class="alert" role="alert">{{ $refusal }}</p>
+                    </div>
+                @endif
+
+                @unless ($gateOpen)
+                    <div class="card-body tight">
+                        <p class="gate">{{ __('app.desk.gate_closed') }}</p>
+                    </div>
+                @endunless
+
+                @if ($appointments === [])
+                    <x-ui.empty
+                        icon="○"
+                        :title="__('app.desk.empty')"
+                        :text="__('app.desk.empty_hint')"
+                    >
+                        <x-slot:action>
+                            <a class="btn btn-secondary btn-sm" href="{{ route('app.home') }}">{{ __('app.workspace') }}</a>
+                        </x-slot:action>
+                    </x-ui.empty>
+                @else
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>{{ __('app.desk.time') }}</th>
+                                <th>{{ __('app.desk.patient') }}</th>
+                                <th>{{ __('app.desk.doctor') }}</th>
+                                @if ($branch === null)
+                                    <th>{{ __('app.desk.branch') }}</th>
+                                @endif
+                                <th>{{ __('app.desk.reference') }}</th>
+                                <th>{{ __('app.status') }}</th>
+                                <th class="cell-actions">{{ __('app.next_step') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($appointments as $appointment)
+                                <tr wire:key="appointment-{{ $appointment['id'] }}">
+                                    <td class="num nowrap">{{ $appointment['time'] }}</td>
+                                    <td>
+                                        {{ $appointment['patient_name'] }}
+                                    </td>
+                                    <td>{{ $appointment['doctor_name'] }}</td>
+                                    @if ($branch === null)
+                                        <td>{{ $appointment['branch_name'] }}</td>
+                                    @endif
+                                    <td class="num nowrap">{{ $appointment['reference'] }}</td>
+                                    <td>
+                                        <x-ui.badge :variant="match ($appointment['status']) {
+                                            'confirmed' => 'info',
+                                            'checked_in', 'in_progress' => 'warn',
+                                            'completed' => 'ok',
+                                            default => 'neutral',
+                                        }">
+                                            {{ __('app.appointment_status.'.$appointment['status']) }}
+                                        </x-ui.badge>
+                                    </td>
+                                    <td class="cell-actions">
+                                        @if ($appointment['status'] === 'in_progress' && ! $appointment['has_record'])
+                                            <span class="who" style="text-align: end; margin-bottom: 6px;">
+                                                <strong>{{ __('app.desk.waiting_record') }}</strong>
+                                                <small>{{ __('app.desk.waiting_record_reason') }}</small>
+                                            </span>
+                                        @endif
+
+                                        @if ($appointment['actions'] === [])
+                                            <span class="muted">—</span>
+                                        @endif
+
+                                        <span class="row" style="justify-content: flex-end;">
+                                            @foreach ($appointment['actions'] as $action)
+                                                <button
+                                                    type="button"
+                                                    class="btn {{ $action === 'no-show' ? 'btn-secondary' : 'btn-primary' }} btn-sm"
+                                                    wire:click="act('{{ $appointment['id'] }}', '{{ $action }}')"
+                                                    wire:loading.attr="disabled"
+                                                    wire:target="act"
+                                                >{{ __('app.desk.action.'.$action) }}</button>
+                                            @endforeach
+                                        </span>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </section>
+
+            <aside class="stack">
+                <div class="card">
+                    <div class="card-head"><h2>{{ __('app.desk.progress') }}</h2></div>
+                    <div class="card-body">
+                        <div class="steps">
+                            <div class="step">
+                                <span class="bullet">1</span>
+                                <div>
+                                    <p class="label">{{ __('app.desk.step.check-in') }}</p>
+                                    <p class="note">{{ $counts['expected'] }} {{ __('app.appointment_status.confirmed') }}</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <span class="bullet">2</span>
+                                <div>
+                                    <p class="label">{{ __('app.desk.step.start') }}</p>
+                                    <p class="note">{{ $counts['arrived'] }} {{ __('app.appointment_status.checked_in') }}</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <span class="bullet">3</span>
+                                <div>
+                                    <p class="label">{{ __('app.desk.step.record') }}</p>
+                                    <p class="note">{{ $counts['waiting'] }} {{ __('app.appointment_status.in_progress') }}</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <span class="bullet">4</span>
+                                <div>
+                                    <p class="label">{{ __('app.desk.step.complete') }}</p>
+                                    <p class="note">{{ $counts['done'] }} {{ __('app.appointment_status.completed') }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @php($waiting = array_values(array_filter($appointments, static fn (array $row): bool => $row['status'] === 'in_progress' && ! $row['has_record'])))
+                <div class="card">
+                    <div class="card-head"><h2>{{ __('app.desk.waiting_record') }}</h2></div>
+                    <div class="card-body">
+                        @if ($waiting === [])
+                            <p class="muted small">{{ __('app.desk.no_waiting') }}</p>
+                        @else
+                            <div class="list">
+                                @foreach ($waiting as $row)
+                                    <div class="list-item" wire:key="waiting-{{ $row['id'] }}">
+                                        <span class="n">!</span>
+                                        <div>
+                                            <p>{{ $row['patient_name'] }}</p>
+                                            <small class="num">{{ $row['time'] }} · {{ $row['doctor_name'] }}</small>
+                                            <small>{{ __('app.desk.waiting_record_reason') }}</small>
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            </aside>
+        </div>
+    </x-shell>
+</div>

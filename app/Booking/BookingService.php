@@ -43,8 +43,17 @@ final class BookingService
         'completed',
     ];
 
-    /** Appointment statuses a cancellation or a reschedule may move away from. */
+    /** Appointment statuses a cancellation may move away from. */
     private const LIVE_STATUSES = ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in'];
+
+    /**
+     * Appointment statuses a reschedule may move away from.
+     *
+     * `checked_in` is deliberately absent: a patient who is already in the building is
+     * not moved to another day, and copying `checked_in` onto the new appointment would
+     * let `start` and `complete` run on a future visit with no arrival at all.
+     */
+    private const RESCHEDULABLE_STATUSES = ['pending_approval', 'awaiting_payment', 'confirmed'];
 
     private const ACTOR_ROLES = [
         AppointmentHistory::PATIENT,
@@ -71,7 +80,7 @@ final class BookingService
         }
 
         try {
-            return DB::transaction(function () use (
+            $result = DB::transaction(function () use (
                 $providerId,
                 $slotId,
                 $patientId,
@@ -159,6 +168,24 @@ final class BookingService
                 }
 
                 if (($lockedRow['status'] ?? null) !== 'open') {
+                    return new BookingResult('slot_unavailable', null, 'slot_not_open');
+                }
+
+                // A slot the clock has passed is not bookable, whatever its status says.
+                if (CarbonImmutable::parse((string) $lockedRow['starts_at'], 'UTC')->lessThanOrEqualTo(now())) {
+                    return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
+                }
+
+                // The slot's own schedule version has to be the published one: republishing
+                // a doctor's week retires the old slots, and a stale id must not book a time
+                // the clinic no longer works.
+                $currentVersion = DB::table('doctor_schedules')
+                    ->where('provider_id', $providerId)
+                    ->where('offering_id', (string) $lockedRow['offering_id'])
+                    ->where('status', 'published')
+                    ->max('schedule_version');
+
+                if ($currentVersion !== null && (int) $lockedRow['schedule_version'] !== (int) $currentVersion) {
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
@@ -287,6 +314,16 @@ final class BookingService
 
                 return new BookingResult($status, $appointmentId, null, false, true, $reference);
             });
+
+            // A retry that arrives while its own first attempt is still committing sees
+            // the reservation the first attempt created and would answer 409 for a
+            // booking that exists. The first transaction has committed by now, so one
+            // re-read of the idempotency record turns the refusal into the replay.
+            if ($result->reason === 'slot_already_reserved') {
+                return $this->findIdempotentResult($actorUserId, $keyHash, $fingerprint) ?? $result;
+            }
+
+            return $result;
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, $keyHash, $fingerprint);
         }
@@ -537,8 +574,8 @@ final class BookingService
                 $current = (array) $locked;
                 $status = (string) $current['status'];
 
-                if (! in_array($status, self::LIVE_STATUSES, true)) {
-                    return new BookingResult('conflict', null, 'appointment_not_cancellable');
+                if (! in_array($status, self::RESCHEDULABLE_STATUSES, true)) {
+                    return new BookingResult('conflict', null, 'appointment_not_reschedulable');
                 }
 
                 $oldObligation = DB::table('payment_obligations')

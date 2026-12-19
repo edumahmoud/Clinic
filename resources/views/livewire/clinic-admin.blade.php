@@ -1,0 +1,246 @@
+<div>
+    <x-shell
+        :provider="$provider"
+        :heading="__('app.admin.title')"
+        :sub="__('app.admin.hint')"
+    >
+        @if ($notice !== null)
+            <p class="notice" role="status">{{ $notice }}</p>
+        @endif
+
+        @if ($refusal !== null)
+            <p class="alert" role="alert">{{ $refusal }}</p>
+        @endif
+
+        <div class="card">
+            <div class="card-head"><h2>{{ __('app.admin.branches') }}</h2></div>
+
+            @if ($branches === [])
+                <div class="card-body"><p class="muted small">{{ __('app.admin.no_branches') }}</p></div>
+            @else
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>{{ __('app.admin.code') }}</th>
+                            <th>{{ __('app.branch') }}</th>
+                            <th>{{ __('app.admin.city') }}</th>
+                            <th>{{ __('app.admin.timezone') }}</th>
+                            <th>{{ __('app.status') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($branches as $branch)
+                            <tr wire:key="branch-{{ $branch['id'] }}">
+                                <td>{{ $branch['code'] }}</td>
+                                <td>{{ $branch['name'] }}</td>
+                                <td>{{ $branch['city'] ?? '—' }}</td>
+                                <td>{{ $branch['timezone'] }}</td>
+                                <td>
+                                    <x-ui.badge :variant="$branch['status'] === 'active' ? 'ok' : 'neutral'">
+                                        {{ __('app.statuses.'.$branch['status']) }}
+                                    </x-ui.badge>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+
+            <form class="card-body" wire:submit="addBranch" novalidate>
+                <div class="form-grid">
+                    <div class="field @error('branchCode') has-error @enderror">
+                        <label for="branchCode">{{ __('app.admin.code') }}</label>
+                        <input id="branchCode" type="text" wire:model="branchCode">
+                        @error('branchCode') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('branchName') has-error @enderror">
+                        <label for="branchName">{{ __('app.branch') }}</label>
+                        <input id="branchName" type="text" wire:model="branchName">
+                        @error('branchName') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('branchCity') has-error @enderror">
+                        <label for="branchCity">{{ __('app.admin.city') }}</label>
+                        <input id="branchCity" type="text" wire:model="branchCity">
+                        @error('branchCity') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('branchTimezone') has-error @enderror">
+                        <label for="branchTimezone">{{ __('app.admin.timezone') }}</label>
+                        <input id="branchTimezone" type="text" dir="ltr" wire:model="branchTimezone">
+                        @error('branchTimezone') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_branch') }}</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2>{{ __('app.admin.services') }}</h2></div>
+
+            @if ($services === [])
+                <div class="card-body"><p class="muted small">{{ __('app.admin.no_services') }}</p></div>
+            @else
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>{{ __('app.admin.code') }}</th>
+                            <th>{{ __('app.admin.name_ar') }}</th>
+                            <th>{{ __('app.admin.name_en') }}</th>
+                            <th>{{ __('app.admin.duration') }}</th>
+                            <th>{{ __('app.status') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($services as $service)
+                            <tr wire:key="service-{{ $service['id'] }}">
+                                <td>{{ $service['code'] }}</td>
+                                <td>{{ $service['name_ar'] }}</td>
+                                <td>{{ $service['name_en'] }}</td>
+                                <td class="num">{{ $service['duration'] }}</td>
+                                <td>
+                                    <x-ui.badge :variant="$service['status'] === 'active' ? 'ok' : 'neutral'">
+                                        {{ __('app.statuses.'.$service['status']) }}
+                                    </x-ui.badge>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+
+            <form class="card-body" wire:submit="addService" novalidate>
+                <div class="form-grid">
+                    <div class="field @error('serviceCode') has-error @enderror">
+                        <label for="serviceCode">{{ __('app.admin.code') }}</label>
+                        <input id="serviceCode" type="text" wire:model="serviceCode">
+                        @error('serviceCode') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('serviceNameAr') has-error @enderror">
+                        <label for="serviceNameAr">{{ __('app.admin.name_ar') }}</label>
+                        <input id="serviceNameAr" type="text" wire:model="serviceNameAr">
+                        @error('serviceNameAr') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('serviceNameEn') has-error @enderror">
+                        <label for="serviceNameEn">{{ __('app.admin.name_en') }}</label>
+                        <input id="serviceNameEn" type="text" wire:model="serviceNameEn">
+                        @error('serviceNameEn') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('serviceDuration') has-error @enderror">
+                        <label for="serviceDuration">{{ __('app.admin.duration') }}</label>
+                        <input id="serviceDuration" type="number" wire:model="serviceDuration">
+                        @error('serviceDuration') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_service') }}</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2>{{ __('app.admin.offerings') }}</h2></div>
+
+            @if ($offerings === [])
+                <div class="card-body"><p class="muted small">{{ __('app.admin.no_offerings') }}</p></div>
+            @else
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>{{ __('app.booking.service') }}</th>
+                            <th>{{ __('app.desk.doctor') }}</th>
+                            <th>{{ __('app.desk.branch') }}</th>
+                            <th>{{ __('app.booking.price') }}</th>
+                            <th>{{ __('app.status') }}</th>
+                            <th class="cell-actions">{{ __('app.next_step') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($offerings as $offering)
+                            <tr wire:key="offering-{{ $offering['id'] }}">
+                                <td>
+                                    <span class="who">
+                                        <strong>{{ $offering['service_ar'] }}</strong>
+                                        <small>{{ $offering['service_en'] }}</small>
+                                    </span>
+                                </td>
+                                <td>{{ $offering['doctor'] }}</td>
+                                <td>{{ $offering['branch'] }}</td>
+                                <td class="money">{{ $offering['price'] }}</td>
+                                <td>
+                                    <x-ui.badge :variant="$offering['status'] === 'active' ? 'ok' : 'neutral'">
+                                        {{ __('app.statuses.'.$offering['status']) }}
+                                    </x-ui.badge>
+                                </td>
+                                <td class="cell-actions">
+                                    <a class="btn btn-secondary btn-sm" href="{{ route('schedule', ['provider' => $provider, 'offering' => $offering['id']]) }}">
+                                        {{ __('app.schedule.title') }}
+                                    </a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </div>
+
+        <div class="card" id="team">
+            <div class="card-head"><h2>{{ __('app.admin.staff') }}</h2></div>
+
+            @if ($members === [])
+                <div class="card-body"><p class="muted small">{{ __('app.admin.no_staff') }}</p></div>
+            @else
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>{{ __('app.admin.member') }}</th>
+                            <th>{{ __('app.admin.email') }}</th>
+                            <th>{{ __('app.role') }}</th>
+                            <th>{{ __('app.status') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($members as $member)
+                            <tr wire:key="member-{{ $member['membership_id'] }}">
+                                <td>{{ $member['user']['name'] ?? '—' }}</td>
+                                <td>{{ $member['user']['email'] ?? '—' }}</td>
+                                <td>
+                                    <span class="row wrap">
+                                        @foreach (($member['roles'] ?? []) as $role)
+                                            <span class="chip">{{ __('app.roles.'.$role) }}</span>
+                                        @endforeach
+                                    </span>
+                                </td>
+                                <td>
+                                    <x-ui.badge :variant="($member['status'] ?? '') === 'active' ? 'ok' : 'warn'">
+                                        {{ __('app.statuses.'.($member['status'] ?? 'inactive')) }}
+                                    </x-ui.badge>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+
+            <form class="card-body" wire:submit="addMember" novalidate>
+                <div class="inline-form">
+                    <div class="field @error('memberEmail') has-error @enderror">
+                        <label for="memberEmail">{{ __('app.admin.email') }}</label>
+                        <input id="memberEmail" type="email" dir="ltr" wire:model="memberEmail">
+                        @error('memberEmail') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('memberRole') has-error @enderror">
+                        <label for="memberRole">{{ __('app.role') }}</label>
+                        <select id="memberRole" wire:model="memberRole">
+                            <option value="booking_employee">{{ __('app.roles.booking_employee') }}</option>
+                            <option value="doctor">{{ __('app.roles.doctor') }}</option>
+                            <option value="provider_supervisor">{{ __('app.roles.provider_supervisor') }}</option>
+                        </select>
+                        @error('memberRole') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
+                </div>
+            </form>
+        </div>
+    </x-shell>
+</div>

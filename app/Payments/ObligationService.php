@@ -81,7 +81,7 @@ final class ObligationService
         string $type,
         int $amountMinor,
         string $method,
-        string $actorUserId,
+        ?string $actorUserId,
         string $idempotencyKey,
         ?string $reason = null,
     ): PaymentOutcome {
@@ -139,6 +139,17 @@ final class ObligationService
 
                     if ($amountMinor > $net) {
                         return new PaymentOutcome('conflict', $obligationId, 'refund_exceeds_paid');
+                    }
+                }
+
+                // A payment is capped at what is still owed. Taking more than the visit
+                // costs is not a bigger payment, it is a mistake, and the ledger should say
+                // so rather than report the obligation paid with a surplus inside it.
+                if ($type === self::PAYMENT) {
+                    $outstanding = (int) $row['amount_minor'] - $this->netPaid($obligationId);
+
+                    if ($amountMinor > $outstanding) {
+                        return new PaymentOutcome('conflict', $obligationId, 'payment_exceeds_outstanding');
                     }
                 }
 
@@ -273,6 +284,72 @@ final class ObligationService
         });
     }
 
+    /**
+     * Ask the ledger whether a refund may go ahead, before a gateway is told anything.
+     *
+     * A refund leaves our building: the money is gone the moment the provider accepts it,
+     * and a ledger check afterwards can only report the mistake. So the same questions the
+     * ledger will ask - is this key already spent, and is there anything left to give back
+     * - are asked first, under the obligation's own row lock.
+     *
+     * Returns null when the refund may proceed.
+     */
+    public function refundPrecheck(
+        string $providerId,
+        string $obligationId,
+        int $amountMinor,
+        string $idempotencyKey,
+    ): ?PaymentOutcome {
+        $keyHash = hash('sha256', $idempotencyKey);
+
+        return DB::transaction(function () use ($providerId, $obligationId, $amountMinor, $keyHash): ?PaymentOutcome {
+            $obligation = DB::table('payment_obligations')
+                ->where('provider_id', $providerId)
+                ->where('id', $obligationId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($obligation === null) {
+                return new PaymentOutcome('conflict', $obligationId, 'obligation_not_found');
+            }
+
+            /** @var array<string, mixed> $row */
+            $row = (array) $obligation;
+
+            if ((string) $row['state'] === 'void') {
+                return new PaymentOutcome('conflict', $obligationId, 'obligation_void');
+            }
+
+            // A retried request is answered from the ledger, not from the provider: this is
+            // the check that stops a second refund leaving the building.
+            $existing = DB::table('payment_transactions')
+                ->where('obligation_id', $obligationId)
+                ->where('idempotency_key_hash', $keyHash)
+                ->exists();
+
+            if ($existing) {
+                return new PaymentOutcome((string) $row['state'], $obligationId, null, true);
+            }
+
+            if ($amountMinor > $this->netPaid($obligationId)) {
+                return new PaymentOutcome('conflict', $obligationId, 'refund_exceeds_paid');
+            }
+
+            return null;
+        });
+    }
+
+    /**
+     * What has actually been paid against one obligation, net of refunds.
+     *
+     * Public because an online payment has to ask the same question before it names an
+     * amount: the ledger is the only place that knows.
+     */
+    public function netPaidFor(string $obligationId): int
+    {
+        return $this->netPaid($obligationId);
+    }
+
     private function netPaid(string $obligationId): int
     {
         $payments = (int) DB::table('payment_transactions')
@@ -305,7 +382,7 @@ final class ObligationService
         string $obligationId,
         string $from,
         string $to,
-        string $actorUserId,
+        ?string $actorUserId,
         ?string $reason,
         ?string $correlationId,
     ): void {
@@ -319,7 +396,9 @@ final class ObligationService
             'to_status' => $to,
             'reason' => $reason,
             'actor_user_id' => $actorUserId,
-            'actor_role' => 'provider',
+            // No user behind a gateway callback: the provider is the actor, and the
+            // ledger entry it produced is the evidence.
+            'actor_role' => $actorUserId === null ? 'system' : 'provider',
             'occurred_at' => $now,
             'correlation_id' => $correlationId,
             'created_at' => $now,

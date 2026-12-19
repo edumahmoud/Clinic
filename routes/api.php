@@ -3,15 +3,20 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\AppointmentController;
+use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
+use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
+use App\Http\Controllers\Api\PatientAuthController;
+use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\ProfileController;
@@ -37,6 +42,12 @@ Route::prefix('v1')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('auth/token', [AuthController::class, 'token'])->name('auth.token');
+
+        // Patients sign in with their phone and a one-time code: no password exists
+        // for a patient account, and the token this returns is the same one every
+        // other route accepts.
+        Route::post('auth/patient/code', [PatientAuthController::class, 'requestCode'])->name('auth.patient.code');
+        Route::post('auth/patient/verify', [PatientAuthController::class, 'verifyCode'])->name('auth.patient.verify');
     });
 
     // A signed link is the whole authorisation for this one route: it is minted for a
@@ -44,6 +55,20 @@ Route::prefix('v1')->group(function (): void {
     Route::get('providers/{provider}/medical-records/{record}/attachments/{attachment}/download', [MedicalRecordAttachmentController::class, 'download'])
         ->middleware('signed')
         ->name('medical-records.attachments.download');
+
+    // Redeeming a QR pass. The pass is the credential: it belongs to one appointment,
+    // works once and expires, so this route needs no session. G-06 covers it because
+    // redeeming a pass is the check-in transition.
+    Route::post('check-in/{code}', [CheckInController::class, 'redeem'])
+        ->middleware(['gate:G-06', 'throttle:120,1'])
+        ->name('check-in.redeem');
+
+    // The gateway's callback. It carries no session and no token: the signature over
+    // the body is what authenticates it, and it is checked before anything is read.
+    // Not gated: closing G-01 must not strand a payment that was already started.
+    Route::post('payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])
+        ->middleware('throttle:120,1')
+        ->name('payments.webhook');
 
     Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
@@ -82,8 +107,21 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/obligations/{obligation}/void', [PaymentController::class, 'void'])
                 ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.void');
+            // Online collection. G-01 is the merchant-of-record gate: each clinic
+            // collects on its own account, and that contracting is the owner's decision,
+            // so the routes stay behind the gate and the switch stays in configuration.
+            Route::post('providers/{provider}/obligations/{obligation}/online-payment', [OnlinePaymentController::class, 'start'])
+                ->middleware(['gate:G-01', 'provider.capability:finance', 'throttle:bookings'])
+                ->name('providers.obligations.online-payment');
+            Route::post('providers/{provider}/obligations/{obligation}/online-refund', [OnlinePaymentController::class, 'refund'])
+                ->middleware(['gate:G-01', 'provider.capability:finance', 'throttle:bookings'])
+                ->name('providers.obligations.online-refund');
             // G-06: the transition truth table still needs the owner's confirmation of
             // payment-first approval behaviour, so the route is gated.
+            // The QR pass for one visit: staff issue it, the patient redeems it.
+            Route::post('providers/{provider}/appointments/{appointment}/check-in-code', [CheckInController::class, 'issue'])
+                ->middleware(['gate:G-06', 'provider.capability:operations'])
+                ->name('providers.appointments.check-in-code');
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->middleware(['gate:G-06', 'provider.capability:operations'])
                 ->whereIn('action', ['check-in', 'start', 'complete', 'no-show'])
@@ -135,6 +173,11 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/branches', [ProviderCatalogueController::class, 'indexBranches'])
                 ->name('providers.branches.index');
 
+            Route::middleware('provider.audit')->group(function (): void {
+                Route::get('providers/{provider}/audit-log', [AuditLogController::class, 'index'])
+                    ->name('providers.audit-log');
+            });
+
             Route::middleware('provider.staff')->group(function (): void {
                 Route::post('providers/{provider}/branches', [ProviderCatalogueController::class, 'storeBranch'])
                     ->name('providers.branches.store');
@@ -163,8 +206,10 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('provider.capability:operations')
                 ->name('providers.patients.index');
 
-            // Staff management: supervisor only, on top of active membership.
-            Route::middleware('provider.staff')->group(function (): void {
+            // Staff management: supervisor only, on top of active membership, and rate
+            // limited because adding a member answers whether an address has an account
+            // (P23-08): a throttle is the interim bound until invitations exist.
+            Route::middleware(['provider.staff', 'throttle:30,1'])->group(function (): void {
                 Route::get('providers/{provider}/members', [ProviderStaffController::class, 'index'])
                     ->name('providers.members.index');
                 Route::post('providers/{provider}/members', [ProviderStaffController::class, 'store'])
@@ -191,6 +236,11 @@ Route::prefix('v1')->group(function (): void {
         // needs to open the right dashboard.
         Route::get('me/memberships', [MeMembershipController::class, 'index'])->name('me.memberships.index');
 
+        // The patient's own profile for the mobile app: read it, and update the name,
+        // the sign-in phone, the date of birth and the email.
+        Route::get('patient/profile', [PatientProfileController::class, 'show'])->name('patient.profile.show');
+        Route::patch('patient/profile', [PatientProfileController::class, 'update'])->name('patient.profile.update');
+
         // The caller's own patient and doctor records: a booking needs a patient id
         // and an offering needs a doctor profile.
         Route::get('me/patient', [ProfileController::class, 'showPatient'])->name('me.patient.show');
@@ -209,6 +259,8 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])
             ->name('me.appointments.show');
+        Route::post('me/appointments/{appointment}/cancel', [PatientAppointmentController::class, 'cancel'])
+            ->name('me.appointments.cancel');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
             ->name('me.appointments.obligation');
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])

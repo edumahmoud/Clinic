@@ -2,24 +2,89 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Web\LocaleController;
+use App\Http\Controllers\Web\LogoutController;
+use App\Livewire\BookingPage;
+use App\Livewire\ClinicAdmin;
+use App\Livewire\DoctorPanel;
+use App\Livewire\FinanceScreen;
+use App\Livewire\Login;
+use App\Livewire\MedicalRecordScreen;
+use App\Livewire\Patient\PatientAppointments;
+use App\Livewire\Patient\PatientBook;
+use App\Livewire\Patient\PatientLogin;
+use App\Livewire\ReceptionDesk;
+use App\Livewire\ScheduleEditor;
+use App\Livewire\WorkspaceHome;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 /*
-| The only HTTP surface in Phase 1 is the readiness endpoint. It proves the
-| process can reach MySQL 8.4 and reports the engine it is actually talking to,
-| so a misconfigured environment fails visibly instead of silently.
+| The web surface: the health page, one sign-in screen for every role, and the
+| screens behind it. The API stays the client contract for the Flutter app; the
+| web screens call the same services and the same authorisation, never a copy.
 */
 
 Route::get('/', function () {
     $connection = DB::connection();
-    $row = $connection->selectOne('select version() as version');
-    $server = is_object($row) && property_exists($row, 'version') ? (string) $row->version : 'unknown';
 
-    return response()->json([
+    $payload = [
         'status' => 'ok',
         'engine' => $connection->getDriverName(),
-        'server_version' => $server,
         'timezone' => (string) config('app.timezone'),
-    ]);
+    ];
+
+    // The exact server version is a reconnaissance detail, so it is reported only
+    // outside production; the health of the process is what the page answers.
+    if (! app()->isProduction()) {
+        $row = $connection->selectOne('select version() as version');
+        $payload['server_version'] = is_object($row) && property_exists($row, 'version')
+            ? (string) $row->version
+            : 'unknown';
+    }
+
+    return response()->json($payload);
 })->name('health');
+
+Route::get('locale/{locale}', LocaleController::class)->name('locale.switch');
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('login', Login::class)->name('login');
+
+    // A patient signs in with their phone and a one-time code.
+    Route::get('patient/login', PatientLogin::class)->name('patient.login');
+});
+
+Route::middleware(['auth', 'account.active'])->group(function (): void {
+    Route::post('logout', LogoutController::class)->name('logout');
+
+    Route::get('app', WorkspaceHome::class)->name('app.home');
+
+    // The patient's own portal: their visits and their booking. Both read and write
+    // through the same services the API uses, and ownership is patients.user_id.
+    Route::get('patient/appointments', PatientAppointments::class)->name('patient.appointments');
+    Route::get('patient/book', PatientBook::class)->name('patient.book');
+
+    // The desk: one branch's day. Which branch a person may open is decided by
+    // ProviderAccess inside the component, from the grant, not from the URL.
+    Route::get('app/desk/{provider}/{branch?}', ReceptionDesk::class)->name('desk');
+
+    // The doctor's own list and one visit's note. The list is the caller's own profile;
+    // the note's read and write rules are the medical record service's.
+    // The clinic's setup. Opening it is the `provider_staff` gate's decision, the same
+    // one the API's staff routes carry.
+    Route::get('app/admin/{provider}', ClinicAdmin::class)->name('admin');
+
+    // The money, from the ledger. Opening it is the `provider_reports` gate's decision.
+    Route::get('app/finance/{provider}/{branch?}', FinanceScreen::class)->name('finance');
+
+    // A patient books their own visit: the page lists the marketplace's active offerings
+    // and books through BookingService, the same path the API takes.
+    Route::get('book/{provider}', BookingPage::class)->name('book');
+
+    // One offering's working week and its days off.
+    Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
+
+    Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
+    Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
+});

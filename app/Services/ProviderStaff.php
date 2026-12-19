@@ -112,6 +112,10 @@ final class ProviderStaff
             $this->grantRole($providerId, $membershipId, $role, $branchId, $actorId);
             $this->grantCapabilities($providerId, $membershipId, $capabilities, $branchId, $actorId);
 
+            if ($role === 'doctor') {
+                $this->recordAffiliation($providerId, $userId, $branchId);
+            }
+
             return $membershipId;
         });
 
@@ -162,6 +166,10 @@ final class ProviderStaff
                     ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
 
                 $this->grantRole($providerId, $membershipId, $role, null, $actorId);
+
+                if ($role === 'doctor') {
+                    $this->recordAffiliation($providerId, (string) $membership['user_id'], null);
+                }
             }
 
             if ($capabilities !== null) {
@@ -384,6 +392,57 @@ final class ProviderStaff
         if ($targetIsSupervisor) {
             throw new StaffRefused('supervisor_required', 403);
         }
+    }
+
+    /**
+     * Adding a doctor is what makes the doctor the provider's doctor.
+     *
+     * `doctor_affiliations` is the documented link between a doctor and a provider, and
+     * an offering may only be built for an affiliated doctor, so the row is written here,
+     * in the same transaction as the membership that justifies it.
+     */
+    private function recordAffiliation(string $providerId, string $userId, ?string $branchId): void
+    {
+        $doctorProfileId = DB::table('doctor_profiles')->where('user_id', $userId)->value('id');
+
+        if (! is_string($doctorProfileId)) {
+            return;
+        }
+
+        $existing = DB::table('doctor_affiliations')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorProfileId)
+            ->value('id');
+
+        $now = now();
+
+        if (is_string($existing)) {
+            DB::table('doctor_affiliations')
+                ->where('provider_id', $providerId)
+                ->where('id', $existing)
+                ->update([
+                    'branch_id' => $branchId,
+                    'status' => 'active',
+                    'verification_status' => 'verified',
+                    'starts_at' => $now,
+                    'ends_at' => null,
+                    'updated_at' => $now,
+                ]);
+
+            return;
+        }
+
+        DB::table('doctor_affiliations')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'doctor_profile_id' => $doctorProfileId,
+            'branch_id' => $branchId,
+            'status' => 'active',
+            'verification_status' => 'verified',
+            'starts_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
     }
 
     private function grantRole(string $providerId, string $membershipId, string $role, ?string $branchId, string $actorId): void

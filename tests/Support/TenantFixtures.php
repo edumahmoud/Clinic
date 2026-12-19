@@ -130,6 +130,10 @@ trait TenantFixtures
     {
         $id = (string) Str::uuid();
 
+        // A provider may only sell for a doctor who works there, so the fixture records
+        // the affiliation the staff flow would have recorded.
+        $this->makeAffiliation($providerId, $doctorId, $branchId);
+
         DB::table('doctor_service_branches')->insert([
             'id' => $id,
             'provider_id' => $providerId,
@@ -147,8 +151,48 @@ trait TenantFixtures
         return $id;
     }
 
+    protected function makeAffiliation(string $providerId, string $doctorId, ?string $branchId = null): string
+    {
+        $existing = DB::table('doctor_affiliations')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorId)
+            ->value('id');
+
+        if (is_string($existing)) {
+            return $existing;
+        }
+
+        $id = (string) Str::uuid();
+
+        DB::table('doctor_affiliations')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'doctor_profile_id' => $doctorId,
+            'branch_id' => $branchId,
+            'status' => 'active',
+            'verification_status' => 'verified',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $id;
+    }
+
     protected function makeSchedule(string $providerId, string $offeringId, int $version = 1): string
     {
+        // Idempotent: a test may ask for the same week twice, and the schema has one row
+        // per (provider, offering, version).
+        $existing = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('schedule_version', $version)
+            ->value('id');
+
+        if (is_string($existing)) {
+            return $existing;
+        }
+
         $id = (string) Str::uuid();
 
         DB::table('doctor_schedules')->insert([

@@ -218,7 +218,7 @@ final class MedicalRecordApiTest extends TestCase
         // The log holds no clinical content: nothing to leak, nothing to correct.
         $columns = Schema::getColumnListing('medical_record_access_log');
         $this->assertSame(
-            ['id', 'provider_id', 'appointment_id', 'actor_user_id', 'actor_role', 'occurred_at'],
+            ['id', 'provider_id', 'appointment_id', 'attachment_id', 'actor_user_id', 'actor_role', 'occurred_at'],
             $columns
         );
     }

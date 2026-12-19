@@ -182,6 +182,53 @@ final class MedicalRecordAttachmentApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_reading_an_attachment_is_recorded_in_the_access_log(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $created = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $id = (string) $created->json('attachment.id');
+
+        // Uploading is a write, not a read of anyone's record.
+        $this->assertSame(0, DB::table('medical_record_access_log')->count());
+
+        $this->authenticate($context['patient_user']);
+
+        $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/medical-record/attachments')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $log = (array) DB::table('medical_record_access_log')->first();
+
+        $this->assertSame($context['patient_user'], (string) $log['actor_user_id']);
+        $this->assertSame('patient', (string) $log['actor_role']);
+        $this->assertSame($context['appointment'], (string) $log['appointment_id']);
+        $this->assertSame($id, (string) $log['attachment_id']);
+    }
+
+    public function test_deleting_an_attachment_records_who_removed_it(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $created = $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $id = (string) $created->json('attachment.id');
+
+        $this->deleteJson($this->attachmentsPath($context).'/'.$id)->assertOk();
+
+        $row = (array) DB::table('medical_record_attachments')->where('id', $id)->first();
+
+        $this->assertNotNull($row['deleted_at']);
+        $this->assertSame($context['doctor_user'], (string) $row['deleted_by_user_id']);
+    }
+
     /**
      * @param  array<string, string>  $context
      */

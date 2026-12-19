@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow — مواعيدي</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+    <nav class="nav">
+      <span class="nav-title">العمل اليومي</span>
+      <a href="02-workspace.html"><span class="dot"></span> مساحة العمل</a>
+      <a href="03-reception.html"><span class="dot"></span> استقبال اليوم</a>
+      <a class="is-active" href="#"><span class="dot"></span> مواعيدي</a>
+      <span class="nav-title">الإدارة</span>
+      <a href="05-clinic-setup.html"><span class="dot"></span> إعداد العيادة</a>
+      <a href="#"><span class="dot"></span> الفريق</a>
+      <a href="#"><span class="dot"></span> المالية</a>
+    </nav>
+    <div class="sidebar-foot">عيادة النور · فرع المهندسين</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <span>عيادة النور</span><span class="sep">/</span>
+        <span>فرع المهندسين</span><span class="sep">/</span>
+        <strong>مواعيدي</strong>
+      </div>
+      <div class="topbar-right">
+        <span class="context-chip">عيادة النور — فرع المهندسين</span>
+        <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+        <div class="user">
+          <span class="avatar">أ</span>
+          <span class="user-meta"><strong>د. أحمد فتحي</strong><small>طبيب</small></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="titles">
+          <h1>مواعيدي</h1>
+          <span class="sub">الأحد 19 ديسمبر · 6 مواعيد · زيارتان بانتظار الملاحظة</span>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" type="button">بدء الزيارة القادمة</button>
+        </div>
+      </div>
+
+      <div class="chips">
+        <span class="chip is-on">اليوم <span class="count">6</span></span>
+        <span class="chip">هذا الأسبوع <span class="count">18</span></span>
+        <span class="chip">بانتظار الملاحظة <span class="count">2</span></span>
+      </div>
+
+            <div class="stats">
+          <div class="stat"><p class="label">مواعيد اليوم</p><p class="value">6</p><p class="foot">آخر موعد 12:30</p></div>
+          <div class="stat"><p class="label">بانتظار الملاحظة</p><p class="value">2</p><p class="foot">زيارة لا تُغلق قبلها</p></div>
+          <div class="stat"><p class="label">مكتملة</p><p class="value">1</p><p class="foot">سُجلت ملاحظتها</p></div>
+          <div class="stat"><p class="label">لم يحضر</p><p class="value">1</p><p class="foot">يحتاج قرارًا</p></div>
+      </div>
+
+      <div class="split">
+        <div class="stack">
+        <div class="card">
+          <table class="table">
+            <thead>
+              <tr><th>الوقت</th><th>المريض</th><th>الخدمة</th><th>الحالة</th><th class="cell-actions">السجل</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num" dir="ltr">10:00</td>
+                <td><span class="who">محمود رمضان<small dir="ltr">CF-VFR225</small></span></td>
+                <td>استشارة</td>
+                <td><span class="badge badge-info">وصل</span></td>
+                <td class="cell-actions"><button class="btn btn-primary btn-sm" type="button">بدء الزيارة</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">10:30</td>
+                <td><span class="who">هدى كامل<small dir="ltr">CF-PVZR9S</small></span></td>
+                <td>استشارة</td>
+                <td><span class="badge badge-warn">جاري الكشف</span></td>
+                <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">كتابة الملاحظة</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">11:00</td>
+                <td><span class="who">يوسف إبراهيم<small dir="ltr">CF-CK7844</small></span></td>
+                <td>استشارة</td>
+                <td><span class="badge badge-ok">خلص</span></td>
+                <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">عرض السجل</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">11:30</td>
+                <td><span class="who">محمود رمضان<small dir="ltr">CF-5LY4T6</small></span></td>
+                <td>متابعة</td>
+                <td><span class="badge badge-neutral">في الانتظار</span></td>
+                <td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">عرض السجل</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">12:00</td>
+                <td><span class="who">هدى كامل<small dir="ltr">CF-UY6JKY</small></span></td>
+                <td>استشارة</td>
+                <td><span class="badge badge-neutral">في الانتظار</span></td>
+                <td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">عرض السجل</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">12:30</td>
+                <td><span class="who">يوسف إبراهيم<small dir="ltr">CF-L36E53</small></span></td>
+                <td>استشارة</td>
+                <td><span class="badge badge-danger">لم يحضر</span></td>
+                <td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">عرض التفاصيل</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>متابعات مطلوبة</h2><div class="actions"><span class="badge badge-warn">2</span></div></div>
+          <table class="table">
+            <thead><tr><th>المريض</th><th>السبب</th><th>آخر زيارة</th><th class="cell-actions">الإجراء</th></tr></thead>
+            <tbody>
+              <tr><td>يوسف إبراهيم</td><td>طلب إعادة تحليل بعد أسبوعين</td><td class="num" dir="ltr">2026-12-05</td><td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">فتح السجل</button></td></tr>
+              <tr><td>هدى كامل</td><td>مراجعة نتيجة الأشعة</td><td class="num" dir="ltr">2026-11-28</td><td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">فتح السجل</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h2>ملاحظات ناقصة</h2><div class="actions"><span class="badge badge-warn">2</span></div></div>
+            <div class="card-body">
+              <div class="next-list">
+                <div class="next-item">
+                  <span class="n">1</span>
+                  <div><p>هدى كامل</p><small>جاري الكشف · <span dir="ltr">10:30</span> · بانتظار الملاحظة</small></div>
+                </div>
+                <div class="next-item">
+                  <span class="n">2</span>
+                  <div><p>محمود رمضان</p><small>متابعة · <span dir="ltr">11:30</span> · الزيارة لم تبدأ</small></div>
+                </div>
+              </div>
+              <p style="color:var(--muted);font-size:12px;margin-top:12px;">الزيارة لا تُغلق قبل كتابة الملاحظة.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>بعد الظهر</h2></div>
+            <div class="card-body">
+              <div class="empty" style="padding:24px 8px;">
+                <span class="icon">✓</span>
+                <h3>لا مواعيد بعد الساعة <span dir="ltr">13:00</span></h3>
+                <p>يومك ينتهي عند <span dir="ltr">13:00</span>. المواعيد الجديدة تظهر هنا تلقائيًا.</p>
+                <button class="btn btn-secondary btn-sm" type="button">عرض الأسبوع القادم</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

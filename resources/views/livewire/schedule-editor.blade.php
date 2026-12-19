@@ -1,0 +1,163 @@
+<div>
+    <x-shell
+        :provider="$provider"
+        :heading="__('app.schedule.title')"
+        :sub="__('app.schedule.version_label').' '.($version ?? '—').' · '.\App\Support\ShellContext::timezoneLabel($timezone)"
+    >
+        @if ($notice !== null)
+            <p class="notice" role="status">{{ $notice }}</p>
+        @endif
+
+        @if ($refusal !== null)
+            <p class="alert" role="alert">{{ $refusal }}</p>
+        @endif
+
+        <div class="card">
+            <div class="card-head"><h2>{{ __('app.schedule.current') }}</h2></div>
+
+            @php
+                $byDay = [];
+                foreach ($current as $rule) {
+                    $byDay[(int) $rule['weekday']] = $rule;
+                }
+            @endphp
+
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>{{ __('app.schedule.weekday') }}</th>
+                        <th>{{ __('app.schedule.from') }}</th>
+                        <th>{{ __('app.schedule.to') }}</th>
+                        <th>{{ __('app.schedule.break') }}</th>
+                        <th>{{ __('app.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for ($day = 0; $day < 7; $day++)
+                        @php($rule = $byDay[$day] ?? null)
+                        <tr wire:key="current-day-{{ $day }}">
+                            <td>{{ __('app.schedule.weekdays.'.$day) }}</td>
+                            <td class="num">{{ $rule['start'] ?? '—' }}</td>
+                            <td class="num">{{ $rule['end'] ?? '—' }}</td>
+                            <td class="num">
+                                @if (($rule['break_start'] ?? null) !== null)
+                                    {{ $rule['break_start'] }} – {{ $rule['break_end'] }}
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td>
+                                <x-ui.badge :variant="$rule === null ? 'neutral' : 'ok'">
+                                    {{ $rule === null ? __('app.schedule.closed') : __('app.statuses.active') }}
+                                </x-ui.badge>
+                            </td>
+                        </tr>
+                    @endfor
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2>{{ __('app.schedule.publish') }}</h2></div>
+            <form class="card-body" wire:submit="publish" novalidate>
+                <p class="muted small">{{ __('app.schedule.publish_hint') }}</p>
+
+                <div class="field" style="margin-top: var(--s4);">
+                    <label for="timezone">{{ __('app.admin.timezone') }}</label>
+                    <input id="timezone" type="text" dir="ltr" wire:model="timezone">
+                    @error('timezone') <span class="error">{{ $message }}</span> @enderror
+                </div>
+
+                <div style="margin-top: var(--s5);">
+                    <div class="week-head">
+                        <span>{{ __('app.schedule.day') }}</span>
+                        <span>{{ __('app.schedule.from') }}</span>
+                        <span>{{ __('app.schedule.to') }}</span>
+                        <span>{{ __('app.schedule.break_from') }} / {{ __('app.schedule.break_to') }}</span>
+                        <span>{{ __('app.schedule.open_day') }}</span>
+                    </div>
+
+                    @foreach ($rules as $weekday => $rule)
+                        <div class="day-row" wire:key="rule-row-{{ $weekday }}">
+                            <span class="day-name">{{ __('app.schedule.weekdays.'.$weekday) }}</span>
+                            <div class="field">
+                                <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.start">
+                            </div>
+                            <div class="field">
+                                <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.end">
+                            </div>
+                            <div class="row">
+                                <div class="field">
+                                    <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.break_start">
+                                </div>
+                                <div class="field">
+                                    <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.break_end">
+                                </div>
+                            </div>
+                            <label class="row small">
+                                <input type="checkbox" wire:model="rules.{{ $weekday }}.open">
+                                {{ __('app.schedule.open_day') }}
+                            </label>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.publish') }}</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-head"><h2>{{ __('app.schedule.leaves') }}</h2></div>
+
+            @if ($leaves === [])
+                <div class="card-body"><p class="muted small">{{ __('app.schedule.no_leaves') }}</p></div>
+            @else
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>{{ __('app.schedule.from') }}</th>
+                            <th>{{ __('app.schedule.to') }}</th>
+                            <th>{{ __('app.schedule.reason') }}</th>
+                            <th class="cell-actions">{{ __('app.next_step') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($leaves as $leave)
+                            <tr wire:key="leave-{{ $leave['id'] }}">
+                                <td class="num nowrap">{{ $leave['from'] }}</td>
+                                <td class="num nowrap">{{ $leave['to'] }}</td>
+                                <td>{{ $leave['reason'] ?? '—' }}</td>
+                                <td class="cell-actions">
+                                    <button
+                                        type="button"
+                                        class="btn btn-danger btn-sm"
+                                        wire:click="deleteLeave('{{ $leave['id'] }}')"
+                                        wire:loading.attr="disabled"
+                                    >{{ __('app.schedule.delete_leave') }}</button>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+
+            <form class="card-body" wire:submit="addLeave" novalidate>
+                <div class="inline-form">
+                    <div class="field @error('leaveDate') has-error @enderror">
+                        <label for="leaveDate">{{ __('app.schedule.day') }}</label>
+                        <input id="leaveDate" type="text" dir="ltr" maxlength="10" placeholder="YYYY-MM-DD" wire:model="leaveDate">
+                        @error('leaveDate') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('leaveReason') has-error @enderror">
+                        <label for="leaveReason">{{ __('app.schedule.reason') }}</label>
+                        <input id="leaveReason" type="text" wire:model="leaveReason">
+                        @error('leaveReason') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <button class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.add_leave') }}</button>
+                </div>
+            </form>
+        </div>
+    </x-shell>
+</div>

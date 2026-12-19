@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RecordPaymentRequest;
 use App\Http\Requests\VoidObligationRequest;
@@ -63,6 +64,7 @@ final class PaymentController extends Controller
     public function pay(RecordPaymentRequest $request, string $provider, string $obligation): JsonResponse
     {
         $user = $this->user($request);
+        $this->authorizeBranch($request, $provider, $obligation, 'finance');
 
         return $this->respond($this->obligations->record(
             $provider,
@@ -79,6 +81,7 @@ final class PaymentController extends Controller
     public function refund(RecordPaymentRequest $request, string $provider, string $obligation): JsonResponse
     {
         $user = $this->user($request);
+        $this->authorizeBranch($request, $provider, $obligation, 'finance');
 
         return $this->respond($this->obligations->record(
             $provider,
@@ -95,6 +98,7 @@ final class PaymentController extends Controller
     public function void(VoidObligationRequest $request, string $provider, string $obligation): JsonResponse
     {
         $user = $this->user($request);
+        $this->authorizeBranch($request, $provider, $obligation, 'finance');
 
         return $this->respond($this->obligations->void(
             $provider,
@@ -102,6 +106,33 @@ final class PaymentController extends Controller
             (string) $user->id,
             $request->reason(),
         ));
+    }
+
+    /**
+     * Money follows the appointment's branch, not the branch the client named.
+     */
+    private function authorizeBranch(Request $request, string $provider, string $obligation, string $capability): void
+    {
+        $user = $this->user($request);
+
+        $branchId = DB::table('payment_obligations as obligations')
+            ->join('appointments as appointments', function ($join): void {
+                $join->on('appointments.id', '=', 'obligations.appointment_id')
+                    ->on('appointments.provider_id', '=', 'obligations.provider_id');
+            })
+            ->where('obligations.provider_id', $provider)
+            ->where('obligations.id', $obligation)
+            ->value('appointments.branch_id');
+
+        if ($branchId === null) {
+            throw new NotFoundHttpException('Obligation not found.');
+        }
+
+        abort_unless(
+            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, $capability, (string) $branchId),
+            403,
+            'branch_scope_forbidden',
+        );
     }
 
     private function respond(PaymentOutcome $outcome): JsonResponse

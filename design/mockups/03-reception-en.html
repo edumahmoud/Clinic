@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow — Today's reception</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+    <nav class="nav">
+      <span class="nav-title">Daily work</span>
+      <a href="#"><span class="dot"></span> Workspace</a>
+      <a class="is-active" href="#"><span class="dot"></span> Today's reception</a>
+      <a href="#"><span class="dot"></span> My appointments</a>
+      <span class="nav-title">Administration</span>
+      <a href="#"><span class="dot"></span> Clinic setup</a>
+      <a href="#"><span class="dot"></span> Team</a>
+      <a href="#"><span class="dot"></span> Finance</a>
+    </nav>
+    <div class="sidebar-foot">Nour Clinic · Mohandessin branch</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <span>Nour Clinic</span><span class="sep">/</span>
+        <span>Mohandessin</span><span class="sep">/</span>
+        <strong>Today's reception</strong>
+      </div>
+      <div class="topbar-right">
+        <span class="context-chip">Nour Clinic — Mohandessin branch</span>
+        <div class="lang"><a href="03-reception.html">العربية</a><a class="is-on" href="#">English</a></div>
+        <div class="user">
+          <span class="avatar">K</span>
+          <span class="user-meta"><strong>Karim El-Sayed</strong><small>Booking staff</small></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="titles">
+          <h1>Today's reception</h1>
+          <span class="sub">Sunday, 19 December 2026 · 6 appointments · 2 waiting</span>
+        </div>
+        <div class="actions">
+          <button class="btn btn-secondary" type="button">Find by booking number</button>
+          <button class="btn btn-primary" type="button">Quick check-in</button>
+        </div>
+      </div>
+
+      <div class="chips">
+        <span class="chip is-on">All <span class="count">6</span></span>
+        <span class="chip">Waiting <span class="count">2</span></span>
+        <span class="chip">Arrived <span class="count">1</span></span>
+        <span class="chip">In consultation <span class="count">1</span></span>
+        <span class="chip">Finished <span class="count">1</span></span>
+        <span class="chip">No-show <span class="count">1</span></span>
+      </div>
+
+            <div class="stats">
+          <div class="stat"><p class="label">Today's appointments</p><p class="value">6</p><p class="foot">2 of them waiting</p></div>
+          <div class="stat"><p class="label">Awaiting the doctor's note</p><p class="value">2</p><p class="foot">A visit cannot close before it</p></div>
+          <div class="stat"><p class="label">Completed visits</p><p class="value">1</p><p class="foot">Ready to pay</p></div>
+          <div class="stat"><p class="label">Collected today</p><p class="value">900.00 EGP</p><p class="foot">3 payment entries</p></div>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Time</th><th>Patient</th><th>Service</th><th>Doctor</th><th>Status</th><th class="cell-actions">Next step</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num">10:00</td>
+                <td><span class="who">Mahmoud Ramadan<small>CF-VFR225</small></span></td>
+                <td>Consultation</td><td>Dr. Ahmed Fathy</td>
+                <td><span class="badge badge-info">Arrived</span></td>
+                <td class="cell-actions"><button class="btn btn-primary btn-sm" type="button">Start visit</button></td>
+              </tr>
+              <tr>
+                <td class="num">10:30</td>
+                <td><span class="who">Hoda Kamel<small>CF-PVZR9S</small></span></td>
+                <td>Consultation</td><td>Dr. Ahmed Fathy</td>
+                <td><span class="badge badge-warn">In consultation</span></td>
+                <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">With the doctor</button></td>
+              </tr>
+              <tr>
+                <td class="num">11:00</td>
+                <td><span class="who">Youssef Ibrahim<small>CF-CK7844</small></span></td>
+                <td>Consultation</td><td>Dr. Ahmed Fathy</td>
+                <td><span class="badge badge-ok">Finished</span></td>
+                <td class="cell-actions"><button class="btn btn-primary btn-sm" type="button">Close and pay</button></td>
+              </tr>
+              <tr>
+                <td class="num">11:30</td>
+                <td><span class="who">Mahmoud Ramadan<small>CF-5LY4T6</small></span></td>
+                <td>Follow-up</td><td>Dr. Ahmed Fathy</td>
+                <td><span class="badge badge-neutral">Waiting</span></td>
+                <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">Check in</button></td>
+              </tr>
+              <tr>
+                <td class="num">12:00</td>
+                <td><span class="who">Hoda Kamel<small>CF-UY6JKY</small></span></td>
+                <td>Consultation</td><td>Dr. Ahmed Fathy</td>
+                <td><span class="badge badge-neutral">Waiting</span></td>
+                <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">Check in</button></td>
+              </tr>
+              <tr>
+                <td class="num">12:30</td>
+                <td><span class="who">Youssef Ibrahim<small>CF-L36E53</small></span></td>
+                <td>Consultation</td><td>Dr. Ahmed Fathy</td>
+                <td><span class="badge badge-danger">No-show</span></td>
+                <td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">View details</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <h2>Visit path</h2>
+              <div class="actions"><span class="badge badge-neutral">10:00</span></div>
+            </div>
+            <div class="card-body">
+              <p style="font-weight:600;">Mahmoud Ramadan</p>
+              <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">Consultation · Dr. Ahmed Fathy · CF-VFR225</p>
+
+              <div class="steps">
+                <div class="step done">
+                  <span class="bullet">✓</span>
+                  <div><p class="label">Check-in</p><p class="note">Recorded 09:56</p></div>
+                </div>
+                <div class="step now">
+                  <span class="bullet">2</span>
+                  <div><p class="label">Start visit</p><p class="note">Current step — press to start</p></div>
+                </div>
+                <div class="step pending">
+                  <span class="bullet">3</span>
+                  <div><p class="label">Awaiting the doctor's note</p><p class="note">Only the doctor writes the note. You can send a reminder.</p></div>
+                </div>
+                <div class="step pending">
+                  <span class="bullet">4</span>
+                  <div><p class="label">Close and pay</p><p class="note">Amount due: 300.00 EGP</p></div>
+                </div>
+              </div>
+
+              <button class="btn btn-primary" type="button" style="width:100%;">Start visit</button>
+              <p style="color:var(--muted);font-size:12px;margin-top:8px;text-align:center;">After starting, the patient moves to the doctor's list.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>Today's notes</h2></div>
+            <div class="card-body tight">
+              <p style="font-size:13px;color:var(--ink-2);">Two visits await the doctor's note and cannot be closed before it.</p>
+              <a class="btn btn-ghost btn-sm" href="#" style="margin-top:8px;">Send the doctor a reminder →</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

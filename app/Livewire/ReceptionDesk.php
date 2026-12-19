@@ -1,0 +1,224 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire;
+
+use App\Authorization\ProviderAccess;
+use App\Booking\AppointmentHistory;
+use App\Booking\AppointmentLifecycle;
+use App\Booking\AppointmentTransitions;
+use App\Booking\BranchTime;
+use App\Models\User;
+use App\Support\FeatureGate;
+use App\Support\ShellContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+/**
+ * The front desk's day: the appointments of one branch, in the order they arrive.
+ *
+ * Every rule this screen uses already exists: the branch grant is ProviderAccess's,
+ * the transitions are AppointmentLifecycle's state machine, and the G-06 gate is the
+ * same gate the API carries. The screen reads and asks; it decides nothing, and the
+ * branch an action touches is the appointment's own, never the one in the URL.
+ */
+#[Layout('components.layouts.app')]
+final class ReceptionDesk extends Component
+{
+    /** Staff actions the desk may offer. `approve`, `reject` and `payment_confirmed` are not staff actions. */
+    private const DESK_ACTIONS = ['check-in', 'start', 'complete', 'no-show'];
+
+    public string $provider = '';
+
+    public ?string $branch = null;
+
+    public ?string $notice = null;
+
+    public ?string $refusal = null;
+
+    public function mount(string $provider, ?string $branch = null): void
+    {
+        $this->provider = $provider;
+        $this->branch = $branch === '' ? null : $branch;
+
+        $this->assertMayWorkTheDesk();
+    }
+
+    public function act(string $appointmentId, string $action, AppointmentLifecycle $lifecycle): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+
+        if (! in_array($action, self::DESK_ACTIONS, true)) {
+            $this->refusal = __('app.refusals.unknown_action');
+
+            return;
+        }
+
+        if (! FeatureGate::enabled('G-06')) {
+            $this->refusal = FeatureGate::message('G-06');
+
+            return;
+        }
+
+        $branchId = DB::table('appointments')
+            ->where('provider_id', $this->provider)
+            ->where('id', $appointmentId)
+            ->value('branch_id');
+
+        if ($branchId === null) {
+            $this->refusal = __('app.refusals.appointment_not_found');
+
+            return;
+        }
+
+        // The appointment's own branch decides, not the branch in the URL.
+        if (! $this->mayActOn((string) $branchId)) {
+            $this->refusal = __('app.refusals.branch_scope_forbidden');
+
+            return;
+        }
+
+        $result = $lifecycle->transition(
+            $this->provider,
+            $appointmentId,
+            $action,
+            $this->actorId(),
+            AppointmentHistory::PROVIDER,
+        );
+
+        if ($result->isSuccess()) {
+            $this->notice = __('app.desk.done.'.$action);
+
+            return;
+        }
+
+        $this->refusal = __('app.refusals.'.($result->reason ?? 'unknown_action'));
+    }
+
+    public function render(): mixed
+    {
+        $timezone = $this->branch === null ? 'Africa/Cairo' : BranchTime::timezone($this->provider, $this->branch);
+        $dayStart = CarbonImmutable::now($timezone)->startOfDay();
+        $dayEnd = $dayStart->endOfDay();
+
+        $appointments = DB::table('appointments as a')
+            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->where('a.provider_id', $this->provider)
+            ->when($this->branch !== null, fn ($query) => $query->where('a.branch_id', $this->branch))
+            ->where('a.starts_at', '>=', $dayStart->utc()->toDateTimeString())
+            ->where('a.starts_at', '<=', $dayEnd->utc()->toDateTimeString())
+            ->orderBy('a.starts_at')
+            ->get([
+                'a.id',
+                'a.booking_reference',
+                'a.status',
+                'a.starts_at',
+                'a.ends_at',
+                'a.branch_id',
+                'pt.display_name as patient_name',
+                'du.name as doctor_name',
+                'b.name as branch_name',
+            ])
+            ->map(static function (object $row) use ($timezone): array {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+                $startsAt = CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone);
+                $endsAt = CarbonImmutable::parse((string) $data['ends_at'], 'UTC')->setTimezone($timezone);
+
+                return [
+                    'id' => (string) $data['id'],
+                    'reference' => (string) $data['booking_reference'],
+                    'status' => (string) $data['status'],
+                    'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
+                    'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
+                    'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
+                    'time' => $startsAt->format('H:i').' – '.$endsAt->format('H:i'),
+                    'actions' => array_values(array_filter(
+                        self::DESK_ACTIONS,
+                        static fn (string $action): bool => AppointmentTransitions::target($action, (string) $data['status']) !== null,
+                    )),
+                ];
+            })
+            ->all();
+
+        // Whether the visit note exists is the medical record service's fact; the desk
+        // reads it to say why a visit is waiting, and never reads the note itself.
+        $recorded = $appointments === []
+            ? []
+            : DB::table('medical_records')
+                ->where('provider_id', $this->provider)
+                ->whereIn('appointment_id', array_column($appointments, 'id'))
+                ->pluck('appointment_id')
+                ->map(static fn ($id): string => (string) $id)
+                ->all();
+
+        $appointments = array_map(static function (array $appointment) use ($recorded): array {
+            $appointment['has_record'] = in_array($appointment['id'], $recorded, true);
+
+            return $appointment;
+        }, $appointments);
+
+        $counts = ['expected' => 0, 'arrived' => 0, 'waiting' => 0, 'done' => 0];
+
+        foreach ($appointments as $appointment) {
+            match ($appointment['status']) {
+                'confirmed' => $counts['expected']++,
+                'checked_in' => $counts['arrived']++,
+                'in_progress' => $counts['waiting']++,
+                'completed' => $counts['done']++,
+                default => null,
+            };
+        }
+
+        $names = ShellContext::names($this->provider, $this->branch);
+        $user = Auth::guard('web')->user();
+
+        return view('livewire.reception-desk', [
+            'appointments' => $appointments,
+            'day' => $dayStart->format('Y-m-d'),
+            'timezone' => $timezone,
+            'gateOpen' => FeatureGate::enabled('G-06'),
+            'counts' => $counts,
+            'clinic' => $names['clinic'],
+            'branchName' => $names['branch'],
+            'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
+        ]);
+    }
+
+    private function assertMayWorkTheDesk(): void
+    {
+        $branch = $this->branch;
+
+        abort_unless($this->mayActOn($branch), 403, 'branch_scope_forbidden');
+    }
+
+    private function mayActOn(?string $branchId): bool
+    {
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        return (new ProviderAccess((string) $user->id))->mayActOnBranch($this->provider, 'operations', $branchId);
+    }
+
+    private function actorId(): string
+    {
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            abort(403);
+        }
+
+        return (string) $user->id;
+    }
+}

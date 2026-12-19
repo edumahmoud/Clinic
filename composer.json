@@ -5,6 +5,7 @@
     "type": "project",
     "license": "proprietary",
     "require": {
+        "php": "^8.4",
         "ext-ctype": "*",
         "ext-curl": "*",
         "ext-dom": "*",
@@ -22,7 +23,7 @@
         "laravel/framework": "^13.17",
         "laravel/sanctum": "^4.5",
         "laravel/tinker": "^3.0",
-        "php": "^8.4"
+        "livewire/livewire": "^3.5"
     },
     "require-dev": {
         "laravel/pint": "^1.27",

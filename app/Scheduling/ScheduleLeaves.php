@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
+use App\Booking\GuardLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -15,7 +16,9 @@ use Illuminate\Support\Str;
  * generator already honours: generation skips the window, availability hides it, and
  * a booking inside it is refused. Two leaves on the same offering may not overlap, and
  * a leave that would cover an appointment already on the books is refused rather than
- * silently stranding the patient.
+ * silently stranding the patient: a patient still holding the slot for payment counts,
+ * because blocking the slot under them is how a paying patient ends up on a day the
+ * doctor is not working.
  */
 final class ScheduleLeaves
 {
@@ -50,6 +53,19 @@ final class ScheduleLeaves
         $scheduleId = (string) $row['id'];
 
         return DB::transaction(function () use ($providerId, $scheduleId, $actorId, $startsAt, $endsAt, $reason): array {
+            // A leave is a write that consumes doctor time, so it queues behind every
+            // booking in its window instead of racing one: without this lock a booking
+            // that commits between the strand check and the block below leaves a
+            // confirmed patient inside the leave.
+            $doctorId = (string) DB::table('doctor_service_branches')
+                ->where('provider_id', $providerId)
+                ->where('id', $this->offeringId($providerId, $scheduleId))
+                ->value('doctor_profile_id');
+
+            if ($doctorId !== '') {
+                GuardLock::lockRange($doctorId, $startsAt, $endsAt);
+            }
+
             $overlap = DB::table('schedule_exceptions')
                 ->where('provider_id', $providerId)
                 ->where('schedule_id', $scheduleId)
@@ -66,7 +82,7 @@ final class ScheduleLeaves
                 ->join('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
                 ->where('a.provider_id', $providerId)
                 ->where('o.id', $this->offeringId($providerId, $scheduleId))
-                ->whereIn('a.status', ['confirmed', 'checked_in', 'in_progress'])
+                ->whereIn('a.status', ['confirmed', 'checked_in', 'in_progress', 'awaiting_payment', 'pending_approval'])
                 ->where('a.starts_at', '<', $endsAt->utc()->toDateTimeString())
                 ->where('a.ends_at', '>', $startsAt->utc()->toDateTimeString())
                 ->exists();
@@ -133,15 +149,44 @@ final class ScheduleLeaves
 
     public function delete(string $providerId, string $leaveId): void
     {
-        $deleted = DB::table('schedule_exceptions')
-            ->where('provider_id', $providerId)
-            ->where('id', $leaveId)
-            ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
-            ->delete();
+        DB::transaction(function () use ($providerId, $leaveId): void {
+            $leave = DB::table('schedule_exceptions')
+                ->where('provider_id', $providerId)
+                ->where('id', $leaveId)
+                ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
+                ->first();
 
-        if ($deleted === 0) {
-            throw new ScheduleRefused('leave_not_found', 404);
-        }
+            if ($leave === null) {
+                throw new ScheduleRefused('leave_not_found', 404);
+            }
+
+            /** @var array<string, mixed> $row */
+            $row = (array) $leave;
+
+            DB::table('schedule_exceptions')
+                ->where('provider_id', $providerId)
+                ->where('id', $leaveId)
+                ->delete();
+
+            // Deleting a leave means the doctor is working again: the slots it blocked go
+            // back to open, except the ones another leave still covers.
+            DB::table('appointment_slots')
+                ->where('provider_id', $providerId)
+                ->where('offering_id', $this->offeringId($providerId, (string) $row['schedule_id']))
+                ->where('status', 'blocked')
+                ->where('starts_at', '<', (string) $row['ends_at'])
+                ->where('ends_at', '>', (string) $row['starts_at'])
+                ->whereNotExists(function ($query) use ($providerId): void {
+                    $query->select(DB::raw('1'))
+                        ->from('schedule_exceptions as other')
+                        ->where('other.provider_id', $providerId)
+                        ->whereIn('other.exception_type', ['leave', 'closure', 'holiday'])
+                        ->where('other.approval_state', 'approved')
+                        ->whereColumn('other.starts_at', '<', 'appointment_slots.ends_at')
+                        ->whereColumn('other.ends_at', '>', 'appointment_slots.starts_at');
+                })
+                ->update(['status' => 'open', 'updated_at' => now()]);
+        });
     }
 
     /**

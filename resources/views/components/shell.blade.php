@@ -1,0 +1,118 @@
+@props([
+    'clinic' => null,
+    'branchName' => null,
+    'heading' => null,
+    'sub' => null,
+    'role' => null,
+    'provider' => null,
+    'branch' => null,
+    'patient' => false,
+])
+
+@php
+    $user = auth()->user();
+    $locale = app()->getLocale();
+    $userId = $user === null ? null : (string) $user->id;
+
+    // A screen that names no clinic still shows the person's first one, so the sidebar
+    // carries every section their grants open from every screen.
+    $providerId = $provider ?? ($userId === null ? null : \App\Support\ShellContext::defaultProvider($userId));
+    $names = \App\Support\ShellContext::names($providerId, $branch);
+
+    $clinic = $clinic ?? $names['clinic'];
+    $branchName = $branchName ?? $names['branch'];
+    $role = $role ?? ($userId === null ? null : \App\Support\ShellContext::roleLabel($userId, $providerId));
+
+    $navItems = $patient
+        ? \App\Support\ShellContext::patientNav()
+        : ($userId === null
+            ? ['daily' => [], 'admin' => []]
+            : \App\Support\ShellContext::nav($userId, $providerId, $branch));
+
+    $groups = $patient
+        ? ['daily' => __('app.patient.group')]
+        : ['daily' => __('app.nav.group_daily'), 'admin' => __('app.nav.group_admin')];
+    $crumbs = array_values(array_filter([$clinic, $branchName, $heading]));
+@endphp
+
+<div class="shell">
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-mark">{{ mb_substr(__('app.name'), 0, 1) }}</span>
+            <span class="brand-name">{{ __('app.name') }}</span>
+        </div>
+        <nav class="nav">
+            @foreach ($groups as $key => $label)
+                @php($groupItems = $navItems[$key] ?? [])
+                @if ($groupItems !== [])
+                    <span class="nav-title">{{ $label }}</span>
+                    @foreach ($groupItems as $item)
+                        <a href="{{ $item['route'] }}" @class(['is-active' => $item['active']])>
+                            <span class="dot"></span> {{ $item['label'] }}
+                        </a>
+                    @endforeach
+                @endif
+            @endforeach
+        </nav>
+        <div class="sidebar-foot">
+            @if ($patient && $user !== null)
+                {{ $user->name }}
+            @else
+                {{ $clinic ?? __('app.name') }}@if ($branchName !== null) · {{ $branchName }}@endif
+            @endif
+        </div>
+    </aside>
+
+    <div class="main">
+        <header class="topbar">
+            <div class="crumbs">
+                @foreach ($crumbs as $crumb)
+                    @if (! $loop->first)<span class="sep">/</span>@endif
+                    @if ($loop->last)
+                        <strong>{{ $crumb }}</strong>
+                    @else
+                        <span>{{ $crumb }}</span>
+                    @endif
+                @endforeach
+            </div>
+            <div class="topbar-right">
+                @if ($clinic !== null && ! $patient)
+                    <span class="context-chip">{{ $clinic }}@if ($branchName !== null) — {{ $branchName }}@endif</span>
+                @endif
+                <div class="lang">
+                    <a href="{{ route('locale.switch', 'ar') }}" @class(['is-on' => $locale === 'ar'])>العربية</a>
+                    <a href="{{ route('locale.switch', 'en') }}" @class(['is-on' => $locale === 'en'])>English</a>
+                </div>
+                @if ($user !== null)
+                    <div class="user">
+                        <span class="avatar">{{ mb_substr((string) $user->name, 0, 1) }}</span>
+                        <span class="user-meta">
+                            <strong>{{ $user->name }}</strong>
+                            @if ($role !== null)<small>{{ $role }}</small>@endif
+                        </span>
+                    </div>
+                    <form method="post" action="{{ route('logout') }}">
+                        @csrf
+                        <button type="submit" class="btn btn-ghost btn-sm">{{ __('app.sign_out') }}</button>
+                    </form>
+                @endif
+            </div>
+        </header>
+
+        <main class="content">
+            @if ($heading !== null)
+                <div class="page-head">
+                    <div class="titles">
+                        <h1>{{ $heading }}</h1>
+                        @if ($sub !== null)<span class="sub">{{ $sub }}</span>@endif
+                    </div>
+                    @isset($actions)
+                        <div class="actions">{{ $actions }}</div>
+                    @endisset
+                </div>
+            @endif
+
+            {{ $slot }}
+        </main>
+    </div>
+</div>

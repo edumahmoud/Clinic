@@ -6,9 +6,11 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureGate;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureProviderAccess;
+use App\Http\Middleware\EnsureProviderAudit;
 use App\Http\Middleware\EnsureProviderCapability;
 use App\Http\Middleware\EnsureProviderReports;
 use App\Http\Middleware\EnsureProviderStaff;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -26,6 +28,22 @@ return Application::configure(basePath: dirname(__DIR__))
         // personal access tokens for the Flutter client.
         $middleware->statefulApi();
 
+        // The language the person chose in the session is the language of the page.
+        $middleware->web(append: [SetLocale::class]);
+
+        // Behind a load balancer the request's scheme and client address only arrive in
+        // the forwarded headers, and a cookie that is not marked Secure in production is
+        // a cookie a plain-http request can carry. Proxies are named explicitly: trusting
+        // every address would let any client claim any scheme.
+        $proxies = (string) env('TRUSTED_PROXIES', '');
+
+        if (trim($proxies) !== '') {
+            $middleware->trustProxies(at: array_values(array_filter(array_map(
+                'trim',
+                explode(',', $proxies),
+            ))));
+        }
+
         // `account.active` is applied right after auth:sanctum on every authenticated
         // route, so the user is resolved before the account is checked.
         $middleware->alias([
@@ -34,6 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'provider.staff' => EnsureProviderStaff::class,
             'provider.capability' => EnsureProviderCapability::class,
             'provider.reports' => EnsureProviderReports::class,
+            'provider.audit' => EnsureProviderAudit::class,
             'platform.admin' => EnsurePlatformAdmin::class,
             'gate' => EnsureGate::class,
         ]);

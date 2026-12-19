@@ -26,7 +26,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $phone_verified_at
  */
-#[Fillable(['name', 'email', 'phone', 'password', 'account_status'])]
+#[Fillable(['name', 'email', 'phone', 'phone_verified_at', 'password', 'account_status'])]
 #[Hidden(['password', 'remember_token'])]
 final class User extends Authenticatable
 {

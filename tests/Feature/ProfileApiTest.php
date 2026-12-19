@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -16,7 +17,8 @@ use Tests\TestCase;
  * The rules under test: a profile is created once and returned again on a repeat call
  * instead of failing, the id always comes from the authenticated account and never from
  * the body, a licence number is validated and unique, the daily limit accepts only its
- * documented range, and one account never sees another's profile.
+ * documented range and a change to it is audited at every clinic the doctor works at,
+ * and one account never sees another's profile.
  */
 final class ProfileApiTest extends TestCase
 {
@@ -127,6 +129,38 @@ final class ProfileApiTest extends TestCase
             ->assertJsonValidationErrors('daily_appointment_limit');
 
         $this->assertNull(DB::table('doctor_profiles')->where('id', $doctor)->value('daily_appointment_limit'));
+    }
+
+    public function test_changing_the_daily_limit_is_recorded_at_each_clinic_the_doctor_works_at(): void
+    {
+        $user = $this->makeUser();
+        $this->makeDoctorProfile($user);
+        $provider = $this->makeProvider();
+        $membership = $this->makeMembership($provider, $user);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $membership,
+            'role' => 'doctor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->authenticate($user);
+
+        $this->patchJson('/api/v1/me/doctor', ['daily_appointment_limit' => 6])->assertOk();
+
+        $row = (array) DB::table('provider_audit_log')
+            ->where('provider_id', $provider)
+            ->where('action', 'doctor.daily_limit_changed')
+            ->first();
+
+        $this->assertNotEmpty($row);
+        $this->assertSame($user, (string) $row['actor_user_id']);
+        $this->assertSame(['daily_appointment_limit' => 6], json_decode((string) $row['after_state'], true));
     }
 
     public function test_one_account_never_sees_another_profile(): void

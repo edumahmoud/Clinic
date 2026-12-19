@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow — إعداد العيادة</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+    <nav class="nav">
+      <span class="nav-title">العمل اليومي</span>
+      <a href="02-workspace.html"><span class="dot"></span> مساحة العمل</a>
+      <a href="03-reception.html"><span class="dot"></span> استقبال اليوم</a>
+      <a href="04-doctor.html"><span class="dot"></span> مواعيدي</a>
+      <span class="nav-title">الإدارة</span>
+      <a class="is-active" href="#"><span class="dot"></span> إعداد العيادة</a>
+      <a href="#"><span class="dot"></span> الفريق</a>
+      <a href="#"><span class="dot"></span> المالية</a>
+    </nav>
+    <div class="sidebar-foot">عيادة النور · فرع المهندسين</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <span>عيادة النور</span><span class="sep">/</span>
+        <span>الإدارة</span><span class="sep">/</span>
+        <strong>إعداد العيادة</strong>
+      </div>
+      <div class="topbar-right">
+        <span class="context-chip">عيادة النور — فرع المهندسين</span>
+        <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+        <div class="user">
+          <span class="avatar">م</span>
+          <span class="user-meta"><strong>منى عبد الرحمن</strong><small>مدير عيادة</small></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="titles">
+          <h1>إعداد العيادة</h1>
+          <span class="sub">الفروع والخدمات وربط الأطباء بها. التغييرات تسري على المواعيد الجديدة فقط.</span>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" type="button">إضافة فرع</button>
+        </div>
+      </div>
+
+      <div class="chips">
+        <span class="chip is-on">الفروع <span class="count">2</span></span>
+        <span class="chip">الخدمات <span class="count">3</span></span>
+        <span class="chip">ربط الأطباء <span class="count">4</span></span>
+      </div>
+
+      <div class="split">
+        <div class="stack">
+        <div class="card">
+          <div class="card-head">
+            <h2>الفروع</h2>
+            <div class="actions"><span class="badge badge-neutral">2 فرع</span></div>
+          </div>
+          <table class="table">
+            <thead>
+              <tr><th>الكود</th><th>الفرع</th><th>المدينة</th><th>المنطقة الزمنية</th><th>الحالة</th><th class="cell-actions">إجراءات</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td dir="ltr">MAIN</td>
+                <td>فرع المهندسين</td><td>القاهرة</td><td dir="ltr">Africa/Cairo</td>
+                <td><span class="badge badge-ok">نشط</span></td>
+                <td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">تعديل</button></td>
+              </tr>
+              <tr>
+                <td dir="ltr">MAADI</td>
+                <td>فرع المعادي</td><td>القاهرة</td><td dir="ltr">Africa/Cairo</td>
+                <td><span class="badge badge-ok">نشط</span></td>
+                <td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">تعديل</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>ربط الأطباء بالخدمات</h2><div class="actions"><button class="btn btn-secondary btn-sm" type="button">ربط خدمة بدكتور</button></div></div>
+          <table class="table">
+            <thead><tr><th>الدكتور</th><th>الخدمة</th><th>الفرع</th><th>مدة الموعد</th><th>الحالة</th><th class="cell-actions">إجراءات</th></tr></thead>
+            <tbody>
+              <tr><td>د. أحمد فتحي</td><td>استشارة</td><td>المهندسين</td><td class="num" dir="ltr">30 دقيقة</td><td><span class="badge badge-ok">مفعّل</span></td><td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">تعديل</button></td></tr>
+              <tr><td>د. أحمد فتحي</td><td>متابعة</td><td>المهندسين</td><td class="num" dir="ltr">20 دقيقة</td><td><span class="badge badge-ok">مفعّل</span></td><td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">تعديل</button></td></tr>
+              <tr><td>د. سلمى منصور</td><td>تحاليل</td><td>المهندسين</td><td class="num" dir="ltr">15 دقيقة</td><td><span class="badge badge-ok">مفعّل</span></td><td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">تعديل</button></td></tr>
+              <tr><td>د. سلمى منصور</td><td>استشارة</td><td>المعادي</td><td class="num" dir="ltr">30 دقيقة</td><td><span class="badge badge-warn">بانتظار الجدول</span></td><td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">فتح الجدول</button></td></tr>
+            </tbody>
+          </table>
+        </div>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h2>الخطوة التالية</h2></div>
+            <div class="card-body">
+              <div class="next-list">
+                <div class="next-item">
+                  <span class="n">1</span>
+                  <div><p>اربط خدمة «استشارة» بدكتور الفرع</p><small>لا توجد خدمة مربوطة بفرع المعادي بعد.</small></div>
+                </div>
+              </div>
+              <button class="btn btn-secondary btn-sm" type="button" style="margin-top:12px;width:100%;">ربط خدمة بدكتور</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>الخدمات</h2></div>
+            <div class="card-body">
+              <div class="empty" style="padding:24px 8px;">
+                <span class="icon">+</span>
+                <h3>لا خدمات في فرع المعادي</h3>
+                <p>أضف خدمة واحدة على الأقل ليستطيع الاستقبال تسجيل موعد.</p>
+                <button class="btn btn-primary btn-sm" type="button">إضافة خدمة</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

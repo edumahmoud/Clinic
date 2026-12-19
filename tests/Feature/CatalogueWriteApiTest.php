@@ -26,6 +26,7 @@ final class CatalogueWriteApiTest extends TestCase
         $provider = $this->makeProvider();
         $this->authenticate($this->supervisorFor($provider));
         $doctor = $this->makeDoctorProfile();
+        $this->makeAffiliation($provider, $doctor);
 
         $branch = $this->postJson("/api/v1/providers/{$provider}/branches", [
             'code' => 'main', 'name' => 'Main branch', 'city' => 'Cairo', 'timezone' => 'Africa/Cairo',
@@ -91,6 +92,7 @@ final class CatalogueWriteApiTest extends TestCase
         $provider = $this->makeProvider();
         $this->supervisorFor($provider);
         $doctor = $this->makeDoctorProfile();
+        $this->makeAffiliation($provider, $doctor);
 
         $outsider = $this->supervisorFor($this->makeProvider());
         $this->authenticate($outsider);
@@ -117,6 +119,28 @@ final class CatalogueWriteApiTest extends TestCase
             'duration_minutes' => 30,
             'price_minor' => 1000,
         ])->assertForbidden();
+    }
+
+    public function test_an_offering_cannot_be_built_for_a_doctor_who_does_not_work_there(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $stranger = $this->makeDoctorProfile();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $this->postJson("/api/v1/providers/{$provider}/offerings", [
+            'branch_id' => $branch,
+            'doctor_profile_id' => $stranger,
+            'provider_service_id' => $service,
+            'booking_mode' => 'instant',
+            'duration_minutes' => 30,
+            'price_minor' => 25000,
+            'currency' => 'EGP',
+            'collection_policy' => 'pay_at_clinic',
+        ])->assertStatus(422)->assertJsonPath('reason', 'doctor_not_affiliated');
+
+        $this->assertSame(0, DB::table('doctor_service_branches')->count());
     }
 
     public function test_bad_input_is_refused(): void
@@ -148,6 +172,7 @@ final class CatalogueWriteApiTest extends TestCase
         $branch = $this->makeBranch($provider);
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
+        $this->makeAffiliation($provider, $doctor);
         $this->authenticate($this->supervisorFor($provider));
 
         $this->postJson("/api/v1/providers/{$provider}/offerings", [
@@ -175,6 +200,7 @@ final class CatalogueWriteApiTest extends TestCase
         $branch = $this->makeBranch($provider);
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
+        $this->makeAffiliation($provider, $doctor);
         $this->authenticate($this->supervisorFor($provider));
 
         $this->postJson("/api/v1/providers/{$provider}/offerings", [
@@ -201,6 +227,7 @@ final class CatalogueWriteApiTest extends TestCase
         $branch = $this->makeBranch($provider);
         $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
+        $this->makeAffiliation($provider, $doctor);
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-08-02 09:00:00');
 

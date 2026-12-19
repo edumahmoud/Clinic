@@ -1,0 +1,87 @@
+<div>
+    <x-shell
+        :provider="$provider"
+        :heading="__('app.doctor.title')"
+        :sub="__('app.doctor.hint')"
+    >
+        @php
+            $counts = ['waiting' => 0, 'in_progress' => 0, 'completed' => 0];
+            foreach ($appointments as $row) {
+                if ($row['status'] === 'checked_in' || $row['status'] === 'confirmed') { $counts['waiting']++; }
+                if ($row['status'] === 'in_progress') { $counts['in_progress']++; }
+                if ($row['status'] === 'completed') { $counts['completed']++; }
+            }
+        @endphp
+
+        @if ($appointments !== [])
+            <div class="stats">
+                <x-ui.stat :label="__('app.today.appointments')" :value="count($appointments)" :foot="__('app.doctor.hint')" />
+                <x-ui.stat :label="__('app.today.waiting')" :value="$counts['waiting']" :foot="__('app.desk.step.check-in')" />
+                <x-ui.stat :label="__('app.appointment_status.in_progress')" :value="$counts['in_progress']" :foot="__('app.desk.step.record')" />
+                <x-ui.stat :label="__('app.today.done')" :value="$counts['completed']" :foot="__('app.desk.step.complete')" />
+            </div>
+        @endif
+
+        <div class="card">
+            @if ($appointments === [])
+                <x-ui.empty
+                    icon="○"
+                    :title="__('app.doctor.empty')"
+                    :text="__('app.doctor.hint')"
+                >
+                    <x-slot:action>
+                        <a class="btn btn-secondary btn-sm" href="{{ route('app.home') }}">{{ __('app.workspace') }}</a>
+                    </x-slot:action>
+                </x-ui.empty>
+            @else
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>{{ __('app.finance.day') }}</th>
+                            <th>{{ __('app.desk.time') }}</th>
+                            <th>{{ __('app.desk.patient') }}</th>
+                            <th>{{ __('app.desk.branch') }}</th>
+                            <th>{{ __('app.desk.reference') }}</th>
+                            <th>{{ __('app.status') }}</th>
+                            <th class="cell-actions">{{ __('app.next_step') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($appointments as $appointment)
+                            <tr wire:key="doctor-appointment-{{ $appointment['id'] }}">
+                                <td class="num nowrap">{{ $appointment['date'] }}</td>
+                                <td class="num nowrap">{{ $appointment['time'] }}</td>
+                                <td>{{ $appointment['patient_name'] }}</td>
+                                <td>{{ $appointment['branch_name'] }}</td>
+                                <td class="num nowrap">{{ $appointment['reference'] }}</td>
+                                <td>
+                                    <x-ui.badge :variant="match ($appointment['status']) {
+                                        'confirmed' => 'info',
+                                        'checked_in', 'in_progress' => 'warn',
+                                        'completed' => 'ok',
+                                        default => 'neutral',
+                                    }">
+                                        {{ __('app.appointment_status.'.$appointment['status']) }}
+                                    </x-ui.badge>
+                                </td>
+                                <td class="cell-actions">
+                                    @if ($appointment['status'] === 'completed')
+                                        <a class="btn btn-secondary btn-sm" href="{{ route('doctor.record', ['provider' => $provider, 'appointment' => $appointment['id']]) }}">{{ __('app.doctor.next_view') }}</a>
+                                    @elseif ($appointment['status'] === 'in_progress')
+                                        <a class="btn btn-primary btn-sm" href="{{ route('doctor.record', ['provider' => $provider, 'appointment' => $appointment['id']]) }}">{{ __('app.doctor.next_record') }}</a>
+                                    @elseif ($appointment['status'] === 'checked_in')
+                                        <span class="muted small">{{ __('app.doctor.next_start') }}</span>
+                                    @elseif ($appointment['status'] === 'confirmed')
+                                        <span class="muted small">{{ __('app.doctor.next_checkin') }}</span>
+                                    @else
+                                        <span class="muted">—</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            @endif
+        </div>
+    </x-shell>
+</div>
