@@ -47,7 +47,7 @@ class ClinicFlowApp extends StatelessWidget {
           notifications: notifications,
           memberships: memberships,
           child: MaterialApp(
-            title: 'ClinicFlow',
+            title: 'إتقان',
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),
             locale: locale.locale,
@@ -59,8 +59,9 @@ class ClinicFlowApp extends StatelessWidget {
               GlobalCupertinoLocalizations.delegate,
             ],
             builder: (BuildContext context, Widget? child) => Directionality(
-              textDirection:
-                  locale.isArabic ? TextDirection.rtl : TextDirection.ltr,
+              textDirection: locale.isArabic
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
               child: child ?? const SizedBox.shrink(),
             ),
             home: const _RootGate(),
@@ -100,12 +101,34 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
+    final l10n = L10n.of(context);
+    final width = MediaQuery.sizeOf(context).width * 0.4;
+    return Scaffold(
       body: Center(
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(strokeWidth: 2.4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Image.asset(
+              'assets/branding/itqan_logo.png',
+              width: width,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              l10n.t('app.name'),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            ),
+          ],
         ),
       ),
     );

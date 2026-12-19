@@ -3,6 +3,38 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 /// A circle with two letters: what the design uses wherever a photo is optional.
+/// A doctor's face when the API sends one, their initials until then.
+class PhotoAvatar extends StatelessWidget {
+  const PhotoAvatar({
+    required this.initials,
+    this.photoUrl,
+    this.size = 40,
+    super.key,
+  });
+
+  final String initials;
+  final String? photoUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = (photoUrl ?? '').trim();
+    if (url.isEmpty) {
+      return InitialsAvatar(initials: initials, size: size);
+    }
+    return ClipOval(
+      child: Image.network(
+        url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) =>
+            InitialsAvatar(initials: initials, size: size),
+      ),
+    );
+  }
+}
+
 class InitialsAvatar extends StatelessWidget {
   const InitialsAvatar({
     required this.initials,

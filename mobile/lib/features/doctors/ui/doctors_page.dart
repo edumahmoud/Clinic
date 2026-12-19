@@ -20,6 +20,8 @@ class CenterDoctor {
     required this.name,
     required this.offerings,
     required this.serviceNames,
+    this.specialty,
+    this.photoUrl,
   });
 
   final String id;
@@ -27,7 +29,17 @@ class CenterDoctor {
   final List<Offering> offerings;
   final List<String> serviceNames;
 
+  /// Null until the API sends them (Q-01); the screens fall back to the work
+  /// the doctor does and to a circle of initials.
+  final String? specialty;
+  final String? photoUrl;
+
   String get initials => initialsOf(name);
+
+  /// What sits under the name: the speciality when there is one, otherwise the
+  /// services they give.
+  String get subtitle =>
+      (specialty ?? '').isNotEmpty ? specialty! : serviceNames.join(' · ');
 
   int get lowestPrice => offerings.isEmpty
       ? 0
@@ -67,10 +79,22 @@ List<CenterDoctor> groupDoctors(ClinicCatalogue catalogue, String locale) {
         name: name,
         offerings: offerings,
         serviceNames: names.toList(growable: false),
+        specialty: _first(offerings, (Offering o) => o.doctorSpecialty),
+        photoUrl: _first(offerings, (Offering o) => o.doctorPhotoUrl),
       ),
     );
   }
   return List<CenterDoctor>.unmodifiable(doctors);
+}
+
+String? _first(List<Offering> offerings, String? Function(Offering) read) {
+  for (final offering in offerings) {
+    final value = read(offering);
+    if (value != null && value.isNotEmpty) {
+      return value;
+    }
+  }
+  return null;
 }
 
 /// The doctors of the centre this build belongs to.
@@ -218,7 +242,11 @@ class _DoctorCard extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              InitialsAvatar(initials: doctor.initials, size: 44),
+              PhotoAvatar(
+                initials: doctor.initials,
+                photoUrl: doctor.photoUrl,
+                size: 44,
+              ),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
@@ -236,7 +264,7 @@ class _DoctorCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      doctor.serviceNames.join(' · '),
+                      doctor.subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -302,7 +330,11 @@ class DoctorPage extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                InitialsAvatar(initials: doctor.initials, size: 56),
+                PhotoAvatar(
+                  initials: doctor.initials,
+                  photoUrl: doctor.photoUrl,
+                  size: 56,
+                ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Column(

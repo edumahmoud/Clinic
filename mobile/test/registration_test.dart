@@ -200,7 +200,7 @@ void main() {
 
     expect(calls, 0);
     // Four digits where the API sends six: the screen says how many, not "wrong".
-    expect(find.text('الكود 6 أرقام.'), findsOneWidget);
+    expect(find.text('الكود ٦ أرقام.'), findsOneWidget);
   });
 
   testWidgets('the screen does nothing on its own until it is wired',

@@ -32,7 +32,7 @@ void main() {
     await settle(tester);
 
     expect(find.byType(VerificationCodePage), findsOneWidget);
-    expect(find.textContaining('كود التجربة: 123456'), findsOneWidget);
+    expect(find.textContaining('كود التجربة: ١٢٣٤٥٦'), findsOneWidget);
     expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/code'));
 
     await tester.enterText(find.byType(TextField).first, '123456');
@@ -59,7 +59,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'تأكيد'));
     await settle(tester);
 
-    expect(find.text('الكود 6 أرقام.'), findsOneWidget);
+    expect(find.text('الكود ٦ أرقام.'), findsOneWidget);
     expect(
       backend.requestedPaths,
       isNot(contains('POST /api/v1/auth/patient/verify')),

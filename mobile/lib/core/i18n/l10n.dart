@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import '../format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Arabic and English, both written out here.
@@ -30,7 +32,8 @@ class L10n {
     args.forEach((name, replacement) {
       value = value.replaceAll('{$name}', '$replacement');
     });
-    return value;
+    // One kind of digit on screen: Arabic-Indic in Arabic, Latin in English.
+    return isArabic ? arabicDigits(value) : value;
   }
 
   /// Status codes come from the API; an unknown one is shown as-is rather than
@@ -43,6 +46,7 @@ class L10n {
 
   static const Map<String, Map<String, String>> strings = <String, Map<String, String>>{
     'en': <String, String>{
+      'app.name': 'Itqan',
       'app.tagline': 'Healthcare platform · Egypt',
       'auth.signIn': 'Sign in',
       'auth.signInSubtitle': 'Sign in with your mobile number and password',
@@ -64,7 +68,7 @@ class L10n {
       'auth.protectedTitle': 'Your medical data is protected',
       'auth.protectedBody': 'Only authorised doctors can view your record. Every access is logged in the audit trail.',
       'auth.signOut': 'Sign out',
-      'auth.signOutConfirm': 'Sign out of ClinicFlow?',
+      'auth.signOutConfirm': 'Sign out of Itqan?',
       'auth.passwordRule': 'At least 12 characters',
       'auth.forgotPassword': 'Forgot your password?',
       'auth.phoneSubtitle': 'Enter your mobile number to receive a code',
@@ -76,13 +80,17 @@ class L10n {
       'auth.passwordMismatch': 'The two passwords are not the same.',
       'nav.clinic': 'The clinic',
       'nav.doctors': 'Doctors',
-      'home.centreSubtitle': 'Your clinic on ClinicFlow',
+      'home.centreSubtitle': 'Your clinic on Itqan',
       'home.quickDoctors': 'The doctors',
       'home.quickBook': 'Book an appointment',
       'home.quickBookings': 'My bookings',
       'home.branch': 'The branch',
       'home.branchServices': '{count} services',
       'home.branchServiceOne': 'One service',
+      'home.details': 'Details',
+      'home.call': 'Call',
+      'home.directions': 'Directions',
+      'account.medicalRecord': 'Medical record',
       'doctors.title': 'The doctors',
       'doctors.empty': 'No doctors yet',
       'doctors.services': 'Services',
@@ -150,7 +158,7 @@ class L10n {
       'home.searchHint': 'Search doctors, specialties or clinics',
       'home.nextAppointment': 'Your next appointment',
       'home.reschedule': 'Reschedule',
-      'home.clinicsNearYou': 'Clinics on ClinicFlow',
+      'home.clinicsNearYou': 'Clinics on Itqan',
       'home.viewAll': 'View all',
       'home.noUpcoming': 'No upcoming appointment',
       'home.bookNow': 'Book an appointment',
@@ -257,10 +265,11 @@ class L10n {
       'status.completed': 'Completed',
       'status.cancelled_by_patient': 'Cancelled by you',
       'status.cancelled_by_provider': 'Cancelled by the clinic',
-      'status.cancelled_by_platform': 'Cancelled by ClinicFlow',
+      'status.cancelled_by_platform': 'Cancelled by Itqan',
       'status.no_show': 'Missed',
     },
     'ar': <String, String>{
+      'app.name': 'إتقان',
       'app.tagline': 'منصة الرعاية الصحية · مصر',
       'auth.signIn': 'تسجيل الدخول',
       'auth.signInSubtitle': 'ادخل برقم موبايلك وكلمة المرور',
@@ -294,13 +303,17 @@ class L10n {
       'auth.passwordMismatch': 'كلمتا المرور مش زي بعض.',
       'nav.clinic': 'المركز',
       'nav.doctors': 'الأطباء',
-      'home.centreSubtitle': 'عيادتك على ClinicFlow',
+      'home.centreSubtitle': 'عيادتك على إتقان',
       'home.quickDoctors': 'الأطباء',
       'home.quickBook': 'احجز موعد',
       'home.quickBookings': 'مواعيدي',
       'home.branch': 'الفرع',
       'home.branchServices': '{count} خدمة',
       'home.branchServiceOne': 'خدمة واحدة',
+      'home.details': 'التفاصيل',
+      'home.call': 'اتصل',
+      'home.directions': 'اتجاهات',
+      'account.medicalRecord': 'السجل الطبي',
       'doctors.title': 'الأطباء',
       'doctors.empty': 'مفيش أطباء لسه',
       'doctors.services': 'الخدمات',

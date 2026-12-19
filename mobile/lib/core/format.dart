@@ -1,5 +1,41 @@
 import 'package:intl/intl.dart';
 
+const String _arabicIndic = '٠١٢٣٤٥٦٧٨٩';
+const String _persian = '۰۱۲۳۴۵۶۷۸۹';
+
+String _toArabic(String digits) {
+  final buffer = StringBuffer();
+  for (final rune in digits.runes) {
+    buffer.write(rune >= 0x30 && rune <= 0x39 ? _arabicIndic[rune - 0x30] : rune);
+  }
+  return buffer.toString();
+}
+
+/// Latin digits become the Arabic-Indic ones Arabic reads, everywhere the app
+/// prints a number. A run that carries a leading '+' is a phone number and
+/// keeps its Latin digits: nobody dials ٠١٠.
+String arabicDigits(String text) => text.replaceAllMapped(
+      RegExp(r'(\+)?([0-9]+)'),
+      (Match match) => match[1] != null ? match[0]! : _toArabic(match[2]!),
+    );
+
+/// The other direction, for a code typed on an Arabic keyboard.
+String latinDigits(String text) {
+  final buffer = StringBuffer();
+  for (final rune in text.runes) {
+    final arabic = _arabicIndic.indexOf(String.fromCharCode(rune));
+    final persian = _persian.indexOf(String.fromCharCode(rune));
+    if (arabic >= 0) {
+      buffer.write(arabic);
+    } else if (persian >= 0) {
+      buffer.write(persian);
+    } else {
+      buffer.writeCharCode(rune);
+    }
+  }
+  return buffer.toString();
+}
+
 /// Prices arrive in minor units (piastres) and leave as something a patient
 /// reads: "EGP 350" in English, "350 ج.م" in Arabic.
 String formatMoney(int minorUnits, String currency, String locale) {

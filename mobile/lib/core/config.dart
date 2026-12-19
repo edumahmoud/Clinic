@@ -53,7 +53,7 @@ class AppConfig {
   /// What the app calls itself before the centre's own data is loaded.
   static String get brandName {
     final name = centerName.trim();
-    return name.isEmpty ? 'ClinicFlow' : name;
+    return name.isEmpty ? 'إتقان' : name;
   }
 
   static String? _centerIdOverride;

@@ -153,11 +153,15 @@ class _CenterHomeState extends State<CenterHome> {
           ))
             service,
     ];
-    final branches = <String>{
-      if (catalogue != null)
-        for (final Offering offering in catalogue.offerings)
-          if ((offering.branchName ?? '').isNotEmpty) offering.branchName!,
-    }.toList(growable: false);
+    final branches = <String, _Branch>{};
+    for (final Offering offering
+        in catalogue?.offerings ?? const <Offering>[]) {
+      final name = (offering.branchName ?? '').trim();
+      if (name.isEmpty) {
+        continue;
+      }
+      branches.putIfAbsent(name, () => _Branch(name: name)).add(offering);
+    }
 
     return Scaffold(
       body: SafeArea(
@@ -208,7 +212,11 @@ class _CenterHomeState extends State<CenterHome> {
                   ),
                 )
               else
-                NextAppointmentCard(view: _next, onOpen: widget.onOpenBookings),
+                NextAppointmentCard(
+                  view: _next,
+                  onOpen: widget.onOpenBookings,
+                  actionLabel: l10n.t('home.details'),
+                ),
               if (doctors.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.xl),
                 Row(
@@ -260,7 +268,9 @@ class _CenterHomeState extends State<CenterHome> {
                   crossAxisCount: 2,
                   mainAxisSpacing: AppSpacing.sm,
                   crossAxisSpacing: AppSpacing.sm,
-                  childAspectRatio: 2.35,
+                  // A fixed height keeps one service a card, not a stretched
+                  // banner across the whole row.
+                  mainAxisExtent: 78,
                   children: <Widget>[
                     for (final ProviderService service in services)
                       _ServiceTile(
@@ -293,16 +303,10 @@ class _CenterHomeState extends State<CenterHome> {
                 const SizedBox(height: AppSpacing.xl),
                 Text(l10n.t('home.branch'), style: _sectionTitle),
                 const SizedBox(height: AppSpacing.sm),
-                for (final String branch in branches)
+                for (final _Branch branch in branches.values)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: _BranchCard(
-                      name: branch,
-                      services: <String>{
-                        for (final Offering offering in catalogue!.offerings)
-                          if (offering.branchName == branch) offering.serviceId,
-                      }.length,
-                    ),
+                    child: _BranchCard(branch: branch),
                   ),
               ],
             ],
@@ -402,7 +406,11 @@ class _DoctorChip extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              InitialsAvatar(initials: doctor.initials, size: 40),
+              PhotoAvatar(
+                initials: doctor.initials,
+                photoUrl: doctor.photoUrl,
+                size: 40,
+              ),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 doctor.name,
@@ -416,7 +424,7 @@ class _DoctorChip extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                doctor.serviceNames.join(' · '),
+                doctor.subtitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 11, color: AppColors.muted),
@@ -490,64 +498,130 @@ class _ServiceTile extends StatelessWidget {
   }
 }
 
-class _BranchCard extends StatelessWidget {
-  const _BranchCard({required this.name, required this.services});
+/// One branch of the centre, with only the facts the API actually sent.
+class _Branch {
+  _Branch({required this.name});
 
   final String name;
-  final int services;
+  final Set<String> services = <String>{};
+
+  String? address;
+  String? phone;
+  String? hours;
+  double? lat;
+  double? lng;
+
+  void add(Offering offering) {
+    services.add(offering.serviceId);
+    address ??= _clean(offering.branchAddress);
+    phone ??= _clean(offering.branchPhone);
+    hours ??= _clean(offering.branchOpeningHours);
+    lat ??= offering.branchLat;
+    lng ??= offering.branchLng;
+  }
+
+  static String? _clean(String? value) {
+    final text = (value ?? '').trim();
+    return text.isEmpty ? null : text;
+  }
+}
+
+class _BranchCard extends StatelessWidget {
+  const _BranchCard({required this.branch});
+
+  final _Branch branch;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
 
+    final details = branch.address != null || branch.hours != null;
+
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      padding: EdgeInsets.all(details ? AppSpacing.lg : AppSpacing.md),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppRadius.card),
         border: Border.all(color: AppColors.border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.primarySoft,
-              borderRadius: BorderRadius.circular(AppRadius.field),
-            ),
-            child: const Icon(
-              Icons.place_outlined,
-              size: 20,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
-                  ),
+          Row(
+            children: <Widget>[
+              Container(
+                width: details ? 36 : 30,
+                height: details ? 36 : 30,
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.field),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  services == 1
-                      ? l10n.t('home.branchServiceOne')
-                      : l10n.t('home.branchServices', <String, Object?>{
-                          'count': services,
-                        }),
-                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                child: const Icon(
+                  Icons.place_outlined,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      branch.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      branch.services.length == 1
+                          ? l10n.t('home.branchServiceOne')
+                          : l10n.t('home.branchServices', <String, Object?>{
+                              'count': branch.services.length,
+                            }),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (branch.address != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              branch.address!,
+              style: const TextStyle(fontSize: 13, color: AppColors.text),
+            ),
+          ],
+          if (branch.hours != null) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: <Widget>[
+                const Icon(
+                  Icons.schedule_outlined,
+                  size: 15,
+                  color: AppColors.muted,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    branch.hours!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
+          ],
         ],
       ),
     );

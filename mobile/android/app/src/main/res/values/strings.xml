@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The name under the icon. Arabic is the app's own name; the values-ar
+         copy below keeps an English phone from showing Arabic text it cannot
+         shape. -->
+    <string name="app_name">إتقان</string>
+</resources>

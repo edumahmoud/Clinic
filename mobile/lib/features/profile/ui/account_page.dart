@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
+import '../../appointments/ui/medical_record_tab.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
 
@@ -89,9 +91,29 @@ class AccountPage extends StatelessWidget {
               icon: Icons.edit_outlined,
               label: l10n.t('profile.editTitle'),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const ProfileEditPage()),
+                MaterialPageRoute<void>(
+                  builder: (_) => const ProfileEditPage(),
+                ),
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            if (AppConfig.isSingleProvider) ...<Widget>[
+              _ActionRow(
+                icon: Icons.description_outlined,
+                label: l10n.t('account.medicalRecord'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(
+                        title: Text(l10n.t('account.medicalRecord')),
+                      ),
+                      body: const MedicalRecordTab(),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             const SizedBox(height: AppSpacing.md),
             const SizedBox(height: AppSpacing.xl),
             Text(
@@ -122,7 +144,9 @@ class AccountPage extends StatelessWidget {
               icon: Icons.notifications_none_rounded,
               label: l10n.t('notifications.title'),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const NotificationsPage()),
+                MaterialPageRoute<void>(
+                  builder: (_) => const NotificationsPage(),
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xxl),
@@ -152,7 +176,9 @@ class AccountPage extends StatelessWidget {
           decoration: BoxDecoration(
             color: active ? AppColors.background : Colors.transparent,
             borderRadius: BorderRadius.circular(AppRadius.field - 2),
-            border: Border.all(color: active ? AppColors.border : Colors.transparent),
+            border: Border.all(
+              color: active ? AppColors.border : Colors.transparent,
+            ),
           ),
           child: Text(
             label,
@@ -192,7 +218,11 @@ class AccountPage extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.icon, required this.label, required this.value});
+  const _InfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   final IconData icon;
   final String label;
@@ -206,7 +236,10 @@ class _InfoRow extends StatelessWidget {
         children: <Widget>[
           Icon(icon, size: 18, color: AppColors.muted),
           const SizedBox(width: AppSpacing.md),
-          Text(label, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          ),
           const Spacer(),
           Flexible(
             child: Text(
@@ -223,7 +256,11 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _ActionRow extends StatelessWidget {
-  const _ActionRow({required this.icon, required this.label, required this.onTap});
+  const _ActionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -249,7 +286,10 @@ class _ActionRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
               const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),

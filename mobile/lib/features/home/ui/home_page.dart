@@ -248,10 +248,19 @@ class _SearchField extends StatelessWidget {
 
 /// The card the home screen and the centre home share.
 class NextAppointmentCard extends StatelessWidget {
-  const NextAppointmentCard({required this.view, this.onOpen, super.key});
+  const NextAppointmentCard({
+    required this.view,
+    this.onOpen,
+    this.actionLabel,
+    super.key,
+  });
 
   final AppointmentView? view;
   final VoidCallback? onOpen;
+
+  /// What the button inside the card says. A centre home opens the details; a
+  /// marketplace home offers the reschedule it has always offered.
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -349,7 +358,7 @@ class NextAppointmentCard extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: Text(l10n.t('home.reschedule')),
+                child: Text(actionLabel ?? l10n.t('home.reschedule')),
               ),
             ],
           ),

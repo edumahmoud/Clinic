@@ -76,6 +76,13 @@ class Offering {
     this.branchId,
     this.doctorName,
     this.branchName,
+    this.doctorSpecialty,
+    this.doctorPhotoUrl,
+    this.branchAddress,
+    this.branchPhone,
+    this.branchOpeningHours,
+    this.branchLat,
+    this.branchLng,
   });
 
   final String id;
@@ -89,6 +96,16 @@ class Offering {
   final String collectionPolicy;
   final String? doctorName;
   final String? branchName;
+
+  // The API does not send these yet. They are read when they arrive, so the
+  // screens that need them light up without another round of app changes.
+  final String? doctorSpecialty;
+  final String? doctorPhotoUrl;
+  final String? branchAddress;
+  final String? branchPhone;
+  final String? branchOpeningHours;
+  final double? branchLat;
+  final double? branchLng;
 
   bool get paidOnline => collectionPolicy == 'online';
 
@@ -104,6 +121,13 @@ class Offering {
         collectionPolicy: (json['collection_policy'] as String?) ?? '',
         doctorName: json['doctor_name'] as String?,
         branchName: json['branch_name'] as String?,
+        doctorSpecialty: json['doctor_specialty'] as String?,
+        doctorPhotoUrl: json['doctor_photo_url'] as String?,
+        branchAddress: json['branch_address'] as String?,
+        branchPhone: json['branch_phone'] as String?,
+        branchOpeningHours: json['branch_opening_hours'] as String?,
+        branchLat: double.tryParse('${json['branch_lat'] ?? ''}'),
+        branchLng: double.tryParse('${json['branch_lng'] ?? ''}'),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -118,6 +142,13 @@ class Offering {
         'collection_policy': collectionPolicy,
         'doctor_name': doctorName,
         'branch_name': branchName,
+        if (doctorSpecialty != null) 'doctor_specialty': doctorSpecialty,
+        if (doctorPhotoUrl != null) 'doctor_photo_url': doctorPhotoUrl,
+        if (branchAddress != null) 'branch_address': branchAddress,
+        if (branchPhone != null) 'branch_phone': branchPhone,
+        if (branchOpeningHours != null) 'branch_opening_hours': branchOpeningHours,
+        if (branchLat != null) 'branch_lat': branchLat,
+        if (branchLng != null) 'branch_lng': branchLng,
       };
 }
 

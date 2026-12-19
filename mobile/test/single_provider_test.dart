@@ -121,6 +121,23 @@ void main() {
     expect(find.textContaining('ج.م'), findsOneWidget);
   });
 
+  testWidgets('the medical record sits inside the account in a centre build',
+      (tester) async {
+    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
+    final harness = Harness(backend: centreBackend());
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await settle(tester);
+
+    await tester.tap(find.descendant(
+      of: find.byType(NavigationBar),
+      matching: find.text('حسابي'),
+    ));
+    await settle(tester);
+
+    expect(find.text('السجل الطبي'), findsOneWidget);
+  });
+
   testWidgets('without a provider id the marketplace is unchanged', (
     tester,
   ) async {

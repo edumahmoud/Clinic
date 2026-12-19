@@ -30,15 +30,27 @@ class BrandMark extends StatelessWidget {
     );
   }
 
+  /// The app's own mark, used until a centre's build supplies its logo. The
+  /// centre's logo comes from the build's settings, never from a picture baked
+  /// into the code.
   Widget _designMark() {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.circular(size * 0.28),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.28),
+      child: Image.asset(
+        'assets/branding/itqan_icon.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(size * 0.28),
+          ),
+          child: Icon(Icons.add_rounded, color: Colors.white, size: size * 0.62),
+        ),
       ),
-      child: Icon(Icons.add_rounded, color: Colors.white, size: size * 0.62),
     );
   }
 }

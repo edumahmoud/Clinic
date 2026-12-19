@@ -518,6 +518,42 @@ void main() {
     );
   });
 
+  testWidgets('golden: the splash carries the app name, Arabic', (tester) async {
+    AppConfig.overrideCenter();
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(
+      harness.screen(
+        const Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SizedBox(
+                  width: 156,
+                  child: Image(
+                    image: AssetImage('assets/branding/itqan_logo.png'),
+                    fit: BoxFit.contain,
+                  ),
+                ),
+                SizedBox(height: 16),
+                Text('إتقان', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/28_splash_ar.png'),
+    );
+  });
+
   testWidgets('golden: appointment card', (tester) async {
     final harness = await harnessFor(tester, locale: 'en');
     final backend = FakeBackend();

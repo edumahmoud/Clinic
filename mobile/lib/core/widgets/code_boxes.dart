@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../format.dart';
 import '../theme/app_theme.dart';
 
 /// A row of boxes, one per digit, sitting on top of one invisible field.
@@ -94,6 +95,13 @@ class _CodeBoxesState extends State<CodeBoxes> {
                   keyboardType: TextInputType.number,
                   maxLength: widget.length,
                   inputFormatters: <TextInputFormatter>[
+                    // An Arabic keyboard sends ٤٥٦; the API wants 456.
+                    TextInputFormatter.withFunction(
+                      (TextEditingValue oldValue, TextEditingValue newValue) =>
+                          newValue.copyWith(
+                        text: latinDigits(newValue.text),
+                      ),
+                    ),
                     FilteringTextInputFormatter.digitsOnly,
                   ],
                   decoration: const InputDecoration(counterText: ''),
