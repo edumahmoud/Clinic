@@ -272,7 +272,6 @@ final class ClinicAdminTest extends TestCase
         $screen->call('dismissReset')->assertSet('resetFor', null);
     }
 
-
     public function test_the_manager_corrects_a_members_name_address_and_syndicate_number(): void
     {
         $provider = $this->makeProvider();
@@ -369,5 +368,4 @@ final class ClinicAdminTest extends TestCase
 
         $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $ownMembership)->value('status'));
     }
-
 }

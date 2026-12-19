@@ -431,5 +431,4 @@ final class ProviderStaffApiTest extends TestCase
 
         $this->assertSame(0, DB::table('provider_audit_log')->where('action', 'member.password_reset')->count());
     }
-
 }

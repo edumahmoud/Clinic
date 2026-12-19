@@ -180,7 +180,7 @@ final class ProviderStaff
      * reactivated in place: the schema's unique key covers revoked rows too, so a
      * re-grant updates rather than inserts.
      *
-     * @param  array{role?: string|null, capabilities?: array<int, string>|null}  $attributes
+     * @param  array{role?: string|null, capabilities?: array<int, string>|null, name?: string|null, email?: string|null, license?: string|null}  $attributes
      * @return array<string, mixed>
      */
     public function update(string $providerId, string $membershipId, string $actorId, array $attributes): array
