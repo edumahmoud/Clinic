@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  * A single clinic, one branch, a manager and a receptionist, two doctors with their
  * services, a published week and its slots, and a handful of today's appointments so
  * the desk has something to work. It is idempotent: running it twice does not make a
- * second clinic.
+ * second clinic, a second membership or a second set of slots.
  *
  * The accounts it writes carry a temporary password from CLINIC_SEED_PASSWORD (or the
  * one below) and `password_change_required`, because a seeded password is a password
@@ -31,34 +31,70 @@ final class ClinicSeeder extends Seeder
 
     public function run(): void
     {
-        $this->password = (string) (env('CLINIC_SEED_PASSWORD') ?: 'ClinicFlow!2026');
+        // A seeded password is a password somebody else chose. On a real deployment that
+        // is only acceptable when the operator names it, so the seed refuses to invent
+        // one in production: `php artisan db:seed` on a live database does nothing here
+        // until CLINIC_SEED_PASSWORD is set.
+        $configured = (string) env('CLINIC_SEED_PASSWORD');
+
+        if (app()->isProduction() && $configured === '') {
+            $this->command?->warn(
+                'ClinicSeeder skipped: set CLINIC_SEED_PASSWORD to seed the centre on a production deployment.'
+            );
+
+            return;
+        }
+
+        $this->password = $configured !== '' ? $configured : 'ClinicFlow!2026';
 
         $this->providerId = $this->provider();
         $this->branchId = $this->branch();
 
-        $manager = $this->account('manager@clinicflow.test', 'مدير العيادة', '+201000000101', 'provider_supervisor');
+        $manager = $this->account('manager@clinicflow.test', 'مدير العيادة', '+201000000101');
         $this->membership($manager, 'provider_supervisor', ['staff', 'operations', 'reports', 'finance']);
 
-        $reception = $this->account('reception@clinicflow.test', 'استقبال العيادة', '+201000000102', 'booking_employee');
+        $reception = $this->account('reception@clinicflow.test', 'استقبال العيادة', '+201000000102');
         $this->membership($reception, 'booking_employee', ['operations', 'finance']);
 
+        $consult = $this->service('CONSULT', 'كشف', 'Consultation', 30);
+        $followUp = $this->service('FOLLOWUP', 'متابعة', 'Follow-up visit', 20);
+
         $doctors = [
-            ['doctor1@clinicflow.test', 'د. سارة عبد الرحمن', '+201000000103', 'أخصائي باطنة'],
-            ['doctor2@clinicflow.test', 'د. كريم منصور', '+201000000104', 'أخصائي أطفال'],
+            [
+                'doctor1@clinicflow.test',
+                'د. سارة عبد الرحمن',
+                '+201000000103',
+                '20260001',
+                [
+                    ['service' => $consult, 'price_minor' => 30000],
+                    ['service' => $followUp, 'price_minor' => 18000],
+                ],
+            ],
+            [
+                'doctor2@clinicflow.test',
+                'د. كريم منصور',
+                '+201000000104',
+                '20260002',
+                [
+                    ['service' => $consult, 'price_minor' => 25000],
+                ],
+            ],
         ];
 
-        $service = $this->service();
-
-        foreach ($doctors as $index => [$email, $name, $phone, $specialty]) {
-            $userId = $this->account($email, $name, $phone, 'doctor');
+        foreach ($doctors as [$email, $name, $phone, $licence, $offerings]) {
+            $userId = $this->account($email, $name, $phone);
             $this->membership($userId, 'doctor', ['clinical', 'operations']);
-            $doctorId = $this->doctorProfile($userId, $specialty);
-            $offeringId = $this->offering($doctorId, $service, $index);
-            $this->week($offeringId);
-            $this->slots($offeringId);
+            $doctorId = $this->doctorProfile($userId, $licence);
+
+            foreach ($offerings as $offering) {
+                $offeringId = $this->offering($doctorId, $offering['service'], (int) $offering['price_minor']);
+
+                $this->week($offeringId);
+                $this->slots($offeringId);
+            }
         }
 
-        $this->todaysAppointments();
+        $this->todaysAppointments($consult['id']);
     }
 
     private function provider(): string
@@ -107,7 +143,7 @@ final class ClinicSeeder extends Seeder
         return $id;
     }
 
-    private function account(string $email, string $name, string $phone, string $role): string
+    private function account(string $email, string $name, string $phone, bool $mustChangePassword = true): string
     {
         $existing = DB::table('users')->where('email', $email)->value('id');
 
@@ -123,10 +159,10 @@ final class ClinicSeeder extends Seeder
             'name' => $name,
             'email' => $email,
             'phone' => $phone,
-            'phone_verified_at' => $role === 'provider_supervisor' ? $now : null,
+            'phone_verified_at' => $now,
             'password' => Hash::make($this->password),
             'account_status' => 'active',
-            'password_change_required' => true,
+            'password_change_required' => $mustChangePassword,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
@@ -159,19 +195,41 @@ final class ClinicSeeder extends Seeder
             ]);
         }
 
-        DB::table('provider_role_assignments')->insert([
-            'id' => (string) Str::uuid(),
-            'provider_id' => $this->providerId,
-            'membership_id' => $membershipId,
-            'role' => $role,
-            'branch_id' => null,
-            'status' => 'active',
-            'starts_at' => $now,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        // A grant is written once. The scope key makes the second identical grant a
+        // duplicate, which is the database saying the authority is already held.
+        $hasRole = DB::table('provider_role_assignments')
+            ->where('provider_id', $this->providerId)
+            ->where('membership_id', $membershipId)
+            ->where('role', $role)
+            ->whereNull('branch_id')
+            ->exists();
+
+        if (! $hasRole) {
+            DB::table('provider_role_assignments')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $this->providerId,
+                'membership_id' => $membershipId,
+                'role' => $role,
+                'branch_id' => null,
+                'status' => 'active',
+                'starts_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
 
         foreach ($capabilities as $capability) {
+            $hasCapability = DB::table('provider_capability_assignments')
+                ->where('provider_id', $this->providerId)
+                ->where('membership_id', $membershipId)
+                ->where('capability', $capability)
+                ->whereNull('branch_id')
+                ->exists();
+
+            if ($hasCapability) {
+                continue;
+            }
+
             DB::table('provider_capability_assignments')->insert([
                 'id' => (string) Str::uuid(),
                 'provider_id' => $this->providerId,
@@ -186,48 +244,67 @@ final class ClinicSeeder extends Seeder
         }
     }
 
-    private function doctorProfile(string $userId, string $specialty): string
+    /**
+     * The doctor's profile, and the affiliation that lets the clinic sell for them.
+     *
+     * A licence number is required and unique, so the seed carries its own: these are
+     * demo licences, not numbers a real doctor holds.
+     */
+    private function doctorProfile(string $userId, string $licenceNumber): string
     {
         $existing = DB::table('doctor_profiles')->where('user_id', $userId)->value('id');
-
-        if (is_string($existing)) {
-            return $existing;
-        }
-
-        $id = (string) Str::uuid();
         $now = now();
 
-        DB::table('doctor_profiles')->insert([
-            'id' => $id,
-            'user_id' => $userId,
-            'specialty' => $specialty,
-            'status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        if (is_string($existing)) {
+            $doctorId = $existing;
+        } else {
+            $doctorId = (string) Str::uuid();
 
-        DB::table('doctor_provider_affiliations')->insert([
-            'id' => (string) Str::uuid(),
-            'provider_id' => $this->providerId,
-            'doctor_profile_id' => $id,
-            'branch_id' => $this->branchId,
-            'status' => 'active',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+            DB::table('doctor_profiles')->insert([
+                'id' => $doctorId,
+                'user_id' => $userId,
+                'license_number' => $licenceNumber,
+                'verification_status' => 'verified',
+                'verified_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
 
-        return $id;
+        $affiliated = DB::table('doctor_affiliations')
+            ->where('provider_id', $this->providerId)
+            ->where('doctor_profile_id', $doctorId)
+            ->exists();
+
+        if (! $affiliated) {
+            DB::table('doctor_affiliations')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $this->providerId,
+                'doctor_profile_id' => $doctorId,
+                'branch_id' => $this->branchId,
+                'status' => 'active',
+                'verification_status' => 'verified',
+                'starts_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        return $doctorId;
     }
 
-    private function service(): string
+    /**
+     * @return array{id: string, minutes: int}
+     */
+    private function service(string $code, string $nameAr, string $nameEn, int $minutes): array
     {
         $existing = DB::table('provider_services')
             ->where('provider_id', $this->providerId)
-            ->where('service_code', 'CONSULT')
+            ->where('service_code', $code)
             ->value('id');
 
         if (is_string($existing)) {
-            return $existing;
+            return ['id' => $existing, 'minutes' => $minutes];
         }
 
         $id = (string) Str::uuid();
@@ -235,21 +312,25 @@ final class ClinicSeeder extends Seeder
         DB::table('provider_services')->insert([
             'id' => $id,
             'provider_id' => $this->providerId,
-            'service_code' => 'CONSULT',
-            'name_ar' => 'كشف',
-            'name_en' => 'Consultation',
-            'default_duration_minutes' => 30,
+            'service_code' => $code,
+            'name_ar' => $nameAr,
+            'name_en' => $nameEn,
+            'default_duration_minutes' => $minutes,
             'status' => 'active',
         ]);
 
-        return $id;
+        return ['id' => $id, 'minutes' => $minutes];
     }
 
-    private function offering(string $doctorId, string $serviceId, int $index): string
+    /**
+     * @param  array{id: string, minutes: int}  $service
+     */
+    private function offering(string $doctorId, array $service, int $priceMinor): string
     {
         $existing = DB::table('doctor_service_branches')
             ->where('provider_id', $this->providerId)
             ->where('doctor_profile_id', $doctorId)
+            ->where('provider_service_id', $service['id'])
             ->value('id');
 
         if (is_string($existing)) {
@@ -263,10 +344,10 @@ final class ClinicSeeder extends Seeder
             'provider_id' => $this->providerId,
             'branch_id' => $this->branchId,
             'doctor_profile_id' => $doctorId,
-            'provider_service_id' => $serviceId,
+            'provider_service_id' => $service['id'],
             'booking_mode' => 'instant',
-            'duration_minutes' => 30,
-            'price_minor' => $index === 0 ? 30000 : 25000,
+            'duration_minutes' => $service['minutes'],
+            'price_minor' => $priceMinor,
             'currency' => 'EGP',
             'collection_policy' => 'pay_at_clinic',
             'status' => 'active',
@@ -275,6 +356,7 @@ final class ClinicSeeder extends Seeder
         return $id;
     }
 
+    /** The working week: 09:00 to 14:00, every day, in the branch's timezone. */
     private function week(string $offeringId): void
     {
         $existing = DB::table('doctor_schedules')
@@ -315,15 +397,25 @@ final class ClinicSeeder extends Seeder
         }
     }
 
+    /** A week of slots for one offering, in the branch's own days. */
     private function slots(string $offeringId): void
     {
-        $day = now('Africa/Cairo')->startOfDay();
+        $offering = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->providerId)
+            ->where('id', $offeringId)
+            ->first(['duration_minutes']);
+
+        $minutes = (int) ($offering->duration_minutes ?? 30);
+
+        // Copies, not mutations: one Carbon instance reused across a loop walks the
+        // calendar forward instead of holding the day it started on.
+        $firstDay = now('Africa/Cairo')->startOfDay();
 
         for ($offset = 0; $offset < 7; $offset++) {
-            $date = $day->addDays($offset);
+            $day = $firstDay->copy()->addDays($offset);
 
             for ($hour = 9; $hour < 14; $hour++) {
-                $startsAt = $date->setTime($hour, 0)->utc();
+                $startsAt = $day->copy()->setTime($hour, 0)->utc();
 
                 $exists = DB::table('appointment_slots')
                     ->where('provider_id', $this->providerId)
@@ -342,9 +434,11 @@ final class ClinicSeeder extends Seeder
                     'offering_id' => $offeringId,
                     'schedule_version' => 1,
                     'starts_at' => $startsAt->toDateTimeString(),
-                    'ends_at' => $startsAt->addMinutes(30)->toDateTimeString(),
+                    'ends_at' => $startsAt->copy()->addMinutes($minutes)->toDateTimeString(),
                     'capacity' => 1,
                     'status' => 'open',
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
             }
         }
@@ -354,7 +448,7 @@ final class ClinicSeeder extends Seeder
      * Three visits at the desk today: one waiting for arrival, one already checked in,
      * and one the doctor has started - enough for the desk to show its flow.
      */
-    private function todaysAppointments(): void
+    private function todaysAppointments(string $serviceId): void
     {
         $existing = DB::table('appointments')->where('provider_id', $this->providerId)->count();
 
@@ -364,6 +458,7 @@ final class ClinicSeeder extends Seeder
 
         $offering = DB::table('doctor_service_branches')
             ->where('provider_id', $this->providerId)
+            ->where('provider_service_id', $serviceId)
             ->orderBy('created_at')
             ->first(['id', 'doctor_profile_id', 'price_minor', 'currency', 'duration_minutes']);
 
@@ -380,7 +475,9 @@ final class ClinicSeeder extends Seeder
         $day = now('Africa/Cairo')->startOfDay();
 
         foreach ($patients as $index => [$name, $phone, $status]) {
-            $userId = $this->account('patient'.($index + 1).'@clinicflow.test', $name, $phone, 'patient');
+            // A patient signs in with a code or a number and a password; there is no
+            // password of somebody else's choosing to replace, so nothing to force.
+            $userId = $this->account('patient'.($index + 1).'@clinicflow.test', $name, $phone, false);
 
             $patientId = DB::table('patients')->where('user_id', $userId)->value('id');
 
@@ -399,7 +496,7 @@ final class ClinicSeeder extends Seeder
                 ]);
             }
 
-            $startsAt = $day->addHours(10 + $index)->utc();
+            $startsAt = $day->copy()->addHours(10 + $index)->utc();
 
             DB::table('appointments')->insert([
                 'id' => (string) Str::uuid(),
@@ -413,7 +510,7 @@ final class ClinicSeeder extends Seeder
                 'booking_mode' => 'instant',
                 'booking_channel' => 'web',
                 'starts_at' => $startsAt->toDateTimeString(),
-                'ends_at' => $startsAt->addMinutes((int) $offering->duration_minutes)->toDateTimeString(),
+                'ends_at' => $startsAt->copy()->addMinutes((int) $offering->duration_minutes)->toDateTimeString(),
                 'duration_minutes' => (int) $offering->duration_minutes,
                 'price_minor' => (int) $offering->price_minor,
                 'currency' => (string) $offering->currency,

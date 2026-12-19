@@ -1,0 +1,19 @@
+# What the optional local image does not need.
+#
+# The image installs dependencies itself (composer.json/lock are copied first),
+# so vendor and node_modules are dead weight in the build context, and a real
+# .env must never be baked into an image.
+.git
+.gitignore
+.env
+.env.*
+!.env.local.example
+vendor
+node_modules
+storage/logs/*
+bootstrap/cache/*
+.phpunit.cache
+phpstan.neon
+tests
+docs
+design

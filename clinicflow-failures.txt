@@ -1,0 +1,207 @@
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientRegistrationApiTest[22m [90m>[39m a patient registers wi…   
+[39;1m  Expected response status code [201] but received 422.
+Failed asserting that 422 is identical to 201.
+
+The following errors occurred during the last request:
+
+{
+    "message": "The password field confirmation does not match.",
+    "errors": {
+        "password": [
+            "The password field confirmation does not match."
+        ]
+    }
+}[39;22m
+
+  at [32mtests/Feature/PatientRegistrationApiTest.php[39m:[32m46[39m
+     42▕     public function test_a_patient_registers_with_a_name_a_number_and_a_password(): void
+     43▕     {
+     44▕         $response = $this->register();
+     45▕ 
+  ➜  46▕         $response->assertCreated()
+     47▕             ->assertJsonPath('user.name', 'منى فؤاد')
+     48▕             ->assertJsonPath('user.phone', '+201001234567')
+     49▕             ->assertJsonStructure([
+     50▕                 'token',
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientRegistrationApiTest[22m [90m>[39m the token is a patient…   
+[39;1m  Failed asserting that null is not null.[39;22m
+
+  at [32mtests/Feature/PatientRegistrationApiTest.php[39m:[32m76[39m
+     72▕         $token = (string) $this->register()->json('token');
+     73▕ 
+     74▕         $row = PersonalAccessToken::findToken($token);
+     75▕ 
+  ➜  76▕         $this->assertNotNull($row);
+     77▕         $this->assertSame(['patient'], $row->abilities);
+     78▕ 
+     79▕         $user = User::query()->where('phone', '+201001234567')->firstOrFail();
+     80▕
+
+  [33m1   [39m[39;1mtests/Feature/PatientRegistrationApiTest.php[39;22m:[39;1m76[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientRegistrationApiTest[22m [90m>[39m registration can never…   
+[39;1m  Expected response status code [201] but received 422.
+Failed asserting that 422 is identical to 201.
+
+The following errors occurred during the last request:
+
+{
+    "message": "The password field confirmation does not match.",
+    "errors": {
+        "password": [
+            "The password field confirmation does not match."
+        ]
+    }
+}[39;22m
+
+  at [32mtests/Feature/PatientRegistrationApiTest.php[39m:[32m93[39m
+     89▕     }
+     90▕ 
+     91▕     public function test_registration_can_never_create_a_platform_administrator(): void
+     92▕     {
+  ➜  93▕         $this->register()->assertCreated();
+     94▕ 
+     95▕         $this->assertSame(0, DB::table('platform_role_assignments')->count());
+     96▕     }
+     97▕
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientRegistrationApiTest[22m [90m>[39m a number that already…    
+[39;1m  Expected response status code [201] but received 422.
+Failed asserting that 422 is identical to 201.
+
+The following errors occurred during the last request:
+
+{
+    "message": "The password field confirmation does not match.",
+    "errors": {
+        "password": [
+            "The password field confirmation does not match."
+        ]
+    }
+}[39;22m
+
+  at [32mtests/Feature/PatientRegistrationApiTest.php[39m:[32m100[39m
+     96▕     }
+     97▕ 
+     98▕     public function test_a_number_that_already_has_an_account_is_refused(): void
+     99▕     {
+  ➜ 100▕         $this->register()->assertCreated();
+    101▕ 
+    102▕         $this->register(['name' => 'شخص آخر'])
+    103▕             ->assertStatus(422)
+    104▕             ->assertJsonPath('reason', 'phone_taken');
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientRegistrationApiTest[22m [90m>[39m the number of a clinic…   
+[39;1m  Failed asserting that null is identical to 'phone_taken'.[39;22m
+
+  at [32mtests/Feature/PatientRegistrationApiTest.php[39m:[32m117[39m
+    113▕ 
+    114▕         DB::table('users')->where('id', $userId)->update(['phone' => '+201001234567']);
+    115▕         $this->makeMembership($provider, $userId);
+    116▕ 
+  ➜ 117▕         $this->register()->assertStatus(422)->assertJsonPath('reason', 'phone_taken');
+    118▕ 
+    119▕         // The clinic account is untouched: this door does not rewrite an existing row.
+    120▕         $this->assertSame('Fixture User', (string) DB::table('users')->where('id', $userId)->value('name'));
+    121▕         $this->assertNull(DB::table('users')->where('id', $userId)->value('password'));
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientRegistrationApiTest[22m [90m>[39m a number that is not a…   
+[39;1m  Failed asserting that null is identical to 'phone_invalid'.[39;22m
+
+  at [32mtests/Feature/PatientRegistrationApiTest.php[39m:[32m128[39m
+    124▕     public function test_a_number_that_is_not_a_number_is_refused(): void
+    125▕     {
+    126▕         $this->register(['phone' => 'not-a-number'])
+    127▕             ->assertStatus(422)
+  ➜ 128▕             ->assertJsonPath('reason', 'phone_invalid');
+    129▕ 
+    130▕         $this->assertSame(0, DB::table('users')->whereNotNull('phone')->count());
+    131▕     }
+    132▕
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientRegistrationApiTest[22m [90m>[39m registration is rate l…   
+[39;1m  Expected response status code [201] but received 422.
+Failed asserting that 422 is identical to 201.
+
+The following errors occurred during the last request:
+
+{
+    "message": "The password field confirmation does not match.",
+    "errors": {
+        "password": [
+            "The password field confirmation does not match."
+        ]
+    }
+}[39;22m
+
+  at [32mtests/Feature/PatientRegistrationApiTest.php[39m:[32m146[39m
+    142▕     public function test_registration_is_rate_limited_per_client_address(): void
+    143▕     {
+    144▕         for ($i = 0; $i < 5; $i++) {
+    145▕             $this->register(['phone' => '0100000'.str_pad((string) $i, 4, '0', STR_PAD_LEFT)])
+  ➜ 146▕                 ->assertCreated();
+    147▕         }
+    148▕ 
+    149▕         $this->register(['phone' => '01000099999'])->assertStatus(429);
+    150▕     }
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientRegistrationApiTest[22m [90m>[39m the same account can s…   
+[39;1m  Expected response status code [201] but received 422.
+Failed asserting that 422 is identical to 201.
+
+The following errors occurred during the last request:
+
+{
+    "message": "The password field confirmation does not match.",
+    "errors": {
+        "password": [
+            "The password field confirmation does not match."
+        ]
+    }
+}[39;22m
+
+  at [32mtests/Feature/PatientRegistrationApiTest.php[39m:[32m166[39m
+    162▕     {
+    163▕         // A demo number, because the demo allowlist is the only way a test may read a
+    164▕         // code; what is under test is that a password on the account does not close the
+    165▕         // code door, and that a patient account may use it.
+  ➜ 166▕         $this->register(['phone' => '01001234567'])->assertCreated();
+    167▕ 
+    168▕         $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+    169▕             ->assertOk()
+    170▕             ->json('demo_code');
+
+
+  [90mTests:[39m    [31;1m8 failed[39;22m[90m,[39m[39m [39m[32;1m431 passed[39;22m[90m (1842 assertions)[39m
+  [90mDuration:[39m [39m17.18s[39m
+
+=== targeted rerun of the login suite ===
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m2.89s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.01s[39m  
+
+  [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
+  [90mDuration:[39m [39m3.15s[39m
+
