@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\TenantFixtures;
@@ -160,6 +161,11 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
     public function test_a_provider_cooldown_is_not_a_failed_code(): void
     {
+        // A client of this test's own. The suite's fake is registered first and answers
+        // 200 to every send, and the first registered stub wins - so the refusal below
+        // never reached the dispatcher and the code was never asked to handle it.
+        Http::swap(new Factory);
+
         // Every send is refused the way the provider refuses one inside its cooldown
         // window. A patient waiting on the code must not be told it failed.
         Http::fake(function ($request) {
@@ -174,17 +180,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
         $row = DB::table('patient_login_codes')->where('phone', '+201001234567')->first();
 
-        $recorded = [];
-        foreach (Http::recorded() as $pair) {
-            $recorded[] = $pair[0]->url();
-        }
-
-        $diagnostic = json_encode([
-            'row' => (array) $row,
-            'sent_urls' => $recorded,
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-        $this->assertSame('sent', (string) $row->delivery_status, $diagnostic);
-        $this->assertSame('provider_rate_limited', (string) $row->failure_reason, $diagnostic);
+        $this->assertSame('sent', (string) $row->delivery_status);
+        $this->assertSame('provider_rate_limited', (string) $row->failure_reason);
     }
 }
