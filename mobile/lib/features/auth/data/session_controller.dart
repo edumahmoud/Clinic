@@ -109,21 +109,34 @@ class SessionController extends ChangeNotifier {
     }
   }
 
-  /// A new patient account. The API writes the account and the patient record
-  /// in one transaction and hands back a token, so there is no second sign-in
-  /// and no second call to create the record.
-  Future<void> register({
+  /// Starts a new patient account: the API sends a code and writes nothing yet,
+  /// so this returns the challenge the code screen counts down from.
+  Future<RegistrationChallenge> startRegistration({
     required String name,
     required String phone,
     required String password,
   }) async {
     _setBusy(true);
     try {
-      final session = await _auth.registerPatient(
+      return await _auth.startRegistration(
         name: name,
         phone: phone,
         password: password,
       );
+    } finally {
+      _setBusy(false);
+    }
+  }
+
+  /// The code from the registration screen: the account is written and the
+  /// session starts, in one call.
+  Future<void> completeRegistration({
+    required String phone,
+    required String code,
+  }) async {
+    _setBusy(true);
+    try {
+      final session = await _auth.verifyRegistration(phone: phone, code: code);
       await _adopt(session);
     } finally {
       _setBusy(false);

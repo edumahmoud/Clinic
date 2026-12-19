@@ -14,6 +14,20 @@ class AuthSession {
   final Patient? patient;
 }
 
+/// What starting a registration answers: the number the code went to, how long
+/// it lives, and whether a message actually left the building.
+class RegistrationChallenge {
+  const RegistrationChallenge({
+    required this.phone,
+    required this.expiresInSeconds,
+    required this.sent,
+  });
+
+  final String phone;
+  final int expiresInSeconds;
+  final bool sent;
+}
+
 /// What `POST /auth/patient/code` answers: the normalised phone, how long the
 /// code lives, and — outside production only — the code itself.
 class CodeChallenge {
@@ -51,9 +65,10 @@ class AuthRepository {
     return _session(json);
   }
 
-  /// `POST /auth/patient/register` — the patient creates the account and is
-  /// signed in with the token that comes back, so nobody registers twice.
-  Future<AuthSession> registerPatient({
+  /// `POST /auth/patient/register` — the account is not written yet: the API
+  /// answers 202 with the number a code went to, and the account only exists
+  /// once that code comes back through [verifyRegistration].
+  Future<RegistrationChallenge> startRegistration({
     required String name,
     required String phone,
     required String password,
@@ -66,7 +81,38 @@ class AuthRepository {
         'password': password,
       },
     );
+    return RegistrationChallenge(
+      phone: (json['phone'] as String?) ?? phone.trim(),
+      expiresInSeconds: _secondsLeft(json),
+      sent: json['sent'] == true,
+    );
+  }
+
+  /// `POST /auth/patient/register/verify` — the code, and the token that signs
+  /// the brand-new account in.
+  Future<AuthSession> verifyRegistration({
+    required String phone,
+    required String code,
+  }) async {
+    final json = await _api.post(
+      '/auth/patient/register/verify',
+      body: <String, String>{'phone': phone.trim(), 'code': code.trim()},
+    );
     return _session(json);
+  }
+
+  /// The lifetime the server gave the code, whichever way it said it.
+  int _secondsLeft(Map<String, dynamic> json) {
+    final seconds = int.tryParse('${json['expires_in'] ?? ''}');
+    if (seconds != null) {
+      return seconds;
+    }
+    final expiresAt = DateTime.tryParse('${json['expires_at'] ?? ''}');
+    if (expiresAt != null) {
+      final left = expiresAt.difference(DateTime.now().toUtc()).inSeconds;
+      return left > 0 ? left : 0;
+    }
+    return 300;
   }
 
   /// `POST /auth/patient/code` — a patient signs in with a phone and a code;

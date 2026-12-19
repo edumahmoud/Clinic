@@ -31,6 +31,7 @@ class FakeBackend {
   final List<String> requestedPaths = <String>[];
   String? registeredName;
   String? registeredPhone;
+  String registrationCode = '654321';
 
   late final http.Client client = MockClient(_handle);
 
@@ -262,13 +263,33 @@ class FakeBackend {
       registeredName = '${body['name']}';
       registeredPhone = '${body['phone']}';
       return _json(<String, dynamic>{
+        'phone': registeredPhone,
+        'expires_at': DateTime.now()
+            .toUtc()
+            .add(const Duration(minutes: 5))
+            .toIso8601String(),
+        'sent': true,
+      }, 202);
+    }
+    if (request.method == 'POST' && path == '/auth/patient/register/verify') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if ('${body['code']}' != registrationCode) {
+        return _json(<String, dynamic>{
+          'reason': 'code_invalid',
+          'message': 'That code is not right.',
+        }, 422);
+      }
+      return _json(<String, dynamic>{
         'token': 'test-token',
         'user': <String, dynamic>{
           'id': 'u2',
-          'name': registeredName,
-          'phone': registeredPhone,
+          'name': registeredName ?? 'Nour Hassan',
+          'phone': '${body['phone']}',
         },
-        'patient': <String, dynamic>{'id': 'p2', 'display_name': registeredName},
+        'patient': <String, dynamic>{
+          'id': 'p2',
+          'display_name': registeredName ?? 'Nour Hassan',
+        },
       }, 201);
     }
     if (request.method == 'POST' && path == '/auth/token') {

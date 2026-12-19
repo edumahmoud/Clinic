@@ -5,6 +5,7 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_field.dart';
+import 'registration_verification_page.dart';
 
 /// A new patient account: a name, a mobile number and a password. The API
 /// writes the account and its patient record and signs the person in, so they
@@ -40,15 +41,37 @@ class _RegisterPageState extends State<RegisterPage> {
     }
     setState(() => _error = null);
     final scope = AppScope.of(context);
+    final name = _name.text.trim();
+    final phone = _phone.text.trim();
+    final password = _password.text;
     try {
-      await scope.session.register(
-        name: _name.text,
-        phone: _phone.text,
-        password: _password.text,
+      // Nothing is written yet: the API sends a code, and the account only
+      // exists once that code comes back on the next screen.
+      final challenge = await scope.session.startRegistration(
+        name: name,
+        phone: phone,
+        password: password,
       );
-      if (mounted) {
-        Navigator.of(context).popUntil((route) => route.isFirst);
+      if (!mounted) {
+        return;
       }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RegistrationVerificationPage(
+            phone: challenge.phone,
+            expiresInSeconds: challenge.expiresInSeconds,
+            onVerify: (String code) => scope.session.completeRegistration(
+              phone: challenge.phone,
+              code: code,
+            ),
+            onResend: () => scope.session.startRegistration(
+              name: name,
+              phone: phone,
+              password: password,
+            ),
+          ),
+        ),
+      );
     } on ApiException catch (error) {
       if (!mounted) {
         return;

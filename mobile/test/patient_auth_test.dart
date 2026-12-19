@@ -8,22 +8,62 @@ import 'support/harness.dart';
 /// The two doors a patient actually uses: creating an account with a name, a
 /// number and a password, and signing in with that number and password.
 void main() {
-  test('registering sends the name, the number and the password and signs in',
-      () async {
+  test('registering asks for a code and does not sign anybody in yet', () async {
     final backend = FakeBackend();
     final harness = Harness(backend: backend);
     await harness.signedOut();
 
-    await harness.session.register(
+    final challenge = await harness.session.startRegistration(
       name: 'Nour Hassan',
       phone: '+201111222333',
       password: 'a long enough password',
     );
 
-    expect(harness.session.status, SessionStatus.signedIn);
+    expect(challenge.phone, '+201111222333');
+    expect(challenge.sent, isTrue);
+    expect(challenge.expiresInSeconds, greaterThan(0));
     expect(backend.registeredName, 'Nour Hassan');
-    expect(backend.registeredPhone, '+201111222333');
+    expect(harness.session.status, SessionStatus.signedOut);
+  });
+
+  test('the code from the message writes the account and signs in', () async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend);
+    await harness.signedOut();
+
+    await harness.session.startRegistration(
+      name: 'Nour Hassan',
+      phone: '+201111222333',
+      password: 'a long enough password',
+    );
+    await harness.session.completeRegistration(
+      phone: '+201111222333',
+      code: '654321',
+    );
+
+    expect(harness.session.status, SessionStatus.signedIn);
     expect(harness.session.token, isNotNull);
+  });
+
+  test('a wrong code leaves the account unwritten', () async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend);
+    await harness.signedOut();
+
+    await harness.session.startRegistration(
+      name: 'Nour Hassan',
+      phone: '+201111222333',
+      password: 'a long enough password',
+    );
+
+    await expectLater(
+      harness.session.completeRegistration(
+        phone: '+201111222333',
+        code: '000000',
+      ),
+      throwsA(isA<ApiException>()),
+    );
+    expect(harness.session.status, SessionStatus.signedOut);
   });
 
   test('a number that already has an account is refused, not silently accepted',
@@ -33,7 +73,7 @@ void main() {
     await harness.signedOut();
 
     await expectLater(
-      harness.session.register(
+      harness.session.startRegistration(
         name: 'Nour Hassan',
         phone: '+201000000000',
         password: 'a long enough password',

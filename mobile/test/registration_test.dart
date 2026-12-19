@@ -1,3 +1,4 @@
+import 'package:clinicflow/features/auth/data/session_controller.dart';
 import 'package:clinicflow/features/auth/ui/register_page.dart';
 import 'package:clinicflow/features/auth/ui/registration_verification_page.dart';
 import 'package:flutter/material.dart';
@@ -62,6 +63,33 @@ void main() {
 
     expect(backend.registeredName, 'Nour Hassan');
     expect(backend.registeredPhone, '1112223334');
+    expect(find.text('تأكيد رقم الموبايل'), findsOneWidget);
+  });
+
+  testWidgets('the code on the next screen writes the account and signs in',
+      (tester) async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend, token: null);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
+    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
+    await tester.enterText(
+        find.byType(TextFormField).at(2), 'a long enough password');
+    await tester.enterText(
+        find.byType(TextFormField).at(3), 'a long enough password');
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextField), '654321');
+    await settle(tester);
+
+    expect(backend.requestedPaths,
+        contains('POST /api/v1/auth/patient/register/verify'));
+    expect(harness.session.status, SessionStatus.signedIn);
   });
 
   testWidgets('six digits are handed straight to the verifier', (tester) async {
