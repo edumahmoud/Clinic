@@ -1,0 +1,3517 @@
+diff --git a/mobile/lib/features/home/ui/center_home.dart b/mobile/lib/features/home/ui/center_home.dart
+new file mode 100644
+index 0000000..83e704f
+--- /dev/null
++++ b/mobile/lib/features/home/ui/center_home.dart
+@@ -0,0 +1,629 @@
++import 'package:flutter/material.dart';
++
++import '../../../app_scope.dart';
++import '../../../core/config.dart';
++import '../../../core/format.dart';
++import '../../../core/i18n/l10n.dart';
++import '../../../core/theme/app_theme.dart';
++import '../../../core/widgets/initials_avatar.dart';
++import '../../../core/widgets/state_views.dart';
++import '../../appointments/data/appointment_view.dart';
++import '../../appointments/models/appointment.dart';
++import '../../auth/ui/brand_mark.dart';
++import '../../booking/ui/slot_picker_page.dart';
++import '../../doctors/ui/doctors_page.dart';
++import '../../marketplace/data/marketplace_repository.dart';
++import '../../marketplace/models/marketplace.dart';
++import 'home_page.dart';
++
++const TextStyle _sectionTitle = TextStyle(
++  fontSize: 14,
++  fontWeight: FontWeight.w600,
++  color: AppColors.text,
++);
++
++/// The first screen after signing in, for a build that belongs to one centre.
++///
++/// Six things, in the order a patient needs them: who I am and where, my next
++/// appointment (or the way to book one), the doctors, what the centre sells and
++/// for how much, and where the branch is.
++class CenterHome extends StatefulWidget {
++  const CenterHome({this.onOpenDoctors, this.onOpenBookings, super.key});
++
++  final VoidCallback? onOpenDoctors;
++  final VoidCallback? onOpenBookings;
++
++  @override
++  State<CenterHome> createState() => _CenterHomeState();
++}
++
++class _CenterHomeState extends State<CenterHome> {
++  bool _started = false;
++  bool _loading = true;
++  Object? _error;
++  ClinicProvider? _provider;
++  Cached<ClinicCatalogue>? _catalogue;
++  AppointmentView? _next;
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    if (!_started) {
++      _started = true;
++      _load();
++    }
++  }
++
++  Future<void> _load() async {
++    setState(() {
++      _loading = true;
++      _error = null;
++    });
++    final scope = AppScope.of(context);
++    final id = AppConfig.centerProviderId.trim();
++    try {
++      final clinics = await scope.marketplace.providers();
++      final match = clinics.value
++          .where((ClinicProvider p) => p.id == id)
++          .toList();
++      final catalogue = await scope.marketplace.catalogue(id);
++
++      AppointmentView? next;
++      final upcoming = await scope.appointments.list();
++      if (upcoming.value.isNotEmpty) {
++        final Appointment first = upcoming.value.first;
++        next = await AppointmentPresenter(scope.marketplace).resolve(first);
++      }
++
++      if (!mounted) {
++        return;
++      }
++      setState(() {
++        _provider = match.isEmpty ? null : match.first;
++        _catalogue = catalogue;
++        _next = next;
++        _error = match.isEmpty ? StateError('provider_missing') : null;
++        _loading = false;
++      });
++    } catch (error) {
++      if (!mounted) {
++        return;
++      }
++      setState(() {
++        _error = error;
++        _loading = false;
++      });
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++    final locale = Localizations.localeOf(context).languageCode;
++    final provider = _provider;
++
++    if (_loading) {
++      return const Scaffold(body: SafeArea(child: LoadingView()));
++    }
++    if (_error != null || provider == null) {
++      return Scaffold(
++        body: SafeArea(
++          child: Center(
++            child: Padding(
++              padding: const EdgeInsets.all(AppSpacing.xl),
++              child: Column(
++                mainAxisSize: MainAxisSize.min,
++                children: <Widget>[
++                  const Icon(
++                    Icons.storefront_outlined,
++                    size: 40,
++                    color: AppColors.subtle,
++                  ),
++                  const SizedBox(height: AppSpacing.md),
++                  Text(
++                    l10n.t('single.notAvailable'),
++                    textAlign: TextAlign.center,
++                    style: const TextStyle(
++                      fontSize: 14,
++                      color: AppColors.muted,
++                    ),
++                  ),
++                  const SizedBox(height: AppSpacing.lg),
++                  OutlinedButton(
++                    onPressed: _load,
++                    child: Text(l10n.t('common.retry')),
++                  ),
++                ],
++              ),
++            ),
++          ),
++        ),
++      );
++    }
++
++    final catalogue = _catalogue?.value;
++    final doctors = catalogue == null
++        ? const <CenterDoctor>[]
++        : groupDoctors(catalogue, locale);
++    final services = <ProviderService>[
++      if (catalogue != null)
++        for (final ProviderService service in catalogue.services)
++          if (catalogue.offerings.any(
++            (Offering o) => o.serviceId == service.id,
++          ))
++            service,
++    ];
++    final branches = <String, _Branch>{};
++    for (final Offering offering
++        in catalogue?.offerings ?? const <Offering>[]) {
++      final name = (offering.branchName ?? '').trim();
++      if (name.isEmpty) {
++        continue;
++      }
++      branches.putIfAbsent(name, () => _Branch(name: name)).add(offering);
++    }
++
++    return Scaffold(
++      body: SafeArea(
++        bottom: false,
++        child: RefreshIndicator(
++          onRefresh: _load,
++          child: ListView(
++            padding: const EdgeInsets.fromLTRB(
++              AppSpacing.lg,
++              AppSpacing.lg,
++              AppSpacing.lg,
++              AppSpacing.xxxl,
++            ),
++            children: <Widget>[
++              _Header(name: _patientName()),
++              const SizedBox(height: AppSpacing.md),
++              Row(
++                children: <Widget>[
++                  const Icon(
++                    Icons.storefront_outlined,
++                    size: 16,
++                    color: AppColors.primary,
++                  ),
++                  const SizedBox(width: 6),
++                  Expanded(
++                    child: Text(
++                      provider.displayName,
++                      maxLines: 1,
++                      overflow: TextOverflow.ellipsis,
++                      style: const TextStyle(
++                        fontSize: 13,
++                        fontWeight: FontWeight.w600,
++                        color: AppColors.primary,
++                      ),
++                    ),
++                  ),
++                ],
++              ),
++              const SizedBox(height: AppSpacing.xl),
++              Text(l10n.t('home.nextAppointment'), style: _sectionTitle),
++              const SizedBox(height: AppSpacing.sm),
++              if (_next == null)
++                SizedBox(
++                  width: double.infinity,
++                  child: FilledButton(
++                    onPressed: widget.onOpenDoctors,
++                    child: Text(l10n.t('home.bookNow')),
++                  ),
++                )
++              else
++                NextAppointmentCard(
++                  view: _next,
++                  onOpen: widget.onOpenBookings,
++                  actionLabel: l10n.t('home.details'),
++                ),
++              if (doctors.isNotEmpty) ...<Widget>[
++                const SizedBox(height: AppSpacing.xl),
++                Row(
++                  children: <Widget>[
++                    Expanded(
++                      child: Text(
++                        l10n.t('home.quickDoctors'),
++                        style: _sectionTitle,
++                      ),
++                    ),
++                    TextButton(
++                      onPressed: widget.onOpenDoctors,
++                      child: Text(l10n.t('home.viewAll')),
++                    ),
++                  ],
++                ),
++                SizedBox(
++                  height: 134,
++                  child: ListView.separated(
++                    scrollDirection: Axis.horizontal,
++                    itemCount: doctors.length,
++                    separatorBuilder: (_, __) =>
++                        const SizedBox(width: AppSpacing.sm),
++                    itemBuilder: (BuildContext context, int index) {
++                      final doctor = doctors[index];
++                      return _DoctorChip(
++                        doctor: doctor,
++                        onTap: () => Navigator.of(context).push(
++                          MaterialPageRoute<void>(
++                            builder: (_) => DoctorPage(
++                              doctor: doctor,
++                              providerName: provider.displayName,
++                              catalogue: catalogue!,
++                            ),
++                          ),
++                        ),
++                      );
++                    },
++                  ),
++                ),
++              ],
++              if (services.isNotEmpty) ...<Widget>[
++                const SizedBox(height: AppSpacing.xl),
++                Text(l10n.t('doctors.services'), style: _sectionTitle),
++                const SizedBox(height: AppSpacing.sm),
++                GridView.count(
++                  shrinkWrap: true,
++                  physics: const NeverScrollableScrollPhysics(),
++                  crossAxisCount: 2,
++                  mainAxisSpacing: AppSpacing.sm,
++                  crossAxisSpacing: AppSpacing.sm,
++                  // A fixed height keeps one service a card, not a stretched
++                  // banner across the whole row.
++                  mainAxisExtent: 78,
++                  children: <Widget>[
++                    for (final ProviderService service in services)
++                      _ServiceTile(
++                        name: service.name(locale),
++                        price: _lowestPrice(catalogue!, service),
++                        currency: _currency(catalogue, service),
++                        onTap: () {
++                          final offering = _cheapestOffering(
++                            catalogue,
++                            service,
++                          );
++                          if (offering == null) {
++                            return;
++                          }
++                          Navigator.of(context).push(
++                            MaterialPageRoute<void>(
++                              builder: (_) => SlotPickerPage(
++                                offering: offering,
++                                providerName: provider.displayName,
++                                serviceName: service.name(locale),
++                              ),
++                            ),
++                          );
++                        },
++                      ),
++                  ],
++                ),
++              ],
++              if (branches.isNotEmpty) ...<Widget>[
++                const SizedBox(height: AppSpacing.xl),
++                Text(l10n.t('home.branch'), style: _sectionTitle),
++                const SizedBox(height: AppSpacing.sm),
++                for (final _Branch branch in branches.values)
++                  Padding(
++                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
++                    child: _BranchCard(branch: branch),
++                  ),
++              ],
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++
++  String _patientName() {
++    final user = AppScope.of(context).session.user;
++    return user == null ? '' : user.name;
++  }
++
++  Offering? _cheapestOffering(
++    ClinicCatalogue catalogue,
++    ProviderService service,
++  ) {
++    final matching = catalogue.offerings
++        .where((Offering offering) => offering.serviceId == service.id)
++        .toList();
++    if (matching.isEmpty) {
++      return null;
++    }
++    matching.sort(
++      (Offering a, Offering b) => a.priceMinor.compareTo(b.priceMinor),
++    );
++    return matching.first;
++  }
++
++  int _lowestPrice(ClinicCatalogue catalogue, ProviderService service) =>
++      _cheapestOffering(catalogue, service)?.priceMinor ?? 0;
++
++  String _currency(ClinicCatalogue catalogue, ProviderService service) =>
++      _cheapestOffering(catalogue, service)?.currency ?? 'EGP';
++}
++
++class _Header extends StatelessWidget {
++  const _Header({required this.name});
++
++  final String name;
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++
++    return Row(
++      children: <Widget>[
++        Expanded(
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.start,
++            children: <Widget>[
++              Text(
++                l10n.t('home.welcome'),
++                style: const TextStyle(fontSize: 12, color: AppColors.muted),
++              ),
++              const SizedBox(height: 2),
++              Text(
++                name,
++                maxLines: 1,
++                overflow: TextOverflow.ellipsis,
++                style: const TextStyle(
++                  fontSize: 17,
++                  fontWeight: FontWeight.w700,
++                  color: AppColors.text,
++                ),
++              ),
++            ],
++          ),
++        ),
++        const BrandMark(size: 40),
++      ],
++    );
++  }
++}
++
++class _DoctorChip extends StatelessWidget {
++  const _DoctorChip({required this.doctor, required this.onTap});
++
++  final CenterDoctor doctor;
++  final VoidCallback onTap;
++
++  @override
++  Widget build(BuildContext context) {
++    return Material(
++      color: Colors.transparent,
++      child: InkWell(
++        onTap: onTap,
++        borderRadius: BorderRadius.circular(AppRadius.card),
++        child: Container(
++          width: 148,
++          padding: const EdgeInsets.all(AppSpacing.md),
++          decoration: BoxDecoration(
++            borderRadius: BorderRadius.circular(AppRadius.card),
++            border: Border.all(color: AppColors.border),
++          ),
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.start,
++            children: <Widget>[
++              PhotoAvatar(
++                initials: doctor.initials,
++                photoUrl: doctor.photoUrl,
++                size: 40,
++              ),
++              const SizedBox(height: AppSpacing.sm),
++              Text(
++                doctor.name,
++                maxLines: 1,
++                overflow: TextOverflow.ellipsis,
++                style: const TextStyle(
++                  fontSize: 13,
++                  fontWeight: FontWeight.w600,
++                  color: AppColors.text,
++                ),
++              ),
++              const SizedBox(height: 2),
++              Text(
++                doctor.subtitle,
++                maxLines: 2,
++                overflow: TextOverflow.ellipsis,
++                style: const TextStyle(fontSize: 11, color: AppColors.muted),
++              ),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++class _ServiceTile extends StatelessWidget {
++  const _ServiceTile({
++    required this.name,
++    required this.price,
++    required this.currency,
++    required this.onTap,
++  });
++
++  final String name;
++  final int price;
++  final String currency;
++  final VoidCallback onTap;
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++    final locale = Localizations.localeOf(context).languageCode;
++
++    return Material(
++      color: AppColors.surfaceAlt,
++      borderRadius: BorderRadius.circular(AppRadius.card),
++      child: InkWell(
++        onTap: onTap,
++        borderRadius: BorderRadius.circular(AppRadius.card),
++        child: Padding(
++          padding: const EdgeInsets.all(AppSpacing.md),
++          child: Column(
++            crossAxisAlignment: CrossAxisAlignment.start,
++            mainAxisAlignment: MainAxisAlignment.center,
++            children: <Widget>[
++              Text(
++                name,
++                maxLines: 2,
++                overflow: TextOverflow.ellipsis,
++                style: const TextStyle(
++                  fontSize: 13,
++                  fontWeight: FontWeight.w600,
++                  color: AppColors.text,
++                ),
++              ),
++              const SizedBox(height: 4),
++              Text(
++                price == 0
++                    ? l10n.t('booking.free')
++                    : l10n.t('doctors.fromPrice', <String, Object?>{
++                        'price': formatMoney(price, currency, locale),
++                      }),
++                style: const TextStyle(
++                  fontSize: 12,
++                  fontWeight: FontWeight.w600,
++                  color: AppColors.primary,
++                ),
++              ),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++}
++
++/// One branch of the centre, with only the facts the API actually sent.
++class _Branch {
++  _Branch({required this.name});
++
++  final String name;
++  final Set<String> services = <String>{};
++
++  String? address;
++  String? phone;
++  String? hours;
++  double? lat;
++  double? lng;
++
++  void add(Offering offering) {
++    services.add(offering.serviceId);
++    address ??= _clean(offering.branchAddress);
++    phone ??= _clean(offering.branchPhone);
++    hours ??= _clean(offering.branchOpeningHours);
++    lat ??= offering.branchLat;
++    lng ??= offering.branchLng;
++  }
++
++  static String? _clean(String? value) {
++    final text = (value ?? '').trim();
++    return text.isEmpty ? null : text;
++  }
++}
++
++class _BranchCard extends StatelessWidget {
++  const _BranchCard({required this.branch});
++
++  final _Branch branch;
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++
++    final details = branch.address != null || branch.hours != null;
++
++    return Container(
++      padding: EdgeInsets.all(details ? AppSpacing.lg : AppSpacing.md),
++      decoration: BoxDecoration(
++        borderRadius: BorderRadius.circular(AppRadius.card),
++        border: Border.all(color: AppColors.border),
++      ),
++      child: Column(
++        crossAxisAlignment: CrossAxisAlignment.start,
++        children: <Widget>[
++          Row(
++            children: <Widget>[
++              Container(
++                width: details ? 36 : 30,
++                height: details ? 36 : 30,
++                decoration: BoxDecoration(
++                  color: AppColors.primarySoft,
++                  borderRadius: BorderRadius.circular(AppRadius.field),
++                ),
++                child: const Icon(
++                  Icons.place_outlined,
++                  size: 20,
++                  color: AppColors.primary,
++                ),
++              ),
++              const SizedBox(width: AppSpacing.md),
++              Expanded(
++                child: Column(
++                  crossAxisAlignment: CrossAxisAlignment.start,
++                  children: <Widget>[
++                    Text(
++                      branch.name,
++                      maxLines: 1,
++                      overflow: TextOverflow.ellipsis,
++                      style: const TextStyle(
++                        fontSize: 14,
++                        fontWeight: FontWeight.w600,
++                        color: AppColors.text,
++                      ),
++                    ),
++                    const SizedBox(height: 2),
++                    Text(
++                      branch.services.length == 1
++                          ? l10n.t('home.branchServiceOne')
++                          : l10n.t('home.branchServices', <String, Object?>{
++                              'count': branch.services.length,
++                            }),
++                      style: const TextStyle(
++                        fontSize: 12,
++                        color: AppColors.muted,
++                      ),
++                    ),
++                  ],
++                ),
++              ),
++            ],
++          ),
++          if (branch.address != null) ...<Widget>[
++            const SizedBox(height: AppSpacing.md),
++            Text(
++              branch.address!,
++              style: const TextStyle(fontSize: 13, color: AppColors.text),
++            ),
++          ],
++          if (branch.hours != null) ...<Widget>[
++            const SizedBox(height: AppSpacing.sm),
++            Row(
++              children: <Widget>[
++                const Icon(
++                  Icons.schedule_outlined,
++                  size: 15,
++                  color: AppColors.muted,
++                ),
++                const SizedBox(width: 6),
++                Expanded(
++                  child: Text(
++                    branch.hours!,
++                    style: const TextStyle(
++                      fontSize: 12,
++                      color: AppColors.muted,
++                    ),
++                  ),
++                ),
++              ],
++            ),
++          ],
++        ],
++      ),
++    );
++  }
++}
+diff --git a/mobile/lib/features/home/ui/home_page.dart b/mobile/lib/features/home/ui/home_page.dart
+index 6cc3149..f2e1654 100644
+--- a/mobile/lib/features/home/ui/home_page.dart
++++ b/mobile/lib/features/home/ui/home_page.dart
+@@ -108,7 +108,7 @@ class _HomePageState extends State<HomePage> {
+               else if (_error != null)
+                 ErrorView(error: _error!, onRetry: _load)
+               else ...<Widget>[
+-                _NextAppointmentCard(
++                NextAppointmentCard(
+                   view: _next,
+                   onOpen: _next == null
+                       ? null
+@@ -246,12 +246,22 @@ class _SearchField extends StatelessWidget {
+   }
+ }
+ 
+-class _NextAppointmentCard extends StatelessWidget {
+-  const _NextAppointmentCard({required this.view, this.onOpen});
++/// The card the home screen and the centre home share.
++class NextAppointmentCard extends StatelessWidget {
++  const NextAppointmentCard({
++    required this.view,
++    this.onOpen,
++    this.actionLabel,
++    super.key,
++  });
+ 
+   final AppointmentView? view;
+   final VoidCallback? onOpen;
+ 
++  /// What the button inside the card says. A centre home opens the details; a
++  /// marketplace home offers the reschedule it has always offered.
++  final String? actionLabel;
++
+   @override
+   Widget build(BuildContext context) {
+     final l10n = L10n.of(context);
+@@ -348,7 +358,7 @@ class _NextAppointmentCard extends StatelessWidget {
+                   minimumSize: Size.zero,
+                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                 ),
+-                child: Text(l10n.t('home.reschedule')),
++                child: Text(actionLabel ?? l10n.t('home.reschedule')),
+               ),
+             ],
+           ),
+diff --git a/mobile/lib/features/marketplace/models/marketplace.dart b/mobile/lib/features/marketplace/models/marketplace.dart
+index c942c2b..f9d22ca 100644
+--- a/mobile/lib/features/marketplace/models/marketplace.dart
++++ b/mobile/lib/features/marketplace/models/marketplace.dart
+@@ -76,6 +76,13 @@ class Offering {
+     this.branchId,
+     this.doctorName,
+     this.branchName,
++    this.doctorSpecialty,
++    this.doctorPhotoUrl,
++    this.branchAddress,
++    this.branchPhone,
++    this.branchOpeningHours,
++    this.branchLat,
++    this.branchLng,
+   });
+ 
+   final String id;
+@@ -90,6 +97,16 @@ class Offering {
+   final String? doctorName;
+   final String? branchName;
+ 
++  // The API does not send these yet. They are read when they arrive, so the
++  // screens that need them light up without another round of app changes.
++  final String? doctorSpecialty;
++  final String? doctorPhotoUrl;
++  final String? branchAddress;
++  final String? branchPhone;
++  final String? branchOpeningHours;
++  final double? branchLat;
++  final double? branchLng;
++
+   bool get paidOnline => collectionPolicy == 'online';
+ 
+   factory Offering.fromJson(Map<String, dynamic> json) => Offering(
+@@ -104,6 +121,13 @@ class Offering {
+         collectionPolicy: (json['collection_policy'] as String?) ?? '',
+         doctorName: json['doctor_name'] as String?,
+         branchName: json['branch_name'] as String?,
++        doctorSpecialty: json['doctor_specialty'] as String?,
++        doctorPhotoUrl: json['doctor_photo_url'] as String?,
++        branchAddress: json['branch_address'] as String?,
++        branchPhone: json['branch_phone'] as String?,
++        branchOpeningHours: json['branch_opening_hours'] as String?,
++        branchLat: double.tryParse('${json['branch_lat'] ?? ''}'),
++        branchLng: double.tryParse('${json['branch_lng'] ?? ''}'),
+       );
+ 
+   Map<String, dynamic> toJson() => <String, dynamic>{
+@@ -118,6 +142,13 @@ class Offering {
+         'collection_policy': collectionPolicy,
+         'doctor_name': doctorName,
+         'branch_name': branchName,
++        if (doctorSpecialty != null) 'doctor_specialty': doctorSpecialty,
++        if (doctorPhotoUrl != null) 'doctor_photo_url': doctorPhotoUrl,
++        if (branchAddress != null) 'branch_address': branchAddress,
++        if (branchPhone != null) 'branch_phone': branchPhone,
++        if (branchOpeningHours != null) 'branch_opening_hours': branchOpeningHours,
++        if (branchLat != null) 'branch_lat': branchLat,
++        if (branchLng != null) 'branch_lng': branchLng,
+       };
+ }
+ 
+diff --git a/mobile/lib/features/profile/ui/account_page.dart b/mobile/lib/features/profile/ui/account_page.dart
+index 49eaad1..b257062 100644
+--- a/mobile/lib/features/profile/ui/account_page.dart
++++ b/mobile/lib/features/profile/ui/account_page.dart
+@@ -1,11 +1,14 @@
+ import 'package:flutter/material.dart';
+ 
+ import '../../../app_scope.dart';
++import '../../../core/config.dart';
+ import '../../../core/i18n/l10n.dart';
+ import '../../../core/theme/app_theme.dart';
+ import '../../../core/widgets/initials_avatar.dart';
+ import '../../auth/models/user.dart';
++import '../../appointments/ui/medical_record_tab.dart';
+ import 'notifications_page.dart';
++import 'profile_edit_page.dart';
+ 
+ /// The patient's own details, the language switch, and the way out.
+ class AccountPage extends StatelessWidget {
+@@ -16,6 +19,7 @@ class AccountPage extends StatelessWidget {
+     final l10n = L10n.of(context);
+     final scope = AppScope.of(context);
+     final user = scope.session.user;
++    final patient = scope.session.profile?.patient;
+ 
+     return Scaffold(
+       body: SafeArea(
+@@ -68,13 +72,49 @@ class AccountPage extends StatelessWidget {
+             _InfoRow(
+               icon: Icons.mail_outline_rounded,
+               label: l10n.t('account.email'),
+-              value: user?.email ?? '—',
++              value: patient?.email ?? user?.email ?? '—',
+             ),
+             _InfoRow(
+               icon: Icons.phone_outlined,
+               label: l10n.t('account.phone'),
+-              value: user?.phone ?? '—',
++              value: patient?.phone ?? user?.phone ?? '—',
+             ),
++            if (patient?.dateOfBirth != null)
++              _InfoRow(
++                icon: Icons.cake_outlined,
++                label: l10n.t('profile.dateOfBirth'),
++                value:
++                    '${patient!.dateOfBirth!.year}-${patient.dateOfBirth!.month.toString().padLeft(2, '0')}-${patient.dateOfBirth!.day.toString().padLeft(2, '0')}',
++              ),
++            const SizedBox(height: AppSpacing.sm),
++            _ActionRow(
++              icon: Icons.edit_outlined,
++              label: l10n.t('profile.editTitle'),
++              onTap: () => Navigator.of(context).push(
++                MaterialPageRoute<void>(
++                  builder: (_) => const ProfileEditPage(),
++                ),
++              ),
++            ),
++            const SizedBox(height: AppSpacing.sm),
++            if (AppConfig.isSingleProvider) ...<Widget>[
++              _ActionRow(
++                icon: Icons.description_outlined,
++                label: l10n.t('account.medicalRecord'),
++                onTap: () => Navigator.of(context).push(
++                  MaterialPageRoute<void>(
++                    builder: (_) => Scaffold(
++                      appBar: AppBar(
++                        title: Text(l10n.t('account.medicalRecord')),
++                      ),
++                      body: const MedicalRecordTab(),
++                    ),
++                  ),
++                ),
++              ),
++              const SizedBox(height: AppSpacing.sm),
++            ],
++            const SizedBox(height: AppSpacing.md),
+             const SizedBox(height: AppSpacing.xl),
+             Text(
+               l10n.t('account.language'),
+@@ -104,7 +144,9 @@ class AccountPage extends StatelessWidget {
+               icon: Icons.notifications_none_rounded,
+               label: l10n.t('notifications.title'),
+               onTap: () => Navigator.of(context).push(
+-                MaterialPageRoute<void>(builder: (_) => const NotificationsPage()),
++                MaterialPageRoute<void>(
++                  builder: (_) => const NotificationsPage(),
++                ),
+               ),
+             ),
+             const SizedBox(height: AppSpacing.xxl),
+@@ -134,7 +176,9 @@ class AccountPage extends StatelessWidget {
+           decoration: BoxDecoration(
+             color: active ? AppColors.background : Colors.transparent,
+             borderRadius: BorderRadius.circular(AppRadius.field - 2),
+-            border: Border.all(color: active ? AppColors.border : Colors.transparent),
++            border: Border.all(
++              color: active ? AppColors.border : Colors.transparent,
++            ),
+           ),
+           child: Text(
+             label,
+@@ -174,7 +218,11 @@ class AccountPage extends StatelessWidget {
+ }
+ 
+ class _InfoRow extends StatelessWidget {
+-  const _InfoRow({required this.icon, required this.label, required this.value});
++  const _InfoRow({
++    required this.icon,
++    required this.label,
++    required this.value,
++  });
+ 
+   final IconData icon;
+   final String label;
+@@ -188,7 +236,10 @@ class _InfoRow extends StatelessWidget {
+         children: <Widget>[
+           Icon(icon, size: 18, color: AppColors.muted),
+           const SizedBox(width: AppSpacing.md),
+-          Text(label, style: const TextStyle(fontSize: 13, color: AppColors.muted)),
++          Text(
++            label,
++            style: const TextStyle(fontSize: 13, color: AppColors.muted),
++          ),
+           const Spacer(),
+           Flexible(
+             child: Text(
+@@ -205,7 +256,11 @@ class _InfoRow extends StatelessWidget {
+ }
+ 
+ class _ActionRow extends StatelessWidget {
+-  const _ActionRow({required this.icon, required this.label, required this.onTap});
++  const _ActionRow({
++    required this.icon,
++    required this.label,
++    required this.onTap,
++  });
+ 
+   final IconData icon;
+   final String label;
+@@ -231,7 +286,10 @@ class _ActionRow extends StatelessWidget {
+               Expanded(
+                 child: Text(
+                   label,
+-                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
++                  style: const TextStyle(
++                    fontSize: 14,
++                    fontWeight: FontWeight.w500,
++                  ),
+                 ),
+               ),
+               const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),
+diff --git a/mobile/lib/features/profile/ui/profile_edit_page.dart b/mobile/lib/features/profile/ui/profile_edit_page.dart
+new file mode 100644
+index 0000000..3e67f39
+--- /dev/null
++++ b/mobile/lib/features/profile/ui/profile_edit_page.dart
+@@ -0,0 +1,191 @@
++import 'package:flutter/material.dart';
++
++import '../../../app_scope.dart';
++import '../../../core/i18n/l10n.dart';
++import '../../../core/net/api_exception.dart';
++import '../../../core/theme/app_theme.dart';
++import '../../../core/widgets/app_field.dart';
++
++/// Editing the patient's own record: the name, the sign-in phone, the birth date
++/// and the email. The phone is the login handle, so the page says so before it is
++/// changed.
++class ProfileEditPage extends StatefulWidget {
++  const ProfileEditPage({super.key});
++
++  @override
++  State<ProfileEditPage> createState() => _ProfileEditPageState();
++}
++
++class _ProfileEditPageState extends State<ProfileEditPage> {
++  final _formKey = GlobalKey<FormState>();
++  final TextEditingController _name = TextEditingController();
++  final TextEditingController _phone = TextEditingController();
++  final TextEditingController _email = TextEditingController();
++  DateTime? _dateOfBirth;
++  bool _filled = false;
++  bool _busy = false;
++  String? _error;
++
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    if (_filled) {
++      return;
++    }
++    _filled = true;
++    final profile = AppScope.of(context).session.profile;
++    _name.text = profile?.patient.displayName ?? '';
++    _phone.text = profile?.patient.phone ?? '';
++    _email.text = profile?.patient.email ?? '';
++    _dateOfBirth = profile?.patient.dateOfBirth;
++  }
++
++  @override
++  void dispose() {
++    _name.dispose();
++    _phone.dispose();
++    _email.dispose();
++    super.dispose();
++  }
++
++  Future<void> _pickDate() async {
++    final now = DateTime.now();
++    final picked = await showDatePicker(
++      context: context,
++      initialDate: _dateOfBirth ?? DateTime(now.year - 25, now.month, now.day),
++      firstDate: DateTime(1900),
++      lastDate: now.subtract(const Duration(days: 1)),
++    );
++    if (picked != null) {
++      setState(() => _dateOfBirth = picked);
++    }
++  }
++
++  Future<void> _save() async {
++    if (!(_formKey.currentState?.validate() ?? false)) {
++      return;
++    }
++    setState(() {
++      _busy = true;
++      _error = null;
++    });
++    try {
++      await AppScope.of(context).session.updateProfile(
++            displayName: _name.text.trim(),
++            phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
++            email: _email.text.trim(),
++            dateOfBirth: _dateOfBirth,
++          );
++      if (!mounted) {
++        return;
++      }
++      ScaffoldMessenger.of(context).showSnackBar(
++        SnackBar(content: Text(L10n.of(context).t('profile.saved'))),
++      );
++      Navigator.of(context).pop(true);
++    } on ApiException catch (error) {
++      if (!mounted) {
++        return;
++      }
++      setState(() {
++        _busy = false;
++        _error = error.fieldErrors.isNotEmpty
++            ? error.fieldErrors.values.first.first
++            : error.message;
++      });
++    }
++  }
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++
++    return Scaffold(
++      appBar: AppBar(title: Text(l10n.t('profile.editTitle'))),
++      body: SafeArea(
++        child: Form(
++          key: _formKey,
++          child: ListView(
++            padding: const EdgeInsets.all(AppSpacing.lg),
++            children: <Widget>[
++              AppField(
++                label: l10n.t('profile.name'),
++                controller: _name,
++                textInputAction: TextInputAction.next,
++                autofillHints: const <String>[AutofillHints.name],
++                validator: (value) => (value == null || value.trim().length < 2)
++                    ? l10n.t('common.required')
++                    : null,
++              ),
++              const SizedBox(height: AppSpacing.lg),
++              AppField(
++                label: l10n.t('profile.phone'),
++                controller: _phone,
++                textDirection: TextDirection.ltr,
++                keyboardType: TextInputType.phone,
++                textInputAction: TextInputAction.next,
++                autofillHints: const <String>[AutofillHints.telephoneNumber],
++              ),
++              const SizedBox(height: AppSpacing.xs),
++              Text(
++                l10n.t('profile.phoneNote'),
++                style: const TextStyle(fontSize: 11, color: AppColors.muted),
++              ),
++              const SizedBox(height: AppSpacing.lg),
++              AppField(
++                label: l10n.t('profile.email'),
++                controller: _email,
++                keyboardType: TextInputType.emailAddress,
++                textInputAction: TextInputAction.done,
++                autofillHints: const <String>[AutofillHints.email],
++              ),
++              const SizedBox(height: AppSpacing.lg),
++              Text(
++                l10n.t('profile.dateOfBirth'),
++                style: const TextStyle(
++                  fontSize: 13,
++                  fontWeight: FontWeight.w500,
++                  color: AppColors.muted,
++                ),
++              ),
++              const SizedBox(height: AppSpacing.sm),
++              OutlinedButton(
++                onPressed: _pickDate,
++                style: OutlinedButton.styleFrom(
++                  foregroundColor: AppColors.text,
++                  alignment: AlignmentDirectional.centerStart,
++                ),
++                child: Text(
++                  _dateOfBirth == null
++                      ? l10n.t('profile.add')
++                      : '${_dateOfBirth!.year}-${_dateOfBirth!.month.toString().padLeft(2, '0')}-${_dateOfBirth!.day.toString().padLeft(2, '0')}',
++                ),
++              ),
++              if (_error != null) ...<Widget>[
++                const SizedBox(height: AppSpacing.md),
++                Text(
++                  _error!,
++                  style: const TextStyle(fontSize: 13, color: AppColors.danger),
++                ),
++              ],
++              const SizedBox(height: AppSpacing.xl),
++              FilledButton(
++                onPressed: _busy ? null : _save,
++                child: _busy
++                    ? const SizedBox(
++                        width: 18,
++                        height: 18,
++                        child: CircularProgressIndicator(
++                          strokeWidth: 2,
++                          color: Colors.white,
++                        ),
++                      )
++                    : Text(l10n.t('profile.save')),
++              ),
++            ],
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/mobile/lib/features/roles/data/membership_repository.dart b/mobile/lib/features/roles/data/membership_repository.dart
+new file mode 100644
+index 0000000..fec935c
+--- /dev/null
++++ b/mobile/lib/features/roles/data/membership_repository.dart
+@@ -0,0 +1,107 @@
++import '../../../core/net/api_client.dart';
++import '../../../core/net/api_exception.dart';
++
++/// One place a person works: a provider, the branch, and what they may do there.
++///
++/// `GET /me/memberships` answers only for the caller's own user id, and a grant
++/// counts only while its membership and the grant itself are active.
++class Membership {
++  const Membership({
++    required this.providerId,
++    required this.providerName,
++    required this.membershipStatus,
++    required this.roles,
++    required this.capabilities,
++    this.branchId,
++    this.branchName,
++    this.providerStatus,
++  });
++
++  final String providerId;
++  final String providerName;
++  final String membershipStatus;
++  final String? branchId;
++  final String? branchName;
++  final String? providerStatus;
++  final List<String> roles;
++  final List<String> capabilities;
++
++  bool get isActive => membershipStatus == 'active';
++
++  /// The first word a person would use for their job, for the staff screen.
++  String get label {
++    if (roles.contains('provider_supervisor')) {
++      return 'provider_supervisor';
++    }
++    if (roles.contains('doctor')) {
++      return 'doctor';
++    }
++    if (roles.isNotEmpty) {
++      return roles.first;
++    }
++    if (capabilities.isNotEmpty) {
++      return capabilities.first;
++    }
++    return providerName;
++  }
++
++  factory Membership.fromJson(Map<String, dynamic> json) => Membership(
++        providerId: '${json['provider_id']}',
++        providerName: (json['provider_name'] as String?) ?? '',
++        providerStatus: json['provider_status'] as String?,
++        membershipStatus: (json['membership_status'] as String?) ?? '',
++        branchId: json['branch_id'] == null ? null : '${json['branch_id']}',
++        branchName: json['branch_name'] as String?,
++        roles: _strings(json['roles']),
++        capabilities: _strings(json['capabilities']),
++      );
++
++  static List<String> _strings(Object? value) {
++    if (value is! List) {
++      return const <String>[];
++    }
++    return value.map((item) => '$item').toList(growable: false);
++  }
++}
++
++/// Which part of the product a signed-in person gets on a phone.
++///
++/// The phone is the patient app. Anybody who works in a clinic or on the platform
++/// works on the web: the phone says so and loads nothing.
++enum AppRole { patient, webOnly }
++
++class MembershipRepository {
++  MembershipRepository(this._api);
++
++  final ApiClient _api;
++
++  Future<List<Membership>> list() async {
++    final json = await _api.get('/me/memberships');
++    final data = json['data'];
++    if (data is! List) {
++      return const <Membership>[];
++    }
++    return data
++        .whereType<Map<String, dynamic>>()
++        .map(Membership.fromJson)
++        .toList(growable: false);
++  }
++
++  /// A platform admin holds an account-level grant, not a provider membership, so
++  /// the membership list cannot see one. This asks the admin-only route instead:
++  /// an answer means yes, a refusal means no.
++  Future<bool> isPlatformAdmin() async {
++    try {
++      await _api.get('/platform/providers', query: <String, String>{'per_page': '1'});
++      return true;
++    } on ApiException {
++      return false;
++    }
++  }
++
++  /// The rule, in one place: work belongs on the web.
++  static AppRole roleFor(List<Membership> memberships, {required bool platformAdmin}) {
++    final staff = memberships.any((membership) => membership.isActive);
++    return staff || platformAdmin ? AppRole.webOnly : AppRole.patient;
++  }
++}
+diff --git a/mobile/lib/features/roles/ui/role_gate.dart b/mobile/lib/features/roles/ui/role_gate.dart
+new file mode 100644
+index 0000000..0018b50
+--- /dev/null
++++ b/mobile/lib/features/roles/ui/role_gate.dart
+@@ -0,0 +1,31 @@
++import 'package:flutter/material.dart';
++
++import '../../../app_scope.dart';
++import '../../shell/ui/app_shell.dart';
++import '../data/membership_repository.dart';
++import 'web_only_screen.dart';
++
++/// The one place the app decides which product a signed-in account sees.
++///
++/// A patient gets the app. Anyone who works in a clinic or on the platform is
++/// sent to the web, and the phone loads nothing for them.
++class RoleGate extends StatelessWidget {
++  const RoleGate({super.key});
++
++  @override
++  Widget build(BuildContext context) {
++    final session = AppScope.of(context).session;
++
++    return ListenableBuilder(
++      listenable: session,
++      builder: (BuildContext context, Widget? _) {
++        switch (session.role) {
++          case AppRole.patient:
++            return const AppShell();
++          case AppRole.webOnly:
++            return WebOnlyScreen(roleLabel: session.roleLabel);
++        }
++      },
++    );
++  }
++}
+diff --git a/mobile/lib/features/roles/ui/web_only_screen.dart b/mobile/lib/features/roles/ui/web_only_screen.dart
+new file mode 100644
+index 0000000..7bf5f97
+--- /dev/null
++++ b/mobile/lib/features/roles/ui/web_only_screen.dart
+@@ -0,0 +1,144 @@
++import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
++
++import '../../../app_scope.dart';
++import '../../../core/config.dart';
++import '../../../core/i18n/l10n.dart';
++import '../../../core/theme/app_theme.dart';
++import '../../auth/ui/brand_mark.dart';
++
++/// Where a staff account lands on a phone.
++///
++/// It is a wall, not a dashboard: the app loads no clinic data for this account,
++/// and says what it is and where the work lives.
++/// The role code from the API, in words a person recognises.
++String _roleText(L10n l10n, String code) {
++  switch (code) {
++    case 'doctor':
++      return l10n.t('role.doctor');
++    case 'provider_supervisor':
++      return l10n.t('role.supervisor');
++    case 'platform_admin':
++      return l10n.t('role.platformAdmin');
++    case 'finance':
++      return l10n.t('role.finance');
++    case 'operations':
++    case 'staff':
++      return l10n.t('role.desk');
++    default:
++      return code;
++  }
++}
++
++class WebOnlyScreen extends StatelessWidget {
++  const WebOnlyScreen({this.roleLabel, super.key});
++
++  final String? roleLabel;
++
++  @override
++  Widget build(BuildContext context) {
++    final l10n = L10n.of(context);
++    final session = AppScope.of(context).session;
++    final address = AppConfig.webAppUrl;
++
++    return Scaffold(
++      body: SafeArea(
++        child: Center(
++          child: SingleChildScrollView(
++            padding: const EdgeInsets.all(AppSpacing.xxl),
++            child: ConstrainedBox(
++              constraints: const BoxConstraints(maxWidth: 420),
++              child: Column(
++                mainAxisSize: MainAxisSize.min,
++                crossAxisAlignment: CrossAxisAlignment.stretch,
++                children: <Widget>[
++                  const Center(child: BrandMark(size: 48)),
++                  const SizedBox(height: AppSpacing.xl),
++                  Text(
++                    l10n.t('webOnly.title'),
++                    textAlign: TextAlign.center,
++                    style: Theme.of(context).textTheme.headlineSmall,
++                  ),
++                  const SizedBox(height: AppSpacing.sm),
++                  Text(
++                    l10n.t('webOnly.body'),
++                    textAlign: TextAlign.center,
++                    style: const TextStyle(
++                      fontSize: 13,
++                      color: AppColors.muted,
++                      height: 1.6,
++                    ),
++                  ),
++                  if (roleLabel != null) ...<Widget>[
++                    const SizedBox(height: AppSpacing.lg),
++                    Container(
++                      padding: const EdgeInsets.all(AppSpacing.md),
++                      decoration: BoxDecoration(
++                        color: AppColors.surfaceAlt,
++                        borderRadius: BorderRadius.circular(AppRadius.field),
++                        border: Border.all(color: AppColors.border),
++                      ),
++                      child: Row(
++                        children: <Widget>[
++                          Text(
++                            l10n.t('webOnly.role'),
++                            style: const TextStyle(
++                              fontSize: 12,
++                              color: AppColors.muted,
++                            ),
++                          ),
++                          const Spacer(),
++                          Text(
++                            _roleText(l10n, roleLabel!),
++                            style: const TextStyle(
++                              fontSize: 13,
++                              fontWeight: FontWeight.w600,
++                            ),
++                          ),
++                        ],
++                      ),
++                    ),
++                  ],
++                  const SizedBox(height: AppSpacing.xl),
++                  if (address.isEmpty)
++                    Text(
++                      l10n.t('webOnly.noLink'),
++                      textAlign: TextAlign.center,
++                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
++                    )
++                  else ...<Widget>[
++                    FilledButton(
++                      onPressed: () async {
++                        await Clipboard.setData(ClipboardData(text: address));
++                        if (!context.mounted) {
++                          return;
++                        }
++                        ScaffoldMessenger.of(context).showSnackBar(
++                          SnackBar(content: Text(l10n.t('webOnly.copied'))),
++                        );
++                      },
++                      child: Text(l10n.t('webOnly.open')),
++                    ),
++                    const SizedBox(height: AppSpacing.sm),
++                    SelectableText(
++                      address,
++                      textAlign: TextAlign.center,
++                      textDirection: TextDirection.ltr,
++                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
++                    ),
++                  ],
++                  const SizedBox(height: AppSpacing.xxl),
++                  TextButton(
++                    onPressed: session.signOut,
++                    style: TextButton.styleFrom(foregroundColor: AppColors.danger),
++                    child: Text(l10n.t('auth.signOut')),
++                  ),
++                ],
++              ),
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
+diff --git a/mobile/lib/features/shell/ui/app_shell.dart b/mobile/lib/features/shell/ui/app_shell.dart
+index 3c4e2fa..74bacb2 100644
+--- a/mobile/lib/features/shell/ui/app_shell.dart
++++ b/mobile/lib/features/shell/ui/app_shell.dart
+@@ -1,10 +1,13 @@
+ import 'package:flutter/material.dart';
+ 
++import '../../../core/config.dart';
+ import '../../../core/i18n/l10n.dart';
+ import '../../../core/theme/app_theme.dart';
+ import '../../appointments/ui/medical_record_tab.dart';
+ import '../../appointments/ui/my_bookings_page.dart';
+ import '../../home/ui/home_page.dart';
++import '../../doctors/ui/doctors_page.dart';
++import '../../home/ui/center_home.dart';
+ import '../../marketplace/ui/search_page.dart';
+ import '../../profile/ui/account_page.dart';
+ 
+@@ -24,18 +27,30 @@ class _AppShellState extends State<AppShell> {
+   @override
+   Widget build(BuildContext context) {
+     final l10n = L10n.of(context);
++    final single = AppConfig.isSingleProvider;
++
++    // A centre build swaps the marketplace tab for the centre's own doctors,
++    // and its home is the centre's home.
++    final pages = <Widget>[
++      if (single)
++        CenterHome(
++          onOpenDoctors: () => setState(() => _index = 1),
++          onOpenBookings: () => setState(() => _index = 2),
++        )
++      else
++        const HomePage(),
++      if (single)
++        DoctorsPage(providerId: AppConfig.centerProviderId.trim())
++      else
++        const SearchPage(embedded: true),
++      const MyBookingsPage(),
++      // A centre build keeps the bar to four: home, doctors, bookings, account.
++      if (!single) const MedicalRecordTab(),
++      const AccountPage(),
++    ];
+ 
+     return Scaffold(
+-      body: IndexedStack(
+-        index: _index,
+-        children: const <Widget>[
+-          HomePage(),
+-          SearchPage(embedded: true),
+-          MyBookingsPage(),
+-          MedicalRecordTab(),
+-          AccountPage(),
+-        ],
+-      ),
++      body: IndexedStack(index: _index.clamp(0, pages.length - 1), children: pages),
+       bottomNavigationBar: DecoratedBox(
+         decoration: const BoxDecoration(
+           border: Border(top: BorderSide(color: AppColors.border)),
+@@ -49,20 +64,28 @@ class _AppShellState extends State<AppShell> {
+               selectedIcon: const Icon(Icons.home_rounded),
+               label: l10n.t('nav.home'),
+             ),
+-            NavigationDestination(
+-              icon: const Icon(Icons.search_rounded),
+-              label: l10n.t('nav.search'),
+-            ),
++            if (single)
++              NavigationDestination(
++                icon: const Icon(Icons.groups_outlined),
++                selectedIcon: const Icon(Icons.groups_rounded),
++                label: l10n.t('nav.doctors'),
++              )
++            else
++              NavigationDestination(
++                icon: const Icon(Icons.search_rounded),
++                label: l10n.t('nav.search'),
++              ),
+             NavigationDestination(
+               icon: const Icon(Icons.calendar_month_outlined),
+               selectedIcon: const Icon(Icons.calendar_month_rounded),
+               label: l10n.t('nav.bookings'),
+             ),
+-            NavigationDestination(
+-              icon: const Icon(Icons.description_outlined),
+-              selectedIcon: const Icon(Icons.description_rounded),
+-              label: l10n.t('nav.record'),
+-            ),
++            if (!single)
++              NavigationDestination(
++                icon: const Icon(Icons.description_outlined),
++                selectedIcon: const Icon(Icons.description_rounded),
++                label: l10n.t('nav.record'),
++              ),
+             NavigationDestination(
+               icon: const Icon(Icons.person_outline_rounded),
+               selectedIcon: const Icon(Icons.person_rounded),
+diff --git a/mobile/lib/main.dart b/mobile/lib/main.dart
+index 73e424e..93577be 100644
+--- a/mobile/lib/main.dart
++++ b/mobile/lib/main.dart
+@@ -12,6 +12,7 @@ import 'features/appointments/data/appointments_repository.dart';
+ import 'features/appointments/data/notifications_repository.dart';
+ import 'features/auth/data/auth_repository.dart';
+ import 'features/auth/data/session_controller.dart';
++import 'features/roles/data/membership_repository.dart';
+ import 'features/marketplace/data/marketplace_repository.dart';
+ 
+ Future<void> main() async {
+@@ -34,6 +35,7 @@ Future<void> main() async {
+     tokens: SecureTokenStore(),
+     cache: cache,
+     holder: holder,
++    memberships: MembershipRepository(api),
+   );
+ 
+   final locale = LocaleController();
+@@ -48,6 +50,7 @@ Future<void> main() async {
+       marketplace: MarketplaceRepository(api, cache),
+       appointments: AppointmentsRepository(api, cache),
+       notifications: NotificationsRepository(api),
++      memberships: MembershipRepository(api),
+     ),
+   );
+ }
+diff --git a/mobile/pubspec.lock b/mobile/pubspec.lock
+index d52c94f..2224597 100644
+--- a/mobile/pubspec.lock
++++ b/mobile/pubspec.lock
+@@ -1,6 +1,22 @@
+ # Generated by pub
+ # See https://dart.dev/tools/pub/glossary#lockfile
+ packages:
++  ansicolor:
++    dependency: transitive
++    description:
++      name: ansicolor
++      sha256: "50e982d500bc863e1d703448afdbf9e5a72eb48840a4f766fa361ffd6877055f"
++      url: "https://pub.dev"
++    source: hosted
++    version: "2.0.3"
++  archive:
++    dependency: transitive
++    description:
++      name: archive
++      sha256: "2fda90592c0afd219c5e285618a98da835cd10df38372666093d25dfe457a2d0"
++      url: "https://pub.dev"
++    source: hosted
++    version: "4.7.1"
+   args:
+     dependency: transitive
+     description:
+@@ -33,14 +49,22 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "1.4.1"
++  checked_yaml:
++    dependency: transitive
++    description:
++      name: checked_yaml
++      sha256: "959525d3162f249993882720d52b7e0c833978df229be20702b33d48d91de70f"
++      url: "https://pub.dev"
++    source: hosted
++    version: "2.0.4"
+   cli_util:
+     dependency: transitive
+     description:
+       name: cli_util
+-      sha256: d074d976edc0137e8730a064b22c8e5ea25c7ef7dde32bd94ab736934fb815f5
++      sha256: ff6785f7e9e3c38ac98b2fb035701789de90154024a75b6cb926445e83197d1c
+       url: "https://pub.dev"
+     source: hosted
+-    version: "0.6.2"
++    version: "0.4.2"
+   clock:
+     dependency: transitive
+     description:
+@@ -73,6 +97,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "3.0.8"
++  csslib:
++    dependency: transitive
++    description:
++      name: csslib
++      sha256: "09bad715f418841f976c77db72d5398dc1253c21fb9c0c7f0b0b985860b2d58e"
++      url: "https://pub.dev"
++    source: hosted
++    version: "1.0.2"
+   cupertino_icons:
+     dependency: "direct main"
+     description:
+@@ -118,6 +150,14 @@ packages:
+     description: flutter
+     source: sdk
+     version: "0.0.0"
++  flutter_launcher_icons:
++    dependency: "direct dev"
++    description:
++      name: flutter_launcher_icons
++      sha256: "10f13781741a2e3972126fae08393d3c4e01fa4cd7473326b94b72cf594195e7"
++      url: "https://pub.dev"
++    source: hosted
++    version: "0.14.4"
+   flutter_lints:
+     dependency: "direct dev"
+     description:
+@@ -131,6 +171,14 @@ packages:
+     description: flutter
+     source: sdk
+     version: "0.0.0"
++  flutter_native_splash:
++    dependency: "direct dev"
++    description:
++      name: flutter_native_splash
++      sha256: "9db4b80b044e9af17cc4b1272137fc7ace0054d879ef8210a76adc34aaf4cdff"
++      url: "https://pub.dev"
++    source: hosted
++    version: "2.4.8"
+   flutter_secure_storage:
+     dependency: "direct main"
+     description:
+@@ -197,6 +245,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "2.2.0"
++  html:
++    dependency: transitive
++    description:
++      name: html
++      sha256: "14b94413ed6af755e3df5780fb148bb3280e2062fbe68864a9b7ca5f88bc89c8"
++      url: "https://pub.dev"
++    source: hosted
++    version: "0.15.8"
+   http:
+     dependency: "direct main"
+     description:
+@@ -213,6 +269,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "4.1.3"
++  image:
++    dependency: transitive
++    description:
++      name: image
++      sha256: bc13f61f0f5cb77936e78ae5dae3800f442718dac5d2bc4654f03c239230ed0c
++      url: "https://pub.dev"
++    source: hosted
++    version: "4.13.1"
+   intl:
+     dependency: "direct main"
+     description:
+@@ -241,10 +305,18 @@ packages:
+     dependency: transitive
+     description:
+       name: jni_util
+-      sha256: ed3b9d3bad508b9fe91fcd7bfc8dc0d45c24173ecad2c48a035a2eec1f8b09e1
++      sha256: "1ba86da04a5f2bf18fde2edb235587e70c5b0fc5bd4ba955f46b00942c3fc35f"
+       url: "https://pub.dev"
+     source: hosted
+-    version: "1.0.1"
++    version: "1.0.0"
++  json_annotation:
++    dependency: transitive
++    description:
++      name: json_annotation
++      sha256: "2a743920d81b7910627f68ee2c9ac1fc0bfee32b9fc3403587d7c6791ca12f80"
++      url: "https://pub.dev"
++    source: hosted
++    version: "4.12.0"
+   leak_tracker:
+     dependency: transitive
+     description:
+@@ -389,6 +461,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "2.3.1"
++  petitparser:
++    dependency: transitive
++    description:
++      name: petitparser
++      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
++      url: "https://pub.dev"
++    source: hosted
++    version: "7.3.0"
+   platform:
+     dependency: transitive
+     description:
+@@ -405,6 +485,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "2.1.8"
++  posix:
++    dependency: transitive
++    description:
++      name: posix
++      sha256: "613646d076944f3acc125830af935b48d4b8a57a388691547bbfd25b434f4d63"
++      url: "https://pub.dev"
++    source: hosted
++    version: "6.5.4"
+   pub_semver:
+     dependency: transitive
+     description:
+@@ -538,6 +626,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "1.4.0"
++  universal_io:
++    dependency: transitive
++    description:
++      name: universal_io
++      sha256: f63cbc48103236abf48e345e07a03ce5757ea86285ed313a6a032596ed9301e2
++      url: "https://pub.dev"
++    source: hosted
++    version: "2.3.1"
+   vector_math:
+     dependency: transitive
+     description:
+@@ -578,6 +674,14 @@ packages:
+       url: "https://pub.dev"
+     source: hosted
+     version: "1.1.0"
++  xml:
++    dependency: transitive
++    description:
++      name: xml
++      sha256: e50aca797a31e0cc84de6fad87088c28adc6ea9f0cc41528c4218024e2253f59
++      url: "https://pub.dev"
++    source: hosted
++    version: "7.2.0"
+   yaml:
+     dependency: transitive
+     description:
+diff --git a/mobile/pubspec.yaml b/mobile/pubspec.yaml
+index 5b1ec56..c48b702 100644
+--- a/mobile/pubspec.yaml
++++ b/mobile/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: clinicflow
+ description: "ClinicFlow patient app: Flutter client for the Clinic Laravel API."
+ publish_to: 'none'
+-version: 1.0.1+2
++version: 1.0.0+1
+ 
+ environment:
+   sdk: ^3.14.3
+@@ -21,9 +21,34 @@ dev_dependencies:
+   flutter_test:
+     sdk: flutter
+   flutter_lints: ^6.0.0
++  flutter_launcher_icons: ^0.14.4
++  flutter_native_splash: ^2.4.6
++
++# The app's own mark: an adaptive icon for Android's launchers and the splash
++# the system paints before Flutter starts. A centre's build overrides the
++# launcher icon through tools/build_center.sh.
++flutter_launcher_icons:
++  android: true
++  ios: false
++  image_path: assets/branding/itqan_icon.png
++  adaptive_icon_background: assets/branding/itqan_background.png
++  adaptive_icon_foreground: assets/branding/itqan_foreground.png
++  min_sdk_android: 21
++
++flutter_native_splash:
++  color: "#FFFFFF"
++  image: assets/branding/itqan_splash.png
++  android_12:
++    image: assets/branding/itqan_splash.png
++    color: "#FFFFFF"
++    icon_background_color: "#FFFFFF"
+ 
+ flutter:
+   uses-material-design: true
++  assets:
++    # The centre's logo is dropped here by tools/build_center.sh; the file that
++    # ships in the repo is the neutral mark, used only when nothing is passed.
++    - assets/branding/
+   fonts:
+     - family: IBMPlexSansArabic
+       fonts:
+diff --git a/mobile/test/booking_flow_test.dart b/mobile/test/booking_flow_test.dart
+index 46a7ff1..d4b6e07 100644
+--- a/mobile/test/booking_flow_test.dart
++++ b/mobile/test/booking_flow_test.dart
+@@ -29,13 +29,16 @@ void main() {
+ 
+     expect(find.byType(SignInPage), findsOneWidget);
+ 
+-    await tester.enterText(find.byType(TextFormField).first, 'mahmoud@example.com');
++    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالموبايل والباسورد'));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).first, '1555614624');
+     await tester.enterText(find.byType(TextFormField).last, 'password1234');
+     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
+     await settle(tester);
+ 
+     expect(find.text('Smile Clinic'), findsWidgets);
+-    expect(backend.requestedPaths, contains('POST /api/v1/auth/token'));
++    expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/login'));
+   });
+ 
+   testWidgets('the whole patient path: clinic, service, slot, confirm', (tester) async {
+@@ -58,7 +61,7 @@ void main() {
+     await settle(tester);
+     expect(find.text('Choose a time'), findsOneWidget);
+ 
+-    await tester.tap(find.text('10:00 AM'));
++    await tester.tap(find.textContaining('10:00 AM'));
+     await tester.pump();
+ 
+     await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+@@ -93,18 +96,21 @@ void main() {
+     expect(find.text('القادمة'), findsOneWidget);
+   });
+ 
+-  testWidgets('an invalid email never reaches the API', (tester) async {
++  testWidgets('a short number never reaches the API', (tester) async {
+     final backend = FakeBackend();
+     final harness = Harness(backend: backend, token: null);
+     await tester.pumpWidget(await harness.readyApp());
+     await settle(tester);
+ 
+-    await tester.enterText(find.byType(TextFormField).first, 'not-an-email');
++    await tester.tap(find.widgetWithText(OutlinedButton, 'الدخول بالموبايل والباسورد'));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).first, '123');
+     await tester.enterText(find.byType(TextFormField).last, 'password1234');
+     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
+     await settle(tester);
+ 
+-    expect(find.byType(SignInPage), findsOneWidget);
+-    expect(backend.requestedPaths, isNot(contains('POST /api/v1/auth/token')));
++    expect(find.text('اكتب رقم موبايل صح بكود الدولة.'), findsOneWidget);
++    expect(backend.requestedPaths, isNot(contains('POST /api/v1/auth/patient/login')));
+   });
+ }
+diff --git a/mobile/test/code_boxes_test.dart b/mobile/test/code_boxes_test.dart
+new file mode 100644
+index 0000000..56f5eea
+--- /dev/null
++++ b/mobile/test/code_boxes_test.dart
+@@ -0,0 +1,114 @@
++import 'package:clinicflow/core/widgets/code_boxes.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter/services.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++Widget _host(Widget child) => MaterialApp(
++  home: Directionality(
++    textDirection: TextDirection.rtl,
++    child: Scaffold(body: Center(child: child)),
++  ),
++);
++
++void main() {
++  testWidgets('the boxes read left to right inside an Arabic screen', (
++    tester,
++  ) async {
++    final controller = TextEditingController();
++    addTearDown(controller.dispose);
++    await tester.pumpWidget(_host(CodeBoxes(controller: controller)));
++
++    final field = tester.widget<TextField>(find.byType(TextField));
++    expect(field.textDirection, TextDirection.ltr);
++    expect(field.textAlign, TextAlign.center);
++
++    // One Directionality inside the widget pins the run to LTR, whatever the
++    // screen above it says.
++    final directions = tester
++        .widgetList<Directionality>(
++          find.descendant(
++            of: find.byType(CodeBoxes),
++            matching: find.byType(Directionality),
++          ),
++        )
++        .map((Directionality d) => d.textDirection)
++        .toList();
++    expect(directions, contains(TextDirection.ltr));
++  });
++
++  testWidgets('six boxes take six digits and no more', (tester) async {
++    final controller = TextEditingController();
++    addTearDown(controller.dispose);
++    String? completed;
++    await tester.pumpWidget(
++      _host(
++        CodeBoxes(
++          controller: controller,
++          onCompleted: (String code) => completed = code,
++        ),
++      ),
++    );
++
++    await tester.enterText(find.byType(TextField), '123456');
++    await tester.pump();
++    expect(controller.text, '123456');
++    expect(completed, '123456');
++
++    await tester.enterText(find.byType(TextField), '1234567');
++    await tester.pump();
++    expect(controller.text.length, lessThanOrEqualTo(6));
++  });
++
++  testWidgets('a four digit code is refused by a six box field', (
++    tester,
++  ) async {
++    final controller = TextEditingController();
++    addTearDown(controller.dispose);
++    String? completed;
++    await tester.pumpWidget(
++      _host(
++        CodeBoxes(
++          controller: controller,
++          onCompleted: (String code) => completed = code,
++        ),
++      ),
++    );
++
++    await tester.enterText(find.byType(TextField), '1234');
++    await tester.pump();
++    expect(completed, isNull);
++  });
++
++  testWidgets('tapping the boxes asks the keyboard back', (tester) async {
++    final controller = TextEditingController();
++    addTearDown(controller.dispose);
++    await tester.pumpWidget(_host(CodeBoxes(controller: controller)));
++    await tester.pump();
++
++    final List<MethodCall> calls = <MethodCall>[];
++    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++      SystemChannels.textInput,
++      (MethodCall call) async {
++        calls.add(call);
++        return null;
++      },
++    );
++    addTearDown(
++      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
++        SystemChannels.textInput,
++        null,
++      ),
++    );
++
++    // The field keeps focus while the system hides the keyboard; a second tap
++    // must still ask for it, or the patient is stuck looking at six dead boxes.
++    await tester.tap(find.byType(CodeBoxes));
++    await tester.pump();
++
++    expect(
++      calls.any((MethodCall call) => call.method == 'TextInput.show'),
++      isTrue,
++      reason: 'the keyboard is asked for again on tap',
++    );
++  });
++}
+diff --git a/mobile/test/golden_screens_test.dart b/mobile/test/golden_screens_test.dart
+index b1e93b2..c0429c8 100644
+--- a/mobile/test/golden_screens_test.dart
++++ b/mobile/test/golden_screens_test.dart
+@@ -7,11 +7,21 @@ import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
+ import 'package:clinicflow/features/appointments/ui/medical_record_page.dart';
+ import 'package:clinicflow/features/appointments/ui/my_bookings_page.dart';
+ import 'package:clinicflow/features/appointments/data/appointment_view.dart';
++import 'package:clinicflow/features/auth/data/auth_repository.dart';
++import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
++import 'package:clinicflow/features/auth/ui/register_page.dart';
++import 'package:clinicflow/features/auth/ui/registration_verification_page.dart';
+ import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
++import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
++import 'package:clinicflow/features/profile/ui/profile_edit_page.dart';
++import 'package:clinicflow/features/roles/ui/web_only_screen.dart';
+ import 'package:clinicflow/features/booking/ui/booking_confirmed_page.dart';
+ import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
+ import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
++import 'package:clinicflow/core/config.dart';
+ import 'package:clinicflow/features/home/ui/home_page.dart';
++import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
++import 'package:clinicflow/features/home/ui/center_home.dart';
+ import 'package:clinicflow/features/marketplace/models/marketplace.dart';
+ import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
+ import 'package:clinicflow/features/marketplace/ui/search_page.dart';
+@@ -108,6 +118,79 @@ void main() {
+     );
+   });
+ 
++  testWidgets('golden: mobile and password sign in, Arabic', (tester) async {
++    final harness = await harnessFor(tester);
++    await tester.pumpWidget(harness.screen(const PasswordSignInPage()));
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/20_password_sign_in_ar.png'),
++    );
++  });
++
++  testWidgets('golden: create account, Arabic', (tester) async {
++    final harness = await harnessFor(tester);
++    await tester.pumpWidget(harness.screen(const RegisterPage()));
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/21_register_ar.png'),
++    );
++  });
++
++  testWidgets('golden: create account, filled in, Arabic', (tester) async {
++    final harness = await harnessFor(tester);
++    await tester.pumpWidget(harness.screen(const RegisterPage()));
++    await _settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).at(0), 'نور حسن');
++    await tester.enterText(find.byType(TextFormField).at(1), '01555614624');
++    await tester.enterText(find.byType(TextFormField).at(2), 'a long password');
++    await tester.enterText(find.byType(TextFormField).at(3), 'a long password');
++    await _settle(tester);
++
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/25_register_filled_ar.png'),
++    );
++  });
++
++  testWidgets('golden: six-digit number confirmation, Arabic', (tester) async {
++    final harness = await harnessFor(tester);
++    await tester.pumpWidget(harness.screen(RegistrationVerificationPage(
++      phone: '+201555614624',
++      onVerify: (String code) async {},
++      onResend: () async {},
++      expiresInSeconds: 0,
++    )));
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/22_registration_code_ar.png'),
++    );
++  });
++
++  testWidgets('golden: sign in with a centre brand, Arabic', (tester) async {
++    AppConfig.overrideCenter(
++      id: FakeBackend.previewProviderId,
++      name: 'عيادة النور',
++      icon: 'assets/branding/center_icon.png',
++    );
++    addTearDown(() => AppConfig.overrideCenter());
++    final harness = await harnessFor(tester);
++    // The centre's logo is a real image, and a golden has to wait for the
++    // decode; runAsync lets that happen before the frame is captured.
++    await tester.runAsync(() async {
++      await tester.pumpWidget(harness.screen(const SignInPage()));
++      await Future<void>.delayed(const Duration(milliseconds: 300));
++    });
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/24_sign_in_center_ar.png'),
++    );
++  });
++
+   testWidgets('golden: home, Arabic', (tester) async {
+     final harness = await harnessFor(tester);
+     await tester.pumpWidget(harness.screen(const HomePage()));
+@@ -301,6 +384,176 @@ void main() {
+     );
+   });
+ 
++  testWidgets('golden: verification code, Arabic', (tester) async {
++    final harness = await harnessFor(tester);
++    await tester.pumpWidget(
++      harness.screen(
++        const VerificationCodePage(
++          challenge: CodeChallenge(
++            phone: '+201555614624',
++            expiresInSeconds: 300,
++            sent: false,
++            devCode: '123456',
++          ),
++        ),
++      ),
++    );
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/16_code_ar.png'),
++    );
++  });
++
++  testWidgets('golden: profile editor, Arabic', (tester) async {
++    final harness = await harnessFor(tester);
++    await tester.pumpWidget(harness.screen(const ProfileEditPage()));
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/17_profile_edit_ar.png'),
++    );
++  });
++
++  testWidgets('golden: staff account sent to the web, Arabic', (tester) async {
++    final harness = await harnessFor(tester);
++    await tester.pumpWidget(
++      harness.screen(const WebOnlyScreen(roleLabel: 'provider_supervisor')),
++    );
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/19_web_only_ar.png'),
++    );
++  });
++
++  testWidgets('golden: one clinic, Arabic', (tester) async {
++    AppConfig.overrideCenter(
++      id: FakeBackend.previewProviderId,
++      name: 'عيادة النور',
++    );
++    addTearDown(() => AppConfig.overrideCenter());
++    tester.view.physicalSize = const Size(390, 844);
++    tester.view.devicePixelRatio = 1.0;
++    addTearDown(tester.view.reset);
++    final backend = FakeBackend();
++    backend.providers.add(<String, dynamic>{
++      'id': FakeBackend.previewProviderId,
++      'display_name': 'عيادة النور',
++      'provider_type': 'clinic',
++      'country_code': 'EG',
++      'default_currency': 'EGP',
++    });
++    final harness = Harness(backend: backend);
++    await harness.locale.setLocale(const Locale('ar'));
++    await harness.signIn();
++    await tester.pumpWidget(harness.screen(const CenterHome()));
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/23_center_home_ar.png'),
++    );
++  });
++
++  testWidgets('golden: the centre doctors, Arabic', (tester) async {
++    AppConfig.overrideCenter(
++      id: FakeBackend.previewProviderId,
++      name: 'عيادة النور',
++    );
++    addTearDown(() => AppConfig.overrideCenter());
++    tester.view.physicalSize = const Size(390, 844);
++    tester.view.devicePixelRatio = 1.0;
++    addTearDown(tester.view.reset);
++    final backend = FakeBackend();
++    backend.providers.add(<String, dynamic>{
++      'id': FakeBackend.previewProviderId,
++      'display_name': 'عيادة النور',
++      'provider_type': 'clinic',
++      'country_code': 'EG',
++      'default_currency': 'EGP',
++    });
++    final harness = Harness(backend: backend);
++    await harness.locale.setLocale(const Locale('ar'));
++    await harness.signIn();
++    await tester.pumpWidget(
++      harness.screen(
++        DoctorsPage(
++          providerId: FakeBackend.previewProviderId,
++          providerName: 'عيادة النور',
++        ),
++      ),
++    );
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/26_doctors_ar.png'),
++    );
++  });
++
++  testWidgets('golden: the centre home with its bar, Arabic', (tester) async {
++    AppConfig.overrideCenter(
++      id: FakeBackend.previewProviderId,
++      name: 'عيادة النور',
++    );
++    addTearDown(() => AppConfig.overrideCenter());
++    tester.view.physicalSize = const Size(390, 844);
++    tester.view.devicePixelRatio = 1.0;
++    addTearDown(tester.view.reset);
++    final backend = FakeBackend();
++    backend.providers.add(<String, dynamic>{
++      'id': FakeBackend.previewProviderId,
++      'display_name': 'عيادة النور',
++      'provider_type': 'clinic',
++      'country_code': 'EG',
++      'default_currency': 'EGP',
++    });
++    final harness = Harness(backend: backend);
++    await harness.locale.setLocale(const Locale('ar'));
++    await harness.signIn();
++    await tester.pumpWidget(await harness.readyApp());
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/27_center_shell_ar.png'),
++    );
++  });
++
++  testWidgets('golden: the splash carries the app name, Arabic', (tester) async {
++    AppConfig.overrideCenter();
++    addTearDown(() => AppConfig.overrideCenter());
++    tester.view.physicalSize = const Size(390, 844);
++    tester.view.devicePixelRatio = 1.0;
++    addTearDown(tester.view.reset);
++    final harness = await harnessFor(tester);
++    await tester.pumpWidget(
++      harness.screen(
++        const Scaffold(
++          body: Center(
++            child: Column(
++              mainAxisSize: MainAxisSize.min,
++              children: <Widget>[
++                SizedBox(
++                  width: 156,
++                  child: Image(
++                    image: AssetImage('assets/branding/itqan_logo.png'),
++                    fit: BoxFit.contain,
++                  ),
++                ),
++                SizedBox(height: 16),
++                Text('إتقان', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
++              ],
++            ),
++          ),
++        ),
++      ),
++    );
++    await _settle(tester);
++    await expectLater(
++      find.byType(MaterialApp),
++      matchesGoldenFile('goldens/28_splash_ar.png'),
++    );
++  });
++
+   testWidgets('golden: appointment card', (tester) async {
+     final harness = await harnessFor(tester, locale: 'en');
+     final backend = FakeBackend();
+diff --git a/mobile/test/patient_auth_test.dart b/mobile/test/patient_auth_test.dart
+new file mode 100644
+index 0000000..6860979
+--- /dev/null
++++ b/mobile/test/patient_auth_test.dart
+@@ -0,0 +1,117 @@
++import 'package:clinicflow/core/net/api_exception.dart';
++import 'package:clinicflow/features/auth/data/session_controller.dart';
++import 'package:flutter_test/flutter_test.dart';
++
++import 'support/fake_backend.dart';
++import 'support/harness.dart';
++
++/// The two doors a patient actually uses: creating an account with a name, a
++/// number and a password, and signing in with that number and password.
++void main() {
++  test('registering asks for a code and does not sign anybody in yet', () async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend);
++    await harness.signedOut();
++
++    final challenge = await harness.session.startRegistration(
++      name: 'Nour Hassan',
++      phone: '+201111222333',
++      password: 'a long enough password',
++    );
++
++    expect(challenge.phone, '+201111222333');
++    expect(challenge.sent, isTrue);
++    expect(challenge.expiresInSeconds, greaterThan(0));
++    expect(backend.registeredName, 'Nour Hassan');
++    // The API validates `confirmed`, so both fields have to travel.
++    expect(backend.lastRegisterBody?['password_confirmation'],
++        'a long enough password');
++    expect(harness.session.status, SessionStatus.signedOut);
++  });
++
++  test('the code from the message writes the account and signs in', () async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend);
++    await harness.signedOut();
++
++    await harness.session.startRegistration(
++      name: 'Nour Hassan',
++      phone: '+201111222333',
++      password: 'a long enough password',
++    );
++    await harness.session.completeRegistration(
++      phone: '+201111222333',
++      code: '654321',
++    );
++
++    expect(harness.session.status, SessionStatus.signedIn);
++    expect(harness.session.token, isNotNull);
++  });
++
++  test('a wrong code leaves the account unwritten', () async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend);
++    await harness.signedOut();
++
++    await harness.session.startRegistration(
++      name: 'Nour Hassan',
++      phone: '+201111222333',
++      password: 'a long enough password',
++    );
++
++    await expectLater(
++      harness.session.completeRegistration(
++        phone: '+201111222333',
++        code: '000000',
++      ),
++      throwsA(isA<ApiException>()),
++    );
++    expect(harness.session.status, SessionStatus.signedOut);
++  });
++
++  test('a number that already has an account is refused, not silently accepted',
++      () async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend);
++    await harness.signedOut();
++
++    await expectLater(
++      harness.session.startRegistration(
++        name: 'Nour Hassan',
++        phone: '+201000000000',
++        password: 'a long enough password',
++      ),
++      throwsA(isA<ApiException>()),
++    );
++    expect(harness.session.status, SessionStatus.signedOut);
++  });
++
++  test('the number and the password open the app', () async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend);
++    await harness.signedOut();
++
++    await harness.session.signInWithPassword(
++      phone: '+201555614624',
++      password: 'password1234',
++    );
++
++    expect(harness.session.status, SessionStatus.signedIn);
++    expect(harness.session.user?.phone, '+201555614624');
++  });
++
++  test('a wrong password leaves the session signed out', () async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend);
++    await harness.signedOut();
++
++    await expectLater(
++      harness.session.signInWithPassword(
++        phone: '+201555614624',
++        password: 'wrong password',
++      ),
++      throwsA(isA<ApiException>()),
++    );
++    expect(harness.session.status, SessionStatus.signedOut);
++  });
++}
+diff --git a/mobile/test/patient_flow_test.dart b/mobile/test/patient_flow_test.dart
+new file mode 100644
+index 0000000..493bf10
+--- /dev/null
++++ b/mobile/test/patient_flow_test.dart
+@@ -0,0 +1,110 @@
++import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
++import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:intl/date_symbol_data_local.dart';
++
++import 'support/fake_backend.dart';
++import 'support/harness.dart';
++
++Future<void> settle(WidgetTester tester, {int steps = 8}) async {
++  for (var i = 0; i < steps; i++) {
++    await tester.pump(const Duration(milliseconds: 120));
++  }
++}
++
++void main() {
++  setUpAll(() async {
++    await initializeDateFormatting();
++  });
++
++  testWidgets('a phone and a code sign a patient in', (tester) async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend, token: null);
++    await harness.signedOut();
++
++    await tester.pumpWidget(await harness.readyApp());
++    await settle(tester);
++    expect(find.byType(SignInPage), findsOneWidget);
++
++    await tester.enterText(find.byType(TextFormField).first, '1001234567');
++    await tester.tap(find.widgetWithText(FilledButton, 'ابعت كود التحقق'));
++    await settle(tester);
++
++    expect(find.byType(VerificationCodePage), findsOneWidget);
++    expect(find.textContaining('كود التجربة: ١٢٣٤٥٦'), findsOneWidget);
++    expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/code'));
++
++    await tester.enterText(find.byType(TextField).first, '123456');
++    await settle(tester);
++
++    expect(find.text('Smile Clinic'), findsWidgets);
++    expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/verify'));
++  });
++
++  testWidgets('four digits are refused, and the screen says how many it wants',
++      (tester) async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend, token: null);
++    await harness.signedOut();
++
++    await tester.pumpWidget(await harness.readyApp());
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).first, '1001234567');
++    await tester.tap(find.widgetWithText(FilledButton, 'ابعت كود التحقق'));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextField).first, '1234');
++    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد'));
++    await settle(tester);
++
++    expect(find.text('الكود ٦ أرقام.'), findsOneWidget);
++    expect(
++      backend.requestedPaths,
++      isNot(contains('POST /api/v1/auth/patient/verify')),
++    );
++  });
++
++  testWidgets('a wrong code keeps the person on the code screen', (tester) async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend, token: null);
++    await harness.signedOut();
++
++    await tester.pumpWidget(await harness.readyApp());
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).first, '1001234567');
++    await tester.tap(find.widgetWithText(FilledButton, 'ابعت كود التحقق'));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextField).first, '999999');
++    await settle(tester);
++
++    expect(find.byType(VerificationCodePage), findsOneWidget);
++    expect(find.text('الكود مش صح.'), findsOneWidget);
++  });
++
++  test('the profile is read and saved through the patient endpoints', () async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend);
++    await harness.signIn();
++
++    expect(harness.session.profile?.patient.displayName, 'Mahmoud Ramadan');
++    expect(backend.requestedPaths, contains('GET /api/v1/patient/profile'));
++
++    await harness.session.updateProfile(
++      displayName: 'Mahmoud R.',
++      email: 'mahmoud.r@example.com',
++      dateOfBirth: DateTime(1996, 7, 28),
++    );
++
++    expect(backend.lastProfilePatch?['display_name'], 'Mahmoud R.');
++    expect(backend.lastProfilePatch?['date_of_birth'], '1996-07-28');
++    expect(harness.session.profile?.patient.displayName, 'Mahmoud R.');
++    // The API keeps `users.name` and the patient's display name apart, and the
++    // profile payload says so: only the patient row carries the new name.
++    expect(harness.session.profile?.patient.email, 'mahmoud.r@example.com');
++    expect(harness.session.profile?.patient.dateOfBirth, DateTime(1996, 7, 28));
++  });
++}
+diff --git a/mobile/test/registration_test.dart b/mobile/test/registration_test.dart
+new file mode 100644
+index 0000000..892346c
+--- /dev/null
++++ b/mobile/test/registration_test.dart
+@@ -0,0 +1,220 @@
++import 'package:clinicflow/core/phone.dart';
++import 'package:clinicflow/features/auth/data/session_controller.dart';
++import 'package:clinicflow/features/auth/ui/register_page.dart';
++import 'package:clinicflow/features/auth/ui/registration_verification_page.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:intl/date_symbol_data_local.dart';
++
++import 'support/fake_backend.dart';
++import 'support/harness.dart';
++
++Future<void> settle(WidgetTester tester, {int steps = 8}) async {
++  for (var i = 0; i < steps; i++) {
++    await tester.pump(const Duration(milliseconds: 120));
++  }
++}
++
++void main() {
++  setUpAll(() async {
++    await initializeDateFormatting();
++  });
++
++  group('a number becomes E.164 before it is sent', () {
++    test('a local number with the trunk zero loses it', () {
++      expect(toE164('01000000201'), '+201000000201');
++    });
++
++    test('a number already carrying +20 stays as it is', () {
++      expect(toE164('+201000000201'), '+201000000201');
++    });
++
++    test('a number written with 00 goes through the same door', () {
++      expect(toE164('00201000000201'), '+201000000201');
++    });
++
++    test('spaces and dashes are not part of a number', () {
++      expect(toE164('010 0000 0201'), '+201000000201');
++      expect(toE164('0100-000-0201'), '+201000000201');
++    });
++
++    test('a number too short to be real is refused', () {
++      expect(toE164('123'), isNull);
++      expect(toE164(''), isNull);
++    });
++  });
++
++  testWidgets('the two passwords must match before anything is sent',
++      (tester) async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend, token: null);
++    await tester.pumpWidget(harness.screen(const RegisterPage()));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
++    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
++    await tester.enterText(
++        find.byType(TextFormField).at(2), 'a long enough password');
++    await tester.enterText(
++        find.byType(TextFormField).at(3), 'a different password');
++    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await tester.pump();
++    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await settle(tester);
++
++    expect(find.text('كلمتا المرور مش زي بعض.'), findsOneWidget);
++    expect(
++      backend.requestedPaths,
++      isNot(contains('POST /api/v1/auth/patient/register')),
++    );
++  });
++
++  testWidgets('matching passwords create the account', (tester) async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend, token: null);
++    await tester.pumpWidget(harness.screen(const RegisterPage()));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
++    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
++    await tester.enterText(
++        find.byType(TextFormField).at(2), 'a long enough password');
++    await tester.enterText(
++        find.byType(TextFormField).at(3), 'a long enough password');
++    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await tester.pump();
++    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await settle(tester);
++
++    expect(backend.registeredName, 'Nour Hassan');
++    // Typed the way people say it, sent the one way the API takes it.
++    expect(backend.registeredPhone, '+201112223334');
++    expect(find.text('تأكيد رقم الموبايل'), findsOneWidget);
++  });
++
++  testWidgets('a number the server refuses is named under the phone field',
++      (tester) async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend, token: null);
++    await tester.pumpWidget(harness.screen(const RegisterPage()));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
++    await tester.enterText(find.byType(TextFormField).at(1), '1000000000');
++    await tester.enterText(
++        find.byType(TextFormField).at(2), 'a long enough password');
++    await tester.enterText(
++        find.byType(TextFormField).at(3), 'a long enough password');
++    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await tester.pump();
++    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await settle(tester);
++
++    expect(
++      find.text('This mobile number already has an account.'),
++      findsOneWidget,
++    );
++  });
++
++  testWidgets('a dead network says so in Arabic, not in English',
++      (tester) async {
++    final backend = FakeBackend()..offline = true;
++    final harness = Harness(backend: backend, token: null);
++    await tester.pumpWidget(harness.screen(const RegisterPage()));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
++    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
++    await tester.enterText(
++        find.byType(TextFormField).at(2), 'a long enough password');
++    await tester.enterText(
++        find.byType(TextFormField).at(3), 'a long enough password');
++    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await tester.pump();
++    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await settle(tester);
++
++    expect(find.text('مفيش نت، اتأكد من الاتصال وجرّب تاني.'), findsOneWidget);
++  });
++
++  testWidgets('the code on the next screen writes the account and signs in',
++      (tester) async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend, token: null);
++    await tester.pumpWidget(harness.screen(const RegisterPage()));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
++    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
++    await tester.enterText(
++        find.byType(TextFormField).at(2), 'a long enough password');
++    await tester.enterText(
++        find.byType(TextFormField).at(3), 'a long enough password');
++    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await tester.pump();
++    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextField), '654321');
++    await settle(tester);
++
++    expect(backend.requestedPaths,
++        contains('POST /api/v1/auth/patient/register/verify'));
++    expect(harness.session.status, SessionStatus.signedIn);
++  });
++
++  testWidgets('six digits are handed straight to the verifier', (tester) async {
++    final harness = Harness(backend: FakeBackend(), token: null);
++    String? received;
++
++    await tester.pumpWidget(harness.screen(RegistrationVerificationPage(
++      phone: '+201555614624',
++      onVerify: (String code) async => received = code,
++      onResend: () async {},
++      expiresInSeconds: 0,
++    )));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextField), '123456');
++    await settle(tester);
++
++    expect(received, '123456');
++  });
++
++  testWidgets('a short code says so and is not handed over', (tester) async {
++    final harness = Harness(backend: FakeBackend(), token: null);
++    var calls = 0;
++
++    await tester.pumpWidget(harness.screen(RegistrationVerificationPage(
++      phone: '+201555614624',
++      onVerify: (String code) async => calls++,
++      onResend: () async {},
++      expiresInSeconds: 0,
++    )));
++    await settle(tester);
++
++    await tester.enterText(find.byType(TextField), '123');
++    await settle(tester);
++    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الرقم'));
++    await settle(tester);
++
++    expect(calls, 0);
++    // Four digits where the API sends six: the screen says how many, not "wrong".
++    expect(find.text('الكود ٦ أرقام.'), findsOneWidget);
++  });
++
++  testWidgets('the screen does nothing on its own until it is wired',
++      (tester) async {
++    final harness = Harness(backend: FakeBackend(), token: null);
++
++    await tester.pumpWidget(harness.screen(
++      const RegistrationVerificationPage(phone: '+201555614624'),
++    ));
++    await settle(tester);
++
++    final confirm = tester.widget<FilledButton>(
++      find.widgetWithText(FilledButton, 'تأكيد الرقم'),
++    );
++    expect(confirm.onPressed, isNull);
++  });
++}
+diff --git a/mobile/test/roles_test.dart b/mobile/test/roles_test.dart
+new file mode 100644
+index 0000000..a3a876a
+--- /dev/null
++++ b/mobile/test/roles_test.dart
+@@ -0,0 +1,103 @@
++import 'package:clinicflow/features/home/ui/home_page.dart';
++import 'package:clinicflow/features/roles/ui/web_only_screen.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:intl/date_symbol_data_local.dart';
++
++import 'support/fake_backend.dart';
++import 'support/harness.dart';
++
++Future<void> settle(WidgetTester tester, {int steps = 10}) async {
++  for (var i = 0; i < steps; i++) {
++    await tester.pump(const Duration(milliseconds: 120));
++  }
++}
++
++Map<String, dynamic> membership({
++  List<String> roles = const <String>[],
++  List<String> capabilities = const <String>[],
++}) =>
++    <String, dynamic>{
++      'provider_id': 'prov1',
++      'provider_name': 'Smile Clinic',
++      'provider_status': 'active',
++      'membership_id': 'm1',
++      'membership_status': 'active',
++      'branch_id': null,
++      'branch_name': null,
++      'provider_wide': true,
++      'roles': roles,
++      'capabilities': capabilities,
++    };
++
++void main() {
++  setUpAll(() async {
++    await initializeDateFormatting();
++  });
++
++  testWidgets('an ordinary user gets the patient app', (tester) async {
++    final backend = FakeBackend();
++    final harness = Harness(backend: backend);
++    await harness.signedIn();
++
++    await tester.pumpWidget(harness.app());
++    await settle(tester);
++
++    expect(find.byType(HomePage), findsOneWidget);
++    expect(find.byType(WebOnlyScreen), findsNothing);
++  });
++
++  for (final account in <String, Map<String, dynamic>>{
++    'a doctor': membership(roles: <String>['doctor']),
++    'a supervisor': membership(roles: <String>['provider_supervisor']),
++    'the front desk': membership(capabilities: <String>['operations']),
++    'finance': membership(capabilities: <String>['finance']),
++  }.entries) {
++    testWidgets('${account.key} is sent to the web', (tester) async {
++      final backend = FakeBackend();
++      backend.memberships = <Map<String, dynamic>>[account.value];
++      final harness = Harness(backend: backend);
++      await harness.signedIn();
++
++      await tester.pumpWidget(harness.app());
++      await settle(tester);
++
++      expect(find.byType(WebOnlyScreen), findsOneWidget);
++      expect(find.text('استخدم الويب'), findsOneWidget);
++      expect(find.byType(HomePage), findsNothing);
++      // The phone asks for no clinic data on behalf of a staff account.
++      expect(backend.requestedPaths, isNot(contains('GET /api/v1/me/appointments')));
++      expect(backend.requestedPaths, isNot(contains('GET /api/v1/me/doctor/appointments')));
++    });
++  }
++
++  testWidgets('a platform admin with no membership is still sent to the web',
++      (tester) async {
++    final backend = FakeBackend()..platformAdmin = true;
++    final harness = Harness(backend: backend);
++    await harness.signedIn();
++
++    await tester.pumpWidget(harness.app());
++    await settle(tester);
++
++    expect(find.byType(WebOnlyScreen), findsOneWidget);
++    expect(find.byType(HomePage), findsNothing);
++  });
++
++  testWidgets('a suspended membership does not close the patient app',
++      (tester) async {
++    final backend = FakeBackend();
++    backend.memberships = <Map<String, dynamic>>[
++      <String, dynamic>{
++        ...membership(roles: <String>['doctor']),
++        'membership_status': 'suspended',
++      },
++    ];
++    final harness = Harness(backend: backend);
++    await harness.signedIn();
++
++    await tester.pumpWidget(harness.app());
++    await settle(tester);
++
++    expect(find.byType(HomePage), findsOneWidget);
++  });
++}
+diff --git a/mobile/test/single_provider_test.dart b/mobile/test/single_provider_test.dart
+new file mode 100644
+index 0000000..c01b00c
+--- /dev/null
++++ b/mobile/test/single_provider_test.dart
+@@ -0,0 +1,168 @@
++import 'package:clinicflow/core/config.dart';
++import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
++import 'package:clinicflow/features/home/ui/center_home.dart';
++import 'package:clinicflow/features/home/ui/home_page.dart';
++import 'package:clinicflow/features/marketplace/ui/search_page.dart';
++import 'package:flutter/material.dart';
++import 'package:flutter_test/flutter_test.dart';
++import 'package:intl/date_symbol_data_local.dart';
++
++import 'support/fake_backend.dart';
++import 'support/harness.dart';
++
++Future<void> settle(WidgetTester tester, {int steps = 10}) async {
++  for (var i = 0; i < steps; i++) {
++    await tester.pump(const Duration(milliseconds: 120));
++  }
++}
++
++FakeBackend centreBackend() {
++  final backend = FakeBackend();
++  backend.providers.add(<String, dynamic>{
++    'id': FakeBackend.previewProviderId,
++    'display_name': 'عيادة النور',
++    'provider_type': 'clinic',
++    'country_code': 'EG',
++    'default_currency': 'EGP',
++  });
++  return backend;
++}
++
++void main() {
++  setUpAll(() async {
++    await initializeDateFormatting();
++  });
++
++  tearDown(() => AppConfig.overrideCenter());
++
++  testWidgets('a build that names one clinic opens on that clinic', (
++    tester,
++  ) async {
++    AppConfig.overrideCenter(
++      id: FakeBackend.previewProviderId,
++      name: 'عيادة النور',
++    );
++    final harness = Harness(backend: centreBackend());
++    await harness.signIn();
++
++    await tester.pumpWidget(await harness.readyApp());
++    await settle(tester);
++
++    // No list to choose from: the centre's own home is the first screen.
++    expect(find.byType(CenterHome), findsOneWidget);
++    expect(find.byType(HomePage), findsNothing);
++    // skipOffstage: false, because a marketplace tab lives offstage in the
++    // shell's IndexedStack and a default finder would not see it either way.
++    expect(find.byType(SearchPage, skipOffstage: false), findsNothing);
++    expect(find.text('عيادة النور'), findsWidgets);
++    // The centre's own catalogue: its doctors, its services, its branch.
++    expect(find.text('Dr. Hala Mansour'), findsWidgets);
++    expect(find.text('كشف أسنان'), findsWidgets);
++    // The branch sits below the fold of a 390×844 phone.
++    await tester.drag(find.byType(ListView).first, const Offset(0, -420));
++    await settle(tester);
++    expect(find.text('Nasr City'), findsWidgets);
++  });
++
++  testWidgets('the centre bar is home, doctors, bookings, account', (
++    tester,
++  ) async {
++    AppConfig.overrideCenter(
++      id: FakeBackend.previewProviderId,
++      name: 'عيادة النور',
++    );
++    final harness = Harness(backend: centreBackend());
++    await harness.signIn();
++    await tester.pumpWidget(await harness.readyApp());
++    await settle(tester);
++
++    expect(
++      find.descendant(
++        of: find.byType(NavigationBar),
++        matching: find.byType(NavigationDestination),
++      ),
++      findsNWidgets(4),
++    );
++
++    await tester.tap(
++      find.descendant(
++        of: find.byType(NavigationBar),
++        matching: find.text('الأطباء'),
++      ),
++    );
++    await settle(tester);
++
++    expect(find.byType(DoctorsPage), findsOneWidget);
++    expect(find.text('Dr. Hala Mansour'), findsWidgets);
++
++    // The doctor's own page: their services and the door into booking.
++    await tester.tap(find.text('Dr. Hala Mansour').last);
++    await settle(tester);
++
++    expect(find.byType(DoctorPage), findsOneWidget);
++    expect(find.text('كشف أسنان'), findsWidgets);
++    expect(find.text('احجز موعد'), findsWidgets);
++  });
++
++  testWidgets('a doctor is one entry however many services they give', (
++    tester,
++  ) async {
++    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
++    final backend = centreBackend();
++    final harness = Harness(backend: backend);
++    await harness.signIn();
++    await tester.pumpWidget(
++      harness.screen(DoctorsPage(providerId: FakeBackend.previewProviderId)),
++    );
++    await settle(tester);
++
++    // The fake catalogue gives one doctor one service: one card, one name.
++    expect(find.text('Dr. Hala Mansour'), findsOneWidget);
++    expect(find.textContaining('ج.م'), findsOneWidget);
++  });
++
++  testWidgets('the medical record sits inside the account in a centre build',
++      (tester) async {
++    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
++    final harness = Harness(backend: centreBackend());
++    await harness.signIn();
++    await tester.pumpWidget(await harness.readyApp());
++    await settle(tester);
++
++    await tester.tap(find.descendant(
++      of: find.byType(NavigationBar),
++      matching: find.text('حسابي'),
++    ));
++    await settle(tester);
++
++    expect(find.text('السجل الطبي'), findsOneWidget);
++  });
++
++  testWidgets('without a provider id the marketplace is unchanged', (
++    tester,
++  ) async {
++    AppConfig.overrideCenter();
++    final harness = Harness(backend: FakeBackend());
++    await harness.signIn();
++
++    await tester.pumpWidget(await harness.readyApp());
++    await settle(tester);
++
++    expect(find.byType(HomePage), findsOneWidget);
++    expect(find.byType(CenterHome), findsNothing);
++    expect(find.byType(SearchPage, skipOffstage: false), findsOneWidget);
++  });
++
++  testWidgets('a provider id that is not on the server says so', (
++    tester,
++  ) async {
++    AppConfig.overrideCenter(id: 'no-such-provider');
++    final harness = Harness(backend: FakeBackend());
++    await harness.signIn();
++
++    await tester.pumpWidget(await harness.readyApp());
++    await settle(tester);
++
++    expect(find.text('المركز ده مش متاح دلوقتي.'), findsOneWidget);
++  });
++}
+diff --git a/mobile/test/support/fake_backend.dart b/mobile/test/support/fake_backend.dart
+index 8f46abf..8d9d75b 100644
+--- a/mobile/test/support/fake_backend.dart
++++ b/mobile/test/support/fake_backend.dart
+@@ -15,10 +15,24 @@ class FakeBackend {
+ 
+   bool offline = false;
+   bool emptyBookings = false;
++  bool refuseCancel = false;
++  String code = '123456';
++  String phone = '+201555614624';
++  Map<String, dynamic>? lastProfilePatch;
++  List<Map<String, dynamic>> memberships = <Map<String, dynamic>>[];
++  bool doctorAgendaMissing = false;
++  bool hasPatientRecord = true;
++  bool platformAdmin = false;
++  final List<String> doctorActions = <String>[];
++  bool refuseNoShow = false;
+   int bookings = 0;
+   int cancelCalls = 0;
+   final List<String> idempotencyKeys = <String>[];
+   final List<String> requestedPaths = <String>[];
++  String? registeredName;
++  String? registeredPhone;
++  Map<String, dynamic>? lastRegisterBody;
++  String registrationCode = '654321';
+ 
+   late final http.Client client = MockClient(_handle);
+ 
+@@ -37,8 +51,14 @@ class FakeBackend {
+     'phone': '+201555614624',
+     'locale': 'ar',
+     'status': 'active',
++    'email': 'mahmoud@example.com',
++    'date_of_birth': null,
+   };
+ 
++  Map<String, dynamic> profilePatient() => patient;
++
++  static const String previewProviderId = 'd5eb2c1a-3d0f-4217-81fd-cd028ebe1760';
++
+   final List<Map<String, dynamic>> providers = <Map<String, dynamic>>[
+     <String, dynamic>{
+       'id': 'prov1',
+@@ -114,6 +134,168 @@ class FakeBackend {
+ 
+     final path = request.url.path.replaceFirst('/api/v1', '');
+ 
++    if (request.method == 'POST' && path == '/auth/patient/code') {
++      final body = jsonDecode(request.body) as Map<String, dynamic>;
++      phone = '${body['phone']}'.startsWith('+') ? '${body['phone']}' : '+20${body['phone']}';
++      return _json(<String, dynamic>{
++        'phone': phone,
++        'expires_in': 300,
++        'sent': false,
++        'code': code,
++      });
++    }
++    if (request.method == 'POST' && path == '/auth/patient/verify') {
++      final body = jsonDecode(request.body) as Map<String, dynamic>;
++      if ('${body['code']}' != code) {
++        return _json(<String, dynamic>{
++          'message': 'The given data was invalid.',
++          'errors': <String, dynamic>{
++            'code': <String>['code_invalid'],
++          },
++        }, 422);
++      }
++      return _json(<String, dynamic>{
++        'token': 'patient-token',
++        'user': <String, dynamic>{'id': 'u1', 'name': 'Mahmoud Ramadan', 'phone': phone},
++        'patient': <String, dynamic>{'id': 'p1', 'display_name': 'Mahmoud Ramadan'},
++      });
++    }
++    if (path == '/platform/providers') {
++      if (!platformAdmin) {
++        return _json(<String, dynamic>{'message': 'Forbidden.'}, 403);
++      }
++      return _json(<String, dynamic>{'data': <Map<String, dynamic>>[], 'meta': <String, dynamic>{}});
++    }
++    if (path == '/me/memberships') {
++      return _json(<String, dynamic>{'data': memberships});
++    }
++    if (path == '/me/doctor/appointments') {
++      if (doctorAgendaMissing) {
++        return _json(<String, dynamic>{'message': 'Not found.'}, 404);
++      }
++      return _json(<String, dynamic>{
++        'data': <Map<String, dynamic>>[
++          <String, dynamic>{
++            'id': 'appt1',
++            'status': 'confirmed',
++            'starts_at': slotDay.toUtc().toIso8601String(),
++            'ends_at': slotDay.add(const Duration(minutes: 30)).toUtc().toIso8601String(),
++            'patient_name': 'Sara Adel',
++            'service_name': 'كشف أسنان',
++            'branch_name': 'Nasr City',
++            'booking_reference': 'BK-1001',
++            'can_confirm': true,
++          },
++        ],
++      });
++    }
++    if (request.method == 'POST' && path.startsWith('/me/doctor/appointments/')) {
++      final body = jsonDecode(request.body) as Map<String, dynamic>;
++      final action = '${body['action']}';
++      doctorActions.add(action);
++      if (action != 'check-in' && action != 'no-show') {
++        return _json(<String, dynamic>{
++          'message': 'The given data was invalid.',
++          'errors': <String, dynamic>{
++            'action': <String>['invalid_action'],
++          },
++        }, 422);
++      }
++      if (refuseNoShow && action == 'no-show') {
++        return _json(<String, dynamic>{'reason': 'no_show_too_early'}, 409);
++      }
++      return _json(<String, dynamic>{
++        'appointment': <String, dynamic>{
++          'id': 'appt1',
++          'status': action == 'no-show' ? 'no_show' : 'checked_in',
++          'action': action,
++        },
++      });
++    }
++    if (!hasPatientRecord && path == '/patient/profile') {
++      return _json(<String, dynamic>{'reason': 'patient_profile_not_found'}, 404);
++    }
++    if (!hasPatientRecord && path == '/me/patient') {
++      return _json(<String, dynamic>{'reason': 'patient_profile_not_found'}, 404);
++    }
++    if (path == '/patient/profile' && request.method == 'GET') {
++      return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});
++    }
++    if (path == '/patient/profile' && request.method == 'PATCH') {
++      lastProfilePatch = jsonDecode(request.body) as Map<String, dynamic>;
++      if (lastProfilePatch!.containsKey('display_name')) {
++        patient['display_name'] = lastProfilePatch!['display_name'];
++      }
++      if (lastProfilePatch!.containsKey('email')) {
++        patient['email'] = lastProfilePatch!['email'];
++      }
++      if (lastProfilePatch!.containsKey('phone')) {
++        patient['phone'] = lastProfilePatch!['phone'];
++      }
++      if (lastProfilePatch!.containsKey('date_of_birth')) {
++        patient['date_of_birth'] = lastProfilePatch!['date_of_birth'];
++      }
++      return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});
++    }
++    if (request.method == 'POST' && path == '/auth/patient/login') {
++      final body = jsonDecode(request.body) as Map<String, dynamic>;
++      if ('${body['password']}' != 'password1234') {
++        return _json(<String, dynamic>{
++          'reason': 'credentials_invalid',
++          'message': 'The mobile number or the password is incorrect.',
++        }, 422);
++      }
++      return _json(<String, dynamic>{
++        'token': 'test-token',
++        'user': <String, dynamic>{
++          'id': 'u1',
++          'name': 'Mahmoud Ramadan',
++          'phone': '${body['phone']}',
++        },
++        'patient': <String, dynamic>{'id': 'p1', 'display_name': 'Mahmoud Ramadan'},
++      });
++    }
++    if (request.method == 'POST' && path == '/auth/patient/register') {
++      final body = jsonDecode(request.body) as Map<String, dynamic>;
++      if ('${body['phone']}' == '+201000000000') {
++        return _json(<String, dynamic>{
++          'reason': 'phone_taken',
++          'message': 'This mobile number already has an account.',
++        }, 422);
++      }
++      registeredName = '${body['name']}';
++      registeredPhone = '${body['phone']}';
++      lastRegisterBody = body;
++      return _json(<String, dynamic>{
++        'phone': registeredPhone,
++        'expires_at': DateTime.now()
++            .toUtc()
++            .add(const Duration(minutes: 5))
++            .toIso8601String(),
++        'sent': true,
++      }, 202);
++    }
++    if (request.method == 'POST' && path == '/auth/patient/register/verify') {
++      final body = jsonDecode(request.body) as Map<String, dynamic>;
++      if ('${body['code']}' != registrationCode) {
++        return _json(<String, dynamic>{
++          'reason': 'code_invalid',
++          'message': 'That code is not right.',
++        }, 422);
++      }
++      return _json(<String, dynamic>{
++        'token': 'test-token',
++        'user': <String, dynamic>{
++          'id': 'u2',
++          'name': registeredName ?? 'Nour Hassan',
++          'phone': '${body['phone']}',
++        },
++        'patient': <String, dynamic>{
++          'id': 'p2',
++          'display_name': registeredName ?? 'Nour Hassan',
++        },
++      }, 201);
++    }
+     if (request.method == 'POST' && path == '/auth/token') {
+       return _json(<String, dynamic>{
+         'user': user,
+@@ -249,7 +431,13 @@ class FakeBackend {
+     }
+     if (request.method == 'POST' && path.endsWith('/cancel')) {
+       cancelCalls += 1;
+-      return _json(<String, dynamic>{'status': 'cancelled_by_patient'});
++      if (refuseCancel) {
++        return _json(<String, dynamic>{
++          'status': 'refused',
++          'reason': 'cancellation_window_closed',
++        }, 422);
++      }
++      return _json(<String, dynamic>{'status': 'cancelled'});
+     }
+     if (path == '/me/notifications') {
+       return _json(<String, dynamic>{
+diff --git a/mobile/test/support/harness.dart b/mobile/test/support/harness.dart
+index 5f1bbe7..873070b 100644
+--- a/mobile/test/support/harness.dart
++++ b/mobile/test/support/harness.dart
+@@ -10,6 +10,7 @@ import 'package:clinicflow/features/appointments/data/appointments_repository.da
+ import 'package:clinicflow/features/appointments/data/notifications_repository.dart';
+ import 'package:clinicflow/features/auth/data/auth_repository.dart';
+ import 'package:clinicflow/features/auth/data/session_controller.dart';
++import 'package:clinicflow/features/roles/data/membership_repository.dart';
+ import 'package:clinicflow/features/marketplace/data/marketplace_repository.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter_localizations/flutter_localizations.dart';
+@@ -29,11 +30,13 @@ class Harness {
+       onUnauthorized: () => session.expire(),
+     );
+     cache = MemoryCacheStore();
++    memberships = MembershipRepository(api);
+     session = SessionController(
+       auth: AuthRepository(api),
+       tokens: MemoryTokenStore(),
+       cache: cache,
+       holder: holder,
++      memberships: memberships,
+     );
+     locale = LocaleController(initial: const Locale('ar'));
+     marketplace = MarketplaceRepository(api, cache);
+@@ -51,12 +54,27 @@ class Harness {
+   late final MarketplaceRepository marketplace;
+   late final AppointmentsRepository appointments;
+   late final NotificationsRepository notifications;
++  late final MembershipRepository memberships;
+ 
+   /// The state the app would be in at launch with no saved token.
+   Future<void> signedOut() => session.bootstrap();
+ 
++  /// Sign-in without going through a screen: the state the app is in after it.
++  Future<void> signedIn() async {
++    await session.bootstrap();
++    if (session.status != SessionStatus.signedIn) {
++      await session.signInWithPassword(
++        phone: '+201555614624',
++        password: 'password1234',
++      );
++    }
++  }
++
+   Future<void> signIn() async {
+-    await session.signIn(email: 'mahmoud@example.com', password: 'password1234');
++    await session.signInWithPassword(
++      phone: '+201555614624',
++      password: 'password1234',
++    );
+   }
+ 
+   /// Bootstraps the session the way the app does at launch, then returns it.
+@@ -72,6 +90,7 @@ class Harness {
+         marketplace: marketplace,
+         appointments: appointments,
+         notifications: notifications,
++        memberships: memberships,
+       );
+ 
+   /// Wraps a single screen in the same theme, scope and localisations the app
+@@ -85,6 +104,7 @@ class Harness {
+       marketplace: marketplace,
+       appointments: appointments,
+       notifications: notifications,
++      memberships: memberships,
+       child: MaterialApp(
+         debugShowCheckedModeBanner: false,
+         theme: buildAppTheme(),
+diff --git a/mobile/tools/build_center.sh b/mobile/tools/build_center.sh
+new file mode 100755
+index 0000000..ef38760
+--- /dev/null
++++ b/mobile/tools/build_center.sh
+@@ -0,0 +1,103 @@
++#!/usr/bin/env bash
++# Build one centre's ClinicFlow APK from the shared code.
++#
++#   tools/build_center.sh \
++#     --provider d5eb2c1a-3d0f-4217-81fd-cd028ebe1760 \
++#     --name "عيادة النور" \
++#     --icon centers/nour/icon.png \
++#     --package com.clinicflow.nour
++#
++# It copies the logo into the app (sign-in mark + launcher icon), builds a
++# release APK for the two phone ABIs, aligns it, signs it with v1+v2+v3, and
++# prints the path, size and sha256. Nothing is uploaded anywhere.
++#
++# Signing: by default the debug keystore, which is what the review builds use.
++# For a store build, point KEYSTORE / KEYSTORE_PASS / KEY_ALIAS / KEY_PASS at a
++# real keystore:
++#
++#   KEYSTORE=~/keys/nour.jks KEYSTORE_PASS=... KEY_ALIAS=nour KEY_PASS=... \
++#     tools/build_center.sh --provider ... --name ... --package ...
++set -euo pipefail
++
++usage() {
++  sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
++}
++
++PROVIDER=""
++NAME=""
++ICON=""
++PACKAGE=""
++OUT=""
++API="${API_BASE_URL:-https://clinic-azure-eta.vercel.app/api/v1}"
++WEB_URL="${WEB_APP_URL:-https://clinic-azure-eta.vercel.app}"
++
++while [[ $# -gt 0 ]]; do
++  case "$1" in
++    --provider) PROVIDER="${2:-}"; shift 2 ;;
++    --name) NAME="${2:-}"; shift 2 ;;
++    --icon) ICON="${2:-}"; shift 2 ;;
++    --package) PACKAGE="${2:-}"; shift 2 ;;
++    --out) OUT="${2:-}"; shift 2 ;;
++    --api) API="${2:-}"; shift 2 ;;
++    -h|--help) usage; exit 0 ;;
++    *) echo "unknown option: $1" >&2; usage; exit 2 ;;
++  esac
++done
++
++[[ -n "$PROVIDER" ]] || { echo "--provider is required (the centre's provider id)" >&2; exit 2; }
++[[ -n "$NAME" ]] || { echo "--name is required (the centre's name)" >&2; exit 2; }
++[[ -n "$PACKAGE" ]] || { echo "--package is required (e.g. com.clinicflow.nour)" >&2; exit 2; }
++if [[ -n "$ICON" && ! -f "$ICON" ]]; then
++  echo "icon not found: $ICON" >&2
++  exit 2
++fi
++
++ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
++cd "$ROOT"
++
++SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/android-sdk}}"
++BUILD_TOOLS="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
++[[ -x "$BUILD_TOOLS/apksigner" ]] || { echo "apksigner not found under $SDK/build-tools" >&2; exit 1; }
++
++ICON_ASSET=""
++if [[ -n "$ICON" ]]; then
++  ICON_ASSET="assets/branding/center_icon.png"
++  python3 tools/make_icon.py "$ICON" "$ICON_ASSET"
++fi
++
++SYMBOLS="${SYMBOLS_DIR:-$ROOT/build/symbols/$(echo "$PACKAGE" | tr '.' '-')}"
++mkdir -p "$SYMBOLS"
++
++echo "building $PACKAGE for $NAME ($PROVIDER)"
++ORG_GRADLE_PROJECT_appPackageId="$PACKAGE" flutter build apk --release \
++  --obfuscate --split-debug-info="$SYMBOLS" \
++  --target-platform=android-arm,android-arm64 \
++  --dart-define=API_BASE_URL="$API" \
++  --dart-define=WEB_APP_URL="$WEB_URL" \
++  --dart-define=APP_PACKAGE_ID="$PACKAGE" \
++  --dart-define=CENTER_PROVIDER_ID="$PROVIDER" \
++  --dart-define=CENTER_NAME="$NAME" \
++  ${ICON_ASSET:+--dart-define=CENTER_ICON=$ICON_ASSET}
++
++APK="build/app/outputs/flutter-apk/app-release.apk"
++# Leftover ABI folders from earlier builds carry no engine and only make the
++# file bigger; drop them before aligning and signing.
++python3 tools/prune_abis.py "$APK"
++mkdir -p build dist
++OUT="${OUT:-dist/$(echo "$PACKAGE" | tr '.' '-')-release.apk}"
++"$BUILD_TOOLS/zipalign" -f -p 4 "$APK" build/aligned.apk
++"$BUILD_TOOLS/apksigner" sign \
++  --ks "${KEYSTORE:-$HOME/.android/debug.keystore}" \
++  --ks-pass "pass:${KEYSTORE_PASS:-android}" \
++  --ks-key-alias "${KEY_ALIAS:-androiddebugkey}" \
++  --key-pass "pass:${KEY_PASS:-android}" \
++  --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
++  --out "$OUT" build/aligned.apk
++"$BUILD_TOOLS/apksigner" verify --min-sdk-version 21 "$OUT" >/dev/null
++
++echo
++echo "apk:    $OUT"
++echo "size:   $(wc -c < "$OUT") bytes"
++echo "sha256: $(sha256sum "$OUT" | cut -d' ' -f1)"
++echo "package: $PACKAGE  ·  centre: $NAME  ·  provider: $PROVIDER"
++echo "symbols: $SYMBOLS"
+diff --git a/mobile/tools/make_icon.py b/mobile/tools/make_icon.py
+new file mode 100644
+index 0000000..2e5c8f2
+--- /dev/null
++++ b/mobile/tools/make_icon.py
+@@ -0,0 +1,64 @@
++#!/usr/bin/env python3
++"""Turn one centre's logo into the files an Android build needs.
++
++    python3 tools/make_icon.py path/to/logo.png assets/branding/center_icon.png
++
++Two things happen:
++  * the in-app mark (the sign-in screen) is written to the asset path, square
++    and at 512px so it stays sharp on every screen;
++  * the launcher icons are written into android/app/src/main/res/mipmap-*.
++
++Any square image works; a non-square one is centre-cropped rather than squashed.
++"""
++import sys
++from pathlib import Path
++
++from PIL import Image
++
++# Android's own launcher icon sizes, one per density bucket.
++LAUNCHER_SIZES = {
++    "mipmap-mdpi": 48,
++    "mipmap-hdpi": 72,
++    "mipmap-xhdpi": 96,
++    "mipmap-xxhdpi": 144,
++    "mipmap-xxxhdpi": 192,
++}
++
++
++def square(image: Image.Image, size: int) -> Image.Image:
++    image = image.convert("RGBA")
++    side = min(image.size)
++    left = (image.width - side) // 2
++    top = (image.height - side) // 2
++    cropped = image.crop((left, top, left + side, top + side))
++    return cropped.resize((size, size), Image.LANCZOS)
++
++
++def main() -> int:
++    if len(sys.argv) != 3:
++        print(__doc__.strip())
++        return 2
++
++    source = Path(sys.argv[1])
++    asset = Path(sys.argv[2])
++    if not source.is_file():
++        print(f"icon not found: {source}")
++        return 2
++
++    logo = Image.open(source)
++    asset.parent.mkdir(parents=True, exist_ok=True)
++    square(logo, 512).save(asset, "PNG")
++
++    res = asset.parent.parent.parent / "android" / "app" / "src" / "main" / "res"
++    if res.is_dir():
++        for folder, size in LAUNCHER_SIZES.items():
++            target = res / folder / "ic_launcher.png"
++            if target.parent.is_dir():
++                square(logo, size).save(target, "PNG")
++
++    print(f"icon written: {asset}")
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/mobile/tools/prune_abis.py b/mobile/tools/prune_abis.py
+new file mode 100644
+index 0000000..63e6c34
+--- /dev/null
++++ b/mobile/tools/prune_abis.py
+@@ -0,0 +1,50 @@
++#!/usr/bin/env python3
++"""Drop ABI folders that carry no engine from a built APK.
++
++    python3 tools/prune_abis.py build/app/outputs/flutter-apk/app-release.apk
++
++Gradle merges native libraries from every ABI it has ever built into
++`merged_native_libs`, so an APK built for arm and arm64 can still carry a couple
++of leftover `lib/x86_64/*.so` files from an earlier run. They are dead weight:
++without `libflutter.so` in that folder the APK could never run there anyway.
++Removing them keeps the file small enough to hand over and makes the ABI list
++the truth. The APK is rewritten in place, before it is aligned and signed.
++"""
++import os
++import shutil
++import sys
++import tempfile
++import zipfile
++
++
++def main() -> int:
++    if len(sys.argv) != 2:
++        print(__doc__.strip())
++        return 2
++
++    apk = sys.argv[1]
++    with zipfile.ZipFile(apk) as archive:
++        names = archive.namelist()
++        folders = {n.split("/")[1] for n in names if n.startswith("lib/")}
++        complete = {n.split("/")[1] for n in names if n.endswith("/libflutter.so")}
++        dead = sorted(folders - complete)
++
++        if not dead:
++            print(f"abis: {', '.join(sorted(folders))} (nothing to prune)")
++            return 0
++
++        handle, temp_path = tempfile.mkstemp(suffix=".apk")
++        os.close(handle)
++        with zipfile.ZipFile(temp_path, "w", zipfile.ZIP_DEFLATED) as out:
++            for item in archive.infolist():
++                if any(item.filename.startswith(f"lib/{abi}/") for abi in dead):
++                    continue
++                out.writestr(item, archive.read(item.filename))
++
++    shutil.move(temp_path, apk)
++    print(f"abis: {', '.join(sorted(complete))} (dropped {', '.join(dead)})")
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
