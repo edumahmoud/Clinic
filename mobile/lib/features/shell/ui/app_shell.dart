@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
@@ -51,6 +52,7 @@ class _AppShellState extends State<AppShell> {
       // A tap on the tab you are already on is not a movement.
       return;
     }
+    HapticFeedback.selectionClick();
     setState(() {
       _previous = _index;
       _index = index;
@@ -270,8 +272,10 @@ class _BottomBar extends StatelessWidget {
 /// The pill that slides under the open tab.
 ///
 /// It is its own widget on purpose: the motion is the only thing that changes
-/// when the design changes, so it changes here and nowhere else.
-class TabIndicator extends StatelessWidget {
+/// when the design changes, so it changes here and nowhere else. The pill runs
+/// to its new tab in 420ms on easeOutQuint, stretching to 1.45× at the halfway
+/// point and settling back to its own width as it arrives.
+class TabIndicator extends StatefulWidget {
   const TabIndicator({
     required this.alignment,
     required this.itemWidth,
@@ -286,28 +290,88 @@ class TabIndicator extends StatelessWidget {
   final Color color;
 
   @override
+  State<TabIndicator> createState() => _TabIndicatorState();
+}
+
+class _TabIndicatorState extends State<TabIndicator>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    // A zero duration means "no animation", and a controller cannot run on it.
+    duration: widget.duration == Duration.zero
+        ? const Duration(milliseconds: 1)
+        : widget.duration,
+    value: 1,
+  );
+  late final CurvedAnimation _move = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutQuint,
+  );
+
+  late double _from = widget.alignment;
+  late double _to = widget.alignment;
+
+  @override
+  void didUpdateWidget(covariant TabIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.alignment != widget.alignment) {
+      _from = oldWidget.alignment;
+      _to = widget.alignment;
+      _controller
+        ..duration = widget.duration
+        ..forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return AnimatedAlign(
-      alignment: AlignmentDirectional(alignment, 0),
-      duration: duration,
-      curve: Curves.easeOutCubic,
-      child: SizedBox(
-        width: itemWidth,
-        height: 56,
-        child: Center(
-          child: AnimatedContainer(
-            duration: duration,
-            curve: Curves.easeOutCubic,
-            width: itemWidth - 14,
-            height: 38,
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(19),
+    return AnimatedBuilder(
+      animation: _move,
+      builder: (BuildContext context, Widget? child) {
+        final t = _move.value;
+        final alignment = _from + (_to - _from) * t;
+        // One sine hump: widest in the middle of the run, its own width at both
+        // ends.
+        final stretch = 1 + 0.45 * (t <= 0 || t >= 1 ? 0 : _sine(t));
+        return Align(
+          alignment: AlignmentDirectional(alignment, 0),
+          child: SizedBox(
+            width: widget.itemWidth,
+            height: 56,
+            child: Center(
+              child: Container(
+                width: (widget.itemWidth - 14) * stretch,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: widget.color,
+                  borderRadius: BorderRadius.circular(19),
+                  boxShadow: const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x33000000),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
+  }
+
+  double _sine(double t) {
+    // sin(pi * t) without importing dart:math for one call.
+    final double x = (t - 0.5) * 3.141592653589793;
+    final double c = 1 - x * x / 2 + x * x * x * x / 24 - x * x * x * x * x * x / 720;
+    return c < 0 ? 0 : c;
   }
 }
 
@@ -337,10 +401,17 @@ class _TabButton extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            AnimatedScale(
-              scale: active ? 1.12 : 1,
+            TweenAnimationBuilder<double>(
+              // The icon swells as the pill arrives and settles back to its own
+              // size; a tap that changes nothing does not move it.
+              key: ValueKey<bool>(active),
+              tween: Tween<double>(begin: active ? 0 : 1, end: 1),
               duration: duration,
-              curve: Curves.easeOutCubic,
+              curve: Curves.easeOutQuint,
+              builder: (BuildContext context, double t, Widget? child) {
+                final swell = active ? 1 + 0.18 * _hump(t) : 1.0;
+                return Transform.scale(scale: swell, child: child);
+              },
               child: Icon(
                 active ? destination.selectedIcon : destination.icon,
                 size: 22,
@@ -349,7 +420,7 @@ class _TabButton extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             AnimatedDefaultTextStyle(
-              duration: duration,
+              duration: const Duration(milliseconds: 180),
               // The theme's own style, so the Arabic face is the one the rest of
               // the app uses.
               style:
@@ -357,7 +428,7 @@ class _TabButton extends StatelessWidget {
                       .copyWith(
                         fontSize: 10.5,
                         height: 1.1,
-                        fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                         color: active ? Colors.white : _idle,
                       ),
               child: Text(destination.label, maxLines: 1),
@@ -367,4 +438,15 @@ class _TabButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// One smooth hump from 0 to 1 and back to 0, peaking in the middle.
+double _hump(double t) {
+  if (t <= 0 || t >= 1) {
+    return 0;
+  }
+  final double x = (t - 0.5) * 3.141592653589793;
+  final double c =
+      1 - x * x / 2 + x * x * x * x / 24 - x * x * x * x * x * x / 720;
+  return c < 0 ? 0 : c;
 }
