@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow — استقبال اليوم</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+    <nav class="nav">
+      <span class="nav-title">العمل اليومي</span>
+      <a href="02-workspace.html"><span class="dot"></span> مساحة العمل</a>
+      <a class="is-active" href="#"><span class="dot"></span> استقبال اليوم</a>
+      <a href="04-doctor.html"><span class="dot"></span> مواعيدي</a>
+      <span class="nav-title">الإدارة</span>
+      <a href="05-clinic-setup.html"><span class="dot"></span> إعداد العيادة</a>
+      <a href="#"><span class="dot"></span> الفريق</a>
+      <a href="#"><span class="dot"></span> المالية</a>
+    </nav>
+    <div class="sidebar-foot">عيادة النور · فرع المهندسين</div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs">
+        <span>عيادة النور</span><span class="sep">/</span>
+        <span>فرع المهندسين</span><span class="sep">/</span>
+        <strong>استقبال اليوم</strong>
+      </div>
+      <div class="topbar-right">
+        <span class="context-chip">عيادة النور — فرع المهندسين</span>
+        <div class="lang"><a class="is-on" href="#">العربية</a><a href="03-reception-en.html">English</a></div>
+        <div class="user">
+          <span class="avatar">ك</span>
+          <span class="user-meta"><strong>كريم السيد</strong><small>موظف حجز</small></span>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="titles">
+          <h1>استقبال اليوم</h1>
+          <span class="sub">الأحد 19 ديسمبر 2026 · 6 مواعيد · 2 في الانتظار</span>
+        </div>
+        <div class="actions">
+          <button class="btn btn-secondary" type="button">بحث برقم الحجز</button>
+          <button class="btn btn-primary" type="button">تسجيل وصول سريع</button>
+        </div>
+      </div>
+
+      <div class="chips">
+        <span class="chip is-on">الكل <span class="count">6</span></span>
+        <span class="chip">في الانتظار <span class="count">2</span></span>
+        <span class="chip">وصل <span class="count">1</span></span>
+        <span class="chip">جاري الكشف <span class="count">1</span></span>
+        <span class="chip">خلص <span class="count">1</span></span>
+        <span class="chip">لم يحضر <span class="count">1</span></span>
+      </div>
+
+            <div class="stats">
+          <div class="stat"><p class="label">مواعيد اليوم</p><p class="value">6</p><p class="foot">منها 2 في الانتظار</p></div>
+          <div class="stat"><p class="label">بانتظار ملاحظة الطبيب</p><p class="value">2</p><p class="foot">لا تُغلق الزيارة قبلها</p></div>
+          <div class="stat"><p class="label">زيارات مكتملة</p><p class="value">1</p><p class="foot">جاهزة للدفع</p></div>
+          <div class="stat"><p class="label">محصّل اليوم</p><p class="value">900.00 EGP</p><p class="foot">3 حركات دفع</p></div>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>الوقت</th><th>المريض</th><th>الخدمة</th><th>الدكتور</th><th>الحالة</th><th class="cell-actions">الخطوة التالية</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="num" dir="ltr">10:00</td>
+                <td><span class="who">محمود رمضان<small dir="ltr">CF-VFR225</small></span></td>
+                <td>استشارة</td><td>د. أحمد فتحي</td>
+                <td><span class="badge badge-info">وصل</span></td>
+                <td class="cell-actions"><button class="btn btn-primary btn-sm" type="button">بدء الزيارة</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">10:30</td>
+                <td><span class="who">هدى كامل<small dir="ltr">CF-PVZR9S</small></span></td>
+                <td>استشارة</td><td>د. أحمد فتحي</td>
+                <td><span class="badge badge-warn">جاري الكشف</span></td>
+                <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">بانتظار الطبيب</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">11:00</td>
+                <td><span class="who">يوسف إبراهيم<small dir="ltr">CF-CK7844</small></span></td>
+                <td>استشارة</td><td>د. أحمد فتحي</td>
+                <td><span class="badge badge-ok">خلص</span></td>
+                <td class="cell-actions"><button class="btn btn-primary btn-sm" type="button">إغلاق ودفع</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">11:30</td>
+                <td><span class="who">محمود رمضان<small dir="ltr">CF-5LY4T6</small></span></td>
+                <td>متابعة</td><td>د. أحمد فتحي</td>
+                <td><span class="badge badge-neutral">في الانتظار</span></td>
+                <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">تسجيل وصول</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">12:00</td>
+                <td><span class="who">هدى كامل<small dir="ltr">CF-UY6JKY</small></span></td>
+                <td>استشارة</td><td>د. أحمد فتحي</td>
+                <td><span class="badge badge-neutral">في الانتظار</span></td>
+                <td class="cell-actions"><button class="btn btn-secondary btn-sm" type="button">تسجيل وصول</button></td>
+              </tr>
+              <tr>
+                <td class="num" dir="ltr">12:30</td>
+                <td><span class="who">يوسف إبراهيم<small dir="ltr">CF-L36E53</small></span></td>
+                <td>استشارة</td><td>د. أحمد فتحي</td>
+                <td><span class="badge badge-danger">لم يحضر</span></td>
+                <td class="cell-actions"><button class="btn btn-ghost btn-sm" type="button">عرض التفاصيل</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <h2>مسار الزيارة</h2>
+              <div class="actions"><span class="badge badge-neutral" dir="ltr">10:00</span></div>
+            </div>
+            <div class="card-body">
+              <p style="font-weight:600;">محمود رمضان</p>
+              <p style="color:var(--muted);font-size:13px;margin-bottom:16px;">استشارة · د. أحمد فتحي · <span dir="ltr">CF-VFR225</span></p>
+
+              <div class="steps">
+                <div class="step done">
+                  <span class="bullet">✓</span>
+                  <div><p class="label">تسجيل الوصول</p><p class="note">سُجّل 09:56</p></div>
+                </div>
+                <div class="step now">
+                  <span class="bullet">2</span>
+                  <div><p class="label">بدء الزيارة</p><p class="note">الخطوة الحالية — اضغط للبدء</p></div>
+                </div>
+                <div class="step pending">
+                  <span class="bullet">3</span>
+                  <div><p class="label">بانتظار ملاحظة الطبيب</p><p class="note">الملاحظة يكتبها الطبيب وحده. يمكنك إرسال تذكير.</p></div>
+                </div>
+                <div class="step pending">
+                  <span class="bullet">4</span>
+                  <div><p class="label">إغلاق ودفع</p><p class="note">المبلغ المستحق: <span dir="ltr">300.00 EGP</span></p></div>
+                </div>
+              </div>
+
+              <button class="btn btn-primary" type="button" style="width:100%;">بدء الزيارة</button>
+              <p style="color:var(--muted);font-size:12px;margin-top:8px;text-align:center;">بعد البدء ينتقل المريض إلى قائمة الطبيب.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>ملاحظات اليوم</h2></div>
+            <div class="card-body tight">
+              <p style="font-size:13px;color:var(--ink-2);">زيارتان تنتظران ملاحظة الطبيب، ولا يمكن إغلاقهما قبلها.</p>
+              <a class="btn btn-ghost btn-sm" href="#" style="margin-top:8px;">إرسال تذكير للطبيب ←</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>
