@@ -72,7 +72,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحضور'));
     await settle(tester);
 
-    expect(backend.doctorActions, <String>['check_in']);
+    expect(backend.doctorActions, <String>['check-in']);
     expect(find.byType(DoctorAgendaPage), findsOneWidget);
   });
 
@@ -91,7 +91,44 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, 'لم يحضر'));
     await settle(tester);
 
-    expect(backend.doctorActions, <String>['no_show']);
+    expect(backend.doctorActions, <String>['no-show']);
+  });
+
+  testWidgets('a no-show the server refuses is a sentence, not a code',
+      (tester) async {
+    final backend = FakeBackend();
+    backend.memberships = <Map<String, dynamic>>[membership(roles: <String>['doctor'])];
+    backend.hasPatientRecord = false;
+    backend.refuseNoShow = true;
+    final harness = Harness(backend: backend);
+    await harness.signedIn();
+
+    await tester.pumpWidget(harness.app());
+    await settle(tester);
+    await tester.tap(find.text('Sara Adel'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(OutlinedButton, 'لم يحضر'));
+    await settle(tester);
+
+    expect(find.text('لسه بدري على تسجيل عدم الحضور.'), findsOneWidget);
+  });
+
+  testWidgets('the confirm button follows the server\'s can_confirm', (tester) async {
+    final backend = FakeBackend();
+    backend.memberships = <Map<String, dynamic>>[membership(roles: <String>['doctor'])];
+    backend.hasPatientRecord = false;
+    final harness = Harness(backend: backend);
+    await harness.signedIn();
+
+    await tester.pumpWidget(harness.app());
+    await settle(tester);
+    await tester.tap(find.text('Sara Adel'));
+    await settle(tester);
+
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'تأكيد الحضور'),
+    );
+    expect(button.onPressed, isNotNull);
   });
 
   testWidgets('a supervisor is sent to the web, with nothing loaded', (tester) async {

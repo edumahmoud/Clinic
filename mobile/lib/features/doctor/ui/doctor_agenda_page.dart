@@ -204,29 +204,46 @@ class _DoctorRow extends StatelessWidget {
             border: Border.all(color: AppColors.border),
           ),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    formatTime(appointment.startsAt, locale),
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+              // The time keeps its own column at a fixed width and is allowed to
+              // shrink to fit rather than be clipped: a cut-off time is a wrong
+              // time on a doctor's agenda.
+              SizedBox(
+                width: 92,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        formatTime(appointment.startsAt, locale),
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.t('clinics.minutes', <String, Object?>{
-                      'count': appointment.endsAt
-                          .difference(appointment.startsAt)
-                          .inMinutes,
-                    }),
-                    style: const TextStyle(fontSize: 11, color: AppColors.muted),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        l10n.t('clinics.minutes', <String, Object?>{
+                          'count': appointment.endsAt
+                              .difference(appointment.startsAt)
+                              .inMinutes,
+                        }),
+                        maxLines: 1,
+                        style: const TextStyle(fontSize: 11, color: AppColors.muted),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(width: AppSpacing.lg),
+              const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -246,14 +263,18 @@ class _DoctorRow extends StatelessWidget {
                         if (appointment.serviceName != null) appointment.serviceName!,
                         if (appointment.branchName != null) appointment.branchName!,
                       ].join(' · '),
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: StatusPill(status: appointment.status),
                     ),
                   ],
                 ),
               ),
-              StatusPill(status: appointment.status),
             ],
           ),
         ),

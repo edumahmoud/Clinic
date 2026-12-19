@@ -48,9 +48,17 @@ class _DoctorAppointmentPageState extends State<DoctorAppointmentPage> {
       }
       setState(() {
         _busy = false;
-        _error = error.isNotFound
-            ? l10n.t('doctor.unavailableBody')
-            : error.message;
+        if (error.isNotFound) {
+          _error = l10n.t('doctor.unavailableBody');
+        } else if (error.isConflict) {
+          _error = error.reason == 'no_show_too_early'
+              ? l10n.t('doctor.tooEarly')
+              : l10n.t('doctor.conflict');
+        } else if (error.statusCode == 403) {
+          _error = l10n.t('doctor.notYours');
+        } else {
+          _error = error.message;
+        }
       });
     }
   }

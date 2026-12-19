@@ -23,6 +23,7 @@ class FakeBackend {
   bool doctorAgendaMissing = false;
   bool hasPatientRecord = true;
   final List<String> doctorActions = <String>[];
+  bool refuseNoShow = false;
   int bookings = 0;
   int cancelCalls = 0;
   final List<String> idempotencyKeys = <String>[];
@@ -167,18 +168,35 @@ class FakeBackend {
             'starts_at': slotDay.toUtc().toIso8601String(),
             'ends_at': slotDay.add(const Duration(minutes: 30)).toUtc().toIso8601String(),
             'patient_name': 'Sara Adel',
-            'service_name_ar': 'كشف أسنان',
+            'service_name': 'كشف أسنان',
             'branch_name': 'Nasr City',
             'booking_reference': 'BK-1001',
+            'can_confirm': true,
           },
         ],
       });
     }
     if (request.method == 'POST' && path.startsWith('/me/doctor/appointments/')) {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
-      doctorActions.add('${body['action']}');
+      final action = '${body['action']}';
+      doctorActions.add(action);
+      if (action != 'check-in' && action != 'no-show') {
+        return _json(<String, dynamic>{
+          'message': 'The given data was invalid.',
+          'errors': <String, dynamic>{
+            'action': <String>['invalid_action'],
+          },
+        }, 422);
+      }
+      if (refuseNoShow && action == 'no-show') {
+        return _json(<String, dynamic>{'reason': 'no_show_too_early'}, 409);
+      }
       return _json(<String, dynamic>{
-        'status': body['action'] == 'no_show' ? 'no_show' : 'checked_in',
+        'appointment': <String, dynamic>{
+          'id': 'appt1',
+          'status': action == 'no-show' ? 'no_show' : 'checked_in',
+          'action': action,
+        },
       });
     }
     if (!hasPatientRecord && path == '/patient/profile') {
