@@ -1,0 +1,121 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../theme/app_theme.dart';
+
+/// A row of boxes, one per digit, sitting on top of one invisible field.
+///
+/// The real field keeps the focus, the text and the keyboard; the boxes only
+/// draw what it holds. Pasting, backspace and the system keyboard all behave the
+/// way they normally do, and the screen still reads as a code field.
+class CodeBoxes extends StatefulWidget {
+  const CodeBoxes({
+    required this.controller,
+    this.length = 6,
+    this.autofocus = true,
+    this.onCompleted,
+    super.key,
+  });
+
+  final TextEditingController controller;
+  final int length;
+  final bool autofocus;
+  final ValueChanged<String>? onCompleted;
+
+  @override
+  State<CodeBoxes> createState() => _CodeBoxesState();
+}
+
+class _CodeBoxesState extends State<CodeBoxes> {
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_refresh);
+    _focus.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_refresh);
+    _focus.removeListener(_refresh);
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {});
+    final text = widget.controller.text;
+    if (text.length == widget.length) {
+      widget.onCompleted?.call(text);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = widget.controller.text;
+    final cursor = text.length.clamp(0, widget.length - 1);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _focus.requestFocus,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          SizedBox(
+            height: 58,
+            child: Opacity(
+              opacity: 0,
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _focus,
+                autofocus: widget.autofocus,
+                keyboardType: TextInputType.number,
+                maxLength: widget.length,
+                inputFormatters: <TextInputFormatter>[
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                decoration: const InputDecoration(counterText: ''),
+              ),
+            ),
+          ),
+          Row(
+            children: List<Widget>.generate(widget.length, (int index) {
+              final filled = index < text.length;
+              final active = _focus.hasFocus && index == cursor;
+              return Expanded(
+                child: Container(
+                  height: 58,
+                  margin: EdgeInsetsDirectional.only(
+                    start: index == 0 ? 0 : AppSpacing.xs,
+                  ),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(AppRadius.field),
+                    border: Border.all(
+                      color: active ? AppColors.primary : AppColors.border,
+                      width: active ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Text(
+                    filled ? text[index] : '',
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+}

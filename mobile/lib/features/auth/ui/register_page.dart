@@ -21,6 +21,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
+  final _confirm = TextEditingController();
   String? _error;
   bool _obscure = true;
 
@@ -29,6 +30,7 @@ class _RegisterPageState extends State<RegisterPage> {
     _name.dispose();
     _phone.dispose();
     _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
@@ -133,6 +135,18 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                   validator: (value) => (value == null || value.length < 12)
                       ? l10n.t('common.shortPassword')
+                      : null,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                AppField(
+                  label: l10n.t('auth.confirmPassword'),
+                  controller: _confirm,
+                  obscure: _obscure,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                  autofillHints: const <String>[AutofillHints.newPassword],
+                  validator: (value) => value != _password.text
+                      ? l10n.t('auth.passwordMismatch')
                       : null,
                 ),
                 if (_error != null) ...<Widget>[

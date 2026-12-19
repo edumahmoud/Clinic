@@ -10,6 +10,7 @@ import 'package:clinicflow/features/appointments/data/appointment_view.dart';
 import 'package:clinicflow/features/auth/data/auth_repository.dart';
 import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/register_page.dart';
+import 'package:clinicflow/features/auth/ui/registration_verification_page.dart';
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
 import 'package:clinicflow/features/profile/ui/profile_edit_page.dart';
@@ -131,6 +132,21 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/21_register_ar.png'),
+    );
+  });
+
+  testWidgets('golden: six-digit number confirmation, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(RegistrationVerificationPage(
+      phone: '+201555614624',
+      onVerify: (String code) async {},
+      onResend: () async {},
+      expiresInSeconds: 0,
+    )));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/22_registration_code_ar.png'),
     );
   });
 
