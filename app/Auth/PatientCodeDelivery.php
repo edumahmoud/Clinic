@@ -72,18 +72,10 @@ final class PatientCodeDelivery
         $rawMessageId = $response->json('data.message_id', '');
         $messageId = is_string($rawMessageId) && $rawMessageId !== '' ? $rawMessageId : null;
 
-        // "sent" is the provider accepting the message, not WhatsApp taking it: a number
-        // that is not on WhatsApp fails a second later, and the patient waits for a code
-        // that will never come. Ask what became of it before calling it delivered.
-        if ($messageId !== null && ! $this->reachedWhatsApp($messageId)) {
-            Log::warning('patient login code not delivered', [
-                'phone' => $phone,
-                'message_id' => $messageId,
-                'status' => 'failed',
-            ]);
-
-            return ['accepted' => false, 'message_id' => $messageId];
-        }
+        // The answer is "the provider took it", and it is answered immediately: asking
+        // the provider what became of the message costs seconds on every send and never
+        // catches the failure in time - a number that is not on WhatsApp is reported
+        // failed a minute later, by the recheck, not here.
 
         Log::info('patient login code delivered', [
             'phone' => $phone,
@@ -131,29 +123,4 @@ final class PatientCodeDelivery
         ];
     }
 
-    /**
-     * Whether WhatsApp took the message.
-     *
-     * A failed status is the only answer that blocks the send: `sent` means it is on its
-     * way and a later `delivered` or `read` only confirms it. An answer we cannot read
-     * is not treated as a failure, because the message may well have gone out.
-     */
-    private function reachedWhatsApp(string $messageId): bool
-    {
-        for ($attempt = 0; $attempt < 3; $attempt++) {
-            $status = (string) ($this->statusOf($messageId)['status'] ?? '');
-
-            if ($status === 'failed') {
-                return false;
-            }
-
-            if (in_array($status, ['delivered', 'read'], true)) {
-                return true;
-            }
-
-            sleep(1);
-        }
-
-        return true;
-    }
 }
