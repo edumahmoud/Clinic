@@ -18,8 +18,8 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90mchecking in moves the appointment through the state machine[39m[90m         [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90man action on an appointment in another branch is refused[39m[90m            [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe gate closes the actions the same way it closes the api[39m[90m          [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma visit whose time has passed leaves the desk list[39m[90m                  [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe day boundary is the branchs midnight and not utcs[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit whose time has passed leaves the desk list[39m[90m                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe day boundary is the branchs midnight and not utcs[39m[90m               [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
   [32;1m✓[39;22m[90m [39m[90mpublishing a week opens the slots it describes[39m[90m                      [39m [90m0.07s[39m  
@@ -115,11 +115,11 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
-  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
@@ -133,11 +133,9 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
 
   [90mTests:[39m    [32;1m467 passed[39;22m[90m (2009 assertions)[39m
-  [90mDuration:[39m [39m30.44s[39m
+  [90mDuration:[39m [39m29.94s[39m
 
 === smoke log (tail) ===
-    "line": 47,
-    "trace": [
         {
             "file": "/home/runner/work/Clinic/Clinic/vendo
    slots returned         0
@@ -169,7 +167,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
    reference in list      null
    status 404 — expected 200 (check-in)
    body: {
-    "message": "The route api/v1/providers/ab250d2d-715b-4cea-b91e-3c4f22095f4c/appointments//check-in could not be found.",
+    "message": "The route api/v1/providers/dd2e9cd3-a197-4b98-9ffd-7e820bbae42e/appointments//check-in could not be found.",
     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
     "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
     "line": 47,
@@ -209,10 +207,12 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
    cancellation_rate      null
 
 == STEP 17: twenty callers race for one slot (patient app and front desk together)
+   slots written          
+   slots offered          0
    slot under race        
 
 == SUMMARY
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            ab250d2d-715b-4cea-b91e-3c4f22095f4c
+   provider_id            dd2e9cd3-a197-4b98-9ffd-7e820bbae42e
