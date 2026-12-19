@@ -1,3 +1,30 @@
+=== pint --test ===
+
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ............................................................................
+
+  ──────────────────────────────────────────────────────────────────── Laravel  
+    PASS   ......................................................... 304 files  
+
+=== phpstan ===
+Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
+::error file=database/seeders/ClinicSeeder.php,line=396,col=0::Method Database\Seeders\ClinicSeeder::service() return type has no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
+ ------ ----------------------------------------------------------------------- 
+  Line   database/seeders/ClinicSeeder.php                                      
+ ------ ----------------------------------------------------------------------- 
+  396    Method Database\Seeders\ClinicSeeder::service() return type has no     
+         value type specified in iterable type array.                           
+         🪪  missingType.iterableValue                                          
+         💡  See:                                                               
+         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
+         terable-type                                                           
+ ------ ----------------------------------------------------------------------- 
+
+
+ [ERROR] Found 1 error                                                          
+
 === tests log (tail) ===
 no tests log
 === smoke log (tail) ===
