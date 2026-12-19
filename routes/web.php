@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
 use App\Livewire\BookingPage;
+use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
 use App\Livewire\FinanceScreen;
@@ -58,8 +59,15 @@ Route::middleware('guest')->group(function (): void {
     Route::get('patient/login', PatientLogin::class)->name('patient.login');
 });
 
-Route::middleware(['auth', 'account.active'])->group(function (): void {
+// `password.fresh` holds an account created with an administrator's temporary
+// password on the screen that replaces it; the screen itself, and the two routes that
+// end or describe the session, are exempt by name inside the middleware.
+Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function (): void {
     Route::post('logout', LogoutController::class)->name('logout');
+
+    // The password a clinic manager chose is temporary: this is where the member
+    // replaces it with one only they know.
+    Route::get('password/change', ChangePassword::class)->name('password.change');
 
     Route::get('app', WorkspaceHome::class)->name('app.home');
 

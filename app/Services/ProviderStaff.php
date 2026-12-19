@@ -6,7 +6,9 @@ namespace App\Services;
 
 use App\Authorization\ProviderAccess;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
@@ -72,19 +74,30 @@ final class ProviderStaff
     }
 
     /**
-     * @param  array{email?: string|null, user_id?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null}  $attributes
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null}  $attributes
      * @return array<string, mixed>
      */
     public function add(string $providerId, string $actorId, array $attributes): array
     {
-        $userId = $this->resolveUser($attributes);
         $branchId = $this->resolveBranch($providerId, $attributes['branch_id'] ?? null);
         $role = $attributes['role'];
         $capabilities = array_values(array_unique($attributes['capabilities'] ?? []));
 
+        // What the caller may grant is decided before anything is written, and the
+        // account the grant would land on is created inside the same transaction: a
+        // delegate who may not grant this role cannot create the account that holds it,
+        // and a refused membership leaves no account behind.
         $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities);
 
-        $membershipId = DB::transaction(function () use ($providerId, $actorId, $userId, $branchId, $role, $capabilities): string {
+        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities): string {
+            $userId = $this->resolveOrCreateUser($attributes);
+
+            // Nobody grants themselves anything, including by pointing a grant at the
+            // account they are already signed in as.
+            if ($userId === $actorId) {
+                throw new StaffRefused('self_change', 403);
+            }
+
             $existing = DB::table('provider_memberships')
                 ->where('provider_id', $providerId)
                 ->where('user_id', $userId)
@@ -266,24 +279,70 @@ final class ProviderStaff
     }
 
     /**
-     * @param  array{email?: string|null, user_id?: string|null}  $attributes
+     * The account a membership is written for: one that already exists, or one this
+     * call creates with the name and the temporary password the manager supplied.
+     *
+     * A manager hiring a receptionist or a doctor usually has no account to point at,
+     * so the address alone is enough when a name and a password come with it. The
+     * account is written with `password_change_required`, which holds it to the one
+     * screen that replaces that password: the manager knows it, and must not keep
+     * knowing it. Nothing here can grant platform authority - only a membership and
+     * its role are written.
+     *
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null}  $attributes
      */
-    private function resolveUser(array $attributes): string
+    private function resolveOrCreateUser(array $attributes): string
     {
-        $query = DB::table('users')->select('id');
-
         if (isset($attributes['user_id'])) {
-            $id = $query->where('id', $attributes['user_id'])->value('id');
-        } else {
-            $email = Str::lower((string) ($attributes['email'] ?? ''));
-            $id = $query->where('email', $email)->value('id');
+            $id = DB::table('users')->where('id', (string) $attributes['user_id'])->value('id');
+
+            if ($id === null) {
+                throw new StaffRefused('user_not_found', 404);
+            }
+
+            return (string) $id;
         }
 
-        if ($id === null) {
+        $email = Str::lower(trim((string) ($attributes['email'] ?? '')));
+        $existing = DB::table('users')->where('email', $email)->value('id');
+
+        if ($existing !== null) {
+            return (string) $existing;
+        }
+
+        $name = trim((string) ($attributes['name'] ?? ''));
+        $password = (string) ($attributes['password'] ?? '');
+
+        // An address nobody holds is a new account only when the caller brings the
+        // name and the password that will carry it. Without them the address still
+        // resolves to nothing, and the invitation layer that would have carried it
+        // does not exist yet.
+        if ($name === '' || $password === '') {
             throw new StaffRefused('user_not_found', 404);
         }
 
-        return (string) $id;
+        $id = (string) Str::uuid();
+        $now = now();
+
+        try {
+            DB::table('users')->insert([
+                'id' => $id,
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make($password),
+                'account_status' => 'active',
+                'password_change_required' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        } catch (QueryException) {
+            // Two managers created the same address at once; the unique key refused
+            // the second write, and the second caller is told to look again rather
+            // than being handed somebody else's account silently.
+            throw new StaffRefused('email_taken', 409);
+        }
+
+        return $id;
     }
 
     private function resolveBranch(string $providerId, ?string $branchId): ?string

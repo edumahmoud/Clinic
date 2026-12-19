@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureGate;
+use App\Http\Middleware\EnsurePasswordIsFresh;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureProviderAccess;
 use App\Http\Middleware\EnsureProviderAudit;
@@ -19,6 +20,10 @@ use Illuminate\Http\Request;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        // The API is served at /api/v1: the `api` prefix plus the `v1` group inside
+        // routes/api.php. Vercel is the one exception, and it says so itself: the
+        // platform rewrites /api/v1 to /v1 before the request reaches this application
+        // and sets VERCEL in the environment, so there the prefix is already gone.
         api: __DIR__.'/../routes/api.php',
         apiPrefix: env('VERCEL') ? '' : 'api',
         commands: __DIR__.'/../routes/console.php',
@@ -49,6 +54,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // route, so the user is resolved before the account is checked.
         $middleware->alias([
             'account.active' => EnsureAccountIsActive::class,
+            'password.fresh' => EnsurePasswordIsFresh::class,
             'provider.access' => EnsureProviderAccess::class,
             'provider.staff' => EnsureProviderStaff::class,
             'provider.capability' => EnsureProviderCapability::class,

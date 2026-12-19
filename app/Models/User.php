@@ -22,6 +22,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $phone
  * @property string|null $password
  * @property string $account_status
+ * @property bool $password_change_required
  * @property Carbon|null $last_authenticated_at
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $phone_verified_at
@@ -44,6 +45,7 @@ final class User extends Authenticatable
             'phone_verified_at' => 'datetime',
             'last_authenticated_at' => 'datetime',
             'password' => 'hashed',
+            'password_change_required' => 'boolean',
         ];
     }
 

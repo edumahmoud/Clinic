@@ -6,17 +6,22 @@ namespace App\Http\Controllers\Api;
 
 use App\Auth\PatientLogin;
 use App\Auth\PatientLoginRefused;
+use App\Auth\PatientPasswordLogin;
+use App\Auth\PatientRegistration;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Patient sign-in with a phone number and a one-time code.
+ * The patient door: register an account, then sign in with the password chosen at
+ * registration or with a one-time code on the phone.
  *
- * No password is created or checked: the phone is proved once, and the token this
- * returns is a token with the `patient` ability - the account's own patient routes,
- * and nothing a clinic screen would accept.
+ * The token this returns always carries the `patient` ability and nothing else - the
+ * account's own patient routes, and nothing a clinic screen would accept. A password
+ * proves the account; a code proves the number.
  *
  * The code itself never leaves the server in a response. The one exception is a demo
  * deployment with no SMS provider, where a seeded demo number is answered with the
@@ -62,6 +67,53 @@ final class PatientAuthController extends Controller
         return response()->json($payload);
     }
 
+    public function register(Request $request, PatientRegistration $registration): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:255'],
+            'phone' => ['required', 'string', 'max:20'],
+            'password' => ['required', 'string', Password::min(12)],
+        ]);
+
+        try {
+            $registered = $registration->register(
+                (string) $data['name'],
+                (string) $data['phone'],
+                (string) $data['password'],
+            );
+        } catch (PatientLoginRefused $refused) {
+            return $this->refused($refused);
+        }
+
+        return $this->session($registered['user'], $registered['patient'], 201);
+    }
+
+    /**
+     * Signing in with the number and the password chosen at registration.
+     *
+     * The answer is the same shape as the code door's, so a client switches doors
+     * without learning a second response format.
+     */
+    public function passwordLogin(Request $request, PatientPasswordLogin $passwords): JsonResponse
+    {
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:20'],
+            'password' => ['required', 'string'],
+        ]);
+
+        try {
+            $user = $passwords->authenticate(
+                (string) $data['phone'],
+                (string) $data['password'],
+                $request->ip(),
+            );
+        } catch (PatientLoginRefused $refused) {
+            return $this->refused($refused);
+        }
+
+        return $this->session($user, $this->login->patientFor($user));
+    }
+
     public function verifyCode(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -85,25 +137,58 @@ final class PatientAuthController extends Controller
             throw ValidationException::withMessages(['code' => 'code_invalid']);
         }
 
-        $patient = $this->login->patientFor($user);
+        return $this->session($user, $this->login->patientFor($user));
+    }
 
+    /**
+     * The one shape a signed-in patient is handed: a token with the `patient`
+     * ability, the account, and the patient record the app reads.
+     *
+     * Nothing secret is echoed: no password, no hash, no code, and no role the
+     * account does not hold.
+     */
+    private function session(User $user, ?object $patient, int $status = 200): JsonResponse
+    {
         return response()->json([
             'token' => $user->createToken('patient-portal', ['patient'])->plainTextToken,
             'user' => [
                 'id' => (string) $user->id,
                 'name' => (string) $user->name,
                 'phone' => (string) $user->phone,
+                'password_change_required' => (bool) $user->password_change_required,
             ],
             'patient' => $patient === null ? null : [
                 'id' => (string) $patient->id,
                 'display_name' => (string) $patient->display_name,
             ],
-        ]);
+        ], $status);
+    }
+
+    /**
+     * A sentence for the client, next to the machine-readable reason. The sentence
+     * says nothing about which part of a sign-in was wrong, and nothing about whether
+     * the number has an account.
+     */
+    private function messageFor(string $reason): string
+    {
+        return match ($reason) {
+            'phone_invalid' => 'That mobile number is not valid.',
+            'phone_taken' => 'That mobile number already has an account. Sign in instead.',
+            'credentials_invalid' => 'The mobile number or the password is incorrect.',
+            'account_inactive' => 'This account is not active.',
+            'staff_account' => 'This account signs in on the clinic website.',
+            'too_many_attempts' => 'Too many attempts. Try again later.',
+            'registration_failed' => 'The account could not be created.',
+            default => 'The request was refused.',
+        };
     }
 
     private function refused(PatientLoginRefused $refused): JsonResponse
     {
-        $body = ['reason' => $refused->reason];
+        $body = [
+            'reason' => $refused->reason,
+            'message' => $this->messageFor($refused->reason),
+        ];
 
         if ($refused->retryAfter !== null) {
             $body['retry_after'] = $refused->retryAfter;

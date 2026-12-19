@@ -17,7 +17,7 @@ use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
- * The clinic's own setup: its branches and the services it sells.
+ * The clinic's own setup: its branches, the services it sells and the team.
  *
  * Both lists are the provider's own rows, and both writes go through
  * ProviderCatalogue, the service the API uses, so a branch or a service created here
@@ -55,6 +55,12 @@ final class ClinicAdmin extends Component
 
     #[Validate('required|string|email:rfc|max:254')]
     public string $memberEmail = '';
+
+    #[Validate('nullable|string|min:2|max:255|required_with:memberPassword')]
+    public string $memberName = '';
+
+    #[Validate('nullable|string|min:12|required_with:memberName')]
+    public string $memberPassword = '';
 
     #[Validate('required|string|in:provider_supervisor,doctor,booking_employee')]
     public string $memberRole = 'booking_employee';
@@ -143,6 +149,10 @@ final class ClinicAdmin extends Component
         $this->validate([
             'memberEmail' => ['required', 'string', 'email:rfc', 'max:254'],
             'memberRole' => ['required', 'string', 'in:provider_supervisor,doctor,booking_employee'],
+            // Both, or neither: a name and a password are what create the account an
+            // address with no account needs.
+            'memberName' => ['nullable', 'string', 'min:2', 'max:255', 'required_with:memberPassword'],
+            'memberPassword' => ['nullable', 'string', 'min:12', 'required_with:memberName'],
         ]);
 
         $user = Auth::guard('web')->user();
@@ -154,6 +164,8 @@ final class ClinicAdmin extends Component
         try {
             $staff->add($this->provider, (string) $user->id, [
                 'email' => $this->memberEmail,
+                'name' => $this->memberName === '' ? null : $this->memberName,
+                'password' => $this->memberPassword === '' ? null : $this->memberPassword,
                 'role' => $this->memberRole,
             ]);
         } catch (StaffRefused $refused) {
@@ -164,6 +176,8 @@ final class ClinicAdmin extends Component
 
         $this->notice = __('app.admin.member_added');
         $this->memberEmail = '';
+        $this->memberName = '';
+        $this->memberPassword = '';
     }
 
     public function render(): mixed

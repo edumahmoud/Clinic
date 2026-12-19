@@ -223,11 +223,22 @@
             @endif
 
             <form class="card-body" wire:submit="addMember" novalidate>
+                <p class="muted small">{{ __('app.admin.member_hint') }}</p>
                 <div class="inline-form">
+                    <div class="field @error('memberName') has-error @enderror">
+                        <label for="memberName">{{ __('app.admin.name') }}</label>
+                        <input id="memberName" type="text" wire:model="memberName" autocomplete="off">
+                        @error('memberName') <span class="error">{{ $message }}</span> @enderror
+                    </div>
                     <div class="field @error('memberEmail') has-error @enderror">
                         <label for="memberEmail">{{ __('app.admin.email') }}</label>
                         <input id="memberEmail" type="email" dir="ltr" wire:model="memberEmail">
                         @error('memberEmail') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('memberPassword') has-error @enderror">
+                        <label for="memberPassword">{{ __('app.admin.temporary_password') }}</label>
+                        <input id="memberPassword" type="text" dir="ltr" wire:model="memberPassword" autocomplete="new-password">
+                        @error('memberPassword') <span class="error">{{ $message }}</span> @enderror
                     </div>
                     <div class="field @error('memberRole') has-error @enderror">
                         <label for="memberRole">{{ __('app.role') }}</label>

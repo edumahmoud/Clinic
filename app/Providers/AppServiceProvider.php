@@ -127,6 +127,13 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by((string) $request->ip());
         });
 
+        // Self-registration is the one credential door that answers whether a number
+        // already has an account, so it is bounded tightly per client address: an
+        // attacker who wants to sweep a range of numbers pays fifteen minutes per five.
+        RateLimiter::for('patient-register', function (Request $request): Limit {
+            return Limit::perMinutes(15, 5)->by((string) $request->ip());
+        });
+
         // Booking writes are per-user, not per-address: a whole clinic shares one
         // address, and one patient retrying should not throttle the front desk.
         RateLimiter::for('bookings', function (Request $request): Limit {

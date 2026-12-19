@@ -49,6 +49,18 @@ Route::prefix('v1')->group(function (): void {
         // other route accepts.
         Route::post('auth/patient/code', [PatientAuthController::class, 'requestCode'])->name('auth.patient.code');
         Route::post('auth/patient/verify', [PatientAuthController::class, 'verifyCode'])->name('auth.patient.verify');
+
+        // A patient creates their own account: a name, a number and a password. This
+        // is the one door that answers whether a number is already registered, so it
+        // carries a tighter limit of its own on top of the group's.
+        Route::post('auth/patient/register', [PatientAuthController::class, 'register'])
+            ->middleware('throttle:patient-register')
+            ->name('auth.patient.register');
+
+        // The same account, back again with the password it chose. No email is
+        // involved: a patient's identity is the number the clinic will call.
+        Route::post('auth/patient/login', [PatientAuthController::class, 'passwordLogin'])
+            ->name('auth.patient.login');
     });
 
     // A signed link is the whole authorisation for this one route: it is minted for a
@@ -71,9 +83,14 @@ Route::prefix('v1')->group(function (): void {
         ->middleware('throttle:120,1')
         ->name('payments.webhook');
 
-    Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
+    // `password.fresh` holds an account created with an administrator's temporary
+    // password to the one route that replaces it; every other route in this group
+    // answers 403 until it is. The route that clears it, the two that end or describe
+    // the session, are exempt by name inside the middleware.
+    Route::middleware(['auth:sanctum', 'account.active', 'password.fresh'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::post('auth/password', [AuthController::class, 'changePassword'])->name('auth.password');
 
         // Platform operations: an account-level grant, never a provider membership.
         Route::middleware('platform.admin')->prefix('platform')->group(function (): void {

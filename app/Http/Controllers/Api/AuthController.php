@@ -115,6 +115,49 @@ final class AuthController extends Controller
         return response()->json(['status' => 'signed_out']);
     }
 
+    /**
+     * Replacing the password an administrator set.
+     *
+     * The current password is required even though the caller is already signed in:
+     * the point of this route is that the person holding a temporary password proves
+     * they know it and then replaces it with one only they know. Every other token on
+     * the account ends with the password it was issued under; the caller keeps the one
+     * it presented, so it is not signed out of the session it is using.
+     */
+    public function changePassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        $data = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', Password::min(12), 'different:current_password'],
+        ]);
+
+        if ($user->password === null || Hash::check((string) $data['current_password'], (string) $user->password) === false) {
+            throw ValidationException::withMessages(['current_password' => 'current_password_invalid']);
+        }
+
+        $user->forceFill([
+            'password' => Hash::make((string) $data['password']),
+            'password_change_required' => false,
+        ])->save();
+
+        $presented = $request->bearerToken();
+        $keepId = $presented === null ? 0 : (int) explode('|', $presented, 2)[0];
+
+        $tokens = DB::table('personal_access_tokens')->where('tokenable_id', (string) $user->id);
+
+        if ($keepId > 0) {
+            $tokens->where('id', '<>', $keepId);
+        }
+
+        $tokens->delete();
+
+        return response()->json(['status' => 'password_changed']);
+    }
+
     private function attempt(Request $request): User
     {
         $data = $request->validate([
@@ -182,6 +225,7 @@ final class AuthController extends Controller
             'email' => $user->email,
             'phone' => $user->phone,
             'account_status' => $user->account_status,
+            'password_change_required' => (bool) $user->password_change_required,
             'last_authenticated_at' => $user->last_authenticated_at?->toIso8601String(),
         ];
     }

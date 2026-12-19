@@ -10,7 +10,10 @@ final class ReadinessTest extends TestCase
 {
     public function test_readiness_endpoint_reports_a_live_mysql_84_connection(): void
     {
-        $response = $this->getJson('/');
+        // `/` belongs to the people who open the site: it sends a signed-in visitor to
+        // the workspace and a stranger to the sign-in screen. The readiness answer is
+        // the health route.
+        $response = $this->getJson('/health');
 
         $response->assertOk();
         $response->assertJsonPath('status', 'ok');

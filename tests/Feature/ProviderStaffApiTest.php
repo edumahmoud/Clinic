@@ -280,10 +280,14 @@ final class ProviderStaffApiTest extends TestCase
 
         $this->authenticate($supervisor);
 
+        // An address nobody holds is not a member: creating one needs the name and the
+        // temporary password that would create the account, and neither came with this
+        // request. The refusal is the service's 404, not a validation rule that would
+        // have answered whether the address has an account (P23-08).
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
             'email' => 'nobody@example.test',
             'role' => 'doctor',
-        ])->assertUnprocessable();
+        ])->assertNotFound()->assertJsonPath('reason', 'user_not_found');
 
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
             'email' => $existingEmail,
