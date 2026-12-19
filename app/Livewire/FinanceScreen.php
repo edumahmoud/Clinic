@@ -70,11 +70,30 @@ final class FinanceScreen extends Component
                 ->pluck('name', 'id')
                 ->all();
 
+        // The entries behind the totals, so the screen shows the ledger it reads.
+        $entries = DB::table('payment_transactions as t')
+            ->leftJoin('users as u', 'u.id', '=', 't.actor_user_id')
+            ->where('t.provider_id', $this->provider)
+            ->where('t.occurred_at', '>=', $this->from.' 00:00:00')
+            ->where('t.occurred_at', '<=', $this->to.' 23:59:59')
+            ->orderByDesc('t.occurred_at')
+            ->limit(10)
+            ->get(['t.type', 't.amount_minor', 't.currency', 't.occurred_at', 'u.name as actor_name'])
+            ->map(static fn (object $row): array => [
+                'time' => CarbonImmutable::parse((string) $row->occurred_at, 'UTC')->setTimezone('Africa/Cairo')->format('Y-m-d H:i'),
+                'type' => (string) $row->type,
+                'amount' => number_format(((int) $row->amount_minor) / 100, 2),
+                'currency' => (string) $row->currency,
+                'actor' => $row->actor_name === null ? '—' : (string) $row->actor_name,
+            ])
+            ->all();
+
         return view('livewire.finance', [
             'totals' => $report['totals'],
             'rows' => $report['rows'],
             'range' => $report['range'],
             'branchNames' => $branchNames,
+            'entries' => $entries,
         ]);
     }
 }
