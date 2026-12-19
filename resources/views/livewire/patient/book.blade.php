@@ -34,8 +34,8 @@
                             <div class="stack">
                                 @foreach ($offerings as $offering)
                                     <div class="list-item" wire:key="offering-{{ $offering['id'] }}"
-                                         style="display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:12px;padding:14px 16px;@if ($offeringId === $offering['id']) border-color:#0E6E62; @endif">
-                                        <span class="n" style="@if ($offeringId === $offering['id']) background:#0E6E62;color:#fff; @endif">{{ $offeringId === $offering['id'] ? '✓' : $loop->iteration }}</span>
+                                         style="display:grid;grid-template-columns:24px 1fr auto;align-items:center;gap:12px;padding:14px 16px;@if ($offeringId === $offering['id']) border-color:var(--brand); @endif">
+                                        <span class="n" style="@if ($offeringId === $offering['id']) background:var(--brand);color:#fff; @endif">{{ $offeringId === $offering['id'] ? '✓' : $loop->iteration }}</span>
                                         <div style="min-width:0;">
                                             <p style="font-weight:600;">{{ $offering['service'] }} — {{ $offering['doctor'] }}</p>
                                             <small class="muted">{{ $offering['provider'] }} · {{ $offering['branch'] }} · {{ $offering['duration'] }} {{ __('app.patient.minutes') }}</small>

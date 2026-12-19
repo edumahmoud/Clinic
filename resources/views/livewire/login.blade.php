@@ -48,6 +48,6 @@
             </ul>
         </div>
 
-        <p style="color:#BFDCD8;font-size:13px;">{{ __('app.auth.record_note') }}</p>
+        <p style="color:rgba(255,255,255,.85);font-size:13px;">{{ __('app.auth.record_note') }}</p>
     </aside>
 </div>
