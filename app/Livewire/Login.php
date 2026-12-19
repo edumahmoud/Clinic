@@ -18,7 +18,7 @@ use Livewire\Component;
  * they already hold: this screen decides nothing about permissions, it only proves the
  * password and starts the session the API already trusts.
  */
-#[Layout('components.layouts.app')]
+#[Layout('components.layouts.guest')]
 final class Login extends Component
 {
     #[Validate('required|string|email:rfc|max:254')]
