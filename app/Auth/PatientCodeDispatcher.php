@@ -33,6 +33,9 @@ final class PatientCodeDispatcher
     /** How long a message's own answer stays good enough before it is asked again. */
     private const RECHECK_EVERY_MINUTES = 2;
 
+    /** How far back a code already accepted for a number counts as the one on its way. */
+    private const COOLDOWN_REUSE_SECONDS = 120;
+
     public function __construct(private readonly PatientCodeDelivery $delivery) {}
 
     /** Write the message the flush will send, encrypted, on the row it belongs to. */
@@ -198,13 +201,30 @@ final class PatientCodeDispatcher
         }
 
         $messageId = null;
+        $reason = null;
 
         try {
             $receipt = $this->delivery->deliver($payload['phone'], $payload['code']);
-            $status = $receipt['accepted'] ? 'sent' : 'failed';
-            $messageId = $receipt['message_id'];
+
+            if ($receipt['accepted']) {
+                $status = 'sent';
+                $messageId = $receipt['message_id'];
+            } elseif (($receipt['status'] ?? null) === 429) {
+                // The provider refuses a second message to one number inside its
+                // cooldown window. That is not a code that failed: a code was accepted
+                // for this number moments ago, and it is the one the patient is waiting
+                // for. Answering "failed" here tells a patient to try again while the
+                // message is already on its way.
+                $status = 'sent';
+                $messageId = $this->recentMessageId($payload['phone']);
+                $reason = 'provider_rate_limited';
+            } else {
+                $status = 'failed';
+                $reason = (string) ($receipt['error'] ?? 'provider_refused');
+            }
         } catch (Throwable $exception) {
             $status = 'failed';
+            $reason = 'provider_unreachable';
 
             Log::warning('patient code delivery threw', [
                 'row' => $table.'#'.$id,
@@ -218,10 +238,23 @@ final class PatientCodeDispatcher
             // The provider's id stays on the row: it is the handle a late failure is
             // found by, and the only way to ask about this exact message later.
             'authevo_message_id' => $messageId,
+            // Every attempt carries its own reason, so a patient's "the code never
+            // came" can be answered from the row instead of guessed at.
+            'failure_reason' => $reason,
         ]);
 
         if ($status === 'failed') {
-            Log::warning('patient code delivery failed', ['row' => $table.'#'.$id]);
+            Log::warning('patient code delivery failed', [
+                'row' => $table.'#'.$id,
+                'reason' => $reason,
+            ]);
+        }
+
+        if ($reason === 'provider_rate_limited') {
+            Log::info('patient code delivery answered by the cooldown', [
+                'row' => $table.'#'.$id,
+                'reused' => $messageId,
+            ]);
         }
 
         return $status;
@@ -250,6 +283,32 @@ final class PatientCodeDispatcher
         ]);
 
         return 'failed';
+    }
+
+    /**
+     * The provider's id for the code this number was already sent, if it was sent
+     * inside the provider's cooldown window.
+     *
+     * Both doors are searched: a registration that is still queued and a sign-in code
+     * are the same message to the patient's phone, whichever table the row lives in.
+     */
+    private function recentMessageId(string $phone): ?string
+    {
+        foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
+            $id = DB::table($table)
+                ->where('phone', $phone)
+                ->whereNotNull('authevo_message_id')
+                ->where('delivery_status', 'sent')
+                ->where('created_at', '>=', now()->subSeconds(self::COOLDOWN_REUSE_SECONDS))
+                ->orderByDesc('created_at')
+                ->value('authevo_message_id');
+
+            if (is_string($id) && $id !== '') {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     /**
