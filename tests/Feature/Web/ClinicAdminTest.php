@@ -224,6 +224,7 @@ final class ClinicAdminTest extends TestCase
 
         $this->assertSame(0, DB::table('users')->where('email', 'nobody@example.test')->count());
     }
+
     private function supervisorFor(string $providerId): string
     {
         $userId = $this->makeUser();

@@ -171,7 +171,6 @@ final class ProviderStaff
         return $this->member($providerId, $membershipId);
     }
 
-
     /**
      * Replaces the role and the capability set. A role the member already holds is
      * reactivated in place: the schema's unique key covers revoked rows too, so a

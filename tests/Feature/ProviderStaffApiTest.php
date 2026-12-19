@@ -292,11 +292,13 @@ final class ProviderStaffApiTest extends TestCase
         ])->assertNotFound()->assertJsonPath('reason', 'user_not_found');
 
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $existing,
             'email' => $existingEmail,
             'role' => 'doctor',
         ])->assertCreated();
 
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $existing,
             'email' => $existingEmail,
             'role' => 'booking_employee',
         ])->assertStatus(409)->assertJsonPath('reason', 'membership_exists');

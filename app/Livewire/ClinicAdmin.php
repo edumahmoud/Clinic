@@ -33,7 +33,6 @@ use Livewire\WithFileUploads;
 final class ClinicAdmin extends Component
 {
     use GuardsRepeatedSubmission;
-
     use WithFileUploads;
 
     public string $provider = '';
@@ -84,7 +83,6 @@ final class ClinicAdmin extends Component
     public mixed $logo = null;
 
     public ?string $refusal = null;
-
 
     public function mount(string $provider): void
     {

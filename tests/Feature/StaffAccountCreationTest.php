@@ -130,6 +130,7 @@ final class StaffAccountCreationTest extends TestCase
             ->where('user_id', $existing)
             ->count());
     }
+
     public function test_a_delegate_cannot_create_a_supervisor_and_leaves_no_account_behind(): void
     {
         $provider = $this->makeProvider();

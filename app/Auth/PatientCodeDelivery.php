@@ -122,5 +122,4 @@ final class PatientCodeDelivery
             'reason' => is_string($reason) && $reason !== '' ? $reason : null,
         ];
     }
-
 }
