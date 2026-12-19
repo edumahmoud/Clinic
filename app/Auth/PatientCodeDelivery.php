@@ -36,7 +36,7 @@ final class PatientCodeDelivery
      * a number that is not on WhatsApp fails a second or a minute later, when nothing is
      * left in the request to notice it.
      *
-     * @return array{accepted: bool, message_id: string|null}
+     * @return array{accepted: bool, message_id: string|null, status: int|null, error: string|null}
      */
     public function deliver(string $phone, string $code): array
     {
@@ -45,7 +45,7 @@ final class PatientCodeDelivery
         if ($key === '') {
             Log::info('patient login code not delivered: no provider configured', ['phone' => $phone]);
 
-            return ['accepted' => false, 'message_id' => null];
+            return ['accepted' => false, 'message_id' => null, 'status' => null, 'error' => 'no_provider'];
         }
 
         $response = Http::withToken($key)
@@ -60,13 +60,24 @@ final class PatientCodeDelivery
             ]);
 
         if (! $response->successful()) {
+            $error = $response->json('error.code');
+            $error = is_string($error) && $error !== '' ? $error : 'provider_refused';
+
             Log::warning('patient login code not delivered', [
                 'phone' => $phone,
                 'status' => $response->status(),
-                'error' => $response->json('error.code'),
+                'error' => $error,
             ]);
 
-            return ['accepted' => false, 'message_id' => null];
+            // The status and the provider's own error code go back with the refusal: a
+            // refusal because of the provider's cooldown is not a failed code, and the
+            // caller cannot tell the two apart from `accepted` alone.
+            return [
+                'accepted' => false,
+                'message_id' => null,
+                'status' => $response->status(),
+                'error' => $error,
+            ];
         }
 
         $rawMessageId = $response->json('data.message_id', '');
@@ -82,7 +93,12 @@ final class PatientCodeDelivery
             'message_id' => $messageId,
         ]);
 
-        return ['accepted' => true, 'message_id' => $messageId];
+        return [
+            'accepted' => true,
+            'message_id' => $messageId,
+            'status' => $response->status(),
+            'error' => null,
+        ];
     }
 
     /**
