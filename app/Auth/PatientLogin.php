@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Auth;
 
 use App\Models\User;
-use Illuminate\Support\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -119,7 +119,7 @@ final class PatientLogin
             return null;
         }
 
-        if (($issued['deliverable'] ?? false) !== true) {
+        if ($issued['deliverable'] !== true) {
             return null;
         }
 
@@ -405,7 +405,7 @@ final class PatientLogin
         DB::table('patient_login_codes')->where('id', (string) $data['id'])->update(['consumed_at' => now()]);
     }
 
-    private function store(string $phone, string $code, string $purpose, ?string $userId, Carbon $expiresAt): void
+    private function store(string $phone, string $code, string $purpose, ?string $userId, CarbonInterface $expiresAt): void
     {
         DB::transaction(function () use ($phone, $code, $purpose, $userId, $expiresAt): void {
             DB::table('patient_login_codes')
