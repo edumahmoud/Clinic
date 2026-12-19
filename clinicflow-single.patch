@@ -1,0 +1,760 @@
+diff --git a/.env.example b/.env.example
+index cf335b1..85f5fca 100644
+--- a/.env.example
++++ b/.env.example
+@@ -158,3 +158,10 @@ MEDICAL_ATTACHMENTS_DISK=local
+ AUTHEVO_API_KEY=
+ AUTHEVO_BASE_URL=https://api.authevo.dev
+ AUTHEVO_LANGUAGE=ar
++
++# One centre per deployment: the dashboard opens on this provider and the web surface
++# carries no clinic list. Leave it empty to keep the workspace list (development).
++CLINIC_PROVIDER_ID=
++CLINIC_NAME="عيادة النور"
++# The temporary password the seeded accounts carry.
++CLINIC_SEED_PASSWORD=
+diff --git a/app/Livewire/WorkspaceHome.php b/app/Livewire/WorkspaceHome.php
+index b54ec95..6b664e4 100644
+--- a/app/Livewire/WorkspaceHome.php
++++ b/app/Livewire/WorkspaceHome.php
+@@ -6,6 +6,7 @@
+ 
+ use App\Membership\Workspace;
+ use App\Models\User;
++use App\Support\CurrentClinic;
+ use App\Support\Display;
+ use App\Support\ShellContext;
+ use Carbon\CarbonImmutable;
+@@ -23,6 +24,30 @@
+ #[Layout('components.layouts.app')]
+ final class WorkspaceHome extends Component
+ {
++    /**
++     * The dashboard opens on the one centre this deployment serves.
++     *
++     * There is no clinic list and no platform screen: the centre comes from
++     * configuration, and the person lands on the screen their own grants open. A
++     * deployment that names no centre keeps the workspace list it always had.
++     */
++    public function mount(): void
++    {
++        $providerId = CurrentClinic::providerId();
++
++        if ($providerId === null) {
++            return;
++        }
++
++        $user = Auth::guard('web')->user();
++
++        if (! $user instanceof User) {
++            return;
++        }
++
++        $this->redirect(CurrentClinic::homeFor((string) $user->id, $providerId));
++    }
++
+     public function render(): mixed
+     {
+         $user = Auth::guard('web')->user();
+diff --git a/app/Support/CurrentClinic.php b/app/Support/CurrentClinic.php
+new file mode 100644
+index 0000000..35933f9
+--- /dev/null
++++ b/app/Support/CurrentClinic.php
+@@ -0,0 +1,67 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Support;
++
++use App\Authorization\ProviderAccess;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++
++/**
++ * The one centre this deployment serves.
++ *
++ * The product is a single clinic's system, so the centre is configuration rather than
++ * something a person chooses: the dashboard opens on it, and the web surface carries no
++ * platform layer - no clinic list, no activation screen, no provider picker. When the
++ * setting is empty (a development database with no seed), the workspace falls back to
++ * the list it always had, and nothing else in the application changes.
++ */
++final class CurrentClinic
++{
++    /** The configured centre, or null when this deployment names none. */
++    public static function providerId(): ?string
++    {
++        $configured = config('clinic.provider_id');
++
++        if (! is_string($configured) || ! Str::isUuid($configured)) {
++            return null;
++        }
++
++        // A configured centre that this database does not hold is a deployment mistake,
++        // not a reason to show a picker: the screens behind it refuse on their own.
++        return DB::table('providers')->where('id', $configured)->exists() ? $configured : null;
++    }
++
++    /** What this person's dashboard is, inside the configured centre. */
++    public static function homeFor(string $userId, string $providerId): string
++    {
++        $access = new ProviderAccess($userId);
++
++        if (! $access->isMember($providerId)) {
++            // A patient, and anyone else, starts on their own visits: this deployment
++            // has no clinic for them to choose.
++            return route('patient.appointments');
++        }
++
++        if ($access->hasRole($providerId, 'provider_supervisor')) {
++            return route('admin', ['provider' => $providerId]);
++        }
++
++        if ($access->hasCapabilityOnAnyBranch($providerId, 'operations')) {
++            $branch = DB::table('branches')
++                ->where('provider_id', $providerId)
++                ->where('status', 'active')
++                ->orderBy('code')
++                ->value('id');
++
++            return route('desk', ['provider' => $providerId, 'branch' => $branch]);
++        }
++
++        $isDoctor = DB::table('doctor_profiles')->where('user_id', $userId)->exists();
++
++        return $isDoctor
++            ? route('doctor.panel', ['provider' => $providerId])
++            : route('desk', ['provider' => $providerId]);
++    }
++}
+diff --git a/config/clinic.php b/config/clinic.php
+new file mode 100644
+index 0000000..0eb3978
+--- /dev/null
++++ b/config/clinic.php
+@@ -0,0 +1,21 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| One centre, one deployment.
++|
++| The product is a single clinic's system: the dashboard opens on the centre the
++| deployment is for, and nobody picks a clinic from a list. The identifier comes from
++| the environment, so the same image serves one centre per deployment and the web
++| surface has no platform layer to walk through.
++*/
++
++return [
++    // The centre this deployment serves. Unset means the workspace keeps its list,
++    // which is what a development database without a seeded centre needs.
++    'provider_id' => env('CLINIC_PROVIDER_ID', env('PROVIDER_ID')),
++
++    // What the sign-in screen and the shell call it.
++    'name' => env('CLINIC_NAME', 'عيادة النور'),
++];
+diff --git a/database/seeders/ClinicSeeder.php b/database/seeders/ClinicSeeder.php
+new file mode 100644
+index 0000000..c09e2a9
+--- /dev/null
++++ b/database/seeders/ClinicSeeder.php
+@@ -0,0 +1,427 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Database\Seeders;
++
++use App\Models\User;
++use Illuminate\Database\Seeder;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Hash;
++use Illuminate\Support\Str;
++
++/**
++ * The one centre a deployment serves: عيادة النور.
++ *
++ * A single clinic, one branch, a manager and a receptionist, two doctors with their
++ * services, a published week and its slots, and a handful of today's appointments so
++ * the desk has something to work. It is idempotent: running it twice does not make a
++ * second clinic.
++ *
++ * The accounts it writes carry a temporary password from CLINIC_SEED_PASSWORD (or the
++ * one below) and `password_change_required`, because a seeded password is a password
++ * somebody else chose.
++ */
++final class ClinicSeeder extends Seeder
++{
++    private string $providerId = '';
++
++    private string $branchId = '';
++
++    private string $password = '';
++
++    public function run(): void
++    {
++        $this->password = (string) (env('CLINIC_SEED_PASSWORD') ?: 'ClinicFlow!2026');
++
++        $this->providerId = $this->provider();
++        $this->branchId = $this->branch();
++
++        $manager = $this->account('manager@clinicflow.test', 'مدير العيادة', '+201000000101', 'provider_supervisor');
++        $this->membership($manager, 'provider_supervisor', ['staff', 'operations', 'reports', 'finance']);
++
++        $reception = $this->account('reception@clinicflow.test', 'استقبال العيادة', '+201000000102', 'booking_employee');
++        $this->membership($reception, 'booking_employee', ['operations', 'finance']);
++
++        $doctors = [
++            ['doctor1@clinicflow.test', 'د. سارة عبد الرحمن', '+201000000103', 'أخصائي باطنة'],
++            ['doctor2@clinicflow.test', 'د. كريم منصور', '+201000000104', 'أخصائي أطفال'],
++        ];
++
++        $service = $this->service();
++
++        foreach ($doctors as $index => [$email, $name, $phone, $specialty]) {
++            $userId = $this->account($email, $name, $phone, 'doctor');
++            $this->membership($userId, 'doctor', ['clinical', 'operations']);
++            $doctorId = $this->doctorProfile($userId, $specialty);
++            $offeringId = $this->offering($doctorId, $service, $index);
++            $this->week($offeringId);
++            $this->slots($offeringId);
++        }
++
++        $this->todaysAppointments();
++    }
++
++    private function provider(): string
++    {
++        $existing = DB::table('providers')->where('display_name', 'عيادة النور')->value('id');
++
++        if (is_string($existing)) {
++            return $existing;
++        }
++
++        $id = (string) Str::uuid();
++
++        DB::table('providers')->insert([
++            'id' => $id,
++            'provider_type' => 'clinic',
++            'legal_name' => 'عيادة النور',
++            'display_name' => 'عيادة النور',
++            'country_code' => 'EG',
++            'default_currency' => 'EGP',
++            'status' => 'active',
++        ]);
++
++        return $id;
++    }
++
++    private function branch(): string
++    {
++        $existing = DB::table('branches')->where('provider_id', $this->providerId)->where('code', 'MAIN')->value('id');
++
++        if (is_string($existing)) {
++            return $existing;
++        }
++
++        $id = (string) Str::uuid();
++
++        DB::table('branches')->insert([
++            'id' => $id,
++            'provider_id' => $this->providerId,
++            'code' => 'MAIN',
++            'name' => 'الفرع الرئيسي',
++            'country_code' => 'EG',
++            'timezone' => 'Africa/Cairo',
++            'status' => 'active',
++        ]);
++
++        return $id;
++    }
++
++    private function account(string $email, string $name, string $phone, string $role): string
++    {
++        $existing = DB::table('users')->where('email', $email)->value('id');
++
++        if (is_string($existing)) {
++            return $existing;
++        }
++
++        $id = (string) Str::uuid();
++        $now = now();
++
++        DB::table('users')->insert([
++            'id' => $id,
++            'name' => $name,
++            'email' => $email,
++            'phone' => $phone,
++            'phone_verified_at' => $role === 'provider_supervisor' ? $now : null,
++            'password' => Hash::make($this->password),
++            'account_status' => 'active',
++            'password_change_required' => true,
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        return $id;
++    }
++
++    /**
++     * @param  array<int, string>  $capabilities
++     */
++    private function membership(string $userId, string $role, array $capabilities): void
++    {
++        $existing = DB::table('provider_memberships')
++            ->where('provider_id', $this->providerId)
++            ->where('user_id', $userId)
++            ->value('id');
++
++        $membershipId = is_string($existing) ? $existing : (string) Str::uuid();
++        $now = now();
++
++        if (! is_string($existing)) {
++            DB::table('provider_memberships')->insert([
++                'id' => $membershipId,
++                'provider_id' => $this->providerId,
++                'user_id' => $userId,
++                'status' => 'active',
++                'starts_at' => $now,
++                'created_at' => $now,
++                'updated_at' => $now,
++            ]);
++        }
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $this->providerId,
++            'membership_id' => $membershipId,
++            'role' => $role,
++            'branch_id' => null,
++            'status' => 'active',
++            'starts_at' => $now,
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        foreach ($capabilities as $capability) {
++            DB::table('provider_capability_assignments')->insert([
++                'id' => (string) Str::uuid(),
++                'provider_id' => $this->providerId,
++                'membership_id' => $membershipId,
++                'capability' => $capability,
++                'branch_id' => null,
++                'status' => 'active',
++                'starts_at' => $now,
++                'created_at' => $now,
++                'updated_at' => $now,
++            ]);
++        }
++    }
++
++    private function doctorProfile(string $userId, string $specialty): string
++    {
++        $existing = DB::table('doctor_profiles')->where('user_id', $userId)->value('id');
++
++        if (is_string($existing)) {
++            return $existing;
++        }
++
++        $id = (string) Str::uuid();
++        $now = now();
++
++        DB::table('doctor_profiles')->insert([
++            'id' => $id,
++            'user_id' => $userId,
++            'specialty' => $specialty,
++            'status' => 'active',
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        DB::table('doctor_provider_affiliations')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $this->providerId,
++            'doctor_profile_id' => $id,
++            'branch_id' => $this->branchId,
++            'status' => 'active',
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        return $id;
++    }
++
++    private function service(): string
++    {
++        $existing = DB::table('provider_services')
++            ->where('provider_id', $this->providerId)
++            ->where('service_code', 'CONSULT')
++            ->value('id');
++
++        if (is_string($existing)) {
++            return $existing;
++        }
++
++        $id = (string) Str::uuid();
++
++        DB::table('provider_services')->insert([
++            'id' => $id,
++            'provider_id' => $this->providerId,
++            'service_code' => 'CONSULT',
++            'name_ar' => 'كشف',
++            'name_en' => 'Consultation',
++            'default_duration_minutes' => 30,
++            'status' => 'active',
++        ]);
++
++        return $id;
++    }
++
++    private function offering(string $doctorId, string $serviceId, int $index): string
++    {
++        $existing = DB::table('doctor_service_branches')
++            ->where('provider_id', $this->providerId)
++            ->where('doctor_profile_id', $doctorId)
++            ->value('id');
++
++        if (is_string($existing)) {
++            return $existing;
++        }
++
++        $id = (string) Str::uuid();
++
++        DB::table('doctor_service_branches')->insert([
++            'id' => $id,
++            'provider_id' => $this->providerId,
++            'branch_id' => $this->branchId,
++            'doctor_profile_id' => $doctorId,
++            'provider_service_id' => $serviceId,
++            'booking_mode' => 'instant',
++            'duration_minutes' => 30,
++            'price_minor' => $index === 0 ? 30000 : 25000,
++            'currency' => 'EGP',
++            'collection_policy' => 'pay_at_clinic',
++            'status' => 'active',
++        ]);
++
++        return $id;
++    }
++
++    private function week(string $offeringId): void
++    {
++        $existing = DB::table('doctor_schedules')
++            ->where('provider_id', $this->providerId)
++            ->where('offering_id', $offeringId)
++            ->where('schedule_version', 1)
++            ->value('id');
++
++        if (is_string($existing)) {
++            return;
++        }
++
++        $id = (string) Str::uuid();
++        $now = now();
++
++        DB::table('doctor_schedules')->insert([
++            'id' => $id,
++            'provider_id' => $this->providerId,
++            'offering_id' => $offeringId,
++            'schedule_version' => 1,
++            'timezone' => 'Africa/Cairo',
++            'status' => 'published',
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        for ($weekday = 0; $weekday < 7; $weekday++) {
++            DB::table('doctor_schedule_rules')->insert([
++                'id' => (string) Str::uuid(),
++                'provider_id' => $this->providerId,
++                'schedule_id' => $id,
++                'weekday' => $weekday,
++                'local_start' => '09:00:00',
++                'local_end' => '14:00:00',
++                'created_at' => $now,
++                'updated_at' => $now,
++            ]);
++        }
++    }
++
++    private function slots(string $offeringId): void
++    {
++        $day = now('Africa/Cairo')->startOfDay();
++
++        for ($offset = 0; $offset < 7; $offset++) {
++            $date = $day->addDays($offset);
++
++            for ($hour = 9; $hour < 14; $hour++) {
++                $startsAt = $date->setTime($hour, 0)->utc();
++
++                $exists = DB::table('appointment_slots')
++                    ->where('provider_id', $this->providerId)
++                    ->where('offering_id', $offeringId)
++                    ->where('starts_at', $startsAt->toDateTimeString())
++                    ->exists();
++
++                if ($exists) {
++                    continue;
++                }
++
++                DB::table('appointment_slots')->insert([
++                    'id' => (string) Str::uuid(),
++                    'provider_id' => $this->providerId,
++                    'branch_id' => $this->branchId,
++                    'offering_id' => $offeringId,
++                    'schedule_version' => 1,
++                    'starts_at' => $startsAt->toDateTimeString(),
++                    'ends_at' => $startsAt->addMinutes(30)->toDateTimeString(),
++                    'capacity' => 1,
++                    'status' => 'open',
++                ]);
++            }
++        }
++    }
++
++    /**
++     * Three visits at the desk today: one waiting for arrival, one already checked in,
++     * and one the doctor has started - enough for the desk to show its flow.
++     */
++    private function todaysAppointments(): void
++    {
++        $existing = DB::table('appointments')->where('provider_id', $this->providerId)->count();
++
++        if ($existing > 0) {
++            return;
++        }
++
++        $offering = DB::table('doctor_service_branches')
++            ->where('provider_id', $this->providerId)
++            ->orderBy('created_at')
++            ->first(['id', 'doctor_profile_id', 'price_minor', 'currency', 'duration_minutes']);
++
++        if ($offering === null) {
++            return;
++        }
++
++        $patients = [
++            ['منى فؤاد', '+201000000201', 'confirmed'],
++            ['أحمد سمير', '+201000000202', 'checked_in'],
++            ['هدى كامل', '+201000000203', 'in_progress'],
++        ];
++
++        $day = now('Africa/Cairo')->startOfDay();
++
++        foreach ($patients as $index => [$name, $phone, $status]) {
++            $userId = $this->account('patient'.($index + 1).'@clinicflow.test', $name, $phone, 'patient');
++
++            $patientId = DB::table('patients')->where('user_id', $userId)->value('id');
++
++            if (! is_string($patientId)) {
++                $patientId = (string) Str::uuid();
++
++                DB::table('patients')->insert([
++                    'id' => $patientId,
++                    'user_id' => $userId,
++                    'display_name' => $name,
++                    'phone' => $phone,
++                    'locale' => 'ar',
++                    'status' => 'active',
++                    'created_at' => now(),
++                    'updated_at' => now(),
++                ]);
++            }
++
++            $startsAt = $day->addHours(10 + $index)->utc();
++
++            DB::table('appointments')->insert([
++                'id' => (string) Str::uuid(),
++                'booking_reference' => 'CF-'.strtoupper(Str::random(6)),
++                'provider_id' => $this->providerId,
++                'branch_id' => $this->branchId,
++                'patient_id' => $patientId,
++                'doctor_profile_id' => (string) $offering->doctor_profile_id,
++                'offering_id' => (string) $offering->id,
++                'slot_id' => null,
++                'booking_mode' => 'instant',
++                'booking_channel' => 'web',
++                'starts_at' => $startsAt->toDateTimeString(),
++                'ends_at' => $startsAt->addMinutes((int) $offering->duration_minutes)->toDateTimeString(),
++                'duration_minutes' => (int) $offering->duration_minutes,
++                'price_minor' => (int) $offering->price_minor,
++                'currency' => (string) $offering->currency,
++                'status' => $status,
++                'created_at' => now(),
++                'updated_at' => now(),
++            ]);
++        }
++    }
++}
+diff --git a/database/seeders/DatabaseSeeder.php b/database/seeders/DatabaseSeeder.php
+index f5122f9..be880c5 100644
+--- a/database/seeders/DatabaseSeeder.php
++++ b/database/seeders/DatabaseSeeder.php
+@@ -9,14 +9,16 @@
+ /**
+  * What a deployment seeds by default.
+  *
+- * Only the first platform administrator: every other account is created by a person
+- * who is already signed in - a clinic manager hiring their team, a patient registering
+- * themselves - so a seed that invented more would be a set of accounts nobody asked for.
++ * The product is one centre per deployment, so the seed is that centre: عيادة النور
++ * with its branch, its manager and receptionist, its doctors and their services, a
++ * published week and today's visits. The platform administrator is seeded too, but it
++ * is an internal account: the web surface has no platform layer to sign in to.
+  */
+ final class DatabaseSeeder extends Seeder
+ {
+     public function run(): void
+     {
+         $this->call(PlatformAdminSeeder::class);
++        $this->call(ClinicSeeder::class);
+     }
+ }
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index e2816d5..0528e0d 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -134,6 +134,7 @@
+         'group_admin' => 'الإدارة',
+     ],
+     'roles' => [
++        'patient' => 'مريض',
+         'provider_supervisor' => 'مدير عيادة',
+         'doctor' => 'طبيب',
+         'booking_employee' => 'موظف حجز',
+@@ -163,7 +164,6 @@
+         'empty' => 'لا توجد مواعيد اليوم في هذا الفرع.',
+         'empty_hint' => 'تظهر المواعيد هنا فور تأكيد الحجز. راجع الفرع الآخر أو جدول الأسبوع.',
+         'gate_closed' => 'تحويلات المواعيد مقفولة في هذه البيئة (G-06).',
+-        'past_note' => ':count مواعيد النهاردة فات وقتها ومش في القائمة.',
+         'collect' => 'تحصيل الدفع',
+         'collected' => 'تم تسجيل الدفع. الزيارة جاهزة للبدء.',
+         'already_paid' => 'هذه الزيارة مدفوعة بالفعل.',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 4b328c4..38c241a 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -134,6 +134,7 @@
+         'group_admin' => 'Administration',
+     ],
+     'roles' => [
++        'patient' => 'Patient',
+         'provider_supervisor' => 'Clinic manager',
+         'doctor' => 'Doctor',
+         'booking_employee' => 'Booking employee',
+@@ -163,7 +164,6 @@
+         'empty' => 'No appointments today in this branch.',
+         'empty_hint' => 'Appointments appear here as soon as they are confirmed. Check the other branch or the week schedule.',
+         'gate_closed' => 'Appointment transitions are closed in this environment (G-06).',
+-        'past_note' => ':count visits today have already passed their time and are no longer in this list.',
+         'collect' => 'Collect payment',
+         'collected' => 'The payment is recorded. The visit can start.',
+         'already_paid' => 'This visit is already paid for.',
+diff --git a/tests/Feature/Web/SingleClinicTest.php b/tests/Feature/Web/SingleClinicTest.php
+new file mode 100644
+index 0000000..078d9f3
+--- /dev/null
++++ b/tests/Feature/Web/SingleClinicTest.php
+@@ -0,0 +1,99 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Web;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * One centre per deployment.
++ *
++ * The product is a single clinic's system: the centre comes from configuration, the
++ * dashboard opens on it, and the web surface has no clinic list, no provider picker and
++ * no platform screen. A deployment that names no centre keeps the workspace list, which
++ * is what a development database without a seed needs.
++ */
++final class SingleClinicTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_dashboard_opens_on_the_configured_centre_for_its_staff(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $user = $this->makeUser();
++        $membership = $this->makeMembership($provider, $user);
++
++        DB::table('provider_capability_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'membership_id' => $membership,
++            'capability' => 'operations',
++            'branch_id' => $branch,
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        config(['clinic.provider_id' => $provider]);
++
++        $this->actingAs(User::query()->findOrFail($user));
++
++        // No list to choose from: the desk of the configured centre is the dashboard.
++        $this->get('/app')->assertRedirect(route('desk', ['provider' => $provider, 'branch' => $branch]));
++    }
++
++    public function test_a_manager_lands_on_the_clinic_screen_of_that_centre(): void
++    {
++        $provider = $this->makeProvider();
++        $user = $this->makeUser();
++        $membership = $this->makeMembership($provider, $user);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'membership_id' => $membership,
++            'role' => 'provider_supervisor',
++            'branch_id' => null,
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        config(['clinic.provider_id' => $provider]);
++
++        $this->actingAs(User::query()->findOrFail($user));
++
++        $this->get('/app')->assertRedirect(route('admin', ['provider' => $provider]));
++    }
++
++    public function test_a_patient_lands_on_their_own_visits(): void
++    {
++        $provider = $this->makeProvider();
++        $user = $this->makeUser();
++
++        config(['clinic.provider_id' => $provider]);
++
++        $this->actingAs(User::query()->findOrFail($user));
++
++        $this->get('/app')->assertRedirect(route('patient.appointments'));
++    }
++
++    public function test_a_deployment_that_names_no_centre_keeps_the_workspace_list(): void
++    {
++        config(['clinic.provider_id' => null]);
++
++        $this->actingAs(User::query()->findOrFail($this->makeUser()));
++
++        $this->get('/app')->assertOk()->assertSee(__('app.no_workspace'));
++    }
++}
