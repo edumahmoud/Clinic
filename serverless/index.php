@@ -33,7 +33,7 @@ if ($path === '/v1' || str_starts_with($path, '/v1/')) {
     $_SERVER['REQUEST_URI'] = '/api'.$path.($query !== '' ? '?'.$query : '');
 }
 
-if (str_contains((string) ($_SERVER['REQUEST_URI'] ?? ''), '__diag')) {
+if (isset($_GET['__diag'])) {
     header('Content-Type: application/json');
     echo json_encode([
         'REQUEST_URI' => $_SERVER['REQUEST_URI'] ?? null,
