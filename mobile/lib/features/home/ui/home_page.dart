@@ -318,9 +318,9 @@ class NextAppointmentCard extends StatelessWidget {
             end: hasFace ? 112 : AppSpacing.lg,
           ),
           decoration: BoxDecoration(
-            // The palette's coral, with the doctor's name big and bold enough
-            // to carry white on it (large text clears 3:1).
-            color: AppColors.coralLight,
+            // The palette's own coral. Every word on it is white: dark ink on
+            // a warm surface is tiring to read.
+            color: AppColors.coral,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -331,14 +331,14 @@ class NextAppointmentCard extends StatelessWidget {
                   const Icon(
                     Icons.event_note_rounded,
                     size: 16,
-                    color: Color(0xCC1F2A33),
+                    color: Color(0xEBFFFFFF),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Text(
                     l10n.t('home.nextAppointment'),
                     style: const TextStyle(
                       fontSize: 12,
-                      color: Color(0xCC1F2A33),
+                      color: Color(0xEBFFFFFF),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -361,7 +361,11 @@ class NextAppointmentCard extends StatelessWidget {
                   if (view!.serviceName != null) view!.serviceName!,
                   if (view!.providerName != null) view!.providerName!,
                 ].join(' · '),
-                style: const TextStyle(fontSize: 13, color: Color(0xE61F2A33)),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xEBFFFFFF),
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
               Row(
@@ -369,7 +373,7 @@ class NextAppointmentCard extends StatelessWidget {
                   const Icon(
                     Icons.schedule_rounded,
                     size: 16,
-                    color: Color(0xCC1F2A33),
+                    color: Color(0xEBFFFFFF),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(

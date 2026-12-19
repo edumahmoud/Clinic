@@ -88,6 +88,7 @@ class Offering {
     this.doctorSpecialty,
     this.doctorPhotoUrl,
     this.doctorGender,
+    this.doctorCardColor,
     this.branchAddress,
     this.branchPhone,
     this.branchOpeningHours,
@@ -112,6 +113,10 @@ class Offering {
   final String? doctorSpecialty;
   final String? doctorPhotoUrl;
   final String? doctorGender;
+
+  /// The colour the centre chose for this doctor's card, as `#RRGGBB`. The app
+  /// draws the card in it; the doctor's own choice, not a rotation.
+  final String? doctorCardColor;
   final String? branchAddress;
   final String? branchPhone;
   final String? branchOpeningHours;
@@ -135,6 +140,8 @@ class Offering {
         doctorSpecialty: json['doctor_specialty'] as String?,
         doctorPhotoUrl: json['doctor_photo_url'] as String?,
         doctorGender: json['doctor_gender'] as String?,
+        doctorCardColor: (json['doctor_card_color'] as String?) ??
+            (json['card_color'] as String?),
         branchAddress: json['branch_address'] as String?,
         branchPhone: json['branch_phone'] as String?,
         branchOpeningHours: json['branch_opening_hours'] as String?,
@@ -157,6 +164,7 @@ class Offering {
         if (doctorSpecialty != null) 'doctor_specialty': doctorSpecialty,
         if (doctorPhotoUrl != null) 'doctor_photo_url': doctorPhotoUrl,
         if (doctorGender != null) 'doctor_gender': doctorGender,
+        if (doctorCardColor != null) 'doctor_card_color': doctorCardColor,
         if (branchAddress != null) 'branch_address': branchAddress,
         if (branchPhone != null) 'branch_phone': branchPhone,
         if (branchOpeningHours != null) 'branch_opening_hours': branchOpeningHours,

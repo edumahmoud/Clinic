@@ -23,6 +23,7 @@ class CenterDoctor {
     this.specialty,
     this.photoUrl,
     this.gender,
+    this.cardColor,
   });
 
   final String id;
@@ -35,6 +36,9 @@ class CenterDoctor {
   final String? specialty;
   final String? photoUrl;
   final String? gender;
+
+  /// The colour the centre gave this doctor's card, or null when it gave none.
+  final String? cardColor;
 
   String get initials => initialsOf(name);
 
@@ -84,6 +88,7 @@ List<CenterDoctor> groupDoctors(ClinicCatalogue catalogue, String locale) {
         specialty: _first(offerings, (Offering o) => o.doctorSpecialty),
         photoUrl: _first(offerings, (Offering o) => o.doctorPhotoUrl),
         gender: _first(offerings, (Offering o) => o.doctorGender),
+        cardColor: _first(offerings, (Offering o) => o.doctorCardColor),
       ),
     );
   }
@@ -238,16 +243,17 @@ class _DoctorsPageState extends State<DoctorsPage> {
                               icon: Icons.search_off_rounded,
                             ),
                           ),
-                        ...found.map(
-                          (CenterDoctor doctor) => Padding(
+                        ...found.asMap().entries.map(
+                          (MapEntry<int, CenterDoctor> entry) => Padding(
                             padding: const EdgeInsets.only(bottom: AppSpacing.md),
                             child: DoctorCard(
-                              doctor: doctor,
+                              doctor: entry.value,
                               locale: locale,
+                              cardColor: entry.value.cardColor,
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => DoctorPage(
-                                    doctor: doctor,
+                                    doctor: entry.value,
                                     providerName:
                                         widget.providerName ?? AppConfig.brandName,
                                     catalogue: catalogue,
@@ -267,16 +273,60 @@ class _DoctorsPageState extends State<DoctorsPage> {
   }
 }
 
+/// A card colour from the API (`#RRGGBB`, or bare hex) as a Color.
+Color? parseCardColor(String? value) {
+  final text = (value ?? '').trim().replaceFirst('#', '');
+  if (text.length != 6) {
+    return null;
+  }
+  final int? rgb = int.tryParse(text, radix: 16);
+  return rgb == null ? null : Color(0xFF000000 | rgb);
+}
+
+/// The palette a doctor's card is drawn from when the centre chose no colour.
+const List<Color> kDoctorCardPalette = <Color>[
+  AppColors.teal,
+  AppColors.peach,
+  AppColors.lime,
+  AppColors.coralLight,
+];
+
+/// A doctor's colour: the one the centre chose, or one from the palette picked
+/// by their id — the same doctor gets the same colour on every build.
+Color doctorCardColor(String? chosen, String id) {
+  final parsed = parseCardColor(chosen);
+  if (parsed != null) {
+    return parsed;
+  }
+  final seed = id.isEmpty
+      ? 0
+      : id.codeUnits.fold<int>(0, (int sum, int unit) => sum + unit);
+  return kDoctorCardPalette[seed % kDoctorCardPalette.length];
+}
+
+/// The card's face: the doctor's colour at 14%, light enough for dark ink.
+Color doctorTint(String? chosen, String id) =>
+    doctorCardColor(chosen, id).withValues(alpha: 0.14);
+
+/// The same colour as a hairline edge.
+Color doctorTintBorder(String? chosen, String id) =>
+    doctorCardColor(chosen, id).withValues(alpha: 0.35);
+
 class DoctorCard extends StatelessWidget {
   const DoctorCard({
     required this.doctor,
     required this.locale,
     required this.onTap,
+    this.cardColor,
   });
 
   final CenterDoctor doctor;
   final String locale;
   final VoidCallback onTap;
+
+  /// The centre's colour for this doctor's card. Null wears the palette's
+  /// teal.
+  final String? cardColor;
 
   @override
   Widget build(BuildContext context) {
@@ -290,8 +340,9 @@ class DoctorCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(AppSpacing.lg),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(color: AppColors.border),
+            color: doctorTint(cardColor, doctor.id),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: doctorTintBorder(cardColor, doctor.id)),
           ),
           child: Row(
             children: <Widget>[
