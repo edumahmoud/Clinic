@@ -1059,6 +1059,57 @@ void main() {
     );
   });
 
+  // A booking the API refuses because the phone is not confirmed: the reason,
+  // and the one button that fixes it, instead of a banner over a live button.
+  testWidgets('golden: a booking the phone blocks, Arabic', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend()..refuseBookingForPhone = true;
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(
+        ConfirmBookingPage(
+          offering: _offering(),
+          slot: Slot.fromJson(<String, dynamic>{
+            'id': 'slot-1',
+            'starts_at': '2027-03-10T08:00:00Z',
+            'ends_at': '2027-03-10T08:30:00Z',
+          }),
+          providerName: 'مركز إتقان لطب الأسنان',
+          serviceName: 'متابعة',
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'تأكيد الحجز'));
+    await _settle(tester);
+    await tester.drag(find.byType(ListView), const Offset(0, -260));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/48_booking_phone_blocked_ar.png'),
+    );
+  });
+
+  // The code screen opened from a screen the patient is already on: it asks
+  // for the code itself and hands the answer back.
+  testWidgets('golden: confirming the number, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(
+      harness.screen(
+        const VerificationCodePage.forPhone(phone: '+201555614624'),
+      ),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/49_phone_verify_ar.png'),
+    );
+  });
+
   // The next-appointment card with a doctor's face on it. A test cannot load a
   // network photo, so the seat shows the initials disc; on a phone the same
   // circle holds the photo, cropped to it.

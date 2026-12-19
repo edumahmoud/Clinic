@@ -607,7 +607,11 @@ class _DepartmentRow extends StatelessWidget {
 
   static const double _size = 76;
   static const double _captionGap = 6;
-  static const double _captionHeight = 36;
+
+  /// Room for the name on two lines and the count under it. The name wraps
+  /// instead of shrinking to a speck: a department the centre named "أسنان
+  /// أطفال" is read, not guessed.
+  static const double _captionHeight = 42;
 
   /// The department's picture: the app's own photograph for the category its
   /// name falls in, and a fixed icon when the name is one the app cannot place
@@ -673,18 +677,16 @@ class _DepartmentRow extends StatelessWidget {
                     height: _captionHeight,
                     child: Column(
                       children: <Widget>[
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            department.name,
-                            maxLines: 1,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.text,
-                            ),
+                        Text(
+                          department.name,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            height: 1.15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.text,
                           ),
                         ),
                         const SizedBox(height: 1),

@@ -60,10 +60,23 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   String? _sendError;
   bool _sending = false;
 
+  bool _started = false;
+
   @override
   void initState() {
     super.initState();
     _challenge = widget.challenge;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The first ask needs the app around it, which is only reachable from
+    // here, not from initState.
+    if (_started) {
+      return;
+    }
+    _started = true;
     if (_challenge != null) {
       _afterChallenge();
     } else {

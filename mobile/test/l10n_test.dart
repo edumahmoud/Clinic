@@ -76,9 +76,11 @@ void main() {
     }
   });
 
-  test('an unknown status code is shown as itself', () {
+  test('an unknown status code is shown as words, not as a code', () {
     const l10n = L10n(Locale('ar'));
+    const english = L10n(Locale('en'));
     expect(l10n.status('confirmed'), isNotEmpty);
-    expect(l10n.status('something_new'), 'something_new');
+    expect(l10n.status('something_new'), 'something new');
+    expect(english.status('something_new'), 'Something new');
   });
 }

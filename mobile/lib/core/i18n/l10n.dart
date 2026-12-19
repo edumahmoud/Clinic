@@ -68,7 +68,17 @@ class L10n {
   /// as a missing-translation key.
   String status(String code) {
     final key = 'status.$code';
-    return strings[tag]?[key] ?? strings['ar']![key] ?? code;
+    final String? known =
+        strings[tag]?[key] ?? strings['ar']![key] ?? strings['en']![key];
+    if (known != null) {
+      return known;
+    }
+    // A code the app has no sentence for: its words, never the underscores.
+    final String words = code.replaceAll('_', ' ').trim();
+    if (words.isEmpty) {
+      return code;
+    }
+    return isArabic ? words : '${words[0].toUpperCase()}${words.substring(1)}';
   }
 
   static const Map<String, Map<String, String>> strings = kStrings;
