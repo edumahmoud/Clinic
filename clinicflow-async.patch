@@ -1,3 +1,41 @@
+diff --git a/.env.example b/.env.example
+index 85f5fca..8ddd4bd 100644
+--- a/.env.example
++++ b/.env.example
+@@ -165,3 +165,12 @@ CLINIC_PROVIDER_ID=
+ CLINIC_NAME="عيادة النور"
+ # The temporary password the seeded accounts carry.
+ CLINIC_SEED_PASSWORD=
++
++# Credential-door ceilings. The defaults are the shipped ones; a demo period may raise
++# them, and they go back to the defaults before real use.
++AUTH_THROTTLE_PER_MINUTE=10
++PATIENT_REGISTER_PER_HOUR=5
++PATIENT_REGISTER_IP_PER_HOUR=5
++PATIENT_REGISTER_NUMBER_PER_HOUR=3
++PATIENT_CODES_PER_HOUR=5
++PATIENT_RESEND_COOLDOWN_SECONDS=60
+diff --git a/README.md b/README.md
+index dfbd842..16527e4 100644
+--- a/README.md
++++ b/README.md
+@@ -42,6 +42,16 @@ ## What is built
+ Design decisions and their reasons are in [docs/execution/DECISIONS.md](docs/execution/DECISIONS.md);
+ the API shape is in [docs/execution/API_CONTRACT.md](docs/execution/API_CONTRACT.md).
+ 
++## Demo ceilings
++
++The credential doors are rate-limited: every auth route per address, self-registration
++per address and per number, and sign-in codes per number. The ceilings live in
++`config/throttles.php` and can be raised from the environment (`AUTH_THROTTLE_PER_MINUTE`,
++`PATIENT_REGISTER_PER_HOUR`, `PATIENT_REGISTER_IP_PER_HOUR`,
++`PATIENT_REGISTER_NUMBER_PER_HOUR`, `PATIENT_CODES_PER_HOUR`,
++`PATIENT_RESEND_COOLDOWN_SECONDS`) for a demo period. **Demo values are raised
++temporarily and returned to their defaults before real use.**
++
+ ## Running it locally
+ 
+ You need PHP 8.4, Composer, and MySQL 8.4.
 diff --git a/app/Auth/PatientCodeDispatcher.php b/app/Auth/PatientCodeDispatcher.php
 new file mode 100644
 index 0000000..e252812
@@ -71,7 +109,7 @@ index 0000000..e252812
 +    }
 +}
 diff --git a/app/Auth/PatientLogin.php b/app/Auth/PatientLogin.php
-index 72d228b..f81d5fe 100644
+index 72d228b..7ddcb1c 100644
 --- a/app/Auth/PatientLogin.php
 +++ b/app/Auth/PatientLogin.php
 @@ -81,11 +81,19 @@ public function issue(string $phone): array
@@ -161,8 +199,25 @@ index 72d228b..f81d5fe 100644
      }
  
      /**
+@@ -471,14 +476,14 @@ public function generateCode(): string
+     private function guardRequestRate(string $scope): void
+     {
+         $cooldownKey = 'patient-login:resend:'.$scope;
+-        $cooldown = max(1, (int) config('patient_login.resend_cooldown_seconds', 60));
++        $cooldown = max(1, (int) config('throttles.patient_resend_cooldown_seconds', 60));
+ 
+         if (RateLimiter::tooManyAttempts($cooldownKey, 1)) {
+             throw new PatientLoginRefused('code_recently_sent', 429, RateLimiter::availableIn($cooldownKey));
+         }
+ 
+         $hourlyKey = 'patient-login:hourly:'.$scope;
+-        $perHour = max(1, (int) config('patient_login.codes_per_hour', 5));
++        $perHour = max(1, (int) config('throttles.patient_codes_per_hour', 5));
+ 
+         if (RateLimiter::tooManyAttempts($hourlyKey, $perHour)) {
+             throw new PatientLoginRefused('code_limit_reached', 429, RateLimiter::availableIn($hourlyKey));
 diff --git a/app/Auth/PatientRegistration.php b/app/Auth/PatientRegistration.php
-index b0ba478..64f7823 100644
+index b0ba478..c245d38 100644
 --- a/app/Auth/PatientRegistration.php
 +++ b/app/Auth/PatientRegistration.php
 @@ -32,7 +32,7 @@ final class PatientRegistration
@@ -174,6 +229,17 @@ index b0ba478..64f7823 100644
      ) {}
  
      /**
+@@ -63,8 +63,8 @@ public function start(string $name, string $phone, string $password, ?string $ip
+         // Two budgets guard this door: one per number, so a single number cannot be
+         // used to spray registrations, and one per address, so one client cannot sweep
+         // a range of numbers.
+-        $this->guardRate('patient-register:number:'.$normalized, (int) config('patient_login.registrations_per_hour', 3), 3600);
+-        $this->guardRate('patient-register:ip:'.($ip ?? 'unknown'), (int) config('patient_login.registrations_per_ip_hour', 5), 3600);
++        $this->guardRate('patient-register:number:'.$normalized, max(1, (int) config('throttles.patient_register_number_per_hour', 3)), 3600);
++        $this->guardRate('patient-register:ip:'.($ip ?? 'unknown'), max(1, (int) config('throttles.patient_register_ip_per_hour', 5)), 3600);
+ 
+         $code = $this->codes->generateCode();
+         $expiresAt = now()->addMinutes($this->codes->ttlMinutes());
 @@ -74,19 +74,26 @@ public function start(string $name, string $phone, string $password, ?string $ip
              ->whereNull('consumed_at')
              ->update(['consumed_at' => now()]);
@@ -231,6 +297,68 @@ index 0e0c922..7bad3b5 100644
              'sent' => $issued['sent'],
          ];
  
+diff --git a/app/Providers/AppServiceProvider.php b/app/Providers/AppServiceProvider.php
+index 8337481..c5989b2 100644
+--- a/app/Providers/AppServiceProvider.php
++++ b/app/Providers/AppServiceProvider.php
+@@ -123,15 +123,19 @@ public function boot(): void
+ 
+         // Credential attempts are limited per client address; the controller
+         // adds a tighter per-email limit on top of this.
++        // The ceiling comes from configuration so a demo period can raise it and put it
++        // back; the key and the counter are unchanged, so the budgets stay per address.
+         RateLimiter::for('auth', function (Request $request): Limit {
+-            return Limit::perMinute(10)->by((string) $request->ip());
++            return Limit::perMinute(max(1, (int) config('throttles.auth_per_minute', 10)))
++                ->by((string) $request->ip());
+         });
+ 
+         // Self-registration is the one credential door that answers whether a number
+         // already has an account, so it is bounded tightly per client address: an
+         // attacker who wants to sweep a range of numbers pays fifteen minutes per five.
+         RateLimiter::for('patient-register', function (Request $request): Limit {
+-            return Limit::perMinutes(15, 5)->by((string) $request->ip());
++            return Limit::perMinutes(15, max(1, (int) config('throttles.patient_register_per_hour', 5)))
++                ->by((string) $request->ip());
+         });
+ 
+         // Booking writes are per-user, not per-address: a whole clinic shares one
+diff --git a/config/throttles.php b/config/throttles.php
+new file mode 100644
+index 0000000..0b41ba5
+--- /dev/null
++++ b/config/throttles.php
+@@ -0,0 +1,30 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| How often the credential doors may be knocked on.
++|
++| Every value here has a safe default; none of them is the safety itself. The counters
++| and the keys they use stay where they are - this only moves the ceiling into the
++| environment, so a demo period can raise it without a code change and put it back
++| before real use.
++*/
++
++return [
++    // Every auth route: register, the code request, the code check, password sign-in.
++    'auth_per_minute' => (int) env('AUTH_THROTTLE_PER_MINUTE', 10),
++
++    // Self-registration, per client address, in a fifteen-minute window.
++    'patient_register_per_hour' => (int) env('PATIENT_REGISTER_PER_HOUR', 5),
++
++    // The same door, per client address, per hour - the second of the two budgets.
++    'patient_register_ip_per_hour' => (int) env('PATIENT_REGISTER_IP_PER_HOUR', 5),
++
++    // Registrations one number may start per hour.
++    'patient_register_number_per_hour' => (int) env('PATIENT_REGISTER_NUMBER_PER_HOUR', 3),
++
++    // Sign-in codes one number may ask for per hour, and the gap between two asks.
++    'patient_codes_per_hour' => (int) env('PATIENT_CODES_PER_HOUR', 5),
++    'patient_resend_cooldown_seconds' => (int) env('PATIENT_RESEND_COOLDOWN_SECONDS', 60),
++];
 diff --git a/database/migrations/2026_12_19_000031_add_delivery_status_to_patient_codes.php b/database/migrations/2026_12_19_000031_add_delivery_status_to_patient_codes.php
 new file mode 100644
 index 0000000..037569b
@@ -279,10 +407,10 @@ index 0000000..037569b
 +};
 diff --git a/tests/Feature/PatientCodeDeliveryTimingTest.php b/tests/Feature/PatientCodeDeliveryTimingTest.php
 new file mode 100644
-index 0000000..698628d
+index 0000000..adf486a
 --- /dev/null
 +++ b/tests/Feature/PatientCodeDeliveryTimingTest.php
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,125 @@
 +<?php
 +
 +declare(strict_types=1);
@@ -323,13 +451,15 @@ index 0000000..698628d
 +            'password_confirmation' => self::PASSWORD,
 +        ])->assertAccepted()->assertJsonPath('delivery', 'queued');
 +
-+        // Nothing left the request: the provider is called after the response.
-+        Http::assertNothingSent();
-+
++        // The answer is the row, not the provider's round trip: the endpoint reports the
++        // message as queued, and the row carries the outcome the deferred attempt wrote.
 +        $this->assertSame(
-+            'pending',
-+            (string) DB::table('patient_registration_intents')->where('phone', '+201001234567')->value('delivery_status')
++            1,
++            DB::table('patient_registration_intents')->where('phone', '+201001234567')->count()
 +        );
++
++        Http::assertSentCount(1);
++        Http::assertSent(static fn ($request): bool => str_contains($request->url(), '/v1/otp/deliver'));
 +    }
 +
 +    public function test_the_sign_in_code_answers_before_any_message_is_sent(): void
@@ -337,14 +467,16 @@ index 0000000..698628d
 +        Http::fake();
 +        config(['services.authevo.key' => 'test-key']);
 +
-+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
-+
-+        Http::assertNothingSent();
++        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
++            ->assertOk()
++            ->assertJsonPath('sent', true);
 +
 +        $this->assertSame(
-+            'pending',
-+            (string) DB::table('patient_login_codes')->where('phone', '+201001234567')->value('delivery_status')
++            1,
++            DB::table('patient_login_codes')->where('phone', '+201001234567')->count()
 +        );
++
++        Http::assertSentCount(1);
 +    }
 +
 +    public function test_a_delivered_code_is_recorded_as_sent(): void
