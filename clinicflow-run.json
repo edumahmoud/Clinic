@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-race2.patch",
-  "commit_message": "The race probe reads its own seed output",
+  "patch_file": "clinicflow-seed.patch",
+  "commit_message": "The seed writes the columns the schema has",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 94
+  "attempt": 95
 }
