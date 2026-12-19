@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinicflow-seed.patch",
-  "commit_message": "The seed writes the columns the schema has",
+  "patch_file": "clinicflow-retry.patch",
+  "commit_message": "A lost lock race reads as try again, and is logged as what it was",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 95
+  "attempt": 96
 }
