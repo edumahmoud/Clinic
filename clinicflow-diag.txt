@@ -1,38 +1,20 @@
 === tests log (tail) ===
-  [32;1m✓[39;22m[90m [39m[90mchecking in moves the appointment through the state machine[39m[90m         [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90man action on an appointment in another branch is refused[39m[90m            [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe gate closes the actions the same way it closes the api[39m[90m          [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma visit whose time has passed leaves the desk list[39m[90m                  [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe day boundary is the branchs midnight and not utcs[39m[90m               [39m [90m0.03s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
-  [32;1m✓[39;22m[90m [39m[90mpublishing a week opens the slots it describes[39m[90m                      [39m [90m0.06s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma day off over a booked patient is refused[39m[90m                          [39m [90m0.03s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SignInTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma valid password starts the session and opens the workspace[39m[90m         [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma wrong password is refused without saying whether the account exis[39m[90m…[39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man inactive account cannot sign in[39m[90m                                  [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe sign in screen is where a guest is sent[39m[90m                         [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe language switch is remembered[39m[90m                                   [39m [90m0.01s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SingleClinicTest[39m
-  [32;1m✓[39;22m[90m [39m[90mthe dashboard opens on the configured centre for its staff[39m[90m          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe dashboard opens on the configured centre for its staff[39m[90m          [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma manager lands on the clinic screen of that centre[39m[90m                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma patient lands on their own visits[39m[90m                                 [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma deployment that names no centre keeps the workspace list[39m[90m          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma deployment that names no centre keeps the workspace list[39m[90m          [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
-  [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
   [32;1m✓[39;22m[90m [39m[90mit lists the clinics and branches the caller belongs to[39m[90m             [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma person with no membership is told so[39m[90m                              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma person with no membership is told so[39m[90m                              [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma slot cannot hold two live reservations[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot hold two live reservations[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma released reservation does not block the slot[39m[90m                      [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man appointment cannot use another tenants branch[39m[90m                    [39m [90m0.01s[39m  
@@ -77,9 +59,9 @@
   [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
   [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.01s[39m  
@@ -96,15 +78,15 @@
   [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
 
@@ -115,9 +97,27 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\EndpointPerformanceTest[22m [90m>[39m the main endpoints stay w…   
+[39;1m  appointments.list runs more queries than its ceiling
+Failed asserting that 17 is equal to 16 or is less than 16.[39;22m
 
-  [90mTests:[39m    [32;1m438 passed[39;22m[90m (1878 assertions)[39m
-  [90mDuration:[39m [39m19.99s[39m
+  at [32mtests/Feature/EndpointPerformanceTest.php[39m:[32m114[39m
+    110▕ 
+    111▕         $this->report();
+    112▕ 
+    113▕         foreach ($this->measurements as $row) {
+  ➜ 114▕             $this->assertLessThanOrEqual(
+    115▕                 self::QUERY_CEILINGS[$row['endpoint']],
+    116▕                 $row['queries'],
+    117▕                 $row['endpoint'].' runs more queries than its ceiling',
+    118▕             );
+
+  [33m1   [39m[39;1mtests/Feature/EndpointPerformanceTest.php[39;22m:[39;1m114[39;22m
+
+
+  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m439 passed[39;22m[90m (1867 assertions)[39m
+  [90mDuration:[39m [39m17.71s[39m
 
 === smoke log (tail) ===
 no smoke log
