@@ -17,6 +17,10 @@
       "dest": "/public/build/$1"
     },
     {
+      "src": "/js/(.*)",
+      "dest": "/public/js/$1"
+    },
+    {
       "src": "/branding/(.*)",
       "dest": "/public/branding/$1"
     },
