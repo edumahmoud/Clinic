@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
+use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
@@ -128,6 +129,14 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.services.index');
             Route::get('providers/{provider}/doctors/{doctor}/schedule', [ScheduleController::class, 'show'])
                 ->name('providers.doctors.schedule');
+
+            // The doctor's week as the clinic reads it: which days, which window on each,
+            // and how long a visit is. The same rules the slots are generated from.
+            Route::get('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'show'])
+                ->name('providers.doctors.availability.show');
+            Route::put('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'update'])
+                ->middleware(['provider.capability:operations', 'throttle:30,1'])
+                ->name('providers.doctors.availability.update');
             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
                 ->name('providers.availability');
             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])

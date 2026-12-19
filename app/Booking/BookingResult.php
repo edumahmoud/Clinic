@@ -34,6 +34,7 @@ final readonly class BookingResult
         'slot_already_reserved' => 'الميعاد ده اتحجز، اختار ميعاد تاني.',
         'slot_not_open' => 'الميعاد ده مش متاح، اختار ميعاد تاني.',
         'slot_not_found' => 'الميعاد ده مش موجود.',
+        'outside_the_doctors_window' => 'الدكتور مش بيعمل في الوقت ده، اختار ميعاد تاني.',
         'doctor_busy' => 'الدكتور مشغول في الوقت ده، اختار ميعاد تاني.',
         'daily_limit_reached' => 'الدكتور وصل للحد الأقصى من الحجوزات في اليوم ده.',
         'offering_not_found' => 'الخدمة دي مش متاحة للحجز.',

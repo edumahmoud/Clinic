@@ -176,6 +176,13 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
                 }
 
+                // The slot must sit inside the week the doctor actually works: an
+                // available day, inside its window, clear of its break. A schedule with
+                // no rules has no week to check against, and is left to the slot itself.
+                if ($this->outsideTheDoctorsWeek($providerId, (string) $lockedRow['offering_id'], (int) $lockedRow['schedule_version'], $startsAt, $endsAt)) {
+                    return new BookingResult('slot_unavailable', null, 'outside_the_doctors_window');
+                }
+
                 // The slot's own schedule version has to be the published one: republishing
                 // a doctor's week retires the old slots, and a stale id must not book a time
                 // the clinic no longer works.
@@ -815,6 +822,83 @@ final class BookingService
      * and the count is taken inside the caller's transaction after the guard row is
      * held, so two writers cannot both see room for the last place.
      */
+    /**
+     * Whether the slot falls outside the doctor's published week.
+     *
+     * The window is the doctor's own, expressed in the schedule's timezone, so the check
+     * is made in local wall-clock time: 09:00 means 09:00 at the clinic, not 09:00 UTC.
+     */
+    private function outsideTheDoctorsWeek(
+        string $providerId,
+        string $offeringId,
+        int $scheduleVersion,
+        CarbonImmutable $startsAt,
+        CarbonImmutable $endsAt
+    ): bool {
+        $schedule = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('schedule_version', $scheduleVersion)
+            ->first(['id', 'timezone']);
+
+        if ($schedule === null) {
+            return false;
+        }
+
+        /** @var array<string, mixed> $scheduleRow */
+        $scheduleRow = (array) $schedule;
+        $scheduleId = (string) $scheduleRow['id'];
+        $timezone = (string) ($scheduleRow['timezone'] ?? 'Africa/Cairo');
+
+        $rules = DB::table('doctor_schedule_rules')
+            ->where('provider_id', $providerId)
+            ->where('schedule_id', $scheduleId)
+            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end']);
+
+        if ($rules->isEmpty()) {
+            return false;
+        }
+
+        $localStart = $startsAt->setTimezone($timezone);
+        $localEnd = $endsAt->setTimezone($timezone);
+
+        foreach ($rules as $rule) {
+            /** @var array<string, mixed> $row */
+            $row = (array) $rule;
+
+            if ((int) $row['weekday'] !== $localStart->dayOfWeek) {
+                continue;
+            }
+
+            $windowStart = $this->atLocalTime($localStart, (string) $row['local_start']);
+            $windowEnd = $this->atLocalTime($localStart, (string) $row['local_end']);
+
+            if ($localStart->lessThan($windowStart) || $localEnd->greaterThan($windowEnd)) {
+                continue;
+            }
+
+            $breakStart = $row['break_start'] === null ? null : $this->atLocalTime($localStart, (string) $row['break_start']);
+            $breakEnd = $row['break_end'] === null ? null : $this->atLocalTime($localStart, (string) $row['break_end']);
+
+            if ($breakStart !== null && $breakEnd !== null
+                && $localStart->lessThan($breakEnd) && $localEnd->greaterThan($breakStart)) {
+                continue;
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** The same day as the slot, at a wall-clock time the rule states. */
+    private function atLocalTime(CarbonImmutable $day, string $time): CarbonImmutable
+    {
+        $parts = explode(':', $time);
+
+        return $day->setTime((int) ($parts[0] ?? 0), (int) ($parts[1] ?? 0));
+    }
+
     private function dailyLimitReached(
         string $providerId,
         string $doctorProfileId,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use Carbon\CarbonImmutable as Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -28,6 +29,9 @@ final class PatientCodeDispatcher
     public const REGISTRATION = 'patient_registration_intents';
 
     public const SIGN_IN = 'patient_login_codes';
+
+    /** How long a message's own answer stays good enough before it is asked again. */
+    private const RECHECK_EVERY_MINUTES = 2;
 
     public function __construct(private readonly PatientCodeDelivery $delivery) {}
 
@@ -93,6 +97,90 @@ final class PatientCodeDispatcher
         return null;
     }
 
+    /**
+     * Ask the provider again about messages it accepted a while ago.
+     *
+     * A number that is not on WhatsApp fails after the request that sent it has gone, so
+     * "sent" is corrected here rather than at send time. Only rows old enough to have an
+     * answer are asked about, and only once per window, so a flush every minute does not
+     * turn into a poll of the provider.
+     *
+     * @return array{checked: int, failed: int}
+     */
+    public function recheck(int $afterSeconds = 120, int $limit = 25): array
+    {
+        $result = ['checked' => 0, 'failed' => 0];
+
+        foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
+            $rows = DB::table($table)
+                ->where('delivery_status', 'sent')
+                ->whereNotNull('authevo_message_id')
+                ->where('created_at', '<=', now()->subSeconds(max(0, $afterSeconds)))
+                ->where(function ($query): void {
+                    $query->whereNull('delivery_checked_at')
+                        ->orWhere('delivery_checked_at', '<=', now()->subMinutes(self::RECHECK_EVERY_MINUTES));
+                })
+                ->orderBy('created_at')
+                ->limit(max(1, $limit))
+                ->get(['id', 'authevo_message_id']);
+
+            foreach ($rows as $row) {
+                /** @var array<string, mixed> $fields */
+                $fields = (array) $row;
+                $result['checked']++;
+                $result[$this->recheckRow($table, (string) $fields['id'], (string) $fields['authevo_message_id'])]++;
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Ask about the one message a client is polling, and correct its row first.
+     *
+     * The client is already waiting on this id, so the answer it gets is the provider's
+     * latest word, not the one the send happened to leave behind.
+     */
+    public function recheckOne(string $id, int $afterSeconds = 120): void
+    {
+        foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
+            $row = DB::table($table)->where('id', $id)->first();
+
+            if ($row === null) {
+                continue;
+            }
+
+            /** @var array<string, mixed> $fields */
+            $fields = (array) $row;
+
+            if ((string) ($fields['delivery_status'] ?? '') !== 'sent') {
+                return;
+            }
+
+            $messageId = $fields['authevo_message_id'] ?? null;
+
+            if (! is_string($messageId) || $messageId === '') {
+                return;
+            }
+
+            $createdAt = $fields['created_at'] ?? null;
+
+            if (is_string($createdAt) && now()->lt(Carbon::parse($createdAt)->addSeconds(max(0, $afterSeconds)))) {
+                return;
+            }
+
+            $checkedAt = $fields['delivery_checked_at'] ?? null;
+
+            if (is_string($checkedAt) && now()->lt(Carbon::parse($checkedAt)->addMinutes(self::RECHECK_EVERY_MINUTES))) {
+                return;
+            }
+
+            $this->recheckRow($table, $id, $messageId);
+
+            return;
+        }
+    }
+
     /** Send one claimed row and write `sent` or `failed` on it. */
     private function deliver(string $table, string $id): string
     {
@@ -109,8 +197,12 @@ final class PatientCodeDispatcher
             return 'failed';
         }
 
+        $messageId = null;
+
         try {
-            $status = $this->delivery->send($payload['phone'], $payload['code']) ? 'sent' : 'failed';
+            $receipt = $this->delivery->deliver($payload['phone'], $payload['code']);
+            $status = $receipt['accepted'] ? 'sent' : 'failed';
+            $messageId = $receipt['message_id'];
         } catch (Throwable $exception) {
             $status = 'failed';
 
@@ -123,6 +215,9 @@ final class PatientCodeDispatcher
         DB::table($table)->where('id', $id)->update([
             'delivery_status' => $status,
             'delivery_payload' => null,
+            // The provider's id stays on the row: it is the handle a late failure is
+            // found by, and the only way to ask about this exact message later.
+            'authevo_message_id' => $messageId,
         ]);
 
         if ($status === 'failed') {
@@ -130,6 +225,31 @@ final class PatientCodeDispatcher
         }
 
         return $status;
+    }
+
+    /** Ask the provider about one message and write the answer on its row. */
+    private function recheckRow(string $table, string $id, string $messageId): string
+    {
+        $answer = $this->delivery->statusOf($messageId);
+
+        if ($answer['status'] !== 'failed') {
+            DB::table($table)->where('id', $id)->update(['delivery_checked_at' => now()]);
+
+            return 'checked';
+        }
+
+        DB::table($table)->where('id', $id)->update([
+            'delivery_status' => 'failed',
+            'failure_reason' => $answer['reason'] ?? 'provider_failed',
+            'delivery_checked_at' => now(),
+        ]);
+
+        Log::warning('patient code delivery failed after the fact', [
+            'row' => $table.'#'.$id,
+            'message_id' => $messageId,
+        ]);
+
+        return 'failed';
     }
 
     /**

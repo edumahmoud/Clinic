@@ -153,7 +153,7 @@ final class MarketplaceController extends Controller
                 ->where('provider_id', $provider)
                 ->where('status', 'active')
                 ->pluck('doctor_profile_id'))
-            ->get(['d.id', 'u.name', 'd.specialty', 'd.gender', 'd.bio', 'd.photo_url'])
+            ->get(['d.id', 'u.name', 'd.specialty', 'd.gender', 'd.bio', 'd.photo_url', 'd.card_color'])
             ->map(static function (object $row): array {
                 /** @var array<string, mixed> $doctor */
                 $doctor = (array) $row;
@@ -215,6 +215,7 @@ final class MarketplaceController extends Controller
                     'doctor_bio' => $doctor['bio'] ?? null,
                     'doctor_photo_url' => $doctor['photo_url'] ?? null,
                     'doctor_avatar_url' => $doctor['photo_url'] ?? null,
+                    'doctor_card_color' => $doctor['card_color'] ?? null,
                     // The same doctor as one object, for a screen that lists doctors
                     // rather than services: the app should not have to stitch the flat
                     // keys back together.
@@ -226,6 +227,7 @@ final class MarketplaceController extends Controller
                         'bio' => $doctor['bio'] ?? null,
                         'photo_url' => $doctor['photo_url'] ?? null,
                         'avatar_url' => $doctor['avatar_url'] ?? null,
+                        'card_color' => $doctor['card_color'] ?? null,
                     ],
                     'branch_name' => $branchId === null ? null : ($branches[$branchId]['name'] ?? null),
                     'branch' => $branchId === null ? null : ($branches[$branchId] ?? null),

@@ -120,6 +120,11 @@ final class PatientAuthController extends Controller
     {
         $data = $request->validate(['delivery_id' => ['required', 'string', 'max:64']]);
 
+        // The provider announces a failure a while after it accepts a message, so the
+        // row is corrected before it is read: a client polling this id must not be told
+        // "sent" about a message that has already failed.
+        $dispatcher->recheckOne((string) $data['delivery_id']);
+
         $status = $dispatcher->status((string) $data['delivery_id']);
 
         if ($status === null) {

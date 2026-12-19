@@ -63,7 +63,17 @@ final class SlotGenerator
 
         /** @var array<string, mixed> $offeringRow */
         $offeringRow = (array) $offering;
-        $duration = max(5, (int) ($offeringRow['duration_minutes'] ?? 30));
+
+        // A visit is the doctor's length, not the service's: the same consultation is
+        // the same minutes under every service name. An offering's own duration is only
+        // the fallback for a doctor who has not been given one.
+        $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
+
+        $doctorDuration = $doctorId === ''
+            ? null
+            : DB::table('doctor_profiles')->where('id', $doctorId)->value('consultation_duration_minutes');
+
+        $duration = max(5, (int) ($doctorDuration ?? $offeringRow['duration_minutes'] ?? 30));
 
         $rules = DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)
@@ -74,7 +84,6 @@ final class SlotGenerator
             return 0;
         }
 
-        $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
         $exceptions = $this->exceptions($providerId, $scheduleId);
         $occupancy = $this->occupancy($doctorId);
 

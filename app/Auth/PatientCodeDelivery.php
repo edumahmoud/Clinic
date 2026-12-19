@@ -26,12 +26,26 @@ final class PatientCodeDelivery
     /** True when the provider accepted the message for delivery. */
     public function send(string $phone, string $code): bool
     {
+        return $this->deliver($phone, $code)['accepted'];
+    }
+
+    /**
+     * Send, and hand back the provider's message id with the answer.
+     *
+     * The id is what a later check needs: "sent" is the provider taking the message, and
+     * a number that is not on WhatsApp fails a second or a minute later, when nothing is
+     * left in the request to notice it.
+     *
+     * @return array{accepted: bool, message_id: string|null}
+     */
+    public function deliver(string $phone, string $code): array
+    {
         $key = (string) config('services.authevo.key', '');
 
         if ($key === '') {
             Log::info('patient login code not delivered: no provider configured', ['phone' => $phone]);
 
-            return false;
+            return ['accepted' => false, 'message_id' => null];
         }
 
         $response = Http::withToken($key)
@@ -52,7 +66,7 @@ final class PatientCodeDelivery
                 'error' => $response->json('error.code'),
             ]);
 
-            return false;
+            return ['accepted' => false, 'message_id' => null];
         }
 
         $messageId = (string) $response->json('data.message_id', '');
@@ -60,14 +74,14 @@ final class PatientCodeDelivery
         // "sent" is the provider accepting the message, not WhatsApp taking it: a number
         // that is not on WhatsApp fails a second later, and the patient waits for a code
         // that will never come. Ask what became of it before calling it delivered.
-        if ($messageId !== '' && ! $this->reachedWhatsApp($messageId, $key)) {
+        if ($messageId !== '' && ! $this->reachedWhatsApp($messageId)) {
             Log::warning('patient login code not delivered', [
                 'phone' => $phone,
                 'message_id' => $messageId,
                 'status' => 'failed',
             ]);
 
-            return false;
+            return ['accepted' => false, 'message_id' => $messageId === '' ? null : $messageId];
         }
 
         Log::info('patient login code delivered', [
@@ -75,7 +89,45 @@ final class PatientCodeDelivery
             'message_id' => $messageId,
         ]);
 
-        return true;
+        return ['accepted' => true, 'message_id' => $messageId === '' ? null : $messageId];
+    }
+
+    /**
+     * What the provider says about one message now.
+     *
+     * `status` is null when the answer could not be read: that is not a failure, it is
+     * not knowing, and the caller decides what to do with it.
+     *
+     * @return array{status: string|null, reason: string|null}
+     */
+    public function statusOf(string $messageId): array
+    {
+        $key = (string) config('services.authevo.key', '');
+
+        if ($key === '' || $messageId === '') {
+            return ['status' => null, 'reason' => null];
+        }
+
+        $url = rtrim((string) config('services.authevo.base_url', 'https://api.authevo.dev'), '/')
+            .'/v1/otp/status/'.rawurlencode($messageId);
+
+        try {
+            $response = Http::withToken($key)->acceptJson()->timeout(8)->get($url);
+        } catch (Throwable) {
+            return ['status' => null, 'reason' => null];
+        }
+
+        if (! $response->successful()) {
+            return ['status' => null, 'reason' => null];
+        }
+
+        $status = (string) $response->json('data.status', '');
+        $reason = $response->json('data.error.code') ?? $response->json('data.failure_reason');
+
+        return [
+            'status' => $status === '' ? null : $status,
+            'reason' => is_string($reason) && $reason !== '' ? $reason : null,
+        ];
     }
 
     /**
@@ -85,21 +137,10 @@ final class PatientCodeDelivery
      * way and a later `delivered` or `read` only confirms it. An answer we cannot read
      * is not treated as a failure, because the message may well have gone out.
      */
-    private function reachedWhatsApp(string $messageId, string $key): bool
+    private function reachedWhatsApp(string $messageId): bool
     {
-        $url = rtrim((string) config('services.authevo.base_url', 'https://api.authevo.dev'), '/')
-            .'/v1/otp/status/'.rawurlencode($messageId);
-
         for ($attempt = 0; $attempt < 3; $attempt++) {
-            $status = '';
-
-            try {
-                $response = Http::withToken($key)->acceptJson()->timeout(8)->get($url);
-
-                $status = (string) ($response->successful() ? $response->json('data.status', '') : '');
-            } catch (Throwable) {
-                $status = '';
-            }
+            $status = (string) ($this->statusOf($messageId)['status'] ?? '');
 
             if ($status === 'failed') {
                 return false;

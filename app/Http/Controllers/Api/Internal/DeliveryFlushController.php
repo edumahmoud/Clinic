@@ -29,8 +29,13 @@ final class DeliveryFlushController extends Controller
             abort(403, 'delivery_flush_forbidden');
         }
 
+        $batch = max(1, (int) config('deliveries.flush_batch', 20));
+
         return response()->json([
-            'flushed' => $dispatcher->flush(0, max(1, (int) config('deliveries.flush_batch', 20))),
+            'flushed' => $dispatcher->flush(0, $batch),
+            // What the provider said later about messages it had already accepted: a
+            // number that is not on WhatsApp is only answered for after the send.
+            'rechecked' => $dispatcher->recheck(120, $batch),
         ]);
     }
 }
