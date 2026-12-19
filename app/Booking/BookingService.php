@@ -7,6 +7,7 @@ namespace App\Booking;
 use App\Payments\ObligationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -983,6 +984,15 @@ final class BookingService
         };
 
         if ($reason !== null) {
+            // The client gets words it can act on; the log keeps which of the two it
+            // was, because "someone else got there first" and a deadlock are the same
+            // answer to a patient and different answers to whoever runs the clinic.
+            Log::info('booking lost a lock race', [
+                'reason' => $reason,
+                'driver_code' => $code,
+                'actor' => $actorUserId,
+            ]);
+
             return new BookingResult('conflict', null, $reason);
         }
 

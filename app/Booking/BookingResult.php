@@ -35,6 +35,10 @@ final readonly class BookingResult
         'slot_not_open' => 'الميعاد ده مش متاح، اختار ميعاد تاني.',
         'slot_not_found' => 'الميعاد ده مش موجود.',
         'doctor_busy' => 'الدكتور مشغول في الوقت ده، اختار ميعاد تاني.',
+        // Two callers reached the row in the same instant. Nothing is double booked;
+        // one of them simply lost the race and should offer a retry, not an error.
+        'lock_wait_timeout' => 'الموعد اتاخد في نفس اللحظة، جرّب تاني.',
+        'deadlock' => 'الموعد اتاخد في نفس اللحظة، جرّب تاني.',
         'daily_limit_reached' => 'الدكتور وصل للحد الأقصى من الحجوزات في اليوم ده.',
         'offering_not_found' => 'الخدمة دي مش متاحة للحجز.',
     ];
