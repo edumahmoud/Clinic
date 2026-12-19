@@ -5,6 +5,8 @@ import 'features/appointments/data/appointments_repository.dart';
 import 'features/appointments/data/notifications_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
+import 'features/doctor/data/doctor_repository.dart';
+import 'features/roles/data/membership_repository.dart';
 import 'features/marketplace/data/marketplace_repository.dart';
 
 /// The dependencies every screen may reach for.
@@ -19,6 +21,8 @@ class AppScope extends InheritedWidget {
     required this.marketplace,
     required this.appointments,
     required this.notifications,
+    required this.memberships,
+    required this.doctor,
     required super.child,
     super.key,
   });
@@ -29,6 +33,8 @@ class AppScope extends InheritedWidget {
   final MarketplaceRepository marketplace;
   final AppointmentsRepository appointments;
   final NotificationsRepository notifications;
+  final MembershipRepository memberships;
+  final DoctorRepository doctor;
 
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();

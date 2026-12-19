@@ -19,6 +19,10 @@ class FakeBackend {
   String code = '1234';
   String phone = '+201555614624';
   Map<String, dynamic>? lastProfilePatch;
+  List<Map<String, dynamic>> memberships = <Map<String, dynamic>>[];
+  bool doctorAgendaMissing = false;
+  bool hasPatientRecord = true;
+  final List<String> doctorActions = <String>[];
   int bookings = 0;
   int cancelCalls = 0;
   final List<String> idempotencyKeys = <String>[];
@@ -147,6 +151,41 @@ class FakeBackend {
         'user': <String, dynamic>{'id': 'u1', 'name': 'Mahmoud Ramadan', 'phone': phone},
         'patient': <String, dynamic>{'id': 'p1', 'display_name': 'Mahmoud Ramadan'},
       });
+    }
+    if (path == '/me/memberships') {
+      return _json(<String, dynamic>{'data': memberships});
+    }
+    if (path == '/me/doctor/appointments') {
+      if (doctorAgendaMissing) {
+        return _json(<String, dynamic>{'message': 'Not found.'}, 404);
+      }
+      return _json(<String, dynamic>{
+        'data': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'appt1',
+            'status': 'confirmed',
+            'starts_at': slotDay.toUtc().toIso8601String(),
+            'ends_at': slotDay.add(const Duration(minutes: 30)).toUtc().toIso8601String(),
+            'patient_name': 'Sara Adel',
+            'service_name_ar': 'كشف أسنان',
+            'branch_name': 'Nasr City',
+            'booking_reference': 'BK-1001',
+          },
+        ],
+      });
+    }
+    if (request.method == 'POST' && path.startsWith('/me/doctor/appointments/')) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      doctorActions.add('${body['action']}');
+      return _json(<String, dynamic>{
+        'status': body['action'] == 'no_show' ? 'no_show' : 'checked_in',
+      });
+    }
+    if (!hasPatientRecord && path == '/patient/profile') {
+      return _json(<String, dynamic>{'reason': 'patient_profile_not_found'}, 404);
+    }
+    if (!hasPatientRecord && path == '/me/patient') {
+      return _json(<String, dynamic>{'reason': 'patient_profile_not_found'}, 404);
     }
     if (path == '/patient/profile' && request.method == 'GET') {
       return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});

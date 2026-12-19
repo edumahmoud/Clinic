@@ -14,6 +14,13 @@ class AppConfig {
     defaultValue: 'http://10.0.2.2:8000/api/v1',
   );
 
+  /// Where the web client lives. A staff account is sent there from the phone;
+  /// the value is a build-time setting like the API base.
+  static const String webAppUrl = String.fromEnvironment(
+    'WEB_APP_URL',
+    defaultValue: '',
+  );
+
   static const Duration requestTimeout = Duration(seconds: 20);
 
   /// The window the availability screen asks for in one call. The API refuses

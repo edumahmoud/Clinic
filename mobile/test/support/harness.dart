@@ -10,6 +10,8 @@ import 'package:clinicflow/features/appointments/data/appointments_repository.da
 import 'package:clinicflow/features/appointments/data/notifications_repository.dart';
 import 'package:clinicflow/features/auth/data/auth_repository.dart';
 import 'package:clinicflow/features/auth/data/session_controller.dart';
+import 'package:clinicflow/features/doctor/data/doctor_repository.dart';
+import 'package:clinicflow/features/roles/data/membership_repository.dart';
 import 'package:clinicflow/features/marketplace/data/marketplace_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -29,11 +31,14 @@ class Harness {
       onUnauthorized: () => session.expire(),
     );
     cache = MemoryCacheStore();
+    memberships = MembershipRepository(api);
+    doctor = DoctorRepository(api);
     session = SessionController(
       auth: AuthRepository(api),
       tokens: MemoryTokenStore(),
       cache: cache,
       holder: holder,
+      memberships: memberships,
     );
     locale = LocaleController(initial: const Locale('ar'));
     marketplace = MarketplaceRepository(api, cache);
@@ -51,9 +56,19 @@ class Harness {
   late final MarketplaceRepository marketplace;
   late final AppointmentsRepository appointments;
   late final NotificationsRepository notifications;
+  late final MembershipRepository memberships;
+  late final DoctorRepository doctor;
 
   /// The state the app would be in at launch with no saved token.
   Future<void> signedOut() => session.bootstrap();
+
+  /// Sign-in without going through a screen: the state the app is in after it.
+  Future<void> signedIn() async {
+    await session.bootstrap();
+    if (session.status != SessionStatus.signedIn) {
+      await session.signIn(email: 'mahmoud@example.com', password: 'password1234');
+    }
+  }
 
   Future<void> signIn() async {
     await session.signIn(email: 'mahmoud@example.com', password: 'password1234');
@@ -72,6 +87,8 @@ class Harness {
         marketplace: marketplace,
         appointments: appointments,
         notifications: notifications,
+        memberships: memberships,
+        doctor: doctor,
       );
 
   /// Wraps a single screen in the same theme, scope and localisations the app
@@ -85,6 +102,8 @@ class Harness {
       marketplace: marketplace,
       appointments: appointments,
       notifications: notifications,
+      memberships: memberships,
+      doctor: doctor,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),

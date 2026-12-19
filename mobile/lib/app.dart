@@ -9,8 +9,10 @@ import 'features/appointments/data/notifications_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
 import 'features/auth/ui/sign_in_page.dart';
+import 'features/doctor/data/doctor_repository.dart';
 import 'features/marketplace/data/marketplace_repository.dart';
-import 'features/shell/ui/app_shell.dart';
+import 'features/roles/data/membership_repository.dart';
+import 'features/roles/ui/role_gate.dart';
 
 class ClinicFlowApp extends StatelessWidget {
   const ClinicFlowApp({
@@ -20,6 +22,8 @@ class ClinicFlowApp extends StatelessWidget {
     required this.marketplace,
     required this.appointments,
     required this.notifications,
+    required this.memberships,
+    required this.doctor,
     super.key,
   });
 
@@ -29,6 +33,8 @@ class ClinicFlowApp extends StatelessWidget {
   final MarketplaceRepository marketplace;
   final AppointmentsRepository appointments;
   final NotificationsRepository notifications;
+  final MembershipRepository memberships;
+  final DoctorRepository doctor;
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +48,8 @@ class ClinicFlowApp extends StatelessWidget {
           marketplace: marketplace,
           appointments: appointments,
           notifications: notifications,
+          memberships: memberships,
+          doctor: doctor,
           child: MaterialApp(
             title: 'ClinicFlow',
             debugShowCheckedModeBanner: false,
@@ -84,7 +92,7 @@ class _RootGate extends StatelessWidget {
           case SessionStatus.signedOut:
             return const SignInPage();
           case SessionStatus.signedIn:
-            return const AppShell();
+            return const RoleGate();
         }
       },
     );

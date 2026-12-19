@@ -4,6 +4,7 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/net/token_holder.dart';
 import '../../../core/storage/cache_store.dart';
 import '../../../core/storage/token_store.dart';
+import '../../roles/data/membership_repository.dart';
 import '../models/user.dart';
 import 'auth_repository.dart';
 
@@ -20,7 +21,9 @@ class SessionController extends ChangeNotifier {
     required TokenStore tokens,
     required CacheStore cache,
     required TokenHolder holder,
-  })  : _auth = auth,
+    MembershipRepository? memberships,
+  })  : _memberships = memberships,
+        _auth = auth,
         _tokens = tokens,
         _cache = cache,
         _holder = holder;
@@ -29,17 +32,36 @@ class SessionController extends ChangeNotifier {
   final TokenStore _tokens;
   final CacheStore _cache;
   final TokenHolder _holder;
+  final MembershipRepository? _memberships;
 
   SessionStatus _status = SessionStatus.starting;
   User? _user;
   Patient? _patient;
   PatientProfile? _profile;
+  AppRole _role = AppRole.patient;
+  AppRole? _chosenRole;
   bool _busy = false;
 
   SessionStatus get status => _status;
   User? get user => _user;
   Patient? get patient => _patient;
   PatientProfile? get profile => _profile;
+
+  /// What this account opens on a phone, decided from its memberships.
+  AppRole get role => _role;
+
+  /// Null while a doctor who is also a patient has not chosen a side yet.
+  AppRole? get activeRole {
+    if (_role == AppRole.doctorAndPatient) {
+      return _chosenRole;
+    }
+    return _role;
+  }
+
+  void chooseRole(AppRole role) {
+    _chosenRole = role;
+    notifyListeners();
+  }
   bool get busy => _busy;
 
   /// Reads the saved token and asks the server who it belongs to. A token the
@@ -54,6 +76,7 @@ class SessionController extends ChangeNotifier {
       _profile = await _auth.profile();
       _user = _profile?.user ?? await _auth.me();
       _patient = _profile?.patient ?? await _auth.patient();
+      await _resolveRole();
       _setStatus(SessionStatus.signedIn);
     } on ApiException catch (error) {
       if (error.isUnauthorized) {
@@ -176,6 +199,7 @@ class SessionController extends ChangeNotifier {
       _user = _profile!.user;
       _patient = _profile!.patient;
     }
+    await _resolveRole();
     _setStatus(SessionStatus.signedIn);
   }
 
@@ -184,9 +208,32 @@ class SessionController extends ChangeNotifier {
     _user = null;
     _patient = null;
     _profile = null;
+    _role = AppRole.patient;
+    _chosenRole = null;
     await _tokens.clear();
     await _cache.clear();
     _setStatus(SessionStatus.signedOut);
+  }
+
+  /// The one place the phone decides what an account may open. A failure here is
+  /// not fatal: without an answer the account is treated as a patient, which is
+  /// what every account without a membership is.
+  Future<void> _resolveRole() async {
+    final repository = _memberships;
+    if (repository == null) {
+      _role = AppRole.patient;
+      return;
+    }
+    try {
+      final memberships = await repository.list();
+      _role = MembershipRepository.roleFor(
+        memberships,
+        hasPatientRecord: _profile != null || _patient != null,
+      );
+    } catch (_) {
+      _role = AppRole.patient;
+    }
+    _chosenRole = null;
   }
 
   void _setStatus(SessionStatus status) {

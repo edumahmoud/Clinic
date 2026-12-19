@@ -75,6 +75,27 @@ flutter test --update-goldens
 `test/goldens/` holds one 390x844 render per screen in both languages, so a visual
 change is visible in review instead of hidden in a diff.
 
+## Who the phone is for
+
+The phone is the **patient app**. One gate decides what an account opens, from
+`GET /me/memberships`:
+
+| Account | Opens |
+| --- | --- |
+| No membership (a patient) | the app |
+| `doctor` role | the agenda only: own appointments, confirm arrival, no-show |
+| `doctor` + a patient record | a chooser: "my agenda" / "my bookings" |
+| supervisor, front desk, `staff`/`finance`/`reports`/`operations` | the "use the web" screen, and no clinic data is fetched |
+
+A doctor never gets the `operations` capability: the agenda calls the narrow
+`GET /me/doctor/appointments` and `POST /me/doctor/appointments/{id}/confirm`
+(`{"action": "check_in" | "no_show"}`), never the provider-wide appointment list
+and never the gated transition table. Until that endpoint is live the screen says
+so instead of failing.
+
+The web address the staff screen points at is `WEB_APP_URL`, a build-time value
+like the API base.
+
 ## Sign-in
 
 A patient signs in with a phone and a four-digit code (`/auth/patient/code` then
