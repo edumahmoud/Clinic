@@ -1,0 +1,14 @@
+--- a/vercel.json
++++ b/vercel.json
+@@ -28,11 +28,5 @@
+       "src": "/(.*)",
+       "dest": "/api/index.php"
+     }
+-  ],
+-  "crons": [
+-    {
+-      "path": "/api/internal/deliveries/flush",
+-      "schedule": "* * * * *"
+-    }
+   ]
+ }
