@@ -134,6 +134,7 @@ return [
         'group_admin' => 'Administration',
     ],
     'roles' => [
+        'patient' => 'Patient',
         'provider_supervisor' => 'Clinic manager',
         'doctor' => 'Doctor',
         'booking_employee' => 'Booking employee',
@@ -163,7 +164,6 @@ return [
         'empty' => 'No appointments today in this branch.',
         'empty_hint' => 'Appointments appear here as soon as they are confirmed. Check the other branch or the week schedule.',
         'gate_closed' => 'Appointment transitions are closed in this environment (G-06).',
-        'past_note' => ':count visits today have already passed their time and are no longer in this list.',
         'collect' => 'Collect payment',
         'collected' => 'The payment is recorded. The visit can start.',
         'already_paid' => 'This visit is already paid for.',

@@ -9,14 +9,16 @@ use Illuminate\Database\Seeder;
 /**
  * What a deployment seeds by default.
  *
- * Only the first platform administrator: every other account is created by a person
- * who is already signed in - a clinic manager hiring their team, a patient registering
- * themselves - so a seed that invented more would be a set of accounts nobody asked for.
+ * The product is one centre per deployment, so the seed is that centre: عيادة النور
+ * with its branch, its manager and receptionist, its doctors and their services, a
+ * published week and today's visits. The platform administrator is seeded too, but it
+ * is an internal account: the web surface has no platform layer to sign in to.
  */
 final class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
         $this->call(PlatformAdminSeeder::class);
+        $this->call(ClinicSeeder::class);
     }
 }

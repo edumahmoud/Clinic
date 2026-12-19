@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Membership\Workspace;
 use App\Models\User;
+use App\Support\CurrentClinic;
 use App\Support\Display;
 use App\Support\ShellContext;
 use Carbon\CarbonImmutable;
@@ -23,6 +24,30 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class WorkspaceHome extends Component
 {
+    /**
+     * The dashboard opens on the one centre this deployment serves.
+     *
+     * There is no clinic list and no platform screen: the centre comes from
+     * configuration, and the person lands on the screen their own grants open. A
+     * deployment that names no centre keeps the workspace list it always had.
+     */
+    public function mount(): void
+    {
+        $providerId = CurrentClinic::providerId();
+
+        if ($providerId === null) {
+            return;
+        }
+
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            return;
+        }
+
+        $this->redirect(CurrentClinic::homeFor((string) $user->id, $providerId));
+    }
+
     public function render(): mixed
     {
         $user = Auth::guard('web')->user();
