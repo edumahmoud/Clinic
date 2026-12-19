@@ -104,10 +104,10 @@ class _CodeBoxesState extends State<CodeBoxes> {
                 ),
               ),
             ),
-            // The boxes fill from the side the language reads: the first digit
-            // sits on the right in Arabic and on the left in English.
+            // The boxes fill left to right in both languages: a code is Latin
+            // digits, so the first box is on the left even on an Arabic screen.
             Directionality(
-              textDirection: Directionality.of(context),
+              textDirection: TextDirection.ltr,
               child: Row(
               children: List<Widget>.generate(widget.length, (int index) {
                 final filled = index < text.length;

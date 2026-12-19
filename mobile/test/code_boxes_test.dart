@@ -3,35 +3,43 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _host(Widget child) => MaterialApp(
-  home: Directionality(
-    textDirection: TextDirection.rtl,
-    child: Scaffold(body: Center(child: child)),
-  ),
-);
+Widget _host(Widget child, {TextDirection direction = TextDirection.rtl}) =>
+    MaterialApp(
+      home: Directionality(
+        textDirection: direction,
+        child: Scaffold(body: Center(child: child)),
+      ),
+    );
 
 void main() {
-  testWidgets('the boxes fill from the right in an Arabic screen', (
-    tester,
-  ) async {
-    final controller = TextEditingController();
-    addTearDown(controller.dispose);
-    await tester.pumpWidget(_host(CodeBoxes(controller: controller)));
+  // The first box is on the left in both languages: a code is Latin digits, so
+  // the field stays left to right even on an Arabic screen.
+  for (final TextDirection direction in TextDirection.values) {
+    testWidgets('the boxes fill from the left on a ${direction.name} screen', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        _host(CodeBoxes(controller: controller), direction: direction),
+      );
 
-    // The typed run stays Latin - a code is digits - while the boxes themselves
-    // fill the way the language reads: the first box on the right in Arabic.
-    final field = tester.widget<TextField>(find.byType(TextField));
-    expect(field.textDirection, TextDirection.ltr);
-    expect(field.textAlign, TextAlign.center);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.textDirection, TextDirection.ltr);
+      expect(field.textAlign, TextAlign.center);
 
-    final boxes = tester.widgetList<Directionality>(
-      find.descendant(
-        of: find.byType(CodeBoxes),
-        matching: find.byType(Directionality),
-      ),
-    ).map((Directionality d) => d.textDirection).toList();
-    expect(boxes, contains(TextDirection.rtl));
-  });
+      final boxes = tester
+          .widgetList<Directionality>(
+            find.descendant(
+              of: find.byType(CodeBoxes),
+              matching: find.byType(Directionality),
+            ),
+          )
+          .map((Directionality d) => d.textDirection)
+          .toList();
+      expect(boxes, <TextDirection>[TextDirection.ltr]);
+    });
+  }
 
   testWidgets('six boxes take six digits and no more', (tester) async {
     final controller = TextEditingController();
