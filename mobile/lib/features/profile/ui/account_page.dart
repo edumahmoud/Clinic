@@ -83,9 +83,12 @@ class AccountPage extends StatelessWidget {
               _InfoRow(
                 icon: Icons.cake_outlined,
                 label: l10n.t('profile.dateOfBirth'),
+                last: true,
                 value:
                     '${patient!.dateOfBirth!.year}-${patient.dateOfBirth!.month.toString().padLeft(2, '0')}-${patient.dateOfBirth!.day.toString().padLeft(2, '0')}',
-              ),
+              )
+            else
+              const SizedBox.shrink(),
             const SizedBox(height: AppSpacing.sm),
             _ActionRow(
               icon: Icons.edit_outlined,
@@ -236,36 +239,66 @@ class _InfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.last = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
+  final bool last;
+
+  /// The three columns are fixed, so the phone row and the email row line up
+  /// with each other instead of each finding its own width.
+  static const double _iconColumn = 26;
+  static const double _labelColumn = 96;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+    return Container(
+      height: 48,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        border: last
+            ? null
+            : const Border(
+                bottom: BorderSide(color: AppColors.surfaceAlt, width: 1),
+              ),
+      ),
       child: Row(
         children: <Widget>[
-          Icon(icon, size: 18, color: AppColors.muted),
-          const SizedBox(width: AppSpacing.md),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 13, color: AppColors.muted),
+          SizedBox(
+            width: _iconColumn,
+            child: Icon(icon, size: 18, color: AppColors.muted),
           ),
-          const Spacer(),
-          Flexible(
-            // A number and an address are Latin runs: left to right even on an
-            // Arabic row, or the plus sign jumps to the end.
-            child: Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          const SizedBox(width: AppSpacing.sm),
+          SizedBox(
+            width: _labelColumn,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              // A number and an address are Latin runs: left to right even on
+              // an Arabic row, or the plus sign jumps to the end.
+              child: Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  // A long address wraps rather than ending in an ellipsis.
+                  maxLines: 2,
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
             ),
           ),

@@ -1,0 +1,521 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/i18n/l10n.dart';
+import '../../../core/theme/app_theme.dart';
+import 'brand_mark.dart';
+
+/// The shape every screen somebody sees before signing in shares: a coral block
+/// across the top that ends in a soft wave, the centre's own mark alone in the
+/// empty part of it, and a white page below carrying one form.
+///
+/// Nothing else lives on the coral. It is the first thing a patient sees, so it
+/// says one thing — whose app this is — and hands the rest to the white.
+class AuthScaffold extends StatelessWidget {
+  const AuthScaffold({
+    required this.title,
+    required this.children,
+    this.subtitle,
+    this.topAction,
+    this.showBack = true,
+    this.headerRatio = 0.40,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final List<Widget> children;
+
+  /// Sits in the coral's top corner: the language switch on the way in.
+  final Widget? topAction;
+  final bool showBack;
+  final double headerRatio;
+
+  @override
+  Widget build(BuildContext context) {
+    // A share of the screen, not of what is left after the keyboard: the coral
+    // keeps its size when a field is focused.
+    final double screenHeight = MediaQuery.sizeOf(context).height;
+    final double headerHeight =
+        (screenHeight * headerRatio).clamp(230.0, 400.0);
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Stack(
+        children: <Widget>[
+          SingleChildScrollView(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                CoralWaveHeader(height: headerHeight),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.xl,
+                    AppSpacing.lg,
+                    AppSpacing.xl,
+                    AppSpacing.xxl,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          AuthTitle(title: title, subtitle: subtitle),
+                          const SizedBox(height: AppSpacing.xl),
+                          ...children,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showBack && Navigator.of(context).canPop())
+            PositionedDirectional(
+              top: 0,
+              start: 0,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: _CoralIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
+              ),
+            ),
+          if (topAction != null)
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: topAction!,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small round control that sits on the coral without shouting.
+class _CoralIconButton extends StatelessWidget {
+  const _CoralIconButton({required this.icon, required this.onTap});
+
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white24,
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Icon(icon, size: 20, color: Colors.white),
+        ),
+      ),
+    );
+  }
+}
+
+/// The coral block and its wave.
+class CoralWaveHeader extends StatelessWidget {
+  const CoralWaveHeader({required this.height, super.key});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _WavePainter(mirror: rtl),
+        child: Align(
+          alignment: const Alignment(0, -0.2),
+          // Its own fixed size, independent of the block behind it.
+          child: const BrandMark(size: 120),
+        ),
+      ),
+    );
+  }
+}
+
+/// The coral area, filled from the top down to a curve that flows into the page.
+class _WavePainter extends CustomPainter {
+  const _WavePainter({required this.mirror});
+
+  final bool mirror;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double w = size.width;
+    final double h = size.height;
+    double x(double value) => mirror ? w - value : value;
+
+    final Path path = Path()
+      ..moveTo(x(0), 0)
+      ..lineTo(x(w), 0)
+      ..lineTo(x(w), h - 26)
+      ..cubicTo(
+        x(w * 0.78), h - 54,
+        x(w * 0.62), h + 10,
+        x(w * 0.44), h - 18,
+      )
+      ..cubicTo(
+        x(w * 0.26), h - 46,
+        x(w * 0.12), h - 30,
+        x(0), h - 40,
+      )
+      ..close();
+
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.coral
+        ..isAntiAlias = true,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter oldDelegate) => oldDelegate.mirror != mirror;
+}
+
+/// The heading, and the hairline that separates it from the fields.
+class AuthTitle extends StatelessWidget {
+  const AuthTitle({required this.title, this.subtitle, super.key});
+
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            color: AppColors.text,
+            height: 1.2,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Container(height: 1, color: AppColors.border),
+        if (subtitle != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            subtitle!,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.muted,
+              height: 1.6,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One field: a small label, then a line. The icon names what goes in it before
+/// the patient reads anything.
+class AuthField extends StatelessWidget {
+  const AuthField({
+    required this.label,
+    required this.icon,
+    this.controller,
+    this.hint,
+    this.keyboardType,
+    this.obscure = false,
+    this.errorText,
+    this.suffix,
+    this.textInputAction,
+    this.onSubmitted,
+    this.validator,
+    this.autofillHints,
+    this.inputFormatters,
+    this.textDirection,
+    this.enabled = true,
+    this.scrollPadding = const EdgeInsets.only(bottom: 24),
+    super.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final TextEditingController? controller;
+  final String? hint;
+  final TextInputType? keyboardType;
+  final bool obscure;
+  final String? errorText;
+  final Widget? suffix;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+  final String? Function(String?)? validator;
+  final Iterable<String>? autofillHints;
+  final List<TextInputFormatter>? inputFormatters;
+  final TextDirection? textDirection;
+  final bool enabled;
+  final EdgeInsets scrollPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.muted,
+          ),
+        ),
+        const SizedBox(height: 2),
+        // A number is a Latin run: its icon, its hint and what is typed all sit
+        // on the left even when the page reads right to left.
+        Directionality(
+          textDirection: textDirection ?? Directionality.of(context),
+          child: TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          obscureText: obscure,
+          enabled: enabled,
+          textDirection: textDirection,
+          textInputAction: textInputAction,
+          onFieldSubmitted: onSubmitted,
+          validator: validator,
+          scrollPadding: scrollPadding,
+          autofillHints: autofillHints,
+          inputFormatters: inputFormatters,
+          style: const TextStyle(fontSize: 15, color: AppColors.text),
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(vertical: 10),
+            prefixIcon: Icon(icon, size: 18, color: AppColors.subtle),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 30,
+              minHeight: 20,
+            ),
+            // The hint follows the field's own direction: Latin for a number,
+            // Arabic for a password rule.
+            hint: hint == null
+                ? null
+                : Text(
+                    hint!,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppColors.subtle,
+                    ),
+                  ),
+            hintStyle: const TextStyle(fontSize: 15, color: AppColors.subtle),
+            errorText: errorText,
+            suffixIcon: suffix,
+            border: const UnderlineInputBorder(
+              borderSide: BorderSide(color: AppColors.border),
+            ),
+            enabledBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: AppColors.border),
+            ),
+            focusedBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: AppColors.primary, width: 1.6),
+            ),
+            errorBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: AppColors.danger),
+            ),
+            focusedErrorBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: AppColors.danger, width: 1.6),
+            ),
+          ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The one action on the page: a coral pill, white words on it.
+class AuthPillButton extends StatelessWidget {
+  const AuthPillButton({
+    required this.label,
+    this.onPressed,
+    this.busy = false,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 52,
+      child: FilledButton(
+        onPressed: busy ? null : onPressed,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.45),
+          shape: const StadiumBorder(),
+          // The theme's own label style, so the button keeps the app's font.
+          textStyle: Theme.of(context)
+              .textTheme
+              .labelLarge
+              ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        child: busy
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Text(label),
+      ),
+    );
+  }
+}
+
+/// A quiet line at the bottom of the page, with the action in coral.
+class AuthFooter extends StatelessWidget {
+  const AuthFooter({
+    required this.prompt,
+    required this.action,
+    required this.onTap,
+    super.key,
+  });
+
+  final String prompt;
+  final String action;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: <Widget>[
+        Text(
+          prompt,
+          style: const TextStyle(fontSize: 13, color: AppColors.muted),
+        ),
+        TextButton(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.primary,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          child: Text(
+            action,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A sentence under the fields that is about the form, not a field.
+class AuthInlineError extends StatelessWidget {
+  const AuthInlineError({required this.message, super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const Icon(Icons.error_outline_rounded, size: 16, color: AppColors.danger),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Text(
+            message,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.danger,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A coral word that is not the main action.
+class AuthTextLink extends StatelessWidget {
+  const AuthTextLink({required this.label, this.onPressed, super.key});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.primary,
+          disabledForegroundColor: AppColors.subtle,
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+/// The language switch, readable on the coral.
+class AuthLanguageButton extends StatelessWidget {
+  const AuthLanguageButton({required this.onTap, super.key});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return TextButton.icon(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        foregroundColor: Colors.white,
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm,
+          vertical: 4,
+        ),
+      ),
+      icon: const Icon(Icons.language_rounded, size: 16, color: Colors.white),
+      label: Text(
+        l10n.t('account.language'),
+        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+}

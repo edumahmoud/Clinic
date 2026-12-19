@@ -8,8 +8,7 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_field.dart';
-import 'auth_header.dart';
+import 'auth_frame.dart';
 import 'password_sign_in_page.dart';
 import 'register_page.dart';
 import 'verification_code_page.dart';
@@ -113,244 +112,115 @@ class _SignInPageState extends State<SignInPage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
 
-    return Scaffold(
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xl,
-              vertical: AppSpacing.xxl,
-            ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    const Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: _LanguageSwitch(),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    // No centre name here: it comes from the API once there is
-                    // one to ask, never from a string in the code.
-                    AuthHeader(
-                      title: l10n.t('auth.signIn'),
-                      subtitle: l10n.t('auth.phoneSubtitle'),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    AppField(
-                      label: l10n.t('auth.phone'),
-                      controller: _phone,
-                      hint: kPhoneHint,
-                      textDirection: TextDirection.ltr,
-                      keyboardType: TextInputType.phone,
-                      inputFormatters: const <TextInputFormatter>[PhoneDigitsFormatter()],
-                      textInputAction: TextInputAction.done,
-                      onSubmitted: (_) => _sendCode(),
-                      autofillHints: const <String>[AutofillHints.telephoneNumber],
-                      validator: (value) {
-                        if ((value ?? '').trim().isEmpty) {
-                          return l10n.t('common.required');
-                        }
-                        if (!isEgyptianMobile(value!)) {
-                          return l10n.t('auth.phoneInvalid');
-                        }
-                        return null;
-                      },
-                    ),
-                    if (_error != null) ...<Widget>[
-                      const SizedBox(height: AppSpacing.md),
-                      _InlineError(message: _error!),
-                    ],
-                    const SizedBox(height: AppSpacing.xl),
-                    FilledButton(
-                      onPressed: _sending || _waitLeft > 0 ? null : _sendCode,
-                      child: _sending
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : Text(l10n.t('auth.sendCode')),
-                    ),
-                    if (_waitLeft > 0) ...<Widget>[
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        l10n.t('auth.resendIn', <String, Object?>{
-                          'seconds': '$_waitLeft',
-                        }),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          color: AppColors.muted,
-                        ),
+    return AuthScaffold(
+      title: l10n.t('auth.signIn'),
+      subtitle: l10n.t('auth.phoneSubtitle'),
+      showBack: false,
+      topAction: const _LanguageSwitch(),
+      children: <Widget>[
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              AuthField(
+                label: l10n.t('auth.phone'),
+                icon: Icons.smartphone_rounded,
+                controller: _phone,
+                hint: kPhoneHint,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.phone,
+                inputFormatters: const <TextInputFormatter>[
+                  PhoneDigitsFormatter(),
+                ],
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _sendCode(),
+                autofillHints: const <String>[AutofillHints.telephoneNumber],
+                validator: (value) {
+                  if ((value ?? '').trim().isEmpty) {
+                    return l10n.t('common.required');
+                  }
+                  if (!isEgyptianMobile(value!)) {
+                    return l10n.t('auth.phoneInvalid');
+                  }
+                  return null;
+                },
+              ),
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                AuthInlineError(message: _error!),
+              ],
+              const SizedBox(height: AppSpacing.xl),
+              AuthPillButton(
+                label: l10n.t('auth.sendCode'),
+                busy: _sending,
+                onPressed: _waitLeft > 0 ? null : _sendCode,
+              ),
+              if (_waitLeft > 0) ...<Widget>[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  l10n.t('auth.resendIn', <String, Object?>{
+                    'seconds': '$_waitLeft',
+                  }),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.muted,
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              AuthTextLink(
+                label: l10n.t('auth.usePassword'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PasswordSignInPage(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthFooter(
+                prompt: l10n.t('auth.noAccount'),
+                action: l10n.t('auth.register'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const RegisterPage(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text.rich(
+                TextSpan(
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.subtle,
+                    height: 1.5,
+                  ),
+                  children: <InlineSpan>[
+                    TextSpan(text: '${l10n.t('auth.termsPrefix')} '),
+                    TextSpan(
+                      text: l10n.t('auth.terms'),
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        decoration: TextDecoration.underline,
                       ),
-                    ],
-                    const SizedBox(height: AppSpacing.lg),
-                    const _OrDivider(),
-                    const SizedBox(height: AppSpacing.lg),
-                    OutlinedButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const PasswordSignInPage(),
-                        ),
-                      ),
-                      child: Text(l10n.t('auth.usePassword')),
                     ),
-                    const SizedBox(height: AppSpacing.sm),
-                    OutlinedButton(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
+                    TextSpan(text: ' ${l10n.t('auth.and')} '),
+                    TextSpan(
+                      text: l10n.t('auth.privacy'),
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        decoration: TextDecoration.underline,
                       ),
-                      child: Text(l10n.t('auth.register')),
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    _ProtectionCard(title: l10n.t('auth.protectedTitle')),
-                    const SizedBox(height: AppSpacing.xl),
-                    Text.rich(
-                      TextSpan(
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.subtle,
-                          height: 1.5,
-                        ),
-                        children: <InlineSpan>[
-                          TextSpan(text: '${l10n.t('auth.termsPrefix')} '),
-                          TextSpan(
-                            text: l10n.t('auth.terms'),
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                          TextSpan(text: ' ${l10n.t('auth.and')} '),
-                          TextSpan(
-                            text: l10n.t('auth.privacy'),
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              decoration: TextDecoration.underline,
-                            ),
-                          ),
-                        ],
-                      ),
-                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
+                textAlign: TextAlign.center,
               ),
-            ),
+            ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _OrDivider extends StatelessWidget {
-  const _OrDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
-    return Row(
-      children: <Widget>[
-        const Expanded(child: Divider()),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text(
-            l10n.isArabic ? 'أو' : 'or',
-            style: const TextStyle(fontSize: 12, color: AppColors.subtle),
-          ),
-        ),
-        const Expanded(child: Divider()),
       ],
-    );
-  }
-}
-
-class _InlineError extends StatelessWidget {
-  const _InlineError({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.dangerSoft,
-        borderRadius: BorderRadius.circular(AppRadius.field),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.danger),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(fontSize: 13, color: AppColors.danger, height: 1.4),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The one line that says the record is safe: a shield and a sentence, in the
-/// centre's own green. No small print under it.
-class _ProtectionCard extends StatelessWidget {
-  const _ProtectionCard({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.md,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.primarySoft,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 34,
-            height: 34,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.verified_user_rounded,
-              size: 19,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primaryDark,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -360,11 +230,10 @@ class _LanguageSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final locale = AppScope.of(context).locale;
+    final controller = AppScope.of(context).locale;
     final l10n = L10n.of(context);
-    return TextButton(
-      onPressed: () => _pick(context, locale, l10n),
-      child: Text(l10n.t('account.language')),
+    return AuthLanguageButton(
+      onTap: () => _pick(context, controller, l10n),
     );
   }
 

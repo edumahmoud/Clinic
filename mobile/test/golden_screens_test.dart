@@ -115,6 +115,18 @@ Future<void> _settle(WidgetTester tester, {int steps = 10}) async {
   for (var i = 0; i < steps; i++) {
     await tester.pump(const Duration(milliseconds: 120));
   }
+  // A picture decodes off the frame, so a golden taken too early catches an
+  // empty box where the logo or a photo should be. Warm every image on screen,
+  // then draw the frames that carry them.
+  await tester.runAsync(() async {
+    for (final Element element in find.byType(Image).evaluate()) {
+      final Image image = element.widget as Image;
+      await precacheImage(image.image, element);
+    }
+  });
+  for (var i = 0; i < 3; i++) {
+    await tester.pump(const Duration(milliseconds: 120));
+  }
 }
 
 void main() {
@@ -174,6 +186,16 @@ void main() {
     );
   });
 
+  testWidgets('golden: create account, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/35_register_en.png'),
+    );
+  });
+
   testWidgets('golden: create account, filled in, Arabic', (tester) async {
     final harness = await harnessFor(tester);
     await tester.pumpWidget(harness.screen(const RegisterPage()));
@@ -203,6 +225,23 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/22_registration_code_ar.png'),
+    );
+  });
+
+  testWidgets('golden: the sign-in code, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    await tester.pumpWidget(harness.screen(VerificationCodePage(
+      challenge: CodeChallenge(
+        phone: '+201555614624',
+        expiresInSeconds: 300,
+        sent: true,
+        resendAfterSeconds: 60,
+      ),
+    )));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/36_code_en.png'),
     );
   });
 
@@ -687,6 +726,23 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/34_center_home_ameya.png'),
+    );
+  });
+
+  testWidgets('golden: the appointment slot with nothing in it', (tester) async {
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(
+      Scaffold(
+        body: Padding(
+          padding: const EdgeInsets.all(20),
+          child: NextAppointmentCard(view: null, onOpen: () {}),
+        ),
+      ),
+    ));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/37_empty_appointment_ar.png'),
     );
   });
 

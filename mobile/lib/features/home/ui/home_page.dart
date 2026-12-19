@@ -114,7 +114,11 @@ class _HomePageState extends State<HomePage> {
                 NextAppointmentCard(
                   view: _next,
                   onOpen: _next == null
-                      ? null
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SearchPage(),
+                          ),
+                        )
                       : () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => BookingDetailsPage(
@@ -274,21 +278,66 @@ class NextAppointmentCard extends StatelessWidget {
     final locale = Localizations.localeOf(context).languageCode;
 
     if (view == null) {
+      // The same slot, the same height as the card it replaces, so nothing on
+      // the page moves when a booking appears or goes. A calm tint, never the
+      // coral: this is an invitation, not an appointment.
       return Container(
+        width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
-          color: AppColors.surfaceAlt,
-          borderRadius: BorderRadius.circular(AppRadius.card),
+          color: AppColors.primarySoft,
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: AppColors.border),
         ),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            const Icon(Icons.event_available_outlined, color: AppColors.muted),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                l10n.t('home.noUpcoming'),
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.calendar_month_rounded,
+                    size: 21,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    l10n.t('home.noUpcoming'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              height: 46,
+              child: FilledButton(
+                onPressed: onOpen,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                ),
+                child: Text(
+                  l10n.t('home.bookNow'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ],

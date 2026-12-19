@@ -7,7 +7,8 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_field.dart';
+import 'auth_frame.dart';
+import 'register_page.dart';
 
 /// The door a patient opens with the number and the password they chose when
 /// they registered. It is the one door that works without an SMS provider.
@@ -59,82 +60,81 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
     final l10n = L10n.of(context);
     final session = AppScope.of(context).session;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.t('auth.usePassword'))),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                AppField(
-                  label: l10n.t('auth.phone'),
-                  controller: _phone,
-                  hint: kPhoneHint,
-                  textDirection: TextDirection.ltr,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  inputFormatters: const <TextInputFormatter>[PhoneDigitsFormatter()],
-                  autofillHints: const <String>[AutofillHints.telephoneNumber],
-                  validator: (value) {
-                    if ((value ?? '').trim().isEmpty) {
-                      return l10n.t('common.required');
-                    }
-                    if (!isEgyptianMobile(value!)) {
-                      return l10n.t('auth.phoneInvalid');
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppField(
-                  label: l10n.t('auth.password'),
-                  controller: _password,
-                  obscure: _obscure,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                  autofillHints: const <String>[AutofillHints.password],
-                  suffix: IconButton(
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
-                      color: AppColors.subtle,
-                    ),
-                  ),
-                  validator: (value) =>
-                      (value == null || value.isEmpty) ? l10n.t('common.required') : null,
-                ),
-                if (_error != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    _error!,
-                    style: const TextStyle(fontSize: 13, color: AppColors.danger),
-                  ),
+    return AuthScaffold(
+      title: l10n.t('auth.usePassword'),
+      children: <Widget>[
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              AuthField(
+                label: l10n.t('auth.phone'),
+                icon: Icons.smartphone_rounded,
+                controller: _phone,
+                hint: kPhoneHint,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                inputFormatters: const <TextInputFormatter>[
+                  PhoneDigitsFormatter(),
                 ],
-                const SizedBox(height: AppSpacing.xl),
-                FilledButton(
-                  onPressed: session.busy ? null : _submit,
-                  child: session.busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(l10n.t('auth.signInCta')),
+                autofillHints: const <String>[AutofillHints.telephoneNumber],
+                validator: (value) {
+                  if ((value ?? '').trim().isEmpty) {
+                    return l10n.t('common.required');
+                  }
+                  if (!isEgyptianMobile(value!)) {
+                    return l10n.t('auth.phoneInvalid');
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthField(
+                label: l10n.t('auth.password'),
+                icon: Icons.lock_outline_rounded,
+                controller: _password,
+                obscure: _obscure,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                autofillHints: const <String>[AutofillHints.password],
+                suffix: IconButton(
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: AppColors.subtle,
+                  ),
                 ),
+                validator: (value) => (value == null || value.isEmpty)
+                    ? l10n.t('common.required')
+                    : null,
+              ),
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                AuthInlineError(message: _error!),
               ],
-            ),
+              const SizedBox(height: AppSpacing.xl),
+              AuthPillButton(
+                label: l10n.t('auth.signInCta'),
+                busy: session.busy,
+                onPressed: _submit,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthFooter(
+                prompt: l10n.t('auth.noAccount'),
+                action: l10n.t('auth.register'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
+                ),
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

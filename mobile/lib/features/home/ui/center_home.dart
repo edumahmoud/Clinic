@@ -197,12 +197,9 @@ class _CenterHomeState extends State<CenterHome> {
               Text(l10n.t('home.nextAppointment'), style: _sectionTitle),
               const SizedBox(height: AppSpacing.sm),
               if (_next == null)
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: widget.onOpenDoctors,
-                    child: Text(l10n.t('home.bookNow')),
-                  ),
+                NextAppointmentCard(
+                  view: null,
+                  onOpen: widget.onOpenDoctors,
                 )
               else
                 NextAppointmentCard(
@@ -358,8 +355,9 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        // The centre's mark, big enough to read beside the name.
-        const BrandMark(size: 56),
+        // The centre's mark has its own size: bigger than before, and never
+        // squeezed by the header it sits in.
+        const BrandMark(size: 72),
       ],
     );
   }

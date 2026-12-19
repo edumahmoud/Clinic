@@ -7,8 +7,7 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/app_field.dart';
-import 'auth_header.dart';
+import 'auth_frame.dart';
 import 'registration_verification_page.dart';
 
 /// A new patient account: a name, a mobile number and a password. The API
@@ -133,127 +132,111 @@ class _RegisterPageState extends State<RegisterPage> {
     final l10n = L10n.of(context);
     final session = AppScope.of(context).session;
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.t('auth.register'))),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.xl,
-            AppSpacing.xl,
-            AppSpacing.xl,
-            // Leave room for the keyboard so the last field and the button are
-            // never cut in half while somebody types.
-            AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                AuthHeader(
-                  title: l10n.t('auth.registerTitle'),
-                  subtitle: l10n.t('auth.registerSubtitle'),
-                  markSize: 64,
-                ),
-                const SizedBox(height: AppSpacing.xl),
-                AppField(
-                  label: l10n.t('auth.fullName'),
-                  controller: _name,
-                  errorText: _fieldErrors['name'],
-                  textInputAction: TextInputAction.next,
-                  autofillHints: const <String>[AutofillHints.name],
-                  validator: (value) => (value == null || value.trim().length < 2)
-                      ? l10n.t('common.required')
-                      : null,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppField(
-                  label: l10n.t('auth.phone'),
-                  controller: _phone,
-                  errorText: _fieldErrors['phone'],
-                  hint: kPhoneHint,
-                  textDirection: TextDirection.ltr,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  scrollPadding: const EdgeInsets.only(bottom: 120),
-                  inputFormatters: const <TextInputFormatter>[PhoneDigitsFormatter()],
-                  autofillHints: const <String>[AutofillHints.telephoneNumber],
-                  validator: (value) {
-                    if ((value ?? '').trim().isEmpty) {
-                      return l10n.t('common.required');
-                    }
-                    if (!isEgyptianMobile(value!)) {
-                      return l10n.t('auth.phoneInvalid');
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppField(
-                  label: l10n.t('auth.password'),
-                  controller: _password,
-                  errorText: _fieldErrors['password'],
-                  hint: l10n.t('auth.passwordRule'),
-                  obscure: _obscure,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                  autofillHints: const <String>[AutofillHints.newPassword],
-                  suffix: IconButton(
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
-                      color: AppColors.subtle,
-                    ),
-                  ),
-                  validator: (value) => (value == null || value.length < 12)
-                      ? l10n.t('common.shortPassword')
-                      : null,
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppField(
-                  label: l10n.t('auth.confirmPassword'),
-                  controller: _confirm,
-                  // Always masked: the eye on the first field reveals what that
-                  // field holds, and there is no reason to unmask this one.
-                  obscure: true,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => _submit(),
-                  scrollPadding: const EdgeInsets.only(bottom: 160),
-                  autofillHints: const <String>[AutofillHints.newPassword],
-                  validator: (value) => value != _password.text
-                      ? l10n.t('auth.passwordMismatch')
-                      : null,
-                ),
-                if (_error != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    _error!,
-                    key: _errorKey,
-                    style: const TextStyle(fontSize: 13, color: AppColors.danger),
-                  ),
+    return AuthScaffold(
+      title: l10n.t('auth.registerTitle'),
+      subtitle: l10n.t('auth.registerSubtitle'),
+      children: <Widget>[
+        Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              AuthField(
+                label: l10n.t('auth.fullName'),
+                icon: Icons.person_outline_rounded,
+                controller: _name,
+                errorText: _fieldErrors['name'],
+                textInputAction: TextInputAction.next,
+                autofillHints: const <String>[AutofillHints.name],
+                validator: (value) => (value == null || value.trim().length < 2)
+                    ? l10n.t('common.required')
+                    : null,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthField(
+                label: l10n.t('auth.phone'),
+                icon: Icons.smartphone_rounded,
+                controller: _phone,
+                errorText: _fieldErrors['phone'],
+                hint: kPhoneHint,
+                textDirection: TextDirection.ltr,
+                keyboardType: TextInputType.phone,
+                textInputAction: TextInputAction.next,
+                scrollPadding: const EdgeInsets.only(bottom: 120),
+                inputFormatters: const <TextInputFormatter>[
+                  PhoneDigitsFormatter(),
                 ],
-                const SizedBox(height: AppSpacing.xl),
-                FilledButton(
-                  onPressed: session.busy ? null : _submit,
-                  child: session.busy
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(l10n.t('auth.registerCta')),
+                autofillHints: const <String>[AutofillHints.telephoneNumber],
+                validator: (value) {
+                  if ((value ?? '').trim().isEmpty) {
+                    return l10n.t('common.required');
+                  }
+                  if (!isEgyptianMobile(value!)) {
+                    return l10n.t('auth.phoneInvalid');
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthField(
+                label: l10n.t('auth.password'),
+                icon: Icons.lock_outline_rounded,
+                controller: _password,
+                errorText: _fieldErrors['password'],
+                hint: l10n.t('auth.passwordRule'),
+                obscure: _obscure,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                autofillHints: const <String>[AutofillHints.newPassword],
+                suffix: IconButton(
+                  onPressed: () => setState(() => _obscure = !_obscure),
+                  icon: Icon(
+                    _obscure
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                    size: 20,
+                    color: AppColors.subtle,
+                  ),
                 ),
+                validator: (value) => (value == null || value.length < 12)
+                    ? l10n.t('common.shortPassword')
+                    : null,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthField(
+                label: l10n.t('auth.confirmPassword'),
+                icon: Icons.lock_reset_rounded,
+                controller: _confirm,
+                // Always masked: the eye on the first field reveals what that
+                // field holds, and there is no reason to unmask this one.
+                obscure: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
+                scrollPadding: const EdgeInsets.only(bottom: 160),
+                autofillHints: const <String>[AutofillHints.newPassword],
+                validator: (value) =>
+                    value != _password.text ? l10n.t('auth.passwordMismatch') : null,
+              ),
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                AuthInlineError(key: _errorKey, message: _error!),
               ],
-            ),
+              const SizedBox(height: AppSpacing.xl),
+              AuthPillButton(
+                label: l10n.t('auth.registerCta'),
+                busy: session.busy,
+                onPressed: _submit,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AuthFooter(
+                prompt: l10n.t('auth.haveAccount'),
+                action: l10n.t('auth.signIn'),
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

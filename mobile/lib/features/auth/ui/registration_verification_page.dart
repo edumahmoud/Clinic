@@ -8,6 +8,7 @@ import '../../../core/net/api_exception.dart';
 import '../data/auth_repository.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/code_boxes.dart';
+import 'auth_frame.dart';
 
 /// The six digits that prove the number a patient just registered with.
 ///
@@ -137,67 +138,41 @@ class _RegistrationVerificationPageState
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.t('auth.confirmPhoneTitle'))),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          children: <Widget>[
-            Text(
-              // The number is a left-to-right run inside an Arabic sentence; the
-              // isolate keeps the plus sign on the left where it belongs.
-              l10n.t('auth.confirmPhoneSubtitle', <String, Object?>{
-                'phone': '\u2066${widget.phone}\u2069',
-              }),
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.muted,
-                height: 1.6,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            CodeBoxes(
-              controller: _code,
-              length: widget.codeLength,
-              onCompleted: (_) => _verify(),
-            ),
-            if (_error != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: AppColors.danger),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.xl),
-            FilledButton(
-              onPressed: _busy || widget.onVerify == null ? null : _verify,
-              child: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(l10n.t('auth.confirmPhoneCta')),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextButton(
-              onPressed:
-                  _secondsLeft == 0 && widget.onResend != null ? _resend : null,
-              child: Text(
-                _secondsLeft == 0
-                    ? l10n.t('auth.resend')
-                    : l10n.t('auth.resendIn', <String, Object?>{
-                        'seconds': _secondsLeft,
-                      }),
-              ),
-            ),
-          ],
+    return AuthScaffold(
+      title: l10n.t('auth.confirmPhoneTitle'),
+      // The number is a left-to-right run inside an Arabic sentence; the isolate
+      // keeps the plus sign on the left where it belongs.
+      subtitle: l10n.t('auth.confirmPhoneSubtitle', <String, Object?>{
+        'phone': '\u2066${widget.phone}\u2069',
+      }),
+      children: <Widget>[
+        CodeBoxes(
+          controller: _code,
+          length: widget.codeLength,
+          onCompleted: (_) => _verify(),
         ),
-      ),
+        const SizedBox(height: AppSpacing.lg),
+        if (_error != null) ...<Widget>[
+          AuthInlineError(message: _error!),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        AuthPillButton(
+          label: l10n.t('auth.confirmPhoneCta'),
+          busy: _busy,
+          onPressed: widget.onVerify == null ? null : _verify,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AuthTextLink(
+          label: _secondsLeft == 0
+              ? l10n.t('auth.resend')
+              : l10n.t('auth.resendIn', <String, Object?>{
+                  'seconds': _secondsLeft,
+                }),
+          onPressed: _secondsLeft == 0 && widget.onResend != null
+              ? _resend
+              : null,
+        ),
+      ],
     );
   }
 }

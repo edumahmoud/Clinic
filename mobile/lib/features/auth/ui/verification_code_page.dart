@@ -10,6 +10,7 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/code_boxes.dart';
 import '../data/auth_repository.dart';
+import 'auth_frame.dart';
 
 /// The digits that prove the phone. The API issues a six-digit code that lives
 /// five minutes; outside production it also returns the code so the flow
@@ -145,80 +146,57 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.t('auth.codeTitle'))),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          children: <Widget>[
-            Text(
-              // The phone is a left-to-right run inside an Arabic sentence; the
-              // isolate keeps the plus sign on the left where it belongs.
-              l10n.t('auth.codeSubtitle', <String, Object?>{
-                'phone': '\u2066${widget.challenge.phone}\u2069',
-              }),
-              style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.6),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            CodeBoxes(
-              controller: _code,
-              length: widget.challenge.codeLength,
-              onCompleted: (_) => _verify(),
-            ),
-            if (_devCode == null && !widget.challenge.sent) ...<Widget>[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                l10n.t('auth.noSmsHint'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              l10n.t('auth.codeHelp'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                height: 1.5,
-                color: AppColors.muted,
-              ),
-            ),
-            if (_error != null) ...<Widget>[
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: AppColors.danger),
-              ),
-            ],
-            const SizedBox(height: AppSpacing.xl),
-            FilledButton(
-              onPressed: _busy ? null : _verify,
-              child: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(l10n.t('auth.verify')),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            TextButton(
-              onPressed: _secondsLeft == 0 ? _resend : null,
-              child: Text(
-                _secondsLeft == 0
-                    ? l10n.t('auth.resend')
-                    : l10n.t('auth.resendIn', <String, Object?>{
-                        'seconds': _secondsLeft,
-                      }),
-              ),
-            ),
-          ],
+    return AuthScaffold(
+      title: l10n.t('auth.codeTitle'),
+      // The phone is a left-to-right run inside an Arabic sentence; the isolate
+      // keeps the plus sign on the left where it belongs.
+      subtitle: l10n.t('auth.codeSubtitle', <String, Object?>{
+        'phone': '\u2066${widget.challenge.phone}\u2069',
+      }),
+      children: <Widget>[
+        CodeBoxes(
+          controller: _code,
+          length: widget.challenge.codeLength,
+          onCompleted: (_) => _verify(),
         ),
-      ),
+        const SizedBox(height: AppSpacing.lg),
+        if (_error != null) ...<Widget>[
+          AuthInlineError(message: _error!),
+          const SizedBox(height: AppSpacing.md),
+        ],
+        AuthPillButton(
+          label: l10n.t('auth.verify'),
+          busy: _busy,
+          onPressed: _verify,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        AuthTextLink(
+          label: _secondsLeft == 0
+              ? l10n.t('auth.resend')
+              : l10n.t('auth.resendIn', <String, Object?>{
+                  'seconds': _secondsLeft,
+                }),
+          onPressed: _secondsLeft == 0 ? _resend : null,
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(
+          l10n.t('auth.codeHelp'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 11.5,
+            height: 1.6,
+            color: AppColors.muted,
+          ),
+        ),
+        if (_devCode == null && !widget.challenge.sent) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            l10n.t('auth.noSmsHint'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
+          ),
+        ],
+      ],
     );
   }
 }
