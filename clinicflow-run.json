@@ -5,5 +5,6 @@
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
-  "cleanup": false
+  "cleanup": false,
+  "attempt": 3
 }
