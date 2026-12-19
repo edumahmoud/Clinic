@@ -1,0 +1,391 @@
+diff --git a/app/Booking/BookingService.php b/app/Booking/BookingService.php
+index 38928bd..0eab113 100644
+--- a/app/Booking/BookingService.php
++++ b/app/Booking/BookingService.php
+@@ -281,12 +281,16 @@ public function book(
+ 
+                 // What the patient owes, snapshotted from the offering as it is now:
+                 // a later price change must never rewrite this row.
++                // How it is paid, decided once, here: an offering that demands an
++                // online payment is paid online, and everything else is paid at the
++                // centre. Nothing waits on a gateway for the cash case.
+                 ObligationService::createForAppointment(
+                     $providerId,
+                     $appointmentId,
+                     (int) $offeringRow['price_minor'],
+                     (string) $offeringRow['currency'],
+                     $collectionPolicy,
++                    $collectionPolicy === 'online_required' ? 'online' : 'cash',
+                     $actorUserId,
+                     $keyHash,
+                 );
+@@ -763,6 +767,7 @@ public function reschedule(
+                         (int) $offeringRow['price_minor'],
+                         (string) $offeringRow['currency'],
+                         (string) $offeringRow['collection_policy'],
++                        (string) $offeringRow['collection_policy'] === 'online_required' ? 'online' : 'cash',
+                         $actorUserId,
+                         $correlationId,
+                     );
+diff --git a/app/Http/Controllers/Api/AppointmentController.php b/app/Http/Controllers/Api/AppointmentController.php
+index d31aae1..27921ef 100644
+--- a/app/Http/Controllers/Api/AppointmentController.php
++++ b/app/Http/Controllers/Api/AppointmentController.php
+@@ -133,6 +133,10 @@ private function respond(BookingResult $result): JsonResponse
+             'status' => $result->status,
+             'appointment_id' => $result->appointmentId,
+             'booking_reference' => $result->reference,
++            // How the visit is paid for, and whether it has been. A cash booking is
++            // confirmed and unpaid at the same moment: the money is taken at the desk.
++            'payment_method' => $this->paymentMethod($result->appointmentId),
++            'payment_status' => $this->paymentStatus($result->appointmentId),
+             'reason' => $result->reason,
+             // The app shows this sentence as it is, so the server owns the wording.
+             'message' => $result->message(),
+@@ -145,6 +149,34 @@ private function respond(BookingResult $result): JsonResponse
+         );
+     }
+ 
++    private function paymentMethod(?string $appointmentId): ?string
++    {
++        $method = $this->obligation($appointmentId)['payment_method'] ?? null;
++
++        return is_string($method) ? $method : null;
++    }
++
++    private function paymentStatus(?string $appointmentId): ?string
++    {
++        $state = $this->obligation($appointmentId)['state'] ?? null;
++
++        return is_string($state) ? $state : null;
++    }
++
++    /**
++     * @return array<string, mixed>
++     */
++    private function obligation(?string $appointmentId): array
++    {
++        if ($appointmentId === null || $appointmentId === '') {
++            return [];
++        }
++
++        $row = DB::table('payment_obligations')->where('appointment_id', $appointmentId)->first();
++
++        return $row === null ? [] : (array) $row;
++    }
++
+     private function user(object $request): User
+     {
+         /** @var User|null $user */
+diff --git a/app/Http/Controllers/Api/PatientAppointmentController.php b/app/Http/Controllers/Api/PatientAppointmentController.php
+index 7089c80..e233fb5 100644
+--- a/app/Http/Controllers/Api/PatientAppointmentController.php
++++ b/app/Http/Controllers/Api/PatientAppointmentController.php
+@@ -35,6 +35,10 @@ public function index(Request $request): JsonResponse
+         }
+ 
+         $page = DB::table('appointments')
++            // The visit and what it costs travel together: the app shows "pay at the
++            // centre" on the appointment card, so the answer comes in the same call.
++            ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
++            ->select('appointments.*', 'po.payment_method as payment_method', 'po.state as payment_state')
+             ->whereIn('patient_id', $patientIds)
+             ->when($past, static fn (Builder $query): Builder => $query->where('starts_at', '<', now()))
+             ->when(! $past, static fn (Builder $query): Builder => $query->where('starts_at', '>=', now()))
+@@ -79,6 +83,7 @@ public function show(Request $request, string $appointment): JsonResponse
+             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'appointments.offering_id')
+             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+             ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
++            ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
+             ->where('appointments.id', $appointment)
+             ->where('patients.user_id', (string) $user->id)
+             ->first([
+@@ -86,6 +91,8 @@ public function show(Request $request, string $appointment): JsonResponse
+                 's.name_ar as service_name_ar',
+                 's.name_en as service_name_en',
+                 'c.name as category_name',
++                'po.payment_method as payment_method',
++                'po.state as payment_state',
+             ]);
+ 
+         if ($record === null) {
+@@ -117,9 +124,32 @@ private function present(array $row): array
+             'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
+             'rescheduled_from_id' => $row['rescheduled_from_id'] === null ? null : (string) $row['rescheduled_from_id'],
+             'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
++            // Cash at the centre unless the visit was sold as an online payment. The
++            // wording is the server's, so every screen says the same sentence.
++            'payment_method' => $this->paymentMethod($row),
++            'payment_status' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
++            'payment_note' => $this->paymentNote($row),
+         ];
+     }
+ 
++    /**
++     * @param  array<string, mixed>  $row
++     */
++    private function paymentMethod(array $row): string
++    {
++        $method = $row['payment_method'] ?? null;
++
++        return is_string($method) && $method !== '' ? $method : 'cash';
++    }
++
++    /**
++     * @param  array<string, mixed>  $row
++     */
++    private function paymentNote(array $row): string
++    {
++        return __('app.payment_method.'.$this->paymentMethod($row));
++    }
++
+     private function user(Request $request): User
+     {
+         /** @var User|null $user */
+diff --git a/app/Payments/ObligationService.php b/app/Payments/ObligationService.php
+index 9a9ea84..8168933 100644
+--- a/app/Payments/ObligationService.php
++++ b/app/Payments/ObligationService.php
+@@ -39,6 +39,7 @@ public static function createForAppointment(
+         int $amountMinor,
+         string $currency,
+         string $collectionPolicy,
++        string $paymentMethod,
+         string $actorUserId,
+         ?string $correlationId = null,
+     ): string {
+@@ -52,6 +53,7 @@ public static function createForAppointment(
+             'amount_minor' => $amountMinor,
+             'currency' => $currency,
+             'collection_policy' => $collectionPolicy,
++            'payment_method' => $paymentMethod,
+             'price_minor' => $amountMinor,
+             'state' => 'unpaid',
+             'created_at' => $now,
+diff --git a/database/migrations/2026_12_20_000045_add_payment_method_to_payment_obligations.php b/database/migrations/2026_12_20_000045_add_payment_method_to_payment_obligations.php
+new file mode 100644
+index 0000000..2aab5f8
+--- /dev/null
++++ b/database/migrations/2026_12_20_000045_add_payment_method_to_payment_obligations.php
+@@ -0,0 +1,43 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * How the patient pays, recorded when the visit is booked.
++ *
++ * Today there is one answer - cash at the centre - because no gateway is connected.
++ * The column exists now so the booking, the API and the screens all say the same
++ * thing from the start, and so an online method has somewhere to land later without
++ * reshaping the record.
++ *
++ * The obligation stays unpaid until a staff member records the money. Cash is a
++ * method, not a payment: nothing is settled by choosing it.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('payment_obligations', function (Blueprint $table): void {
++            $table->string('payment_method', 20)->default('cash')->after('collection_policy');
++        });
++
++        DB::statement(
++            "ALTER TABLE `payment_obligations` ADD CONSTRAINT `payment_obligations_payment_method_chk`
++             CHECK (`payment_method` IN ('cash', 'online'))"
++        );
++    }
++
++    public function down(): void
++    {
++        DB::statement('ALTER TABLE `payment_obligations` DROP CONSTRAINT `payment_obligations_payment_method_chk`');
++
++        Schema::table('payment_obligations', function (Blueprint $table): void {
++            $table->dropColumn('payment_method');
++        });
++    }
++};
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 57c5ef3..aece085 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -307,6 +307,19 @@
+         'invalid' => 'كلمة المرور الحالية غير صحيحة.',
+     ],
+     'back_to_workspace' => 'رجوع إلى مساحة العمل',
++    // How a visit is paid for. The server writes the sentence so every screen -
++    // web, app, receipt - says the same thing.
++    'payment_method' => [
++        'cash' => 'الدفع في المركز',
++        'online' => 'الدفع أونلاين',
++        'status' => [
++            'unpaid' => 'غير مدفوع',
++            'partially_paid' => 'مدفوع جزئيًا',
++            'paid' => 'مدفوع',
++            'refunded' => 'مُرتجع',
++            'void' => 'ملغي',
++        ],
++    ],
+     'finance' => [
+         'latest' => 'آخر الحركات',
+         'type' => 'النوع',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index e65981a..fd200bc 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -306,6 +306,17 @@
+         'invalid' => 'The current password is incorrect.',
+     ],
+     'back_to_workspace' => 'Back to the workspace',
++    'payment_method' => [
++        'cash' => 'Pay at the centre',
++        'online' => 'Pay online',
++        'status' => [
++            'unpaid' => 'Unpaid',
++            'partially_paid' => 'Partly paid',
++            'paid' => 'Paid',
++            'refunded' => 'Refunded',
++            'void' => 'Void',
++        ],
++    ],
+     'finance' => [
+         'latest' => 'Latest entries',
+         'type' => 'Type',
+diff --git a/tests/Feature/CashBookingTest.php b/tests/Feature/CashBookingTest.php
+new file mode 100644
+index 0000000..7d3ba52
+--- /dev/null
++++ b/tests/Feature/CashBookingTest.php
+@@ -0,0 +1,114 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * A visit paid for in cash at the centre.
++ *
++ * The patient picks the slot and books; the money is owed, not taken. So the three
++ * things that must hold are: the booking is confirmed at once with no gateway in the
++ * way, the obligation is recorded as unpaid with cash as its method, and the visit
++ * turns up in the patient's own list carrying that method back to the screen.
++ */
++final class CashBookingTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_a_cash_booking_is_confirmed_and_owes_the_money_at_the_desk(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $response = $this->postJson(
++            '/api/v1/appointments',
++            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
++            ['Idempotency-Key' => 'cash-booking-1'],
++        );
++
++        $response->assertCreated();
++        $response->assertJsonPath('status', 'confirmed');
++        $response->assertJsonPath('payment_method', 'cash');
++        $response->assertJsonPath('payment_status', 'unpaid');
++
++        $appointmentId = (string) $response->json('appointment_id');
++
++        $obligation = DB::table('payment_obligations')->where('appointment_id', $appointmentId)->first();
++
++        $this->assertNotNull($obligation, 'A confirmed visit must carry what it costs.');
++        $this->assertSame('cash', (string) $obligation->payment_method);
++        $this->assertSame('unpaid', (string) $obligation->state);
++        $this->assertSame(25000, (int) $obligation->amount_minor);
++    }
++
++    public function test_the_patients_own_list_says_the_visit_is_paid_at_the_centre(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $created = $this->postJson(
++            '/api/v1/appointments',
++            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
++            ['Idempotency-Key' => 'cash-booking-2'],
++        )->assertCreated();
++
++        $appointmentId = (string) $created->json('appointment_id');
++
++        $list = $this->getJson('/api/v1/me/appointments');
++
++        $list->assertOk();
++        $list->assertJsonPath('data.0.id', $appointmentId);
++        $list->assertJsonPath('data.0.payment_method', 'cash');
++        $list->assertJsonPath('data.0.payment_status', 'unpaid');
++        $list->assertJsonPath('data.0.payment_note', __('app.payment_method.cash'));
++
++        $single = $this->getJson('/api/v1/me/appointments/'.$appointmentId);
++
++        $single->assertOk();
++        $single->assertJsonPath('appointment.payment_method', 'cash');
++        $single->assertJsonPath('appointment.payment_note', __('app.payment_method.cash'));
++    }
++
++    /**
++     * @return array{provider: string, branch: string, doctor: string, offering: string, slot: string, patient: string}
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++        // A slot far enough ahead that the patient's upcoming list holds it.
++        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-06-01 09:00:00');
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'doctor' => $doctor,
++            'offering' => $offering,
++            'slot' => $slot,
++            'patient' => $this->makePatient(),
++        ];
++    }
++
++    /**
++     * @param  array<string, string>  $context
++     */
++    private function actingAsPatient(array &$context): void
++    {
++        $userId = $this->makeUser();
++        DB::table('patients')->where('id', $context['patient'])->update(['user_id' => $userId]);
++
++        $user = User::query()->findOrFail($userId);
++        $this->withToken((string) $user->createToken('cash-booking-test')->plainTextToken);
++    }
++}
+diff --git a/tests/Feature/PaymentBeforeVisitTest.php b/tests/Feature/PaymentBeforeVisitTest.php
+index 36f8013..8f4fe44 100644
+--- a/tests/Feature/PaymentBeforeVisitTest.php
++++ b/tests/Feature/PaymentBeforeVisitTest.php
+@@ -148,6 +148,7 @@ public function test_the_desk_shows_what_is_due_and_offers_collection(): void
+             25000,
+             'EGP',
+             'pay_at_clinic',
++            'cash',
+             $context['member'],
+         );
+ 
