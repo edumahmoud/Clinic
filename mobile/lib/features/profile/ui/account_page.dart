@@ -343,14 +343,17 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
     final l10n = L10n.of(context);
     final session = AppScope.of(context).session;
     final messenger = ScaffoldMessenger.of(context);
-    final bool hasPhoto =
-        ((_session?.user?.photoUrl ?? widget.photoUrl) ?? '').trim().isNotEmpty;
+    final bool hasPhoto = ((_session?.user?.photoUrl ?? widget.photoUrl) ?? '')
+        .trim()
+        .isNotEmpty;
 
     final _PhotoAction? action = await showModalBottomSheet<_PhotoAction>(
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) => SafeArea(
         child: Column(
@@ -390,7 +393,8 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
                 icon: Icons.delete_outline_rounded,
                 label: l10n.t('profile.removePhoto'),
                 danger: true,
-                onTap: () => Navigator.of(sheetContext).pop(_PhotoAction.remove),
+                onTap: () =>
+                    Navigator.of(sheetContext).pop(_PhotoAction.remove),
               ),
             const SizedBox(height: AppSpacing.sm),
           ],
@@ -436,10 +440,7 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
 
     setState(() => _busy = true);
     try {
-      await session.uploadPhoto(
-        bytes: picked.bytes,
-        filename: picked.filename,
-      );
+      await session.uploadPhoto(bytes: picked.bytes, filename: picked.filename);
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.t('profile.photoSaved'))),
       );

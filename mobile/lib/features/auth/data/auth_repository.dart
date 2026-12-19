@@ -265,7 +265,9 @@ class AuthRepository {
     return AuthSession(
       token: token,
       user: User.fromJson(user),
-      patient: patient is Map<String, dynamic> ? Patient.fromJson(patient) : null,
+      patient: patient is Map<String, dynamic>
+          ? Patient.fromJson(patient)
+          : null,
     );
   }
 
@@ -291,14 +293,17 @@ class AuthRepository {
     DateTime? dateOfBirth,
     bool clearDateOfBirth = false,
   }) async {
-    final json = await _api.patch('/patient/profile', body: <String, Object?>{
-      if (displayName != null) 'display_name': displayName,
-      if (phone != null) 'phone': phone,
-      if (email != null) 'email': email,
-      if (dateOfBirth != null)
-        'date_of_birth': dateOfBirth.toIso8601String().substring(0, 10),
-      if (clearDateOfBirth) 'date_of_birth': null,
-    });
+    final json = await _api.patch(
+      '/patient/profile',
+      body: <String, Object?>{
+        if (displayName != null) 'display_name': displayName,
+        if (phone != null) 'phone': phone,
+        if (email != null) 'email': email,
+        if (dateOfBirth != null)
+          'date_of_birth': dateOfBirth.toIso8601String().substring(0, 10),
+        if (clearDateOfBirth) 'date_of_birth': null,
+      },
+    );
     return PatientProfile.fromJson(json);
   }
 
@@ -331,11 +336,14 @@ class AuthRepository {
     String? phone,
     String locale = 'ar',
   }) async {
-    final json = await _api.post('/me/patient', body: <String, String>{
-      'display_name': displayName,
-      'locale': locale,
-      if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
-    });
+    final json = await _api.post(
+      '/me/patient',
+      body: <String, String>{
+        'display_name': displayName,
+        'locale': locale,
+        if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
+      },
+    );
     return Patient.fromJson(json['patient'] as Map<String, dynamic>);
   }
 
@@ -352,7 +360,9 @@ class AuthRepository {
     return AuthSession(
       token: token,
       user: User.fromJson(user),
-      patient: patient is Map<String, dynamic> ? Patient.fromJson(patient) : null,
+      patient: patient is Map<String, dynamic>
+          ? Patient.fromJson(patient)
+          : null,
     );
   }
 }

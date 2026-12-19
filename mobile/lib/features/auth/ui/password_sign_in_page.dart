@@ -130,9 +130,9 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
       footer: AuthFooter(
         prompt: l10n.t('auth.noAccount'),
         action: l10n.t('auth.register'),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
-        ),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute<void>(builder: (_) => const RegisterPage())),
       ),
     );
   }

@@ -22,11 +22,11 @@ class SessionController extends ChangeNotifier {
     required CacheStore cache,
     required TokenHolder holder,
     MembershipRepository? memberships,
-  })  : _memberships = memberships,
-        _auth = auth,
-        _tokens = tokens,
-        _cache = cache,
-        _holder = holder;
+  }) : _memberships = memberships,
+       _auth = auth,
+       _tokens = tokens,
+       _cache = cache,
+       _holder = holder;
 
   final AuthRepository _auth;
   final TokenStore _tokens;
@@ -87,8 +87,10 @@ class SessionController extends ChangeNotifier {
   }) async {
     _setBusy(true);
     try {
-      final session =
-          await _auth.signInWithPassword(phone: phone, password: password);
+      final session = await _auth.signInWithPassword(
+        phone: phone,
+        password: password,
+      );
       await _adopt(session);
     } finally {
       _setBusy(false);
@@ -260,7 +262,9 @@ class SessionController extends ChangeNotifier {
     }
     try {
       final memberships = await repository.list();
-      final active = memberships.where((membership) => membership.isActive).toList();
+      final active = memberships
+          .where((membership) => membership.isActive)
+          .toList();
       final platformAdmin =
           active.isEmpty && await repository.isPlatformAdmin();
       _role = MembershipRepository.roleFor(

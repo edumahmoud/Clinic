@@ -42,15 +42,29 @@ List<String> departmentsOf(ClinicCatalogue catalogue) {
 }
 
 /// Everyone who gives a service that belongs to [category].
+///
+/// A department the API named carries its own [name]: those services are found
+/// by the name the centre typed, and the slug is only the fallback for a
+/// department the app grouped itself.
 List<CenterDoctor> doctorsInCategory(
   ClinicCatalogue catalogue,
   String locale,
-  String category,
-) {
+  String category, {
+  String? name,
+}) {
+  final String wanted = (name ?? '').trim().toLowerCase();
+  bool matches(ProviderService service) {
+    if (wanted.isEmpty) {
+      return categoryOf(service) == category;
+    }
+    return service.nameAr.toLowerCase().contains(wanted) ||
+        service.nameEn.toLowerCase().contains(wanted);
+  }
+
   final ids = <String>{
     for (final Offering offering in catalogue.offerings)
       if (catalogue.serviceFor(offering) != null &&
-          categoryOf(catalogue.serviceFor(offering)!) == category &&
+          matches(catalogue.serviceFor(offering)!) &&
           offering.doctorProfileId.isNotEmpty)
         offering.doctorProfileId,
   };
@@ -70,14 +84,20 @@ String doctorCountLabel(L10n l10n, int count) {
   if (count == 2) {
     return l10n.t('departments.countTwo');
   }
-  final String key = count <= 10 ? 'departments.countMany' : 'departments.countOther';
+  final String key = count <= 10
+      ? 'departments.countMany'
+      : 'departments.countOther';
   return l10n.t(key, <String, Object?>{'count': '$count'});
 }
 
 /// The centre's departments as cards: the department's own picture, its name,
 /// and how many doctors work in it. Tapping one opens its doctors.
 class DepartmentsPage extends StatefulWidget {
-  const DepartmentsPage({required this.providerId, this.providerName, super.key});
+  const DepartmentsPage({
+    required this.providerId,
+    this.providerName,
+    super.key,
+  });
 
   final String providerId;
   final String? providerName;
@@ -107,8 +127,8 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
       _error = null;
     });
     try {
-      final catalogue =
-          await AppScope.of(context).marketplace.catalogue(widget.providerId);
+      final catalogue = await AppScope.of(context).marketplace
+          .catalogue(widget.providerId);
       if (!mounted) {
         return;
       }
@@ -151,54 +171,53 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
         child: _loading
             ? const LoadingView()
             : _error != null
-                ? ErrorView(error: _error!, onRetry: _load)
-                : catalogue == null || departmentsOf(catalogue).isEmpty
-                    ? EmptyView(
-                        title: l10n.t('departments.empty'),
-                        body: l10n.t('clinics.emptyBody'),
-                        icon: Icons.grid_view_rounded,
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _load,
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.lg,
-                            AppSpacing.md,
-                            AppSpacing.lg,
-                            AppSpacing.xxxl,
-                          ),
-                          children: <Widget>[
-                            if (_catalogue?.isStale ?? false) const CachedBanner(),
-                            Text(
-                              l10n.t('departments.subtitle'),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            GridView.count(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              crossAxisCount: 2,
-                              mainAxisSpacing: AppSpacing.md,
-                              crossAxisSpacing: AppSpacing.md,
-                              mainAxisExtent: 196,
-                              children: <Widget>[
-                                for (final String category
-                                    in departmentsOf(catalogue))
-                                  _DepartmentCard(
-                                    category: category,
-                                    doctors: departmentDoctorCounts(catalogue)[
-                                            category] ??
-                                        0,
-                                    onTap: () => _open(category, catalogue),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
+            ? ErrorView(error: _error!, onRetry: _load)
+            : catalogue == null || departmentsOf(catalogue).isEmpty
+            ? EmptyView(
+                title: l10n.t('departments.empty'),
+                body: l10n.t('clinics.emptyBody'),
+                icon: Icons.grid_view_rounded,
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xxxl,
+                  ),
+                  children: <Widget>[
+                    if (_catalogue?.isStale ?? false) const CachedBanner(),
+                    Text(
+                      l10n.t('departments.subtitle'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.muted,
                       ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    GridView.count(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisCount: 2,
+                      mainAxisSpacing: AppSpacing.md,
+                      crossAxisSpacing: AppSpacing.md,
+                      mainAxisExtent: 196,
+                      children: <Widget>[
+                        for (final String category in departmentsOf(catalogue))
+                          _DepartmentCard(
+                            category: category,
+                            doctors:
+                                departmentDoctorCounts(catalogue)[category] ??
+                                0,
+                            onTap: () => _open(category, catalogue),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }
@@ -275,10 +294,7 @@ class _DepartmentCard extends StatelessWidget {
                   doctorCountLabel(l10n, doctors),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: AppColors.muted,
-                  ),
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
                 ),
               ],
             ),
@@ -295,6 +311,7 @@ class DepartmentDoctorsPage extends StatefulWidget {
   const DepartmentDoctorsPage({
     required this.providerId,
     required this.category,
+    this.categoryName,
     this.providerName,
     this.catalogue,
     super.key,
@@ -302,6 +319,10 @@ class DepartmentDoctorsPage extends StatefulWidget {
 
   final String providerId;
   final String category;
+
+  /// The department's name as the API sent it. Given one, the screen is titled
+  /// with it and finds the department's services by that name.
+  final String? categoryName;
   final String? providerName;
 
   /// The catalogue the previous screen already loaded. Given one, this screen
@@ -344,8 +365,8 @@ class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage> {
       _error = null;
     });
     try {
-      final catalogue =
-          await AppScope.of(context).marketplace.catalogue(widget.providerId);
+      final catalogue = await AppScope.of(context).marketplace
+          .catalogue(widget.providerId);
       if (!mounted) {
         return;
       }
@@ -371,53 +392,63 @@ class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage> {
     final catalogue = _catalogue?.value;
     final doctors = catalogue == null
         ? const <CenterDoctor>[]
-        : doctorsInCategory(catalogue, locale, widget.category);
+        : doctorsInCategory(
+            catalogue,
+            locale,
+            widget.category,
+            name: widget.categoryName,
+          );
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.t(categoryLabelKey(widget.category)))),
+      appBar: AppBar(
+        title: Text(
+          widget.categoryName ?? l10n.t(categoryLabelKey(widget.category)),
+        ),
+      ),
       body: SafeArea(
         child: _loading
             ? const LoadingView()
             : _error != null
-                ? ErrorView(error: _error!, onRetry: _load)
-                : doctors.isEmpty
-                    ? EmptyView(
-                        title: l10n.t('doctors.empty'),
-                        body: l10n.t('departments.emptyBody'),
-                        icon: Icons.groups_outlined,
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _load,
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.lg,
-                            AppSpacing.md,
-                            AppSpacing.lg,
-                            AppSpacing.xxxl,
-                          ),
-                          children: <Widget>[
-                            if (_catalogue?.isStale ?? false) const CachedBanner(),
-                            DoctorGrid(
-                              cards: <Widget>[
-                                for (final CenterDoctor doctor in doctors)
-                                  DoctorCard(
-                                    doctor: doctor,
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => DoctorPage(
-                                          doctor: doctor,
-                                          providerName: widget.providerName ??
-                                              AppConfig.brandName,
-                                          catalogue: catalogue!,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
+            ? ErrorView(error: _error!, onRetry: _load)
+            : doctors.isEmpty
+            ? EmptyView(
+                title: l10n.t('doctors.empty'),
+                body: l10n.t('departments.emptyBody'),
+                icon: Icons.groups_outlined,
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xxxl,
+                  ),
+                  children: <Widget>[
+                    if (_catalogue?.isStale ?? false) const CachedBanner(),
+                    DoctorGrid(
+                      cards: <Widget>[
+                        for (final CenterDoctor doctor in doctors)
+                          DoctorCard(
+                            doctor: doctor,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DoctorPage(
+                                  doctor: doctor,
+                                  providerName:
+                                      widget.providerName ??
+                                      AppConfig.brandName,
+                                  catalogue: catalogue!,
+                                ),
+                              ),
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }

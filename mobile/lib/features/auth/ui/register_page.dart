@@ -218,8 +218,9 @@ class _RegisterPageState extends State<RegisterPage> {
                 onSubmitted: (_) => _submit(),
                 scrollPadding: const EdgeInsets.only(bottom: 160),
                 autofillHints: const <String>[AutofillHints.newPassword],
-                validator: (value) =>
-                    value != _password.text ? l10n.t('auth.passwordMismatch') : null,
+                validator: (value) => value != _password.text
+                    ? l10n.t('auth.passwordMismatch')
+                    : null,
               ),
               if (_error != null) ...<Widget>[
                 const SizedBox(height: AppSpacing.md),

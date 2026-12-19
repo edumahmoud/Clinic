@@ -63,8 +63,10 @@ class AuthScaffold extends StatelessWidget {
     // The coral is pinned above the page rather than riding inside it: a header
     // that scrolls leaves a slice of red with no mark in it, which reads as a
     // broken screen instead of a compact one.
-    final double whiteHeight =
-        (visible - headerHeight).clamp(0.0, double.infinity);
+    final double whiteHeight = (visible - headerHeight).clamp(
+      0.0,
+      double.infinity,
+    );
     // The mark is sized from the coral it sits in, not from the screen: the
     // block's height less the same air above and below, so a shorter coral
     // gets a smaller mark and the artwork is never cut by the edge or the wave.
@@ -88,11 +90,15 @@ class AuthScaffold extends StatelessWidget {
                     // The form never runs wider than a comfortable line.
                     final double gutter =
                         side + math.max(0.0, (constraints.maxWidth - 420) / 2);
-                    final double innerMin =
-                        (whiteHeight - top - bottom).clamp(0.0, double.infinity);
-                    final double bodyMin = (innerMin -
-                            (footer == null ? 0.0 : footerSpace))
-                        .clamp(0.0, double.infinity);
+                    final double innerMin = (whiteHeight - top - bottom).clamp(
+                      0.0,
+                      double.infinity,
+                    );
+                    final double bodyMin =
+                        (innerMin - (footer == null ? 0.0 : footerSpace)).clamp(
+                          0.0,
+                          double.infinity,
+                        );
 
                     return SingleChildScrollView(
                       keyboardDismissBehavior:
@@ -100,8 +106,12 @@ class AuthScaffold extends StatelessWidget {
                       child: ConstrainedBox(
                         constraints: BoxConstraints(minHeight: whiteHeight),
                         child: Padding(
-                          padding:
-                              EdgeInsets.fromLTRB(gutter, top, gutter, bottom),
+                          padding: EdgeInsets.fromLTRB(
+                            gutter,
+                            top,
+                            gutter,
+                            bottom,
+                          ),
                           child: ConstrainedBox(
                             constraints: BoxConstraints(minHeight: innerMin),
                             child: Column(
@@ -115,8 +125,9 @@ class AuthScaffold extends StatelessWidget {
                                 // column has no ceiling, so a long form grows
                                 // the page instead of overflowing.
                                 ConstrainedBox(
-                                  constraints:
-                                      BoxConstraints(minHeight: bodyMin),
+                                  constraints: BoxConstraints(
+                                    minHeight: bodyMin,
+                                  ),
                                   // One group that fills the page: the heading,
                                   // the form, the button and the quiet lines
                                   // under it share the height with equal gaps,
@@ -129,7 +140,10 @@ class AuthScaffold extends StatelessWidget {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.stretch,
                                     children: <Widget>[
-                                      AuthTitle(title: title, subtitle: subtitle),
+                                      AuthTitle(
+                                        title: title,
+                                        subtitle: subtitle,
+                                      ),
                                       ...children,
                                     ],
                                   ),
@@ -269,16 +283,8 @@ class _WavePainter extends CustomPainter {
       ..moveTo(x(0), 0)
       ..lineTo(x(w), 0)
       ..lineTo(x(w), h - 26)
-      ..cubicTo(
-        x(w * 0.78), h - 54,
-        x(w * 0.62), h + 10,
-        x(w * 0.44), h - 18,
-      )
-      ..cubicTo(
-        x(w * 0.26), h - 46,
-        x(w * 0.12), h - 30,
-        x(0), h - 40,
-      )
+      ..cubicTo(x(w * 0.78), h - 54, x(w * 0.62), h + 10, x(w * 0.44), h - 18)
+      ..cubicTo(x(w * 0.26), h - 46, x(w * 0.12), h - 30, x(0), h - 40)
       ..close();
 
     canvas.drawPath(
@@ -389,56 +395,56 @@ class AuthField extends StatelessWidget {
         // the line all mirror to the right, the way the rest of the screen does.
         Builder(
           builder: (BuildContext context) => TextFormField(
-          controller: controller,
-          keyboardType: keyboardType,
-          obscureText: obscure,
-          enabled: enabled,
-          textDirection: textDirection,
-          textInputAction: textInputAction,
-          onFieldSubmitted: onSubmitted,
-          validator: validator,
-          scrollPadding: scrollPadding,
-          autofillHints: autofillHints,
-          inputFormatters: inputFormatters,
-          style: const TextStyle(fontSize: 15, color: AppColors.text),
-          decoration: InputDecoration(
-            isDense: true,
-            contentPadding: const EdgeInsets.symmetric(vertical: 10),
-            prefixIcon: Icon(icon, size: 18, color: AppColors.subtle),
-            prefixIconConstraints: const BoxConstraints(
-              minWidth: 30,
-              minHeight: 20,
-            ),
-            // The hint follows the field's own direction: Latin for a number,
-            // Arabic for a password rule.
-            hint: hint == null
-                ? null
-                : Text(
-                    hint!,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      color: AppColors.subtle,
+            controller: controller,
+            keyboardType: keyboardType,
+            obscureText: obscure,
+            enabled: enabled,
+            textDirection: textDirection,
+            textInputAction: textInputAction,
+            onFieldSubmitted: onSubmitted,
+            validator: validator,
+            scrollPadding: scrollPadding,
+            autofillHints: autofillHints,
+            inputFormatters: inputFormatters,
+            style: const TextStyle(fontSize: 15, color: AppColors.text),
+            decoration: InputDecoration(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              prefixIcon: Icon(icon, size: 18, color: AppColors.subtle),
+              prefixIconConstraints: const BoxConstraints(
+                minWidth: 30,
+                minHeight: 20,
+              ),
+              // The hint follows the field's own direction: Latin for a number,
+              // Arabic for a password rule.
+              hint: hint == null
+                  ? null
+                  : Text(
+                      hint!,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        color: AppColors.subtle,
+                      ),
                     ),
-                  ),
-            hintStyle: const TextStyle(fontSize: 15, color: AppColors.subtle),
-            errorText: errorText,
-            suffixIcon: suffix,
-            border: const UnderlineInputBorder(
-              borderSide: BorderSide(color: AppColors.border),
+              hintStyle: const TextStyle(fontSize: 15, color: AppColors.subtle),
+              errorText: errorText,
+              suffixIcon: suffix,
+              border: const UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              enabledBorder: const UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: const UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.primary, width: 1.6),
+              ),
+              errorBorder: const UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.danger),
+              ),
+              focusedErrorBorder: const UnderlineInputBorder(
+                borderSide: BorderSide(color: AppColors.danger, width: 1.6),
+              ),
             ),
-            enabledBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: AppColors.border),
-            ),
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: AppColors.primary, width: 1.6),
-            ),
-            errorBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: AppColors.danger),
-            ),
-            focusedErrorBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: AppColors.danger, width: 1.6),
-            ),
-          ),
           ),
         ),
       ],
@@ -477,9 +483,7 @@ class AuthPillButton extends StatelessWidget {
             disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.45),
             shape: const StadiumBorder(),
             // The theme's own label style, so the button keeps the app's font.
-            textStyle: Theme.of(context)
-                .textTheme
-                .labelLarge
+            textStyle: Theme.of(context).textTheme.labelLarge
                 ?.copyWith(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           child: busy
@@ -552,7 +556,11 @@ class AuthInlineError extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        const Icon(Icons.error_outline_rounded, size: 16, color: AppColors.danger),
+        const Icon(
+          Icons.error_outline_rounded,
+          size: 16,
+          color: AppColors.danger,
+        ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: Text(

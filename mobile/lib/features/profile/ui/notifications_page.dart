@@ -79,58 +79,58 @@ class _NotificationsPageState extends State<NotificationsPage> {
         child: _loading
             ? const LoadingView(rows: 5)
             : _error != null
-                ? ErrorView(error: _error!, onRetry: _load)
-                : _items.isEmpty
-                    ? EmptyView(
-                        title: l10n.t('notifications.empty'),
-                        body: l10n.t('notifications.emptyBody'),
-                        icon: Icons.notifications_none_rounded,
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _load,
-                        child: ListView.separated(
-                          padding: const EdgeInsets.all(AppSpacing.lg),
-                          itemCount: _items.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: AppSpacing.md),
-                          itemBuilder: (BuildContext context, int index) {
-                            final item = _items[index];
-                            return Container(
-                              padding: const EdgeInsets.all(AppSpacing.lg),
-                              decoration: BoxDecoration(
-                                color: item.isRead
-                                    ? AppColors.background
-                                    : AppColors.primarySoft,
-                                borderRadius: BorderRadius.circular(AppRadius.card),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Text(
-                                    item.message ?? item.eventType,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                      height: 1.5,
-                                    ),
-                                  ),
-                                  if (item.createdAt != null) ...<Widget>[
-                                    const SizedBox(height: AppSpacing.xs),
-                                    Text(
-                                      formatDayTime(item.createdAt!, locale),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            );
-                          },
-                        ),
+            ? ErrorView(error: _error!, onRetry: _load)
+            : _items.isEmpty
+            ? EmptyView(
+                title: l10n.t('notifications.empty'),
+                body: l10n.t('notifications.emptyBody'),
+                icon: Icons.notifications_none_rounded,
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView.separated(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  itemCount: _items.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.md),
+                  itemBuilder: (BuildContext context, int index) {
+                    final item = _items[index];
+                    return Container(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      decoration: BoxDecoration(
+                        color: item.isRead
+                            ? AppColors.background
+                            : AppColors.primarySoft,
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: AppColors.border),
                       ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            item.message ?? item.eventType,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              height: 1.5,
+                            ),
+                          ),
+                          if (item.createdAt != null) ...<Widget>[
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              formatDayTime(item.createdAt!, locale),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: AppColors.muted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
       ),
     );
   }

@@ -49,9 +49,8 @@ class _SearchPageState extends State<SearchPage> {
       _error = null;
     });
     try {
-      final result = await AppScope.of(context).marketplace.providers(
-            search: _query.text,
-          );
+      final result = await AppScope.of(context).marketplace
+          .providers(search: _query.text);
       if (!mounted) {
         return;
       }
@@ -211,7 +210,10 @@ class _SearchPageState extends State<SearchPage> {
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.subtle,
+                  ),
                 ],
               ),
             ),

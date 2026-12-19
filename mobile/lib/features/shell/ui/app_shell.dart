@@ -182,29 +182,29 @@ class _AppShellState extends State<AppShell> {
           );
       },
       child: Scaffold(
-      body: TweenAnimationBuilder<double>(
-        key: ValueKey<int>(index),
-        tween: Tween<double>(begin: reduceMotion ? 1 : 0, end: 1),
-        duration: reduceMotion ? Duration.zero : _motion,
-        curve: Curves.easeOutCubic,
-        builder: (BuildContext context, double t, Widget? child) {
-          return Opacity(
-            opacity: 0.35 + 0.65 * t,
-            child: FractionalTranslation(
-              translation: Offset(forward * 0.04 * (1 - t), 0),
-              child: child,
-            ),
-          );
-        },
-        child: IndexedStack(index: index, children: pages),
-      ),
-      bottomNavigationBar: _BottomBar(
-        key: const Key('bottom-bar'),
-        index: index,
-        destinations: destinations,
-        onSelect: _select,
-        reduceMotion: reduceMotion,
-      ),
+        body: TweenAnimationBuilder<double>(
+          key: ValueKey<int>(index),
+          tween: Tween<double>(begin: reduceMotion ? 1 : 0, end: 1),
+          duration: reduceMotion ? Duration.zero : _motion,
+          curve: Curves.easeOutCubic,
+          builder: (BuildContext context, double t, Widget? child) {
+            return Opacity(
+              opacity: 0.35 + 0.65 * t,
+              child: FractionalTranslation(
+                translation: Offset(forward * 0.04 * (1 - t), 0),
+                child: child,
+              ),
+            );
+          },
+          child: IndexedStack(index: index, children: pages),
+        ),
+        bottomNavigationBar: _BottomBar(
+          key: const Key('bottom-bar'),
+          index: index,
+          destinations: destinations,
+          onSelect: _select,
+          reduceMotion: reduceMotion,
+        ),
       ),
     );
   }
@@ -264,8 +264,9 @@ class _BottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final duration =
-        reduceMotion ? Duration.zero : const Duration(milliseconds: 260);
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 260);
     final count = destinations.length;
 
     return SizedBox(
@@ -297,8 +298,11 @@ class _BottomBar extends StatelessWidget {
                   builder: (BuildContext context, BoxConstraints constraints) {
                     final double itemWidth =
                         constraints.maxWidth / (count == 0 ? 1 : count);
-                    final double labelScale =
-                        _labelScale(context, destinations, itemWidth);
+                    final double labelScale = _labelScale(
+                      context,
+                      destinations,
+                      itemWidth,
+                    );
                     return Row(
                       children: <Widget>[
                         for (int i = 0; i < count; i++)

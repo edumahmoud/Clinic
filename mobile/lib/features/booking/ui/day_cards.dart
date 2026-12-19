@@ -67,7 +67,12 @@ class DayCards extends StatelessWidget {
               cells.add(const SizedBox(width: gap));
             }
           }
-          rows.add(SizedBox(height: cardHeight, child: Row(children: cells)));
+          rows.add(
+            SizedBox(
+              height: cardHeight,
+              child: Row(children: cells),
+            ),
+          );
           if (start + columns < days.length) {
             rows.add(const SizedBox(height: gap));
           }
@@ -82,8 +87,10 @@ class DayCards extends StatelessWidget {
   /// a card that scales its own text leaves the chosen day smaller than its
   /// neighbours.
   double _textScale(BuildContext context, double cardWidth) {
-    const TextStyle nameStyle =
-        TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600);
+    const TextStyle nameStyle = TextStyle(
+      fontSize: 10.5,
+      fontWeight: FontWeight.w600,
+    );
     const TextStyle dateStyle = TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w700,

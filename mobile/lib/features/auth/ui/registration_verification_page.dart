@@ -84,10 +84,11 @@ class _RegistrationVerificationPageState
     final onVerify = widget.onVerify;
     final code = _code.text.trim();
     if (code.length != widget.codeLength) {
-      setState(() => _error =
-          L10n.of(context).t('auth.codeLength', <String, Object?>{
-        'count': widget.codeLength,
-      }));
+      setState(
+        () => _error = L10n.of(
+          context,
+        ).t('auth.codeLength', <String, Object?>{'count': widget.codeLength}),
+      );
       return;
     }
     if (onVerify == null) {
@@ -150,8 +151,7 @@ class _RegistrationVerificationPageState
           length: widget.codeLength,
           onCompleted: (_) => _verify(),
         ),
-        if (_error != null)
-          AuthInlineError(message: _error!),
+        if (_error != null) AuthInlineError(message: _error!),
         AuthPillButton(
           label: l10n.t('auth.confirmPhoneCta'),
           busy: _busy,

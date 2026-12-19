@@ -64,7 +64,9 @@ class MarketplaceRepository {
   Future<Cached<ClinicCatalogue>> catalogue(String providerId) async {
     final key = 'marketplace.catalogue.$providerId';
     try {
-      final json = await _api.get('/marketplace/providers/$providerId/offerings');
+      final json = await _api.get(
+        '/marketplace/providers/$providerId/offerings',
+      );
       final catalogue = ClinicCatalogue.fromJson(json);
       await _cache.put(key, catalogue.toJson());
       return Cached<ClinicCatalogue>(catalogue);
@@ -84,6 +86,48 @@ class MarketplaceRepository {
     }
   }
 
+  /// The centre's departments, in the order the centre put them in.
+  ///
+  /// A failure here is not the home's failure: the row falls back to the
+  /// services it already has, so this answers with what it can or with nothing.
+  Future<List<ServiceCategory>> categories(String providerId) async {
+    final key = 'marketplace.categories.$providerId';
+    try {
+      final json = await _api.get(
+        '/marketplace/providers/$providerId/categories',
+      );
+      final list =
+          _mapList(json['data'])
+              .map(ServiceCategory.fromJson)
+              .where(
+                (ServiceCategory category) => category.name.trim().isNotEmpty,
+              )
+              .toList()
+            ..sort(
+              (ServiceCategory a, ServiceCategory b) =>
+                  a.sortOrder.compareTo(b.sortOrder),
+            );
+      await _cache.put(
+        key,
+        list.map((ServiceCategory c) => c.toJson()).toList(),
+      );
+      return list;
+    } on ApiException catch (error) {
+      if (!error.isNetwork) {
+        return const <ServiceCategory>[];
+      }
+      final entry = await _cache.read(key);
+      final data = entry?.data;
+      if (data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(ServiceCategory.fromJson)
+            .toList();
+      }
+      return const <ServiceCategory>[];
+    }
+  }
+
   /// Free slots for one offering inside a window of branch-local dates. The
   /// window is never cached: a stale slot is a booking that fails at the last
   /// step, so an offline answer here is an error, not a remembered one.
@@ -93,7 +137,8 @@ class MarketplaceRepository {
     DateTime? to,
   }) async {
     final start = from ?? DateTime.now();
-    final end = to ?? start.add(const Duration(days: AppConfig.availabilityWindowDays));
+    final end =
+        to ?? start.add(const Duration(days: AppConfig.availabilityWindowDays));
     final json = await _api.get(
       '/marketplace/offerings/$offeringId/availability',
       query: <String, String>{'from': _date(start), 'to': _date(end)},
@@ -114,9 +159,11 @@ class MarketplaceRepository {
       return list;
     }
     return list
-        .where((provider) =>
-            provider.displayName.toLowerCase().contains(term) ||
-            provider.providerType.toLowerCase().contains(term))
+        .where(
+          (provider) =>
+              provider.displayName.toLowerCase().contains(term) ||
+              provider.providerType.toLowerCase().contains(term),
+        )
         .toList(growable: false);
   }
 

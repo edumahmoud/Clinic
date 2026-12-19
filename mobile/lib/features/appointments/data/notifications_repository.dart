@@ -18,7 +18,8 @@ class AppNotification {
 
   bool get isRead => readAt != null;
 
-  factory AppNotification.fromJson(Map<String, dynamic> json) => AppNotification(
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
         id: '${json['id']}',
         eventType: '${json['event_type']}',
         createdAt: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal(),

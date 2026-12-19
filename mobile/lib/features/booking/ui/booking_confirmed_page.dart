@@ -43,7 +43,11 @@ class BookingConfirmedPage extends StatelessWidget {
                   color: AppColors.text,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.check_rounded, color: AppColors.primary, size: 34),
+                child: const Icon(
+                  Icons.check_rounded,
+                  color: AppColors.primary,
+                  size: 34,
+                ),
               ),
               const SizedBox(height: AppSpacing.xl),
               Text(
@@ -54,7 +58,11 @@ class BookingConfirmedPage extends StatelessWidget {
               Text(
                 l10n.t('booking.confirmedBody'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.5),
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.muted,
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: AppSpacing.xl),
               Container(
@@ -76,7 +84,10 @@ class BookingConfirmedPage extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       '$serviceName · $providerName',
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
                     ),
                     const SizedBox(height: AppSpacing.md),
                     Row(
@@ -94,10 +105,9 @@ class BookingConfirmedPage extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                l10n.t(
-                                  'clinics.minutes',
-                                  <String, Object?>{'count': offering.durationMinutes},
-                                ),
+                                l10n.t('clinics.minutes', <String, Object?>{
+                                  'count': offering.durationMinutes,
+                                }),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: AppColors.muted,
@@ -110,7 +120,11 @@ class BookingConfirmedPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: <Widget>[
                             Text(
-                              formatMoney(offering.priceMinor, offering.currency, locale),
+                              formatMoney(
+                                offering.priceMinor,
+                                offering.currency,
+                                locale,
+                              ),
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -133,7 +147,10 @@ class BookingConfirmedPage extends StatelessWidget {
                       const SizedBox(height: AppSpacing.md),
                       Text(
                         '${l10n.t('booking.reference')}: ${outcome.reference}',
-                        style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
                       ),
                     ],
                   ],
@@ -144,12 +161,12 @@ class BookingConfirmedPage extends StatelessWidget {
                 onPressed: outcome.appointmentId == null
                     ? null
                     : () => Navigator.of(context).pushReplacement(
-                          MaterialPageRoute<void>(
-                            builder: (_) => BookingDetailsPage(
-                              appointmentId: outcome.appointmentId!,
-                            ),
+                        MaterialPageRoute<void>(
+                          builder: (_) => BookingDetailsPage(
+                            appointmentId: outcome.appointmentId!,
                           ),
                         ),
+                      ),
                 child: Text(l10n.t('booking.viewBooking')),
               ),
               const SizedBox(height: AppSpacing.sm),

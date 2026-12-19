@@ -35,7 +35,10 @@ class AppointmentsRepository {
       final data = entry?.data;
       if (data is List) {
         return Cached<List<Appointment>>(
-          data.whereType<Map<String, dynamic>>().map(Appointment.fromJson).toList(),
+          data
+              .whereType<Map<String, dynamic>>()
+              .map(Appointment.fromJson)
+              .toList(),
           storedAt: entry!.storedAt,
         );
       }
@@ -66,7 +69,9 @@ class AppointmentsRepository {
   Future<BookingOutcome> cancel(String appointmentId, {String? reason}) async {
     final json = await _api.post(
       '/appointments/$appointmentId/cancel',
-      body: <String, String>{if (reason != null && reason.isNotEmpty) 'reason': reason},
+      body: <String, String>{
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      },
     );
     return BookingOutcome.fromJson(json);
   }
@@ -83,7 +88,9 @@ class AppointmentsRepository {
   /// API answers 404 `medical_record_not_found`).
   Future<MedicalRecord?> record(String appointmentId) async {
     try {
-      final json = await _api.get('/me/appointments/$appointmentId/medical-record');
+      final json = await _api.get(
+        '/me/appointments/$appointmentId/medical-record',
+      );
       return MedicalRecord.fromJson(json);
     } on ApiException catch (error) {
       if (error.isNotFound) {

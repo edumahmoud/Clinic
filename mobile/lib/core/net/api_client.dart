@@ -32,10 +32,7 @@ class ApiClient {
   final Duration timeout;
   final http.Client _client;
 
-  Future<Map<String, dynamic>> get(
-    String path, {
-    Map<String, String>? query,
-  }) =>
+  Future<Map<String, dynamic>> get(String path, {Map<String, String>? query}) =>
       _send('GET', path, query: query);
 
   Future<Map<String, dynamic>> post(
@@ -43,8 +40,7 @@ class ApiClient {
     Object? body,
     Map<String, String>? headers,
     Duration? timeout,
-  }) =>
-      _send('POST', path, body: body, headers: headers, timeout: timeout);
+  }) => _send('POST', path, body: body, headers: headers, timeout: timeout);
 
   Future<Map<String, dynamic>> patch(String path, {Object? body}) =>
       _send('PATCH', path, body: body);
@@ -105,9 +101,9 @@ class ApiClient {
     Map<String, String>? headers,
     Duration? timeout,
   }) async {
-    final uri = Uri.parse('$baseUrl$path').replace(
-      queryParameters: query == null || query.isEmpty ? null : query,
-    );
+    final uri = Uri.parse(
+      '$baseUrl$path',
+    ).replace(queryParameters: query == null || query.isEmpty ? null : query);
 
     final request = http.Request(method, uri)
       ..headers['Accept'] = 'application/json';
@@ -164,7 +160,9 @@ class ApiClient {
       statusCode: response.statusCode,
       message: _message(decoded, response.statusCode),
       fieldErrors: _fieldErrors(decoded),
-      reason: decoded?['reason'] is String ? decoded!['reason'] as String : null,
+      reason: decoded?['reason'] is String
+          ? decoded!['reason'] as String
+          : null,
       retryAfterSeconds: _retryAfter(decoded, response),
     );
   }

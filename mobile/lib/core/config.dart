@@ -44,9 +44,9 @@ class AppConfig {
       _centerIconOverride ?? const String.fromEnvironment('CENTER_ICON');
 
   static String get packageId => const String.fromEnvironment(
-        'APP_PACKAGE_ID',
-        defaultValue: 'com.clinicflow.clinicflow',
-      );
+    'APP_PACKAGE_ID',
+    defaultValue: 'com.clinicflow.clinicflow',
+  );
 
   static bool get isSingleProvider => centerProviderId.trim().isNotEmpty;
 

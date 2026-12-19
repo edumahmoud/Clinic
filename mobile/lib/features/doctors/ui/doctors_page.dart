@@ -255,7 +255,8 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                     MaterialPageRoute<void>(
                                       builder: (_) => DoctorPage(
                                         doctor: doctor,
-                                        providerName: widget.providerName ??
+                                        providerName:
+                                            widget.providerName ??
                                             AppConfig.brandName,
                                         catalogue: catalogue,
                                       ),
@@ -552,8 +553,7 @@ class _DoctorPageState extends State<DoctorPage> {
     final List<Availability?> answers = await Future.wait(
       <Future<Availability?>>[
         for (final Offering offering in asked)
-          AppScope.of(context)
-              .marketplace
+          AppScope.of(context).marketplace
               .availability(offering.id)
               .then<Availability?>((Availability value) => value)
               .catchError((Object _) => null),
@@ -596,7 +596,8 @@ class _DoctorPageState extends State<DoctorPage> {
         continue;
       }
       final day = slot.startsAt;
-      final key = '${day.year}-${day.month.toString().padLeft(2, '0')}-'
+      final key =
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-'
           '${day.day.toString().padLeft(2, '0')}';
       grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
     }
@@ -674,7 +675,8 @@ class _DoctorPageState extends State<DoctorPage> {
                       offering: _calendarOffering!,
                       providerName: widget.providerName,
                       serviceName:
-                          widget.catalogue.serviceFor(_calendarOffering!)
+                          widget.catalogue
+                              .serviceFor(_calendarOffering!)
                               ?.name(locale) ??
                           l10n.t('clinics.offering'),
                       initialDay: key,
@@ -797,10 +799,7 @@ class _InlineError extends StatelessWidget {
             style: const TextStyle(fontSize: 13, color: AppColors.muted),
           ),
         ),
-        TextButton(
-          onPressed: onRetry,
-          child: Text(l10n.t('common.retry')),
-        ),
+        TextButton(onPressed: onRetry, child: Text(l10n.t('common.retry'))),
       ],
     );
   }

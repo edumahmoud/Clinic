@@ -31,47 +31,47 @@ class Appointment {
   final String? rescheduledFromId;
 
   bool get isLive => const <String>{
-        'pending_approval',
-        'awaiting_payment',
-        'confirmed',
-        'checked_in',
-      }.contains(status);
+    'pending_approval',
+    'awaiting_payment',
+    'confirmed',
+    'checked_in',
+  }.contains(status);
 
   bool get isCancelled => status.startsWith('cancelled');
 
   bool get isFinished => status == 'completed' || status == 'no_show';
 
   factory Appointment.fromJson(Map<String, dynamic> json) => Appointment(
-        id: '${json['id']}',
-        providerId: '${json['provider_id']}',
-        branchId: '${json['branch_id']}',
-        doctorProfileId: '${json['doctor_profile_id']}',
-        offeringId: '${json['offering_id']}',
-        status: '${json['status']}',
-        startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
-        endsAt: DateTime.parse('${json['ends_at']}').toLocal(),
-        durationMinutes: int.tryParse('${json['duration_minutes']}') ?? 0,
-        priceMinor: int.tryParse('${json['price_minor']}') ?? 0,
-        currency: (json['currency'] as String?) ?? '',
-        bookingReference: json['booking_reference'] as String?,
-        rescheduledFromId: json['rescheduled_from_id'] as String?,
-      );
+    id: '${json['id']}',
+    providerId: '${json['provider_id']}',
+    branchId: '${json['branch_id']}',
+    doctorProfileId: '${json['doctor_profile_id']}',
+    offeringId: '${json['offering_id']}',
+    status: '${json['status']}',
+    startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
+    endsAt: DateTime.parse('${json['ends_at']}').toLocal(),
+    durationMinutes: int.tryParse('${json['duration_minutes']}') ?? 0,
+    priceMinor: int.tryParse('${json['price_minor']}') ?? 0,
+    currency: (json['currency'] as String?) ?? '',
+    bookingReference: json['booking_reference'] as String?,
+    rescheduledFromId: json['rescheduled_from_id'] as String?,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'provider_id': providerId,
-        'branch_id': branchId,
-        'doctor_profile_id': doctorProfileId,
-        'offering_id': offeringId,
-        'status': status,
-        'starts_at': startsAt.toUtc().toIso8601String(),
-        'ends_at': endsAt.toUtc().toIso8601String(),
-        'duration_minutes': durationMinutes,
-        'price_minor': priceMinor,
-        'currency': currency,
-        'booking_reference': bookingReference,
-        'rescheduled_from_id': rescheduledFromId,
-      };
+    'id': id,
+    'provider_id': providerId,
+    'branch_id': branchId,
+    'doctor_profile_id': doctorProfileId,
+    'offering_id': offeringId,
+    'status': status,
+    'starts_at': startsAt.toUtc().toIso8601String(),
+    'ends_at': endsAt.toUtc().toIso8601String(),
+    'duration_minutes': durationMinutes,
+    'price_minor': priceMinor,
+    'currency': currency,
+    'booking_reference': bookingReference,
+    'rescheduled_from_id': rescheduledFromId,
+  };
 }
 
 /// What `POST /appointments` answers: the new appointment's id and reference,
@@ -92,13 +92,14 @@ class BookingOutcome {
   final bool replayed;
 
   factory BookingOutcome.fromJson(Map<String, dynamic> json) => BookingOutcome(
-        status: '${json['status']}',
-        appointmentId:
-            json['appointment_id'] == null ? null : '${json['appointment_id']}',
-        reference: json['booking_reference'] as String?,
-        reason: json['reason'] as String?,
-        replayed: json['replayed'] == true,
-      );
+    status: '${json['status']}',
+    appointmentId: json['appointment_id'] == null
+        ? null
+        : '${json['appointment_id']}',
+    reference: json['booking_reference'] as String?,
+    reason: json['reason'] as String?,
+    replayed: json['replayed'] == true,
+  );
 }
 
 /// The clinical note of one visit: the original plus every correction.
@@ -133,9 +134,9 @@ class MedicalRecord {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'appointment_id': appointmentId,
-        'records': entries.map((entry) => entry.toJson()).toList(),
-      };
+    'appointment_id': appointmentId,
+    'records': entries.map((entry) => entry.toJson()).toList(),
+  };
 }
 
 class MedicalRecordEntry {
@@ -165,10 +166,10 @@ class MedicalRecordEntry {
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'diagnosis': diagnosis,
-        'notes': notes,
-        'created_at': createdAt?.toIso8601String(),
-        'corrects_record_id': correctsRecordId,
-      };
+    'id': id,
+    'diagnosis': diagnosis,
+    'notes': notes,
+    'created_at': createdAt?.toIso8601String(),
+    'corrects_record_id': correctsRecordId,
+  };
 }

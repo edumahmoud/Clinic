@@ -78,37 +78,35 @@ class _CodeBoxesState extends State<CodeBoxes> {
       child: Stack(
         alignment: Alignment.center,
         children: <Widget>[
-            SizedBox(
-              height: 58,
-              child: Opacity(
-                opacity: 0,
-                child: TextField(
-                  controller: widget.controller,
-                  focusNode: _focus,
-                  autofocus: widget.autofocus,
-                  textDirection: TextDirection.ltr,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  maxLength: widget.length,
-                  inputFormatters: <TextInputFormatter>[
-                    // An Arabic keyboard sends ٤٥٦; the API wants 456.
-                    TextInputFormatter.withFunction(
-                      (TextEditingValue oldValue, TextEditingValue newValue) =>
-                          newValue.copyWith(
-                        text: latinDigits(newValue.text),
-                      ),
-                    ),
-                    FilteringTextInputFormatter.digitsOnly,
-                  ],
-                  decoration: const InputDecoration(counterText: ''),
-                ),
+          SizedBox(
+            height: 58,
+            child: Opacity(
+              opacity: 0,
+              child: TextField(
+                controller: widget.controller,
+                focusNode: _focus,
+                autofocus: widget.autofocus,
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.center,
+                keyboardType: TextInputType.number,
+                maxLength: widget.length,
+                inputFormatters: <TextInputFormatter>[
+                  // An Arabic keyboard sends ٤٥٦; the API wants 456.
+                  TextInputFormatter.withFunction(
+                    (TextEditingValue oldValue, TextEditingValue newValue) =>
+                        newValue.copyWith(text: latinDigits(newValue.text)),
+                  ),
+                  FilteringTextInputFormatter.digitsOnly,
+                ],
+                decoration: const InputDecoration(counterText: ''),
               ),
             ),
-            // The boxes fill left to right in both languages: a code is Latin
-            // digits, so the first box is on the left even on an Arabic screen.
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Row(
+          ),
+          // The boxes fill left to right in both languages: a code is Latin
+          // digits, so the first box is on the left even on an Arabic screen.
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
               children: List<Widget>.generate(widget.length, (int index) {
                 final filled = index < text.length;
                 final active = _focus.hasFocus && index == cursor;
@@ -138,10 +136,10 @@ class _CodeBoxesState extends State<CodeBoxes> {
                   ),
                 );
               }),
-              ),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
     );
   }
 }

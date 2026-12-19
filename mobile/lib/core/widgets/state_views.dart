@@ -37,10 +37,10 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
     final offline = error is ApiException && (error as ApiException).isNetwork;
-    final title = offline ? l10n.t('common.offlineTitle') : l10n.t('common.errorTitle');
-    final body = offline
-        ? l10n.t('common.offlineBody')
-        : _body(l10n, error);
+    final title = offline
+        ? l10n.t('common.offlineTitle')
+        : l10n.t('common.errorTitle');
+    final body = offline ? l10n.t('common.offlineBody') : _body(l10n, error);
 
     return _CenteredState(
       icon: offline ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
@@ -85,12 +85,12 @@ class EmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _CenteredState(
-        icon: icon,
-        title: title,
-        body: body,
-        actionLabel: actionLabel,
-        onAction: onAction,
-      );
+    icon: icon,
+    title: title,
+    body: body,
+    actionLabel: actionLabel,
+    onAction: onAction,
+  );
 }
 
 /// A quiet line that says the screen is showing a saved copy.
@@ -173,13 +173,20 @@ class _CenteredState extends StatelessWidget {
             Text(
               body,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: AppColors.muted, height: 1.5),
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.muted,
+                height: 1.5,
+              ),
             ),
             if (actionLabel != null) ...<Widget>[
               const SizedBox(height: AppSpacing.xl),
               SizedBox(
                 width: 200,
-                child: FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+                child: FilledButton(
+                  onPressed: onAction,
+                  child: Text(actionLabel!),
+                ),
               ),
             ],
           ],

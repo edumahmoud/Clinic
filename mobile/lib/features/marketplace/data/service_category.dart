@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import '../models/marketplace.dart';
 
 /// The categories a centre's services fall into, in the order the chips show
@@ -29,7 +31,17 @@ const Map<String, List<String>> _hints = <String, List<String>>{
     'veneer',
   ],
   'kids': <String>['أطفال', 'اطفال', 'طفل', 'kids', 'child', 'pedo'],
-  'gum': <String>['لثة', 'جذور', 'عصب', 'تنظيف', 'gum', 'perio', 'root', 'canal', 'clean'],
+  'gum': <String>[
+    'لثة',
+    'جذور',
+    'عصب',
+    'تنظيف',
+    'gum',
+    'perio',
+    'root',
+    'canal',
+    'clean',
+  ],
 };
 
 /// Which chip a service belongs under.
@@ -79,3 +91,40 @@ String? categoryImage(String? category) {
 /// The word the client uses for a category, for screens that need it without a
 /// translation lookup.
 String categoryLabelKey(String category) => 'cat.$category';
+
+/// The icon that stands for a department the API named.
+///
+/// There is no picture for a department in the API, so each one wears a fixed
+/// icon picked from its name; anything unrecognised gets the clinic's own.
+IconData categoryIconFor(String name) {
+  final String text = name.toLowerCase();
+  for (final MapEntry<String, IconData> entry in _icons.entries) {
+    if (text.contains(entry.key)) {
+      return entry.value;
+    }
+  }
+  return Icons.medical_services_outlined;
+}
+
+const Map<String, IconData> _icons = <String, IconData>{
+  'تقويم': Icons.straighten_rounded,
+  'جراح': Icons.content_cut_rounded,
+  'جذور': Icons.healing_rounded,
+  'تركيب': Icons.workspaces_outline,
+  'أطفال': Icons.child_care_rounded,
+  'اطفال': Icons.child_care_rounded,
+  'لثة': Icons.bloodtype_outlined,
+  'حشو': Icons.auto_fix_high_rounded,
+  'تجميل': Icons.auto_awesome_outlined,
+  'تبييض': Icons.auto_awesome_outlined,
+  'كشف': Icons.search_rounded,
+  'استشار': Icons.forum_outlined,
+  'عصب': Icons.healing_rounded,
+  'ortho': Icons.straighten_rounded,
+  'surg': Icons.content_cut_rounded,
+  'kids': Icons.child_care_rounded,
+  'gum': Icons.bloodtype_outlined,
+  'fill': Icons.auto_fix_high_rounded,
+  'cosm': Icons.auto_awesome_outlined,
+  'exam': Icons.search_rounded,
+};

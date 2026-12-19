@@ -13,7 +13,7 @@ abstract class TokenStore {
 /// on Android). A token is a credential, so it never goes in plain preferences.
 class SecureTokenStore implements TokenStore {
   SecureTokenStore({FlutterSecureStorage? storage})
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   static const String _key = 'clinicflow.bearer';
 

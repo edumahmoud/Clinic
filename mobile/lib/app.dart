@@ -54,8 +54,10 @@ class ClinicFlowApp extends StatelessWidget {
             supportedLocales: L10n.supportedLocales,
             // The chosen register is exactly what the patient picked: فصحى is
             // `ar`, عامية is `ar-EG`, and neither is rounded to the other.
-            localeResolutionCallback: (Locale? device, Iterable<Locale> supported) =>
-                locale.locale,
+            localeResolutionCallback: (
+              Locale? device,
+              Iterable<Locale> supported,
+            ) => locale.locale,
             localizationsDelegates: const <LocalizationsDelegate<Object>>[
               L10n.delegate,
               GlobalMaterialLocalizations.delegate,

@@ -37,7 +37,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
     await settle(tester);
 
-    expect(find.text('Smile Clinic'), findsWidgets);
+    expect(find.text('عيادة سمايل'), findsWidgets);
     expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/login'));
   });
 
@@ -50,12 +50,12 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    expect(find.text('Smile Clinic'), findsWidgets);
+    expect(find.text('عيادة سمايل'), findsWidgets);
 
     // The clinic's own name now appears twice on the home screen: once on the
     // next-appointment card and once on its card in the clinics row. The row is
     // the one below, so take the second.
-    await tester.tap(find.text('Smile Clinic').at(1));
+    await tester.tap(find.text('عيادة سمايل').at(1));
     await settle(tester);
     expect(find.text('Dental checkup'), findsOneWidget);
     expect(find.text('EGP 350'), findsOneWidget);

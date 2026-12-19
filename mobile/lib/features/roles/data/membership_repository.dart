@@ -46,15 +46,15 @@ class Membership {
   }
 
   factory Membership.fromJson(Map<String, dynamic> json) => Membership(
-        providerId: '${json['provider_id']}',
-        providerName: (json['provider_name'] as String?) ?? '',
-        providerStatus: json['provider_status'] as String?,
-        membershipStatus: (json['membership_status'] as String?) ?? '',
-        branchId: json['branch_id'] == null ? null : '${json['branch_id']}',
-        branchName: json['branch_name'] as String?,
-        roles: _strings(json['roles']),
-        capabilities: _strings(json['capabilities']),
-      );
+    providerId: '${json['provider_id']}',
+    providerName: (json['provider_name'] as String?) ?? '',
+    providerStatus: json['provider_status'] as String?,
+    membershipStatus: (json['membership_status'] as String?) ?? '',
+    branchId: json['branch_id'] == null ? null : '${json['branch_id']}',
+    branchName: json['branch_name'] as String?,
+    roles: _strings(json['roles']),
+    capabilities: _strings(json['capabilities']),
+  );
 
   static List<String> _strings(Object? value) {
     if (value is! List) {
@@ -92,7 +92,10 @@ class MembershipRepository {
   /// an answer means yes, a refusal means no.
   Future<bool> isPlatformAdmin() async {
     try {
-      await _api.get('/platform/providers', query: <String, String>{'per_page': '1'});
+      await _api.get(
+        '/platform/providers',
+        query: <String, String>{'per_page': '1'},
+      );
       return true;
     } on ApiException {
       return false;
@@ -100,7 +103,10 @@ class MembershipRepository {
   }
 
   /// The rule, in one place: work belongs on the web.
-  static AppRole roleFor(List<Membership> memberships, {required bool platformAdmin}) {
+  static AppRole roleFor(
+    List<Membership> memberships, {
+    required bool platformAdmin,
+  }) {
     final staff = memberships.any((membership) => membership.isActive);
     return staff || platformAdmin ? AppRole.webOnly : AppRole.patient;
   }

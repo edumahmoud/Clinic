@@ -40,8 +40,7 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
       _error = null;
     });
     try {
-      final record = await AppScope.of(context)
-          .appointments
+      final record = await AppScope.of(context).appointments
           .record(widget.view.appointment.id);
       if (!mounted) {
         return;
@@ -73,64 +72,61 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
         child: _loading
             ? const LoadingView(rows: 2)
             : _error != null
-                ? ErrorView(error: _error!, onRetry: _load)
-                : entry == null
-                    ? EmptyView(
-                        title: l10n.t('appointments.noRecord'),
-                        body: l10n.t('appointments.noRecordBody'),
-                        icon: Icons.note_alt_outlined,
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        children: <Widget>[
-                          Text(
-                            widget.view.doctorName ??
-                                widget.view.providerName ??
-                                l10n.t('record.doctor'),
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            formatDayTime(widget.view.appointment.startsAt, locale),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.muted,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.xl),
-                          _Block(
-                            title: l10n.t('record.diagnosis'),
-                            body: entry.diagnosis?.trim().isNotEmpty ?? false
-                                ? entry.diagnosis!
-                                : '—',
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          _Block(
-                            title: l10n.t('record.notes'),
-                            body: entry.notes?.trim().isNotEmpty ?? false
-                                ? entry.notes!
-                                : '—',
-                          ),
-                          if ((_record?.corrections ?? 0) > 0) ...<Widget>[
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              l10n.t(
-                                'record.corrected',
-                                <String, Object?>{
-                                  'count': _record!.corrections,
-                                },
-                              ),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.muted,
-                              ),
-                            ),
-                          ],
-                        ],
+            ? ErrorView(error: _error!, onRetry: _load)
+            : entry == null
+            ? EmptyView(
+                title: l10n.t('appointments.noRecord'),
+                body: l10n.t('appointments.noRecordBody'),
+                icon: Icons.note_alt_outlined,
+              )
+            : ListView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                children: <Widget>[
+                  Text(
+                    widget.view.doctorName ??
+                        widget.view.providerName ??
+                        l10n.t('record.doctor'),
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    formatDayTime(widget.view.appointment.startsAt, locale),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  _Block(
+                    title: l10n.t('record.diagnosis'),
+                    body: entry.diagnosis?.trim().isNotEmpty ?? false
+                        ? entry.diagnosis!
+                        : '—',
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  _Block(
+                    title: l10n.t('record.notes'),
+                    body: entry.notes?.trim().isNotEmpty ?? false
+                        ? entry.notes!
+                        : '—',
+                  ),
+                  if ((_record?.corrections ?? 0) > 0) ...<Widget>[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      l10n.t('record.corrected', <String, Object?>{
+                        'count': _record!.corrections,
+                      }),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
                       ),
+                    ),
+                  ],
+                ],
+              ),
       ),
     );
   }

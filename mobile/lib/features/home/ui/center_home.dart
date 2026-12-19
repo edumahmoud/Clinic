@@ -43,6 +43,7 @@ class _CenterHomeState extends State<CenterHome> {
   Object? _error;
   ClinicProvider? _provider;
   Cached<ClinicCatalogue>? _catalogue;
+  List<ServiceCategory> _departments = const <ServiceCategory>[];
   AppointmentView? _next;
 
   @override
@@ -69,10 +70,16 @@ class _CenterHomeState extends State<CenterHome> {
         scope.marketplace.providers(),
         scope.marketplace.catalogue(id),
         scope.appointments.list(),
+        // The departments are their own request, and their failure is not the
+        // page's: the row falls back to the services the catalogue carries.
+        scope.marketplace
+            .categories(id)
+            .catchError((Object _) => const <ServiceCategory>[]),
       ]);
       final clinics = answers[0] as Cached<List<ClinicProvider>>;
       final catalogue = answers[1] as Cached<ClinicCatalogue>;
       final upcoming = answers[2] as Cached<List<Appointment>>;
+      final departments = answers[3] as List<ServiceCategory>;
       final match = clinics.value
           .where((ClinicProvider p) => p.id == id)
           .toList();
@@ -80,7 +87,10 @@ class _CenterHomeState extends State<CenterHome> {
       AppointmentView? next;
       if (upcoming.value.isNotEmpty) {
         final Appointment first = upcoming.value.first;
-        next = await AppointmentPresenter(scope.marketplace).resolve(first);
+        next = await AppointmentPresenter(
+          scope.marketplace,
+          Localizations.localeOf(context).languageCode,
+        ).resolve(first);
       }
 
       if (!mounted) {
@@ -89,6 +99,7 @@ class _CenterHomeState extends State<CenterHome> {
       setState(() {
         _provider = match.isEmpty ? null : match.first;
         _catalogue = catalogue;
+        _departments = departments;
         _next = next;
         _error = match.isEmpty ? StateError('provider_missing') : null;
         _loading = false;
@@ -204,10 +215,7 @@ class _CenterHomeState extends State<CenterHome> {
               Text(l10n.t('home.nextAppointment'), style: _sectionTitle),
               const SizedBox(height: AppSpacing.sm),
               if (_next == null)
-                NextAppointmentCard(
-                  view: null,
-                  onOpen: widget.onOpenDoctors,
-                )
+                NextAppointmentCard(view: null, onOpen: widget.onOpenDoctors)
               else
                 NextAppointmentCard(
                   view: _next,
@@ -266,63 +274,81 @@ class _CenterHomeState extends State<CenterHome> {
                   SizedBox(
                     height: 158,
                     child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          itemCount: doctors.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: AppSpacing.sm),
-                          itemBuilder: (BuildContext context, int index) {
-                            final doctor = doctors[index];
-                            return _DoctorChip(
-                              doctor: doctor,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => DoctorPage(
-                                    doctor: doctor,
-                                    providerName: provider.displayName,
-                                    catalogue: catalogue!,
-                                  ),
-                                ),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: doctors.length,
+                      separatorBuilder: (_, __) =>
+                          const SizedBox(width: AppSpacing.sm),
+                      itemBuilder: (BuildContext context, int index) {
+                        final doctor = doctors[index];
+                        return _DoctorChip(
+                          doctor: doctor,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => DoctorPage(
+                                doctor: doctor,
+                                providerName: provider.displayName,
+                                catalogue: catalogue!,
                               ),
-                            );
-                          },
-                        ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
               ],
-              if (services.isNotEmpty) ...<Widget>[
+              if (_departments.isNotEmpty || services.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.lg),
                 Text(l10n.t('departments.title'), style: _sectionTitle),
                 const SizedBox(height: AppSpacing.sm),
-                // One row of departments, each a picture with its name under
-                // it. What each department holds, and what it costs, is on the
-                // screens behind these circles; repeating the services here
-                // only crowded the page.
-                _CategoryChips(
-                  categories: <String>[
-                    for (final String category in serviceCategories)
-                      if (services.any(
-                        (ProviderService s) => categoryOf(s) == category,
-                      ))
-                        category,
-                  ],
-                  selected: null,
-                  // A department circle is a shortcut to that department's
-                  // doctors, the same screen the departments tab opens.
-                  onSelect: (String? category) {
-                    if (category == null) {
-                      return;
-                    }
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => DepartmentDoctorsPage(
-                          providerId: provider.id,
-                          providerName: provider.displayName,
-                          category: category,
-                          catalogue: catalogue,
+                // The departments the API names, in the centre's own order,
+                // with how many services each holds. A centre whose API does
+                // not answer with them yet falls back to the services the
+                // catalogue carries, so the row is never empty.
+                if (_departments.isNotEmpty)
+                  _DepartmentRow(
+                    departments: _departments,
+                    onSelect: (ServiceCategory department) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DepartmentDoctorsPage(
+                            providerId: provider.id,
+                            providerName: provider.displayName,
+                            category: categoryOfName(department.name),
+                            categoryName: department.name,
+                            catalogue: catalogue,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                ),
+                      );
+                    },
+                  )
+                else
+                  _CategoryChips(
+                    categories: <String>[
+                      for (final String category in serviceCategories)
+                        if (services.any(
+                          (ProviderService s) => categoryOf(s) == category,
+                        ))
+                          category,
+                    ],
+                    selected: null,
+                    // A department circle is a shortcut to that department's
+                    // doctors, the same screen the departments tab opens.
+                    onSelect: (String? category) {
+                      if (category == null) {
+                        return;
+                      }
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DepartmentDoctorsPage(
+                            providerId: provider.id,
+                            providerName: provider.displayName,
+                            category: category,
+                            catalogue: catalogue,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
               ],
               if (branches.isNotEmpty) ...<Widget>[
                 const SizedBox(height: AppSpacing.lg),
@@ -345,7 +371,6 @@ class _CenterHomeState extends State<CenterHome> {
     final user = AppScope.of(context).session.user;
     return user == null ? '' : user.name;
   }
-
 }
 
 class _Header extends StatelessWidget {
@@ -541,7 +566,8 @@ class _BranchCard extends StatelessWidget {
                 final messenger = ScaffoldMessenger.maybeOf(context);
                 await Clipboard.setData(
                   ClipboardData(
-                    text: 'https://maps.google.com/?q=${branch.lat},${branch.lng}',
+                    text:
+                        'https://maps.google.com/?q=${branch.lat},${branch.lng}',
                   ),
                 );
                 messenger?.showSnackBar(
@@ -563,6 +589,115 @@ class _BranchCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// The centre's own departments: a round tile per department with a fixed icon
+/// for its name, the name under it, and how many services it holds.
+///
+/// The API sends no picture for a department, so the icon stands in for it and
+/// the row reads the same as the one built from services.
+class _DepartmentRow extends StatelessWidget {
+  const _DepartmentRow({required this.departments, required this.onSelect});
+
+  final List<ServiceCategory> departments;
+  final ValueChanged<ServiceCategory> onSelect;
+
+  static const double _size = 76;
+  static const double _captionGap = 6;
+  static const double _captionHeight = 36;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return SizedBox(
+      height: _size + 8 + _captionGap + _captionHeight,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: departments.length,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
+        itemBuilder: (BuildContext context, int index) {
+          final ServiceCategory department = departments[index];
+          return GestureDetector(
+            onTap: () => onSelect(department),
+            child: SizedBox(
+              width: _size,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Container(
+                    width: _size + 8,
+                    height: _size + 8,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0x3388D5C9),
+                    ),
+                    child: Center(
+                      child: Container(
+                        width: _size,
+                        height: _size,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primarySoft,
+                        ),
+                        child: Icon(
+                          categoryIconFor(department.name),
+                          size: 30,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: _captionGap),
+                  SizedBox(
+                    height: _captionHeight,
+                    child: Column(
+                      children: <Widget>[
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            department.name,
+                            maxLines: 1,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              height: 1.2,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            department.servicesCount == 1
+                                ? l10n.t('departments.servicesOne')
+                                : l10n.t(
+                                    'departments.servicesCount',
+                                    <String, Object?>{
+                                      'count': department.servicesCount,
+                                    },
+                                  ),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              height: 1.2,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }

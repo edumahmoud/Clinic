@@ -46,10 +46,15 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
     final scope = AppScope.of(context);
     try {
       final appointment = await scope.appointments.show(widget.appointmentId);
-      final view = await AppointmentPresenter(scope.marketplace).resolve(appointment);
+      final view = await AppointmentPresenter(
+        scope.marketplace,
+        Localizations.localeOf(context).languageCode,
+      ).resolve(appointment);
       Offering? offering;
       try {
-        final catalogue = (await scope.marketplace.catalogue(appointment.providerId)).value;
+        final catalogue = (await scope.marketplace.catalogue(
+          appointment.providerId,
+        )).value;
         for (final candidate in catalogue.offerings) {
           if (candidate.id == appointment.offeringId) {
             offering = candidate;
@@ -88,8 +93,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         child: _loading
             ? const LoadingView(rows: 3)
             : _error != null
-                ? ErrorView(error: _error!, onRetry: _load)
-                : _buildDetails(l10n),
+            ? ErrorView(error: _error!, onRetry: _load)
+            : _buildDetails(l10n),
       ),
     );
   }
@@ -117,21 +122,27 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 value: l10n.status(appointment.status),
               ),
               if (view.serviceName != null)
-                _Row(label: l10n.t('clinics.offering'), value: view.serviceName!),
+                _Row(
+                  label: l10n.t('clinics.offering'),
+                  value: view.serviceName!,
+                ),
               if (view.providerName != null)
                 _Row(label: l10n.t('clinics.title'), value: view.providerName!),
               if (view.branchName != null)
                 _Row(label: l10n.t('clinics.branch'), value: view.branchName!),
               _Row(
                 label: l10n.t('appointments.duration'),
-                value: l10n.t(
-                  'clinics.minutes',
-                  <String, Object?>{'count': appointment.durationMinutes},
-                ),
+                value: l10n.t('clinics.minutes', <String, Object?>{
+                  'count': appointment.durationMinutes,
+                }),
               ),
               _Row(
                 label: l10n.t('appointments.price'),
-                value: formatMoney(appointment.priceMinor, appointment.currency, locale),
+                value: formatMoney(
+                  appointment.priceMinor,
+                  appointment.currency,
+                  locale,
+                ),
               ),
               if (appointment.bookingReference != null)
                 _Row(
@@ -160,7 +171,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                     builder: (_) => SlotPickerPage(
                       offering: _offering!,
                       providerName: view.providerName ?? '',
-                      serviceName: view.serviceName ?? l10n.t('clinics.offering'),
+                      serviceName:
+                          view.serviceName ?? l10n.t('clinics.offering'),
                       rescheduleFor: appointment,
                     ),
                   ),
@@ -211,9 +223,9 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       if (!mounted) {
         return;
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.t('appointments.cancelled'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.t('appointments.cancelled'))));
       await _load();
     } on ApiException catch (error) {
       if (!mounted) {
@@ -225,9 +237,8 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       final message = error.isValidation
           ? '${l10n.t('appointments.cancelRefused')} ${l10n.t('appointments.cancelWindow')}'
           : error.message;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 }

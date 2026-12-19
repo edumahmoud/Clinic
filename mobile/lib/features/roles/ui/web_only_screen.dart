@@ -104,7 +104,10 @@ class WebOnlyScreen extends StatelessWidget {
                     Text(
                       l10n.t('webOnly.noLink'),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
                     )
                   else ...<Widget>[
                     FilledButton(
@@ -124,13 +127,18 @@ class WebOnlyScreen extends StatelessWidget {
                       address,
                       textAlign: TextAlign.center,
                       textDirection: TextDirection.ltr,
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
                     ),
                   ],
                   const SizedBox(height: AppSpacing.xxl),
                   TextButton(
                     onPressed: session.signOut,
-                    style: TextButton.styleFrom(foregroundColor: AppColors.danger),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                    ),
                     child: Text(l10n.t('auth.signOut')),
                   ),
                 ],

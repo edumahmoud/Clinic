@@ -18,20 +18,20 @@ class ClinicProvider {
   final String defaultCurrency;
 
   factory ClinicProvider.fromJson(Map<String, dynamic> json) => ClinicProvider(
-        id: '${json['id']}',
-        displayName: (json['display_name'] as String?) ?? '',
-        providerType: (json['provider_type'] as String?) ?? '',
-        countryCode: (json['country_code'] as String?) ?? '',
-        defaultCurrency: (json['default_currency'] as String?) ?? '',
-      );
+    id: '${json['id']}',
+    displayName: (json['display_name'] as String?) ?? '',
+    providerType: (json['provider_type'] as String?) ?? '',
+    countryCode: (json['country_code'] as String?) ?? '',
+    defaultCurrency: (json['default_currency'] as String?) ?? '',
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'display_name': displayName,
-        'provider_type': providerType,
-        'country_code': countryCode,
-        'default_currency': defaultCurrency,
-      };
+    'id': id,
+    'display_name': displayName,
+    'provider_type': providerType,
+    'country_code': countryCode,
+    'default_currency': defaultCurrency,
+  };
 
   String get initials => initialsOf(displayName);
 }
@@ -55,20 +55,22 @@ class ProviderService {
   /// yet, so it is guessed from the name until it does.
   final String? category;
 
-  factory ProviderService.fromJson(Map<String, dynamic> json) => ProviderService(
+  factory ProviderService.fromJson(Map<String, dynamic> json) =>
+      ProviderService(
         id: '${json['id']}',
         nameAr: (json['name_ar'] as String?) ?? '',
         nameEn: (json['name_en'] as String?) ?? '',
         defaultDurationMinutes:
             int.tryParse('${json['default_duration_minutes']}') ?? 0,
-        category: (json['category'] as String?) ?? (json['category_slug'] as String?),
+        category:
+            (json['category'] as String?) ?? (json['category_slug'] as String?),
       );
 
   String name(String locale) => cleanServiceName(
-        locale == 'ar'
-            ? (nameAr.isEmpty ? nameEn : nameAr)
-            : (nameEn.isEmpty ? nameAr : nameEn),
-      );
+    locale == 'ar'
+        ? (nameAr.isEmpty ? nameEn : nameAr)
+        : (nameEn.isEmpty ? nameAr : nameEn),
+  );
 }
 
 /// One bookable combination of doctor, service and branch.
@@ -126,51 +128,52 @@ class Offering {
   bool get paidOnline => collectionPolicy == 'online';
 
   factory Offering.fromJson(Map<String, dynamic> json) => Offering(
-        id: '${json['id']}',
-        serviceId: '${json['service_id']}',
-        doctorProfileId: '${json['doctor_profile_id']}',
-        branchId: json['branch_id'] == null ? null : '${json['branch_id']}',
-        bookingMode: (json['booking_mode'] as String?) ?? '',
-        durationMinutes: int.tryParse('${json['duration_minutes']}') ?? 0,
-        priceMinor: int.tryParse('${json['price_minor']}') ?? 0,
-        currency: (json['currency'] as String?) ?? '',
-        collectionPolicy: (json['collection_policy'] as String?) ?? '',
-        doctorName: json['doctor_name'] as String?,
-        branchName: json['branch_name'] as String?,
-        doctorSpecialty: json['doctor_specialty'] as String?,
-        doctorPhotoUrl: json['doctor_photo_url'] as String?,
-        doctorGender: json['doctor_gender'] as String?,
-        doctorCardColor: (json['doctor_card_color'] as String?) ??
-            (json['card_color'] as String?),
-        branchAddress: json['branch_address'] as String?,
-        branchPhone: json['branch_phone'] as String?,
-        branchOpeningHours: json['branch_opening_hours'] as String?,
-        branchLat: double.tryParse('${json['branch_lat'] ?? ''}'),
-        branchLng: double.tryParse('${json['branch_lng'] ?? ''}'),
-      );
+    id: '${json['id']}',
+    serviceId: '${json['service_id']}',
+    doctorProfileId: '${json['doctor_profile_id']}',
+    branchId: json['branch_id'] == null ? null : '${json['branch_id']}',
+    bookingMode: (json['booking_mode'] as String?) ?? '',
+    durationMinutes: int.tryParse('${json['duration_minutes']}') ?? 0,
+    priceMinor: int.tryParse('${json['price_minor']}') ?? 0,
+    currency: (json['currency'] as String?) ?? '',
+    collectionPolicy: (json['collection_policy'] as String?) ?? '',
+    doctorName: json['doctor_name'] as String?,
+    branchName: json['branch_name'] as String?,
+    doctorSpecialty: json['doctor_specialty'] as String?,
+    doctorPhotoUrl: json['doctor_photo_url'] as String?,
+    doctorGender: json['doctor_gender'] as String?,
+    doctorCardColor:
+        (json['doctor_card_color'] as String?) ??
+        (json['card_color'] as String?),
+    branchAddress: json['branch_address'] as String?,
+    branchPhone: json['branch_phone'] as String?,
+    branchOpeningHours: json['branch_opening_hours'] as String?,
+    branchLat: double.tryParse('${json['branch_lat'] ?? ''}'),
+    branchLng: double.tryParse('${json['branch_lng'] ?? ''}'),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'service_id': serviceId,
-        'doctor_profile_id': doctorProfileId,
-        'branch_id': branchId,
-        'booking_mode': bookingMode,
-        'duration_minutes': durationMinutes,
-        'price_minor': priceMinor,
-        'currency': currency,
-        'collection_policy': collectionPolicy,
-        'doctor_name': doctorName,
-        'branch_name': branchName,
-        if (doctorSpecialty != null) 'doctor_specialty': doctorSpecialty,
-        if (doctorPhotoUrl != null) 'doctor_photo_url': doctorPhotoUrl,
-        if (doctorGender != null) 'doctor_gender': doctorGender,
-        if (doctorCardColor != null) 'doctor_card_color': doctorCardColor,
-        if (branchAddress != null) 'branch_address': branchAddress,
-        if (branchPhone != null) 'branch_phone': branchPhone,
-        if (branchOpeningHours != null) 'branch_opening_hours': branchOpeningHours,
-        if (branchLat != null) 'branch_lat': branchLat,
-        if (branchLng != null) 'branch_lng': branchLng,
-      };
+    'id': id,
+    'service_id': serviceId,
+    'doctor_profile_id': doctorProfileId,
+    'branch_id': branchId,
+    'booking_mode': bookingMode,
+    'duration_minutes': durationMinutes,
+    'price_minor': priceMinor,
+    'currency': currency,
+    'collection_policy': collectionPolicy,
+    'doctor_name': doctorName,
+    'branch_name': branchName,
+    if (doctorSpecialty != null) 'doctor_specialty': doctorSpecialty,
+    if (doctorPhotoUrl != null) 'doctor_photo_url': doctorPhotoUrl,
+    if (doctorGender != null) 'doctor_gender': doctorGender,
+    if (doctorCardColor != null) 'doctor_card_color': doctorCardColor,
+    if (branchAddress != null) 'branch_address': branchAddress,
+    if (branchPhone != null) 'branch_phone': branchPhone,
+    if (branchOpeningHours != null) 'branch_opening_hours': branchOpeningHours,
+    if (branchLat != null) 'branch_lat': branchLat,
+    if (branchLng != null) 'branch_lng': branchLng,
+  };
 }
 
 /// Everything one clinic page shows, in one response.
@@ -185,26 +188,31 @@ class ClinicCatalogue {
   final List<ProviderService> services;
   final List<Offering> offerings;
 
-  factory ClinicCatalogue.fromJson(Map<String, dynamic> json) => ClinicCatalogue(
+  factory ClinicCatalogue.fromJson(Map<String, dynamic> json) =>
+      ClinicCatalogue(
         providerId: '${json['provider_id']}',
-        services:
-            _list(json['services']).map(ProviderService.fromJson).toList(growable: false),
-        offerings:
-            _list(json['offerings']).map(Offering.fromJson).toList(growable: false),
+        services: _list(json['services'])
+            .map(ProviderService.fromJson)
+            .toList(growable: false),
+        offerings: _list(json['offerings'])
+            .map(Offering.fromJson)
+            .toList(growable: false),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'provider_id': providerId,
-        'services': services
-            .map((service) => <String, dynamic>{
-                  'id': service.id,
-                  'name_ar': service.nameAr,
-                  'name_en': service.nameEn,
-                  'default_duration_minutes': service.defaultDurationMinutes,
-                })
-            .toList(),
-        'offerings': offerings.map((offering) => offering.toJson()).toList(),
-      };
+    'provider_id': providerId,
+    'services': services
+        .map(
+          (service) => <String, dynamic>{
+            'id': service.id,
+            'name_ar': service.nameAr,
+            'name_en': service.nameEn,
+            'default_duration_minutes': service.defaultDurationMinutes,
+          },
+        )
+        .toList(),
+    'offerings': offerings.map((offering) => offering.toJson()).toList(),
+  };
 
   ProviderService? serviceFor(Offering offering) {
     for (final service in services) {
@@ -225,12 +233,47 @@ class ClinicCatalogue {
 List<Offering> distinctOfferings(Iterable<Offering> offerings) {
   final Map<String, Offering> seen = <String, Offering>{};
   for (final Offering offering in offerings) {
-    final String key = '${offering.doctorProfileId}|${offering.serviceId}|'
+    final String key =
+        '${offering.doctorProfileId}|${offering.serviceId}|'
         '${offering.branchId ?? ''}|${offering.priceMinor}|'
         '${offering.durationMinutes}';
     seen.putIfAbsent(key, () => offering);
   }
   return List<Offering>.unmodifiable(seen.values);
+}
+
+/// One department of the centre, as the API names it.
+///
+/// The API sends an Arabic name, an order and how many services sit under it;
+/// there is no English name and no picture, so the row draws a fixed icon for
+/// the department and the name the centre typed.
+class ServiceCategory {
+  const ServiceCategory({
+    required this.id,
+    required this.name,
+    required this.sortOrder,
+    required this.servicesCount,
+  });
+
+  final String id;
+  final String name;
+  final int sortOrder;
+  final int servicesCount;
+
+  factory ServiceCategory.fromJson(Map<String, dynamic> json) =>
+      ServiceCategory(
+        id: '${json['id']}',
+        name: '${json['name'] ?? ''}',
+        sortOrder: int.tryParse('${json['sort_order']}') ?? 0,
+        servicesCount: int.tryParse('${json['services_count']}') ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'name': name,
+    'sort_order': sortOrder,
+    'services_count': servicesCount,
+  };
 }
 
 /// A bookable slot. The API sends UTC instants with the branch timezone beside
@@ -243,16 +286,16 @@ class Slot {
   final DateTime endsAt;
 
   factory Slot.fromJson(Map<String, dynamic> json) => Slot(
-        id: '${json['id']}',
-        startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
-        endsAt: DateTime.parse('${json['ends_at']}').toLocal(),
-      );
+    id: '${json['id']}',
+    startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
+    endsAt: DateTime.parse('${json['ends_at']}').toLocal(),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'starts_at': startsAt.toUtc().toIso8601String(),
-        'ends_at': endsAt.toUtc().toIso8601String(),
-      };
+    'id': id,
+    'starts_at': startsAt.toUtc().toIso8601String(),
+    'ends_at': endsAt.toUtc().toIso8601String(),
+  };
 }
 
 class Availability {
@@ -279,24 +322,24 @@ class Availability {
   final String? to;
 
   factory Availability.fromJson(Map<String, dynamic> json) => Availability(
-        offeringId: '${json['offering_id']}',
-        timezone: (json['timezone'] as String?) ?? 'Africa/Cairo',
-        doctorName: json['doctor_name'] as String?,
-        branchName: json['branch_name'] as String?,
-        from: json['from'] as String?,
-        to: json['to'] as String?,
-        slots: _list(json['slots']).map(Slot.fromJson).toList(growable: false),
-      );
+    offeringId: '${json['offering_id']}',
+    timezone: (json['timezone'] as String?) ?? 'Africa/Cairo',
+    doctorName: json['doctor_name'] as String?,
+    branchName: json['branch_name'] as String?,
+    from: json['from'] as String?,
+    to: json['to'] as String?,
+    slots: _list(json['slots']).map(Slot.fromJson).toList(growable: false),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'offering_id': offeringId,
-        'timezone': timezone,
-        'doctor_name': doctorName,
-        'branch_name': branchName,
-        'from': from,
-        'to': to,
-        'slots': slots.map((slot) => slot.toJson()).toList(),
-      };
+    'offering_id': offeringId,
+    'timezone': timezone,
+    'doctor_name': doctorName,
+    'branch_name': branchName,
+    'from': from,
+    'to': to,
+    'slots': slots.map((slot) => slot.toJson()).toList(),
+  };
 }
 
 List<Map<String, dynamic>> _list(Object? value) {

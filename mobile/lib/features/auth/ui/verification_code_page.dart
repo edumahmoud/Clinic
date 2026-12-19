@@ -31,6 +31,7 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   int _secondsLeft = 0;
   bool _busy = false;
   String? _error;
+
   /// The code the server returned outside production. Kept out of the screen
   /// on purpose: it is only here so a test can read it, never a patient.
   String? _devCode;
@@ -74,8 +75,9 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
 
   void _startCountdown() {
     _timer?.cancel();
-    setState(() =>
-        _secondsLeft = widget.challenge.resendAfterSeconds.clamp(0, 600));
+    setState(
+      () => _secondsLeft = widget.challenge.resendAfterSeconds.clamp(0, 600),
+    );
     _timer = Timer.periodic(const Duration(seconds: 1), (Timer timer) {
       if (!mounted) {
         timer.cancel();
@@ -94,10 +96,11 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
     final code = _code.text.trim();
     final length = widget.challenge.codeLength;
     if (code.length != length) {
-      setState(() => _error =
-          L10n.of(context).t('auth.codeLength', <String, Object?>{
-        'count': length,
-      }));
+      setState(
+        () =>
+            _error = L10n.of(context)
+                .t('auth.codeLength', <String, Object?>{'count': length}),
+      );
       return;
     }
     setState(() {
@@ -125,7 +128,8 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
 
   Future<void> _resend() async {
     try {
-      final challenge = await AppScope.of(context).auth.requestCode(widget.challenge.phone);
+      final challenge = await AppScope.of(context).auth
+          .requestCode(widget.challenge.phone);
       if (!mounted) {
         return;
       }
@@ -161,8 +165,7 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
           length: widget.challenge.codeLength,
           onCompleted: (_) => _verify(),
         ),
-        if (_error != null)
-          AuthInlineError(message: _error!),
+        if (_error != null) AuthInlineError(message: _error!),
         AuthPillButton(
           label: l10n.t('auth.verify'),
           busy: _busy,

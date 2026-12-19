@@ -41,7 +41,10 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     final scope = AppScope.of(context);
     try {
       final page = await scope.appointments.list(past: _past);
-      final presenter = AppointmentPresenter(scope.marketplace);
+      final presenter = AppointmentPresenter(
+        scope.marketplace,
+        Localizations.localeOf(context).languageCode,
+      );
       final views = await presenter.resolveAll(page.value);
       if (!mounted) {
         return;
@@ -111,7 +114,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
     final views = _views?.value ?? const <AppointmentView>[];
     if (views.isEmpty) {
       return EmptyView(
-        title: _past ? l10n.t('appointments.emptyPast') : l10n.t('appointments.empty'),
+        title: _past
+            ? l10n.t('appointments.emptyPast')
+            : l10n.t('appointments.empty'),
         body: _past
             ? l10n.t('appointments.emptyPastBody')
             : l10n.t('appointments.emptyBody'),
@@ -141,7 +146,8 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
             onTap: () async {
               await Navigator.of(context).push(
                 MaterialPageRoute<void>(
-                  builder: (_) => BookingDetailsPage(appointmentId: view.appointment.id),
+                  builder: (_) =>
+                      BookingDetailsPage(appointmentId: view.appointment.id),
                 ),
               );
               await _load();
@@ -171,14 +177,29 @@ class _Tabs extends StatelessWidget {
       ),
       child: Row(
         children: <Widget>[
-          _tab(context, l10n.t('appointments.upcoming'), !past, () => onChanged(false)),
-          _tab(context, l10n.t('appointments.past'), past, () => onChanged(true)),
+          _tab(
+            context,
+            l10n.t('appointments.upcoming'),
+            !past,
+            () => onChanged(false),
+          ),
+          _tab(
+            context,
+            l10n.t('appointments.past'),
+            past,
+            () => onChanged(true),
+          ),
         ],
       ),
     );
   }
 
-  Widget _tab(BuildContext context, String label, bool active, VoidCallback onTap) {
+  Widget _tab(
+    BuildContext context,
+    String label,
+    bool active,
+    VoidCallback onTap,
+  ) {
     return Expanded(
       child: GestureDetector(
         onTap: onTap,

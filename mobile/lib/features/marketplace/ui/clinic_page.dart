@@ -45,8 +45,8 @@ class _ClinicPageState extends State<ClinicPage> {
       _error = null;
     });
     try {
-      final catalogue =
-          await AppScope.of(context).marketplace.catalogue(widget.providerId);
+      final catalogue = await AppScope.of(context).marketplace
+          .catalogue(widget.providerId);
       if (!mounted) {
         return;
       }
@@ -76,8 +76,8 @@ class _ClinicPageState extends State<ClinicPage> {
         child: _loading
             ? const LoadingView()
             : _error != null
-                ? ErrorView(error: _error!, onRetry: _load)
-                : _buildCatalogue(l10n, locale),
+            ? ErrorView(error: _error!, onRetry: _load)
+            : _buildCatalogue(l10n, locale),
       ),
     );
   }
@@ -156,12 +156,14 @@ class _ClinicPageState extends State<ClinicPage> {
                     <String>[
                       if (offering.doctorName != null) offering.doctorName!,
                       if (offering.branchName != null) offering.branchName!,
-                      l10n.t(
-                        'clinics.minutes',
-                        <String, Object?>{'count': offering.durationMinutes},
-                      ),
+                      l10n.t('clinics.minutes', <String, Object?>{
+                        'count': offering.durationMinutes,
+                      }),
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.muted,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.md),
                   SizedBox(
@@ -173,7 +175,8 @@ class _ClinicPageState extends State<ClinicPage> {
                             offering: offering,
                             providerName: widget.providerName,
                             serviceName:
-                                service?.name(locale) ?? l10n.t('clinics.offering'),
+                                service?.name(locale) ??
+                                l10n.t('clinics.offering'),
                           ),
                         ),
                       ),

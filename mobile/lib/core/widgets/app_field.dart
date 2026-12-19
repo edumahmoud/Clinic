@@ -83,7 +83,10 @@ class AppField extends StatelessWidget {
                 : Text(
                     hint!,
                     textDirection: TextDirection.ltr,
-                    style: const TextStyle(fontSize: 15, color: AppColors.subtle),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      color: AppColors.subtle,
+                    ),
                   ),
             errorText: errorText,
             prefixText: prefixText,

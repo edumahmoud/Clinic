@@ -40,7 +40,7 @@ void main() {
     await tester.enterText(find.byType(TextField).first, '123456');
     await settle(tester);
 
-    expect(find.text('Smile Clinic'), findsWidgets);
+    expect(find.text('عيادة سمايل'), findsWidgets);
     expect(backend.requestedPaths, contains('POST /api/v1/auth/patient/verify'));
   });
 

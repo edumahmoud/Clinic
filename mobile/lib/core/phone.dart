@@ -41,7 +41,10 @@ bool isPhoneNumber(String raw) => toE164(raw) != null;
 /// The example a phone field shows: Latin digits, wrapped in left-to-right
 /// isolates so neither the page's direction nor the bidi algorithm can turn it
 /// around.
-const String kPhoneHint = '\u2066' '0100 201 2723' '\u2069';
+const String kPhoneHint =
+    '\u2066'
+    '0100 201 2723'
+    '\u2069';
 
 /// The number as it is typed, untouched.
 ///
@@ -77,9 +80,7 @@ class PhoneDigitsFormatter extends TextInputFormatter {
 /// ten without it. Anything else is worth asking about before a code is sent.
 bool isEgyptianMobile(String raw) {
   final digits = raw.replaceAll(RegExp(r'\D'), '');
-  final local = digits.startsWith('20')
-      ? '0${digits.substring(2)}'
-      : digits;
+  final local = digits.startsWith('20') ? '0${digits.substring(2)}' : digits;
   return RegExp(r'^01[0-9]{9}$').hasMatch(local) ||
       RegExp(r'^1[0-9]{9}$').hasMatch(local);
 }

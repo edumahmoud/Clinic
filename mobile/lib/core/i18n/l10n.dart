@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../format.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
 import 'strings.dart';
 
 /// Three written sets: فصحى, عامية and English, all spelled out in
@@ -49,8 +51,12 @@ class L10n {
 
   static const LocalizationsDelegate<L10n> delegate = _L10nDelegate();
 
-  String t(String key, [Map<String, Object?> args = const <String, Object?>{}]) {
-    var value = strings[tag]?[key] ?? strings['ar']![key] ?? strings['en']![key] ?? key;
+  String t(
+    String key, [
+    Map<String, Object?> args = const <String, Object?>{},
+  ]) {
+    var value =
+        strings[tag]?[key] ?? strings['ar']![key] ?? strings['en']![key] ?? key;
     args.forEach((name, replacement) {
       value = value.replaceAll('{$name}', '$replacement');
     });
@@ -100,8 +106,8 @@ class _L10nDelegate extends LocalizationsDelegate<L10n> {
 /// The chosen language, remembered across launches.
 class LocaleController extends ChangeNotifier {
   LocaleController({Locale? initial, SharedPreferences? prefs})
-      : _locale = initial ?? const Locale('ar'),
-        _prefs = prefs;
+    : _locale = initial ?? const Locale('ar'),
+      _prefs = prefs;
 
   static const String _key = 'clinicflow.locale';
 

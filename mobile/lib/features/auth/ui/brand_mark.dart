@@ -71,7 +71,11 @@ class BrandMark extends StatelessWidget {
             color: AppColors.primary,
             borderRadius: BorderRadius.circular(size * 0.28),
           ),
-          child: Icon(Icons.add_rounded, color: Colors.white, size: size * 0.62),
+          child: Icon(
+            Icons.add_rounded,
+            color: Colors.white,
+            size: size * 0.62,
+          ),
         ),
       ),
     );

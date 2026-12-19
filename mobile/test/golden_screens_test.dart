@@ -293,7 +293,7 @@ void main() {
     final harness = await harnessFor(tester, locale: 'en');
     await tester.pumpWidget(
       harness.screen(
-        const ClinicPage(providerId: 'prov1', providerName: 'Smile Clinic'),
+        const ClinicPage(providerId: 'prov1', providerName: 'عيادة سمايل'),
       ),
     );
     await _settle(tester);
@@ -309,7 +309,7 @@ void main() {
       harness.screen(
         SlotPickerPage(
           offering: _offering(),
-          providerName: 'Smile Clinic',
+          providerName: 'عيادة سمايل',
           serviceName: 'Dental checkup',
         ),
       ),
@@ -327,7 +327,7 @@ void main() {
       harness.screen(
         SlotPickerPage(
           offering: _offering(),
-          providerName: 'Smile Clinic',
+          providerName: 'عيادة سمايل',
           serviceName: 'Dental checkup',
         ),
       ),
@@ -430,7 +430,7 @@ void main() {
         ConfirmBookingPage(
           offering: _offering(),
           slot: slot,
-          providerName: 'Smile Clinic',
+          providerName: 'عيادة سمايل',
           serviceName: 'Dental checkup',
         ),
       ),
@@ -459,7 +459,7 @@ void main() {
           ),
           offering: _offering(),
           slot: slot,
-          providerName: 'Smile Clinic',
+          providerName: 'عيادة سمايل',
           serviceName: 'Dental checkup',
         ),
       ),
@@ -499,9 +499,9 @@ void main() {
     final appointment = Appointment.fromJson(backend.appointment(past: true));
     final view = AppointmentView(
       appointment: appointment,
-      providerName: 'Smile Clinic',
-      doctorName: 'Dr. Hala Mansour',
-      branchName: 'Nasr City',
+      providerName: 'عيادة سمايل',
+      doctorName: 'د. هالة منصور',
+      branchName: 'فرع مدينة نصر',
       serviceName: 'كشف أسنان',
     );
     await tester.pumpWidget(harness.screen(MedicalRecordPage(view: view)));
@@ -1069,9 +1069,9 @@ void main() {
     final backend = FakeBackend();
     final view = AppointmentView(
       appointment: Appointment.fromJson(backend.appointment()),
-      providerName: 'Smile Clinic',
-      doctorName: 'Dr. Hala Mansour',
-      branchName: 'Nasr City',
+      providerName: 'عيادة سمايل',
+      doctorName: 'د. هالة منصور',
+      branchName: 'فرع مدينة نصر',
       serviceName: 'Dental checkup',
     );
     await tester.pumpWidget(
@@ -1102,15 +1102,15 @@ Offering _offering() => Offering.fromJson(<String, dynamic>{
       'price_minor': 35000,
       'currency': 'EGP',
       'collection_policy': 'at_clinic',
-      'doctor_name': 'Dr. Hala Mansour',
-      'branch_name': 'Nasr City',
+      'doctor_name': 'د. هالة منصور',
+      'branch_name': 'فرع مدينة نصر',
     });
 
 /// One doctor, two services, and every service saved twice: the shape the live
 /// centre's catalogue has, so a golden proves the repeat is collapsed.
 Map<String, dynamic> _doctorCatalogue({required bool arabic}) {
   final String doctor = arabic ? 'د. رانيا محمود' : 'Dr. Rania Mahmoud';
-  final String nasr = arabic ? 'فرع مدينة نصر' : 'Nasr City branch';
+  final String nasr = arabic ? 'فرع مدينة نصر' : 'Nasr City';
   final String zamalek = arabic ? 'فرع الزمالك' : 'Zamalek branch';
   final List<List<String>> services = <List<String>>[
     <String>['svc-follow', 'متابعة', 'Follow-up', '30', '35000', nasr],

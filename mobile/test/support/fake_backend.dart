@@ -72,7 +72,7 @@ class FakeBackend {
   final List<Map<String, dynamic>> providers = <Map<String, dynamic>>[
     <String, dynamic>{
       'id': 'prov1',
-      'display_name': 'Smile Clinic',
+      'display_name': 'عيادة سمايل',
       'provider_type': 'clinic',
       'country_code': 'EG',
       'default_currency': 'EGP',
@@ -107,9 +107,9 @@ class FakeBackend {
             'price_minor': 35000,
             'currency': 'EGP',
             'collection_policy': 'at_clinic',
-            'doctor_name': 'Dr. Hala Mansour',
+            'doctor_name': 'د. هالة منصور',
             'doctor_gender': 'female',
-            'branch_name': 'Nasr City',
+            'branch_name': 'فرع مدينة نصر',
           },
         ],
       };
@@ -133,10 +133,10 @@ class FakeBackend {
       'doc4': <String>['svc-kids', 'svc-gum'],
     };
     const Map<String, String> names = <String, String>{
-      'doc1': 'Dr. Hala Mansour',
-      'doc2': 'Dr. Omar Fathy',
-      'doc3': 'Dr. Yara Adel',
-      'doc4': 'Dr. Nour Hassan',
+      'doc1': 'د. هالة منصور',
+      'doc2': 'د. عمر فتحي',
+      'doc3': 'د. يارا عادل',
+      'doc4': 'د. نور حسن',
     };
     const Map<String, String> genders = <String, String>{
       'doc1': 'female',
@@ -162,7 +162,7 @@ class FakeBackend {
           'collection_policy': 'at_clinic',
           'doctor_name': names[entry.key],
           'doctor_gender': genders[entry.key],
-          'branch_name': 'Nasr City',
+          'branch_name': 'فرع مدينة نصر',
         });
       }
     }
@@ -262,7 +262,7 @@ class FakeBackend {
             'ends_at': slotDay.add(const Duration(minutes: 30)).toUtc().toIso8601String(),
             'patient_name': 'Sara Adel',
             'service_name': 'كشف أسنان',
-            'branch_name': 'Nasr City',
+            'branch_name': 'فرع مدينة نصر',
             'booking_reference': 'BK-1001',
             'can_confirm': true,
           },
@@ -427,15 +427,39 @@ class FakeBackend {
             : catalogue(providerId),
       );
     }
+    if (path.startsWith('/marketplace/providers/') &&
+        path.endsWith('/categories')) {
+      // The shape the live API answers with: an Arabic name, an order and how
+      // many services sit under it. No English name, no picture.
+      return _json(<String, dynamic>{
+        'data': <Map<String, dynamic>>[
+          for (final MapEntry<int, String> row in <int, String>{
+            1: 'تقويم',
+            2: 'جراحة فم',
+            3: 'علاج جذور',
+            4: 'تركيبات',
+            5: 'أسنان أطفال',
+            6: 'أمراض لثة',
+            7: 'حشو تجميلي',
+          }.entries)
+            <String, dynamic>{
+              'id': 'cat-${row.key}',
+              'name': row.value,
+              'sort_order': row.key,
+              'services_count': 2,
+            },
+        ],
+      });
+    }
     if (path.startsWith('/marketplace/offerings/') && path.endsWith('/availability')) {
       final offeringId = path.split('/')[3];
       final start = slotDay;
       if (emptyOfferings.contains(offeringId)) {
         return _json(<String, dynamic>{
           'offering_id': offeringId,
-          'doctor_name': 'Dr. Hala Mansour',
+          'doctor_name': 'د. هالة منصور',
           'branch_id': 'br1',
-          'branch_name': 'Nasr City',
+          'branch_name': 'فرع مدينة نصر',
           'timezone': 'Africa/Cairo',
           'from': '2027-03-10',
           'to': '2027-03-24',
@@ -444,9 +468,9 @@ class FakeBackend {
       }
       return _json(<String, dynamic>{
         'offering_id': offeringId,
-        'doctor_name': 'Dr. Hala Mansour',
+        'doctor_name': 'د. هالة منصور',
         'branch_id': 'br1',
-        'branch_name': 'Nasr City',
+        'branch_name': 'فرع مدينة نصر',
         'timezone': 'Africa/Cairo',
         'from': '2027-03-10',
         'to': '2027-03-24',
@@ -564,7 +588,7 @@ class FakeBackend {
           <String, dynamic>{
             'id': 'n1',
             'event_type': 'appointment.confirmed',
-            'payload': <String, dynamic>{'message': 'تم تأكيد حجزك في Smile Clinic'},
+            'payload': <String, dynamic>{'message': 'تم تأكيد حجزك في عيادة سمايل'},
             'read_at': null,
             'created_at': '2026-12-18T18:00:00+00:00',
           },

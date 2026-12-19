@@ -49,7 +49,10 @@ class _HomePageState extends State<HomePage> {
     try {
       final upcoming = await scope.appointments.list();
       final clinics = await scope.marketplace.providers();
-      final presenter = AppointmentPresenter(scope.marketplace);
+      final presenter = AppointmentPresenter(
+        scope.marketplace,
+        Localizations.localeOf(context).languageCode,
+      );
       AppointmentView? next;
       if (upcoming.value.isNotEmpty) {
         final Appointment first = upcoming.value.first;

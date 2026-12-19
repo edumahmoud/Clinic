@@ -71,11 +71,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     });
     try {
       await AppScope.of(context).session.updateProfile(
-            displayName: _name.text.trim(),
-            phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
-            email: _email.text.trim(),
-            dateOfBirth: _dateOfBirth,
-          );
+        displayName: _name.text.trim(),
+        phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        email: _email.text.trim(),
+        dateOfBirth: _dateOfBirth,
+      );
       if (!mounted) {
         return;
       }

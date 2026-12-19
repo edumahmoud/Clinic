@@ -31,13 +31,16 @@ class AppointmentView {
 }
 
 class AppointmentPresenter {
-  AppointmentPresenter(this._marketplace);
+  AppointmentPresenter(this._marketplace, this.locale);
 
   final MarketplaceRepository _marketplace;
 
-  /// The app is Arabic first; the offering's Arabic name is the one a patient
-  /// booked against.
-  String localeOf() => 'ar';
+  /// The language the screen is in. A service has a name in each, and the card
+  /// must say the one the patient is reading: the Arabic name on an English
+  /// screen is the mix this carries in.
+  final String locale;
+
+  String localeOf() => locale;
 
   Future<AppointmentView> resolve(Appointment appointment) async {
     Offering? offering;
@@ -45,7 +48,8 @@ class AppointmentPresenter {
     String? providerName;
 
     try {
-      final catalogue = (await _marketplace.catalogue(appointment.providerId)).value;
+      final catalogue = (await _marketplace.catalogue(appointment.providerId))
+          .value;
       for (final candidate in catalogue.offerings) {
         if (candidate.id == appointment.offeringId) {
           offering = candidate;
@@ -83,11 +87,11 @@ class AppointmentPresenter {
     );
   }
 
-  Future<List<AppointmentView>> resolveAll(List<Appointment> appointments) async {
-    final views = <AppointmentView>[];
-    for (final appointment in appointments) {
-      views.add(await resolve(appointment));
-    }
-    return views;
-  }
+  /// Every appointment's names, asked for at once: the list screen does not
+  /// need to wait for one card before the next.
+  Future<List<AppointmentView>> resolveAll(List<Appointment> appointments) =>
+      Future.wait(<Future<AppointmentView>>[
+        for (final Appointment appointment in appointments)
+          resolve(appointment),
+      ]);
 }

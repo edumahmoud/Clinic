@@ -57,14 +57,14 @@ void main() {
     // The centre's name is data from the API; the app never prints one of its
     // own.
     // The centre's own catalogue: its doctors, its services, its branch.
-    expect(find.text('Dr. Hala Mansour'), findsWidgets);
+    expect(find.text('د. هالة منصور'), findsWidgets);
     // No speciality word on a doctor card: every doctor in this app is a
     // dentist, so the card carries the face and the name only.
     expect(find.text('أسنان'), findsNothing);
     // The branch sits below the fold of a 390×844 phone.
     await tester.drag(find.byType(ListView).first, const Offset(0, -420));
     await settle(tester);
-    expect(find.text('Nasr City'), findsWidgets);
+    expect(find.text('فرع مدينة نصر'), findsWidgets);
   });
 
   testWidgets('the centre bar is departments, doctors, home, appointments, account', (
@@ -98,10 +98,10 @@ void main() {
     await settle(tester);
 
     expect(find.byType(DoctorsPage), findsOneWidget);
-    expect(find.text('Dr. Hala Mansour'), findsWidgets);
+    expect(find.text('د. هالة منصور'), findsWidgets);
 
     // The doctor's own page: their services and the door into booking.
-    await tester.tap(find.text('Dr. Hala Mansour').last);
+    await tester.tap(find.text('د. هالة منصور').last);
     await settle(tester);
 
     expect(find.byType(DoctorPage), findsOneWidget);
@@ -122,7 +122,7 @@ void main() {
     await settle(tester);
 
     // The fake catalogue gives one doctor one service: one card, one name.
-    expect(find.text('Dr. Hala Mansour'), findsOneWidget);
+    expect(find.text('د. هالة منصور'), findsOneWidget);
     // No price on a doctor's card: it belongs to the booking, not the listing.
     expect(find.textContaining('ج.م'), findsNothing);
   });

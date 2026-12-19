@@ -68,8 +68,7 @@ class _SignInPageState extends State<SignInPage> {
     });
     try {
       // One shape on the wire: the number as E.164, whatever was typed.
-      final challenge = await AppScope.of(context)
-          .auth
+      final challenge = await AppScope.of(context).auth
           .requestCode(toE164(_phone.text) ?? _phone.text);
       if (!mounted) {
         return;
@@ -98,8 +97,8 @@ class _SignInPageState extends State<SignInPage> {
         _error = error.isTimeout
             ? L10n.of(context).t('auth.codeSlow')
             : error.fieldErrors.isNotEmpty
-                ? L10n.of(context).t('auth.phoneInvalid')
-                : error.message;
+            ? L10n.of(context).t('auth.phoneInvalid')
+            : error.message;
       });
     } finally {
       if (mounted) {
@@ -160,21 +159,14 @@ class _SignInPageState extends State<SignInPage> {
         ),
         if (_waitLeft > 0)
           Text(
-            l10n.t('auth.resendIn', <String, Object?>{
-              'seconds': '$_waitLeft',
-            }),
+            l10n.t('auth.resendIn', <String, Object?>{'seconds': '$_waitLeft'}),
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.muted,
-            ),
+            style: const TextStyle(fontSize: 12.5, color: AppColors.muted),
           ),
         AuthTextLink(
           label: l10n.t('auth.usePassword'),
           onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const PasswordSignInPage(),
-            ),
+            MaterialPageRoute<void>(builder: (_) => const PasswordSignInPage()),
           ),
         ),
       ],
@@ -188,9 +180,7 @@ class _SignInPageState extends State<SignInPage> {
             prompt: l10n.t('auth.noAccount'),
             action: l10n.t('auth.register'),
             onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const RegisterPage(),
-              ),
+              MaterialPageRoute<void>(builder: (_) => const RegisterPage()),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -236,9 +226,7 @@ class _LanguageSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = AppScope.of(context).locale;
     final l10n = L10n.of(context);
-    return AuthLanguageButton(
-      onTap: () => _pick(context, controller, l10n),
-    );
+    return AuthLanguageButton(onTap: () => _pick(context, controller, l10n));
   }
 
   void _pick(BuildContext context, LocaleController controller, L10n l10n) {
@@ -246,7 +234,9 @@ class _LanguageSwitch extends StatelessWidget {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.card),
+        ),
       ),
       builder: (BuildContext sheetContext) => SafeArea(
         child: Column(
@@ -271,11 +261,15 @@ class _LanguageSwitch extends StatelessWidget {
                 ),
               ),
             ),
-            for (final MapEntry<String, String> option in <MapEntry<String, String>>[
-              MapEntry<String, String>('ar', l10n.t('account.arabicFusha')),
-              MapEntry<String, String>('ar-EG', l10n.t('account.arabicAmeya')),
-              MapEntry<String, String>('en', l10n.t('account.english')),
-            ])
+            for (final MapEntry<String, String> option
+                in <MapEntry<String, String>>[
+                  MapEntry<String, String>('ar', l10n.t('account.arabicFusha')),
+                  MapEntry<String, String>(
+                    'ar-EG',
+                    l10n.t('account.arabicAmeya'),
+                  ),
+                  MapEntry<String, String>('en', l10n.t('account.english')),
+                ])
               ListTile(
                 title: Text(
                   option.value,

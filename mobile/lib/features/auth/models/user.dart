@@ -27,21 +27,22 @@ class User {
       email: (json['email'] as String?) ?? '',
       phone: json['phone'] as String?,
       accountStatus: json['account_status'] as String?,
-      lastAuthenticatedAt:
-          DateTime.tryParse('${json['last_authenticated_at'] ?? ''}'),
+      lastAuthenticatedAt: DateTime.tryParse(
+        '${json['last_authenticated_at'] ?? ''}',
+      ),
       photoUrl: json['photo_url'] as String?,
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'email': email,
-        'phone': phone,
-        'account_status': accountStatus,
-        'last_authenticated_at': lastAuthenticatedAt?.toIso8601String(),
-        'photo_url': photoUrl,
-      };
+    'id': id,
+    'name': name,
+    'email': email,
+    'phone': phone,
+    'account_status': accountStatus,
+    'last_authenticated_at': lastAuthenticatedAt?.toIso8601String(),
+    'photo_url': photoUrl,
+  };
 
   /// Two letters for the avatar circle: first letter of the first two words.
   String get initials => initialsOf(name);
@@ -83,15 +84,15 @@ class Patient {
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'display_name': displayName,
-        'phone': phone,
-        'locale': locale,
-        'status': status,
-        'email': email,
-        'date_of_birth': dateOfBirth?.toIso8601String(),
-        'photo_url': photoUrl,
-      };
+    'id': id,
+    'display_name': displayName,
+    'phone': phone,
+    'locale': locale,
+    'status': status,
+    'email': email,
+    'date_of_birth': dateOfBirth?.toIso8601String(),
+    'photo_url': photoUrl,
+  };
 }
 
 /// Two letters for an avatar circle: the first letter of the first two words.
@@ -117,12 +118,12 @@ class PatientProfile {
   final Patient patient;
 
   factory PatientProfile.fromJson(Map<String, dynamic> json) => PatientProfile(
-        user: User.fromJson(json['user'] as Map<String, dynamic>),
-        patient: Patient.fromJson(json['patient'] as Map<String, dynamic>),
-      );
+    user: User.fromJson(json['user'] as Map<String, dynamic>),
+    patient: Patient.fromJson(json['patient'] as Map<String, dynamic>),
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'user': user.toJson(),
-        'patient': patient.toJson(),
-      };
+    'user': user.toJson(),
+    'patient': patient.toJson(),
+  };
 }

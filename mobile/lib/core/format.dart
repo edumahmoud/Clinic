@@ -21,7 +21,9 @@ const String _persian = '۰۱۲۳۴۵۶۷۸۹';
 String _toArabic(String digits) {
   final buffer = StringBuffer();
   for (final rune in digits.runes) {
-    buffer.write(rune >= 0x30 && rune <= 0x39 ? _arabicIndic[rune - 0x30] : rune);
+    buffer.write(
+      rune >= 0x30 && rune <= 0x39 ? _arabicIndic[rune - 0x30] : rune,
+    );
   }
   return buffer.toString();
 }
@@ -30,9 +32,9 @@ String _toArabic(String digits) {
 /// prints a number. A run that carries a leading '+' is a phone number and
 /// keeps its Latin digits: nobody dials ٠١٠.
 String arabicDigits(String text) => text.replaceAllMapped(
-      RegExp(r'(\+)?([0-9]+)'),
-      (Match match) => match[1] != null ? match[0]! : _toArabic(match[2]!),
-    );
+  RegExp(r'(\+)?([0-9]+)'),
+  (Match match) => match[1] != null ? match[0]! : _toArabic(match[2]!),
+);
 
 /// The other direction, for a code typed on an Arabic keyboard.
 String latinDigits(String text) {
@@ -82,7 +84,13 @@ String formatDayTime(DateTime value, String locale) =>
     '${formatDay(value, locale)} · ${formatTime(value, locale)}';
 
 /// A day label for the date strip: today and tomorrow get words, the rest a date.
-String formatStripDay(DateTime value, DateTime today, String locale, {String? todayLabel, String? tomorrowLabel}) {
+String formatStripDay(
+  DateTime value,
+  DateTime today,
+  String locale, {
+  String? todayLabel,
+  String? tomorrowLabel,
+}) {
   final date = DateTime(value.year, value.month, value.day);
   final base = DateTime(today.year, today.month, today.day);
   final difference = date.difference(base).inDays;

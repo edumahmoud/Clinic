@@ -18,7 +18,7 @@ Map<String, dynamic> membership({
 }) =>
     <String, dynamic>{
       'provider_id': 'prov1',
-      'provider_name': 'Smile Clinic',
+      'provider_name': 'عيادة سمايل',
       'provider_status': 'active',
       'membership_id': 'm1',
       'membership_status': 'active',

@@ -42,7 +42,10 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
     final scope = AppScope.of(context);
     try {
       final page = await scope.appointments.list(past: true);
-      final views = await AppointmentPresenter(scope.marketplace).resolveAll(page.value);
+      final views = await AppointmentPresenter(
+        scope.marketplace,
+        Localizations.localeOf(context).languageCode,
+      ).resolveAll(page.value);
       if (!mounted) {
         return;
       }
@@ -88,75 +91,77 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
               child: _loading
                   ? const LoadingView(rows: 3)
                   : _error != null
-                      ? ErrorView(error: _error!, onRetry: _load)
-                      : _views.isEmpty
-                          ? EmptyView(
-                              title: l10n.t('record.empty'),
-                              body: l10n.t('record.emptyBody'),
-                              icon: Icons.folder_open_rounded,
-                            )
-                          : RefreshIndicator(
-                              onRefresh: _load,
-                              child: ListView.separated(
-                                padding: const EdgeInsets.fromLTRB(
-                                  AppSpacing.lg,
-                                  0,
-                                  AppSpacing.lg,
-                                  AppSpacing.xxxl,
+                  ? ErrorView(error: _error!, onRetry: _load)
+                  : _views.isEmpty
+                  ? EmptyView(
+                      title: l10n.t('record.empty'),
+                      body: l10n.t('record.emptyBody'),
+                      icon: Icons.folder_open_rounded,
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.lg,
+                          0,
+                          AppSpacing.lg,
+                          AppSpacing.xxxl,
+                        ),
+                        itemCount: _views.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.md),
+                        itemBuilder: (BuildContext context, int index) {
+                          final view = _views[index];
+                          return Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.card,
+                              ),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => MedicalRecordPage(view: view),
                                 ),
-                                itemCount: _views.length,
-                                separatorBuilder: (_, _) =>
-                                    const SizedBox(height: AppSpacing.md),
-                                itemBuilder: (BuildContext context, int index) {
-                                  final view = _views[index];
-                                  return Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadius.card),
-                                      onTap: () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => MedicalRecordPage(view: view),
-                                        ),
-                                      ),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(AppSpacing.lg),
-                                        decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(AppRadius.card),
-                                          border: Border.all(color: AppColors.border),
-                                        ),
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: <Widget>[
-                                            Text(
-                                              view.doctorName ??
-                                                  view.providerName ??
-                                                  l10n.t('record.visit'),
-                                              style: const TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              formatDayTime(
-                                                view.appointment.startsAt,
-                                                locale,
-                                              ),
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.muted,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(AppSpacing.lg),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.card,
+                                  ),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      view.doctorName ??
+                                          view.providerName ??
+                                          l10n.t('record.visit'),
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                  );
-                                },
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      formatDayTime(
+                                        view.appointment.startsAt,
+                                        locale,
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        color: AppColors.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
+                          );
+                        },
+                      ),
+                    ),
             ),
           ],
         ),
