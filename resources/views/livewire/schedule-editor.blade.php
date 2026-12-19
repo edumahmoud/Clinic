@@ -41,7 +41,7 @@
                             <td class="num">{{ $rule['end'] ?? '—' }}</td>
                             <td class="num">
                                 @if (($rule['break_start'] ?? null) !== null)
-                                    {{ $rule['break_start'] }} – {{ $rule['break_end'] }}
+                                    <span dir="ltr">{{ $rule['break_start'] }} – {{ $rule['break_end'] }}</span>
                                 @else
                                     —
                                 @endif
