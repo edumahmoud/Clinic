@@ -59,6 +59,22 @@ SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/android-sdk}}"
 BUILD_TOOLS="$SDK/build-tools/$(ls "$SDK/build-tools" | sort -V | tail -1)"
 [[ -x "$BUILD_TOOLS/apksigner" ]] || { echo "apksigner not found under $SDK/build-tools" >&2; exit 1; }
 
+# Signing. Every build is signed with the project's own keystore, which is kept
+# in the vault and in Drive so a rebuilt machine cannot change the key. The
+# debug keystore is only a fallback for a machine that has neither.
+KEYSTORE="${KEYSTORE:-}"
+if [[ -z "$KEYSTORE" && -f "$ROOT/android/clinicflow-release.jks" ]]; then
+  KEYSTORE="$ROOT/android/clinicflow-release.jks"
+  KEY_ALIAS="${KEY_ALIAS:-clinicflow}"
+  if [[ -z "${KEYSTORE_PASS:-}" && -f "$ROOT/android/clinicflow-release.pass" ]]; then
+    KEYSTORE_PASS="$(cat "$ROOT/android/clinicflow-release.pass")"
+  fi
+fi
+KEYSTORE="${KEYSTORE:-$HOME/.android/debug.keystore}"
+KEYSTORE_PASS="${KEYSTORE_PASS:-android}"
+KEY_ALIAS="${KEY_ALIAS:-androiddebugkey}"
+KEY_PASS="${KEY_PASS:-${KEYSTORE_PASS}}"
+
 ICON_ASSET=""
 if [[ -n "$ICON" ]]; then
   ICON_ASSET="assets/branding/center_icon.png"
@@ -91,10 +107,10 @@ mkdir -p build dist
 OUT="${OUT:-dist/$(echo "$PACKAGE" | tr '.' '-')-release.apk}"
 "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" build/aligned.apk
 "$BUILD_TOOLS/apksigner" sign \
-  --ks "${KEYSTORE:-$HOME/.android/debug.keystore}" \
-  --ks-pass "pass:${KEYSTORE_PASS:-android}" \
-  --ks-key-alias "${KEY_ALIAS:-androiddebugkey}" \
-  --key-pass "pass:${KEY_PASS:-android}" \
+  --ks "$KEYSTORE" \
+  --ks-pass "pass:$KEYSTORE_PASS" \
+  --ks-key-alias "$KEY_ALIAS" \
+  --key-pass "pass:$KEY_PASS" \
   --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
   --out "$OUT" build/aligned.apk
 "$BUILD_TOOLS/apksigner" verify --min-sdk-version 21 "$OUT" >/dev/null

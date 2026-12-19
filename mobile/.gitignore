@@ -52,3 +52,7 @@ dist/
 
 # Golden failure artifacts
 test/failures/
+
+# Signing key material never goes in the repo
+android/clinicflow-release.jks
+android/clinicflow-release.pass
