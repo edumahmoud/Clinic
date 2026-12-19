@@ -46,26 +46,15 @@ class AccountPage extends StatelessWidget {
                   photoUrl: user?.photoUrl ?? patient?.photoUrl,
                 ),
                 const SizedBox(width: AppSpacing.lg),
+                // The name alone: the email has its own row below, and a
+                // second copy here made the page look like it repeated itself.
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        user?.name ?? '',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        user?.email ?? '',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    user?.name ?? '',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
