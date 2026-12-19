@@ -15,14 +15,13 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-  [32;1m✓[39;22m[90m [39m[90ma manager lands on the clinic screen of that centre[39m[90m                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma patient lands on their own visits[39m[90m                                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma deployment that names no centre keeps the workspace list[39m[90m          [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
   [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.06s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
   [32;1m✓[39;22m[90m [39m[90mit lists the clinics and branches the caller belongs to[39m[90m             [39m [90m0.02s[39m  
@@ -34,7 +33,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man appointment cannot use another tenants branch[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man unknown appointment status is refused[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man appointment cannot have two occupancy blocks[39m[90m                     [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot have two occupancy blocks[39m[90m                     [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma patient row can exist without a login[39m[90m                             [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
@@ -71,11 +70,11 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
@@ -89,24 +88,24 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
-  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
-  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.05s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
-  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.04s[39m  
   [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
@@ -114,26 +113,27 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
   [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeDeliveryTimingTest[22m [90m>[39m a provider cooldown…   
-[39;1m  Failed asserting that two strings are identical.
+[39;1m  {"row":{"id":"d6e7d37d-8c0e-440f-abdf-3fc01b1e3f54","phone":"+201001234567","purpose":"sign_in","user_id":null,"code_hash":"8779c0e7223c71f476834e6eba5d5788ff3b70659674ddab4d3a9ee7355f5a0d","attempts":0,"delivery_status":"sent","authevo_message_id":null,"delivery_checked_at":null,"failure_reason":null,"delivery_payload":null,"expires_at":"2026-12-19 22:54:52.000000","consumed_at":null,"created_at":"2026-12-19 22:44:52.000000"},"sent_urls":["https://api.authevo.dev/v1/otp/deliver"]}
+Failed asserting that two strings are identical.
   [39;22m[31m-'provider_rate_limited'[39m[39;1m
   [39;22m[32m+''[39m[39;1m
   [39;22m
 
-  at [32mtests/Feature/PatientCodeDeliveryTimingTest.php[39m:[32m178[39m
-    174▕ 
-    175▕         $row = DB::table('patient_login_codes')->where('phone', '+201001234567')->first();
-    176▕ 
-    177▕         $this->assertSame('sent', (string) $row->delivery_status);
-  ➜ 178▕         $this->assertSame('provider_rate_limited', (string) $row->failure_reason);
-    179▕     }
-    180▕ }
-    181▕
+  at [32mtests/Feature/PatientCodeDeliveryTimingTest.php[39m:[32m188[39m
+    184▕             'sent_urls' => $recorded,
+    185▕         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    186▕ 
+    187▕         $this->assertSame('sent', (string) $row->delivery_status, $diagnostic);
+  ➜ 188▕         $this->assertSame('provider_rate_limited', (string) $row->failure_reason, $diagnostic);
+    189▕     }
+    190▕ }
+    191▕
 
-  [33m1   [39m[39;1mtests/Feature/PatientCodeDeliveryTimingTest.php[39;22m:[39;1m178[39;22m
+  [33m1   [39m[39;1mtests/Feature/PatientCodeDeliveryTimingTest.php[39;22m:[39;1m188[39;22m
 
 
   [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m479 passed[39;22m[90m (2065 assertions)[39m
-  [90mDuration:[39m [39m18.67s[39m
+  [90mDuration:[39m [39m19.91s[39m
 
 === smoke log (tail) ===
 no smoke log

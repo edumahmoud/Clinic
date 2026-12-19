@@ -174,7 +174,17 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
         $row = DB::table('patient_login_codes')->where('phone', '+201001234567')->first();
 
-        $this->assertSame('sent', (string) $row->delivery_status);
-        $this->assertSame('provider_rate_limited', (string) $row->failure_reason);
+        $recorded = [];
+        foreach (Http::recorded() as $pair) {
+            $recorded[] = $pair[0]->url();
+        }
+
+        $diagnostic = json_encode([
+            'row' => (array) $row,
+            'sent_urls' => $recorded,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        $this->assertSame('sent', (string) $row->delivery_status, $diagnostic);
+        $this->assertSame('provider_rate_limited', (string) $row->failure_reason, $diagnostic);
     }
 }
