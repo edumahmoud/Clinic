@@ -53,8 +53,9 @@ final class PatientAuthController extends Controller
         $payload = [
             'phone' => $phone,
             'expires_in' => $this->login->ttlSeconds(),
-            // True only when the provider took the message. A number that may not use
-            // this door answers exactly the same, so this is not an oracle either.
+            // True when the message was accepted for delivery, which happens after this
+            // response. A number that may not use this door answers exactly the same, so
+            // this is not an oracle either.
             'sent' => $issued['sent'],
         ];
 

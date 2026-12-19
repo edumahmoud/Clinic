@@ -81,11 +81,19 @@ final class PatientLogin
         $expiresAt = now()->addMinutes($this->ttlMinutes());
         $requestId = (string) Str::uuid();
 
+        $codeId = null;
+
         if ($deliverable) {
-            $this->store($phone, $code, self::SIGN_IN, null, $expiresAt);
+            $codeId = $this->store($phone, $code, self::SIGN_IN, null, $expiresAt);
         }
 
-        $sent = $deliverable && $this->deliver($phone, $code);
+        // The message leaves after the response: the provider takes seconds and the
+        // patient is holding a phone. The row records what became of it.
+        if ($codeId !== null) {
+            app(PatientCodeDispatcher::class)->afterResponse(PatientCodeDispatcher::SIGN_IN, $codeId, $phone, $code);
+        }
+
+        $sent = $codeId !== null;
 
         // The phone and the request id are enough to trace a delivery. The code is
         // not, and never goes to a log.
@@ -175,9 +183,11 @@ final class PatientLogin
         $expiresAt = now()->addMinutes($this->ttlMinutes());
         $requestId = (string) Str::uuid();
 
-        $this->store($newPhone, $code, self::PHONE_CHANGE, (string) $user->id, $expiresAt);
+        $codeId = $this->store($newPhone, $code, self::PHONE_CHANGE, (string) $user->id, $expiresAt);
 
-        $sent = $this->deliver($newPhone, $code);
+        app(PatientCodeDispatcher::class)->afterResponse(PatientCodeDispatcher::SIGN_IN, $codeId, $newPhone, $code);
+
+        $sent = true;
 
         Log::info('patient phone change code issued', [
             'request_id' => $requestId,
@@ -412,9 +422,14 @@ final class PatientLogin
         DB::table('patient_login_codes')->where('id', (string) $data['id'])->update(['consumed_at' => now()]);
     }
 
-    private function store(string $phone, string $code, string $purpose, ?string $userId, CarbonInterface $expiresAt): void
+    /**
+     * Store the code and return its row id, so the delivery can be recorded on it.
+     */
+    private function store(string $phone, string $code, string $purpose, ?string $userId, CarbonInterface $expiresAt): string
     {
-        DB::transaction(function () use ($phone, $code, $purpose, $userId, $expiresAt): void {
+        $id = (string) Str::uuid();
+
+        DB::transaction(function () use ($id, $phone, $code, $purpose, $userId, $expiresAt): void {
             DB::table('patient_login_codes')
                 ->where('phone', $phone)
                 ->where('purpose', $purpose)
@@ -422,30 +437,20 @@ final class PatientLogin
                 ->update(['consumed_at' => now()]);
 
             DB::table('patient_login_codes')->insert([
-                'id' => (string) Str::uuid(),
+                'id' => $id,
                 'phone' => $phone,
                 'user_id' => $userId,
                 'purpose' => $purpose,
                 'code_hash' => $this->hash($code),
                 'attempts' => 0,
+                'delivery_status' => 'pending',
                 'expires_at' => $expiresAt,
                 'consumed_at' => null,
                 'created_at' => now(),
             ]);
         });
-    }
 
-    /**
-     * Hand the code to the delivery provider.
-     *
-     * Delivery is WhatsApp through Authevo, and it is the only way a code leaves this
-     * process: the provider is given the code to carry, not the code's storage. A
-     * number that may not use this door is not messaged either - the endpoint answers
-     * the same way whether a message went out or not.
-     */
-    private function deliver(string $phone, string $code): bool
-    {
-        return app(PatientCodeDelivery::class)->send($phone, $code);
+        return $id;
     }
 
     /**

@@ -32,7 +32,7 @@ final class PatientRegistration
 
     public function __construct(
         private readonly PatientLogin $codes,
-        private readonly PatientCodeDelivery $delivery,
+        private readonly PatientCodeDispatcher $dispatcher,
     ) {}
 
     /**
@@ -74,19 +74,26 @@ final class PatientRegistration
             ->whereNull('consumed_at')
             ->update(['consumed_at' => now()]);
 
+        $intentId = (string) Str::uuid();
+
+        // The row is written before the response goes out, so the code is stored even
+        // if the delivery never happens; only the message waits.
         DB::table('patient_registration_intents')->insert([
-            'id' => (string) Str::uuid(),
+            'id' => $intentId,
             'phone' => $normalized,
             'name' => $name,
             'password_hash' => bcrypt($password),
             'code_hash' => $this->codes->hash($code),
             'attempts' => 0,
+            'delivery_status' => 'pending',
             'expires_at' => $expiresAt,
             'consumed_at' => null,
             'created_at' => now(),
         ]);
 
-        $sent = $this->delivery->send($normalized, $code);
+        // WhatsApp takes seconds and the patient is waiting on a phone: the message
+        // goes after this response, and its outcome lands on the row.
+        $this->dispatcher->afterResponse(PatientCodeDispatcher::REGISTRATION, $intentId, $normalized, $code);
 
         // The demo deployment answers the seeded numbers with the code, exactly as the
         // sign-in door does; every other number is only ever told that a message was
@@ -96,7 +103,10 @@ final class PatientRegistration
         return [
             'phone' => $normalized,
             'expires_at' => $expiresAt->toIso8601String(),
-            'sent' => $sent,
+            // Accepted for delivery, not delivered: the attempt happens after this
+            // response and writes its outcome on the intent.
+            'sent' => true,
+            'delivery' => 'queued',
             'demo_code' => $demo,
         ];
     }
