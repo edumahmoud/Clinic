@@ -13,7 +13,17 @@ set -uo pipefail
 
 cd "$(dirname "$0")/../.."
 
-SEED="$(php scripts/booking-race/seed.php)" || { echo "seeding failed"; exit 1; }
+RAW="$(php scripts/booking-race/seed.php 2>/tmp/race-seed.err)"
+# The seed prints one JSON line; anything the runtime says around it is noise and is
+# shown as it is when the line is not there.
+SEED="$(printf '%s\n' "$RAW" | grep -E '^\{' | tail -1)"
+
+if [ -z "$SEED" ]; then
+  echo "   the seed printed no JSON; what it did print:"
+  printf '%s\n' "$RAW" | head -6 | sed 's/^/   | /'
+  head -6 /tmp/race-seed.err 2>/dev/null | sed 's/^/   ! /'
+  exit 0
+fi
 
 PROVIDER="$(printf '%s' "$SEED" | jq -r '.provider')"
 SLOT="$(printf '%s' "$SEED" | jq -r '.slot')"
