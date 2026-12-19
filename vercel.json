@@ -1,7 +1,7 @@
 {
   "version": 2,
   "functions": {
-    "api/index.php": {
+    "serverless/index.php": {
       "runtime": "vercel-php@0.8.0",
       "memory": 1024,
       "maxDuration": 30
@@ -12,6 +12,6 @@
     { "src": "/build/(.*)", "dest": "/public/build/$1" },
     { "src": "/favicon.ico", "dest": "/public/favicon.ico" },
     { "src": "/robots.txt", "dest": "/public/robots.txt" },
-    { "src": "/(.*)", "dest": "/api/index.php" }
+    { "src": "/(.*)", "dest": "/serverless/index.php" }
   ]
 }
