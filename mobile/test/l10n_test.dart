@@ -31,7 +31,13 @@ void main() {
   test('both Arabic sets keep Latin letters out of their own words', () {
     // Names of things that are Latin by nature: a brand, a product, a language
     // written in its own script, and the placeholders that get filled in.
-    const Set<String> exempt = <String>{'account.english'};
+    const Set<String> exempt = <String>{
+      'account.english',
+      // A language names itself in its own script, on the language pills.
+      'account.pickEnglish',
+      'account.pickFusha',
+      'account.pickAmeya',
+    };
     final RegExp placeholder = RegExp(r'\{[a-zA-Z]+\}');
     final RegExp latinWord = RegExp(r'[A-Za-z]{4,}');
     for (final String tag in <String>['ar', 'ar-EG']) {
