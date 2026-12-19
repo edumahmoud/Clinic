@@ -3,7 +3,7 @@ index 85f5fca..8ddd4bd 100644
 --- a/.env.example
 +++ b/.env.example
 @@ -165,3 +165,12 @@ CLINIC_PROVIDER_ID=
- CLINIC_NAME="عيادة النور"
+ CLINIC_NAME="مركز إتقان لطب الأسنان"
  # The temporary password the seeded accounts carry.
  CLINIC_SEED_PASSWORD=
 +

@@ -61,6 +61,6 @@
                 <li>— {{ __('app.patient.point_3') }}</li>
             </ul>
         </div>
-        <p style="color:#BFDCD8;font-size:13px;">{{ __('app.patient.panel_foot') }}</p>
+        <p style="color:#BFDCD8;font-size:13px;">{{ config('clinic.name') }}</p>
     </aside>
 </div>

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * The one centre a deployment serves: مركز نعمة لطب الأسنان.
+ * The one centre a deployment serves: مركز إتقان لطب الأسنان.
  *
  * A single clinic, one branch, a manager and a receptionist, two doctors with their
  * services, a published week and its slots, and a handful of today's appointments so
@@ -117,7 +117,7 @@ final class ClinicSeeder extends Seeder
 
     private function provider(): string
     {
-        $existing = DB::table('providers')->where('display_name', 'مركز نعمة لطب الأسنان')->value('id');
+        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
 
         if (is_string($existing)) {
             return $existing;
@@ -128,8 +128,8 @@ final class ClinicSeeder extends Seeder
         DB::table('providers')->insert([
             'id' => $id,
             'provider_type' => 'clinic',
-            'legal_name' => 'مركز نعمة لطب الأسنان',
-            'display_name' => 'مركز نعمة لطب الأسنان',
+            'legal_name' => 'مركز إتقان لطب الأسنان',
+            'display_name' => 'مركز إتقان لطب الأسنان',
             'country_code' => 'EG',
             'default_currency' => 'EGP',
             'status' => 'active',

@@ -16,6 +16,8 @@ return [
     // which is what a development database without a seeded centre needs.
     'provider_id' => env('CLINIC_PROVIDER_ID', env('PROVIDER_ID')),
 
-    // What the sign-in screen and the shell call it.
-    'name' => env('CLINIC_NAME', 'عيادة النور'),
+    // What the sign-in screen calls the centre before anybody has signed in. The
+    // centre's own row is the authority everywhere behind the door; this is the one
+    // name a guest page can read without a session, so it is configuration, not code.
+    'name' => env('CLINIC_NAME', 'مركز إتقان لطب الأسنان'),
 ];

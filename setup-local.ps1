@@ -140,7 +140,7 @@ if ($SkipSeed) {
 } else {
     & php artisan db:seed --force
     if ($LASTEXITCODE -ne 0) { Die 'db:seed فشل. شوف الرسالة فوق.' }
-    Ok 'عيادة النور وحسابات الدخول اتحمّلوا'
+    Ok 'مركز إتقان لطب الأسنان وحسابات الدخول اتحمّلوا'
 }
 
 # المركز الواحد: التطبيق بيفتح على العيادة اللي في CLINIC_PROVIDER_ID، والـid

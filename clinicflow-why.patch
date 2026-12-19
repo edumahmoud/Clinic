@@ -179,7 +179,7 @@ index 0000000..6e09556
 +use Illuminate\Support\Facades\DB;
 +
 +/**
-+ * The centre is «مركز نعمة لطب الأسنان», not «عيادة النور».
++ * The centre is «مركز إتقان لطب الأسنان», not «مركز إتقان لطب الأسنان».
 + *
 + * A name in the seed is a name for new installations only; the rows already stored keep
 + * the name they were created with until something changes them, and a patient reading a
@@ -190,15 +190,15 @@ index 0000000..6e09556
 +    public function up(): void
 +    {
 +        DB::table('providers')
-+            ->where('display_name', 'عيادة النور')
-+            ->update(['display_name' => 'مركز نعمة لطب الأسنان', 'legal_name' => 'مركز نعمة لطب الأسنان']);
++            ->where('display_name', 'مركز إتقان لطب الأسنان')
++            ->update(['display_name' => 'مركز إتقان لطب الأسنان', 'legal_name' => 'مركز إتقان لطب الأسنان']);
 +    }
 +
 +    public function down(): void
 +    {
 +        DB::table('providers')
-+            ->where('display_name', 'مركز نعمة لطب الأسنان')
-+            ->update(['display_name' => 'عيادة النور', 'legal_name' => 'عيادة النور']);
++            ->where('display_name', 'مركز إتقان لطب الأسنان')
++            ->update(['display_name' => 'مركز إتقان لطب الأسنان', 'legal_name' => 'مركز إتقان لطب الأسنان']);
 +    }
 +};
 diff --git a/database/seeders/ClinicSeeder.php b/database/seeders/ClinicSeeder.php
@@ -209,8 +209,8 @@ index 0fd5b8f..de2c679 100644
  use Illuminate\Support\Str;
  
  /**
-- * The one centre a deployment serves: عيادة النور.
-+ * The one centre a deployment serves: مركز نعمة لطب الأسنان.
+- * The one centre a deployment serves: مركز إتقان لطب الأسنان.
++ * The one centre a deployment serves: مركز إتقان لطب الأسنان.
   *
   * A single clinic, one branch, a manager and a receptionist, two doctors with their
   * services, a published week and its slots, and a handful of today's appointments so
@@ -218,8 +218,8 @@ index 0fd5b8f..de2c679 100644
  
      private function provider(): string
      {
--        $existing = DB::table('providers')->where('display_name', 'عيادة النور')->value('id');
-+        $existing = DB::table('providers')->where('display_name', 'مركز نعمة لطب الأسنان')->value('id');
+-        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
++        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
  
          if (is_string($existing)) {
              return $existing;
@@ -227,10 +227,10 @@ index 0fd5b8f..de2c679 100644
          DB::table('providers')->insert([
              'id' => $id,
              'provider_type' => 'clinic',
--            'legal_name' => 'عيادة النور',
--            'display_name' => 'عيادة النور',
-+            'legal_name' => 'مركز نعمة لطب الأسنان',
-+            'display_name' => 'مركز نعمة لطب الأسنان',
+-            'legal_name' => 'مركز إتقان لطب الأسنان',
+-            'display_name' => 'مركز إتقان لطب الأسنان',
++            'legal_name' => 'مركز إتقان لطب الأسنان',
++            'display_name' => 'مركز إتقان لطب الأسنان',
              'country_code' => 'EG',
              'default_currency' => 'EGP',
              'status' => 'active',

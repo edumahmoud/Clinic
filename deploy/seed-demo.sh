@@ -66,7 +66,7 @@ call POST /api/v1/me/patient "$PAT3_TOKEN" '{"display_name":"منى فؤاد"}'
 PAT3_ID="$(jqf '.patient.id // empty')"; note "patient3" "$STATUS"
 
 step "clinic (the admin account owns it, so it holds the manager membership)"
-call POST /api/v1/providers "$ADMIN_TOKEN" '{"provider_type":"clinic","legal_name":"عيادة النور الطبية","display_name":"عيادة النور","country_code":"EG","default_currency":"EGP"}'
+call POST /api/v1/providers "$ADMIN_TOKEN" '{"provider_type":"clinic","legal_name":"مركز إتقان لطب الأسنان الطبية","display_name":"مركز إتقان لطب الأسنان","country_code":"EG","default_currency":"EGP"}'
 PROVIDER_ID="$(jqf '.provider.id // empty')"; note "provider" "$STATUS $PROVIDER_ID"
 note "membership role" "$(jqf '.membership.role')"
 call POST "/api/v1/providers/${PROVIDER_ID}/status" "$ADMIN_TOKEN" '{"status":"active"}'

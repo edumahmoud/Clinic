@@ -62,7 +62,7 @@ return [
         'point_1' => 'Your coming visits in one place',
         'point_2' => 'Instant confirmation and a clear reference',
         'point_3' => 'The visit details once it is done',
-        'panel_foot' => 'Al Noor Clinic — Mohandessin branch',
+        'panel_foot' => 'Itqan Dental Centre — centre management',
         'phone_invalid' => 'That mobile number is not valid. Use the form 01xxxxxxxxx.',
         'code_invalid' => 'That code is wrong or expired. Request a new one.',
         'group' => 'My account',
