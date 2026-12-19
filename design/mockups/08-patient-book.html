@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow — احجز زيارة</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="app">
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+    <nav class="nav">
+      <span class="nav-title">حسابي</span>
+      <a href="10-patient-appointments.html"><span class="dot"></span> مواعيدي</a>
+      <a class="is-active" href="08-patient-book.html"><span class="dot"></span> احجز زيارة</a>
+      <a href="#"><span class="dot"></span> ملفي</a>
+    </nav>
+    <div class="sidebar-foot">محمود رمضان · <span dir="ltr">0100 123 4567</span></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs"><span>عيادة النور</span><span class="sep">/</span><strong>احجز زيارة</strong></div>
+      <div class="topbar-right">
+        <span class="context-chip">عيادة النور — فرع المهندسين</span>
+        <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+        <div class="user"><span class="avatar">م</span><span class="user-meta"><strong>محمود رمضان</strong><small>مريض</small></span></div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="titles">
+          <h1>احجز زيارة</h1>
+          <span class="sub">ثلاث خطوات: الخدمة، ثم الطبيب، ثم الفرع. بعدها نعرض لك الأوقات المتاحة.</span>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="stack">
+          <div class="card">
+            <div class="card-head"><h2>1 — الخدمة</h2><div class="actions"><span class="badge badge-ok">تم</span></div></div>
+            <div class="card-body">
+              <div class="chips">
+                <span class="chip is-on">استشارة <span class="count">30 د</span></span>
+                <span class="chip">متابعة <span class="count">20 د</span></span>
+                <span class="chip">تحاليل <span class="count">15 د</span></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>2 — الطبيب</h2><div class="actions"><span class="badge badge-ok">تم</span></div></div>
+            <div class="card-body">
+              <div class="stack">
+                <div class="list-item" style="border-color:#0E6E62;background:#E8F3F1;">
+                  <span class="n">✓</span>
+                  <div><p>د. أحمد فتحي — باطنة</p><small>فرعا المعادي والمهندسين · 200.00 EGP للاستشارة</small></div>
+                </div>
+                <div class="list-item">
+                  <span class="n">2</span>
+                  <div><p>د. سارة منصور — باطنة</p><small>فرع المعادي · 350.00 EGP للاستشارة</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>3 — الفرع</h2></div>
+            <div class="card-body">
+              <div class="chips">
+                <span class="chip is-on">فرع المهندسين · الجيزة</span>
+                <span class="chip">فرع المعادي · القاهرة</span>
+              </div>
+              <p class="muted small" style="margin-top:12px;">أقرب فرع لك بحسب آخر زيارة. المواعيد تُعرض بتوقيت القاهرة.</p>
+            </div>
+          </div>
+        </div>
+
+        <aside class="stack">
+          <div class="card">
+            <div class="card-head"><h2>ملخص اختيارك</h2></div>
+            <div class="card-body">
+              <dl class="record" style="grid-template-columns:96px 1fr;">
+                <dt>الخدمة</dt><dd>استشارة</dd>
+                <dt>الطبيب</dt><dd>د. أحمد فتحي</dd>
+                <dt>الفرع</dt><dd>فرع المهندسين</dd>
+                <dt>المدة</dt><dd class="num">30 دقيقة</dd>
+                <dt>السعر</dt><dd class="money">200.00 EGP</dd>
+              </dl>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="button" style="width:100%;">عرض الأوقات المتاحة</button>
+              </div>
+              <p class="muted small">الخطوة التالية: اختيار اليوم والوقت من الأوقات المفتوحة.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>
