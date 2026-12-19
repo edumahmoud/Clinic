@@ -9,6 +9,7 @@ use App\Medical\MedicalRefused;
 use App\Models\User;
 use App\Support\FeatureGate;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -38,6 +39,8 @@ final class MedicalRecordScreen extends Component
 
     public ?string $notice = null;
 
+    public ?string $label = null;
+
     /** @var array<string, mixed>|null */
     public ?array $record = null;
 
@@ -45,6 +48,19 @@ final class MedicalRecordScreen extends Component
     {
         $this->provider = $provider;
         $this->appointment = $appointment;
+
+        $row = DB::table('appointments as a')
+            ->leftJoin('patients as p', 'p.id', '=', 'a.patient_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.id', $appointment)
+            ->first(['a.booking_reference', 'p.display_name']);
+
+        if ($row !== null) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $row;
+            $this->label = (string) $data['booking_reference']
+                .($data['display_name'] === null ? '' : ' · '.(string) $data['display_name']);
+        }
 
         $this->load();
     }

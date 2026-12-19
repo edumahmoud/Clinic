@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureProviderAudit;
 use App\Http\Middleware\EnsureProviderCapability;
 use App\Http\Middleware\EnsureProviderReports;
 use App\Http\Middleware\EnsureProviderStaff;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -26,6 +27,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Sanctum in both modes: SPA session cookies for the web client and
         // personal access tokens for the Flutter client.
         $middleware->statefulApi();
+
+        // The language the person chose in the session is the language of the page.
+        $middleware->web(append: [SetLocale::class]);
 
         // Behind a load balancer the request's scheme and client address only arrive in
         // the forwarded headers, and a cookie that is not marked Secure in production is

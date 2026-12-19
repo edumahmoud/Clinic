@@ -1,7 +1,7 @@
 <div>
     <div class="card">
         <h1>{{ __('app.finance.title') }}</h1>
-        <p class="muted">{{ $range['from'] ?? '' }} – {{ $range['to'] ?? '' }} · {{ $range['timezone'] ?? '' }}</p>
+        <p class="muted"><span dir="ltr">{{ $range['from'] ?? '' }} – {{ $range['to'] ?? '' }}</span></p>
 
         <form wire:submit="refresh" novalidate>
             <div class="row">
@@ -66,7 +66,7 @@
                 <tbody>
                     @foreach ($rows as $row)
                         <tr wire:key="row-{{ $row['day'] }}-{{ $row['branch_id'] }}-{{ $row['currency'] }}">
-                            <td>{{ $row['day'] }}</td>
+                            <td dir="ltr">{{ $row['day'] }}</td>
                             <td>{{ $branchNames[$row['branch_id']] ?? $row['branch_id'] }}</td>
                             <td>{{ $row['currency'] }}</td>
                             <td>{{ number_format($row['collected_minor'] / 100, 2) }}</td>

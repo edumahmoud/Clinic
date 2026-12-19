@@ -32,7 +32,7 @@
                             <td>{{ $rule['end'] }}</td>
                             <td>
                                 @if ($rule['break_start'])
-                                    {{ $rule['break_start'] }} – {{ $rule['break_end'] }}
+                                    <span dir="ltr">{{ $rule['break_start'] }} – {{ $rule['break_end'] }}</span>
                                 @else
                                     —
                                 @endif
@@ -106,8 +106,8 @@
                 <tbody>
                     @foreach ($leaves as $leave)
                         <tr wire:key="leave-{{ $leave['id'] }}">
-                            <td>{{ $leave['starts_at'] }}</td>
-                            <td>{{ $leave['ends_at'] }}</td>
+                            <td dir="ltr">{{ \Carbon\CarbonImmutable::parse((string) $leave['starts_at'], 'UTC')->setTimezone($timezone)->format('Y-m-d') }}</td>
+                            <td dir="ltr">{{ \Carbon\CarbonImmutable::parse((string) $leave['ends_at'], 'UTC')->setTimezone($timezone)->format('Y-m-d') }}</td>
                             <td>{{ $leave['reason'] ?? '—' }}</td>
                             <td>
                                 <button type="button" class="secondary" wire:click="deleteLeave('{{ $leave['id'] }}')">

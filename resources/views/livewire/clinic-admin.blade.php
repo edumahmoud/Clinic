@@ -35,7 +35,7 @@
                             <td>{{ $branch['name'] }}</td>
                             <td>{{ $branch['city'] ?? '—' }}</td>
                             <td>{{ $branch['timezone'] }}</td>
-                            <td><span class="badge">{{ $branch['status'] }}</span></td>
+                            <td><span class="badge">{{ __('app.statuses.'.$branch['status']) }}</span></td>
                         </tr>
                     @endforeach
                 </tbody>
@@ -89,11 +89,11 @@
                 <tbody>
                     @foreach ($offerings as $offering)
                         <tr wire:key="offering-{{ $offering['id'] }}">
-                            <td>{{ $offering['service'] }}</td>
+                            <td>{{ app()->getLocale() === 'ar' ? $offering['service_ar'] : $offering['service_en'] }}</td>
                             <td>{{ $offering['doctor'] }}</td>
                             <td>{{ $offering['branch'] }}</td>
                             <td>{{ $offering['price'] }}</td>
-                            <td><span class="badge">{{ $offering['status'] }}</span></td>
+                            <td><span class="badge">{{ __('app.statuses.'.$offering['status']) }}</span></td>
                             <td>
                                 <a href="{{ route('schedule', ['provider' => $provider, 'offering' => $offering['id']]) }}">
                                     {{ __('app.schedule.title') }}
@@ -182,7 +182,7 @@
                             <td>{{ $service['name_ar'] }}</td>
                             <td>{{ $service['name_en'] }}</td>
                             <td>{{ $service['duration'] }}</td>
-                            <td><span class="badge">{{ $service['status'] }}</span></td>
+                            <td><span class="badge">{{ __('app.statuses.'.$service['status']) }}</span></td>
                         </tr>
                     @endforeach
                 </tbody>
