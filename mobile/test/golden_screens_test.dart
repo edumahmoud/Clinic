@@ -422,6 +422,16 @@ void main() {
     );
   });
 
+  testWidgets('golden: account, English', (tester) async {
+    final harness = await harnessFor(tester, locale: 'en');
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/12_account_en.png'),
+    );
+  });
+
   testWidgets('golden: empty bookings, Arabic', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;

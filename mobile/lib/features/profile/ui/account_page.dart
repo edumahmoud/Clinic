@@ -118,21 +118,15 @@ class AccountPage extends StatelessWidget {
                 color: AppColors.muted,
               ),
             ),
-            const SizedBox(height: AppSpacing.sm),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceAlt,
-                borderRadius: BorderRadius.circular(AppRadius.field),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                children: <Widget>[
-                  _languageTile(context, 'ar', l10n.t('account.arabicFusha')),
-                  _languageTile(context, 'ar-EG', l10n.t('account.arabicAmeya')),
-                  _languageTile(context, 'en', l10n.t('account.english')),
-                ],
-              ),
+            const SizedBox(height: AppSpacing.md),
+            // Three pills rather than a list: the choice is one tap either way,
+            // and it reads as one control instead of three rows.
+            _LanguagePills(
+              options: <MapEntry<String, String>>[
+                MapEntry<String, String>('ar', l10n.t('account.pickFusha')),
+                MapEntry<String, String>('ar-EG', l10n.t('account.pickAmeya')),
+                MapEntry<String, String>('en', l10n.t('account.pickEnglish')),
+              ],
             ),
             const SizedBox(height: AppSpacing.xl),
             _ActionRow(
@@ -153,48 +147,6 @@ class AccountPage extends StatelessWidget {
               ),
               child: Text(l10n.t('auth.signOut')),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _languageTile(BuildContext context, String tag, String label) {
-    final controller = AppScope.of(context).locale;
-    final active = controller.tag == tag;
-    return InkWell(
-      onTap: () => controller.setTag(tag),
-      borderRadius: BorderRadius.circular(AppRadius.field - 2),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.md,
-        ),
-        decoration: BoxDecoration(
-          color: active ? AppColors.background : Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.field - 2),
-          border: Border.all(
-            color: active ? AppColors.border : Colors.transparent,
-          ),
-        ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: active ? AppColors.text : AppColors.muted,
-                ),
-              ),
-            ),
-            if (active)
-              const Icon(
-                Icons.check_circle_rounded,
-                size: 18,
-                color: AppColors.primary,
-              ),
           ],
         ),
       ),
@@ -565,6 +517,80 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The language choice as one segmented row: the chosen language is filled in
+/// coral, the others sit behind an outline. It stays on one line when the words
+/// fit and wraps when they do not, and it follows the page's direction.
+class _LanguagePills extends StatelessWidget {
+  const _LanguagePills({required this.options});
+
+  /// The tag to set, and the word on the pill.
+  final List<MapEntry<String, String>> options;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = AppScope.of(context).locale;
+    return Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.sm,
+      children: <Widget>[
+        for (final MapEntry<String, String> option in options)
+          _LanguagePill(
+            label: option.value,
+            selected: controller.tag == option.key,
+            onTap: () => controller.setTag(option.key),
+          ),
+      ],
+    );
+  }
+}
+
+class _LanguagePill extends StatelessWidget {
+  const _LanguagePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? AppColors.primary : Colors.white,
+        clipBehavior: Clip.antiAlias,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected ? AppColors.primary : AppColors.border,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: 9,
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                color: selected ? Colors.white : AppColors.text,
+              ),
+            ),
+          ),
         ),
       ),
     );

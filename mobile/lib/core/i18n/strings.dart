@@ -234,6 +234,10 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "account.language": "Language",
     "account.arabic": "العربية",
     "account.english": "English",
+    // A language names itself: these three read the same in every set.
+    "account.pickFusha": "العربية (فصحى)",
+    "account.pickAmeya": "العربية (عامية)",
+    "account.pickEnglish": "English",
     "account.name": "Name",
     "account.email": "Email",
     "account.phone": "Mobile",
@@ -515,6 +519,10 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "account.language": "اللغة",
     "account.arabic": "العربية",
     "account.english": "English",
+    // A language names itself: these three read the same in every set.
+    "account.pickFusha": "العربية (فصحى)",
+    "account.pickAmeya": "العربية (عامية)",
+    "account.pickEnglish": "English",
     "account.name": "الاسم",
     "account.email": "البريد الإلكتروني",
     "account.phone": "الهاتف",
@@ -796,6 +804,10 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "account.language": "اللغة",
     "account.arabic": "العربية",
     "account.english": "English",
+    // A language names itself: these three read the same in every set.
+    "account.pickFusha": "العربية (فصحى)",
+    "account.pickAmeya": "العربية (عامية)",
+    "account.pickEnglish": "English",
     "account.name": "الاسم",
     "account.email": "البريد الإلكتروني",
     "account.phone": "الموبايل",
