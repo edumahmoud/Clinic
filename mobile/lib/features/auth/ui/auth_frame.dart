@@ -22,7 +22,7 @@ class AuthScaffold extends StatelessWidget {
     this.footerSpace = 0,
     this.topAction,
     this.showBack = true,
-    this.headerRatio = 0.32,
+    this.headerRatio = 0.44,
     super.key,
   });
 
