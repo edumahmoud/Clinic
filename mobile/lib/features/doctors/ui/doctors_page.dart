@@ -369,24 +369,26 @@ class _DoctorCardState extends State<DoctorCard> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AppRadius.tile),
           boxShadow: <BoxShadow>[
+            // A neutral shadow only. A shadow in the card's own colour made a
+            // halo around the tile and the whole card read as faded.
             BoxShadow(
-              color: accent.withValues(alpha: 0.20),
-              blurRadius: 20,
-              spreadRadius: -4,
-              offset: const Offset(0, 10),
-            ),
-            BoxShadow(
-              color: const Color(0x0F1F2A33),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
+              color: const Color(0x141F2A33),
+              blurRadius: 14,
+              spreadRadius: -2,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         child: Material(
-          // A very light wash of the doctor's colour: not flat white, and not a
-          // gradient.
-          color: accent.withValues(alpha: 0.11),
-          borderRadius: BorderRadius.circular(AppRadius.tile),
+          // The doctor's colour as the face of the tile, strong enough to read
+          // as a colour and light enough for the dark ink on top of it.
+          color: accent.withValues(alpha: 0.16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.tile),
+            // A hairline edge in the same colour, so the card has a boundary
+            // instead of fading into the page.
+            side: BorderSide(color: accent.withValues(alpha: 0.45)),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onTap,
@@ -415,7 +417,7 @@ class _DoctorCardState extends State<DoctorCard> {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       style: const TextStyle(
-                        fontSize: 14.5,
+                        fontSize: 15,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
                         color: AppColors.text,
@@ -452,7 +454,11 @@ class DoctorGrid extends StatelessWidget {
       return LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           final double half = (constraints.maxWidth - spacing) / 2;
-          return Center(
+          // The tile keeps the width of a grid column and sits in the first
+          // one: a card centred on its own read as a mistake, and a full-width
+          // band reads as a different kind of thing.
+          return Align(
+            alignment: AlignmentDirectional.centerStart,
             child: SizedBox(width: half, child: cards.first),
           );
         },

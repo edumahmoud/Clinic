@@ -207,7 +207,7 @@ class _CenterHomeState extends State<CenterHome> {
                   actionLabel: l10n.t('home.details'),
                 ),
               if (doctors.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
                 Row(
                   children: <Widget>[
                     Expanded(
@@ -218,34 +218,46 @@ class _CenterHomeState extends State<CenterHome> {
                     ),
                     TextButton(
                       onPressed: widget.onOpenDoctors,
+                      style: TextButton.styleFrom(
+                        // The header is a line of text, not a bar: the link
+                        // sits on the same baseline as the title.
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        minimumSize: const Size(0, 28),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
                       child: Text(l10n.t('home.viewAll')),
                     ),
                   ],
                 ),
-                SizedBox(
-                  height: 158,
-                  child: doctors.length == 1
-                      // One doctor wears the same tile the lists use, in the
-                      // first column, rather than a full-width band.
-                      ? DoctorGrid(
-                          cards: <Widget>[
-                            DoctorCard(
+                // One doctor wears the same tile the lists use, in the first
+                // column of the grid, so the row reads as a grid with one card
+                // in it rather than a card floating in an empty band.
+                if (doctors.length == 1)
+                  DoctorGrid(
+                    cards: <Widget>[
+                      DoctorCard(
+                        doctor: doctors.first,
+                        cardColor: doctors.first.cardColor,
+                        avatarSize: 56,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DoctorPage(
                               doctor: doctors.first,
-                              cardColor: doctors.first.cardColor,
-                              avatarSize: 56,
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => DoctorPage(
-                                    doctor: doctors.first,
-                                    providerName: provider.displayName,
-                                    catalogue: catalogue!,
-                                  ),
-                                ),
-                              ),
+                              providerName: provider.displayName,
+                              catalogue: catalogue!,
                             ),
-                          ],
-                        )
-                      : ListView.separated(
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  SizedBox(
+                    height: 158,
+                    child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: doctors.length,
                           separatorBuilder: (_, __) =>
@@ -266,10 +278,10 @@ class _CenterHomeState extends State<CenterHome> {
                             );
                           },
                         ),
-                ),
+                  ),
               ],
               if (services.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
                 Text(l10n.t('departments.title'), style: _sectionTitle),
                 const SizedBox(height: AppSpacing.sm),
                 // One row of departments, each a picture with its name under
@@ -305,7 +317,7 @@ class _CenterHomeState extends State<CenterHome> {
                 ),
               ],
               if (branches.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.xl),
+                const SizedBox(height: AppSpacing.lg),
                 Text(l10n.t('home.branch'), style: _sectionTitle),
                 const SizedBox(height: AppSpacing.sm),
                 for (final _Branch branch in branches.values)
@@ -361,9 +373,9 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        // The centre's mark has its own size: bigger than before, and never
-        // squeezed by the header it sits in.
-        const BrandMark(size: 72),
+        // The brand's own lockup, the same file the auth screens carry: no
+        // plate, no recolouring, both words, only its height is ours.
+        const BrandMark(size: 64, bare: true),
       ],
     );
   }

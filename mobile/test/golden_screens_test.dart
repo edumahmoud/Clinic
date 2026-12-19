@@ -609,11 +609,50 @@ void main() {
     final harness = Harness(backend: backend);
     await harness.locale.setLocale(const Locale('ar'));
     await harness.signIn();
-    await tester.pumpWidget(harness.screen(const CenterHome()));
+    // The callbacks the shell wires, so the card's action is the enabled one a
+    // patient sees rather than the disabled state of a bare widget.
+    await tester.pumpWidget(
+      harness.screen(CenterHome(onOpenDoctors: () {}, onOpenBookings: () {})),
+    );
     await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/23_center_home_ar.png'),
+    );
+  });
+
+  testWidgets('golden: the centre home with one doctor, English',
+      (tester) async {
+    // The same single-doctor page the Arabic shot shows, in English: one tile
+    // in the first column of the doctors grid, not a card floating in a band.
+    AppConfig.overrideCenter(
+      id: FakeBackend.previewProviderId,
+      name: 'Neama Dental Centre',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.previewProviderId,
+      'display_name': 'Neama Dental Centre',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('en'));
+    await harness.signIn();
+    // The callbacks the shell wires, so the card's action is the enabled one a
+    // patient sees rather than the disabled state of a bare widget.
+    await tester.pumpWidget(
+      harness.screen(CenterHome(onOpenDoctors: () {}, onOpenBookings: () {})),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/42_center_home_single_en.png'),
     );
   });
 
