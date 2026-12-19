@@ -32,11 +32,9 @@
         @else
             <div class="stats">
                 @foreach ($totals as $total)
-                    <x-ui.stat
-                        :label="__('app.finance.net').' · '.$total['currency']"
-                        :value="number_format($total['net_minor'] / 100, 2)"
-                        :foot="__('app.finance.entries').': '.$total['entries']"
-                    />
+                    <x-ui.stat :label="__('app.finance.collected').' · '.$total['currency']" :value="number_format($total['collected_minor'] / 100, 2)" :foot="__('app.finance.entries').': '.$total['entries']" />
+                    <x-ui.stat :label="__('app.finance.refunded').' · '.$total['currency']" :value="number_format($total['refunded_minor'] / 100, 2)" :foot="$total['currency']" />
+                    <x-ui.stat :label="__('app.finance.net').' · '.$total['currency']" :value="number_format($total['net_minor'] / 100, 2)" :foot="$range['from'].' – '.$range['to']" />
                 @endforeach
             </div>
 
@@ -95,6 +93,36 @@
                     </table>
                 </div>
             @endif
+            <div class="card">
+                <div class="card-head"><h2>{{ __('app.finance.latest') }}</h2></div>
+
+                @if ($entries === [])
+                    <div class="card-body"><p class="muted small">{{ __('app.finance.empty') }}</p></div>
+                @else
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>{{ __('app.desk.time') }}</th>
+                                <th>{{ __('app.finance.type') }}</th>
+                                <th>{{ __('app.finance.amount') }}</th>
+                                <th>{{ __('app.finance.currency') }}</th>
+                                <th>{{ __('app.today.by') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($entries as $entry)
+                                <tr wire:key="entry-{{ $loop->index }}">
+                                    <td class="num nowrap">{{ $entry['time'] }}</td>
+                                    <td>{{ $entry['type'] }}</td>
+                                    <td class="money">{{ $entry['amount'] }}</td>
+                                    <td>{{ $entry['currency'] }}</td>
+                                    <td>{{ $entry['actor'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </div>
         @endif
     </x-shell>
 </div>
