@@ -8,6 +8,7 @@ use App\Medical\MedicalRecords;
 use App\Medical\MedicalRefused;
 use App\Models\User;
 use App\Support\FeatureGate;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -41,6 +42,9 @@ final class MedicalRecordScreen extends Component
 
     public ?string $label = null;
 
+    /** @var array<string, string>|null */
+    public ?array $visit = null;
+
     /** @var array<string, mixed>|null */
     public ?array $record = null;
 
@@ -53,13 +57,35 @@ final class MedicalRecordScreen extends Component
             ->leftJoin('patients as p', 'p.id', '=', 'a.patient_id')
             ->where('a.provider_id', $provider)
             ->where('a.id', $appointment)
-            ->first(['a.booking_reference', 'p.display_name']);
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->first([
+                'a.booking_reference',
+                'a.status',
+                'a.starts_at',
+                'a.ends_at',
+                'p.display_name',
+                'u.name as doctor_name',
+                'b.name as branch_name',
+            ]);
 
         if ($row !== null) {
             /** @var array<string, mixed> $data */
             $data = (array) $row;
             $this->label = (string) $data['booking_reference']
                 .($data['display_name'] === null ? '' : ' · '.(string) $data['display_name']);
+
+            $starts = CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone('Africa/Cairo');
+            $ends = CarbonImmutable::parse((string) $data['ends_at'], 'UTC')->setTimezone('Africa/Cairo');
+
+            $this->visit = [
+                'patient' => $data['display_name'] === null ? '—' : (string) $data['display_name'],
+                'doctor' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
+                'branch' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
+                'time' => $starts->format('Y-m-d H:i').' – '.$ends->format('H:i'),
+                'status' => (string) $data['status'],
+            ];
         }
 
         $this->load();

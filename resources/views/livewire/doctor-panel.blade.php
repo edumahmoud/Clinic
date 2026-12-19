@@ -65,9 +65,17 @@
                                     </x-ui.badge>
                                 </td>
                                 <td class="cell-actions">
-                                    <a class="btn btn-secondary btn-sm" href="{{ route('doctor.record', ['provider' => $provider, 'appointment' => $appointment['id']]) }}">
-                                        {{ __('app.doctor.open_record') }}
-                                    </a>
+                                    @if ($appointment['status'] === 'completed')
+                                        <a class="btn btn-secondary btn-sm" href="{{ route('doctor.record', ['provider' => $provider, 'appointment' => $appointment['id']]) }}">{{ __('app.doctor.next_view') }}</a>
+                                    @elseif ($appointment['status'] === 'in_progress')
+                                        <a class="btn btn-primary btn-sm" href="{{ route('doctor.record', ['provider' => $provider, 'appointment' => $appointment['id']]) }}">{{ __('app.doctor.next_record') }}</a>
+                                    @elseif ($appointment['status'] === 'checked_in')
+                                        <span class="muted small">{{ __('app.doctor.next_start') }}</span>
+                                    @elseif ($appointment['status'] === 'confirmed')
+                                        <span class="muted small">{{ __('app.doctor.next_checkin') }}</span>
+                                    @else
+                                        <span class="muted">—</span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

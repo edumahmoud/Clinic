@@ -2,7 +2,7 @@
     <x-shell
         :provider="$provider"
         :heading="__('app.schedule.title')"
-        :sub="__('app.schedule.version').': '.($version ?? '—').' · '.$timezone"
+        :sub="__('app.schedule.version_label').' '.($version ?? '—').' · '.\App\Support\ShellContext::timezoneLabel($timezone)"
     >
         @if ($notice !== null)
             <p class="notice" role="status">{{ $notice }}</p>
@@ -15,36 +15,46 @@
         <div class="card">
             <div class="card-head"><h2>{{ __('app.schedule.current') }}</h2></div>
 
-            @if ($current === [])
-                <div class="card-body"><p class="muted small">{{ __('app.schedule.refusals.published_schedule_not_found') }}</p></div>
-            @else
-                <table class="table">
-                    <thead>
-                        <tr>
-                            <th>{{ __('app.schedule.weekday') }}</th>
-                            <th>{{ __('app.schedule.from') }}</th>
-                            <th>{{ __('app.schedule.to') }}</th>
-                            <th>{{ __('app.schedule.break') }}</th>
+            @php
+                $byDay = [];
+                foreach ($current as $rule) {
+                    $byDay[(int) $rule['weekday']] = $rule;
+                }
+            @endphp
+
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>{{ __('app.schedule.weekday') }}</th>
+                        <th>{{ __('app.schedule.from') }}</th>
+                        <th>{{ __('app.schedule.to') }}</th>
+                        <th>{{ __('app.schedule.break') }}</th>
+                        <th>{{ __('app.status') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for ($day = 0; $day < 7; $day++)
+                        @php($rule = $byDay[$day] ?? null)
+                        <tr wire:key="current-day-{{ $day }}">
+                            <td>{{ __('app.schedule.weekdays.'.$day) }}</td>
+                            <td class="num">{{ $rule['start'] ?? '—' }}</td>
+                            <td class="num">{{ $rule['end'] ?? '—' }}</td>
+                            <td class="num">
+                                @if (($rule['break_start'] ?? null) !== null)
+                                    {{ $rule['break_start'] }} – {{ $rule['break_end'] }}
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td>
+                                <x-ui.badge :variant="$rule === null ? 'neutral' : 'ok'">
+                                    {{ $rule === null ? __('app.schedule.closed') : __('app.statuses.active') }}
+                                </x-ui.badge>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($current as $rule)
-                            <tr wire:key="rule-{{ $rule['weekday'] }}">
-                                <td>{{ __('app.schedule.weekdays.'.$rule['weekday']) }}</td>
-                                <td class="num">{{ $rule['start'] }}</td>
-                                <td class="num">{{ $rule['end'] }}</td>
-                                <td class="num">
-                                    @if ($rule['break_start'])
-                                        {{ $rule['break_start'] }} – {{ $rule['break_end'] }}
-                                    @else
-                                        —
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            @endif
+                    @endfor
+                </tbody>
+            </table>
         </div>
 
         <div class="card">
@@ -64,29 +74,29 @@
                         <span>{{ __('app.schedule.from') }}</span>
                         <span>{{ __('app.schedule.to') }}</span>
                         <span>{{ __('app.schedule.break_from') }} / {{ __('app.schedule.break_to') }}</span>
-                        <span>{{ __('app.schedule.break') }}</span>
+                        <span>{{ __('app.schedule.open_day') }}</span>
                     </div>
 
                     @foreach ($rules as $weekday => $rule)
                         <div class="day-row" wire:key="rule-row-{{ $weekday }}">
                             <span class="day-name">{{ __('app.schedule.weekdays.'.$weekday) }}</span>
                             <div class="field">
-                                <input type="text" dir="ltr" inputmode="numeric" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.start">
+                                <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.start">
                             </div>
                             <div class="field">
-                                <input type="text" dir="ltr" inputmode="numeric" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.end">
+                                <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.end">
                             </div>
                             <div class="row">
                                 <div class="field">
-                                    <input type="text" dir="ltr" inputmode="numeric" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.break_start">
+                                    <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.break_start">
                                 </div>
                                 <div class="field">
-                                    <input type="text" dir="ltr" inputmode="numeric" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.break_end">
+                                    <input type="time" dir="ltr" wire:model="rules.{{ $weekday }}.break_end">
                                 </div>
                             </div>
                             <label class="row small">
                                 <input type="checkbox" wire:model="rules.{{ $weekday }}.open">
-                                {{ __('app.schedule.weekday') }}
+                                {{ __('app.schedule.open_day') }}
                             </label>
                         </div>
                     @endforeach

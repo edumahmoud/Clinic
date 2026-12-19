@@ -56,6 +56,24 @@ final class ShellContext
         return null;
     }
 
+    /** A timezone as the Arabic screen shows it: the city first, the identifier after it. */
+    public static function timezoneLabel(string $timezone): string
+    {
+        $cities = [
+            'Africa/Cairo' => 'القاهرة',
+            'Africa/Alexandria' => 'الإسكندرية',
+            'Asia/Riyadh' => 'الرياض',
+            'Asia/Dubai' => 'دبي',
+            'Asia/Amman' => 'عمّان',
+            'Asia/Kuwait' => 'الكويت',
+            'Africa/Casablanca' => 'الدار البيضاء',
+        ];
+
+        $city = $cities[$timezone] ?? null;
+
+        return $city === null ? $timezone : $city.' ('.$timezone.')';
+    }
+
     /** The clinic a screen belongs to when the URL names none: the person's first one. */
     public static function defaultProvider(string $userId): ?string
     {

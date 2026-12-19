@@ -59,6 +59,26 @@
             </div>
 
             <aside class="stack">
+                @if ($visit !== null)
+                    <div class="card">
+                        <div class="card-head"><h2>{{ __('app.record.visit') }}</h2></div>
+                        <div class="card-body">
+                            <dl class="record">
+                                <dt>{{ __('app.today.patient') }}</dt>
+                                <dd>{{ $visit['patient'] }}</dd>
+                                <dt>{{ __('app.record.doctor') }}</dt>
+                                <dd>{{ $visit['doctor'] }}</dd>
+                                <dt>{{ __('app.record.branch') }}</dt>
+                                <dd>{{ $visit['branch'] }}</dd>
+                                <dt>{{ __('app.record.time') }}</dt>
+                                <dd class="num">{{ $visit['time'] }}</dd>
+                                <dt>{{ __('app.status') }}</dt>
+                                <dd>{{ __('app.appointment_status.'.$visit['status']) }}</dd>
+                            </dl>
+                        </div>
+                    </div>
+                @endif
+
                 <div class="card">
                     <div class="card-head"><h2>{{ __('app.desk.progress') }}</h2></div>
                     <div class="card-body">

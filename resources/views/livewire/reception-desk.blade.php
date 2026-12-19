@@ -19,7 +19,7 @@
             <section class="card">
                 <div class="card-head">
                     <h2>{{ __('app.desk.title') }}</h2>
-                    <span class="chip"><span class="num">{{ $day }}</span> · {{ $timezone }}</span>
+                    <span class="chip"><span class="num">{{ $day }}</span> · {{ \App\Support\ShellContext::timezoneLabel($timezone) }}</span>
                 </div>
 
                 @if ($notice !== null)
