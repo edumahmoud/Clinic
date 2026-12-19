@@ -1,0 +1,34 @@
+name: deploy-zip
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [design/web-mockups]
+    paths:
+      - '.github/workflows/deploy-zip.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: intl, zip, pdo_mysql, bcmath, sodium, dom, curl, mbstring, fileinfo, xml
+          tools: composer:v2
+      - name: Install production dependencies
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+      - name: Package app
+        run: |
+          zip -qr clinicflow-app.zip . -x '.git/*' 'tests/*' '.github/*'
+          ls -lh clinicflow-app.zip
+      - name: Publish release asset
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: deploy-zip
+          name: deploy-zip
+          files: clinicflow-app.zip
