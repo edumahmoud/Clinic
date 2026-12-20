@@ -69,13 +69,17 @@ final class LocalesTest extends TestCase
         $this->assertStringContainsString('dir="ltr"', $html);
     }
 
-    public function test_the_switch_remembers_the_choice_and_refuses_a_language_that_is_gone(): void
+    public function test_the_switch_remembers_the_choice_and_refuses_a_language_it_does_not_have(): void
     {
         $this->get('/locale/en')->assertRedirect();
 
         $this->assertSame('en', session('locale'));
 
-        $this->get('/locale/ar-EG')->assertNotFound();
+        $this->get('/locale/ar-EG')->assertRedirect();
+
+        $this->assertSame('ar-EG', session('locale'));
+
+        $this->get('/locale/fr')->assertNotFound();
     }
 
     public function test_every_locale_carries_the_same_keys(): void
