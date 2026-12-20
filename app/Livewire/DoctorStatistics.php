@@ -56,10 +56,11 @@ final class DoctorStatistics extends Component
         } elseif ($doctor !== null && $access->hasRole($provider, 'provider_supervisor')) {
             $this->doctor = $doctor;
         } elseif ($access->hasRole($provider, 'provider_supervisor')) {
-            $first = DB::table('doctor_profiles')
+            // A doctor's centre lives in the affiliation, not on the profile.
+            $first = DB::table('doctor_affiliations')
                 ->where('provider_id', $provider)
                 ->orderBy('created_at')
-                ->value('id');
+                ->value('doctor_profile_id');
 
             $this->doctor = is_string($first) ? $first : '';
         } else {

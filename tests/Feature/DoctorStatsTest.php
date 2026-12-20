@@ -158,6 +158,28 @@ final class DoctorStatsTest extends TestCase
         $this->assertSame('حشو عصب', $stats['by_service'][0]['service']);
     }
 
+    public function test_a_supervisor_opens_the_screen_and_lands_on_the_centre_first_doctor(): void
+    {
+        $context = $this->context();
+        $this->makeAffiliation($context['provider'], $context['doctor'], $context['branch']);
+
+        $userId = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+        ]);
+
+        $this->actingAs(User::query()->findOrFail($userId));
+
+        $this->get('/app/stats/'.$context['provider'])->assertOk()->assertSee(__('app.stats.title'));
+    }
+
     public function test_a_doctor_sees_their_own_figures_and_a_stranger_is_refused(): void
     {
         $context = $this->context();
