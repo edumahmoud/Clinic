@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace App\Medical;
 
-use App\Authorization\ProviderAccess;
+use App\Authorization\ClinicalAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * The orders a visit leaves behind: a lab test, an image, a procedure.
  *
- * The appointment is the anchor. An order is written by the visit's own doctor or by
- * staff holding the clinical capability, and a patient reads only the orders on their
- * own visit that the clinic marked visible — the default, because an order the patient
- * cannot see is an order they cannot follow.
+ * The appointment is the anchor. An order is clinical writing, so it is the visit's own
+ * doctor's alone — the centre does not order tests on a patient's behalf, however many
+ * capabilities it holds. The patient reads the orders on their own visit that the clinic
+ * marked visible — the default, because an order the patient cannot see is an order they
+ * cannot follow.
  */
 final class MedicalOrders
 {
@@ -101,9 +102,9 @@ final class MedicalOrders
 
         /** @var array<string, mixed> $row */
         $row = (array) $appointment;
-        $owner = DB::table('patients')->where('id', (string) $row['patient_id'])->value('user_id');
 
-        if ($owner === null || (string) $owner !== $actorId) {
+        // The patient's own app asks the same policy the clinic asks.
+        if (! app(ClinicalAccess::class)->mayRead((string) $row['provider_id'], $appointmentId, $actorId)) {
             throw new MedicalRefused('not_your_record', 403);
         }
 
@@ -161,27 +162,18 @@ final class MedicalOrders
 
     private function assertMayOrder(string $providerId, string $appointmentId, string $actorId): void
     {
-        if (! $this->mayRead($providerId, $appointmentId, $actorId)) {
-            throw new MedicalRefused('not_your_record', 403);
+        // Ordering an investigation is clinical writing: the visit's doctor, nobody else.
+        if (! app(ClinicalAccess::class)->mayWrite($providerId, $appointmentId, $actorId)) {
+            throw new MedicalRefused('not_the_appointment_doctor', 403);
         }
     }
 
     /**
-     * The visit's own doctor, or a member holding the clinical capability.
+     * Who may read a visit's orders: the visit's doctor, or its patient.
      */
     private function mayRead(string $providerId, string $appointmentId, string $actorId): bool
     {
-        $doctorUserId = DB::table('appointments as a')
-            ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
-            ->where('a.provider_id', $providerId)
-            ->where('a.id', $appointmentId)
-            ->value('d.user_id');
-
-        if ($doctorUserId !== null && (string) $doctorUserId === $actorId) {
-            return true;
-        }
-
-        return (new ProviderAccess($actorId))->hasCapability($providerId, 'clinical');
+        return app(ClinicalAccess::class)->mayRead($providerId, $appointmentId, $actorId);
     }
 
     /**

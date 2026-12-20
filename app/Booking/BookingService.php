@@ -538,7 +538,7 @@ final class BookingService
                 // taking the call.
                 if ($actorRole === AppointmentHistory::PATIENT) {
                     $oldStart = CarbonImmutable::parse((string) $old['starts_at'], 'UTC');
-                    $window = max(0, (int) config('clinic.reschedule_window_hours', 2));
+                    $window = max(0, (int) config('clinic.reschedule_window_hours', 6));
 
                     if ($oldStart->subHours($window)->isPast()) {
                         return new BookingResult('conflict', null, 'reschedule_window_closed');

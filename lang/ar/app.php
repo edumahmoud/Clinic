@@ -361,6 +361,8 @@ return [
             'medical_record_exists' => 'يوجد سجل لهذه الزيارة بالفعل؛ التعديل يكون بتصحيح.',
             'medical_record_not_found' => 'لا يوجد سجل لهذه الزيارة.',
             'not_allowed_to_read_record' => 'لا تملك صلاحية قراءة هذا السجل.',
+            'clinical_access_refused' => 'السجل الطبي والخُطة بين المريض وطبيبه وحدهما؛ لا يُقرأ ولا يُكتب من إدارة المركز.',
+            'not_your_record' => 'هذا السجل ليس لك.',
         ],
     ],
     'admin' => [

@@ -138,7 +138,7 @@ final class MedicalRecordApiTest extends TestCase
             ->assertJsonPath('reason', 'not_your_record');
     }
 
-    public function test_staff_read_only_with_the_clinical_capability(): void
+    public function test_a_supervisor_holding_the_clinical_capability_is_still_refused_the_note(): void
     {
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
@@ -162,22 +162,15 @@ final class MedicalRecordApiTest extends TestCase
         // The matrix gives a supervisor no default clinical access.
         $this->getJson($this->recordPath($context))
             ->assertForbidden()
-            ->assertJsonPath('reason', 'clinical_capability_required');
+            ->assertJsonPath('reason', 'clinical_access_refused');
 
-        DB::table('provider_capability_assignments')->insert([
-            'id' => (string) Str::uuid(),
-            'provider_id' => $context['provider'],
-            'membership_id' => $membershipId,
-            'capability' => 'clinical',
-            'status' => 'active',
-            'starts_at' => now(),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        // Granting it changes nothing: the note belongs to the visit's doctor and its
+        // patient, and no capability is a key to it.
+        $this->makeCapabilityGrant($context['provider'], $membershipId, 'clinical');
 
         $this->getJson($this->recordPath($context))
-            ->assertOk()
-            ->assertJsonPath('current.diagnosis', 'Pharyngitis');
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'clinical_access_refused');
     }
 
     public function test_every_read_is_logged_without_the_clinical_text(): void
@@ -242,7 +235,7 @@ final class MedicalRecordApiTest extends TestCase
         $this->assertSame(0, DB::table('medical_record_access_log')->count());
     }
 
-    public function test_staff_reads_are_logged_as_staff_and_the_log_cannot_be_edited(): void
+    public function test_a_member_with_the_clinical_capability_reads_nothing_and_the_log_cannot_be_edited(): void
     {
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
@@ -253,9 +246,16 @@ final class MedicalRecordApiTest extends TestCase
         $this->makeCapabilityGrant($context['provider'], $membershipId, 'clinical');
 
         $this->authenticate($nurse);
+        $this->getJson($this->recordPath($context))->assertForbidden();
+
+        // A refused read leaves no trace, because it was not a read.
+        $this->assertSame(0, DB::table('medical_record_access_log')->count());
+
+        // The doctor's own read is what the log records, and the row cannot be edited.
+        $this->authenticate($context['doctor_user']);
         $this->getJson($this->recordPath($context))->assertOk();
 
-        $this->assertSame('staff', DB::table('medical_record_access_log')->value('actor_role'));
+        $this->assertSame('doctor', DB::table('medical_record_access_log')->value('actor_role'));
 
         $id = (string) DB::table('medical_record_access_log')->value('id');
 

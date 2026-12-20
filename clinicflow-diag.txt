@@ -1,8 +1,140 @@
 === pint --test ===
-/home/runner/work/_temp/0cd9370f-f95b-49a3-85d0-6f97e4ae35a6.sh: line 4: ./vendor/bin/pint: No such file or directory
+
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ......................................................................
+
+  ──────────────────────────────────────────────────────────────────── Laravel  
+    PASS   ......................................................... 450 files  
+
 === phpstan ===
-/home/runner/work/_temp/0cd9370f-f95b-49a3-85d0-6f97e4ae35a6.sh: line 6: ./vendor/bin/phpstan: No such file or directory
+Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
+
+ [OK] No errors                                                                 
+
 === tests log (tail) ===
-no tests log
+     96▕ 
+     97▕             abort(404);
+     98▕         }
+     99▕
+
+      [2m+26 vendor frames [22m
+  [33m27  [39m[39;1mtests/Feature/Web/PlanMoneyTest.php[39;22m:[39;1m35[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\PlanMoneyTest[22m [90m>[39m linki… [41;1m InvalidArgumentException [49;22m  
+[39;1m  Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].[39;22m
+
+  at [32mvendor/livewire/livewire/src/Mechanisms/HandleComponents/HandleComponents.php[39m:[32m95[39m
+     91▕             || ! is_string($snapshot['checksum'] ?? null)
+     92▕             || ! is_string($snapshot['memo']['id'] ?? null)
+     93▕             || ! is_scalar($snapshot['memo']['name'] ?? null)
+     94▕         ) {
+  ➜  95▕             if (config('app.debug')) throw new \InvalidArgumentException('Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].');
+     96▕ 
+     97▕             abort(404);
+     98▕         }
+     99▕
+
+      [2m+26 vendor frames [22m
+  [33m27  [39m[39;1mtests/Feature/Web/PlanMoneyTest.php[39;22m:[39;1m55[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\PlanMoneyTest[22m [90m>[39m a vis… [41;1m InvalidArgumentException [49;22m  
+[39;1m  Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].[39;22m
+
+  at [32mvendor/livewire/livewire/src/Mechanisms/HandleComponents/HandleComponents.php[39m:[32m95[39m
+     91▕             || ! is_string($snapshot['checksum'] ?? null)
+     92▕             || ! is_string($snapshot['memo']['id'] ?? null)
+     93▕             || ! is_scalar($snapshot['memo']['name'] ?? null)
+     94▕         ) {
+  ➜  95▕             if (config('app.debug')) throw new \InvalidArgumentException('Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].');
+     96▕ 
+     97▕             abort(404);
+     98▕         }
+     99▕
+
+      [2m+26 vendor frames [22m
+  [33m27  [39m[39;1mtests/Feature/Web/PlanMoneyTest.php[39;22m:[39;1m91[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\PlanMoneyTest[22m [90m>[39m an it… [41;1m InvalidArgumentException [49;22m  
+[39;1m  Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].[39;22m
+
+  at [32mvendor/livewire/livewire/src/Mechanisms/HandleComponents/HandleComponents.php[39m:[32m95[39m
+     91▕             || ! is_string($snapshot['checksum'] ?? null)
+     92▕             || ! is_string($snapshot['memo']['id'] ?? null)
+     93▕             || ! is_scalar($snapshot['memo']['name'] ?? null)
+     94▕         ) {
+  ➜  95▕             if (config('app.debug')) throw new \InvalidArgumentException('Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].');
+     96▕ 
+     97▕             abort(404);
+     98▕         }
+     99▕
+
+      [2m+26 vendor frames [22m
+  [33m27  [39m[39;1mtests/Feature/Web/PlanMoneyTest.php[39;22m:[39;1m109[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\TreatmentPlanTest[22m [90m>[39m a… [41;1m InvalidArgumentException [49;22m  
+[39;1m  Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].[39;22m
+
+  at [32mvendor/livewire/livewire/src/Mechanisms/HandleComponents/HandleComponents.php[39m:[32m95[39m
+     91▕             || ! is_string($snapshot['checksum'] ?? null)
+     92▕             || ! is_string($snapshot['memo']['id'] ?? null)
+     93▕             || ! is_scalar($snapshot['memo']['name'] ?? null)
+     94▕         ) {
+  ➜  95▕             if (config('app.debug')) throw new \InvalidArgumentException('Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].');
+     96▕ 
+     97▕             abort(404);
+     98▕         }
+     99▕
+
+      [2m+26 vendor frames [22m
+  [33m27  [39m[39;1mtests/Feature/Web/TreatmentPlanTest.php[39;22m:[39;1m30[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\TreatmentPlanTest[22m [90m>[39m a… [41;1m InvalidArgumentException [49;22m  
+[39;1m  Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].[39;22m
+
+  at [32mvendor/livewire/livewire/src/Mechanisms/HandleComponents/HandleComponents.php[39m:[32m95[39m
+     91▕             || ! is_string($snapshot['checksum'] ?? null)
+     92▕             || ! is_string($snapshot['memo']['id'] ?? null)
+     93▕             || ! is_scalar($snapshot['memo']['name'] ?? null)
+     94▕         ) {
+  ➜  95▕             if (config('app.debug')) throw new \InvalidArgumentException('Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].');
+     96▕ 
+     97▕             abort(404);
+     98▕         }
+     99▕
+
+      [2m+26 vendor frames [22m
+  [33m27  [39m[39;1mtests/Feature/Web/TreatmentPlanTest.php[39;22m:[39;1m59[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\TreatmentPlanTest[22m [90m>[39m a… [41;1m InvalidArgumentException [49;22m  
+[39;1m  Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].[39;22m
+
+  at [32mvendor/livewire/livewire/src/Mechanisms/HandleComponents/HandleComponents.php[39m:[32m95[39m
+     91▕             || ! is_string($snapshot['checksum'] ?? null)
+     92▕             || ! is_string($snapshot['memo']['id'] ?? null)
+     93▕             || ! is_scalar($snapshot['memo']['name'] ?? null)
+     94▕         ) {
+  ➜  95▕             if (config('app.debug')) throw new \InvalidArgumentException('Invalid Livewire snapshot structure: expected [data], [memo], [checksum], [memo.id], and [memo.name].');
+     96▕ 
+     97▕             abort(404);
+     98▕         }
+     99▕
+
+      [2m+26 vendor frames [22m
+  [33m27  [39m[39;1mtests/Feature/Web/TreatmentPlanTest.php[39;22m:[39;1m92[39;22m
+
+
+  [90mTests:[39m    [31;1m20 failed[39;22m[90m,[39m[39m [39m[32;1m709 passed[39;22m[90m (2973 assertions)[39m
+  [90mDuration:[39m [39m42.38s[39m
+
 === smoke log (tail) ===
 no smoke log

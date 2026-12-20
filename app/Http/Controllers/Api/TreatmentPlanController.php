@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ClinicalAccess;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Payments\ObligationService;
@@ -17,8 +18,10 @@ use Illuminate\Support\Facades\DB;
  *
  * Ownership is resolved through `patients.user_id`, so a plan is only ever read by the
  * patient it belongs to; another patient's plan is simply not in the answer, and a
- * single plan asked for by id is a 404 for anyone else. The money is the ledger's, read
- * through ObligationService, never a second arithmetic.
+ * single plan asked for by id is a 404 for anyone else. The plan is clinical content, so
+ * each one is also put to ClinicalAccess with the patient as the actor: the patient's own
+ * app is a legitimate reader, and it asks the same question the clinic's screens ask.
+ * The money is the ledger's, read through ObligationService, never a second arithmetic.
  */
 final class TreatmentPlanController extends Controller
 {
@@ -52,6 +55,21 @@ final class TreatmentPlanController extends Controller
                 'du.name as doctor_name',
                 'b.name as branch_name',
             ]);
+
+        if ($plans->isEmpty()) {
+            return response()->json(['data' => []]);
+        }
+
+        // The patient's own app reads through the clinical policy too, so a plan the
+        // policy would refuse is not in this answer.
+        $access = app(ClinicalAccess::class);
+        $plans = $plans->filter(
+            static fn (object $plan): bool => $access->mayReadPlan(
+                (string) $plan->provider_id,
+                (string) $plan->id,
+                (string) $user->id,
+            )
+        )->values();
 
         if ($plans->isEmpty()) {
             return response()->json(['data' => []]);

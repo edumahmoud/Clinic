@@ -26,7 +26,7 @@ final class NotificationApiTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_a_booking_queues_one_event_and_the_patient_reads_it(): void
+    public function test_a_new_booking_raises_no_notification(): void
     {
         $context = $this->context();
         $this->authenticate($context['patient_user']);
@@ -38,19 +38,13 @@ final class NotificationApiTest extends TestCase
 
         $booking->assertCreated();
 
-        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
-
-        // Nothing is in the inbox until the dispatcher runs.
-        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
+        // The visit is already in the doctor's diary for the day it was booked for. A
+        // bell entry for it is noise the clinic has to clear, so nothing is queued.
+        $this->assertSame(0, DB::table('outbox_events')->count());
 
         $this->artisan('outbox:dispatch')->assertSuccessful();
 
-        $inbox = $this->getJson('/api/v1/me/notifications');
-        $inbox->assertOk();
-        $inbox->assertJsonCount(1, 'data');
-        $inbox->assertJsonPath('data.0.event_type', 'appointment.booked');
-        $inbox->assertJsonPath('data.0.payload.booking_reference', $booking->json('booking_reference'));
-        $inbox->assertJsonPath('meta.unread', 1);
+        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_a_rolled_back_booking_leaves_no_event(): void
@@ -75,10 +69,15 @@ final class NotificationApiTest extends TestCase
         $context = $this->context();
         $this->authenticate($context['patient_user']);
 
-        $this->postJson('/api/v1/appointments', [
+        $appointmentId = (string) $this->postJson('/api/v1/appointments', [
             'slot_id' => $context['slot'],
             'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'notify-2'])->assertCreated();
+        ], ['Idempotency-Key' => 'notify-2'])->json('appointment_id');
+
+        // A cancellation is news to both people; a new booking is not, so this is the
+        // change the dispatcher is asked to deliver twice.
+        $this->postJson('/api/v1/appointments/'.$appointmentId.'/cancel', ['reason' => 'Travel plans changed'])
+            ->assertOk();
 
         $this->artisan('outbox:dispatch')->assertSuccessful();
         $this->artisan('outbox:dispatch')->assertSuccessful();
@@ -119,10 +118,13 @@ final class NotificationApiTest extends TestCase
         $context = $this->context();
         $this->authenticate($context['patient_user']);
 
-        $this->postJson('/api/v1/appointments', [
+        $appointmentId = (string) $this->postJson('/api/v1/appointments', [
             'slot_id' => $context['slot'],
             'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'notify-4'])->assertCreated();
+        ], ['Idempotency-Key' => 'notify-4'])->json('appointment_id');
+
+        $this->postJson('/api/v1/appointments/'.$appointmentId.'/cancel', ['reason' => 'Travel plans changed'])
+            ->assertOk();
 
         $this->artisan('outbox:dispatch')->assertSuccessful();
 
@@ -175,7 +177,7 @@ final class NotificationApiTest extends TestCase
     {
         // A sweep that expires a hold is not news to a person.
         $this->assertNull(Outbox::eventForTransition('awaiting_payment', 'expired'));
-        $this->assertSame(Outbox::BOOKED, Outbox::eventForTransition(null, 'confirmed'));
+        $this->assertNull(Outbox::eventForTransition(null, 'confirmed'));
         $this->assertSame(Outbox::APPROVED, Outbox::eventForTransition('pending_approval', 'confirmed'));
         $this->assertSame(Outbox::CANCELLED, Outbox::eventForTransition('confirmed', 'cancelled_by_patient'));
     }

@@ -16,7 +16,11 @@ use Illuminate\Support\Facades\DB;
  * refused, because no capability grants this.
  *
  * It lives here, once, so that a new screen or a new endpoint cannot quietly answer the
- * question differently: every clinical path asks these two methods.
+ * question differently: every clinical path asks these methods.
+ *
+ * Reading and writing are not the same question. The patient reads what was written
+ * about them — it is their record, their diagnosis, their plan — and writes none of it.
+ * The doctor writes, because the writing is theirs.
  */
 final class ClinicalAccess
 {
@@ -26,9 +30,10 @@ final class ClinicalAccess
         return $this->isOnTheVisit($providerId, $appointmentId, $actorUserId);
     }
 
+    /** The visit's doctor, and only the visit's doctor: the patient reads, never writes. */
     public function mayWrite(string $providerId, string $appointmentId, string $actorUserId): bool
     {
-        return $this->isOnTheVisit($providerId, $appointmentId, $actorUserId);
+        return $this->isTheVisitsDoctor($providerId, $appointmentId, $actorUserId);
     }
 
     /** The doctor of a plan, for the paths that hold a plan rather than a visit. */
@@ -37,9 +42,10 @@ final class ClinicalAccess
         return $this->isThePlansDoctor($providerId, $planId, $actorUserId);
     }
 
+    /** The plan's doctor writes it; the patient it was written for reads it. */
     public function mayWritePlan(string $providerId, string $planId, string $actorUserId): bool
     {
-        return $this->isThePlansDoctor($providerId, $planId, $actorUserId);
+        return $this->isThePlansDoctor($providerId, $planId, $actorUserId, false);
     }
 
     private function isOnTheVisit(string $providerId, string $appointmentId, string $actorUserId): bool
@@ -48,25 +54,35 @@ final class ClinicalAccess
             return false;
         }
 
-        $row = DB::table('appointments as a')
-            ->leftJoin('patients as p', 'p.id', '=', 'a.patient_id')
-            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
-            ->where('a.provider_id', $providerId)
-            ->where('a.id', $appointmentId)
-            ->first(['p.user_id as patient_user_id', 'd.user_id as doctor_user_id']);
+        $row = $this->visitRow($providerId, $appointmentId);
 
         if ($row === null) {
             return false;
         }
 
-        /** @var array<string, mixed> $data */
-        $data = (array) $row;
-
-        return $actorUserId === (string) ($data['doctor_user_id'] ?? '')
-            || $actorUserId === (string) ($data['patient_user_id'] ?? '');
+        return $actorUserId === (string) ($row['doctor_user_id'] ?? '')
+            || $actorUserId === (string) ($row['patient_user_id'] ?? '');
     }
 
-    private function isThePlansDoctor(string $providerId, string $planId, string $actorUserId): bool
+    private function isTheVisitsDoctor(string $providerId, string $appointmentId, string $actorUserId): bool
+    {
+        if ($actorUserId === '') {
+            return false;
+        }
+
+        $row = $this->visitRow($providerId, $appointmentId);
+
+        if ($row === null) {
+            return false;
+        }
+
+        return $actorUserId === (string) ($row['doctor_user_id'] ?? '');
+    }
+
+    /**
+     * @param  bool  $patientReads  Whether the patient on the plan counts as a reader.
+     */
+    private function isThePlansDoctor(string $providerId, string $planId, string $actorUserId, bool $patientReads = true): bool
     {
         if ($actorUserId === '') {
             return false;
@@ -86,7 +102,34 @@ final class ClinicalAccess
         /** @var array<string, mixed> $data */
         $data = (array) $row;
 
-        return $actorUserId === (string) ($data['doctor_user_id'] ?? '')
-            || $actorUserId === (string) ($data['patient_user_id'] ?? '');
+        if ($actorUserId === (string) ($data['doctor_user_id'] ?? '')) {
+            return true;
+        }
+
+        return $patientReads && $actorUserId === (string) ($data['patient_user_id'] ?? '');
+    }
+
+    /**
+     * The two people a visit names: its doctor's user and its patient's user.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function visitRow(string $providerId, string $appointmentId): ?array
+    {
+        $row = DB::table('appointments as a')
+            ->leftJoin('patients as p', 'p.id', '=', 'a.patient_id')
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->where('a.provider_id', $providerId)
+            ->where('a.id', $appointmentId)
+            ->first(['p.user_id as patient_user_id', 'd.user_id as doctor_user_id']);
+
+        if ($row === null) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        return $data;
     }
 }

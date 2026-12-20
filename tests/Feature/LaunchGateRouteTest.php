@@ -115,12 +115,6 @@ final class LaunchGateRouteTest extends TestCase
         ]);
 
         $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null);
-        // Reading a note needs the clinical capability, whoever is asking.
-        $doctorMembership = (string) DB::table('provider_memberships')
-            ->where('provider_id', $provider)
-            ->where('user_id', $doctorUser)
-            ->value('id');
-        $this->makeCapabilityGrant($provider, $doctorMembership, 'clinical');
 
         return [
             'provider' => $provider,

@@ -13,10 +13,11 @@ use Illuminate\Support\Str;
 /**
  * The clinical note of one visit.
  *
- * Only the doctor on the appointment writes it, only that same doctor adds a
- * correction, the patient reads their own record, and staff read it only with the
- * `clinical` capability. Nothing here updates a row: a correction is a new record
- * that points at the one it corrects, so the original stays exactly as written.
+ * The visit's doctor writes it and adds corrections; the patient on the visit reads
+ * their own record. Nobody else does either, whatever capability they hold: the centre
+ * reads visit-level data, not what was written in the room. Nothing here updates a row:
+ * a correction is a new record that points at the one it corrects, so the original
+ * stays exactly as written.
  */
 final class MedicalRecords
 {
@@ -28,7 +29,7 @@ final class MedicalRecords
     {
         $appointment = $this->appointment($providerId, $appointmentId);
 
-        $this->assertAuthor($appointment, $actorId);
+        $this->assertAuthor($providerId, $appointment, $actorId);
 
         $exists = DB::table('medical_records')
             ->where('provider_id', $providerId)
@@ -75,7 +76,7 @@ final class MedicalRecords
             $row = (array) $record;
             $appointment = $this->appointment($providerId, (string) $row['appointment_id']);
 
-            $this->assertAuthor($appointment, $actorId);
+            $this->assertAuthor($providerId, $appointment, $actorId);
 
             // A correction corrects the newest version of the note, never an older one:
             // the chain has exactly one tip, and this is it.
@@ -127,7 +128,7 @@ final class MedicalRecords
             throw new MedicalRefused('clinical_access_refused', 403);
         }
 
-        $this->logAccess($providerId, (string) $appointment['id'], $actorId, $this->staffRole($appointment, $actorId));
+        $this->logAccess($providerId, (string) $appointment['id'], $actorId, $this->roleFor($appointment, $actorId));
 
         return $this->chain($providerId, (string) $appointment['id']);
     }
@@ -145,13 +146,14 @@ final class MedicalRecords
 
         /** @var array<string, mixed> $row */
         $row = (array) $appointment;
-        $owner = DB::table('patients')->where('id', (string) $row['patient_id'])->value('user_id');
 
-        if ($owner === null || (string) $owner !== $actorId) {
+        // The patient's own app is the second legitimate reader, and it asks the same
+        // question as the clinic's: is this person on this visit?
+        if (! app(ClinicalAccess::class)->mayRead((string) $row['provider_id'], $appointmentId, $actorId)) {
             throw new MedicalRefused('not_your_record', 403);
         }
 
-        $this->logAccess((string) $row['provider_id'], (string) $row['id'], $actorId, 'patient');
+        $this->logAccess((string) $row['provider_id'], (string) $row['id'], $actorId, $this->roleFor($row, $actorId));
 
         return $this->chain((string) $row['provider_id'], (string) $row['id']);
     }
@@ -172,18 +174,26 @@ final class MedicalRecords
     }
 
     /**
-     * The appointment's own doctor reads as `doctor`; anyone else who may read at
-     * all reads as `staff`.
+     * The role the read is recorded under: the visit's doctor, or the patient it
+     * belongs to. The log holds no clinical content, only who read it and when.
      *
      * @param  array<string, mixed>  $appointment
      */
-    private function staffRole(array $appointment, string $actorId): string
+    private function roleFor(array $appointment, string $actorId): string
     {
         $author = DB::table('doctor_profiles')
             ->where('id', (string) $appointment['doctor_profile_id'])
             ->value('user_id');
 
-        return $author !== null && (string) $author === $actorId ? 'doctor' : 'staff';
+        if ($author !== null && (string) $author === $actorId) {
+            return 'doctor';
+        }
+
+        $patient = DB::table('patients')
+            ->where('id', (string) $appointment['patient_id'])
+            ->value('user_id');
+
+        return $patient !== null && (string) $patient === $actorId ? 'patient' : 'staff';
     }
 
     /**
@@ -229,13 +239,11 @@ final class MedicalRecords
     /**
      * @param  array<string, mixed>  $appointment
      */
-    private function assertAuthor(array $appointment, string $actorId): void
+    private function assertAuthor(string $providerId, array $appointment, string $actorId): void
     {
-        $author = DB::table('doctor_profiles')
-            ->where('id', (string) $appointment['doctor_profile_id'])
-            ->value('user_id');
-
-        if ($author === null || (string) $author !== $actorId) {
+        // Writing the note is the visit's doctor's, and only theirs. Asked of the one
+        // policy, so a patient on the visit reads their record and writes none of it.
+        if (! app(ClinicalAccess::class)->mayWrite($providerId, (string) $appointment['id'], $actorId)) {
             throw new MedicalRefused('not_the_appointment_doctor', 403);
         }
     }

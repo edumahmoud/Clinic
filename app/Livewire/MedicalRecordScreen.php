@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
-use App\Authorization\ProviderAccess;
+use App\Authorization\ClinicalAccess;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Medical\MedicalRecords;
 use App\Medical\MedicalRefused;
@@ -22,9 +22,11 @@ use Livewire\Component;
  * One visit's clinical note, as the API serves it.
  *
  * Reading goes through MedicalRecords::forStaff, which records the read and applies the
- * clinical-capability rule; writing goes through MedicalRecords::write, which refuses
- * anyone who is not the appointment's doctor and appends a new row rather than editing
- * the old one. The G-05 gate closes the write exactly as it closes the API route.
+ * clinical rule: the visit's doctor, or its patient. Writing goes through
+ * MedicalRecords::write, which refuses anyone who is not the appointment's doctor and
+ * appends a new row rather than editing the old one. The G-05 gate closes the write
+ * exactly as it closes the API route, and the form is not even offered to a reader who
+ * may not write.
  */
 #[Layout('components.layouts.app')]
 final class MedicalRecordScreen extends Component
@@ -81,9 +83,9 @@ final class MedicalRecordScreen extends Component
             ]);
 
         // The visit itself is only shown to the two people it belongs to: the patient on
-        // it, and the clinic - its doctor, or a member holding the clinical capability.
-        // Anyone else gets the same answer as a visit that does not exist.
-        abort_unless($row !== null && $this->mayReadVisit($provider, (array) $row), 404);
+        // it, and its doctor. Anyone else gets the same answer as a visit that does not
+        // exist, whatever capability they hold.
+        abort_unless($row !== null && $this->mayReadVisit($provider), 404);
 
         /** @var array<string, mixed> $data */
         $data = (array) $row;
@@ -106,12 +108,11 @@ final class MedicalRecordScreen extends Component
     }
 
     /**
-     * Who may see this visit at all: the patient it belongs to, or the clinic that owns
-     * it - the appointment's own doctor, or a member with the clinical capability.
-     *
-     * @param  array<string, mixed>  $row
+     * Who may see this visit at all: the patient it belongs to, or the visit's doctor.
+     * The rule is the policy's, not the screen's, so it answers the same way here as it
+     * does on the API.
      */
-    private function mayReadVisit(string $provider, array $row): bool
+    private function mayReadVisit(string $provider): bool
     {
         $user = Auth::guard('web')->user();
 
@@ -119,25 +120,21 @@ final class MedicalRecordScreen extends Component
             return false;
         }
 
-        $userId = (string) $user->id;
-        $patientUserId = $row['patient_user_id'] ?? null;
-        $doctorUserId = $row['doctor_user_id'] ?? null;
+        return app(ClinicalAccess::class)->mayRead($provider, $this->appointment, (string) $user->id);
+    }
 
-        if (is_string($patientUserId) && $patientUserId === $userId) {
-            return true;
-        }
+    /**
+     * Whether the person looking at this screen is the one who may write it.
+     */
+    private function mayWriteVisit(): bool
+    {
+        $user = Auth::guard('web')->user();
 
-        $access = new ProviderAccess($userId);
-
-        if (! $access->isMember($provider)) {
+        if (! $user instanceof User) {
             return false;
         }
 
-        if (is_string($doctorUserId) && $doctorUserId === $userId) {
-            return true;
-        }
-
-        return $access->hasCapability($provider, 'clinical');
+        return app(ClinicalAccess::class)->mayWrite($this->provider, $this->appointment, (string) $user->id);
     }
 
     public function save(MedicalRecords $records): void
@@ -185,6 +182,7 @@ final class MedicalRecordScreen extends Component
     {
         return view('livewire.medical-record', [
             'gateOpen' => FeatureGate::enabled('G-05'),
+            'canWrite' => $this->mayWriteVisit(),
         ]);
     }
 

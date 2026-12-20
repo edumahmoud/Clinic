@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Medical;
 
-use App\Authorization\ProviderAccess;
+use App\Authorization\ClinicalAccess;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -17,8 +17,8 @@ use Illuminate\Support\Str;
  * Bytes live on the private disk, never in the database and never on a public URL:
  * a reader is handed a signed link that expires in minutes, and the link is only
  * minted for someone who may already read the record. The read rule is the record's
- * own rule: the doctor who wrote it, the patient it belongs to, or staff holding the
- * clinical capability.
+ * own rule: the visit's doctor, or the patient it belongs to. Staff hold no capability
+ * that opens a clinical document, so the centre is not a reader here.
  */
 final class MedicalRecordAttachments
 {
@@ -41,7 +41,8 @@ final class MedicalRecordAttachments
 
         $record = $this->record($providerId, $recordId);
 
-        if ($this->author($record) !== $actorId) {
+        if ($this->author($record) !== $actorId
+            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)) {
             throw new MedicalRefused('not_the_record_author', 403);
         }
 
@@ -163,7 +164,8 @@ final class MedicalRecordAttachments
     {
         $record = $this->record($providerId, $recordId);
 
-        if ($this->author($record) !== $actorId) {
+        if ($this->author($record) !== $actorId
+            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)) {
             throw new MedicalRefused('not_the_record_author', 403);
         }
 
@@ -322,23 +324,13 @@ final class MedicalRecordAttachments
      */
     private function assertMayRead(string $providerId, array $record, string $actorId, ?string $attachmentId = null): string
     {
-        if ($this->author($record) === $actorId) {
-            return 'doctor';
+        // The record's own policy: the visit's doctor, or its patient. A capability
+        // never opens a clinical document, so there is no staff role to return.
+        if (! app(ClinicalAccess::class)->mayRead($providerId, (string) $record['appointment_id'], $actorId)) {
+            throw new MedicalRefused('not_allowed_to_read_record', 403);
         }
 
-        $owner = DB::table('patients')->where('id', (string) $record['patient_id'])->value('user_id');
-
-        if ($owner !== null && (string) $owner === $actorId) {
-            return 'patient';
-        }
-
-        $access = new ProviderAccess($actorId);
-
-        if ($access->hasCapability($providerId, 'clinical')) {
-            return 'staff';
-        }
-
-        throw new MedicalRefused('not_allowed_to_read_record', 403);
+        return $this->author($record) === $actorId ? 'doctor' : 'patient';
     }
 
     /**

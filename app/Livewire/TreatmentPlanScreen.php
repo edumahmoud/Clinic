@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Authorization\ClinicalAccess;
 use App\Models\User;
 use App\Services\TreatmentPlans;
 use App\Support\Display;
@@ -17,9 +18,11 @@ use Livewire\Component;
  * The doctor's plan for one patient: what was decided after the examination, what each
  * item costs, and which visit belongs to which item.
  *
- * The screen is the doctor's alone. It reads and writes through TreatmentPlans, so the
- * price snapshot, the closed plan and the tenant scoping are the service's rules, not
- * the screen's.
+ * The screen is the doctor's alone. Membership, affiliation and a patient this centre
+ * has seen decide whether it opens at all; ClinicalAccess decides whether this person
+ * may read or write the plan itself, so the clinical rule lives in one place. It reads
+ * and writes through TreatmentPlans, so the price snapshot, the closed plan and the
+ * tenant scoping are the service's rules, not the screen's.
  */
 #[Layout('components.layouts.app')]
 final class TreatmentPlanScreen extends Component
@@ -152,6 +155,8 @@ final class TreatmentPlanScreen extends Component
             return;
         }
 
+        $this->assertMayWritePlan($planId);
+
         try {
             $plans->addItem($this->provider, $planId, [
                 'provider_service_id' => $this->itemServiceId,
@@ -180,18 +185,20 @@ final class TreatmentPlanScreen extends Component
 
         // The item has to belong to a plan this doctor wrote at this centre: an id in
         // hand is not permission to flip another clinic's item.
-        $owned = DB::table('treatment_plan_items as i')
+        $planId = DB::table('treatment_plan_items as i')
             ->join('treatment_plans as p', 'p.id', '=', 'i.plan_id')
             ->where('i.provider_id', $this->provider)
             ->where('p.provider_id', $this->provider)
             ->where('p.doctor_profile_id', (string) $this->doctorProfileId())
             ->where('p.patient_id', $this->patient)
             ->where('i.id', $itemId)
-            ->exists();
+            ->value('p.id');
 
-        if (! $owned) {
+        if (! is_string($planId)) {
             abort(404, 'item_not_here');
         }
+
+        $this->assertMayWritePlan($planId);
 
         try {
             $plans->setItemStatus($this->provider, $itemId, $status);
@@ -221,6 +228,19 @@ final class TreatmentPlanScreen extends Component
 
             return;
         }
+
+        // Pointing a visit at an item writes the plan, so the plan's own policy is asked
+        // before the service is called.
+        $planId = DB::table('treatment_plan_items')
+            ->where('provider_id', $this->provider)
+            ->where('id', $itemId)
+            ->value('plan_id');
+
+        if (! is_string($planId)) {
+            abort(404, 'item_not_here');
+        }
+
+        $this->assertMayWritePlan($planId);
 
         try {
             $plans->attachAppointment($this->provider, $appointmentId, $itemId);
@@ -255,6 +275,19 @@ final class TreatmentPlanScreen extends Component
             ->orderByDesc('opened_at')
             ->get(['id', 'status', 'opened_at', 'notes'])
             ->all();
+
+        // The plan is clinical content: it is read through the same policy that decides
+        // every other clinical read, so this screen cannot answer the question alone.
+        $access = app(ClinicalAccess::class);
+        $actorId = (string) Auth::guard('web')->id();
+        $planRows = array_values(array_filter(
+            $planRows,
+            fn (object $planRow): bool => $access->mayReadPlan(
+                (string) $this->provider,
+                (string) $planRow->id,
+                $actorId,
+            ),
+        ));
 
         $plans = [];
 
@@ -358,6 +391,20 @@ final class TreatmentPlanScreen extends Component
             'appointments' => $appointments,
             'services' => $services,
         ]);
+    }
+
+    /**
+     * Writing the plan is the plan's doctor's. The policy answers, so a member who is not
+     * on the plan is refused here exactly as the API would refuse them.
+     */
+    private function assertMayWritePlan(string $planId): void
+    {
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User
+            || ! app(ClinicalAccess::class)->mayWritePlan($this->provider, $planId, (string) $user->id)) {
+            abort(403, 'clinical_access_refused');
+        }
     }
 
     private function doctorProfileId(): ?string

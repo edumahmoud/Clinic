@@ -101,7 +101,7 @@ final class DoctorPanelTest extends TestCase
         $this->assertSame(2, DB::table('medical_record_access_log')->where('appointment_id', $context['appointment'])->count());
     }
 
-    public function test_a_doctor_cannot_write_another_doctors_visit(): void
+    public function test_another_doctor_cannot_even_open_another_doctors_visit(): void
     {
         $context = $this->context();
         $intruder = $this->makeUser();
@@ -111,10 +111,10 @@ final class DoctorPanelTest extends TestCase
         $this->grant($context['provider'], $membership, 'clinical');
         $this->actingAs(User::query()->findOrFail($intruder));
 
+        // A capability is not a key to a visit: the note belongs to the visit's doctor and
+        // its patient, so this screen answers as it would for a visit that does not exist.
         Livewire::test(MedicalRecordScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
-            ->set('diagnosis', 'Not mine')
-            ->call('save')
-            ->assertSee(__('app.record.refusals.not_the_appointment_doctor'));
+            ->assertNotFound();
 
         $this->assertSame(0, DB::table('medical_records')->count());
     }

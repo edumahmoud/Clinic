@@ -40,10 +40,11 @@ final class PlanScreenScopeTest extends TestCase
         $other = $this->makeProvider();
         $otherBranch = $this->makeBranch($other, 'OTHER');
         $otherService = $this->makeService($other, 'OTHER');
-        $otherOffering = $this->makeOffering($other, $otherBranch, $this->makeDoctorProfile(), $otherService);
+        $otherDoctor = $this->makeDoctorProfile();
+        $otherOffering = $this->makeOffering($other, $otherBranch, $otherDoctor, $otherService);
         $otherSlot = $this->makeSlot($other, $otherBranch, $otherOffering, 1, '2027-03-01 11:00:00');
         $otherPatient = $this->makePatient();
-        $this->makeAppointment($other, $otherBranch, $otherOffering, $otherOffering, $otherPatient, $otherSlot, '2027-03-01 11:00:00');
+        $this->makeAppointment($other, $otherBranch, $otherOffering, $otherDoctor, $otherPatient, $otherSlot, '2027-03-01 11:00:00');
 
         $this->actingAs(User::query()->findOrFail($doctorUser));
 

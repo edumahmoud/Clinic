@@ -41,10 +41,10 @@ final readonly class BookingResult
         'deadlock' => 'الموعد اتاخد في نفس اللحظة، جرّب تاني.',
         'daily_limit_reached' => 'الدكتور وصل للحد الأقصى من الحجوزات في اليوم ده.',
         'offering_not_found' => 'الخدمة دي مش متاحة للحجز.',
-        // The clinic's own rule: two hours is the last moment to move or drop a visit,
-        // and after that the phone is the only way to change the doctor's day.
-        'reschedule_window_closed' => 'مش ممكن تغيّر الميعاد قبل الزيارة بأقل من ساعتين. كلم المركز.',
-        'cancellation_window_closed' => 'مش ممكن تلغي قبل الزيارة بأقل من ساعتين. كلم المركز.',
+        // The clinic's own rule: six hours is the last moment to move a visit, and after
+        // that the phone is the only way to change the doctor's day.
+        'reschedule_window_closed' => 'مش ممكن تغيّر الميعاد قبل الزيارة بأقل من ست ساعات. كلم المركز.',
+        'cancellation_window_closed' => 'مش ممكن تلغي قبل الزيارة بأقل من ست ساعات. كلم المركز.',
         // One visit at a time with one doctor: the second booking would be a duplicate
         // the desk has to reconcile, so the patient is asked to cancel the first.
         'already_booked_that_day' => 'عندك موعد في اليوم ده. الغيه الأول وبعدين احجز.',

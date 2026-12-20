@@ -172,9 +172,9 @@ return [
         'no_shows' => 'No-shows: :count',
         'refusals' => [
             'read_only_role' => 'Read-only role: finance and reports are open to you, but moving visits or collecting money is not.',
-            'cancellation_window_closed' => 'A visit cannot be cancelled inside two hours of its time. Please call the clinic.',
-            'reschedule_window_closed' => 'A visit cannot be moved inside two hours of its time. Please call the clinic.',
-            'already_booked_with_doctor' => 'You already have an upcoming visit with this doctor. Cancel it first, then book again.',
+            'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
+            'reschedule_window_closed' => 'A visit cannot be moved inside six hours of its time. Please call the clinic.',
+            'already_booked_that_day' => 'You already have a visit that day. Cancel it first, then book again.',
             'appointment_not_found' => 'That visit does not exist.',
             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
             'code_limit_reached' => 'Too many codes were requested for this number. Try again shortly.',
@@ -361,6 +361,8 @@ return [
             'medical_record_exists' => 'This visit already has a record; changes are corrections.',
             'medical_record_not_found' => 'This visit has no record.',
             'not_allowed_to_read_record' => 'You may not read this record.',
+            'clinical_access_refused' => 'The record and the plan are the patient\'s and their doctor\'s alone; the centre neither reads nor writes them.',
+            'not_your_record' => 'This record is not yours.',
         ],
     ],
     'admin' => [

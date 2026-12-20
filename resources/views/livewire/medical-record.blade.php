@@ -14,7 +14,7 @@
 
         <div class="split">
             <div class="stack">
-                @if ($gateOpen)
+                @if ($gateOpen && $canWrite)
                     <div class="card">
                         <div class="card-head">
                             <h2>{{ $record === null ? __('app.record.write') : __('app.record.correct') }}</h2>
