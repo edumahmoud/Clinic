@@ -6,6 +6,7 @@ namespace Tests\Feature\Web;
 
 use App\Livewire\ReceptionBooking;
 use App\Models\User;
+use App\Scheduling\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +48,86 @@ final class DeskBookingTest extends TestCase
         $this->assertNotEmpty($appointment);
         $this->assertSame('confirmed', (string) $appointment['status']);
         $this->assertSame($context['patient'], (string) $appointment['patient_id']);
+
+        // The app is offered the same answer: the time it just lost is booked.
+        $this->assertSame(Availability::STATE_BOOKED, $this->stateOf($context, $context['slot']));
+    }
+
+    public function test_a_time_the_app_takes_goes_grey_and_drops_the_desk_pick(): void
+    {
+        $context = $this->context();
+
+        $screen = Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+            ->call('chooseOffering', $context['offering'])
+            ->call('selectSlot', $context['slot'])
+            ->assertSet('selectedSlot', $context['slot']);
+
+        // The patient books the same hour from the app while the desk is still on the screen.
+        $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $context['patient'],
+            $context['slot'],
+            $context['slot_starts_at'],
+            $context['slot_ends_at'],
+        );
+
+        $screen->call('refreshTimes')
+            ->assertSet('selectedSlot', null)
+            ->assertSee(__('app.desk_booking.taken'))
+            ->assertSee(__('app.booking.state_booked'))
+            ->assertSeeHtml('chip-slot is-booked')
+            ->assertDontSeeHtml("selectSlot('".$context['slot']."')");
+    }
+
+    public function test_the_screen_repolls_so_a_booking_made_elsewhere_lands_without_a_reload(): void
+    {
+        $context = $this->context();
+
+        $screen = Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+            ->call('chooseOffering', $context['offering'])
+            ->assertSeeHtml("selectSlot('".$context['slot']."')");
+
+        // The desk does not press anything: the screen refreshes itself.
+        $screen->assertSeeHtml('wire:poll.15s="refreshTimes"');
+
+        $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $context['patient'],
+            $context['slot'],
+            $context['slot_starts_at'],
+            $context['slot_ends_at'],
+        );
+
+        $screen->call('refreshTimes')
+            ->assertDontSeeHtml("selectSlot('".$context['slot']."')")
+            ->assertSeeHtml('chip-slot is-booked');
+    }
+
+    /**
+     * What the app is told about one slot.
+     *
+     * @param  array<string, string>  $context
+     */
+    private function stateOf(array $context, string $slot): ?string
+    {
+        $from = CarbonImmutable::now('Africa/Cairo')->startOfDay()->utc();
+        $to = CarbonImmutable::now('Africa/Cairo')->addDays(7)->endOfDay()->utc();
+
+        $times = app(Availability::class)->timesFor($context['provider'], $context['offering'], $from, $to);
+
+        foreach ($times as $time) {
+            if ($time['id'] === $slot) {
+                return $time['state'];
+            }
+        }
+
+        return null;
     }
 
     public function test_a_member_without_the_desk_capability_cannot_open_it(): void
@@ -108,7 +189,8 @@ final class DeskBookingTest extends TestCase
             ->call('book')
             ->assertSee(__('app.booking.pick_patient_and_time'));
 
-        $this->assertSame(0, DB::table('appointments')->count());
+        // The patient's earlier visit is the only row: nothing was booked now.
+        $this->assertSame(1, DB::table('appointments')->count());
     }
 
     /**

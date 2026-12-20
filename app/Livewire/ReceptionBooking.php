@@ -147,6 +147,44 @@ final class ReceptionBooking extends Component
         $this->slots = $this->timesFor($offeringId);
     }
 
+    /**
+     * Refresh the times while the desk sits on the screen.
+     *
+     * A visit booked in the app is the row this screen reads, so a time the app takes
+     * must go grey here on its own, without the desk reloading the page. A time the desk
+     * had picked but not yet booked is dropped the moment it is gone, so the desk is
+     * told rather than booking into a slot someone else now holds.
+     */
+    public function refreshTimes(): void
+    {
+        if ($this->offeringId === null) {
+            return;
+        }
+
+        $this->slots = $this->timesFor((string) $this->offeringId);
+
+        if ($this->selectedSlot === null) {
+            return;
+        }
+
+        foreach ($this->slots as $slot) {
+            if ($slot['id'] !== $this->selectedSlot) {
+                continue;
+            }
+
+            if ($slot['state'] === Availability::STATE_BOOKED) {
+                $this->selectedSlot = null;
+                $this->refusal = __('app.desk_booking.taken');
+            }
+
+            return;
+        }
+
+        // The time left the doctor's week entirely.
+        $this->selectedSlot = null;
+        $this->refusal = __('app.desk_booking.taken');
+    }
+
     public function selectSlot(string $slotId): void
     {
         $this->selectedSlot = $slotId;

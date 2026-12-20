@@ -1,4 +1,4 @@
-<div>
+<div wire:poll.30s>
     <x-shell
         :clinic="$clinic"
         :branch-name="$branchName"

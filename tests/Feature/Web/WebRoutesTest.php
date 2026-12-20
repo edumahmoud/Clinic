@@ -44,7 +44,7 @@ final class WebRoutesTest extends TestCase
             '/app/team',
             '/app/finance/'.$context['provider'],
             '/app/schedule/'.$context['provider'].'/'.$context['offering'],
-            '/book/'.$context['provider'],
+            '/app/desk/'.$context['provider'].'/booking',
         ] as $path) {
             $this->get($path)->assertRedirect(route('login'));
         }

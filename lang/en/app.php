@@ -662,6 +662,7 @@ return [
         'service' => 'Service and doctor',
         'book' => 'Confirm the booking',
         'pick_patient_and_time' => 'Choose the patient and the time first.',
+        'taken' => 'That time was just taken elsewhere. Pick another one.',
     ],
     'booking' => [
         'how' => 'How does booking work?',
