@@ -102,8 +102,14 @@ final class DoctorApologyTest extends TestCase
         // The window the doctor named is on the schedule, and the apology is on the trail.
         $leave = DB::table('schedule_exceptions')->where('provider_id', $context['provider'])->where('exception_type', 'leave')->first();
         $this->assertNotNull($leave);
-        $this->assertSame('2027-06-10 09:00:00', (string) $leave->starts_at);
-        $this->assertSame('2027-06-10 12:00:00', (string) $leave->ends_at);
+        $this->assertSame(
+            '2027-06-10 09:00:00',
+            CarbonImmutable::parse((string) $leave->starts_at, 'UTC')->toDateTimeString(),
+        );
+        $this->assertSame(
+            '2027-06-10 12:00:00',
+            CarbonImmutable::parse((string) $leave->ends_at, 'UTC')->toDateTimeString(),
+        );
 
         $this->assertSame(1, DB::table('provider_audit_log')
             ->where('provider_id', $context['provider'])
