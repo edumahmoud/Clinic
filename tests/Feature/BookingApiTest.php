@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Booking\BookingService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -77,6 +78,143 @@ final class BookingApiTest extends TestCase
             'from' => '2027-06-30',
             'to' => '2027-06-01',
         ]))->assertUnprocessable();
+    }
+
+    public function test_a_hour_the_doctor_is_already_booked_for_is_not_offered_under_another_service(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+
+        // The doctor is with a patient at 09:00 under another service. The second
+        // service still holds an open row for that hour, but the doctor is one person:
+        // the API must not offer it, and the booking path would refuse it anyway.
+        $otherService = $this->makeService($context['provider'], 'FOLLOWUP');
+        $otherOffering = $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $otherService);
+        $otherSchedule = $this->makeSchedule($context['provider'], $otherOffering, 1);
+        DB::table('doctor_schedule_rules')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'schedule_id' => $otherSchedule,
+            'weekday' => CarbonImmutable::parse('2027-06-01', 'Africa/Cairo')->dayOfWeek,
+            'local_start' => '09:00:00',
+            'local_end' => '17:00:00',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $otherOffering, 1, '2027-06-01 09:00:00');
+
+        $taken = $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $this->makePatient(),
+            $context['slot'],
+            '2027-06-01 09:00:00',
+            '2027-06-01 09:30:00',
+        );
+
+        DB::table('doctor_occupancy_blocks')->insert([
+            'id' => (string) Str::uuid(),
+            'doctor_profile_id' => $context['doctor'],
+            'provider_id' => $context['provider'],
+            'appointment_id' => $taken,
+            'occupied_start' => '2027-06-01 09:00:00',
+            'occupied_end' => '2027-06-01 09:30:00',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/availability?'.http_build_query([
+            'offering_id' => $otherOffering,
+            'from' => '2027-06-01',
+            'to' => '2027-06-01',
+        ]));
+
+        $response->assertOk();
+        $response->assertJsonCount(0, 'slots');
+        $response->assertJsonPath('unavailable_slots.0.state', 'unavailable');
+        $response->assertJsonPath('unavailable_slots.0.reason', 'doctor_busy');
+
+        // The same hour on the service nobody booked is still gone, not merely hidden
+        // from a page: booking it is refused too.
+        $this->actingAsPatient($context);
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $otherSlot,
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'busy-doctor-1'])->assertStatus(409);
+    }
+
+    public function test_a_day_the_doctor_capped_is_not_offered_once_the_cap_is_reached(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+
+        // One visit a day, and that one is already booked: the day has no room left.
+        DB::table('doctor_profiles')->where('id', $context['doctor'])->update(['daily_appointment_limit' => 1]);
+
+        $bookedSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 10:00:00');
+        $patient = $this->makePatient();
+        $this->makeAppointment($context['provider'], $context['branch'], $context['offering'], $context['doctor'], $patient, $bookedSlot, '2027-06-01 10:00:00', '2027-06-01 10:30:00');
+
+        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/availability?'.http_build_query([
+            'offering_id' => $context['offering'],
+            'from' => '2027-06-01',
+            'to' => '2027-06-01',
+        ]));
+
+        $response->assertOk();
+        $response->assertJsonCount(0, 'slots');
+    }
+
+    public function test_every_slot_answers_with_its_state_and_the_reason_it_cannot_be_taken(): void
+    {
+        $context = $this->context();
+        $this->actingAsMember($context);
+
+        // One hour is taken by a patient, one is outside the published week, and the
+        // fixture's own 09:00 is free. Each must answer with its own state, not with a
+        // single "not available".
+        $bookedSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 10:00:00');
+        $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            $context['doctor'],
+            $this->makePatient(),
+            $bookedSlot,
+            '2027-06-01 10:00:00',
+            '2027-06-01 10:30:00',
+        );
+
+        $outsideSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 21:00:00');
+
+        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/availability?'.http_build_query([
+            'offering_id' => $context['offering'],
+            'from' => '2027-06-01',
+            'to' => '2027-06-01',
+        ]));
+
+        $response->assertOk();
+
+        // The bookable answer keeps its shape, and now says so in words.
+        $response->assertJsonCount(1, 'slots');
+        $response->assertJsonPath('slots.0.id', $context['slot']);
+        $response->assertJsonPath('slots.0.state', 'available');
+        $response->assertJsonPath('slots.0.reason', null);
+
+        // The rest are answered, not hidden: a booked hour and an hour the doctor does
+        // not work are different states with different reasons.
+        $response->assertJsonCount(2, 'unavailable_slots');
+
+        $states = collect((array) $response->json('unavailable_slots'))->keyBy('id');
+
+        $this->assertSame('booked', $states[$bookedSlot]['state']);
+        $this->assertNull($states[$bookedSlot]['reason']);
+
+        $this->assertSame('unavailable', $states[$outsideSlot]['state']);
+        $this->assertSame('outside_schedule', $states[$outsideSlot]['reason']);
     }
 
     public function test_a_patient_can_book_their_own_slot_and_replay_the_same_key(): void
@@ -240,11 +378,13 @@ final class BookingApiTest extends TestCase
         $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-06-01 09:00:00');
         $schedule = $this->makeSchedule($provider, $offering, 1);
 
+        // The rule covers the weekday the fixture's slot actually falls on: a week that
+        // does not describe its own slot is a week the availability answer must refuse.
         DB::table('doctor_schedule_rules')->insert([
             'id' => (string) Str::uuid(),
             'provider_id' => $provider,
             'schedule_id' => $schedule,
-            'weekday' => 1,
+            'weekday' => CarbonImmutable::parse('2027-06-01', 'Africa/Cairo')->dayOfWeek,
             'local_start' => '09:00:00',
             'local_end' => '17:00:00',
         ]);

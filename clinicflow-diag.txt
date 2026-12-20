@@ -5,49 +5,136 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  .................................................
+  .............................................................
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 429 files  
+    PASS   ......................................................... 441 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=239,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::doctorSpecialty() has parameter $row with no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
-::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=252,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::appointmentsWithRecord() has parameter $appointmentIds with no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
-::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=252,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::appointmentsWithRecord() return type has no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
- ------ ----------------------------------------------------------------------- 
-  Line   app/Http/Controllers/Api/PatientAppointmentController.php              
- ------ ----------------------------------------------------------------------- 
-  239    Method                                                                 
-         App\Http\Controllers\Api\PatientAppointmentController::doctorSpecialt  
-         y() has parameter $row with no value type specified in iterable type   
-         array.                                                                 
-         🪪  missingType.iterableValue                                          
-         💡  See:                                                               
-         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
-         terable-type                                                           
-  252    Method                                                                 
-         App\Http\Controllers\Api\PatientAppointmentController::appointmentsWi  
-         thRecord() has parameter $appointmentIds with no value type specified  
-         in iterable type array.                                                
-         🪪  missingType.iterableValue                                          
-         💡  See:                                                               
-         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
-         terable-type                                                           
-  252    Method                                                                 
-         App\Http\Controllers\Api\PatientAppointmentController::appointmentsWi  
-         thRecord() return type has no value type specified in iterable type    
-         array.                                                                 
-         🪪  missingType.iterableValue                                          
-         💡  See:                                                               
-         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
-         terable-type                                                           
- ------ ----------------------------------------------------------------------- 
 
-
- [ERROR] Found 3 errors                                                         
+ [OK] No errors                                                                 
 
 === tests log (tail) ===
-no tests log
+  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
+  [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\BookingApiTest[22m [90m>[39m a hour the doctor is already booke…   
+[39;1m  Failed asserting that null is identical to 'unavailable'.[39;22m
+
+  at [32mtests/Feature/BookingApiTest.php[39m:[32m137[39m
+    133▕         ]));
+    134▕ 
+    135▕         $response->assertOk();
+    136▕         $response->assertJsonCount(0, 'slots');
+  ➜ 137▕         $response->assertJsonPath('unavailable_slots.0.state', 'unavailable');
+    138▕         $response->assertJsonPath('unavailable_slots.0.reason', 'doctor_busy');
+    139▕ 
+    140▕         // The same hour on the service nobody booked is still gone, not merely hidden
+    141▕         // from a page: booking it is refused too.
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\BookingApiTest[22m [90m>[39m every slot answers with its state…    
+[39;1m  Failed asserting that null is identical to 'available'.[39;22m
+
+  at [32mtests/Feature/BookingApiTest.php[39m:[32m204[39m
+    200▕ 
+    201▕         // The bookable answer keeps its shape, and now says so in words.
+    202▕         $response->assertJsonCount(1, 'slots');
+    203▕         $response->assertJsonPath('slots.0.id', $context['slot']);
+  ➜ 204▕         $response->assertJsonPath('slots.0.state', 'available');
+    205▕         $response->assertJsonPath('slots.0.reason', null);
+    206▕ 
+    207▕         // The rest are answered, not hidden: a booked hour and an hour the doctor does
+    208▕         // not work are different states with different reasons.
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\BookingApiTest[22m [90m>[39m the doctor schedule lists publishe…   
+[39;1m  Failed asserting that 2 is identical to 1.[39;22m
+
+  at [32mtests/Feature/BookingApiTest.php[39m:[32m365[39m
+    361▕         $response->assertOk();
+    362▕         $response->assertJsonCount(1, 'schedules');
+    363▕         $response->assertJsonPath('schedules.0.id', $context['schedule']);
+    364▕         $response->assertJsonCount(1, 'schedules.0.rules');
+  ➜ 365▕         $response->assertJsonPath('schedules.0.rules.0.weekday', 1);
+    366▕     }
+    367▕ 
+    368▕     /**
+    369▕      * @return array{provider: string, branch: string, doctor: string, offering: string, slot: string, patient: string, schedule: string, member: string}
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\SignInTest[22m [90m>[39m a wrong password is refused withou…   
+[39;1m  Component has no matching failed rule or error message [The provided credentials are incorrect.] for [email] attribute.
+Failed asserting that an array contains 'The provided credentials are incorrect.'.[39;22m
+
+  at [32mvendor/livewire/livewire/src/Features/SupportValidation/TestsValidation.php[39m:[32m100[39m
+     96▕             return;
+     97▕         }
+     98▕ 
+     99▕         // If the provided rule/message isn't a failed rule, let's check to see if it's a message...
+  ➜ 100▕         PHPUnit::assertContains($ruleOrMessage, $messages, "Component has no matching failed rule or error message [{$ruleOrMessage}] for [{$key}] attribute.");
+    101▕     }
+    102▕ 
+    103▕ 
+    104▕     public function assertHasNoErrors($keys = [])
+
+      [2m+3 vendor frames [22m
+  [33m4   [39m[39;1mtests/Feature/Web/SignInTest.php[39;22m:[39;1m57[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\SignInTest[22m [90m>[39m an inactive account cannot sign in    
+[39;1m  Component has no matching failed rule or error message [This account is not active.] for [email] attribute.
+Failed asserting that an array contains 'This account is not active.'.[39;22m
+
+  at [32mvendor/livewire/livewire/src/Features/SupportValidation/TestsValidation.php[39m:[32m100[39m
+     96▕             return;
+     97▕         }
+     98▕ 
+     99▕         // If the provided rule/message isn't a failed rule, let's check to see if it's a message...
+  ➜ 100▕         PHPUnit::assertContains($ruleOrMessage, $messages, "Component has no matching failed rule or error message [{$ruleOrMessage}] for [{$key}] attribute.");
+    101▕     }
+    102▕ 
+    103▕ 
+    104▕     public function assertHasNoErrors($keys = [])
+
+      [2m+3 vendor frames [22m
+  [33m4   [39m[39;1mtests/Feature/Web/SignInTest.php[39;22m:[39;1m71[39;22m
+
+
+  [90mTests:[39m    [31;1m5 failed[39;22m[90m,[39m[39m [39m[32;1m698 passed[39;22m[90m (2973 assertions)[39m
+  [90mDuration:[39m [39m31.03s[39m
+
 === smoke log (tail) ===
 no smoke log

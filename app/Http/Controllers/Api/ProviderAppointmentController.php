@@ -118,7 +118,7 @@ final class ProviderAppointmentController extends Controller
             ->value('branch_id');
 
         if ($branchId === null && ! DB::table('appointments')->where('provider_id', $provider)->where('id', $appointment)->exists()) {
-            throw new NotFoundHttpException('Appointment not found.');
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
         }
 
         // The branch that matters is the appointment's, not the one the client named.

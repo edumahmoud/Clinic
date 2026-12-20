@@ -299,14 +299,14 @@ final class PatientAuthController extends Controller
     private function messageFor(string $reason): string
     {
         return match ($reason) {
-            'phone_invalid' => 'That mobile number is not valid.',
-            'phone_taken' => 'That mobile number already has an account. Sign in instead.',
-            'credentials_invalid' => 'The mobile number or the password is incorrect.',
-            'account_inactive' => 'This account is not active.',
-            'staff_account' => 'This account signs in on the clinic website.',
-            'too_many_attempts' => 'Too many attempts. Try again later.',
-            'registration_failed' => 'The account could not be created.',
-            default => 'The request was refused.',
+            'phone_invalid' => __('errors.patient.phone_invalid'),
+            'phone_taken' => __('errors.patient.phone_taken'),
+            'credentials_invalid' => __('errors.patient.credentials_invalid'),
+            'account_inactive' => __('errors.patient.account_inactive'),
+            'staff_account' => __('errors.patient.staff_account'),
+            'too_many_attempts' => __('errors.patient.too_many_attempts'),
+            'registration_failed' => __('errors.patient.registration_failed'),
+            default => __('errors.patient.other'),
         };
     }
 

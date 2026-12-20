@@ -58,8 +58,8 @@ final class EnsurePasswordIsFresh
                     'reason' => $owesPhone ? 'phone_unverified' : 'password_change_required',
                     'next' => $next,
                     'message' => $owesPhone
-                        ? 'Confirm the mobile number on this account before using it.'
-                        : 'Change the temporary password before using this account.',
+                        ? __('errors.confirm_phone')
+                        : __('errors.change_temp_password'),
                 ], 403);
             }
 

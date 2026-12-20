@@ -316,7 +316,7 @@ final class PatientProfileController extends Controller
         $row = DB::table('patient_photos')->where('patient_id', $patient)->first();
 
         if ($row === null) {
-            throw new NotFoundHttpException('Photo not found.');
+            throw new NotFoundHttpException(__('errors.not_found.photo'));
         }
 
         /** @var array<string, mixed> $photo */

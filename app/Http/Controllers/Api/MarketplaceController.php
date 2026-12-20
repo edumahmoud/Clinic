@@ -374,7 +374,7 @@ final class MarketplaceController extends Controller
         $record = DB::table('doctor_service_branches')->where('id', $offering)->first();
 
         if ($record === null) {
-            throw new NotFoundHttpException('Offering not found.');
+            throw new NotFoundHttpException(__('errors.not_found.offering'));
         }
 
         /** @var array<string, mixed> $row */
@@ -402,13 +402,19 @@ final class MarketplaceController extends Controller
             ? null
             : DB::table('branches')->where('id', $branchId)->value('name');
 
-        $slots = $availability->forOffering($providerId, $offering, $from, $to)
-            ->map(static fn (array $slot): array => $slot + [
-                'branch_id' => $branchId,
-                'branch_name' => $branchName === null ? null : (string) $branchName,
-            ])
-            ->values()
-            ->all();
+        // Every slot the published week holds, each with its own state. `slots` stays the
+        // bookable ones so a client that only books keeps working; `unavailable_slots`
+        // carries the rest with the machine-readable reason, so nobody has to guess why
+        // a time cannot be taken.
+        $times = $availability->timesFor($providerId, $offering, $from, $to);
+
+        $place = static fn (array $slot): array => $slot + [
+            'branch_id' => $branchId,
+            'branch_name' => $branchName === null ? null : (string) $branchName,
+        ];
+
+        $slots = $times->where('state', Availability::STATE_AVAILABLE)->map($place)->values()->all();
+        $unavailable = $times->where('state', '!=', Availability::STATE_AVAILABLE)->map($place)->values()->all();
 
         return response()->json([
             'offering_id' => $offering,
@@ -419,6 +425,7 @@ final class MarketplaceController extends Controller
             'from' => $request->from(),
             'to' => $request->to(),
             'slots' => $slots,
+            'unavailable_slots' => $unavailable,
         ]);
     }
 

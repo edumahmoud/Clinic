@@ -251,11 +251,14 @@ final class PatientBook extends Component
     }
 
     /**
-     * The next seven days of bookable times, grouped by day so the page shows a
+     * The next seven days of the doctor's times, grouped by day so the page shows a
      * day at a time instead of one long run of timestamps.
      *
+     * A taken time stays on the page and is drawn dark: a day that looks empty when it
+     * is full sends the patient back to the same time twice.
+     *
      * @param  array<string, mixed>  $offering
-     * @return array<int, array{day: string, label: string, slots: array<int, array{id: string, time: string, label: string}>}>
+     * @return array<int, array{day: string, label: string, slots: array<int, array{id: string, time: string, label: string, state: string, reason: string|null}>}>
      */
     private function slots(array $offering): array
     {
@@ -268,7 +271,10 @@ final class PatientBook extends Component
         $grouped = [];
 
         $candidates = app(Availability::class)
-            ->forOffering($offering['provider_id'], $offering['id'], $from->utc(), $from->addDays(7)->endOfDay()->utc());
+            ->timesFor($offering['provider_id'], $offering['id'], $from->utc(), $from->addDays(7)->endOfDay()->utc())
+            // Only what exists and what is taken: a time outside the doctor's week is
+            // not a greyed choice, it is not on the page.
+            ->reject(static fn (array $slot): bool => $slot['state'] === Availability::STATE_UNAVAILABLE);
 
         foreach ($candidates as $slot) {
             $start = CarbonImmutable::parse($slot['starts_at'], 'UTC')->setTimezone($timezone);
@@ -280,6 +286,8 @@ final class PatientBook extends Component
                 'id' => (string) $slot['id'],
                 'time' => $start->format('H:i'),
                 'label' => $label,
+                'state' => $slot['state'],
+                'reason' => $slot['reason'],
             ];
         }
 

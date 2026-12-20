@@ -22,7 +22,7 @@ final class FeatureGate
 
         return is_string($message) && $message !== ''
             ? $message
-            : 'This feature is not enabled yet.';
+            : __('errors.feature_disabled');
     }
 
     /**

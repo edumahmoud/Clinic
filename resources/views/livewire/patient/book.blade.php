@@ -61,7 +61,8 @@
                                 @else
                                     <div class="chips" style="margin-bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));">
                                         @foreach ($slots as $day)
-                                            <button data-guard wire:target="chooseDay" type="button" class="chip @if ($activeDay !== null && $activeDay['day'] === $day['day']) is-on @endif"
+                                            <button data-guard wire:target="chooseDay" type="button"
+                                                    @class(['chip', 'chip-slot', 'is-on' => $activeDay !== null && $activeDay['day'] === $day['day']])
                                                     style="white-space:nowrap;justify-content:center;"
                                                     wire:key="day-{{ $day['day'] }}"
                                                     wire:click="chooseDay('{{ $day['day'] }}')">
@@ -72,12 +73,25 @@
                                     @if ($activeDay !== null)
                                         <div class="chips" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));">
                                             @foreach ($activeDay['slots'] as $candidate)
-                                                <button data-guard wire:target="chooseSlot" type="button" class="chip @if ($slotId === $candidate['id']) is-on @endif"
-                                                        style="justify-content:center;"
-                                                        wire:key="slot-{{ $candidate['id'] }}"
-                                                        wire:click="chooseSlot('{{ $candidate['id'] }}')">
-                                                    <span class="num">{{ $candidate['time'] }}</span>
-                                                </button>
+                                                {{-- A time already taken keeps its place on the grid and goes
+                                                     dark: the day reads as full, not as empty. --}}
+                                                @if ($candidate['state'] === 'booked')
+                                                    <button type="button" class="chip chip-slot is-booked"
+                                                            style="justify-content:center;"
+                                                            wire:key="slot-{{ $candidate['id'] }}"
+                                                            disabled aria-disabled="true">
+                                                        <span class="num">{{ $candidate['time'] }}</span>
+                                                        <span class="tag">{{ __('app.booking.state_booked') }}</span>
+                                                    </button>
+                                                @else
+                                                    <button data-guard wire:target="chooseSlot" type="button"
+                                                            @class(['chip', 'chip-slot', 'is-on' => $slotId === $candidate['id']])
+                                                            style="justify-content:center;"
+                                                            wire:key="slot-{{ $candidate['id'] }}"
+                                                            wire:click="chooseSlot('{{ $candidate['id'] }}')">
+                                                        <span class="num">{{ $candidate['time'] }}</span>
+                                                    </button>
+                                                @endif
                                             @endforeach
                                         </div>
                                     @endif

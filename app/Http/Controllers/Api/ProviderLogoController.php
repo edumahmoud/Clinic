@@ -23,7 +23,7 @@ final class ProviderLogoController extends Controller
         $row = DB::table('provider_logos')->where('provider_id', $provider)->first();
 
         if ($row === null) {
-            throw new NotFoundHttpException('Logo not found.');
+            throw new NotFoundHttpException(__('errors.not_found.logo'));
         }
 
         /** @var array<string, mixed> $logo */
