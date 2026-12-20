@@ -61,6 +61,33 @@ final class ReceptionDeskTest extends TestCase
         $this->assertSame(1, DB::table('appointment_status_history')->where('appointment_id', $context['appointment'])->count());
     }
 
+    public function test_the_receipt_button_waits_for_the_patient_to_arrive(): void
+    {
+        $context = $this->context();
+
+        // Booked, nobody at the desk yet: there is no visit to receipt.
+        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
+            ->assertOk()
+            ->assertDontSee(__('app.receipt.title'));
+
+        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'checked_in']);
+
+        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
+            ->assertOk()
+            ->assertSee(__('app.receipt.title'));
+    }
+
+    public function test_the_desk_no_longer_prints_the_kill_switch_on_the_page(): void
+    {
+        $context = $this->context();
+
+        config(['gates.G-06.enabled' => false]);
+
+        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
+            ->assertOk()
+            ->assertDontSee(__('app.desk.gate_closed'));
+    }
+
     public function test_an_action_on_an_appointment_in_another_branch_is_refused(): void
     {
         $context = $this->context();

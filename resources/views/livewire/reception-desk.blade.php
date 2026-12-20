@@ -40,12 +40,6 @@
                     </div>
                 @endif
 
-                @unless ($gateOpen)
-                    <div class="card-body tight">
-                        <p class="gate">{{ __('app.desk.gate_closed') }}</p>
-                    </div>
-                @endunless
-
                 @if ($appointments === [])
                     <x-ui.empty
                         icon="○"
@@ -116,9 +110,14 @@
                                         @endif
 
                                         <span class="row" style="justify-content: flex-end;">
-                                            <a class="btn btn-secondary btn-sm"
-                                               href="{{ route('receipt.show', ['provider' => $provider, 'appointment' => $appointment['id']]) }}"
-                                               target="_blank" rel="noopener">{{ __('app.receipt.title') }}</a>
+                                            {{-- A receipt is the record of a visit that happened: before the
+                                                 patient arrives there is nothing to print, so the button waits
+                                                 for the check-in. --}}
+                                            @if ($appointment['arrived'])
+                                                <a class="btn btn-secondary btn-sm"
+                                                   href="{{ route('receipt.show', ['provider' => $provider, 'appointment' => $appointment['id']]) }}"
+                                                   target="_blank" rel="noopener">{{ __('app.receipt.title') }}</a>
+                                            @endif
 
                                             @if ($appointment['can_collect'])
                                                 @if ($collecting === $appointment['id'])

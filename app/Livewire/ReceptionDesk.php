@@ -360,6 +360,9 @@ final class ReceptionDesk extends Component
                     'reference' => (string) $data['booking_reference'],
                     'branch_id' => (string) $data['branch_id'],
                     'status' => (string) $data['status'],
+                    // Arrived: the patient is in the building, so the visit has a
+                    // receipt to print. A booked visit has not happened yet.
+                    'arrived' => in_array((string) $data['status'], ['checked_in', 'in_progress', 'completed'], true),
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
