@@ -153,21 +153,6 @@ final class MarketplaceController extends Controller
                 ];
             });
 
-        // The speciality the centre gave a doctor when it added them, from its own list:
-        // the affiliation holds it, and it is what the card's line reads. A doctor's own
-        // profile column is the fallback for a profile that arrived without one.
-        $clinicSpecialties = DB::table('doctor_affiliations as a')
-            ->join('specialties as sp', 'sp.id', '=', 'a.specialty_id')
-            ->where('a.provider_id', $provider)
-            ->get(['a.doctor_profile_id', 'sp.name'])
-            ->mapWithKeys(static function (object $row): array {
-                /** @var array<string, mixed> $data */
-                $data = (array) $row;
-
-                return [(string) $data['doctor_profile_id'] => (string) $data['name']];
-            })
-            ->all();
-
         // Names, not just ids: a patient chooses a doctor by name and by face, and the
         // branch is where they will go. None of it is clinical.
         $doctors = DB::table('doctor_profiles as d')
@@ -177,19 +162,37 @@ final class MarketplaceController extends Controller
                 ->where('status', 'active')
                 ->pluck('doctor_profile_id'))
             ->get(['d.id', 'u.name', 'd.specialty', 'd.gender', 'd.bio', 'd.photo_url', 'd.card_color'])
-            ->map(static function (object $row) use ($clinicSpecialties): array {
+            ->map(static function (object $row): array {
                 /** @var array<string, mixed> $doctor */
                 $doctor = (array) $row;
                 // One picture, two names: the app reads avatar_url, the web reads
                 // photo_url, and neither should have to know about the other.
                 $doctor['avatar_url'] = $doctor['photo_url'] ?? null;
-                // The centre's word for the speciality wins over the profile column,
-                // because the centre is the one that chose it for this doctor here.
-                $doctor['specialty'] = $clinicSpecialties[(string) $doctor['id']] ?? ($doctor['specialty'] ?? null);
 
                 return $doctor;
             })
             ->keyBy('id');
+
+        // The speciality the clinic filed this doctor under. The affiliation is the row
+        // the manager typed when the doctor joined, so its name is what the patient
+        // reads; the profile's own `specialty` column is free text nobody fills.
+        /** @var array<string, string> $specialtyByDoctor */
+        $specialtyByDoctor = [];
+
+        $affiliationRows = DB::table('doctor_affiliations as a')
+            ->join('specialties as sp', 'sp.id', '=', 'a.specialty_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.status', 'active')
+            ->where('a.verification_status', 'verified')
+            ->orderBy('sp.sort_order')
+            ->orderBy('sp.name')
+            ->get(['a.doctor_profile_id', 'sp.name']);
+
+        foreach ($affiliationRows as $affiliationRow) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $affiliationRow;
+            $specialtyByDoctor[(string) $data['doctor_profile_id']] ??= (string) $data['name'];
+        }
 
         $branchRows = DB::table('branches')
             ->where('provider_id', $provider)
@@ -208,7 +211,7 @@ final class MarketplaceController extends Controller
             ->where('status', 'active')
             ->orderBy('created_at')
             ->get()
-            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames): array {
+            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
@@ -235,7 +238,7 @@ final class MarketplaceController extends Controller
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
                     'doctor_name' => $doctor['name'] ?? null,
-                    'doctor_specialty' => $doctor['specialty'] ?? null,
+                    'doctor_specialty' => $specialtyByDoctor[$doctorId] ?? ($doctor['specialty'] ?? null),
                     // A doctor who has not said is null, and the app draws letters.
                     'doctor_gender' => $doctor['gender'] ?? null,
                     'doctor_bio' => $doctor['bio'] ?? null,
@@ -248,7 +251,7 @@ final class MarketplaceController extends Controller
                     'doctor' => $doctor === null ? null : [
                         'id' => (string) ($doctor['id'] ?? ''),
                         'name' => $doctor['name'] ?? null,
-                        'specialty' => $doctor['specialty'] ?? null,
+                        'specialty' => $specialtyByDoctor[$doctorId] ?? ($doctor['specialty'] ?? null),
                         'gender' => $doctor['gender'] ?? null,
                         'bio' => $doctor['bio'] ?? null,
                         'photo_url' => $doctor['photo_url'] ?? null,
@@ -298,6 +301,46 @@ final class MarketplaceController extends Controller
                 'name' => (string) ((array) $row)['name'],
                 'sort_order' => (int) ((array) $row)['sort_order'],
                 'services_count' => (int) ((array) $row)['services_count'],
+            ])->all(),
+        ]);
+    }
+
+    /**
+     * The centre's specialities, with the doctors behind each one.
+     *
+     * A patient picks a speciality before a doctor, so the count travels with the row:
+     * a speciality nobody practises is a door with nothing behind it. Only the centre's
+     * active specialities answer, and only an affiliation that is still active counts.
+     */
+    public function specialties(string $provider): JsonResponse
+    {
+        $this->assertActiveProvider($provider);
+
+        $rows = DB::table('specialties as sp')
+            ->leftJoin('doctor_affiliations as a', function ($join) use ($provider): void {
+                $join->on('a.specialty_id', '=', 'sp.id')
+                    ->where('a.provider_id', '=', $provider)
+                    ->where('a.status', '=', 'active')
+                    ->where('a.verification_status', '=', 'verified');
+            })
+            ->where('sp.provider_id', $provider)
+            ->where('sp.is_active', true)
+            ->groupBy('sp.id', 'sp.name', 'sp.sort_order')
+            ->orderBy('sp.sort_order')
+            ->orderBy('sp.name')
+            ->get([
+                'sp.id',
+                'sp.name',
+                'sp.sort_order',
+                DB::raw('COUNT(DISTINCT a.doctor_profile_id) as doctors_count'),
+            ]);
+
+        return response()->json([
+            'data' => $rows->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'doctors_count' => (int) ((array) $row)['doctors_count'],
             ])->all(),
         ]);
     }

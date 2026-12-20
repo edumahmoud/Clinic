@@ -226,15 +226,10 @@ final class PatientAppointmentController extends Controller
     }
 
     /**
-     * Which of these visits already have a clinical note, so a card can offer the record
-     * instead of opening an empty screen.
-     *
-     * @param  array<int, string>  $appointmentIds
-     * @return array<string, true>
-     */
-    /**
      * The doctor's speciality on a visit: the centre's own word for it when the visit's
      * centre named one, and the doctor's profile column when it did not.
+     *
+     * @param  array<string, mixed>  $row
      */
     private function doctorSpecialty(array $row): ?string
     {
@@ -249,6 +244,13 @@ final class PatientAppointmentController extends Controller
         return null;
     }
 
+    /**
+     * Which of these visits already have a clinical note, so a card can offer the record
+     * instead of opening an empty screen.
+     *
+     * @param  array<int, string>  $appointmentIds
+     * @return array<string, true>
+     */
     private function appointmentsWithRecord(array $appointmentIds): array
     {
         if ($appointmentIds === []) {
