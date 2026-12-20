@@ -73,6 +73,7 @@ final class DoctorStatsTest extends TestCase
             'provider_id' => $providerId,
             'appointment_id' => $appointmentId,
             'amount_minor' => $amountMinor,
+            'price_minor' => $amountMinor,
             'currency' => 'EGP',
             'state' => 'paid',
             'collection_policy' => 'pay_at_desk',
