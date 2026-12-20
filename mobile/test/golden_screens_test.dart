@@ -182,7 +182,19 @@ void main() {
       harness.screen(const CenterHome(onOpenDoctors: _noop, onOpenBookings: _noop)),
     );
     await _settle(tester);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+    // The page is a CustomScrollView now: the drag goes to its own scrollable.
+    tester
+        .state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (Widget widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.down,
+              )
+              .first,
+        )
+        .position
+        .jumpTo(900);
     await _settle(tester, steps: 6);
     await expectLater(
       find.byType(MaterialApp),
@@ -817,6 +829,51 @@ void main() {
       );
     });
   }
+
+  // The home's specialties row, scrolled into view: the centre's own specialty
+  // names with how many doctors work in each, instead of an empty band under a
+  // title.
+  testWidgets('golden: the home specialties row, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'مركز إتقان لطب الأسنان',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _precacheCategories(tester);
+    await _settle(tester);
+    tester
+        .state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (Widget widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.down,
+              )
+              .first,
+        )
+        .position
+        .jumpTo(430);
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/75_home_specialties_ar.png'),
+    );
+  });
 
   // A jump from home to the account tab: the page arrives whole, with no
   // half-built tab between the two.

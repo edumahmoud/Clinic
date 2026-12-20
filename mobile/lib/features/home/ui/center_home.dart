@@ -13,6 +13,7 @@ import '../../appointments/models/appointment.dart';
 import '../../auth/ui/brand_mark.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/data/provider_specialty.dart';
 import '../../departments/ui/departments_page.dart';
 import '../../marketplace/data/service_category.dart';
 import '../../marketplace/models/marketplace.dart';
@@ -52,6 +53,9 @@ class _CenterHomeState extends State<CenterHome> {
   ClinicProvider? _provider;
   Cached<ClinicCatalogue>? _catalogue;
   List<ServiceCategory> _departments = const <ServiceCategory>[];
+
+  /// The centre's specialties, which is what the row under the doctors shows.
+  List<ProviderSpecialty> _specialties = const <ProviderSpecialty>[];
   AppointmentView? _next;
 
   @override
@@ -83,11 +87,18 @@ class _CenterHomeState extends State<CenterHome> {
         scope.marketplace
             .categories(id)
             .catchError((Object _) => const <ServiceCategory>[]),
+        // The specialties are the row the patient sees: the centre's own
+        // words for what it treats, with how many doctors are reachable in
+        // each. Its failure is not the page's either.
+        scope.marketplace
+            .specialties(id)
+            .catchError((Object _) => const <ProviderSpecialty>[]),
       ]);
       final clinics = answers[0] as Cached<List<ClinicProvider>>;
       final catalogue = answers[1] as Cached<ClinicCatalogue>;
       final upcoming = answers[2] as Cached<List<Appointment>>;
       final departments = answers[3] as List<ServiceCategory>;
+      final specialties = answers[4] as List<ProviderSpecialty>;
       final match = clinics.value
           .where((ClinicProvider p) => p.id == id)
           .toList();
@@ -108,6 +119,7 @@ class _CenterHomeState extends State<CenterHome> {
         _provider = match.isEmpty ? null : match.first;
         _catalogue = catalogue;
         _departments = departments;
+        _specialties = specialties;
         _next = next;
         _error = match.isEmpty ? StateError('provider_missing') : null;
         _loading = false;
@@ -179,6 +191,23 @@ class _CenterHomeState extends State<CenterHome> {
             (Offering o) => o.serviceId == service.id,
           ))
             service,
+    ];
+    // The specialties the patient can actually reach: a row with nobody in it
+    // is not a place to send them.
+    final specialties = _specialties
+        .where((ProviderSpecialty row) => row.hasDoctors)
+        .toList(growable: false);
+    // The categories the services themselves name, which is the last fallback
+    // and often empty: a service with no category used to leave the row blank
+    // under a title that promised one.
+    final serviceCategories = <String>[
+      for (final String category in catalogue == null
+          ? const <String>[]
+          : categoriesOf(catalogue))
+        if (services.any(
+          (ProviderService s) => categoryOf(s) == category,
+        ))
+          category,
     ];
     final branches = <String, _Branch>{};
     for (final Offering offering
@@ -301,15 +330,36 @@ class _CenterHomeState extends State<CenterHome> {
                     ),
                   ),
               ],
-              if (_departments.isNotEmpty || services.isNotEmpty) ...<Widget>[
+              if (specialties.isNotEmpty ||
+                  _departments.isNotEmpty ||
+                  serviceCategories.isNotEmpty) ...<Widget>[
                 const SizedBox(height: _sectionGap),
                 Text(l10n.t('departments.title'), style: _sectionTitle),
                 const SizedBox(height: _sectionGap),
-                // The departments the API names, in the centre's own order,
-                // with how many services each holds. A centre whose API does
-                // not answer with them yet falls back to the services the
-                // catalogue carries, so the row is never empty.
-                if (_departments.isNotEmpty)
+                // The specialties the API names, in the centre's own order.
+                // A centre whose API does not answer with them yet falls back
+                // to the departments the catalogue carries, and then to the
+                // categories its services name. When all three are empty the
+                // whole section goes: a title over white space is worse than
+                // no section.
+                if (specialties.isNotEmpty)
+                  _SpecialtyRow(
+                    specialties: specialties,
+                    onSelect: (ProviderSpecialty specialty) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DepartmentDoctorsPage(
+                            providerId: provider.id,
+                            providerName: provider.displayName,
+                            category: specialty.name,
+                            categoryName: specialty.name,
+                            catalogue: catalogue,
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                else if (_departments.isNotEmpty)
                   _DepartmentRow(
                     departments: _departments,
                     onSelect: (ServiceCategory department) {
@@ -328,13 +378,7 @@ class _CenterHomeState extends State<CenterHome> {
                   )
                 else
                   _CategoryChips(
-                    categories: <String>[
-                      for (final String category in categoriesOf(catalogue!))
-                        if (services.any(
-                          (ProviderService s) => categoryOf(s) == category,
-                        ))
-                          category,
-                    ],
+                    categories: serviceCategories,
                     selected: null,
                     // A department circle is a shortcut to that department's
                     // doctors, the same screen the departments tab opens.
@@ -698,6 +742,96 @@ class _BranchCard extends StatelessWidget {
 ///
 /// The API sends no picture for a department, so the icon stands in for it and
 /// the row reads the same as the one built from services.
+/// The specialties as one row of circles: the same shape the departments row
+/// had, carrying the centre's own specialty names and how many doctors work in
+/// each.
+class _SpecialtyRow extends StatelessWidget {
+  const _SpecialtyRow({required this.specialties, required this.onSelect});
+
+  final List<ProviderSpecialty> specialties;
+  final ValueChanged<ProviderSpecialty> onSelect;
+
+  static const double _size = 76;
+  static const double _captionGap = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (int i = 0; i < specialties.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.md),
+            SizedBox(
+              width: _size + 8,
+              child: InkWell(
+                onTap: () => onSelect(specialties[i]),
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    ClipOval(
+                      child: SizedBox(
+                        width: _size,
+                        height: _size,
+                        child: _specialtyArt(specialties[i].name),
+                      ),
+                    ),
+                    const SizedBox(height: _captionGap),
+                    Text(
+                      specialties[i].name,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    Text(
+                      doctorCountLabel(l10n, specialties[i].doctorsCount),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The client's own picture for the specialty, and its icon on the palette
+  /// when there is none.
+  Widget _specialtyArt(String name) {
+    final String? image = categoryImage(matchCategoryName(name));
+    if (image != null) {
+      return Image.asset(
+        image,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallback(name),
+      );
+    }
+    return _fallback(name);
+  }
+
+  Widget _fallback(String name) => ColoredBox(
+    color: AppColors.primarySoft,
+    child: Center(
+      child: Icon(categoryIconFor(name), size: 28, color: AppColors.primary),
+    ),
+  );
+}
+
 class _DepartmentRow extends StatelessWidget {
   const _DepartmentRow({required this.departments, required this.onSelect});
 

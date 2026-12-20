@@ -206,7 +206,7 @@ class FakeBackend {
           'doctor_gender': genders[entry.key],
           if (!withoutDoctorSpecialty)
             'doctor_specialty': specialties[entry.key],
-          'category': service[3],
+          if (!withoutCategories) 'category': service[3],
           'photo_url': 'https://example.test/${entry.key}.jpg',
           'branch_name': 'فرع مدينة نصر',
         });
@@ -230,6 +230,10 @@ class FakeBackend {
 
   /// A fixed future day: goldens must not change when the clock does.
   DateTime get slotDay => DateTime(2027, 3, 10, 10);
+
+  /// When set, no service and no offering carries a category: the shape a
+  /// centre has before it groups its services at all.
+  bool withoutCategories = false;
 
   /// When set, the offerings carry no doctor_specialty: the shape a centre has
   /// before its doctors have a specialty on their record.
