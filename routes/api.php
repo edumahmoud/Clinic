@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
+use App\Http\Controllers\Api\Internal\OutboxDispatchController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalOrderController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
@@ -51,6 +52,12 @@ Route::prefix('v1')->group(function (): void {
     // calls this every minute with the shared token. No session, no bearer of a user.
     Route::match(['get', 'post'], 'internal/deliveries/flush', DeliveryFlushController::class)
         ->name('internal.deliveries.flush');
+
+    // The same door for committed events: this deployment runs no scheduler, so without
+    // it a written event waits for a sweep that never comes and the person never sees
+    // the notification the screen said it sent.
+    Route::match(['get', 'post'], 'internal/outbox/dispatch', OutboxDispatchController::class)
+        ->name('internal.outbox.dispatch');
 
     Route::middleware('throttle:auth')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
