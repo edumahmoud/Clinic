@@ -1,0 +1,146 @@
+diff --git a/app/Booking/PatientCancellation.php b/app/Booking/PatientCancellation.php
+index 0c36362..da16cf3 100644
+--- a/app/Booking/PatientCancellation.php
++++ b/app/Booking/PatientCancellation.php
+@@ -5,6 +5,7 @@
+ namespace App\Booking;
+ 
+ use App\Models\User;
++use App\Payments\ObligationService;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Support\Facades\DB;
+ 
+@@ -23,7 +24,10 @@ public static function windowHours(): int
+         return max(0, (int) config('clinic.cancellation_window_hours', 6));
+     }
+ 
+-    public function __construct(private readonly BookingService $bookings) {}
++    public function __construct(
++        private readonly BookingService $bookings,
++        private readonly ObligationService $obligations,
++    ) {}
+ 
+     public function cancel(User $user, string $appointmentId, string $reason = 'patient_request'): BookingResult
+     {
+@@ -43,12 +47,48 @@ public function cancel(User $user, string $appointmentId, string $reason = 'pati
+             return new BookingResult('conflict', null, 'cancellation_window_closed');
+         }
+ 
+-        return $this->bookings->cancel(
+-            (string) $row->provider_id,
++        $providerId = (string) $row->provider_id;
++
++        $result = $this->bookings->cancel(
++            $providerId,
+             $appointmentId,
+             (string) $user->id,
+             AppointmentHistory::PATIENT,
+             $reason,
+         );
++
++        // A visit that will not happen is not owed. What the patient has not paid is
++        // voided so the desk never chases it; what they have paid is not voided under
++        // them, it stays on the obligation for the refund desk to return.
++        if ($result->status === 'cancelled_by_patient') {
++            $this->releaseWhatIsOwed($providerId, $appointmentId, (string) $user->id);
++        }
++
++        return $result;
++    }
++
++    private function releaseWhatIsOwed(string $providerId, string $appointmentId, string $actorUserId): void
++    {
++        $obligations = DB::table('payment_obligations')
++            ->where('provider_id', $providerId)
++            ->where('appointment_id', $appointmentId)
++            ->get(['id', 'state'])
++            ->all();
++
++        foreach ($obligations as $obligation) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $obligation;
++            $id = (string) $row['id'];
++
++            if ((string) $row['state'] === 'void') {
++                continue;
++            }
++
++            if ($this->obligations->netPaidFor($id) > 0) {
++                continue;
++            }
++
++            $this->obligations->void($providerId, $id, $actorUserId, 'patient_cancelled');
++        }
+     }
+ }
+diff --git a/tests/Feature/PatientCancellationApiTest.php b/tests/Feature/PatientCancellationApiTest.php
+index e22be76..181acf5 100644
+--- a/tests/Feature/PatientCancellationApiTest.php
++++ b/tests/Feature/PatientCancellationApiTest.php
+@@ -55,6 +55,66 @@ public function test_another_patients_visit_is_not_found(): void
+             ->assertStatus(404);
+     }
+ 
++    public function test_cancelling_voids_what_the_patient_still_owes(): void
++    {
++        [$user, $appointment] = $this->visit(20);
++        $provider = (string) DB::table('appointments')->where('id', $appointment)->value('provider_id');
++        $obligation = $this->obligation($provider, $appointment, 'unpaid');
++
++        $this->actingAs($user, 'sanctum')
++            ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
++            ->assertOk();
++
++        $this->assertSame('void', (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'));
++    }
++
++    public function test_money_already_paid_is_left_on_the_obligation_for_the_refund_desk(): void
++    {
++        [$user, $appointment] = $this->visit(20);
++        $provider = (string) DB::table('appointments')->where('id', $appointment)->value('provider_id');
++        $obligation = $this->obligation($provider, $appointment, 'paid');
++
++        DB::table('payment_transactions')->insert([
++            'id' => (string) \Illuminate\Support\Str::uuid(),
++            'provider_id' => $provider,
++            'obligation_id' => $obligation,
++            'type' => 'payment',
++            'amount_minor' => 25000,
++            'currency' => 'EGP',
++            'method' => 'cash',
++            'occurred_at' => now(),
++            'idempotency_key_hash' => hash('sha256', (string) \Illuminate\Support\Str::uuid()),
++            'created_at' => now(),
++        ]);
++
++        $this->actingAs($user, 'sanctum')
++            ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
++            ->assertOk();
++
++        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'));
++    }
++
++    private function obligation(string $providerId, string $appointmentId, string $state): string
++    {
++        $id = (string) \Illuminate\Support\Str::uuid();
++
++        DB::table('payment_obligations')->insert([
++            'id' => $id,
++            'provider_id' => $providerId,
++            'appointment_id' => $appointmentId,
++            'amount_minor' => 25000,
++            'price_minor' => 25000,
++            'currency' => 'EGP',
++            'state' => $state,
++            'collection_policy' => 'pay_at_desk',
++            'payment_method' => 'cash',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $id;
++    }
++
+     /** @return array{0: User, 1: string} */
+     private function visit(int $hoursAhead): array
+     {
