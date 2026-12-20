@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "fix331.patch",
-  "commit_message": "fix331: one Arabic in fusha, and English",
+  "patch_file": "fix332.patch",
+  "commit_message": "fix332: security batch, one centre cannot reach another",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 331
+  "attempt": 332
 }
