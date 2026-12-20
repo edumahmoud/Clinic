@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "offerbook196.patch",
- "commit_message": "Run the offer booking patch",
+ "patch_file": "offerbook197.patch",
+ "commit_message": "Run the offer booking test fix",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 196
+ "attempt": 197
 }
