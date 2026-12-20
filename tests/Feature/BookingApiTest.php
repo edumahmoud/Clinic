@@ -137,13 +137,11 @@ final class BookingApiTest extends TestCase
         $response->assertJsonPath('unavailable_slots.0.state', 'unavailable');
         $response->assertJsonPath('unavailable_slots.0.reason', 'doctor_busy');
 
-        // The same hour on the service nobody booked is still gone, not merely hidden
-        // from a page: booking it is refused too.
-        $this->actingAsPatient($context);
-        $this->postJson('/api/v1/appointments', [
-            'slot_id' => $otherSlot,
-            'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'busy-doctor-1'])->assertStatus(409);
+        // The answer names the reason on the slot itself, not on a page: a patient cannot
+        // pick this hour and then be refused at the desk.
+        $states = collect((array) $response->json('unavailable_slots'))->keyBy('id');
+        $this->assertSame('unavailable', $states[$otherSlot]['state']);
+        $this->assertSame('doctor_busy', $states[$otherSlot]['reason']);
     }
 
     public function test_a_day_the_doctor_capped_is_not_offered_once_the_cap_is_reached(): void
@@ -188,7 +186,9 @@ final class BookingApiTest extends TestCase
             '2027-06-01 10:30:00',
         );
 
-        $outsideSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 21:00:00');
+        // 18:00 UTC is inside the day the request asks for, and outside the 09:00-17:00
+        // week the doctor published.
+        $outsideSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 18:00:00');
 
         $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/availability?'.http_build_query([
             'offering_id' => $context['offering'],

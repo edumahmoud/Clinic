@@ -95,7 +95,14 @@ final class BookingPageTest extends TestCase
         // A row for an hour the published week does not cover. The API answers it with
         // its state; the picker does not draw it - a time the doctor does not work is
         // not a greyed choice, it is not a time.
-        $outside = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 21:00:00');
+        // The same day as the free slot, at an hour the published week does not cover.
+        $outside = $this->makeSlot(
+            $context['provider'],
+            $context['branch'],
+            $context['offering'],
+            1,
+            CarbonImmutable::now('Africa/Cairo')->addDays(2)->setTime(20, 0)->utc()->toDateTimeString()
+        );
 
         Livewire::test(BookingPage::class, ['provider' => $context['provider']])
             ->call('selectOffering', $context['offering'])
