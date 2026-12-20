@@ -258,13 +258,15 @@ final class BookingService
                     'booking_channel' => $channel,
                     'starts_at' => $startsAt->toDateTimeString(),
                     'ends_at' => $endsAt->toDateTimeString(),
-                    // The same length the slot was cut to: the doctor's own consultation
-                    // time, then the service's, then the deployment's default. A visit
-                    // that says 30 while its slot was 20 is a lie the desk has to explain.
-                    'duration_minutes' => app(VisitDuration::class)->forOffering(
+                    // The same length the slot was cut to: the rule for that weekday,
+                    // then the doctor's own consultation time, then the service's, then
+                    // the deployment's default. A visit that says 30 while its slot was
+                    // 20 is a lie the desk has to explain.
+                    'duration_minutes' => app(VisitDuration::class)->resolve(
                         (string) ($offeringRow['doctor_profile_id'] ?? ''),
                         $offeringRow['duration_minutes'] ?? null,
-                    ),
+                        $this->ruleDurationFor($providerId, $offeringId, $startsAt),
+                    )['minutes'],
                     // What the service was called the day it was booked. A rename later
                     // changes the catalogue, not the history.
                     'service_name_snapshot' => $this->serviceSnapshot($providerId, $offeringId),
@@ -1093,6 +1095,41 @@ final class BookingService
     }
 
     /** The service's name as the catalogue has it right now, or null when it is gone. */
+    /**
+     * The length the published rule for this slot's weekday names, if it names one.
+     *
+     * The rule is read through the published schedule the slot came from, in the
+     * schedule's own timezone, because "Wednesday" is the clinic's Wednesday and not the
+     * UTC Wednesday the instant happens to fall on.
+     */
+    private function ruleDurationFor(string $providerId, string $offeringId, CarbonImmutable $startsAt): ?int
+    {
+        $schedule = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('status', 'published')
+            ->orderByDesc('schedule_version')
+            ->first(['id', 'timezone']);
+
+        if ($schedule === null) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $schedule;
+
+        $weekday = $startsAt->setTimezone((string) ($row['timezone'] ?? 'Africa/Cairo'))->dayOfWeek;
+
+        $minutes = DB::table('doctor_schedule_rules')
+            ->where('provider_id', $providerId)
+            ->where('schedule_id', (string) $row['id'])
+            ->where('weekday', $weekday)
+            ->orderBy('local_start')
+            ->value('duration_minutes');
+
+        return $minutes === null ? null : (int) $minutes;
+    }
+
     private function serviceSnapshot(string $providerId, string $offeringId): ?string
     {
         $name = DB::table('doctor_service_branches as o')
