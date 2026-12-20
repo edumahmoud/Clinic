@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 
 import { bookSlot, loadSlots, type Slot } from "@/lib/actions/booking";
@@ -46,10 +46,12 @@ export function BookingPicker({
   offerings,
   locale,
   initial,
+  initialSelected,
 }: {
   offerings: OfferingChoice[];
   locale: Locale;
   initial?: { offering: string; timezone: string; slots: Slot[]; taken: Slot[] };
+  initialSelected?: string | null;
 }) {
   const t = translator(locale);
   const [pending, start] = useTransition();
@@ -58,7 +60,7 @@ export function BookingPicker({
   const [slots, setSlots] = useState<Slot[]>(initial?.slots ?? []);
   const [taken, setTaken] = useState<Slot[]>(initial?.taken ?? []);
   const [day, setDay] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(initialSelected ?? null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,12 +144,12 @@ export function BookingPicker({
             aria-pressed={offering === choice.id}
             className={
               offering === choice.id
-                ? "rounded-field border border-brand bg-brand-tint px-3 py-2 text-sm font-semibold text-brand"
-                : "rounded-field border border-line bg-surface px-3 py-2 text-sm text-ink-soft hover:bg-line-soft"
+                ? "rounded-field border border-select bg-select px-3 py-2 text-start text-sm font-semibold text-on-select"
+                : "rounded-field border border-line bg-surface px-3 py-2 text-start text-sm text-ink-soft hover:bg-line-soft"
             }
           >
             <span className="block">{choice.service}</span>
-            <span className="block text-xs text-ink-muted">
+            <span className={offering === choice.id ? "block text-xs opacity-90" : "block text-xs text-ink-muted"}>
               {choice.doctor}
               {choice.branch !== null ? ` · ${choice.branch}` : ""}
             </span>
@@ -186,13 +188,16 @@ export function BookingPicker({
                   aria-pressed={isToday}
                   className={
                     isToday
-                      ? "min-w-24 rounded-field border border-brand bg-brand-tint px-3 py-2 text-center"
+                      ? "min-w-24 rounded-field border border-select bg-select px-3 py-2 text-center text-on-select"
                       : "min-w-24 rounded-field border border-line bg-surface px-3 py-2 text-center hover:bg-line-soft"
                   }
                 >
-                  <span className="block text-xs text-ink-muted">{t(`booking.weekdays.${new Date(`${date}T12:00:00`).getDay()}` as MessageKey)}</span>
+                  <span className={isToday ? "flex items-center justify-center gap-1 text-xs opacity-90" : "block text-xs text-ink-muted"}>
+                    {isToday ? <Check size={12} aria-hidden="true" /> : null}
+                    {t(`booking.weekdays.${new Date(`${date}T12:00:00`).getDay()}` as MessageKey)}
+                  </span>
                   <span className="block text-sm font-semibold num">{date.slice(8, 10)}</span>
-                  <span className="block text-[11px] text-ink-muted">
+                  <span className={isToday ? "block text-[11px] opacity-90" : "block text-[11px] text-ink-muted"}>
                     {free > 0 ? t("booking.freeCount", { count: free }) : busy > 0 ? t("booking.full") : t("booking.none")}
                   </span>
                 </button>
@@ -221,11 +226,20 @@ export function BookingPicker({
                       aria-pressed={selected === slot.id}
                       className={
                         selected === slot.id
-                          ? "rounded-field border border-brand bg-brand px-2 py-2 text-sm font-semibold text-on-brand"
-                          : "rounded-field border border-line bg-surface px-2 py-2 text-sm hover:border-brand hover:text-brand"
+                          ? "flex min-h-9 flex-col items-center justify-center gap-0 rounded-field border border-select bg-select px-2 pb-2 pt-0.5 font-semibold text-on-select"
+                          : "rounded-field border border-line bg-surface px-2 py-2 text-sm hover:border-select hover:text-select"
                       }
                     >
-                      <span className="num ltr-island">{timeOf(slot.starts_at, timezone)}</span>
+                      {selected === slot.id ? (
+                        <>
+                          <Check size={12} aria-hidden="true" strokeWidth={3} />
+                          <span className="num ltr-island text-xs leading-none">
+                            {timeOf(slot.starts_at, timezone)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="num ltr-island">{timeOf(slot.starts_at, timezone)}</span>
+                      )}
                     </button>
                   ) : (
                     <span
@@ -249,7 +263,9 @@ export function BookingPicker({
               <span className="flex items-center gap-1.5">
                 <span className="size-3 rounded-sm border border-ink/15 bg-ink/10" /> {t("booking.legendTaken")}
               </span>
-              {selected !== null ? <Badge tone="ok">{t("booking.selected")}</Badge> : null}
+              <span className="flex items-center gap-1.5">
+                <span className="size-3 rounded-sm border border-select bg-select" /> {t("booking.selected")}
+              </span>
             </div>
           </Card>
 

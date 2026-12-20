@@ -24,6 +24,8 @@ export type ApiRequest = {
   token?: string | null;
   query?: Record<string, string | number | boolean | undefined>;
   form?: FormData;
+  /** Extra request headers, such as the booking idempotency key. */
+  headers?: Record<string, string>;
 };
 
 function withQuery(path: string, query?: ApiRequest["query"]): string {
@@ -45,7 +47,7 @@ function withQuery(path: string, query?: ApiRequest["query"]): string {
 }
 
 export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promise<ApiResult<T>> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: "application/json", ...(request.headers ?? {}) };
   const init: RequestInit = { method: request.method ?? "GET", cache: "no-store", headers };
 
   if (request.form !== undefined) {

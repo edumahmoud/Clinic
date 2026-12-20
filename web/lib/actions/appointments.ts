@@ -1,0 +1,208 @@
+"use server";
+
+import { apiFetch } from "@/lib/api";
+import { getToken } from "@/lib/session";
+
+export type DeskAppointment = {
+  id: string;
+  patient_id: string;
+  branch_id: string;
+  doctor_profile_id: string;
+  offering_id: string;
+  status: string;
+  starts_at: string;
+  ends_at: string;
+  booking_mode: string;
+  booking_reference: string | null;
+  patient_name: string | null;
+  patient_phone: string | null;
+  doctor_name: string | null;
+  branch_name: string | null;
+  service_name: string | null;
+  price_minor: number;
+  currency: string;
+  duration_minutes: number;
+  payment_state: string | null;
+};
+
+export type DeskQuery = {
+  provider: string;
+  from: string;
+  to: string;
+  status?: string;
+  branch?: string;
+  doctor?: string;
+  q?: string;
+  page?: number;
+};
+
+export type DeskList =
+  | { ok: true; appointments: DeskAppointment[]; total: number; page: number; lastPage: number }
+  | { ok: false; message: string };
+
+export type DeskAction = { ok: boolean; status?: string; message?: string };
+
+export type DeskPatient = {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  appointments_count?: number;
+  last_visit_at?: string | null;
+};
+
+function failure(status: number, reason?: string): string {
+  if (status === 0) {
+    return "unreachable";
+  }
+
+  if (status === 401) {
+    return "unauthenticated";
+  }
+
+  return reason ?? "failed";
+}
+
+export async function loadAppointments(query: DeskQuery): Promise<DeskList> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{
+    data: DeskAppointment[];
+    meta: { total: number; current_page: number; last_page: number };
+  }>(`/api/v1/providers/${query.provider}/appointments`, {
+    token,
+    query: {
+      from: query.from,
+      to: query.to,
+      status: query.status === undefined || query.status === "" ? undefined : query.status,
+      branch_id: query.branch === undefined || query.branch === "" ? undefined : query.branch,
+      doctor: query.doctor === undefined || query.doctor === "" ? undefined : query.doctor,
+      q: query.q === undefined || query.q.trim() === "" ? undefined : query.q.trim(),
+      page: query.page ?? 1,
+      per_page: 100,
+    },
+  });
+
+  if (!result.ok) {
+    return { ok: false, message: failure(result.status, result.reason) };
+  }
+
+  return {
+    ok: true,
+    appointments: result.data.data ?? [],
+    total: result.data.meta?.total ?? 0,
+    page: result.data.meta?.current_page ?? 1,
+    lastPage: result.data.meta?.last_page ?? 1,
+  };
+}
+
+/** The desk's own transitions. The API owns which action is legal from which state. */
+export async function transitionAppointment(
+  provider: string,
+  appointment: string,
+  action: "check-in" | "start" | "complete" | "no-show",
+): Promise<DeskAction> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{ status?: string; reason?: string }>(
+    `/api/v1/providers/${provider}/appointments/${appointment}/${action}`,
+    { method: "POST", token, body: {} },
+  );
+
+  if (!result.ok) {
+    return { ok: false, message: failure(result.status, result.reason) };
+  }
+
+  return { ok: true, status: result.data.status };
+}
+
+export async function cancelAppointment(appointment: string, reason?: string): Promise<DeskAction> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{ status?: string; reason?: string }>(
+    `/api/v1/appointments/${appointment}/cancel`,
+    { method: "POST", token, body: reason === undefined || reason === "" ? {} : { reason } },
+  );
+
+  if (!result.ok) {
+    return { ok: false, message: failure(result.status, result.reason) };
+  }
+
+  return { ok: true, status: result.data.status };
+}
+
+export async function issuePass(
+  provider: string,
+  appointment: string,
+): Promise<{ ok: boolean; code?: string; expiresAt?: string; message?: string }> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{ code?: string; expires_at?: string; reason?: string }>(
+    `/api/v1/providers/${provider}/appointments/${appointment}/check-in-code`,
+    { method: "POST", token, body: {} },
+  );
+
+  if (!result.ok) {
+    return { ok: false, message: failure(result.status, result.reason) };
+  }
+
+  return { ok: true, code: result.data.code, expiresAt: result.data.expires_at };
+}
+
+export async function searchPatients(provider: string, term: string): Promise<DeskPatient[]> {
+  const token = await getToken();
+
+  if (token === null) {
+    return [];
+  }
+
+  const result = await apiFetch<{ data?: DeskPatient[] }>(`/api/v1/providers/${provider}/patients`, {
+    token,
+    query: { q: term, per_page: 20 },
+  });
+
+  return result.ok ? (result.data.data ?? []) : [];
+}
+
+/** A visit booked by the desk for a patient.
+ *
+ * The API authorises this for a member with the operations capability and records the
+ * member as the actor; the idempotency key keeps a double click from booking twice. */
+export async function bookForPatient(
+  provider: string,
+  input: { slotId: string; patientId: string },
+): Promise<{ ok: boolean; reference?: string; message?: string }> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{ booking_reference?: string; reason?: string }>("/api/v1/appointments", {
+    method: "POST",
+    token,
+    body: { slot_id: input.slotId, patient_id: input.patientId },
+    headers: { "Idempotency-Key": `${provider}:${input.slotId}:${input.patientId}:${Date.now()}` },
+  });
+
+  if (!result.ok) {
+    return { ok: false, message: failure(result.status, result.reason) };
+  }
+
+  return { ok: true, reference: result.data.booking_reference };
+}

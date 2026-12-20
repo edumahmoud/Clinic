@@ -1,8 +1,6 @@
 import { translator } from "@/lib/i18n";
 import { readPrefs } from "@/lib/prefs";
 
-import { LocaleSwitch } from "@/components/locale-switch";
-
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
   const { locale } = await readPrefs();
   const t = translator(locale);
@@ -40,13 +38,8 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
 
       <section className="flex min-h-dvh items-center justify-center p-6">
         <div className="w-full max-w-[440px]">
-          <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
+          <div className="mb-5 flex items-center justify-center lg:hidden">
             <span className="text-lg font-bold tracking-tight text-brand">{t("appName")}</span>
-            <LocaleSwitch locale={locale} />
-          </div>
-
-          <div className="mb-4 hidden justify-start lg:flex">
-            <LocaleSwitch locale={locale} />
           </div>
 
           {children}

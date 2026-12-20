@@ -34,7 +34,7 @@ export default async function LoginPage() {
 
       <p className="mt-4 text-center text-[13px] leading-relaxed text-ink-soft">{t("login.forgot")}</p>
       <p className="mt-2 text-center text-[12.5px] leading-relaxed text-ink-muted">{t("login.hint")}</p>
-      <p className="mt-3 text-center text-[12.5px] leading-relaxed text-ink-muted">{t("login.patientOnly")}</p>
+      <p className="mt-3 text-center text-[12.5px] leading-relaxed text-ink-muted">{t("login.roles")}</p>
     </div>
   );
 }

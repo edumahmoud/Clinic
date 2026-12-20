@@ -16,7 +16,7 @@ export type Accent = (typeof ACCENTS)[number];
 export type Theme = "light" | "dark";
 
 export type Prefs = {
-  locale: "ar" | "ar-EG" | "en";
+  locale: "ar" | "en";
   theme: Theme;
   accent: Accent;
 };
