@@ -27,7 +27,10 @@ return [
     'default_visit_minutes' => (int) env('CLINIC_DEFAULT_VISIT_MINUTES', 30),
 
     // How late a patient may cancel their own visit. The clinic's rule, not the code's.
-    'cancellation_window_hours' => (int) env('CLINIC_CANCELLATION_WINDOW_HOURS', 6),
+    // The clinic's own rule: a patient may cancel or move a visit until two hours
+    // before it. After that the doctor's day is planned and the phone is the only way.
+    'cancellation_window_hours' => (int) env('CLINIC_CANCELLATION_WINDOW_HOURS', 2),
+    'reschedule_window_hours' => (int) env('CLINIC_RESCHEDULE_WINDOW_HOURS', 2),
 
     // What the sign-in screen calls the centre before anybody has signed in. The
     // centre's own row is the authority everywhere behind the door; this is the one
