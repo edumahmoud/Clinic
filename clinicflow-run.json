@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix254.patch",
- "commit_message": "Nothing in the app names a product; the centre names itself",
+ "patch_file": "fix255.patch",
+ "commit_message": "The doctor form names the specialty and branch it needs",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 254
+ "attempt": 255
 }
