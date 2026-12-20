@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\Web\AccountAvatarController;
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
-use App\Livewire\BookingPage;
-use App\Livewire\BroadcastComposer;
+use App\Livewire\AccountSettings;
+use App\Livewire\BookingPage;use App\Livewire\BroadcastComposer;
 use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
@@ -91,6 +92,12 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     Route::get('password/change', ChangePassword::class)->name('password.change');
 
     Route::get('app', WorkspaceHome::class)->name('app.home');
+
+    // The person's own settings: their name and picture, their password, the language
+    // and the look. Nothing here touches the clinic, and the picture answers only to
+    // the account it belongs to.
+    Route::get('app/account', AccountSettings::class)->name('account');
+    Route::get('app/account/avatar', [AccountAvatarController::class, 'show'])->name('account.avatar');
 
     // Closed on the web on purpose: a patient's visits and booking live in the app, and
     // these paths keep working as a pointer to it so an old link is not a dead end.

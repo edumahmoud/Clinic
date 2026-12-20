@@ -22,6 +22,9 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $phone
  * @property string|null $password
  * @property string $account_status
+ * @property string|null $locale
+ * @property string|null $theme
+ * @property string|null $accent
  * @property bool $password_change_required
  * @property Carbon|null $last_authenticated_at
  * @property Carbon|null $email_verified_at

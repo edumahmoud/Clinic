@@ -30,6 +30,26 @@
   --tap: 44px; --btn-h: 52px;
 }
 
+/* ===== الثيم والألوان =====
+   الشكل اللي الحساب بيختاره: الغامق بيقلب الأسطح والنص، واللون الأساسي بيغيّر
+   البراند وتنويعه بس — كل باقي القيم زي ما هي، فالصفحة تفضل هي نفسها. */
+:root[data-theme="dark"] {
+  --ink: #E8EEF2; --ink-2: #A9B4BC; --muted: #93A0A9; --subtle: #77848D;
+  --line: #2B3A44; --line-2: #22303A;
+  --surface: #16202A; --bg: #0F1720;
+  --brand-tint: #1C2E36;
+  --sh1: 0 6px 14px -2px rgba(0, 0, 0, .45);
+  --sh2: 0 12px 28px -6px rgba(0, 0, 0, .6);
+}
+:root[data-accent="teal"] { --brand: #0E7C70; --brand-2: #0A5F56; --brand-tint: #E3F4F1; }
+:root[data-accent="lime"] { --brand: #5C7A16; --brand-2: #486010; --brand-tint: #F1F7DD; }
+:root[data-accent="peach"] { --brand: #B4651B; --brand-2: #92500D; --brand-tint: #FCEDDD; }
+:root[data-accent="ink"] { --brand: #26333C; --brand-2: #16202A; --brand-tint: #E9EFF3; }
+:root[data-theme="dark"][data-accent="teal"] { --brand-tint: #12312E; }
+:root[data-theme="dark"][data-accent="lime"] { --brand-tint: #262F14; }
+:root[data-theme="dark"][data-accent="peach"] { --brand-tint: #332415; }
+:root[data-theme="dark"][data-accent="ink"] { --brand-tint: #1D2A33; }
+
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -142,8 +162,11 @@ html[dir="ltr"] .sidebar-collapse svg { transform: scaleX(-1); }
 .lang { display: flex; border: 1px solid var(--line); border-radius: var(--r2); overflow: hidden; }
 .lang a { padding: 6px 10px; font-size: var(--t-sm); color: var(--muted); }
 .lang a.is-on { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
-.user { display: flex; align-items: center; gap: var(--s2); }
+.user { display: flex; align-items: center; gap: var(--s2); color: inherit; text-decoration: none; }
+.user:hover { text-decoration: none; }
+.user:hover .user-meta strong { color: var(--brand); }
 .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--brand-tint); color: var(--brand); display: grid; place-items: center; font-weight: 700; font-size: var(--t-sm); }
+.avatar-photo { object-fit: cover; background: var(--line-2); }
 .user-meta { display: flex; flex-direction: column; line-height: 1.25; }
 .user-meta small { color: var(--muted); font-size: var(--t-xs); }
 
@@ -255,6 +278,22 @@ html[dir="ltr"] .sidebar-collapse svg { transform: scaleX(-1); }
 .chip .count { background: var(--line-2); border-radius: 999px; padding: 0 7px; font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
 .chip.is-on { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); font-weight: 600; }
 .chip.is-on .count { background: #fff; }
+/* اختيار من بدائل: نفس شكل الشيب لكنه زرار، واللي مختار مشدود. */
+.chip-pick { cursor: pointer; font-family: inherit; }
+.chip-pick:hover { border-color: var(--brand); }
+/* لون أساسي: مربع من اللون نفسه، واللي مختار حواليه إطار. */
+.swatch {
+  width: 34px; height: 34px; border-radius: 10px; border: 2px solid transparent;
+  padding: 0; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(31, 42, 51, .12);
+}
+.swatch[data-accent-choice="brand"] { background: #C9452F; }
+.swatch[data-accent-choice="teal"] { background: #0E7C70; }
+.swatch[data-accent-choice="lime"] { background: #5C7A16; }
+.swatch[data-accent-choice="peach"] { background: #B4651B; }
+.swatch[data-accent-choice="ink"] { background: #26333C; }
+.swatch.is-on { border-color: var(--ink); box-shadow: inset 0 0 0 2px var(--surface); }
+/* خط فاصل جوّه كارت بين حاجتين. */
+.rule { border: 0; border-top: 1px solid var(--line-2); margin: var(--s4) 0; }
 
 /* ===== النافذة ===== */
 .modal-backdrop { position: fixed; inset: 0; background: rgba(31, 42, 51, .45); display: grid; place-items: center; z-index: 20; }

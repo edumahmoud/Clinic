@@ -1,7 +1,11 @@
 @php($locale = app()->getLocale())
 @php($cssVersion = @md5_file(public_path('css/clinicflow.css')) ?: '1')
+@php($actor = auth()->user())
+{{-- The look the person chose on their account, drawn on the page before it paints. --}}
+@php($theme = $actor instanceof \App\Models\User ? $actor->theme : null)
+@php($accent = $actor instanceof \App\Models\User ? $actor->accent : null)
 <!DOCTYPE html>
-<html lang="{{ $locale }}" dir="{{ str_starts_with($locale, 'ar') ? 'rtl' : 'ltr' }}">
+<html lang="{{ $locale }}" dir="{{ str_starts_with($locale, 'ar') ? 'rtl' : 'ltr' }}"@if ($theme !== null && $theme !== '') data-theme="{{ $theme }}"@endif@if ($accent !== null && $accent !== '') data-accent="{{ $accent }}"@endif>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

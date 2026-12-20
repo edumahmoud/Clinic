@@ -144,13 +144,20 @@
                     <a href="{{ route('locale.switch', 'en') }}" @class(['is-on' => $locale === 'en'])>English</a>
                 </div>
                 @if ($user !== null)
-                    <div class="user">
-                        <span class="avatar">{{ mb_substr((string) $user->name, 0, 1) }}</span>
+                    {{-- The account's own name, its role in this clinic, and its picture:
+                         the way into the person's own settings. --}}
+                    <a class="user" href="{{ route('account') }}" title="{{ __('app.account.title') }}">
+                        @php($avatarUrl = \App\Support\Avatars::urlFor((string) $user->id))
+                        @if ($avatarUrl !== null)
+                            <img class="avatar avatar-photo" src="{{ $avatarUrl }}" alt="">
+                        @else
+                            <span class="avatar">{{ mb_substr((string) $user->name, 0, 1) }}</span>
+                        @endif
                         <span class="user-meta">
                             <strong>{{ $user->name }}</strong>
                             @if ($role !== null)<small>{{ $role }}</small>@endif
                         </span>
-                    </div>
+                    </a>
                     <form method="post" action="{{ route('logout') }}">
                         @csrf
                         <button type="submit" class="btn btn-ghost btn-sm">{{ __('app.sign_out') }}</button>
