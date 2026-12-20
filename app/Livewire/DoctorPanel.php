@@ -55,6 +55,7 @@ final class DoctorPanel extends Component
             ->limit(100)
             ->get([
                 'a.id',
+                'a.patient_id',
                 'a.booking_reference',
                 'a.status',
                 'a.starts_at',
@@ -72,6 +73,7 @@ final class DoctorPanel extends Component
 
                 return [
                     'id' => (string) $data['id'],
+                    'patient_id' => (string) $data['patient_id'],
                     'reference' => (string) $data['booking_reference'],
                     'status' => (string) $data['status'],
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],

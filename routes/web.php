@@ -20,6 +20,7 @@ use App\Livewire\OffersScreen;
 use App\Livewire\PlatformBootstrap;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
+use App\Livewire\TreatmentPlanScreen;
 use App\Livewire\WorkspaceHome;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -120,6 +121,9 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
 
     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
+
+    // The plan a doctor opens after the examination, for one patient.
+    Route::get('app/doctor/{provider}/patients/{patient}/plan', TreatmentPlanScreen::class)->name('doctor.plan');
 
     // What a doctor did in a period: the doctor's own figures, and the manager's view of
     // any doctor in the centre. One component, one query, the same numbers.

@@ -1,0 +1,209 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+/**
+ * The doctor's treatment plan: opening one after an examination, adding the items it
+ * is made of, and pointing a follow-up visit at an item.
+ *
+ * The item is the unit of sale. Its price is copied from the centre's list price when
+ * the doctor does not set one, and it never changes afterwards: a session that adds
+ * work is a new item, not a rewritten one. Every write is scoped by provider id, so an
+ * id from another tenant is refused rather than honoured.
+ */
+final class TreatmentPlans
+{
+    /**
+     * @return string The plan id.
+     */
+    public function open(string $providerId, string $patientId, string $doctorProfileId, ?string $branchId, string $actorId, ?string $notes = null): string
+    {
+        $affiliated = DB::table('doctor_affiliations')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorProfileId)
+            ->where('status', 'active')
+            ->exists();
+
+        if (! $affiliated) {
+            throw new InvalidArgumentException('doctor_not_affiliated');
+        }
+
+        if (! DB::table('patients')->where('id', $patientId)->exists()) {
+            throw new InvalidArgumentException('patient_not_found');
+        }
+
+        if ($branchId !== null) {
+            $branchExists = DB::table('branches')
+                ->where('provider_id', $providerId)
+                ->where('id', $branchId)
+                ->exists();
+
+            if (! $branchExists) {
+                throw new InvalidArgumentException('branch_not_found');
+            }
+        }
+
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('treatment_plans')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'patient_id' => $patientId,
+            'doctor_profile_id' => $doctorProfileId,
+            'branch_id' => $branchId,
+            'status' => 'active',
+            'opened_by_user_id' => $actorId,
+            'opened_at' => $now,
+            'notes' => $notes,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return string The item id.
+     */
+    public function addItem(string $providerId, string $planId, array $attributes): string
+    {
+        $planRow = DB::table('treatment_plans')
+            ->where('provider_id', $providerId)
+            ->where('id', $planId)
+            ->first(['id', 'status']);
+
+        if ($planRow === null) {
+            throw new InvalidArgumentException('plan_not_found');
+        }
+
+        /** @var array<string, mixed> $plan */
+        $plan = (array) $planRow;
+
+        if (in_array((string) $plan['status'], ['completed', 'cancelled'], true)) {
+            throw new InvalidArgumentException('plan_closed');
+        }
+
+        $serviceRow = DB::table('provider_services')
+            ->where('provider_id', $providerId)
+            ->where('id', (string) $attributes['provider_service_id'])
+            ->first(['id', 'list_price_minor', 'currency', 'default_sessions']);
+
+        if ($serviceRow === null) {
+            throw new InvalidArgumentException('service_not_found');
+        }
+
+        /** @var array<string, mixed> $service */
+        $service = (array) $serviceRow;
+
+        // The agreed price: what the doctor typed, else the centre's list price, else
+        // nothing owed. The number is fixed here and never follows the catalogue again.
+        $price = $attributes['price_minor'] ?? $service['list_price_minor'];
+        $sessions = $attributes['sessions'] ?? $service['default_sessions'];
+
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('treatment_plan_items')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'plan_id' => $planId,
+            'provider_service_id' => (string) $service['id'],
+            'tooth_area' => isset($attributes['tooth_area']) ? (string) $attributes['tooth_area'] : null,
+            'price_minor' => $price === null ? 0 : (int) $price,
+            'currency' => (string) ($service['currency'] ?? 'EGP'),
+            'sessions' => $sessions === null ? 1 : (int) $sessions,
+            'status' => 'planned',
+            'sort_order' => (int) DB::table('treatment_plan_items')->where('provider_id', $providerId)->where('plan_id', $planId)->count(),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    public function setItemStatus(string $providerId, string $itemId, string $status): void
+    {
+        if (! in_array($status, ['planned', 'in_progress', 'completed', 'cancelled'], true)) {
+            throw new InvalidArgumentException('item_status_unknown');
+        }
+
+        $updated = DB::table('treatment_plan_items')
+            ->where('provider_id', $providerId)
+            ->where('id', $itemId)
+            ->update(['status' => $status, 'updated_at' => now()]);
+
+        if ($updated === 0) {
+            throw new InvalidArgumentException('item_not_found');
+        }
+    }
+
+    public function setStatus(string $providerId, string $planId, string $status): void
+    {
+        if (! in_array($status, ['draft', 'active', 'completed', 'cancelled'], true)) {
+            throw new InvalidArgumentException('plan_status_unknown');
+        }
+
+        $updated = DB::table('treatment_plans')
+            ->where('provider_id', $providerId)
+            ->where('id', $planId)
+            ->update(['status' => $status, 'updated_at' => now()]);
+
+        if ($updated === 0) {
+            throw new InvalidArgumentException('plan_not_found');
+        }
+    }
+
+    /**
+     * Points a visit at a plan item: the session is the item's, so it carries no price
+     * of its own and creates no new obligation.
+     */
+    public function attachAppointment(string $providerId, string $appointmentId, string $planItemId): void
+    {
+        $itemRow = DB::table('treatment_plan_items as i')
+            ->join('treatment_plans as p', function ($join): void {
+                $join->on('p.id', '=', 'i.plan_id')->on('p.provider_id', '=', 'i.provider_id');
+            })
+            ->where('i.provider_id', $providerId)
+            ->where('i.id', $planItemId)
+            ->first(['i.id', 'p.patient_id', 'p.doctor_profile_id']);
+
+        if ($itemRow === null) {
+            throw new InvalidArgumentException('item_not_found');
+        }
+
+        /** @var array<string, mixed> $item */
+        $item = (array) $itemRow;
+
+        $appointmentRow = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->first(['id', 'patient_id', 'doctor_profile_id']);
+
+        if ($appointmentRow === null) {
+            throw new InvalidArgumentException('appointment_not_found');
+        }
+
+        /** @var array<string, mixed> $appointment */
+        $appointment = (array) $appointmentRow;
+
+        // A visit belongs to the item only when it is the same patient and the same
+        // doctor: the plan is theirs, and nobody else's session is charged to it.
+        if ((string) $appointment['patient_id'] !== (string) $item['patient_id']
+            || (string) $appointment['doctor_profile_id'] !== (string) $item['doctor_profile_id']) {
+            throw new InvalidArgumentException('appointment_not_on_plan');
+        }
+
+        DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
+    }
+}

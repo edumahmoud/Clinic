@@ -398,16 +398,44 @@ final class ClinicAdmin extends Component
                 (new DoctorRegistration)->register($doctorUserId, $license);
             }
 
-            $specialtyId = $this->resolveSpecialty();
+            // The affiliation is recorded here rather than by the staff service: that
+            // service records it only for a profile that already exists, and the web
+            // flow registers the profile a line above. One place, one row.
+            $doctorProfileId = $doctorUserId === ''
+                ? null
+                : DB::table('doctor_profiles')->where('user_id', $doctorUserId)->value('id');
 
-            if ($specialtyId !== null && $doctorUserId !== '') {
-                $doctorProfileId = DB::table('doctor_profiles')->where('user_id', $doctorUserId)->value('id');
+            if (is_string($doctorProfileId)) {
+                $specialtyId = $this->resolveSpecialty();
+                $existing = DB::table('doctor_affiliations')
+                    ->where('provider_id', $this->provider)
+                    ->where('doctor_profile_id', $doctorProfileId)
+                    ->value('id');
+                $now = now();
 
-                if (is_string($doctorProfileId)) {
+                if (is_string($existing)) {
                     DB::table('doctor_affiliations')
                         ->where('provider_id', $this->provider)
-                        ->where('doctor_profile_id', $doctorProfileId)
-                        ->update(['specialty_id' => $specialtyId, 'updated_at' => now()]);
+                        ->where('id', $existing)
+                        ->update([
+                            'status' => 'active',
+                            'verification_status' => 'verified',
+                            'specialty_id' => $specialtyId,
+                            'updated_at' => $now,
+                        ]);
+                } else {
+                    DB::table('doctor_affiliations')->insert([
+                        'id' => (string) Str::uuid(),
+                        'provider_id' => $this->provider,
+                        'doctor_profile_id' => $doctorProfileId,
+                        'branch_id' => null,
+                        'specialty_id' => $specialtyId,
+                        'status' => 'active',
+                        'verification_status' => 'verified',
+                        'starts_at' => $now,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]);
                 }
             }
         }
