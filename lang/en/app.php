@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 return [
+    // What a screen says when the centre has not named itself yet.
+    'centre' => [
+        'unnamed' => 'The centre',
+    ],
+
     'name' => '',
     'sign_in' => 'Sign in',
     'sign_in_hint' => 'One account for the clinic, the doctor and the front desk. Use the email the centre manager added.',

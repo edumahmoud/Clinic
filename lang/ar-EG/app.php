@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 return [
+    // What a screen says when the centre has not named itself yet.
+    'centre' => [
+        'unnamed' => 'المركز',
+    ],
+
     'name' => '',
     'sign_in' => 'دخول',
     'sign_in_hint' => 'الحساب نفسه للعيادة والطبيب والاستقبال. استخدم الإيميل اللي مدير المركز ضافه.',

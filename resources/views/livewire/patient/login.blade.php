@@ -52,6 +52,6 @@
                 <li>— {{ __('app.patient.point_3') }}</li>
             </ul>
         </div>
-        <p style="color:rgba(255,255,255,.85);font-size:13px;">{{ config('clinic.name') }}</p>
+        <p style="color:rgba(255,255,255,.85);font-size:13px;">{{ \App\Support\CurrentClinic::displayName() }}</p>
     </aside>
 </div>
