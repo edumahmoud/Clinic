@@ -27,7 +27,8 @@ final class BrandIsTheClinicTest extends TestCase
         $provider = $this->makeProvider();
         $user = $this->supervisor($provider);
 
-        DB::table('providers')->where('id', $provider)->update(['display_name' => null]);
+        // The column is not nullable: a centre with no name yet carries an empty one.
+        DB::table('providers')->where('id', $provider)->update(['display_name' => '']);
 
         $this->actingAs(User::query()->findOrFail($user));
 

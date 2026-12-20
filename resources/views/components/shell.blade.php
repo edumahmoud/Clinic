@@ -91,7 +91,9 @@
             @if ($patient && $user !== null)
                 {{ $user->name }}
             @else
-                {{ $clinic }}@if ($branchName !== null && $clinic !== null) · {{ $branchName }}@endif
+                @if ($clinic !== null && $clinic !== '')
+                    {{ $clinic }}@if ($branchName !== null) · {{ $branchName }}@endif
+                @endif
             @endif
         </div>
     </aside>
