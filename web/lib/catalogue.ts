@@ -97,3 +97,24 @@ export function inputToMinor(value: string): number | null {
 
   return Number.isFinite(amount) ? Math.round(amount * 100) : null;
 }
+
+export type Offering = {
+  id: string;
+  service_id: string;
+  doctor_profile_id: string;
+  branch_id: string | null;
+  booking_mode: "instant" | "approval";
+  duration_minutes: number;
+  price_minor: number;
+  currency: string;
+  collection_policy: "online_required" | "pay_at_clinic" | "either";
+};
+
+/** The offerings, from the catalogue the API already answers for any member. */
+export async function loadOfferings(token: string, providerId: string): Promise<Offering[]> {
+  const result = await apiFetch<{ offerings?: Offering[] }>(`/api/v1/providers/${providerId}/services`, {
+    token,
+  });
+
+  return result.ok ? (result.data.offerings ?? []) : [];
+}
