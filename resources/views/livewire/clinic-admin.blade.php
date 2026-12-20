@@ -22,14 +22,24 @@
                     <img class="brand-logo" src="{{ $adminLogo }}" alt="">
                 @endif
                 <form wire:submit="saveLogo" class="row">
-                    {{-- The browser's own control is a grey box in a page of our buttons:
-                         one button here, and the file's own name beside it. --}}
-                    <div class="file-field">
+                    {{-- The upload is a place to put a file, not a grey button beside a
+                         name: the whole field opens the picker, and the file's own name
+                         sits inside it. --}}
+                    <label class="file-field" for="logo-file">
                         <input class="file-input" id="logo-file" type="file" wire:model="logo" accept="image/*">
-                        <label class="btn btn-secondary" for="logo-file">{{ __('app.admin.choose_logo_file') }}</label>
-                        @php($logoName = $logo instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile ? $logo->getClientOriginalName() : null)
-                        <span class="file-name">{{ $logoName ?? __('app.admin.no_file_chosen') }}</span>
-                    </div>
+                        <span class="file-mark" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                 stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 16V4" /><path d="M7 9l5-5 5 5" />
+                                <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+                            </svg>
+                        </span>
+                        <span class="file-text">
+                            <strong>{{ __('app.admin.choose_logo_file') }}</strong>
+                            @php($logoName = $logo instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile ? $logo->getClientOriginalName() : null)
+                            <small>{{ $logoName ?? __('app.admin.no_file_chosen') }}</small>
+                        </span>
+                    </label>
                     @error('logo') <span class="field-error">{{ $message }}</span> @enderror
                     <button data-guard wire:target="saveLogo" type="submit" class="btn">{{ __('app.admin.logo_upload') }}</button>
                 </form>

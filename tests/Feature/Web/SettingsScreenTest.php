@@ -34,6 +34,21 @@ final class SettingsScreenTest extends TestCase
             ->assertSee('/app/settings/branches', false);
     }
 
+    public function test_the_logo_upload_is_one_field_that_names_the_file_inside_it(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        // The upload is a place, not a button beside a grey box: the field is the label
+        // the picker opens from, and the chosen file's name is written inside it.
+        $this->get('/app/settings')
+            ->assertOk()
+            ->assertSee('<label class="file-field" for="logo-file">', false)
+            ->assertSee('class="file-mark"', false)
+            ->assertSee('class="file-text"', false)
+            ->assertSee(__('app.admin.no_file_chosen'));
+    }
+
     public function test_each_section_shows_its_own_card_and_no_other(): void
     {
         $provider = $this->makeProvider();
