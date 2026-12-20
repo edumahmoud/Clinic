@@ -72,7 +72,7 @@ class _ClinicPageState extends State<ClinicPage> {
     final locale = Localizations.localeOf(context).languageCode;
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.providerName)),
+      appBar: AppBar(title: Text(l10n.centreName(widget.providerName))),
       body: SafeArea(
         child: _loading
             ? const LoadingView()

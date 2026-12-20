@@ -7,12 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'strings.dart';
 
-/// Two written sets: فصحى and English, both spelled out in `strings.dart`.
+/// Three written sets: فصحى, العامية المصرية and English, all spelled out in
+/// `strings.dart`.
 ///
-/// A patient reads one of them; the choice is theirs and it is remembered.
-/// Arabic here is the standard register: the platform speaks فصحى, and the
-/// colloquial set was removed on the client's word. A test fails if one set is
-/// missing a key another has, so nothing ever falls back to a raw key.
+/// A patient reads one of them; the choice is theirs and it is remembered. The
+/// two Arabic sets share a script, a direction and a set of digits, so they
+/// differ only in wording: فصحى is the standard register the platform writes
+/// in, and العامية is there because a patient may prefer to read the app in the
+/// words they speak. A test fails if one set is missing a key another has, so
+/// nothing ever falls back to a raw key.
 class L10n {
   const L10n(this.locale);
 
@@ -30,15 +33,23 @@ class L10n {
 
   static const List<Locale> supportedLocales = <Locale>[
     Locale('ar'),
+    Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG'),
     Locale('en'),
   ];
 
-  /// Which written set a locale reads. Every Arabic locale reads فصحى, a
-  /// regional tag included: a phone set to `ar-EG` still gets the standard.
-  static String tagOf(Locale locale) =>
-      locale.languageCode == 'ar' ? 'ar' : locale.languageCode;
+  /// Which written set a locale reads. The two Arabic registers are told apart
+  /// by region: plain `ar` is فصحى, `ar-EG` is عامية.
+  static String tagOf(Locale locale) {
+    if (locale.languageCode != 'ar') {
+      return locale.languageCode;
+    }
+    return locale.countryCode == 'EG' ? 'ar-EG' : 'ar';
+  }
 
   String get tag => tagOf(locale);
+
+  /// Egyptian colloquial, as opposed to the standard Arabic.
+  bool get isColloquial => tag == 'ar-EG';
 
   static const LocalizationsDelegate<L10n> delegate = _L10nDelegate();
 
@@ -70,6 +81,15 @@ class L10n {
       return code;
     }
     return isArabic ? words : '${words[0].toUpperCase()}${words.substring(1)}';
+  }
+
+  /// The centre's name, as the platform holds it. The app never carries a
+  /// name of its own: a centre renamed in the platform is renamed here. When
+  /// the platform has no name set, the app says «the centre» rather than
+  /// leaving a gap where a name should be.
+  String centreName(String? name) {
+    final String value = (name ?? '').trim();
+    return value.isEmpty ? t('common.centerFallback') : value;
   }
 
   static const Map<String, Map<String, String>> strings = kStrings;
@@ -117,27 +137,26 @@ class LocaleController extends ChangeNotifier {
 
   Locale get locale => _locale;
 
-  /// 'ar' (فصحى) or 'en'.
+  /// 'ar' (فصحى), 'ar-EG' (عامية) or 'en'.
   String get tag => L10n.tagOf(_locale);
 
   bool get isArabic => _locale.languageCode == 'ar';
 
-  static const List<String> tags = <String>['ar', 'en'];
+  static const List<String> tags = <String>['ar', 'ar-EG', 'en'];
 
-  static Locale localeFor(String tag) =>
-      tag == 'en' ? const Locale('en') : const Locale('ar');
+  static Locale localeFor(String tag) {
+    if (tag == 'ar-EG') {
+      return const Locale.fromSubtags(languageCode: 'ar', countryCode: 'EG');
+    }
+    if (tag == 'en') {
+      return const Locale('en');
+    }
+    return const Locale('ar');
+  }
 
   Future<void> load() async {
     _prefs ??= await SharedPreferences.getInstance();
     final saved = _prefs!.getString(_key);
-    // A phone that remembers the old colloquial tag reads فصحى from now on:
-    // the register is gone, and the choice it held is the standard one.
-    if (saved == 'ar-EG') {
-      _locale = const Locale('ar');
-      notifyListeners();
-      await _prefs!.setString(_key, 'ar');
-      return;
-    }
     if (saved != null && tags.contains(saved)) {
       _locale = localeFor(saved);
       notifyListeners();

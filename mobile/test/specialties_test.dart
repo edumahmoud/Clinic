@@ -75,7 +75,6 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     final backend = FakeBackend();
@@ -126,7 +125,6 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     final backend = FakeBackend()

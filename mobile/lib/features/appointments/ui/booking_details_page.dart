@@ -224,7 +224,10 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                   value: view.serviceName!,
                 ),
               if (view.providerName != null)
-                _Row(label: l10n.t('clinics.title'), value: view.providerName!),
+                _Row(
+                  label: l10n.t('clinics.title'),
+                  value: l10n.centreName(view.providerName),
+                ),
               if (view.branchName != null)
                 _Row(label: l10n.t('clinics.branch'), value: view.branchName!),
               _Row(

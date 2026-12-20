@@ -17,8 +17,12 @@ class AppColors {
   static const Color peach = Color(0xFFFAC372);
   static const Color teal = Color(0xFF88D5C9);
 
-  /// The teal family's dark step: what a confirmed mark is drawn in.
+  /// The teal family's dark step: the accent's own ink, never a fill.
   static const Color tealDark = Color(0xFF1F7A6B);
+
+  /// A free time's own tint: the palette's peach, lightened until the ink on
+  /// it reads comfortably. It says «this one you can take» without shouting.
+  static const Color peachSoft = Color(0xFFFEF0DC);
   static const Color lime = Color(0xFFADC865);
   static const Color background = Color(0xFFFFFFFF);
   static const Color surfaceAlt = Color(0xFFF7F9F9);
@@ -37,15 +41,18 @@ class AppColors {
   static const Color cautionSoft = Color(0xFFFFF6E5);
   static const Color cautionBorder = Color(0xFFFAC372);
 
-  // The secondary colour of the product: teal. It is what a chosen thing wears
-  // — a chosen time, a chosen day, a confirmed mark — so the colour that says
-  // «you pressed this» is never the colour of the button that finishes the job.
+  // The secondary colour of the product: the light teal. It is what a chosen
+  // thing wears — a chosen time, a chosen day — so the colour that says «you
+  // pressed this» is never the colour of the button that finishes the job.
+  //
+  // It is a light fill, so what is written on it is the app's own ink, never
+  // white: white on this teal is 1.7:1 and would be unreadable.
   //
   // A centre picks its own accent, and the secondary travels with it: one pair
   // per accent, so changing the accent changes both. Today the app is built in
   // the centre's coral; the pair table already holds the rows a picker needs.
-  static const Color secondary = tealDark;
-  static const Color secondarySoft = teal;
+  static const Color secondary = teal;
+  static const Color onSecondary = text;
 }
 
 /// One accent and the secondary colour that goes with it.
@@ -66,11 +73,19 @@ const List<AccentPair> kAccentPairs = <AccentPair>[
   AccentPair(
     name: 'coral',
     accent: AppColors.primary,
-    secondary: AppColors.tealDark,
+    secondary: AppColors.secondary,
   ),
-  AccentPair(name: 'teal', accent: AppColors.tealDark, secondary: AppColors.coral),
-  AccentPair(name: 'lime', accent: AppColors.lime, secondary: AppColors.tealDark),
-  AccentPair(name: 'peach', accent: AppColors.peach, secondary: AppColors.tealDark),
+  AccentPair(
+    name: 'teal',
+    accent: AppColors.tealDark,
+    secondary: AppColors.coral,
+  ),
+  AccentPair(name: 'lime', accent: AppColors.lime, secondary: AppColors.secondary),
+  AccentPair(
+    name: 'peach',
+    accent: AppColors.peach,
+    secondary: AppColors.secondary,
+  ),
 ];
 
 /// Spacing scale: everything in the app is a multiple of four.

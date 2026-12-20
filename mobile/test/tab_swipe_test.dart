@@ -31,7 +31,6 @@ FakeBackend centre() {
 Future<void> openCentre(WidgetTester tester, {String locale = 'ar'}) async {
   AppConfig.overrideCenter(
     id: FakeBackend.departmentProviderId,
-    name: 'مركز إتقان لطب الأسنان',
   );
   addTearDown(() => AppConfig.overrideCenter());
   tester.view.physicalSize = const Size(390, 844);

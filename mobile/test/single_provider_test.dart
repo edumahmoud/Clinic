@@ -40,7 +40,6 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     final harness = Harness(backend: centreBackend());
     await harness.signIn();
@@ -79,7 +78,6 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     final harness = Harness(backend: centreBackend());
     await harness.signIn();

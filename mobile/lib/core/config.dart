@@ -27,18 +27,16 @@ class AppConfig {
   // (tools/build_center.sh) passes these as --dart-define values:
   //
   //   CENTER_PROVIDER_ID  the centre's provider id; empty means the marketplace app
-  //   CENTER_NAME         the name on the sign-in screen, before any API call
   //   CENTER_ICON         an asset path the script copies the centre's logo into
   //   APP_PACKAGE_ID      the Android application id, so two centres coexist
   //
-  // The name and the icon come from the build because a provider can only be
-  // read by a signed-in patient: there is no public provider endpoint.
+  // The icon comes from the build because a provider can only be read by a
+  // signed-in patient: there is no public provider endpoint. The centre's name
+  // never does: it is the platform's own record, read at runtime, so renaming a
+  // centre in the platform renames it in every phone that talks to it.
 
   static String get centerProviderId =>
       _centerIdOverride ?? const String.fromEnvironment('CENTER_PROVIDER_ID');
-
-  static String get centerName =>
-      _centerNameOverride ?? const String.fromEnvironment('CENTER_NAME');
 
   static String get centerIcon =>
       _centerIconOverride ?? const String.fromEnvironment('CENTER_ICON');
@@ -55,13 +53,11 @@ class AppConfig {
   static String get brandName => 'إتقان';
 
   static String? _centerIdOverride;
-  static String? _centerNameOverride;
   static String? _centerIconOverride;
 
   /// Tests build both apps from one binary; this is how they pick which.
-  static void overrideCenter({String? id, String? name, String? icon}) {
+  static void overrideCenter({String? id, String? icon}) {
     _centerIdOverride = id;
-    _centerNameOverride = name;
     _centerIconOverride = icon;
   }
 

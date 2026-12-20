@@ -259,7 +259,7 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
                   <String>[
                     if (widget.offering.doctorName != null)
                       widget.offering.doctorName!,
-                    widget.providerName,
+                    l10n.centreName(widget.providerName),
                   ].join(' · '),
                   style: const TextStyle(fontSize: 13, color: AppColors.muted),
                 ),
@@ -405,11 +405,14 @@ class _TimeGrid extends StatelessWidget {
     );
   }
 
-  /// A time in one of three states: free is white with the app's own outline,
-  /// a taken time keeps the grey tile it has always had, and the time the
-  /// patient chose wears the app's teal with a check. The brand colour belongs
+  /// A time in one of three states: a free one wears the centre's peach tint,
+  /// a taken one keeps the grey tile it has always had, and the time the
+  /// patient chose wears the light teal with a check. The brand colour belongs
   /// to the page's button, so a chosen time is never the same red as the
   /// button that takes them on.
+  ///
+  /// The teal is light, so everything written on it is the app's ink; white on
+  /// it would be unreadable.
   ///
   /// The chosen tile does not grow: the time gets a little smaller and rises to
   /// the top of the tile, and the check comes in under it. Both move, so the
@@ -430,14 +433,14 @@ class _TimeGrid extends StatelessWidget {
             ? AppColors.surfaceAlt
             : selected
             ? AppColors.secondary
-            : AppColors.background,
+            : AppColors.peachSoft,
         borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(
           color: !open
               ? AppColors.border
               : selected
               ? AppColors.secondary
-              : AppColors.border,
+              : AppColors.peach,
           width: selected ? 1.6 : 1,
         ),
       ),
@@ -458,9 +461,11 @@ class _TimeGrid extends StatelessWidget {
                   TextStyle(
                     fontSize: selected ? timeSize * 0.86 : timeSize,
                     fontWeight: open ? FontWeight.w600 : FontWeight.w500,
-                    color: open
-                        ? (selected ? Colors.white : AppColors.text)
-                        : AppColors.subtle,
+                    color: !open
+                        ? AppColors.subtle
+                        : selected
+                        ? AppColors.onSecondary
+                        : AppColors.text,
                     height: 1.1,
                   ),
                 ),
@@ -480,7 +485,7 @@ class _TimeGrid extends StatelessWidget {
                     child: const Icon(
                       Icons.check_rounded,
                       size: 12,
-                      color: Colors.white,
+                      color: AppColors.onSecondary,
                     ),
                   ),
                 ),
@@ -503,39 +508,20 @@ class _TimeGrid extends StatelessWidget {
   }
 }
 
-/// The day from its first free time to its last, with the times in between
-/// that are not free. The step is the doctor's own: the smallest gap between
-/// two free times, never more than half an hour.
+/// The day's times in the order the clock puts them, and nothing else: a free
+/// time, a taken one and the one the patient chose all sit where their hour
+/// belongs, so the grid never gathers one state on one side of the page.
+///
+/// It never invents a time the API did not send either: a gap in the doctor's
+/// day is a gap, not a grey tile that pretends somebody booked it. When the API
+/// starts sending the times that are taken, they land in their own place in the
+/// same order, grey and out of reach.
 List<_TimeCell> _timelineFor(List<Slot> slots) {
-  if (slots.isEmpty) {
-    return const <_TimeCell>[];
-  }
-  final sorted = <Slot>[...slots]
+  final List<Slot> sorted = <Slot>[...slots]
     ..sort((Slot a, Slot b) => a.startsAt.compareTo(b.startsAt));
-
-  int step = 30;
-  for (int i = 1; i < sorted.length; i++) {
-    final int gap = sorted[i].startsAt
-        .difference(sorted[i - 1].startsAt)
-        .inMinutes;
-    if (gap > 0 && gap < step) {
-      step = gap;
-    }
-  }
-
-  final Map<int, Slot> free = <int, Slot>{
-    for (final Slot slot in sorted)
-      slot.startsAt.millisecondsSinceEpoch ~/ 60000: slot,
-  };
-
-  final List<_TimeCell> cells = <_TimeCell>[];
-  final DateTime last = sorted.last.startsAt;
-  DateTime at = sorted.first.startsAt;
-  while (!at.isAfter(last)) {
-    cells.add(_TimeCell(at, free[at.millisecondsSinceEpoch ~/ 60000]));
-    at = at.add(Duration(minutes: step));
-  }
-  return cells;
+  return <_TimeCell>[
+    for (final Slot slot in sorted) _TimeCell(slot.startsAt, slot),
+  ];
 }
 
 class _TimeCell {

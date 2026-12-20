@@ -3,9 +3,11 @@
 #
 #   tools/build_center.sh \
 #     --provider d5eb2c1a-3d0f-4217-81fd-cd028ebe1760 \
-#     --name "مركز نعمة لطب الأسنان" \
 #     --icon centers/nour/icon.png \
 #     --package com.clinicflow.nour
+#
+# The centre's name is not a build input: the app reads it from the platform,
+# so renaming a centre there renames it in every phone.
 #
 # It copies the logo into the app (sign-in mark + launcher icon), builds a
 # release APK for the two phone ABIs, aligns it, signs it with v1+v2+v3, and
@@ -16,7 +18,7 @@
 # real keystore:
 #
 #   KEYSTORE=~/keys/nour.jks KEYSTORE_PASS=... KEY_ALIAS=nour KEY_PASS=... \
-#     tools/build_center.sh --provider ... --name ... --package ...
+#     tools/build_center.sh --provider ... --package ...
 set -euo pipefail
 
 usage() {
@@ -24,7 +26,6 @@ usage() {
 }
 
 PROVIDER=""
-NAME=""
 ICON=""
 PACKAGE=""
 OUT=""
@@ -34,7 +35,7 @@ WEB_URL="${WEB_APP_URL:-https://clinic-azure-eta.vercel.app}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --provider) PROVIDER="${2:-}"; shift 2 ;;
-    --name) NAME="${2:-}"; shift 2 ;;
+    --name) shift 2 ;;  # accepted and ignored: the platform owns the name
     --icon) ICON="${2:-}"; shift 2 ;;
     --package) PACKAGE="${2:-}"; shift 2 ;;
     --out) OUT="${2:-}"; shift 2 ;;
@@ -45,7 +46,6 @@ while [[ $# -gt 0 ]]; do
 done
 
 [[ -n "$PROVIDER" ]] || { echo "--provider is required (the centre's provider id)" >&2; exit 2; }
-[[ -n "$NAME" ]] || { echo "--name is required (the centre's name)" >&2; exit 2; }
 [[ -n "$PACKAGE" ]] || { echo "--package is required (e.g. com.clinicflow.nour)" >&2; exit 2; }
 if [[ -n "$ICON" && ! -f "$ICON" ]]; then
   echo "icon not found: $ICON" >&2
@@ -88,7 +88,7 @@ python3 tools/make_launcher_icon.py assets/branding/itqan_logo.png
 SYMBOLS="${SYMBOLS_DIR:-$ROOT/build/symbols/$(echo "$PACKAGE" | tr '.' '-')}"
 mkdir -p "$SYMBOLS"
 
-echo "building $PACKAGE for $NAME ($PROVIDER)"
+echo "building $PACKAGE for provider $PROVIDER"
 ORG_GRADLE_PROJECT_appPackageId="$PACKAGE" flutter build apk --release \
   --obfuscate --split-debug-info="$SYMBOLS" \
   --target-platform=android-arm,android-arm64 \
@@ -96,7 +96,6 @@ ORG_GRADLE_PROJECT_appPackageId="$PACKAGE" flutter build apk --release \
   --dart-define=WEB_APP_URL="$WEB_URL" \
   --dart-define=APP_PACKAGE_ID="$PACKAGE" \
   --dart-define=CENTER_PROVIDER_ID="$PROVIDER" \
-  --dart-define=CENTER_NAME="$NAME" \
   ${ICON_ASSET:+--dart-define=CENTER_ICON=$ICON_ASSET}
 
 APK="build/app/outputs/flutter-apk/app-release.apk"
@@ -119,5 +118,5 @@ echo
 echo "apk:    $OUT"
 echo "size:   $(wc -c < "$OUT") bytes"
 echo "sha256: $(sha256sum "$OUT" | cut -d' ' -f1)"
-echo "package: $PACKAGE  ·  centre: $NAME  ·  provider: $PROVIDER"
+echo "package: $PACKAGE  ·  provider: $PROVIDER"
 echo "symbols: $SYMBOLS"

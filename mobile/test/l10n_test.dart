@@ -4,8 +4,8 @@ import 'package:clinicflow/core/i18n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('both written sets carry the same keys', () {
-    const List<String> tags = <String>['en', 'ar'];
+  test('all three written sets carry the same keys', () {
+    const List<String> tags = <String>['en', 'ar', 'ar-EG'];
     final Set<String> reference = L10n.strings['en']!.keys.toSet();
     for (final String tag in tags) {
       expect(
@@ -21,7 +21,7 @@ void main() {
     }
   });
 
-  test('the Arabic set keeps Latin letters out of its own words', () {
+  test('both Arabic sets keep Latin letters out of their own words', () {
     // Names of things that are Latin by nature: a brand, a product, a language
     // written in its own script, and the placeholders that get filled in.
     const Set<String> exempt = <String>{
@@ -29,10 +29,11 @@ void main() {
       // A language names itself in its own script, on the language pills.
       'account.pickEnglish',
       'account.pickFusha',
+      'account.pickEgyptian',
     };
     final RegExp placeholder = RegExp(r'\{[a-zA-Z]+\}');
     final RegExp latinWord = RegExp(r'[A-Za-z]{4,}');
-    for (final String tag in <String>['ar']) {
+    for (final String tag in <String>['ar', 'ar-EG']) {
       for (final MapEntry<String, String> e in L10n.strings[tag]!.entries) {
         if (exempt.contains(e.key)) {
           continue;

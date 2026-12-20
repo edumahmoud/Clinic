@@ -264,6 +264,10 @@ class _LanguageSwitch extends StatelessWidget {
             for (final MapEntry<String, String> option
                 in <MapEntry<String, String>>[
                   MapEntry<String, String>('ar', l10n.t('account.arabicFusha')),
+                  MapEntry<String, String>(
+                    'ar-EG',
+                    l10n.t('account.arabicEgyptian'),
+                  ),
                   MapEntry<String, String>('en', l10n.t('account.english')),
                 ])
               ListTile(

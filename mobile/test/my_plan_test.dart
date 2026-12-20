@@ -51,7 +51,7 @@ void main() {
 
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const MyPlanPage()));
     await tester.pumpAndSettle();
 
@@ -106,7 +106,7 @@ void main() {
   testWidgets('a patient with no plan reads that there is none', (tester) async {
     final harness = Harness(backend: FakeBackend()..emptyTreatmentPlans = true);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const MyPlanPage()));
     await tester.pumpAndSettle();
 
@@ -116,7 +116,6 @@ void main() {
   testWidgets('the account carries the way to the plan', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     final backend = FakeBackend();
@@ -129,7 +128,7 @@ void main() {
     });
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const AccountPage()));
     await tester.pumpAndSettle();
 
@@ -154,7 +153,7 @@ void main() {
       ..obligationPlanItemId = 'item1';
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
@@ -176,7 +175,7 @@ void main() {
   ) async {
     final harness = Harness(backend: FakeBackend()..obligationState = 'unpaid');
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );

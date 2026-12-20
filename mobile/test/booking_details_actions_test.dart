@@ -115,7 +115,7 @@ void main() {
       ..internalReason = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
@@ -132,7 +132,7 @@ void main() {
   ) async {
     final harness = Harness(backend: FakeBackend()..obligationState = 'partially_paid');
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
@@ -148,7 +148,7 @@ void main() {
   testWidgets('a visit paid in full says so', (tester) async {
     final harness = Harness(backend: FakeBackend()..obligationState = 'paid');
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
@@ -160,7 +160,7 @@ void main() {
   testWidgets('a visit with no obligation keeps its own price', (tester) async {
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );

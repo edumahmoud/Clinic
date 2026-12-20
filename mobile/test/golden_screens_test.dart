@@ -168,7 +168,6 @@ void main() {
     final harness = await harnessFor(tester, locale: 'ar');
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     harness.backend.providers.add(<String, dynamic>{
@@ -728,7 +727,6 @@ void main() {
   testWidgets('golden: one clinic, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -763,7 +761,6 @@ void main() {
     // in the first column of the doctors grid, not a card floating in a band.
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'Neama Dental Centre',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -795,7 +792,6 @@ void main() {
   testWidgets('golden: the centre doctors, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -835,7 +831,6 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -874,7 +869,6 @@ void main() {
   ) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -936,7 +930,6 @@ void main() {
   testWidgets('golden: the home specialties row, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -980,7 +973,6 @@ void main() {
   testWidgets('golden: a jump to a far tab, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -1013,7 +1005,6 @@ void main() {
   testWidgets('golden: the bar, longest label chosen, English', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'Itqan Dental Center',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -1043,7 +1034,6 @@ void main() {
   testWidgets('golden: the bar, appointments chosen, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -1075,7 +1065,6 @@ void main() {
   testWidgets('golden: the centre home scrolled, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -1112,7 +1101,6 @@ void main() {
   testWidgets('golden: the centre home with its bar, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -1141,7 +1129,6 @@ void main() {
   testWidgets('golden: the departments grid, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -1177,7 +1164,6 @@ void main() {
   testWidgets('golden: the doctors of one department, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'مركز إتقان لطب الأسنان',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
@@ -1219,7 +1205,6 @@ void main() {
   testWidgets('golden: the centre home in English', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
-      name: 'Neama Dental Centre',
     );
     addTearDown(() => AppConfig.overrideCenter());
     tester.view.physicalSize = const Size(390, 844);
