@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "orders-and-typing.patch",
-  "commit_message": "Let the doctor order a test, and the patient read it",
+  "patch_file": "orders-typing.patch",
+  "commit_message": "Type the order fields the way the service reads them",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 145
+  "attempt": 146
 }
