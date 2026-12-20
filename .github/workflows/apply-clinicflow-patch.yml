@@ -240,7 +240,9 @@ jobs:
           exit 1
 
       - name: Write the diagnosis
-        if: always()
+        # Only a red run needs the file kept: a green run's numbers already travel with
+        # the work commit, and every push costs a deployment.
+        if: failure()
         run: |
           set -uo pipefail
           {
