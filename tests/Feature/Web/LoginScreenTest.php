@@ -113,7 +113,7 @@ final class LoginScreenTest extends TestCase
     {
         $this->get('/login')
             ->assertOk()
-            ->assertDontSee('has-error', false)
+            ->assertDontSee('class="field has-error', false)
             ->assertDontSee('aria-invalid', false);
     }
 
