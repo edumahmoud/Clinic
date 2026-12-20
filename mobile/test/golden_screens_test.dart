@@ -846,6 +846,45 @@ void main() {
     );
   });
 
+  // The card at the deepest point where it is still on the page: the header is
+  // over it, the picture is whole and small, and the logo is untouched.
+  testWidgets('golden: the home card at the deepest scroll, Arabic', (
+    tester,
+  ) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'مركز إتقان لطب الأسنان',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _precacheCategories(tester);
+    await _settle(tester);
+    final Finder vertical = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    tester.state<ScrollableState>(vertical.first).position.jumpTo(200);
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/78_home_card_deepest_ar.png'),
+    );
+  });
+
   // The marketplace home at the two ends of the phone widths the app ships on:
   // the appointment card has a floor rather than a height, so the name takes
   // the room it needs instead of pushing the date out.

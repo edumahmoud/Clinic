@@ -51,6 +51,11 @@ void main() {
           of: card,
           matching: find.byType(DoctorAvatar),
         );
+        // The white ring the picture sits in: its box is what has to clear the
+        // header and the button, not the picture inside it.
+        final Finder ring = find
+            .ancestor(of: face, matching: find.byType(Container))
+            .first;
         final Finder button = find.descendant(
           of: card,
           matching: find.byType(TextButton),
@@ -72,20 +77,19 @@ void main() {
         for (final double offset in <double>[0, 20, 40, 60, 80, 100, 120, 160]) {
           position.jumpTo(offset);
           await settle(tester, steps: 4);
-          final Rect avatarRect = tester.getRect(face);
+          final Rect ringRect = tester.getRect(ring);
           final Rect buttonRect = tester.getRect(button);
-          // The white ring the picture sits in, on every side.
-          const double ring = 4;
           expect(
-            avatarRect.top - ring,
+            ringRect.top,
             greaterThanOrEqualTo(headerBottom - 0.5),
             reason: 'the face is under the header at $offset',
           );
           expect(
-            avatarRect.bottom + ring,
+            ringRect.bottom,
             lessThanOrEqualTo(buttonRect.top - 0.5),
             reason: 'the face lands on the button at $offset',
           );
+          final Rect avatarRect = tester.getRect(face);
           // It only ever gets smaller as the page goes up.
           expect(
             avatarRect.height,
@@ -94,14 +98,39 @@ void main() {
           );
           previous = avatarRect.height;
         }
-        // At the top of the page the face is the size the design draws it.
+        // A quick flick moves the page a long way between two frames: the very
+        // frame that shows the jump has to show the face in its new place, not
+        // where it was a frame earlier, or the picture is drawn over the header.
+        for (final double offset in <double>[0, 40, 90, 140, 200]) {
+          position.jumpTo(offset);
+          await tester.pump();
+          if (ring.evaluate().isEmpty) {
+            continue; // the card has scrolled off the page entirely
+          }
+          final Rect ringRect = tester.getRect(ring);
+          final Rect buttonRect = tester.getRect(button);
+          expect(
+            ringRect.top,
+            greaterThanOrEqualTo(headerBottom - 0.5),
+            reason: 'a fast scroll drew the face over the header at $offset',
+          );
+          expect(
+            ringRect.bottom,
+            lessThanOrEqualTo(buttonRect.top - 0.5),
+            reason: 'a fast scroll put the face on the button at $offset',
+          );
+        }
+        // To the very bottom and straight back up.
+        position.jumpTo(position.maxScrollExtent);
+        await tester.pump();
         position.jumpTo(0);
+        await tester.pump();
         await settle(tester, steps: 4);
         expect(
           _avatarHeight(tester, face),
           closeTo(kNextAppointmentFace, 0.01),
         );
-        expect(tester.getRect(face).top - 4, greaterThan(headerBottom));
+        expect(tester.getRect(ring).top, greaterThan(headerBottom));
       });
     }
   }
