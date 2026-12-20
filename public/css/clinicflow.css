@@ -350,6 +350,8 @@ html[dir="ltr"] .sidebar-collapse svg { transform: scaleX(-1); }
 /* ===== عناصر التطبيق ===== */
 body.app { background: var(--bg); }
 .muted { color: var(--muted); }
+/* A service's picture in the table: the row's height, not the picture's. */
+.service-photo { width: 40px; height: 40px; border-radius: var(--r1); object-fit: cover; display: block; }
 /* A line that says something is missing, not something that failed. */
 .alert-text { color: var(--danger); }
 .small { font-size: var(--t-xs); }

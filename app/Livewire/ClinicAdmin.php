@@ -15,7 +15,9 @@ use App\Services\ProviderStaff;
 use App\Services\StaffRefused;
 use App\Support\Branding;
 use App\Support\Display;
+use App\Support\ServicePhoto;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -141,6 +143,14 @@ final class ClinicAdmin extends Component
 
     /** Apply the doctor to every service the centre offers at that branch, in one press. */
     public bool $offeringAllServices = false;
+
+    /** The picture being uploaded for an existing service, and which service it is for. */
+    public $servicePhoto = null;
+
+    public string $photoService = '';
+
+    /** The picture the add-service form carries, saved with the service it belongs to. */
+    public $newServicePhoto = null;
 
     /** How the logo appears on the sign-in page: the centre's choice, not the screen's. */
     public string $logoSize = 'medium';
@@ -437,10 +447,11 @@ final class ClinicAdmin extends Component
             'servicePrice' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
             'serviceSessions' => ['nullable', 'integer', 'min:1', 'max:60'],
             'serviceDescription' => ['nullable', 'string', 'max:500'],
+            'newServicePhoto' => ['nullable', 'image', 'max:2048'],
         ]);
 
         try {
-            $catalogue->createService($this->provider, [
+            $serviceId = $catalogue->createService($this->provider, [
                 'service_code' => $this->serviceCode,
                 'name_ar' => $this->serviceNameAr,
                 'name_en' => $this->serviceNameEn,
@@ -456,6 +467,13 @@ final class ClinicAdmin extends Component
             $this->refusal = __('app.admin.duplicate');
 
             return;
+        }
+
+        // The picture the form carried is the new service's, so it is written now that the
+        // row it belongs to exists.
+        if ($this->newServicePhoto instanceof UploadedFile) {
+            $this->storeServicePhoto($serviceId, $this->newServicePhoto);
+            $this->newServicePhoto = null;
         }
 
         $this->notice = __('app.admin.service_added');
@@ -616,6 +634,82 @@ final class ClinicAdmin extends Component
         }
 
         return true;
+    }
+
+    /** Open (or close) the picture form for one service. */
+    public function startServicePhoto(string $serviceId): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+        $this->servicePhoto = null;
+        $this->photoService = $this->photoService === $serviceId ? '' : $serviceId;
+    }
+
+    /**
+     * Replace one service's picture.
+     *
+     * The bytes go in the row, not on the disk: the disk this runs on keeps neither the
+     * file nor a public path to it, and the picture has to survive a deploy and reach the
+     * app, which loads it by URL.
+     */
+    public function uploadServicePhoto(): void
+    {
+        if (! $this->claimOnce('service-photo')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+
+        $this->validate(['servicePhoto' => ['required', 'image', 'max:2048']]);
+
+        if ($this->servicePhoto === null || $this->photoService === '') {
+            return;
+        }
+
+        // The form names a service, and a browser can name any id it likes: the answer is
+        // the row, not the field.
+        $own = DB::table('provider_services')
+            ->where('provider_id', $this->provider)
+            ->where('id', $this->photoService)
+            ->exists();
+
+        if (! $own) {
+            $this->refusal = __('app.admin.service_photo_refused');
+
+            return;
+        }
+
+        if (! $this->servicePhoto instanceof UploadedFile) {
+            return;
+        }
+
+        $this->storeServicePhoto($this->photoService, $this->servicePhoto);
+
+        $this->servicePhoto = null;
+        $this->photoService = '';
+        $this->notice = __('app.admin.service_photo_saved');
+    }
+
+    /** Write one picture over whatever the service carried before. */
+    private function storeServicePhoto(string $serviceId, UploadedFile $file): void
+    {
+        $bytes = (string) file_get_contents((string) $file->getRealPath());
+        $now = now();
+
+        DB::table('service_photos')->updateOrInsert(
+            ['provider_service_id' => $serviceId],
+            [
+                'id' => (string) Str::uuid(),
+                'provider_id' => $this->provider,
+                'mime_type' => (string) $file->getMimeType(),
+                'byte_size' => strlen($bytes),
+                'bytes_base64' => base64_encode($bytes),
+                'checksum' => hash('sha256', $bytes),
+                'updated_at' => $now,
+                'created_at' => $now,
+            ],
+        );
     }
 
     public function addSpecialty(): void
@@ -1324,6 +1418,7 @@ final class ClinicAdmin extends Component
                     'kind' => (string) $data['kind'],
                     'sessions' => $data['default_sessions'] === null ? null : (int) $data['default_sessions'],
                     'price' => $price,
+                    'photo' => ServicePhoto::urlFor($id),
                 ];
             })
             ->all();

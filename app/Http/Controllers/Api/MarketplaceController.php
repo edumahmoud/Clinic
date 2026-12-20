@@ -13,6 +13,7 @@ use App\Support\Branding;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use App\Support\ServicePhoto;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -146,6 +147,9 @@ final class MarketplaceController extends Controller
                     'default_duration_minutes' => (int) $service['default_duration_minutes'],
                     'category_id' => $categoryId,
                     'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
+                    // The clinic's own picture for the service, or null when it has not
+                    // given one: the app draws its own shape then.
+                    'photo_url' => ServicePhoto::urlFor((string) $service['id']),
                 ];
             });
 

@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
+use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalOrderController;
@@ -127,6 +128,13 @@ Route::prefix('v1')->group(function (): void {
     Route::get('doctors/{doctor}/photo', [DoctorPhotoController::class, 'show'])
         ->middleware('throttle:120,1')
         ->name('doctors.photo.show');
+
+    // A service's picture, for the same reason and in the same shape: public, because an
+    // image loads before anyone signs in, and versioned by the bytes so a changed picture
+    // is a changed address.
+    Route::get('services/{service}/photo', [ServicePhotoController::class, 'show'])
+        ->middleware('throttle:120,1')
+        ->name('services.photo.show');
 
     Route::get('patients/{patient}/photo', [PatientProfileController::class, 'showPhoto'])
         ->middleware('throttle:120,1')

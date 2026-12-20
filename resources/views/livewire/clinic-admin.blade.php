@@ -181,6 +181,7 @@
                 <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
+                            <th>{{ __('app.admin.service_photo') }}</th>
                             <th>{{ __('app.admin.code') }}</th>
                             <th>{{ __('app.admin.name_ar') }}</th>
                             <th>{{ __('app.admin.name_en') }}</th>
@@ -193,6 +194,17 @@
                     <tbody>
                         @foreach ($services as $service)
                             <tr wire:key="service-{{ $service['id'] }}">
+                                <td data-label="{{ __('app.admin.service_photo') }}">
+                                    @if (($service['photo'] ?? null) !== null)
+                                        <img class="service-photo" src="{{ $service['photo'] }}" alt="">
+                                    @else
+                                        <span class="muted">—</span>
+                                    @endif
+                                    <button type="button" class="btn btn-secondary btn-sm"
+                                            wire:click="startServicePhoto('{{ $service['id'] }}')">
+                                        {{ __('app.admin.service_photo_pick') }}
+                                    </button>
+                                </td>
                                 <td data-label="{{ __('app.admin.code') }}">{{ $service['code'] }}</td>
                                 <td data-label="{{ __('app.admin.name_ar') }}">
                                     {{ $service['name_ar'] }}
@@ -213,6 +225,20 @@
                         @endforeach
                     </tbody>
                 </table></div>
+            @endif
+
+            @if ($photoService !== '')
+                <form class="card-body" wire:submit="uploadServicePhoto" novalidate>
+                    <div class="inline-form">
+                        <div class="field @error('servicePhoto') has-error @enderror">
+                            <label for="servicePhoto">{{ __('app.admin.service_photo') }}</label>
+                            <input id="servicePhoto" type="file" accept="image/*" wire:model="servicePhoto">
+                            @error('servicePhoto') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <button type="submit" class="btn btn-secondary btn-sm">{{ __('app.admin.service_photo_save') }}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" wire:click="startServicePhoto('{{ $photoService }}')">{{ __('app.admin.cancel') }}</button>
+                    </div>
+                </form>
             @endif
 
             <form class="card-body" wire:submit="addService" novalidate>
@@ -255,6 +281,11 @@
                         <label for="serviceSessions">{{ __('app.admin.service_sessions') }}</label>
                         <input id="serviceSessions" type="number" min="1" max="60" wire:model="serviceSessions">
                         @error('serviceSessions') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('newServicePhoto') has-error @enderror">
+                        <label for="newServicePhoto">{{ __('app.admin.service_photo') }}</label>
+                        <input id="newServicePhoto" type="file" accept="image/*" wire:model="newServicePhoto">
+                        @error('newServicePhoto') <span class="error">{{ $message }}</span> @enderror
                     </div>
                     <div class="field @error('serviceDescription') has-error @enderror">
                         <label for="serviceDescription">{{ __('app.admin.service_description') }}</label>
