@@ -516,19 +516,32 @@
                         </select>
                         @error('memberRole') <span class="error">{{ $message }}</span> @enderror
                     </div>
-                    @if ($memberRole === 'doctor' && $specialties === [])
-                        {{-- A clinic that has not recorded a specialty yet gets the step,
-                             not a doctor saved with nothing beside their name. --}}
-                        <p class="alert" role="alert">
-                            {{ __('app.admin.need_specialty') }}
-                            <a href="{{ route('settings', ['section' => 'specialties']) }}">{{ __('app.admin.need_specialty_link') }}</a>
-                        </p>
-                    @endif
-                    @if ($branches === [])
-                        <p class="alert" role="alert">
-                            {{ __('app.admin.need_branch') }}
-                            <a href="{{ route('settings', ['section' => 'branches']) }}">{{ __('app.admin.need_branch_link') }}</a>
-                        </p>
+                    @php($needsBranch = $branches === [])
+                    @php($needsSpecialty = $memberRole === 'doctor' && $specialties === [])
+                    @if ($needsBranch || $needsSpecialty)
+                        {{-- One message, in order, and only the steps that are actually
+                             missing: the branch and the specialty are added from their own
+                             sections, then the person comes back here. --}}
+                        <div class="alert" role="alert">
+                            <div>
+                                <strong>
+                                    {{ $memberRole === 'doctor' ? __('app.admin.setup_doctor_first') : __('app.admin.setup_employee_first') }}
+                                </strong>
+                                <ol class="alert-steps">
+                                    @if ($needsBranch)
+                                        <li>
+                                            <a href="{{ route('settings', ['section' => 'branches']) }}">{{ __('app.admin.setup_branch') }}</a>
+                                        </li>
+                                    @endif
+                                    @if ($needsSpecialty)
+                                        <li>
+                                            <a href="{{ route('settings', ['section' => 'specialties']) }}">{{ __('app.admin.setup_specialty') }}</a>
+                                        </li>
+                                    @endif
+                                </ol>
+                                <p>{{ __('app.admin.setup_then') }}</p>
+                            </div>
+                        </div>
                     @endif
                     @if ($memberRole !== 'provider_supervisor' && $branches !== [])
                         <div class="field @error('memberBranchId') has-error @enderror">
