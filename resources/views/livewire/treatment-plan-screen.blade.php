@@ -5,7 +5,7 @@
         :sub="__('app.plan.hint')"
     >
         @if ($notice !== null)
-            <p class="alert" role="status">{{ $notice }}</p>
+            <p class="notice" role="status">{{ $notice }}</p>
         @endif
 
         @if ($refusal !== null)

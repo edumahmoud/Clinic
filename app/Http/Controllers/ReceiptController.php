@@ -72,6 +72,7 @@ final class ReceiptController extends Controller
                 'du.name as doctor_name',
                 DB::raw('coalesce(psi.name_ar, s.name_ar) as service_name_ar'),
                 DB::raw('coalesce(psi.name_en, s.name_en) as service_name_en'),
+                DB::raw('psi.name_ar as item_service_ar'),
             ]);
 
         if ($record === null) {
@@ -86,6 +87,20 @@ final class ReceiptController extends Controller
             ->where('appointment_id', $appointment)
             ->orderByDesc('created_at')
             ->first();
+
+        // A follow-up session is the plan item's, and so is its money: the receipt for
+        // that visit is the item's receipt.
+        if ($obligation === null) {
+            $planItemId = $row['plan_item_id'] ?? null;
+
+            if (is_string($planItemId)) {
+                $obligation = DB::table('payment_obligations')
+                    ->where('provider_id', $provider)
+                    ->where('plan_item_id', $planItemId)
+                    ->orderByDesc('created_at')
+                    ->first();
+            }
+        }
 
         /** @var array<string, mixed> $obligationRow */
         $obligationRow = $obligation === null ? [] : (array) $obligation;
@@ -129,11 +144,15 @@ final class ReceiptController extends Controller
             'branchCity' => $row['branch_city'] === null ? null : (string) $row['branch_city'],
             'patientName' => $row['patient_name'] === null ? null : (string) $row['patient_name'],
             'doctorName' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
-            'serviceName' => is_string($row['service_name_snapshot'] ?? null) && $row['service_name_snapshot'] !== ''
-                ? (string) $row['service_name_snapshot']
-                : ($row['service_name_ar'] === null
-                    ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
-                    : (string) $row['service_name_ar']),
+            // The item's name wins on a session visit: the paper says what the patient
+            // is paying for, not what the visit was booked as.
+            'serviceName' => is_string($row['item_service_ar'] ?? null) && $row['item_service_ar'] !== ''
+                ? (string) $row['item_service_ar']
+                : (is_string($row['service_name_snapshot'] ?? null) && $row['service_name_snapshot'] !== ''
+                    ? (string) $row['service_name_snapshot']
+                    : ($row['service_name_ar'] === null
+                        ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
+                        : (string) $row['service_name_ar'])),
             'startsAt' => (string) $row['starts_at'],
             'bookingReference' => $row['booking_reference'] === null ? (string) $row['id'] : (string) $row['booking_reference'],
             'receiptNumber' => 'R-'.strtoupper(substr((string) $row['id'], 0, 8)),
