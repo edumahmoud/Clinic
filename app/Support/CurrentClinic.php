@@ -41,7 +41,7 @@ final class CurrentClinic
         if (! $access->isMember($providerId)) {
             // A patient, and anyone else, starts on their own visits: this deployment
             // has no clinic for them to choose.
-            return route('patient.appointments');
+            return route('patient.app');
         }
 
         if ($access->hasRole($providerId, 'provider_supervisor')) {

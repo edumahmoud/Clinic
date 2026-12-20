@@ -170,17 +170,17 @@ final class ShellContext
         return ['daily' => [
             [
                 'label' => __('app.patient.nav_appointments'),
-                'route' => route('patient.appointments'),
-                'active' => request()->routeIs('patient.appointments'),
+                'route' => route('patient.app'),
+                'active' => request()->routeIs('patient.app'),
             ],
             [
                 'label' => __('app.patient.nav_book'),
-                'route' => route('patient.book'),
-                'active' => request()->routeIs('patient.book'),
+                'route' => route('patient.app'),
+                'active' => request()->routeIs('patient.app'),
             ],
             [
                 'label' => __('app.patient.nav_profile'),
-                'route' => route('patient.appointments').'#profile',
+                'route' => route('patient.app'),
                 'active' => false,
             ],
         ], 'admin' => []];

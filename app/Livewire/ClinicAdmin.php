@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Audit\AuditLog;
-use App\Notifications\Outbox;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
+use App\Notifications\Outbox;
 use App\Services\DoctorRegistration;
 use App\Services\ProviderCatalogue;
 use App\Services\ProviderStaff;

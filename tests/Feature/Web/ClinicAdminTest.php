@@ -398,7 +398,6 @@ final class ClinicAdminTest extends TestCase
         $this->assertSame(['finance', 'operations'], $capabilities);
     }
 
-
     public function test_suspending_a_doctor_closes_their_offerings_and_asks_the_patient_to_move(): void
     {
         $provider = $this->makeProvider();
@@ -428,5 +427,4 @@ final class ClinicAdminTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
         $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.needs_reschedule')->count());
     }
-
 }

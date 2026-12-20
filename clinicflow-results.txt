@@ -17,7 +17,7 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ClinicAdminTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DoctorPanelTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\FinanceScreenTest[39m
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\PatientPortalTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\PatientSurfaceTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ReceptionDeskTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\RepeatedSubmissionTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
@@ -37,7 +37,7 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [90mTests:[39m    [32;1m497 passed[39;22m[90m (2151 assertions)[39m
+  [90mTests:[39m    [32;1m496 passed[39;22m[90m (2150 assertions)[39m
 --- smoke ---
       4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
@@ -46,7 +46,7 @@
       8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       9   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      11  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      11  front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
       12  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       13  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       14  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
@@ -63,4 +63,4 @@
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            085d6333-3c2e-48b0-9292-1b34a4d4c751
+   provider_id            9d1004c2-607c-4eb0-8413-5391ec677d2f
