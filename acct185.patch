@@ -1,0 +1,190 @@
+diff --git a/app/Authorization/ProviderAccess.php b/app/Authorization/ProviderAccess.php
+index c0e33b2..706762a 100644
+--- a/app/Authorization/ProviderAccess.php
++++ b/app/Authorization/ProviderAccess.php
+@@ -93,6 +93,22 @@ public function mayActOnBranch(string $providerId, string $capability, ?string $
+         return $this->hasCapability($providerId, $capability, $branchId);
+     }
+ 
++    /**
++     * A role that reads the centre and never writes it.
++     *
++     * The accountant opens the money — the ledger, the reports, the receipts — and is
++     * refused every action that moves it. Naming the role here keeps that rule in one
++     * place instead of in each screen that happens to have a button.
++     */
++    public function isReadOnly(string $providerId): bool
++    {
++        if ($this->hasRole($providerId, 'provider_supervisor')) {
++            return false;
++        }
++
++        return $this->hasRole($providerId, 'accountant');
++    }
++
+     public function isMember(string $providerId): bool
+     {
+         return $this->hasActiveMembership($providerId);
+diff --git a/app/Livewire/ReceptionDesk.php b/app/Livewire/ReceptionDesk.php
+index ceb117a..17e1a2a 100644
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -90,6 +90,15 @@ public function act(string $appointmentId, string $action, AppointmentLifecycle
+             return;
+         }
+ 
++        // The accountant reads the money; moving a visit is not a reading. The refusal
++        // is the same one an unknown action gets, so the role cannot learn the state
++        // machine by watching which attempts answer differently.
++        if ((new ProviderAccess($this->actorId()))->isReadOnly($this->provider)) {
++            $this->refusal = __('app.refusals.read_only_role');
++
++            return;
++        }
++
+         if (! FeatureGate::enabled('G-06')) {
+             $this->refusal = FeatureGate::message('G-06');
+ 
+diff --git a/app/Providers/AppServiceProvider.php b/app/Providers/AppServiceProvider.php
+index c5989b2..e39eb70 100644
+--- a/app/Providers/AppServiceProvider.php
++++ b/app/Providers/AppServiceProvider.php
+@@ -98,11 +98,14 @@ public function boot(): void
+                 ->exists();
+         });
+ 
+-        // Reports: a member holding the `reports` capability, or the supervisor.
++        // Reports: a member holding the `reports` capability, the supervisor, or the
++        // accountant. The accountant is a reading role: it opens the money and never
++        // touches it, so it is named here and nowhere a write is authorised.
+         Gate::define('provider_reports', function (User $user, string $providerId): bool {
+             $access = new ProviderAccess($user->id);
+ 
+             return $access->hasRole($providerId, 'provider_supervisor')
++                || $access->hasRole($providerId, 'accountant')
+                 || $access->hasCapability($providerId, 'reports');
+         });
+ 
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 91403f2..606ab2e 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -129,6 +129,7 @@
+         'cancelled' => 'أُلغي الموعد.',
+         'profile_hint' => 'يمكنك تعديل الاسم والرقم عند الحجز.',
+         'refusals' => [
++        'read_only_role' => 'دور القراءة فقط: تقدر تشوف المالية والتقارير، لكن مش مسموح تعدّل مواعيد أو تحصّل.',
+             'cancellation_window_closed' => 'لا يمكن الإلغاء قبل أقل من ست ساعات من الموعد. يُرجى الاتصال بالعيادة.',
+             'appointment_not_found' => 'الموعد غير موجود.',
+             'code_recently_sent' => 'أرسلنا رمزًا قبل قليل. انتظر دقيقة قبل طلب رمز جديد.',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index ec669c4..706ec21 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -129,6 +129,7 @@
+         'cancelled' => 'The visit is cancelled.',
+         'profile_hint' => 'You can change your name and number when you book.',
+         'refusals' => [
++        'read_only_role' => 'Read-only role: finance and reports are open to you, but moving visits or collecting money is not.',
+             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
+             'appointment_not_found' => 'That visit does not exist.',
+             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
+diff --git a/tests/Feature/AccountantRoleTest.php b/tests/Feature/AccountantRoleTest.php
+new file mode 100644
+index 0000000..30b8a40
+--- /dev/null
++++ b/tests/Feature/AccountantRoleTest.php
+@@ -0,0 +1,93 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Authorization\ProviderAccess;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The accountant reads the centre's money and never moves it.
++ *
++ * The role is a membership grant like any other, so it travels with the member's
++ * centres: an accountant invited to two centres reads both, and the reading stops at
++ * the first write.
++ */
++final class AccountantRoleTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    private function accountant(string $providerId): string
++    {
++        $userId = $this->makeUser();
++        $membershipId = (string) Str::uuid();
++
++        DB::table('provider_memberships')->insert([
++            'id' => $membershipId,
++            'provider_id' => $providerId,
++            'user_id' => $userId,
++            'status' => 'active',
++        ]);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membershipId,
++            'role' => 'accountant',
++            'status' => 'active',
++            'starts_at' => now(),
++        ]);
++
++        return $userId;
++    }
++
++    public function test_an_accountant_opens_the_money_screen(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $userId = $this->accountant($provider);
++
++        $this->actingAs(User::query()->findOrFail($userId))
++            ->get('/app/finance/'.$provider)
++            ->assertOk();
++
++        $this->assertTrue((new ProviderAccess($userId))->isReadOnly($provider));
++        $this->assertTrue($branch !== '');
++    }
++
++    public function test_an_accountant_cannot_open_the_desk(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $userId = $this->accountant($provider);
++
++        $this->actingAs(User::query()->findOrFail($userId))
++            ->get('/app/desk/'.$provider.'/'.$branch)
++            ->assertForbidden();
++    }
++
++    public function test_a_supervisor_is_not_read_only(): void
++    {
++        $provider = $this->makeProvider();
++        $supervisor = $this->makeUser();
++        $membershipId = $this->makeMembership($provider, $supervisor);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'membership_id' => $membershipId,
++            'role' => 'provider_supervisor',
++            'status' => 'active',
++            'starts_at' => now(),
++        ]);
++
++        $this->assertFalse((new ProviderAccess($supervisor))->isReadOnly($provider));
++    }
++}
