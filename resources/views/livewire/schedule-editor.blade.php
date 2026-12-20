@@ -98,6 +98,7 @@
                         <span>{{ __('app.schedule.from') }}</span>
                         <span>{{ __('app.schedule.to') }}</span>
                         <span>{{ __('app.schedule.break_from') }} / {{ __('app.schedule.break_to') }}</span>
+                        <span>{{ __('app.schedule.visit_length') }}</span>
                         <span>{{ __('app.schedule.open_day') }}</span>
                     </div>
 
@@ -117,6 +118,20 @@
                                 <div class="field">
                                     <input type="text" dir="ltr" maxlength="5" placeholder="HH:MM" wire:model="rules.{{ $weekday }}.break_end">
                                 </div>
+                            </div>
+                            <div class="field">
+                                <input type="number" min="5" max="240" dir="ltr"
+                                       placeholder="{{ $lengths[$weekday]['minutes'] ?? '' }}"
+                                       wire:model="rules.{{ $weekday }}.duration"
+                                       aria-label="{{ __('app.schedule.visit_length') }}">
+                                @if (isset($lengths[$weekday]))
+                                    {{-- The number in force, and the number that decided it: an
+                                         empty field is not a mystery, it is a length said out loud. --}}
+                                    <small class="muted">
+                                        {{ __('app.schedule.length_now', ['minutes' => \App\Support\Display::number($lengths[$weekday]['minutes'])]) }}
+                                        — {{ __('app.schedule.length_from.'.$lengths[$weekday]['source']) }}
+                                    </small>
+                                @endif
                             </div>
                             <label class="row small">
                                 <input type="checkbox" wire:model="rules.{{ $weekday }}.open">

@@ -126,7 +126,7 @@ final class SlotGenerator
         $rules = DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)
             ->where('schedule_id', $scheduleId)
-            ->get();
+            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end', 'duration_minutes']);
 
         if ($rules->isEmpty()) {
             return 0;
@@ -160,8 +160,14 @@ final class SlotGenerator
                     ? null
                     : $this->atLocalTime($localDate, (string) $ruleRow['break_end'], $timezone);
 
-                for ($start = $windowStart; $start->addMinutes($duration)->lessThanOrEqualTo($windowEnd); $start = $start->addMinutes($duration)) {
-                    $end = $start->addMinutes($duration);
+                // The day's own length, when the rule names one: a Wednesday of fillings
+                // is not a Monday of examinations, and the window is cut to match.
+                $dayDuration = ($ruleRow['duration_minutes'] ?? null) === null
+                    ? $duration
+                    : max(5, (int) $ruleRow['duration_minutes']);
+
+                for ($start = $windowStart; $start->addMinutes($dayDuration)->lessThanOrEqualTo($windowEnd); $start = $start->addMinutes($dayDuration)) {
+                    $end = $start->addMinutes($dayDuration);
 
                     if ($end->lessThanOrEqualTo($now)) {
                         continue;

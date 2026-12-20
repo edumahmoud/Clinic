@@ -1,0 +1,38 @@
+diff a/app/Booking/BookingResult.php b/app/Booking/BookingResult.php	(rejected hunks)
+@@ -28,19 +28,23 @@
+         'no_show',
+     ];
+ 
+-    /** The refusals a patient can act on, in the words the app puts on screen. */
+-    private const MESSAGES = [
+-        'slot_in_the_past' => 'الميعاد ده فات خلاص، اختار ميعاد جاي.',
+-        'slot_already_reserved' => 'الميعاد ده اتحجز، اختار ميعاد تاني.',
+-        'slot_not_open' => 'الميعاد ده مش متاح، اختار ميعاد تاني.',
+-        'slot_not_found' => 'الميعاد ده مش موجود.',
+-        'doctor_busy' => 'الدكتور مشغول في الوقت ده، اختار ميعاد تاني.',
+-        // Two callers reached the row in the same instant. Nothing is double booked;
+-        // one of them simply lost the race and should offer a retry, not an error.
+-        'lock_wait_timeout' => 'الموعد اتاخد في نفس اللحظة، جرّب تاني.',
+-        'deadlock' => 'الموعد اتاخد في نفس اللحظة، جرّب تاني.',
+-        'daily_limit_reached' => 'الدكتور وصل للحد الأقصى من الحجوزات في اليوم ده.',
+-        'offering_not_found' => 'الخدمة دي مش متاحة للحجز.',
++    /**
++     * The refusals a patient can act on.
++     *
++     * The words live in the language files, not here: the app, the web and the desk all
++     * read the same key, and the patient reads فصحى or the dialect they chose.
++     */
++    private const SPOKEN = [
++        'slot_in_the_past',
++        'slot_already_reserved',
++        'slot_not_open',
++        'slot_not_found',
++        'doctor_busy',
++        'lock_wait_timeout',
++        'deadlock',
++        'daily_limit_reached',
++        'offering_not_found',
++        'service_requires_doctor',
+     ];
+ 
+     public function __construct(

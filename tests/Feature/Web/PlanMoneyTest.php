@@ -31,7 +31,7 @@ final class PlanMoneyTest extends TestCase
     {
         $context = $this->context();
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->call('openPlan')
             ->set('itemServiceId', $context['service'])
             ->call('addItem');
@@ -51,14 +51,14 @@ final class PlanMoneyTest extends TestCase
         $context = $this->context();
         $visitObligation = $this->visitObligation($context['provider'], $context['appointment'], 'unpaid');
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->call('openPlan')
             ->set('itemServiceId', $context['service'])
             ->call('addItem');
 
         $item = (string) DB::table('treatment_plan_items')->where('provider_id', $context['provider'])->value('id');
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->set('linkChoice.'.$context['appointment'], $item)
             ->call('linkAppointment', $context['appointment']);
 
@@ -87,14 +87,14 @@ final class PlanMoneyTest extends TestCase
             'created_at' => now(),
         ]);
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->call('openPlan')
             ->set('itemServiceId', $context['service'])
             ->call('addItem');
 
         $item = (string) DB::table('treatment_plan_items')->where('provider_id', $context['provider'])->value('id');
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->set('linkChoice.'.$context['appointment'], $item)
             ->call('linkAppointment', $context['appointment']);
 
@@ -105,7 +105,7 @@ final class PlanMoneyTest extends TestCase
     {
         $context = $this->context();
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->call('openPlan')
             ->set('itemServiceId', $context['service'])
             ->call('addItem');

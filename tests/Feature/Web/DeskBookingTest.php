@@ -32,7 +32,7 @@ final class DeskBookingTest extends TestCase
     {
         $context = $this->context();
 
-        Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+        Livewire::test(ReceptionBooking::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->set('search', $context['patient_name'])
             ->call('searchPatients')
             ->assertSee($context['patient_name'])
@@ -57,7 +57,7 @@ final class DeskBookingTest extends TestCase
     {
         $context = $this->context();
 
-        $screen = Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+        $screen = Livewire::test(ReceptionBooking::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->call('chooseOffering', $context['offering'])
             ->call('selectSlot', $context['slot'])
             ->assertSet('selectedSlot', $context['slot']);
@@ -86,7 +86,7 @@ final class DeskBookingTest extends TestCase
     {
         $context = $this->context();
 
-        $screen = Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+        $screen = Livewire::test(ReceptionBooking::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->call('chooseOffering', $context['offering'])
             ->assertSeeHtml("selectSlot('".$context['slot']."')");
 
@@ -137,7 +137,7 @@ final class DeskBookingTest extends TestCase
         $this->makeMembership($context['provider'], $outsider);
         $this->actingAs(User::query()->findOrFail($outsider));
 
-        $this->get(route('desk.booking', ['provider' => $context['provider']]))->assertForbidden();
+        $this->get(route('desk.booking', ['provider' => $context['provider'], 'branch' => $context['branch']]))->assertForbidden();
     }
 
     public function test_a_taken_time_is_grey_and_never_selectable(): void
@@ -156,7 +156,7 @@ final class DeskBookingTest extends TestCase
             $context['slot_ends_at'],
         );
 
-        Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+        Livewire::test(ReceptionBooking::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->call('chooseOffering', $context['offering'])
             ->assertSeeHtml('chip-slot is-booked')
             ->assertSee(__('app.booking.state_booked'))
@@ -175,7 +175,7 @@ final class DeskBookingTest extends TestCase
             CarbonImmutable::now('Africa/Cairo')->addDays(2)->setTime(20, 0)->utc()->toDateTimeString()
         );
 
-        Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+        Livewire::test(ReceptionBooking::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->call('chooseOffering', $context['offering'])
             ->assertDontSeeHtml("selectSlot('".$outside."')")
             ->assertDontSee(__('app.booking.reasons.outside_schedule'));
@@ -185,7 +185,7 @@ final class DeskBookingTest extends TestCase
     {
         $context = $this->context();
 
-        Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+        Livewire::test(ReceptionBooking::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
             ->call('book')
             ->assertSee(__('app.booking.pick_patient_and_time'));
 

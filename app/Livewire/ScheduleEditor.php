@@ -14,6 +14,7 @@ use App\Scheduling\SlotGenerator;
 use App\Scheduling\VisitDuration;
 use App\Services\ProviderCatalogue;
 use App\Support\Display;
+use App\Support\OfferingAddress;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,7 @@ final class ScheduleEditor extends Component
     /**
      * Seven rows, one per weekday, in the order the state machine counts them.
      *
-     * @var array<int, array{open: bool, start: string, end: string, break_start: string, break_end: string}>
+     * @var array<int, array{open: bool, start: string, end: string, break_start: string, break_end: string, duration: string}>
      */
     public array $rules = [];
 
@@ -70,9 +71,23 @@ final class ScheduleEditor extends Component
 
     public ?string $refusal = null;
 
-    public function mount(string $provider, string $offering): void
-    {
+    public function mount(
+        string $provider,
+        ?string $offering = null,
+        ?string $doctor = null,
+        ?string $service = null,
+        ?string $branch = null,
+    ): void {
         $this->provider = $provider;
+
+        // The address names the place: the doctor, the service, the branch. The offering
+        // is what those three point at, and the screen keeps working on that one id.
+        if ($offering === null && $doctor !== null && $service !== null && $branch !== null) {
+            $offering = OfferingAddress::resolve($provider, $doctor, $service, $branch);
+        }
+
+        abort_if($offering === null, 404);
+
         $this->offering = $offering;
 
         abort_unless($this->canView(), 403, 'schedule_not_yours');
@@ -115,6 +130,7 @@ final class ScheduleEditor extends Component
         $this->validate([
             'rules.*.start' => ['required', 'date_format:H:i'],
             'rules.*.end' => ['required', 'date_format:H:i'],
+            'rules.*.duration' => ['nullable', 'integer', 'min:5', 'max:240'],
         ]);
 
         $duration = $this->visitMinutes();
@@ -260,6 +276,7 @@ final class ScheduleEditor extends Component
                 'weekday' => $weekday,
                 'local_start' => $rule['start'],
                 'local_end' => $rule['end'],
+                'duration_minutes' => $this->typedDuration($rule),
                 'break_start' => $rule['break_start'] === '' ? null : $rule['break_start'],
                 'break_end' => $rule['break_end'] === '' ? null : $rule['break_end'],
             ];
@@ -508,6 +525,8 @@ final class ScheduleEditor extends Component
             'hasPublished' => $schedule !== null,
             'changedDays' => $this->changedDays(),
             'canEdit' => $this->mayEdit(),
+            // What each open day will be cut at, and which number decided it.
+            'lengths' => $this->dayLengths(),
         ]);
     }
 
@@ -517,7 +536,7 @@ final class ScheduleEditor extends Component
      * Null when this offering has never been published: the form then starts blank, which
      * is the truth for an offering nobody has given hours to yet.
      *
-     * @return array<int, array{open: bool, start: string, end: string, break_start: string, break_end: string}>|null
+     * @return array<int, array{open: bool, start: string, end: string, break_start: string, break_end: string, duration: string}>|null
      */
     private function publishedWeek(): ?array
     {
@@ -537,7 +556,7 @@ final class ScheduleEditor extends Component
         $rules = DB::table('doctor_schedule_rules')
             ->where('provider_id', $this->provider)
             ->where('schedule_id', $scheduleId)
-            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end']);
+            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end', 'duration_minutes']);
 
         foreach ($rules as $rule) {
             /** @var array<string, mixed> $data */
@@ -550,6 +569,7 @@ final class ScheduleEditor extends Component
                 'end' => substr((string) $data['local_end'], 0, 5),
                 'break_start' => $data['break_start'] === null ? '' : substr((string) $data['break_start'], 0, 5),
                 'break_end' => $data['break_end'] === null ? '' : substr((string) $data['break_end'], 0, 5),
+                'duration' => $data['duration_minutes'] === null ? '' : (string) $data['duration_minutes'],
             ];
         }
 
@@ -562,6 +582,58 @@ final class ScheduleEditor extends Component
      * Publishing is a replacement, not a patch, so the screen says which days the person
      * has actually touched before they replace a week the clinic is selling.
      *
+     * @return array<int, string>
+     */
+    /**
+     * What each open day will be cut at, and which number decided it.
+     *
+     * The screen says the answer out loud before anything is saved: the length the day
+     * names, or the inherited one with the source beside it, so nobody has to guess what
+     * an empty field will do.
+     *
+     * @return array<int, array{minutes: int, source: string, inherited: bool}>
+     */
+    public function dayLengths(): array
+    {
+        $durations = app(VisitDuration::class);
+        $offeringDuration = $this->offeringDuration();
+        $doctorId = $this->doctorId();
+
+        $lengths = [];
+
+        for ($day = 0; $day <= 6; $day++) {
+            $rule = $this->rules[$day] ?? null;
+
+            if ($rule === null || $rule['open'] !== true) {
+                continue;
+            }
+
+            $typed = $this->typedDuration($rule);
+            $resolved = $durations->resolve($doctorId, $offeringDuration, $typed);
+
+            $lengths[$day] = [
+                'minutes' => $resolved['minutes'],
+                'source' => $resolved['source'],
+                'inherited' => $typed === null,
+            ];
+        }
+
+        return $lengths;
+    }
+
+    /**
+     * The length the person typed on a day, when they typed one.
+     *
+     * @param  array<string, mixed>  $rule
+     */
+    private function typedDuration(array $rule): ?int
+    {
+        $typed = array_key_exists('duration', $rule) ? (string) $rule['duration'] : '';
+
+        return $typed === '' ? null : (int) $typed;
+    }
+
+    /**
      * @return array<int, string>
      */
     private function changedDays(): array
@@ -596,7 +668,7 @@ final class ScheduleEditor extends Component
     }
 
     /**
-     * @return array<int, array{open: bool, start: string, end: string, break_start: string, break_end: string}>
+     * @return array<int, array{open: bool, start: string, end: string, break_start: string, break_end: string, duration: string}>
      */
     private function blankWeek(): array
     {
@@ -609,6 +681,7 @@ final class ScheduleEditor extends Component
                 'end' => '17:00',
                 'break_start' => '',
                 'break_end' => '',
+                'duration' => '',
             ];
         }
 
@@ -662,6 +735,18 @@ final class ScheduleEditor extends Component
         }
 
         $access = new ProviderAccess((string) $user->id);
+
+        // The hours are one branch's, so the grant that publishes them is that branch's:
+        // a manager of one branch sets that branch, and nobody sets another's.
+        $branch = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->where('id', $this->offering)
+            ->value('branch_id');
+
+        if (is_string($branch) && $branch !== '') {
+            return $access->hasRole($this->provider, 'provider_supervisor', $branch)
+                || $access->mayActOnBranch($this->provider, 'staff', $branch);
+        }
 
         return $access->hasRole($this->provider, 'provider_supervisor')
             || $access->hasCapability($this->provider, 'staff');

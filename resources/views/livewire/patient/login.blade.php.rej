@@ -1,0 +1,9 @@
+diff a/resources/views/livewire/patient/login.blade.php b/resources/views/livewire/patient/login.blade.php	(rejected hunks)
+@@ -52,6 +52,6 @@
+                 <li>— {{ __('app.patient.point_3') }}</li>
+             </ul>
+         </div>
+-        <p style="color:rgba(255,255,255,.85);font-size:13px;">{{ config('clinic.name') }}</p>
++        <p style="color:rgba(255,255,255,.85);font-size:13px;">{{ \App\Support\CentreName::current() }}</p>
+     </aside>
+ </div>

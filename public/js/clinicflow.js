@@ -159,6 +159,49 @@
     applyCollapsed(document.documentElement.getAttribute('data-nav') === 'collapsed');
   });
 
+  // «نسخ الرسالة»: the confirmation is copied exactly as the patient will read it, so
+  // the desk can paste it anywhere instead of retyping it.
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-copy]');
+
+    if (!button) {
+      return;
+    }
+
+    const text = button.getAttribute('data-copy') || '';
+    const said = button.getAttribute('data-copied') || button.textContent;
+
+    const done = () => {
+      button.textContent = said;
+      window.setTimeout(() => {
+        button.textContent = button.getAttribute('data-label') || button.textContent;
+      }, 2000);
+    };
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done).catch(() => {});
+
+      return;
+    }
+
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', 'readonly');
+    field.style.position = 'fixed';
+    field.style.opacity = '0';
+    document.body.appendChild(field);
+    field.select();
+
+    try {
+      document.execCommand('copy');
+      done();
+    } catch (error) {
+      // A browser that refuses still has the text in the dialog below.
+    }
+
+    document.body.removeChild(field);
+  });
+
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') {
       return;

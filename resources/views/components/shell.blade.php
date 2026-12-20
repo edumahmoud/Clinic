@@ -140,6 +140,7 @@
                 @endif
                 <div class="lang">
                     <a href="{{ route('locale.switch', 'ar') }}" @class(['is-on' => $locale === 'ar'])>العربية</a>
+                    <a href="{{ route('locale.switch', 'ar-EG') }}" @class(['is-on' => $locale === 'ar-EG'])>مصري</a>
                     <a href="{{ route('locale.switch', 'en') }}" @class(['is-on' => $locale === 'en'])>English</a>
                 </div>
                 @if ($user !== null)

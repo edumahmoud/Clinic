@@ -431,7 +431,7 @@
                                     </x-ui.badge>
                                 </td>
                                 <td class="cell-actions">
-                                    <a class="btn btn-secondary btn-sm" href="{{ route('schedule', ['provider' => $provider, 'offering' => $offering['id']]) }}">
+                                    <a class="btn btn-secondary btn-sm" href="{{ route('schedule', \App\Support\OfferingAddress::parts($provider, (string) $offering['id']) ?? ['provider' => \App\Support\ProviderSlug::of($provider), 'doctor' => '', 'service' => '', 'branch' => '']) }}">
                                         {{ __('app.schedule.title') }}
                                     </a>
                                 </td>

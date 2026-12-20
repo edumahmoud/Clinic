@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Booking\BranchTime;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Scheduling\DoctorApology;
@@ -139,6 +140,18 @@ final class DoctorAvailability extends Component
         $to = CarbonImmutable::parse($this->apologyTo, $this->timezone)->endOfDay();
 
         try {
+            // The window is typed on the clock of the branch the offering is worked at,
+            // not of whichever branch the centre lists first.
+            $offeringBranch = DB::table('doctor_service_branches')
+                ->where('provider_id', $this->provider)
+                ->where('id', $this->apologyOffering)
+                ->value('branch_id');
+
+            $clock = is_string($offeringBranch) ? BranchTime::timezone($this->provider, $offeringBranch) : $this->timezone;
+
+            $from = CarbonImmutable::parse($this->apologyFrom, $clock)->startOfDay();
+            $to = CarbonImmutable::parse($this->apologyTo, $clock)->endOfDay();
+
             $result = $apology->record(
                 $this->provider,
                 $this->apologyOffering,

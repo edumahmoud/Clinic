@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Authorization\ProviderAccess;
 use App\Models\User;
 use App\Services\TreatmentPlans;
 use App\Support\Display;
+use App\Support\Money;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -28,6 +30,9 @@ final class TreatmentPlanScreen extends Component
 
     public string $patient = '';
 
+    /** The visit the plan was opened from: its reference is what the address carries. */
+    public string $appointment = '';
+
     public ?string $notice = null;
 
     public ?string $refusal = null;
@@ -47,14 +52,38 @@ final class TreatmentPlanScreen extends Component
      */
     public array $linkChoice = [];
 
-    public function mount(string $provider, string $patient): void
+    public function mount(string $provider, string $appointment): void
     {
         $this->provider = $provider;
-        $this->patient = $patient;
 
-        if ($this->doctorProfileId() === null) {
+        // The plan is reached from a visit, and the visit names its patient: nothing
+        // here takes a patient id from the address.
+        $patient = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->value('patient_id');
+
+        abort_unless(is_string($patient) && $patient !== '', 404);
+
+        $this->patient = $patient;
+        $this->appointment = $appointment;
+
+        $user = Auth::guard('web')->user();
+        $doctorId = $this->doctorProfileId();
+
+        if (! $user instanceof User || $doctorId === null) {
             abort(403, 'doctor_profile_required');
         }
+
+        // The plan is one centre's: a doctor reads it as a member of that centre, with an
+        // active affiliation there, and only for a patient that centre has seen.
+        $access = new ProviderAccess((string) $user->id);
+
+        abort_unless($access->isMember($this->provider), 403, 'membership_required');
+
+        abort_unless($this->affiliated($doctorId), 403, 'affiliation_required');
+
+        abort_unless($this->patientIsKnown(), 404);
     }
 
     public function openPlan(TreatmentPlans $plans): void
@@ -104,7 +133,7 @@ final class TreatmentPlanScreen extends Component
             $plans->addItem($this->provider, $planId, [
                 'provider_service_id' => $this->itemServiceId,
                 'tooth_area' => trim($this->itemTooth) === '' ? null : trim($this->itemTooth),
-                'price_minor' => trim($this->itemPrice) === '' ? null : (int) round(((float) $this->itemPrice) * 100),
+                'price_minor' => trim($this->itemPrice) === '' ? null : Money::toMinor($this->itemPrice),
                 'sessions' => trim($this->itemSessions) === '' ? null : (int) $this->itemSessions,
             ]);
         } catch (InvalidArgumentException $refused) {
@@ -126,7 +155,7 @@ final class TreatmentPlanScreen extends Component
         $this->refusal = null;
 
         try {
-            $plans->setItemStatus($this->provider, $itemId, $status);
+            $plans->setItemStatus($this->provider, $itemId, $status, $this->doctorProfileId());
         } catch (InvalidArgumentException $refused) {
             $this->refusal = __('app.plan.refusals.'.$refused->getMessage());
 
@@ -169,7 +198,13 @@ final class TreatmentPlanScreen extends Component
         $doctorId = $this->doctorProfileId();
         $timezone = $this->branchTimezone();
 
-        $patientRow = DB::table('patients')->where('id', $this->patient)->first(['display_name', 'phone']);
+        // The patient is read through a visit at this centre, never from the table by
+        // id: a typed id from another clinic must not draw that patient's name or phone.
+        $patientRow = DB::table('patients as pt')
+            ->join('appointments as a', 'a.patient_id', '=', 'pt.id')
+            ->where('a.provider_id', $this->provider)
+            ->where('pt.id', $this->patient)
+            ->first(['pt.display_name', 'pt.phone']);
         /** @var array<string, mixed> $patient */
         $patient = $patientRow === null ? [] : (array) $patientRow;
 
@@ -283,6 +318,29 @@ final class TreatmentPlanScreen extends Component
             'appointments' => $appointments,
             'services' => $services,
         ]);
+    }
+
+    /**
+     * The doctor is on this centre's staff, today.
+     */
+    private function affiliated(string $doctorId): bool
+    {
+        return DB::table('doctor_affiliations')
+            ->where('provider_id', $this->provider)
+            ->where('doctor_profile_id', $doctorId)
+            ->where('status', 'active')
+            ->exists();
+    }
+
+    /**
+     * The patient has a visit at this centre, so this centre may show them.
+     */
+    private function patientIsKnown(): bool
+    {
+        return DB::table('appointments')
+            ->where('provider_id', $this->provider)
+            ->where('patient_id', $this->patient)
+            ->exists();
     }
 
     private function doctorProfileId(): ?string

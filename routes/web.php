@@ -25,6 +25,7 @@ use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
 use App\Livewire\TreatmentPlanScreen;
 use App\Livewire\WorkspaceHome;
+use App\Support\OfferingAddress;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -142,10 +143,20 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     // The patient never uses the web: a visit is booked in the app, or at the desk on
     // the patient's behalf (app/desk/{provider}/booking). The old public booking page
     // is gone rather than hidden, so nobody can reach a patient surface by URL.
-    Route::get('app/desk/{provider}/booking', ReceptionBooking::class)->name('desk.booking');
+    Route::get('app/desk/{provider}/{branch}/booking', ReceptionBooking::class)->name('desk.booking');
 
-    // One offering's working week and its days off.
-    Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
+    // One offering's working week and its days off, addressed as the place it is:
+    // the centre, the doctor, the service, the branch.
+    Route::get('app/schedule/{provider}/{doctor}/{service}/{branch}', ScheduleEditor::class)->name('schedule');
+
+    // The address this screen had before it had a name, kept as a door that still opens.
+    Route::get('app/schedule/{provider}/{offering}', function (string $provider, string $offering) {
+        $parts = OfferingAddress::parts($provider, $offering);
+
+        abort_if($parts === null, 404);
+
+        return redirect()->route('schedule', $parts, 301);
+    })->name('schedule.legacy');
 
     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
 
@@ -153,8 +164,9 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     // cannot work. The clinic's branch and daily limit stay the clinic's.
     Route::get('app/doctor/{provider}/availability', DoctorAvailability::class)->name('doctor.availability');
 
-    // The plan a doctor opens after the examination, for one patient.
-    Route::get('app/doctor/{provider}/patients/{patient}/plan', TreatmentPlanScreen::class)->name('doctor.plan');
+    // The plan a doctor opens after the examination, reached from the visit it was
+    // decided in: the address names the visit by the number the patient was given.
+    Route::get('app/doctor/{provider}/appointments/{appointment}/plan', TreatmentPlanScreen::class)->name('doctor.plan');
 
     // What a doctor did in a period: the doctor's own figures, and the manager's view of
     // any doctor in the centre. One component, one query, the same numbers.

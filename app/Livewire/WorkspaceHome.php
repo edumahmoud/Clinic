@@ -9,6 +9,7 @@ use App\Membership\Workspace;
 use App\Models\User;
 use App\Support\CurrentClinic;
 use App\Support\Display;
+use App\Support\ProviderSlug;
 use App\Support\ShellContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -215,9 +216,9 @@ final class WorkspaceHome extends Component
                     'roles' => $entry['roles'],
                     'capabilities' => $entry['capabilities'],
                     'status' => (string) $entry['membership_status'],
-                    'desk_route' => route('desk', ['provider' => $providerId, 'branch' => $branch->id]),
+                    'desk_route' => route('desk', ['provider' => ProviderSlug::of($providerId), 'branch' => $branch->id]),
                     'admin_route' => route('team'),
-                    'finance_route' => route('finance', ['provider' => $providerId, 'branch' => $branch->id]),
+                    'finance_route' => route('finance', ['provider' => ProviderSlug::of($providerId), 'branch' => $branch->id]),
                     'doctor_route' => route('doctor.panel', ['provider' => $providerId]),
                 ];
             }

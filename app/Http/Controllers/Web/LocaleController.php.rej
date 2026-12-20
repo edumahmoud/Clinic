@@ -1,0 +1,17 @@
+diff a/app/Http/Controllers/Web/LocaleController.php b/app/Http/Controllers/Web/LocaleController.php	(rejected hunks)
+@@ -9,13 +9,13 @@
+ use Illuminate\Http\Request;
+ 
+ /**
+- * Two languages, one switch: the choice is remembered in the session and the page the
++ * Three languages, one switch: the choice is remembered in the session and the page the
+  * person was on is where they stay.
+  */
+ final class LocaleController extends Controller
+ {
+     /** @var array<int, string> */
+-    public const SUPPORTED = ['ar', 'en'];
++    public const SUPPORTED = ['ar', 'ar-EG', 'en'];
+ 
+     public function __invoke(Request $request, string $locale): RedirectResponse
+     {

@@ -10,11 +10,13 @@
     >
         {{-- The only place on the web a visit is booked: the patient is at the counter,
              and the app is where patients book for themselves. --}}
-        <div class="form-actions" style="margin-bottom:14px;">
-            <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => $provider]) }}">
-                {{ __('app.desk_booking.title') }}
-            </a>
-        </div>
+        @if ($canBook)
+            <div class="form-actions" style="margin-bottom:14px;">
+                <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => \App\Support\ProviderSlug::of($provider), 'branch' => $branch]) }}">
+                    {{ __('app.desk_booking.title') }}
+                </a>
+            </div>
+        @endif
 
         <div class="stats">
             <x-ui.stat :label="__('app.appointment_status.confirmed')" :value="\App\Support\Display::number($counts['expected'])" :foot="__('app.desk.step.check-in')" />
@@ -113,6 +115,18 @@
                                             </span>
                                         @endif
 
+                                        @if ($appointment['whatsapp'] !== null)
+                                            <span class="row" style="justify-content: flex-end; margin-bottom: 6px;">
+                                                <a class="btn btn-teal btn-sm" href="{{ $appointment['whatsapp'] }}"
+                                                   target="_blank" rel="noopener">{{ __('app.confirmation.send') }}</a>
+                                                <button type="button" class="btn btn-secondary btn-sm"
+                                                        data-copy="{{ $appointment['confirmation'] }}"
+                                                        data-label="{{ __('app.confirmation.copy') }}"
+                                                        data-copied="{{ __('app.confirmation.copied') }}"
+                                                >{{ __('app.confirmation.copy') }}</button>
+                                            </span>
+                                        @endif
+
                                         @if ($appointment['actions'] === [])
                                             <span class="muted">—</span>
                                         @endif
@@ -123,7 +137,7 @@
                                                  for the check-in. --}}
                                             @if ($appointment['arrived'])
                                                 <a class="btn btn-secondary btn-sm"
-                                                   href="{{ route('receipt.show', ['provider' => $provider, 'appointment' => $appointment['id']]) }}"
+                                                   href="{{ route('receipt.show', ['provider' => \App\Support\ProviderSlug::of($provider), 'appointment' => $appointment['reference']]) }}"
                                                    target="_blank" rel="noopener">{{ __('app.receipt.title') }}</a>
                                             @endif
 

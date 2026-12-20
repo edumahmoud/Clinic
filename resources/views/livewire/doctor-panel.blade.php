@@ -72,11 +72,11 @@
                                     </x-ui.badge>
                                 </td>
                                 <td class="cell-actions">
-                                    <a class="btn btn-secondary btn-sm" href="{{ route('doctor.plan', ['provider' => $provider, 'patient' => $appointment['patient_id']]) }}">{{ __('app.plan.open_for') }}</a>
+                                    <a class="btn btn-secondary btn-sm" href="{{ route('doctor.plan', ['provider' => \App\Support\ProviderSlug::of($provider), 'appointment' => $appointment['reference']]) }}">{{ __('app.plan.open_for') }}</a>
                                     @if ($appointment['status'] === 'completed')
-                                        <a class="btn btn-secondary btn-sm" href="{{ route('doctor.record', ['provider' => $provider, 'appointment' => $appointment['id']]) }}">{{ __('app.doctor.next_view') }}</a>
+                                        <a class="btn btn-secondary btn-sm" href="{{ route('doctor.record', ['provider' => \App\Support\ProviderSlug::of($provider), 'appointment' => $appointment['reference']]) }}">{{ __('app.doctor.next_view') }}</a>
                                     @elseif ($appointment['status'] === 'in_progress')
-                                        <a class="btn btn-primary btn-sm" href="{{ route('doctor.record', ['provider' => $provider, 'appointment' => $appointment['id']]) }}">{{ __('app.doctor.next_record') }}</a>
+                                        <a class="btn btn-primary btn-sm" href="{{ route('doctor.record', ['provider' => \App\Support\ProviderSlug::of($provider), 'appointment' => $appointment['reference']]) }}">{{ __('app.doctor.next_record') }}</a>
                                     @elseif ($appointment['status'] === 'checked_in')
                                         <span class="muted small">{{ __('app.doctor.next_start') }}</span>
                                     @elseif ($appointment['status'] === 'confirmed')

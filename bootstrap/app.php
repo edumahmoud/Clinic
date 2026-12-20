@@ -13,6 +13,7 @@ use App\Http\Middleware\EnsureProviderCapability;
 use App\Http\Middleware\EnsureProviderReports;
 use App\Http\Middleware\EnsureProviderStaff;
 use App\Http\Middleware\FlushPendingDeliveries;
+use App\Http\Middleware\ResolveCentreSlug;
 use App\Http\Middleware\ServerTiming;
 use App\Http\Middleware\SetLocale;
 use App\Support\TrustedProxies;
@@ -40,7 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         // The language the person chose in the session is the language of the page.
-        $middleware->web(append: [SetLocale::class]);
+        $middleware->web(append: [ResolveCentreSlug::class, SetLocale::class]);
 
         // How long the request took and how much of it was the database, in the header
         // the browser's network panel already reads.

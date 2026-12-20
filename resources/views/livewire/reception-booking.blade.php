@@ -6,6 +6,19 @@
             </p>
         @endif
 
+        @if ($whatsapp !== null)
+            <div class="form-actions" style="margin: 10px 0 4px;">
+                <a class="btn btn-teal btn-sm" href="{{ $whatsapp }}" target="_blank" rel="noopener">
+                    {{ __('app.confirmation.send') }}
+                </a>
+                <button type="button" class="btn btn-secondary btn-sm"
+                        data-copy="{{ $confirmationText }}"
+                        data-label="{{ __('app.confirmation.copy') }}"
+                        data-copied="{{ __('app.confirmation.copied') }}"
+                >{{ __('app.confirmation.copy') }}</button>
+            </div>
+        @endif
+
         @if ($refusal !== null)
             <p class="alert" role="alert">{{ $refusal }}</p>
         @endif

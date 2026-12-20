@@ -15,6 +15,7 @@ use App\Services\ProviderStaff;
 use App\Services\StaffRefused;
 use App\Support\Branding;
 use App\Support\Display;
+use App\Support\Money;
 use App\Support\ServicePhoto;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -461,7 +462,7 @@ final class ClinicAdmin extends Component
                 'default_sessions' => trim($this->serviceSessions) === '' ? null : (int) $this->serviceSessions,
                 'list_price_minor' => trim($this->servicePrice) === ''
                     ? null
-                    : (int) round(((float) $this->servicePrice) * 100),
+                    : (Money::toMinor($this->servicePrice) ?? 0),
             ]);
         } catch (QueryException) {
             $this->refusal = __('app.admin.duplicate');
@@ -574,7 +575,7 @@ final class ClinicAdmin extends Component
             'doctor_profile_id' => $this->offeringDoctor,
             'provider_service_id' => $this->offeringService,
             'duration_minutes' => (int) $this->offeringDuration,
-            'price_minor' => (int) round(((float) $this->offeringPrice) * 100),
+            'price_minor' => Money::toMinor($this->offeringPrice) ?? 0,
         ]);
 
         if (! $created) {
@@ -602,7 +603,7 @@ final class ClinicAdmin extends Component
                 'doctor_profile_id' => $this->offeringDoctor,
                 'provider_service_id' => $service['id'],
                 'duration_minutes' => $service['duration'],
-                'price_minor' => (int) round(((float) $service['price_input']) * 100),
+                'price_minor' => Money::toMinor((string) $service['price_input']) ?? 0,
             ]);
 
             if (! $done) {

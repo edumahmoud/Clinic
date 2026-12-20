@@ -61,7 +61,14 @@ final readonly class BookingResult
     /** What the app shows under the refusal, when the reason has words. */
     public function message(): ?string
     {
-        return $this->reason === null ? null : (self::MESSAGES[$this->reason] ?? null);
+        if ($this->reason === null || ! in_array($this->reason, self::SPOKEN, true)) {
+            return null;
+        }
+
+        $key = 'app.booking.refusals.'.$this->reason;
+        $said = __($key);
+
+        return $said === $key ? null : $said;
     }
 
     public function httpStatus(): int

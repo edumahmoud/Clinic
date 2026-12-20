@@ -9,6 +9,9 @@
   --surface: #FFFFFF; --bg: #F7F9F9;
   --brand: #C9452F; --brand-2: #A83824; --brand-tint: #E6F6F3; --on-brand: #FFFFFF;
   --coral: #E25845; --coral-light: #F18357; --peach: #FAC372; --teal: #88D5C9; --lime: #ADC865;
+  /* الميعاد: المتاح خوخي فاتح، والمختار تيل فاتح بنص غامق — نفس لوني التطبيق. */
+  --slot-free: #FDEEE0; --slot-free-line: #F3CFA6;
+  --slot-on: #88D5C9; --slot-on-ink: #0B3B35;
   --ok: #1F2A33; --ok-tint: #88D5C9;
   --warn: #8A5A00; --warn-tint: #FFF6E5; --warn-line: #FAC372;
   --danger: #B42318; --danger-tint: #FEF3F2; --danger-line: rgba(180, 35, 24, .22);
@@ -283,9 +286,9 @@ html[dir="ltr"] .sidebar-collapse svg { transform: scaleX(-1); }
    المتاح محايد بحدّ عادي، والمحجوز غامق ومقفول ومكتوب عليه، والمختار لون تاني خالص
    (حبر غامق) وعليه علامة صح — والبراند الأحمر يفضل لزر التأكيد بس، عشان الاختيار
    مايتلخبطش مع الزر اللي بيكمّل. */
-.chip-slot { border-color: var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
-.chip-slot:hover { border-color: var(--ink-2); }
-.chip-slot.is-on { border-color: var(--teal-deep); background: var(--teal-deep); color: #fff; font-weight: 600; }
+.chip-slot { border-color: var(--slot-free-line); background: var(--slot-free); color: var(--ink-2); cursor: pointer; }
+.chip-slot:hover { border-color: var(--peach); }
+.chip-slot.is-on { border-color: var(--slot-on); background: var(--slot-on); color: var(--slot-on-ink); font-weight: 600; }
 .chip-slot.is-on::before { content: "✓"; font-weight: 700; }
 /* المحجوز: نفس الرمادي المقفول اللي التطبيق بيستخدمه — وقت حقيقي فيه مريض.
    وغير المتاح مش بيوصل للشاشة من الأساس: الـAPI بيرجّعه بحالته، والـpicker بيسقطه. */

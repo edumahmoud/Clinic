@@ -10,6 +10,7 @@ use App\Booking\BookingService;
 use App\Booking\BranchTime;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
+use App\Notifications\BookingConfirmation;
 use App\Scheduling\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -33,6 +34,9 @@ final class ReceptionBooking extends Component
     use GuardsRepeatedSubmission;
 
     public string $provider = '';
+
+    /** The branch the desk is standing at: the page, the services and the times are its. */
+    public string $branch = '';
 
     /** What the desk typed into the patient search. */
     public string $search = '';
@@ -60,9 +64,15 @@ final class ReceptionBooking extends Component
 
     public ?string $reference = null;
 
-    public function mount(string $provider): void
+    /** The confirmation written for the booking just made, and the link that sends it. */
+    public ?string $whatsapp = null;
+
+    public ?string $confirmationText = null;
+
+    public function mount(string $provider, string $branch): void
     {
         $this->provider = $provider;
+        $this->branch = $branch;
 
         abort_unless($this->mayBook(), 403, 'branch_scope_forbidden');
 
@@ -119,7 +129,13 @@ final class ReceptionBooking extends Component
 
     public function choosePatient(string $patientId): void
     {
-        $patient = DB::table('patients')->where('id', $patientId)->first(['id', 'display_name', 'phone']);
+        // The centre's own patient only: the same join the search uses, so an id typed
+        // by hand cannot pull a stranger's name and number onto the counter's screen.
+        $patient = DB::table('patients as pt')
+            ->join('appointments as a', 'a.patient_id', '=', 'pt.id')
+            ->where('a.provider_id', $this->provider)
+            ->where('pt.id', $patientId)
+            ->first(['pt.id', 'pt.display_name', 'pt.phone']);
 
         if ($patient === null) {
             $this->refusal = __('errors.not_found.patient');
@@ -227,6 +243,17 @@ final class ReceptionBooking extends Component
 
         $this->notice = __('app.booking.booked');
         $this->reference = $result->reference;
+
+        // The desk tells the patient what they booked. No account and no template: the
+        // link opens WhatsApp with the words ready, and the staff member sends it.
+        $confirmation = $result->appointmentId === null
+            ? null
+            : BookingConfirmation::for($this->provider, $result->appointmentId);
+
+        if ($confirmation !== null) {
+            $this->confirmationText = (string) $confirmation['text'];
+            $this->whatsapp = BookingConfirmation::waLink($this->patientPhone(), $this->confirmationText);
+        }
         $this->selectedSlot = null;
         $this->slots = $this->timesFor((string) $this->offeringId);
     }
@@ -242,8 +269,24 @@ final class ReceptionBooking extends Component
         $from = CarbonImmutable::now($timezone)->startOfDay();
         $to = $from->addDays(7)->endOfDay();
 
-        return app(Availability::class)
-            ->timesFor($this->provider, $offeringId, $from->utc(), $to->utc())
+        $times = app(Availability::class)
+            ->timesFor($this->provider, $offeringId, $from->utc(), $to->utc());
+
+        // The slots of this branch, not of every branch the doctor works: a time the
+        // desk cannot put a patient into is not a time it offers.
+        $ids = $times->pluck('id')->map(static fn ($id): string => (string) $id)->all();
+
+        $here = DB::table('appointment_slots')
+            ->where('provider_id', $this->provider)
+            ->where('branch_id', $this->branch)
+            ->whereIn('id', $ids)
+            ->pluck('id')
+            ->all();
+
+        $here = array_map(static fn ($id): string => (string) $id, $here);
+
+        return $times
+            ->filter(static fn (array $slot): bool => in_array((string) $slot['id'], $here, true))
             // The desk sees what exists and what is taken; a time outside the doctor's
             // week is not a greyed choice, it is not a time.
             ->reject(static fn (array $slot): bool => $slot['state'] === Availability::STATE_UNAVAILABLE)
@@ -258,6 +301,36 @@ final class ReceptionBooking extends Component
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * The patient's number, from the record or the account behind it.
+     */
+    private function patientPhone(): ?string
+    {
+        if ($this->patientId === null) {
+            return null;
+        }
+
+        $row = DB::table('patients as pt')
+            ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
+            ->where('pt.id', $this->patientId)
+            ->first(['pt.phone as patient_phone', 'pu.phone as user_phone']);
+
+        if ($row === null) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        foreach ([$data['patient_phone'] ?? null, $data['user_phone'] ?? null] as $phone) {
+            if (is_string($phone) && $phone !== '') {
+                return $phone;
+            }
+        }
+
+        return null;
     }
 
     private function timezoneFor(string $offeringId): string
@@ -283,6 +356,7 @@ final class ReceptionBooking extends Component
             ->leftJoin('doctor_profiles as d', 'd.id', '=', 'o.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
             ->where('o.provider_id', $this->provider)
+            ->where('o.branch_id', $this->branch)
             ->where('o.status', 'active')
             ->orderBy('s.name_ar')
             ->get([
@@ -318,8 +392,9 @@ final class ReceptionBooking extends Component
 
         $access = new ProviderAccess((string) $user->id);
 
-        return $access->hasRole($this->provider, 'provider_supervisor')
-            || $access->hasCapability($this->provider, 'operations');
+        // The grant is the branch's: a manager of one branch books there, not anywhere.
+        return $access->hasRole($this->provider, 'provider_supervisor', $this->branch)
+            || $access->mayActOnBranch($this->provider, 'operations', $this->branch);
     }
 
     private function actorId(): string

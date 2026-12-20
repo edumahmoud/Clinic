@@ -125,7 +125,7 @@ final class ShellContext
             $daily[] = [
                 'label' => __('app.nav.desk'),
                 'icon' => 'desk',
-                'route' => route('desk', ['provider' => $provider, 'branch' => $branch]),
+                'route' => route('desk', array_filter(['provider' => ProviderSlug::of($provider), 'branch' => $branch])),
                 'active' => request()->routeIs('desk'),
             ];
         }
@@ -190,7 +190,7 @@ final class ShellContext
             $admin[] = [
                 'label' => __('app.nav.finance'),
                 'icon' => 'finance',
-                'route' => route('finance', ['provider' => $provider, 'branch' => $branch]),
+                'route' => route('finance', array_filter(['provider' => ProviderSlug::of($provider), 'branch' => $branch])),
                 'active' => request()->routeIs('finance'),
             ];
         }

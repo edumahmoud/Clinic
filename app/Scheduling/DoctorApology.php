@@ -58,6 +58,17 @@ final class DoctorApology
             throw new ScheduleRefused('apology_window_invalid', 422);
         }
 
+        // The offering is this centre's, checked here rather than trusted from the
+        // caller: an id from another clinic must not close another clinic's diary.
+        $owned = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->exists();
+
+        if (! $owned) {
+            throw new ScheduleRefused('offering_not_found', 404);
+        }
+
         $cancelled = [];
         $voided = [];
         $needsRefund = [];

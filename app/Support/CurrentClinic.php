@@ -81,13 +81,13 @@ final class CurrentClinic
                 ->orderBy('code')
                 ->value('id');
 
-            return route('desk', ['provider' => $providerId, 'branch' => $branch]);
+            return route('desk', ['provider' => ProviderSlug::of($providerId), 'branch' => $branch]);
         }
 
         $isDoctor = DB::table('doctor_profiles')->where('user_id', $userId)->exists();
 
         return $isDoctor
             ? route('doctor.panel', ['provider' => $providerId])
-            : route('desk', ['provider' => $providerId]);
+            : route('desk', ['provider' => ProviderSlug::of($providerId)]);
     }
 }

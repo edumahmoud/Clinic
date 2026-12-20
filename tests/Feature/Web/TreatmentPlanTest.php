@@ -26,7 +26,7 @@ final class TreatmentPlanTest extends TestCase
     {
         $context = $this->context();
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->call('openPlan')
             ->assertSee(__('app.plan.opened'))
             ->set('itemServiceId', $context['service'])
@@ -55,7 +55,7 @@ final class TreatmentPlanTest extends TestCase
     {
         $context = $this->context();
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->call('openPlan')
             ->set('itemServiceId', $context['service'])
             ->call('addItem');
@@ -63,7 +63,7 @@ final class TreatmentPlanTest extends TestCase
         $item = (string) DB::table('treatment_plan_items')->where('provider_id', $context['provider'])->value('id');
         $obligationsBefore = DB::table('payment_obligations')->count();
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->set('linkChoice.'.$context['appointment'], $item)
             ->call('linkAppointment', $context['appointment'])
             ->assertSee(__('app.plan.visit_linked'));
@@ -88,14 +88,14 @@ final class TreatmentPlanTest extends TestCase
             null,
         );
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->call('openPlan')
             ->set('itemServiceId', $context['service'])
             ->call('addItem');
 
         $item = (string) DB::table('treatment_plan_items')->where('provider_id', $context['provider'])->value('id');
 
-        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
+        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'appointment' => $context['appointment']])
             ->set('linkChoice.'.$other, $item)
             ->call('linkAppointment', $other)
             ->assertSee(__('app.plan.refusals.appointment_not_on_plan'));

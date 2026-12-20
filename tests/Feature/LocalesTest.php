@@ -111,7 +111,7 @@ final class LocalesTest extends TestCase
         $base = $flatten($arabic);
         sort($base);
 
-        foreach (['en'] as $locale) {
+        foreach (['ar-EG', 'en'] as $locale) {
             /** @var array<string, mixed> $items */
             $items = require lang_path($locale.'/app.php');
             $keys = $flatten($items);

@@ -144,24 +144,30 @@ final class Outbox
             $recipients = array_merge($recipients, Recipients::desk($providerId));
         }
 
-        self::record(
-            $eventType,
-            'appointment',
-            $appointmentId,
-            [
-                'appointment_id' => $appointmentId,
-                'booking_reference' => $row['booking_reference'] ?? null,
-                'status' => $toStatus,
-                'previous_status' => $fromStatus,
-                'starts_at' => $row['starts_at'] ?? null,
-                'ends_at' => $row['ends_at'] ?? null,
-                'branch_id' => $row['branch_id'] ?? null,
-                'doctor_profile_id' => $row['doctor_profile_id'] ?? null,
-                'actor_role' => $actorRole,
-            ],
-            $recipients,
-            $providerId,
-        );
+        $payload = [
+            'appointment_id' => $appointmentId,
+            'booking_reference' => $row['booking_reference'] ?? null,
+            'status' => $toStatus,
+            'previous_status' => $fromStatus,
+            'starts_at' => $row['starts_at'] ?? null,
+            'ends_at' => $row['ends_at'] ?? null,
+            'branch_id' => $row['branch_id'] ?? null,
+            'doctor_profile_id' => $row['doctor_profile_id'] ?? null,
+            'actor_role' => $actorRole,
+        ];
+
+        // A confirmed booking carries the words the patient is sent, in the same event
+        // that records it: the channel that delivers it reads them here rather than
+        // rebuilding them, and the app and the desk produce the same message.
+        if ($eventType === self::BOOKED && BookingConfirmation::enabled()) {
+            $confirmation = BookingConfirmation::for($providerId, $appointmentId);
+
+            if ($confirmation !== null) {
+                $payload['confirmation'] = $confirmation;
+            }
+        }
+
+        self::record($eventType, 'appointment', $appointmentId, $payload, $recipients, $providerId);
     }
 
     public static function eventForTransition(?string $fromStatus, string $toStatus): ?string

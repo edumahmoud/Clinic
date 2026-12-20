@@ -73,7 +73,7 @@
                     </p>
 
                     <div class="form-actions">
-                        <a class="btn btn-secondary" href="{{ route('schedule', ['provider' => $provider, 'offering' => $offering['id']]) }}">
+                        <a class="btn btn-secondary" href="{{ route('schedule', \App\Support\OfferingAddress::parts($provider, (string) $offering['id']) ?? ['provider' => \App\Support\ProviderSlug::of($provider), 'doctor' => '', 'service' => '', 'branch' => '']) }}">
                             {{ __('app.availability.view_hours') }}
                         </a>
                         <span class="muted small">{{ __('app.schedule.managed_by_admin') }}</span>

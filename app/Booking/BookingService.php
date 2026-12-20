@@ -261,10 +261,12 @@ final class BookingService
                     // The same length the slot was cut to: the doctor's own consultation
                     // time, then the service's, then the deployment's default. A visit
                     // that says 30 while its slot was 20 is a lie the desk has to explain.
-                    'duration_minutes' => app(VisitDuration::class)->forOffering(
+                    'duration_minutes' => app(VisitDuration::class)->forVisit(
+                        $providerId,
+                        $offeringId,
                         (string) ($offeringRow['doctor_profile_id'] ?? ''),
-                        $offeringRow['duration_minutes'] ?? null,
-                    ),
+                        $startsAt->toDateTimeString(),
+                    )['minutes'],
                     // What the service was called the day it was booked. A rename later
                     // changes the catalogue, not the history.
                     'service_name_snapshot' => $this->serviceSnapshot($providerId, $offeringId),

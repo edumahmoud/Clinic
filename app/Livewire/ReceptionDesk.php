@@ -12,9 +12,11 @@ use App\Booking\AppointmentTransitions;
 use App\Booking\BranchTime;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
+use App\Notifications\BookingConfirmation;
 use App\Payments\ObligationService;
 use App\Support\Display;
 use App\Support\FeatureGate;
+use App\Support\Money;
 use App\Support\ShellContext;
 use App\Support\StaffPresence;
 use Carbon\CarbonImmutable;
@@ -342,15 +344,28 @@ final class ReceptionDesk extends Component
     }
 
     /** A typed amount, as minor units, or null when it is not a number. */
-    private function amountMinor(string $typed): ?int
+    /**
+     * Whether this member may open the branch's booking page.
+     */
+    private function mayBookHere(): bool
     {
-        $clean = str_replace([',', ' '], '', trim($typed));
+        $user = Auth::guard('web')->user();
 
-        if ($clean === '' || ! is_numeric($clean)) {
-            return null;
+        // A booking happens at a branch: a desk opened for the whole centre has no door
+        // to offer, because the page behind it needs the branch it books into.
+        if (! $user instanceof User || $this->branch === null || $this->branch === '') {
+            return false;
         }
 
-        return (int) round(((float) $clean) * 100);
+        $access = new ProviderAccess((string) $user->id);
+
+        return $access->hasRole($this->provider, 'provider_supervisor', $this->branch)
+            || $access->mayActOnBranch($this->provider, 'operations', $this->branch);
+    }
+
+    private function amountMinor(string $typed): ?int
+    {
+        return Money::toMinor($typed);
     }
 
     public function render(): mixed
@@ -380,6 +395,7 @@ final class ReceptionDesk extends Component
                 'a.ends_at',
                 'a.branch_id',
                 'pt.display_name as patient_name',
+                'pt.phone as patient_phone',
                 'du.name as doctor_name',
                 'b.name as branch_name',
                 // «جاي ليه»: the desk hands the patient to the doctor knowing what the
@@ -389,6 +405,21 @@ final class ReceptionDesk extends Component
                 'a.price_minor',
             ])
             ->map(static function (object $row) use ($timezone): array {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+
+                // The same seven lines the patient would be sent, ready for the desk to
+                // send from its own WhatsApp: no account, no template, no cost.
+                $confirmation = BookingConfirmation::message([
+                    'name' => $data['patient_name'] === null ? null : (string) $data['patient_name'],
+                    'doctor' => $data['doctor_name'] === null ? null : (string) $data['doctor_name'],
+                    'day' => CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone)->locale(app()->getLocale())->translatedFormat('l j F Y'),
+                    'time' => CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone)->format('H:i'),
+                    'price' => number_format(((int) ($data['price_minor'] ?? 0)) / 100, 2).' EGP',
+                    'reference' => $data['booking_reference'] === null ? null : (string) $data['booking_reference'],
+                    'branch' => $data['branch_name'] === null ? null : (string) $data['branch_name'],
+                ]);
+
                 /** @var array<string, mixed> $data */
                 $data = (array) $row;
                 $startsAt = CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone);
@@ -409,6 +440,8 @@ final class ReceptionDesk extends Component
                     'service_name' => $data['service_name'] === null ? null : (string) $data['service_name'],
                     'category_name' => $data['category_name'] === null ? null : (string) $data['category_name'],
                     'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
+                    'confirmation' => $confirmation,
+                    'whatsapp' => BookingConfirmation::waLink($data['patient_phone'] ?? null, $confirmation),
                     // Whether this visit's time is behind the desk: such a row is not
                     // work still waiting, and it leaves the working list below.
                     'past' => $endsAt->isPast(),
@@ -558,6 +591,8 @@ final class ReceptionDesk extends Component
             'branchName' => $names['branch'],
             'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
             'presence' => $presence,
+            // The booking door is offered only to a member the page behind it would let in.
+            'canBook' => $this->mayBookHere(),
         ]);
     }
 
