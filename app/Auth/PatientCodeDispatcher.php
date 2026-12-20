@@ -161,6 +161,25 @@ final class PatientCodeDispatcher
     }
 
     /** What became of one message, or null when no row carries that id. */
+    /**
+     * What the provider said about this message, or null when it said nothing.
+     *
+     * The status a client polls and the reason behind it are the same row, so they are
+     * read the same way: a client told "failed" is also told why, from the row.
+     */
+    public function reasonFor(string $id): ?string
+    {
+        foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {
+            $reason = DB::table($table)->where('id', $id)->value('failure_reason');
+
+            if (is_string($reason) && $reason !== '') {
+                return $reason;
+            }
+        }
+
+        return null;
+    }
+
     public function status(string $id): ?string
     {
         foreach ([self::REGISTRATION, self::SIGN_IN] as $table) {

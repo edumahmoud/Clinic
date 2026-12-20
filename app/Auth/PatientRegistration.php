@@ -114,7 +114,12 @@ final class PatientRegistration
             // only when it took the message, and the reason when it did not.
             'sent' => $delivery['status'] === 'sent',
             'delivery' => $delivery['status'] === 'sent' ? 'sent' : 'failed',
-            'failure_reason' => $delivery['status'] === 'sent' ? null : $delivery['reason'],
+            // The reason, in the closed set the client can act on, with the provider's
+            // own word kept beside it and a sentence a person can read.
+            'reason' => $delivery['status'] === 'sent' ? null : CodeRefusal::fromProvider($delivery['reason'], null),
+            'message' => $delivery['status'] === 'sent' ? null : CodeRefusal::message(CodeRefusal::fromProvider($delivery['reason'], null)),
+            'provider_code' => $delivery['status'] === 'sent' ? null : $delivery['reason'],
+            'failure_reason' => $delivery['status'] === 'sent' ? null : CodeRefusal::fromProvider($delivery['reason'], null),
             'demo_code' => $demo,
         ];
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Auth\AccountOnboarding;
+use App\Auth\CodeRefusal;
 use App\Auth\PatientCodeDispatcher;
 use App\Auth\PatientLogin;
 use App\Auth\PatientLoginRefused;
@@ -68,7 +69,12 @@ final class AccountOnboardingController extends Controller
             $issued = $this->login->issueOnboarding($user);
         } catch (PatientLoginRefused $refused) {
             return response()->json(
-                ['reason' => $refused->reason, 'message' => 'انتظر قليلًا قبل ما تطلب كود تاني.'],
+                [
+                    'reason' => $refused->reason,
+                    'message' => CodeRefusal::covers($refused->reason)
+                        ? CodeRefusal::message($refused->reason)
+                        : __('errors.code.code_limit_reached'),
+                ],
                 $refused->status,
                 $refused->retryAfter === null ? [] : ['Retry-After' => (string) $refused->retryAfter],
             );
@@ -76,10 +82,17 @@ final class AccountOnboardingController extends Controller
 
         $delivery = $this->sendNow($issued['delivery_id']);
 
+        $reason = $delivery['status'] === 'sent'
+            ? null
+            : CodeRefusal::fromProvider($delivery['reason'], null);
+
         $payload['delivery_id'] = $issued['delivery_id'];
         $payload['sent'] = $delivery['status'] === 'sent';
         $payload['delivery'] = $delivery['status'];
-        $payload['failure_reason'] = $delivery['reason'];
+        $payload['reason'] = $reason;
+        $payload['message'] = $reason === null ? null : CodeRefusal::message($reason);
+        $payload['provider_code'] = $reason === null ? null : $delivery['reason'];
+        $payload['failure_reason'] = $reason;
 
         $demoCode = $this->login->demoCodeFor($issued, $phone);
 

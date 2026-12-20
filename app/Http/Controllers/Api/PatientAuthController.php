@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Auth\CodeRefusal;
 use App\Auth\PatientCodeDispatcher;
 use App\Auth\PatientLogin;
 use App\Auth\PatientLoginRefused;
@@ -58,6 +59,12 @@ final class PatientAuthController extends Controller
         // with it.
         $delivery = $this->sendNow(PatientCodeDispatcher::SIGN_IN, $issued['delivery_id'] ?? null);
 
+        // A message that was not taken is a refusal, and a refusal has a reason: the
+        // provider's mapped into our closed set, or ours when we are the ones refusing.
+        $reason = $delivery['status'] === 'sent'
+            ? null
+            : CodeRefusal::fromProvider($delivery['reason'], null);
+
         // Anything an earlier request left behind is drained as well, so a message that
         // lost its request is not stuck until the cron finds it.
         $this->drainDeliveries();
@@ -77,7 +84,13 @@ final class PatientAuthController extends Controller
             // same, so this is not an oracle either.
             'sent' => $delivery['status'] === 'sent',
             'delivery' => $delivery['status'],
-            'failure_reason' => $delivery['reason'],
+            // Why, in a code the client can act on and a sentence a person can read.
+            // Null only when the provider took the message.
+            'reason' => $reason,
+            'message' => $reason === null ? null : CodeRefusal::message($reason),
+            // The provider's own word, unmapped: kept for support, never shown.
+            'provider_code' => $reason === null ? null : $delivery['reason'],
+            'failure_reason' => $reason,
         ];
 
         $demoCode = $this->login->demoCodeFor($issued, $phone);
@@ -156,10 +169,27 @@ final class PatientAuthController extends Controller
         $status = $dispatcher->status((string) $data['delivery_id']);
 
         if ($status === null) {
-            return response()->json(['delivery' => 'unknown'], 404);
+            return response()->json([
+                'delivery' => 'unknown',
+                'reason' => CodeRefusal::DELIVERY_UNKNOWN,
+                'message' => CodeRefusal::message(CodeRefusal::DELIVERY_UNKNOWN),
+            ], 404);
         }
 
-        return response()->json(['delivery' => $status]);
+        // A failure the client is polling for carries the same reason its first answer
+        // would have carried: a code that failed a minute later is still a code that
+        // failed for a reason, and the client must not be left to invent one.
+        if ($status !== 'sent') {
+            $reason = CodeRefusal::fromProvider($dispatcher->reasonFor((string) $data['delivery_id']), null);
+
+            return response()->json([
+                'delivery' => $status,
+                'reason' => $reason,
+                'message' => CodeRefusal::message($reason),
+            ]);
+        }
+
+        return response()->json(['delivery' => $status, 'reason' => null, 'message' => null]);
     }
 
     /**
@@ -349,7 +379,9 @@ final class PatientAuthController extends Controller
     {
         $body = [
             'reason' => $refused->reason,
-            'message' => $this->messageFor($refused->reason),
+            'message' => CodeRefusal::covers($refused->reason)
+                ? CodeRefusal::message($refused->reason)
+                : $this->messageFor($refused->reason),
         ];
 
         if ($refused->retryAfter !== null) {

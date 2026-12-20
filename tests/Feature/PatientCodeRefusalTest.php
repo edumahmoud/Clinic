@@ -1,0 +1,173 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Auth\CodeRefusal;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/**
+ * Every refusal on the code door names itself.
+ *
+ * A client that is only told "it did not work" invents the reason, and the invention is
+ * worse than the truth: the app told a patient their number could not receive WhatsApp
+ * while the provider had simply run out of credit. Each test here asserts the reason the
+ * client receives, so a client can never be left guessing again.
+ */
+final class PatientCodeRefusalTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_an_invalid_number_says_phone_invalid(): void
+    {
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => 'not-a-number'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.phone.0', 'phone_invalid');
+    }
+
+    public function test_a_second_request_inside_the_cooldown_says_code_recently_sent(): void
+    {
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000111'])->assertOk();
+
+        $again = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000111']);
+
+        $again->assertStatus(429)
+            ->assertJsonPath('reason', CodeRefusal::CODE_RECENTLY_SENT)
+            ->assertJsonPath('message', __('errors.code.code_recently_sent'))
+            ->assertJsonStructure(['reason', 'message', 'retry_after']);
+    }
+
+    public function test_the_hourly_limit_says_code_limit_reached(): void
+    {
+        $reasons = [];
+
+        // The limit is configuration, so it is walked rather than assumed: the door must
+        // answer with the limit's own reason whichever number it stops at.
+        for ($i = 0; $i < 12; $i++) {
+            $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000222']);
+            $reasons[] = $response->json('reason');
+
+            if ($response->status() === 429 && $response->json('reason') === CodeRefusal::CODE_LIMIT_REACHED) {
+                $response->assertJsonPath('message', __('errors.code.code_limit_reached'));
+
+                return;
+            }
+        }
+
+        $this->fail('The door never named the hourly limit; it answered: '.implode(', ', array_map(
+            static fn (mixed $reason): string => (string) $reason,
+            $reasons,
+        )));
+    }
+
+    public function test_a_provider_out_of_credit_says_credit_exhausted_and_keeps_its_own_code(): void
+    {
+        Config::set('services.authevo.key', 'test-key');
+
+        Http::fake([
+            '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'FREE_TRIAL_EXHAUSTED']], 422),
+        ]);
+
+        $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000333']);
+
+        // The number is fine and the account may exist: what failed is the clinic's
+        // provider, and the client is told exactly that instead of blaming the number.
+        $response->assertOk()
+            ->assertJsonPath('sent', false)
+            ->assertJsonPath('reason', CodeRefusal::PROVIDER_CREDIT_EXHAUSTED)
+            ->assertJsonPath('provider_code', 'FREE_TRIAL_EXHAUSTED')
+            ->assertJsonPath('message', __('errors.code.provider_credit_exhausted'))
+            ->assertJsonPath('failure_reason', CodeRefusal::PROVIDER_CREDIT_EXHAUSTED);
+    }
+
+    public function test_an_unknown_provider_refusal_says_provider_refused(): void
+    {
+        Config::set('services.authevo.key', 'test-key');
+
+        Http::fake([
+            '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'SOMETHING_NEW']], 500),
+        ]);
+
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000444'])
+            ->assertOk()
+            ->assertJsonPath('sent', false)
+            ->assertJsonPath('reason', CodeRefusal::PROVIDER_REFUSED)
+            ->assertJsonPath('provider_code', 'SOMETHING_NEW')
+            ->assertJsonPath('message', __('errors.code.provider_refused'));
+    }
+
+    public function test_no_provider_configured_says_channel_disabled(): void
+    {
+        Config::set('services.authevo.key', '');
+
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000555'])
+            ->assertOk()
+            ->assertJsonPath('sent', false)
+            ->assertJsonPath('reason', CodeRefusal::CHANNEL_DISABLED)
+            ->assertJsonPath('message', __('errors.code.channel_disabled'));
+    }
+
+    public function test_a_sent_code_carries_no_reason_at_all(): void
+    {
+        Config::set('services.authevo.key', 'test-key');
+
+        Http::fake([
+            '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
+        ]);
+
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000666'])
+            ->assertOk()
+            ->assertJsonPath('sent', true)
+            ->assertJsonPath('reason', null)
+            ->assertJsonPath('message', null)
+            ->assertJsonPath('provider_code', null);
+    }
+
+    public function test_every_reason_in_the_set_has_a_sentence_of_its_own_in_both_languages(): void
+    {
+        $reasons = [
+            CodeRefusal::PHONE_INVALID,
+            CodeRefusal::CODE_RECENTLY_SENT,
+            CodeRefusal::CODE_LIMIT_REACHED,
+            CodeRefusal::CODE_ATTEMPTS_EXHAUSTED,
+            CodeRefusal::CODE_EXPIRED,
+            CodeRefusal::CHANNEL_DISABLED,
+            CodeRefusal::PROVIDER_CREDIT_EXHAUSTED,
+            CodeRefusal::PROVIDER_RATE_LIMITED,
+            CodeRefusal::PROVIDER_NUMBER_UNREACHABLE,
+            CodeRefusal::PROVIDER_UNAVAILABLE,
+            CodeRefusal::PROVIDER_REFUSED,
+            CodeRefusal::DELIVERY_UNKNOWN,
+        ];
+
+        foreach ($reasons as $reason) {
+            foreach (['en', 'ar'] as $locale) {
+                app()->setLocale($locale);
+
+                $this->assertNotSame(
+                    __('errors.code.delivery_unknown'),
+                    __("errors.code.{$reason}"),
+                    "errors.code.{$reason} is missing in {$locale}",
+                );
+            }
+        }
+
+        app()->setLocale('ar');
+    }
+
+    public function test_the_provider_vocabulary_maps_into_the_closed_set(): void
+    {
+        $this->assertSame(CodeRefusal::PROVIDER_CREDIT_EXHAUSTED, CodeRefusal::fromProvider('FREE_TRIAL_EXHAUSTED'));
+        $this->assertSame(CodeRefusal::PROVIDER_RATE_LIMITED, CodeRefusal::fromProvider('TOO_MANY_REQUESTS'));
+        $this->assertSame(CodeRefusal::PROVIDER_NUMBER_UNREACHABLE, CodeRefusal::fromProvider('phone_not_on_whatsapp'));
+        $this->assertSame(CodeRefusal::CHANNEL_DISABLED, CodeRefusal::fromProvider('no_provider'));
+        $this->assertSame(CodeRefusal::PROVIDER_UNAVAILABLE, CodeRefusal::fromProvider('provider_unreachable'));
+        $this->assertSame(CodeRefusal::PROVIDER_REFUSED, CodeRefusal::fromProvider('SOMETHING_NEW'));
+        $this->assertSame(CodeRefusal::DELIVERY_UNKNOWN, CodeRefusal::fromProvider(null));
+        $this->assertSame(CodeRefusal::PROVIDER_RATE_LIMITED, CodeRefusal::fromProvider(null, 429));
+    }
+}
