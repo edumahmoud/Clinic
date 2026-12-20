@@ -4,28 +4,34 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  .................................
+  .....................................
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 337 files  
+    PASS   ......................................................... 341 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=159,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::present() return type has no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
- ------ ----------------------------------------------------------------------- 
-  Line   app/Http/Controllers/Api/PatientAppointmentController.php              
- ------ ----------------------------------------------------------------------- 
-  159    Method                                                                 
-         App\Http\Controllers\Api\PatientAppointmentController::present()       
-         return type has no value type specified in iterable type array.        
-         🪪  missingType.iterableValue                                          
-         💡  See:                                                               
-         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
-         terable-type                                                           
- ------ ----------------------------------------------------------------------- 
+::error file=app/Medical/MedicalOrders.php,line=33,col=0::Offset 'type' on array{type: string, title: string, notes?: string|null, visible_to_patient?: bool|null} on left side of ?? always exists and is not nullable.%0A🪪  nullCoalesce.offset: https://phpstan.org/error-identifiers/nullCoalesce.offset
+::error file=app/Medical/MedicalOrders.php,line=39,col=0::Offset 'title' on array{type: string, title: string, notes?: string|null, visible_to_patient?: bool|null} on left side of ?? always exists and is not nullable.%0A🪪  nullCoalesce.offset: https://phpstan.org/error-identifiers/nullCoalesce.offset
+::error file=app/Medical/MedicalOrders.php,line=56,col=0::Strict comparison using !== between string and null will always evaluate to true.%0A🪪  notIdentical.alwaysTrue: https://phpstan.org/error-identifiers/notIdentical.alwaysTrue
+ ------ ----------------------------------------------------------------- 
+  Line   app/Medical/MedicalOrders.php                                    
+ ------ ----------------------------------------------------------------- 
+  33     Offset 'type' on array{type: string, title: string, notes?:      
+         string|null, visible_to_patient?: bool|null} on left side of ??  
+         always exists and is not nullable.                               
+         🪪  nullCoalesce.offset                                          
+  39     Offset 'title' on array{type: string, title: string, notes?:     
+         string|null, visible_to_patient?: bool|null} on left side of ??  
+         always exists and is not nullable.                               
+         🪪  nullCoalesce.offset                                          
+  56     Strict comparison using !== between string and null will always  
+         evaluate to true.                                                
+         🪪  notIdentical.alwaysTrue                                      
+ ------ ----------------------------------------------------------------- 
 
 
- [ERROR] Found 1 error                                                          
+ [ERROR] Found 3 errors                                                         
 
 === tests log (tail) ===
 no tests log

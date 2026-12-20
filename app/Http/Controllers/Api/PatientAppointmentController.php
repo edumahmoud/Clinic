@@ -149,12 +149,9 @@ final class PatientAppointmentController extends Controller
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array<string, mixed>
-     */
-    /**
-     * @param  array<string, mixed>  $row
      * @param  array<string, true>  $withRecord
      * @param  array<string, array{at: string, reason: string|null}>  $history
+     * @return array<string, mixed>
      */
     private function present(array $row, array $withRecord = [], array $history = []): array
     {

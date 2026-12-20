@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MedicalOrderController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\MeMembershipController;
@@ -188,6 +189,14 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.medical-record.store');
             Route::get('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForStaff'])
                 ->name('providers.medical-record.show');
+
+            // What the doctor asked the patient to do next: a lab test, an image, a
+            // procedure. Written by the visit's doctor or the clinical capability, read
+            // by the same people, and the patient reads the visible ones.
+            Route::get('providers/{provider}/appointments/{appointment}/orders', [MedicalOrderController::class, 'index'])
+                ->name('providers.medical-orders.index');
+            Route::post('providers/{provider}/appointments/{appointment}/orders', [MedicalOrderController::class, 'store'])
+                ->name('providers.medical-orders.store');
             Route::post('providers/{provider}/medical-records/{record}/corrections', [MedicalRecordController::class, 'correct'])
                 ->middleware('gate:G-05')
                 ->name('providers.medical-record.correct');
@@ -363,6 +372,8 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.appointments.obligation');
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
             ->name('me.appointments.medical-record');
+        Route::get('me/appointments/{appointment}/orders', [MedicalOrderController::class, 'forPatient'])
+            ->name('me.appointments.orders');
 
         // A patient reads the attachments of their own record through their own
         // appointment: no provider membership is involved.
