@@ -335,6 +335,51 @@ final class ProviderStaff
     }
 
     /**
+     * The visits a member still has ahead of them.
+     *
+     * This is what a manager has to see before suspending somebody: the visits stay
+     * confirmed, so the count and the dates are the decision, not a footnote.
+     *
+     * @return array<int, array{id: string, starts_at: string, patient: string}>
+     */
+    public function upcomingAppointments(string $providerId, string $membershipId): array
+    {
+        $userId = DB::table('provider_memberships')
+            ->where('provider_id', $providerId)
+            ->where('id', $membershipId)
+            ->value('user_id');
+
+        if ($userId === null) {
+            throw new StaffRefused('membership_not_found', 404);
+        }
+
+        $doctorProfileId = DB::table('doctor_profiles')
+            ->where('user_id', (string) $userId)
+            ->value('id');
+
+        if ($doctorProfileId === null) {
+            return [];
+        }
+
+        return DB::table('appointments as a')
+            ->leftJoin('patients as p', 'p.id', '=', 'a.patient_id')
+            ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
+            ->where('a.provider_id', $providerId)
+            ->where('a.doctor_profile_id', (string) $doctorProfileId)
+            ->whereIn('a.status', ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in'])
+            ->where('a.starts_at', '>=', now())
+            ->orderBy('a.starts_at')
+            ->limit(50)
+            ->get(['a.id', 'a.starts_at', 'u.name as patient_name'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'starts_at' => (string) $row->starts_at,
+                'patient' => (string) ($row->patient_name ?? ''),
+            ])
+            ->all();
+    }
+
+    /**
      * Suspension takes effect on the next request: the membership status is what
      * ProviderAccess resolves, so the same token that worked a moment ago now gets
      * 403 without waiting for anything to expire.
@@ -360,6 +405,21 @@ final class ProviderStaff
                 ->where('provider_id', $providerId)
                 ->where('id', $membershipId)
                 ->update(['status' => 'suspended', 'updated_at' => now()]);
+
+            // A suspended doctor must stop receiving new bookings, so the offerings they
+            // are sold through leave the marketplace with them. The visits already booked
+            // stay confirmed: they are the clinic's to move, not to erase.
+            $doctorProfileId = DB::table('doctor_profiles')
+                ->where('user_id', (string) $membership['user_id'])
+                ->value('id');
+
+            if ($doctorProfileId !== null) {
+                DB::table('doctor_service_branches')
+                    ->where('provider_id', $providerId)
+                    ->where('doctor_profile_id', (string) $doctorProfileId)
+                    ->where('status', 'active')
+                    ->update(['status' => 'inactive', 'updated_at' => now()]);
+            }
         });
 
         return $this->member($providerId, $membershipId);

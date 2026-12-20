@@ -291,6 +291,14 @@
                     <div class="gate" role="alert">
                         <div>
                             <p>{{ __('app.admin.suspend_confirm') }}</p>
+                            @if ($suspendInfo !== [])
+                                <p>{{ __('app.admin.suspend_visits', ['count' => count($suspendInfo)]) }}</p>
+                                <ul class="small">
+                                    @foreach (array_slice($suspendInfo, 0, 5) as $visit)
+                                        <li>{{ $visit['starts_at'] }} — {{ $visit['patient'] }}</li>
+                                    @endforeach
+                                </ul>
+                            @endif
                             <div class="row">
                                 <button type="button" class="btn btn-sm btn-danger" data-guard
                                         wire:click="suspendMember">{{ __('app.admin.suspend_yes') }}</button>

@@ -42,6 +42,9 @@ final class Outbox
 
     public const MEDICAL_RECORD_WRITTEN = 'medical_record.written';
 
+    /** The doctor cannot keep the visit, so the patient is asked for a new time. */
+    public const NEEDS_RESCHEDULE = 'appointment.needs_reschedule';
+
     /**
      * @param  array<string, mixed>  $payload
      * @param  array<int, string|null>  $recipients
@@ -88,6 +91,26 @@ final class Outbox
      * history table is the one place every accepted transition passes through, so
      * this is the one place that has to know the mapping.
      */
+    /**
+     * A visit whose doctor was suspended: the patient is asked to pick another time
+     * instead of finding a cancelled appointment and no explanation.
+     */
+    public static function recordNeedsReschedule(
+        string $providerId,
+        string $appointmentId,
+        string $patientUserId,
+        string $startsAt,
+    ): void {
+        self::record(
+            self::NEEDS_RESCHEDULE,
+            'appointment',
+            $appointmentId,
+            ['starts_at' => $startsAt],
+            [$patientUserId],
+            $providerId,
+        );
+    }
+
     public static function recordTransition(
         string $providerId,
         string $appointmentId,

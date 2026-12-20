@@ -398,4 +398,35 @@ final class ClinicAdminTest extends TestCase
         $this->assertSame(['finance', 'operations'], $capabilities);
     }
 
+
+    public function test_suspending_a_doctor_closes_their_offerings_and_asks_the_patient_to_move(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $doctor);
+        $doctorProfile = $this->makeDoctorProfile($doctor);
+        $service = $this->makeService($provider);
+        $offering = $this->makeOffering($provider, $branch, $doctorProfile, $service);
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctorProfile, $patient, null);
+
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $screen = Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->call('askSuspend', $membershipId)
+            ->assertSee(__('app.admin.suspend_visits', ['count' => 1]));
+
+        $screen->call('suspendMember')
+            ->assertSee(__('app.admin.member_suspended_with_visits', ['count' => 1]));
+
+        $this->assertSame('suspended', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
+        $this->assertSame('inactive', (string) DB::table('doctor_service_branches')->where('id', $offering)->value('status'));
+
+        // The visit stays confirmed: it is the clinic's to move, not to erase.
+        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.needs_reschedule')->count());
+    }
+
 }

@@ -294,6 +294,8 @@ return [
         'activate_member' => 'Activate',
         'suspend_confirm' => 'Suspending this member closes their access to the centre on the next request. Names and past visits stay as they are. Go ahead?',
         'suspend_yes' => 'Yes, suspend',
+        'suspend_visits' => 'They have :count upcoming visits that stay as they are — tell the desk to move them:',
+        'member_suspended_with_visits' => 'The member is suspended. :count upcoming visits were flagged to their patients for rescheduling.',
         'member_suspended' => 'The member is suspended.',
         'member_activated' => 'The member is active again.',
         'title' => 'Clinic setup',

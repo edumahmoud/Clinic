@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Audit\AuditLog;
+use App\Notifications\Outbox;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Services\DoctorRegistration;
@@ -105,6 +106,14 @@ final class ClinicAdmin extends Component
 
     /** The member whose suspension is waiting for a second click. */
     public ?string $confirmingSuspend = null;
+
+    /**
+     * The visits the member still has ahead of them, loaded when the manager asks to
+     * suspend: they stay confirmed, so they are the decision, not a footnote.
+     *
+     * @var array<int, array{id: string, starts_at: string, patient: string}>
+     */
+    public array $suspendInfo = [];
 
     public function mount(string $provider): void
     {
@@ -408,18 +417,20 @@ final class ClinicAdmin extends Component
     /**
      * Suspension asks first: the second click is the manager saying they meant it.
      */
-    public function askSuspend(string $membershipId): void
+    public function askSuspend(string $membershipId, ProviderStaff $staff): void
     {
         $this->notice = null;
         $this->refusal = null;
         $this->resetFor = null;
         $this->editing = null;
+        $this->suspendInfo = $staff->upcomingAppointments($this->provider, $membershipId);
         $this->confirmingSuspend = $membershipId;
     }
 
     public function cancelSuspend(): void
     {
         $this->confirmingSuspend = null;
+        $this->suspendInfo = [];
     }
 
     public function suspendMember(ProviderStaff $staff): void
@@ -463,6 +474,23 @@ final class ClinicAdmin extends Component
             return;
         }
 
+        // The visits stay confirmed and the doctor stops taking new ones, so every patient
+        // with a visit ahead of them is told to pick another time instead of discovering a
+        // cancelled appointment.
+        foreach ($this->suspendInfo as $visit) {
+            $patientUserId = (string) DB::table('appointments as a')
+                ->join('patients as p', 'p.id', '=', 'a.patient_id')
+                ->where('a.id', (string) $visit['id'])
+                ->value('p.user_id');
+
+            if ($patientUserId !== '') {
+                Outbox::recordNeedsReschedule($this->provider, (string) $visit['id'], $patientUserId, (string) $visit['starts_at']);
+            }
+        }
+
+        $moved = count($this->suspendInfo);
+        $this->suspendInfo = [];
+
         (new AuditLog)->record(
             $this->provider,
             (string) $user->id,
@@ -471,10 +499,12 @@ final class ClinicAdmin extends Component
             'provider_membership',
             $membershipId,
             ['status' => 'active'],
-            ['status' => 'suspended'],
+            ['status' => 'suspended', 'upcoming_visits' => $moved],
         );
 
-        $this->notice = __('app.admin.member_suspended');
+        $this->notice = $moved === 0
+            ? __('app.admin.member_suspended')
+            : __('app.admin.member_suspended_with_visits', ['count' => $moved]);
     }
 
     public function activateMember(string $membershipId, ProviderStaff $staff): void
