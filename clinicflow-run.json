@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "receipt4.patch",
-  "commit_message": "Run the receipt patch",
+  "patch_file": "receiptfix.patch",
+  "commit_message": "Run the receipt fix",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 159
+  "attempt": 160
 }
