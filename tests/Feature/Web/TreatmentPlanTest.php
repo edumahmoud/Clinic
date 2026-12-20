@@ -106,13 +106,19 @@ final class TreatmentPlanTest extends TestCase
     public function test_only_a_doctor_opens_the_plan_screen(): void
     {
         $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $service = $this->makeService($provider, 'ENDO');
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $patient = $this->makePatient();
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null);
+
+        // A member of the centre, but not a doctor: the plan is a doctor's screen.
         $user = $this->makeUser();
         $this->makeMembership($provider, $user);
         $this->actingAs(User::query()->findOrFail($user));
 
-        $patient = $this->makePatient();
-
-        $this->get('/app/doctor/'.$provider.'/patients/'.$patient.'/plan')->assertForbidden();
+        $this->get('/app/doctor/'.$provider.'/appointments/'.$appointment.'/plan')->assertForbidden();
     }
 
     /**

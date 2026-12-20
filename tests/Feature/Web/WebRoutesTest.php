@@ -31,7 +31,8 @@ final class WebRoutesTest extends TestCase
         $this->get('/app/desk/'.$context['provider'].'/'.$context['branch'])->assertOk();
         $this->get('/app/team')->assertOk();
         $this->get('/app/finance/'.$context['provider'])->assertOk();
-        $this->get('/app/schedule/'.$context['provider'].'/'.$context['offering'])->assertOk();
+        // An old uuid link lands on the slug it now names.
+        $this->followingRedirects()->get('/app/schedule/'.$context['provider'].'/'.$context['offering'])->assertOk();
     }
 
     public function test_a_guest_is_sent_to_the_sign_in_screen_by_every_screen(): void
