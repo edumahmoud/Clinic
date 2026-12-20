@@ -236,8 +236,9 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('provider.capability:operations')
                 ->name('providers.appointments.index');
             // One visit, for the screen behind a row on the desk's list.
+            // The branch rule lives in the controller, because the grant that opens a
+            // visit is the one on that visit's own branch, not a provider-wide one.
             Route::get('providers/{provider}/appointments/{appointment}', [ProviderAppointmentController::class, 'show'])
-                ->middleware('provider.capability:operations')
                 ->name('providers.appointments.show');
             // What the desk owes the visit, read before it collects: the amount, what is
             // already paid, and what is left. Additive; the patient's own read is separate.
