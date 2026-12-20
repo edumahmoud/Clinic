@@ -43,6 +43,13 @@ final class AddProviderMemberRequest extends FormRequest
             'capabilities' => ['sometimes', 'array'],
             'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
             'branch_id' => ['nullable', 'uuid'],
+            // What the clinic calls the post, for a member of the desk only.
+            'job_title' => ['nullable', 'string', 'max:80'],
+            // A doctor arrives with the number the syndicate gave them and the
+            // speciality the centre files them under; both are the doctor's, not the
+            // member's, so they are written after the membership exists.
+            'syndicate_number' => ['nullable', 'string', 'max:40'],
+            'specialty_id' => ['nullable', 'uuid'],
         ];
     }
 }
