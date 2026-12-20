@@ -323,6 +323,20 @@
             @if ($members === [])
                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_staff') }}</p></div>
             @else
+                <div class="card-body tight">
+                    <div class="row wrap">
+                        @foreach (['all', 'doctor', 'booking_employee', 'provider_supervisor'] as $key)
+                            <button type="button" class="btn btn-sm {{ $teamFilter === $key ? '' : 'btn-secondary' }}"
+                                    wire:click="$set('teamFilter', '{{ $key }}')">
+                                {{ $key === 'all' ? __('app.admin.team_all') : __('app.roles.'.$key) }}
+                                <span class="num">{{ $teamCounts[$key] ?? 0 }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+                @if ($team === [])
+                    <div class="card-body"><p class="muted small">{{ __('app.admin.team_none') }}</p></div>
+                @else
                 <div class="table-wrap"><table class="table">
                     <thead>
                         <tr>
@@ -334,9 +348,14 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($members as $member)
+                        @foreach ($team as $member)
                             <tr wire:key="member-{{ $member['membership_id'] }}">
-                                <td>{{ $member['user']['name'] ?? '—' }}</td>
+                                <td>
+                                    {{ $member['user']['name'] ?? '—' }}
+                                    @if (($member['specialty'] ?? null) !== null)
+                                        <br><small class="muted">{{ $member['specialty'] }}</small>
+                                    @endif
+                                </td>
                                 <td>{{ $member['user']['email'] ?? '—' }}</td>
                                 <td>
                                     <span class="row wrap">
@@ -381,6 +400,7 @@
                         @endforeach
                     </tbody>
                 </table></div>
+                @endif
             @endif
 
             @if ($editing !== null)

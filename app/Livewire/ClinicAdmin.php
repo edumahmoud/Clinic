@@ -119,6 +119,9 @@ final class ClinicAdmin extends Component
     /** What the clinic calls the post: reception, call centre, or a name of its own. */
     public string $memberJobTitle = 'استقبال';
 
+    /** Which role the team list is narrowed to: `all`, or one of the roles below. */
+    public string $teamFilter = 'all';
+
     /** How the logo appears on the sign-in page: the centre's choice, not the screen's. */
     public string $logoSize = 'medium';
 
@@ -1036,6 +1039,23 @@ final class ClinicAdmin extends Component
 
         $members = (new ProviderStaff)->members($this->provider);
 
+        // The team is one list in categories: the manager narrows it to the doctors, the
+        // desk or the supervisors instead of reading every name to find one.
+        $teamCounts = ['all' => count($members)];
+
+        foreach ($members as $member) {
+            foreach ($member['roles'] as $role) {
+                $teamCounts[$role] = ($teamCounts[$role] ?? 0) + 1;
+            }
+        }
+
+        $team = $this->teamFilter === 'all'
+            ? $members
+            : array_values(array_filter(
+                $members,
+                fn (array $member): bool => in_array($this->teamFilter, $member['roles'], true),
+            ));
+
         $offerings = DB::table('doctor_service_branches as o')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('branches as b', 'b.id', '=', 'o.branch_id')
@@ -1069,6 +1089,9 @@ final class ClinicAdmin extends Component
             'services' => $services,
             'specialties' => $specialties,
             'members' => $members,
+            'team' => $team,
+            'teamCounts' => $teamCounts,
+            'teamFilter' => $this->teamFilter,
             'offerings' => $offerings,
             'section' => $this->section,
             'sectionHeading' => $this->sectionHeading(),

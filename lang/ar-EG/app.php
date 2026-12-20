@@ -321,6 +321,8 @@ return [
         'no_staff' => 'مفيش أعضاء غيرك.',
         'add_member' => 'ضيف عضو',
         'job_title' => 'المسمى الوظيفي',
+        'team_all' => 'الكل',
+        'team_none' => 'مفيش حد في الفئة دي.',
         'job_title_hint' => 'استقبال أو كول سنتر أو أي مسمى تاني',
         'job_titles' => [
             'reception' => 'استقبال',

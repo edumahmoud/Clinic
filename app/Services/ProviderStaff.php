@@ -50,6 +50,13 @@ final class ProviderStaff
         $memberships = DB::table('provider_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
             ->leftJoin('doctor_profiles as d', 'd.user_id', '=', 'm.user_id')
+            // A doctor's specialty is the clinic's own list, held on the affiliation:
+            // the team list names it next to the doctor, so it comes with the row.
+            ->leftJoin('doctor_affiliations as a', function ($join) use ($providerId): void {
+                $join->on('a.doctor_profile_id', '=', 'd.id')
+                    ->where('a.provider_id', '=', $providerId);
+            })
+            ->leftJoin('specialties as sp', 'sp.id', '=', 'a.specialty_id')
             ->where('m.provider_id', $providerId)
             ->orderBy('u.name')
             ->get([
@@ -62,6 +69,7 @@ final class ProviderStaff
                 'u.email',
                 'd.license_number',
                 'm.job_title',
+                'sp.name as specialty',
             ]);
 
         $ids = $memberships->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
@@ -87,6 +95,7 @@ final class ProviderStaff
                 ],
                 'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
                 'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
+                'specialty' => $member['specialty'] === null ? null : (string) $member['specialty'],
                 'status' => (string) $member['status'],
                 'roles' => $roles[$id] ?? [],
                 'capabilities' => $capabilities[$id] ?? [],

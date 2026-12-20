@@ -321,6 +321,8 @@ return [
         'no_staff' => 'No members besides you.',
         'add_member' => 'Add a member',
         'job_title' => 'Job title',
+        'team_all' => 'All',
+        'team_none' => 'Nobody in this category.',
         'job_title_hint' => 'Reception, call centre, or any title of your own',
         'job_titles' => [
             'reception' => 'Reception',
