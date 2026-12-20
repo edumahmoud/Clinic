@@ -28,6 +28,7 @@ import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:clinicflow/features/marketplace/ui/clinic_page.dart';
 import 'package:clinicflow/features/marketplace/ui/search_page.dart';
 import 'package:clinicflow/features/profile/ui/account_page.dart';
+import 'package:clinicflow/features/shell/ui/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -790,6 +791,69 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/26_doctors_ar.png'),
+    );
+  });
+
+  // The bar with its longest label chosen: the English "My appointments" is
+  // wider than its tab, and the chosen weight is the widest it gets, so this
+  // is the shot that proves the word is not cut when it is the open tab.
+  testWidgets('golden: the bar, longest label chosen, English', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'Itqan Dental Center',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'Itqan Dental Center',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('en'));
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(const AppShell(initialIndex: 3)),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/71_bar_longest_en.png'),
+    );
+  });
+
+  testWidgets('golden: the bar, appointments chosen, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'مركز إتقان لطب الأسنان',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(const AppShell(initialIndex: 3)),
+    );
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/72_bar_appointments_ar.png'),
     );
   });
 

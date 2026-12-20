@@ -255,22 +255,22 @@ class _BottomBar extends StatelessWidget {
     BuildContext context,
     List<_Destination> destinations,
     double itemWidth,
+    TextStyle style,
   ) {
     final TextDirection direction = Directionality.of(context);
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final double room = itemWidth - 6;
     double scale = 1;
+    // Measured with the label's own font and with the weight the chosen tab
+    // uses, because the chosen one is the widest: an estimate from a style the
+    // label never wears cut the last word off in English.
+    final TextStyle measured = style.copyWith(fontWeight: FontWeight.w600);
     for (final _Destination destination in destinations) {
       final TextPainter painter = TextPainter(
-        text: TextSpan(
-          text: destination.label,
-          style: const TextStyle(
-            fontSize: _TabButton._labelSize,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+        text: TextSpan(text: destination.label, style: measured),
         textDirection: direction,
         textScaler: scaler,
+        maxLines: 1,
       )..layout();
       if (painter.width > room && painter.width > 0) {
         final double fit = room / painter.width;
@@ -318,10 +318,18 @@ class _BottomBar extends StatelessWidget {
                   builder: (BuildContext context, BoxConstraints constraints) {
                     final double itemWidth =
                         constraints.maxWidth / (count == 0 ? 1 : count);
+                    final TextStyle labelStyle =
+                        (Theme.of(context).textTheme.labelSmall ??
+                                const TextStyle())
+                            .copyWith(
+                              fontSize: _TabButton._labelSize,
+                              height: 1.1,
+                            );
                     final double labelScale = _labelScale(
                       context,
                       destinations,
                       itemWidth,
+                      labelStyle,
                     );
                     return Row(
                       children: <Widget>[
@@ -413,7 +421,22 @@ class _TabButton extends StatelessWidget {
                         fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                         color: active ? AppColors.primary : _idle,
                       ),
-              child: Text(destination.label, maxLines: 1),
+              // The label is given the tab's whole width and is scaled down to
+              // it, never cut: a word that does not fit shrinks by the same
+              // amount as every other label, and the bar's height never moves
+              // because the line's box is fixed.
+              child: SizedBox(
+                height: 14,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    destination.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
             ),
           ],
         ),
