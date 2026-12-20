@@ -11,9 +11,6 @@ use App\Livewire\DoctorPanel;
 use App\Livewire\FinanceScreen;
 use App\Livewire\Login;
 use App\Livewire\MedicalRecordScreen;
-use App\Livewire\Patient\PatientAppointments;
-use App\Livewire\Patient\PatientBook;
-use App\Livewire\Patient\PatientLogin;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
 use App\Livewire\WorkspaceHome;
@@ -55,8 +52,9 @@ Route::get('locale/{locale}', LocaleController::class)->name('locale.switch');
 Route::middleware('guest')->group(function (): void {
     Route::get('login', Login::class)->name('login');
 
-    // A patient signs in with their phone and a one-time code.
-    Route::get('patient/login', PatientLogin::class)->name('patient.login');
+    // The patient's surface is the app. The web says so once, here, and the three
+    // patient routes below point at it instead of pretending to be a second client.
+    Route::view('patient/app', 'patient.use-app')->name('patient.app');
 });
 
 // `password.fresh` holds an account created with an administrator's temporary
@@ -71,10 +69,11 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
 
     Route::get('app', WorkspaceHome::class)->name('app.home');
 
-    // The patient's own portal: their visits and their booking. Both read and write
-    // through the same services the API uses, and ownership is patients.user_id.
-    Route::get('patient/appointments', PatientAppointments::class)->name('patient.appointments');
-    Route::get('patient/book', PatientBook::class)->name('patient.book');
+    // Closed on the web on purpose: a patient's visits and booking live in the app, and
+    // these paths keep working as a pointer to it so an old link is not a dead end.
+    Route::redirect('patient/login', '/patient/app');
+    Route::redirect('patient/appointments', '/patient/app');
+    Route::redirect('patient/book', '/patient/app');
 
     // The desk: one branch's day. Which branch a person may open is decided by
     // ProviderAccess inside the component, from the grant, not from the URL.

@@ -47,6 +47,11 @@ return [
         'by' => 'By',
         'patient' => 'Patient',
     ],
+    'patient_app' => [
+        'title' => 'The app is where patients go',
+        'hint' => 'Booking, visits and the medical record all live in the ClinicFlow app. Clinic staff sign in on the web.',
+        'download' => 'Get the app',
+    ],
     'patient' => [
         'login_title' => 'Patient sign in',
         'login_hint' => 'Enter your mobile number and we send a six-digit code. No password needed.',
