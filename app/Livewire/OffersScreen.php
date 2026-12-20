@@ -7,9 +7,9 @@ namespace App\Livewire;
 use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use App\Models\User;
+use App\Support\DateField;
 use App\Support\ShellContext;
 use Carbon\CarbonImmutable;
-use DateTimeImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,6 +26,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class OffersScreen extends Component
 {
+    use DateField;
+
     public string $name = '';
 
     /** percent | amount */
@@ -69,71 +71,32 @@ final class OffersScreen extends Component
         $this->endsOn = self::shownDate($this->endsAt);
     }
 
-    /**
-     * A date as the screen shows it: day, month, year.
-     *
-     * A native date control is drawn in the browser's own language, which put
-     * MM/DD/YYYY in front of an Arabic centre. The field is text, so the order the
-     * centre reads is the order it sees.
-     */
-    public static function shownDate(string $iso): string
-    {
-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $iso);
-
-        return $date === false ? '' : $date->format('d/m/Y');
-    }
-
-    /** Day/month/year as typed, an ISO date accepted too, or null when it is not a date. */
-    public static function readDate(string $text): ?string
-    {
-        $text = trim($text);
-
-        if ($text === '') {
-            return null;
-        }
-
-        foreach (['!d/m/Y', '!d-m-Y', '!Y-m-d'] as $format) {
-            $date = DateTimeImmutable::createFromFormat($format, $text);
-
-            if ($date === false) {
-                continue;
-            }
-
-            $problems = DateTimeImmutable::getLastErrors();
-
-            if (is_array($problems) && ($problems['warning_count'] > 0 || $problems['error_count'] > 0)) {
-                continue;
-            }
-
-            return $date->format('Y-m-d');
-        }
-
-        return null;
-    }
-
     public function updatedStartsOn(string $value): void
     {
         $this->startsAt = self::readDate($value) ?? '';
 
-        $this->noteUnreadableDate('startsOn', $value);
+        $this->reportDate('startsOn', $value);
     }
 
     public function updatedEndsOn(string $value): void
     {
         $this->endsAt = self::readDate($value) ?? '';
 
-        $this->noteUnreadableDate('endsOn', $value);
+        $this->reportDate('endsOn', $value);
     }
 
-    private function noteUnreadableDate(string $field, string $value): void
+    /** Say, on the field itself, that what was typed is not a date. */
+    private function reportDate(string $field, string $value): void
     {
-        if (trim($value) === '' || self::readDate($value) !== null) {
+        $message = self::dateFieldMessage($value);
+
+        if ($message === null) {
             $this->resetErrorBag($field);
 
             return;
         }
 
-        $this->addError($field, __('app.offers.date_invalid'));
+        $this->addError($field, $message);
     }
 
     public function create(): void

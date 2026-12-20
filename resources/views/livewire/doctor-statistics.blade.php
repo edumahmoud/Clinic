@@ -29,13 +29,17 @@
                     <option value="custom">{{ __('app.stats.periods.custom') }}</option>
                 </select>
             </div>
-            <div class="field">
-                <label for="from">{{ __('app.stats.from') }}</label>
-                <input id="from" type="date" wire:model="from">
+            <div class="field @if ($errors->has('fromOn') || $errors->has('from')) has-error @endif">
+                <label for="from">{{ __('app.stats.from') }} <span class="hint">{{ __('app.dates.hint') }}</span></label>
+                <input id="from" type="text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="31/12/2026" wire:model="fromOn">
+                @error('fromOn') <span class="error">{{ $message }}</span> @enderror
+                @error('from') <span class="error">{{ $message }}</span> @enderror
             </div>
-            <div class="field">
-                <label for="to">{{ __('app.stats.to') }}</label>
-                <input id="to" type="date" wire:model="to">
+            <div class="field @if ($errors->has('toOn') || $errors->has('to')) has-error @endif">
+                <label for="to">{{ __('app.stats.to') }} <span class="hint">{{ __('app.dates.hint') }}</span></label>
+                <input id="to" type="text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="31/12/2026" wire:model="toOn">
+                @error('toOn') <span class="error">{{ $message }}</span> @enderror
+                @error('to') <span class="error">{{ $message }}</span> @enderror
             </div>
 
             @if ($isSupervisor)

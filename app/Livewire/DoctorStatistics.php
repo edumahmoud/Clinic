@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Authorization\ProviderAccess;
 use App\Models\User;
 use App\Reports\DoctorStats;
+use App\Support\DateField;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app')]
 final class DoctorStatistics extends Component
 {
+    use DateField;
+
     public string $provider = '';
 
     /** The doctor whose figures are shown; a doctor's own profile is fixed. */
@@ -36,6 +39,11 @@ final class DoctorStatistics extends Component
     public string $from = '';
 
     public string $to = '';
+
+    /** The same two dates as the screen shows them: day/month/year. */
+    public string $fromOn = '';
+
+    public string $toOn = '';
 
     public function mount(string $provider, ?string $doctor = null): void
     {
@@ -70,6 +78,22 @@ final class DoctorStatistics extends Component
         $today = CarbonImmutable::now($this->timezone());
         $this->from = $today->startOfMonth()->toDateString();
         $this->to = $today->toDateString();
+        $this->fromOn = self::shownDate($this->from);
+        $this->toOn = self::shownDate($this->to);
+    }
+
+    public function updatedFromOn(string $value): void
+    {
+        $this->from = self::readDate($value) ?? '';
+
+        $this->reportDate('fromOn', $value);
+    }
+
+    public function updatedToOn(string $value): void
+    {
+        $this->to = self::readDate($value) ?? '';
+
+        $this->reportDate('toOn', $value);
     }
 
     public function setPeriod(string $period): void
@@ -86,6 +110,23 @@ final class DoctorStatistics extends Component
         };
 
         $this->to = $today->toDateString();
+
+        $this->fromOn = self::shownDate($this->from);
+        $this->toOn = self::shownDate($this->to);
+    }
+
+    /** Say, on the field itself, that what was typed is not a date. */
+    private function reportDate(string $field, string $value): void
+    {
+        $message = self::dateFieldMessage($value);
+
+        if ($message === null) {
+            $this->resetErrorBag($field);
+
+            return;
+        }
+
+        $this->addError($field, $message);
     }
 
     public function render(): mixed

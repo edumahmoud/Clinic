@@ -647,8 +647,6 @@ return [
         'field_branch' => 'Branch',
         'field_from' => 'From',
         'field_to' => 'To',
-        'date_hint' => '(day/month/year)',
-        'date_invalid' => 'Write the date as day/month/year, for example 31/12/2026.',
         'field_max' => 'Maximum uses (optional)',
         'create' => 'Add the offer',
         'empty' => 'No offers yet',
@@ -662,5 +660,9 @@ return [
         'statuses' => ['active' => 'Active', 'paused' => 'Paused'],
         'percent_value' => ':value% off',
         'amount_value' => ':value off',
+    ],
+    'dates' => [
+        'hint' => '(day/month/year)',
+        'invalid' => 'Write the date as day/month/year, for example 31/12/2026.',
     ],
 ];

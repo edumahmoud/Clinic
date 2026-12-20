@@ -83,13 +83,13 @@
                     </div>
                 @endif
                 <div class="field @if ($errors->has('startsOn') || $errors->has('startsAt')) has-error @endif">
-                    <label for="starts">{{ __('app.offers.field_from') }} <span class="hint">{{ __('app.offers.date_hint') }}</span></label>
+                    <label for="starts">{{ __('app.offers.field_from') }} <span class="hint">{{ __('app.dates.hint') }}</span></label>
                     <input id="starts" type="text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="31/12/2026" wire:model="startsOn">
                     @error('startsOn') <span class="error">{{ $message }}</span> @enderror
                     @error('startsAt') <span class="error">{{ $message }}</span> @enderror
                 </div>
                 <div class="field @if ($errors->has('endsOn') || $errors->has('endsAt')) has-error @endif">
-                    <label for="ends">{{ __('app.offers.field_to') }} <span class="hint">{{ __('app.offers.date_hint') }}</span></label>
+                    <label for="ends">{{ __('app.offers.field_to') }} <span class="hint">{{ __('app.dates.hint') }}</span></label>
                     <input id="ends" type="text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="31/01/2027" wire:model="endsOn">
                     @error('endsOn') <span class="error">{{ $message }}</span> @enderror
                     @error('endsAt') <span class="error">{{ $message }}</span> @enderror

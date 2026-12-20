@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\BookingReference;
+use App\Livewire\DoctorStatistics;
 use App\Models\User;
 use App\Reports\DoctorStats;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -178,6 +180,33 @@ final class DoctorStatsTest extends TestCase
         $this->actingAs(User::query()->findOrFail($userId));
 
         $this->get('/app/stats/'.$context['provider'])->assertOk()->assertSee(__('app.stats.title'));
+    }
+
+    public function test_the_period_is_typed_day_first_and_read_as_a_date(): void
+    {
+        $context = $this->context();
+        $this->makeAffiliation($context['provider'], $context['doctor'], $context['branch']);
+
+        $userId = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+        ]);
+
+        $this->actingAs(User::query()->findOrFail($userId));
+
+        Livewire::test(DoctorStatistics::class, ['provider' => $context['provider']])
+            ->set('fromOn', '01/12/2026')
+            ->set('toOn', '15/12/2026')
+            ->assertSet('from', '2026-12-01')
+            ->assertSet('to', '2026-12-15')
+            ->assertHasNoErrors();
     }
 
     public function test_a_doctor_sees_their_own_figures_and_a_stranger_is_refused(): void
