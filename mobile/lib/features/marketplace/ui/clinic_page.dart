@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/format.dart';
+import '../../../core/widgets/service_thumb.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
@@ -124,7 +125,15 @@ class _ClinicPageState extends State<ClinicPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
+                      ServiceThumb(
+                        photoUrl:
+                            offering.servicePhotoUrl ?? service?.photoUrl,
+                        serviceName:
+                            service?.name(locale) ?? l10n.t('clinics.offering'),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
                           service?.name(locale) ?? l10n.t('clinics.offering'),

@@ -6,6 +6,7 @@ import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/doctor_avatar.dart';
+import '../../../core/widgets/service_thumb.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/models/user.dart';
 import '../../booking/ui/day_cards.dart';
@@ -716,7 +717,14 @@ class _DoctorPageState extends State<DoctorPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
+                          ServiceThumb(
+                            photoUrl:
+                                offering.servicePhotoUrl ?? service?.photoUrl,
+                            serviceName: serviceName,
+                          ),
+                          const SizedBox(width: AppSpacing.md),
                           Expanded(
                             child: Text(
                               serviceName,

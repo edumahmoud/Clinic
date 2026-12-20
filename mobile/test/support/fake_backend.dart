@@ -117,6 +117,10 @@ class FakeBackend {
             'name_ar': 'كشف أسنان',
             'name_en': 'Dental checkup',
             'default_duration_minutes': 30,
+            // The clinic's own picture for the service, as the live API sends
+            // it: a path the app resolves against the host.
+            if (!servicesWithoutPhoto)
+              'photo_url': 'services/svc1/photo?v=abc123',
           },
         ],
         'offerings': <Map<String, dynamic>>[
@@ -134,6 +138,8 @@ class FakeBackend {
             'doctor_gender': 'female',
             'category': 'كشف',
             'photo_url': 'https://example.test/hala.jpg',
+            if (!servicesWithoutPhoto)
+              'service_photo_url': 'services/svc1/photo?v=abc123',
             'branch_name': 'فرع مدينة نصر',
           },
         ],
@@ -258,6 +264,9 @@ class FakeBackend {
 
   /// No plan has been set for the patient yet.
   bool emptyTreatmentPlans = false;
+
+  /// The clinic has not given its services a picture.
+  bool servicesWithoutPhoto = false;
 
   /// The plan the doctor set: three items, one partly paid, one finished and
   /// settled, one not started.

@@ -44,12 +44,17 @@ class ProviderService {
     required this.nameEn,
     required this.defaultDurationMinutes,
     this.category,
+    this.photoUrl,
   });
 
   final String id;
   final String nameAr;
   final String nameEn;
   final int defaultDurationMinutes;
+
+  /// The centre's own picture for this service, when it uploaded one. Read
+  /// through [mediaUrl] before it is drawn.
+  final String? photoUrl;
 
   /// The centre's own category for this service. The API does not send one
   /// yet, so it is guessed from the name until it does.
@@ -64,6 +69,7 @@ class ProviderService {
             int.tryParse('${json['default_duration_minutes']}') ?? 0,
         category:
             (json['category'] as String?) ?? (json['category_slug'] as String?),
+        photoUrl: _firstUrl(json, <String>['photo_url', 'image_url']),
       );
 
   String name(String locale) => cleanServiceName(
@@ -90,6 +96,7 @@ class Offering {
     this.branchName,
     this.doctorSpecialty,
     this.doctorPhotoUrl,
+    this.servicePhotoUrl,
     this.doctorGender,
     this.doctorCardColor,
     this.branchAddress,
@@ -120,6 +127,10 @@ class Offering {
   // screens that need them light up without another round of app changes.
   final String? doctorSpecialty;
   final String? doctorPhotoUrl;
+
+  /// The picture of the service this offering sells, sent flat on the offering
+  /// so a list of offerings needs no second request.
+  final String? servicePhotoUrl;
   final String? doctorGender;
 
   /// The colour the centre chose for this doctor's card, as `#RRGGBB`. The app
@@ -169,6 +180,9 @@ class Offering {
           'avatar_url',
         ]) ??
         _nestedUrl(json, 'doctor'),
+    servicePhotoUrl:
+        _firstUrl(json, <String>['service_photo_url']) ??
+        _nestedUrl(json, 'service'),
     doctorGender:
         (json['doctor_gender'] as String?) ??
         _nestedText(json, 'doctor', 'gender'),
