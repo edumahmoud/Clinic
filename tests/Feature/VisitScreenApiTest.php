@@ -53,14 +53,16 @@ final class VisitScreenApiTest extends TestCase
         $this->getJson($this->path($context))->assertForbidden();
     }
 
-    public function test_another_centres_visit_is_not_found(): void
+    public function test_another_centres_visit_is_refused(): void
     {
         $context = $this->context();
         $other = $this->context();
         $this->actAsDesk($context);
 
+        // A member of one centre is not a member of the other, so the refusal comes
+        // before the visit is even looked up: 403, not a 404 that pretends it exists.
         $this->getJson('/api/v1/providers/'.$other['provider'].'/appointments/'.$other['appointment'])
-            ->assertNotFound();
+            ->assertForbidden();
     }
 
     /**
