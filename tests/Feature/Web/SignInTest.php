@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
@@ -22,6 +23,7 @@ use Tests\TestCase;
 final class SignInTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantFixtures;
 
     public function test_a_valid_password_starts_the_session_and_opens_the_workspace(): void
     {
@@ -91,13 +93,20 @@ final class SignInTest extends TestCase
         $this->get('/locale/fr')->assertNotFound();
     }
 
+    /**
+     * A team account: the web signs in the clinic's people, so the fixture is one.
+     */
     private function makeAccount(string $email, string $password): User
     {
-        return User::query()->create([
+        $user = User::query()->create([
             'name' => 'Front desk',
             'email' => $email,
             'password' => Hash::make($password),
             'account_status' => 'active',
         ]);
+
+        $this->makeMembership($this->makeProvider(), (string) $user->id);
+
+        return $user;
     }
 }

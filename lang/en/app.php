@@ -147,6 +147,7 @@ return [
         'need_account' => 'Need an account? Ask the clinic manager.',
         'forgot' => 'Forgot your password? The clinic manager resets it for you.',
         'sign_in_sub' => 'Enter your details to reach your workspace.',
+        'patient_app_only' => 'Patient accounts sign in from the Etqan app. The web is for the clinic team.',
         'sign_in_action' => 'Sign in',
         'password_hint' => 'Passwords are at least 12 characters.',
         'first_sign_in_hint' => 'The clinic manager creates the account. Your first sign-in asks you to confirm your mobile number and set a new password.',
