@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix263.patch",
- "commit_message": "Each part of the setup is its own section in the sidebar",
+ "patch_file": "fix264.patch",
+ "commit_message": "The admin screen is the people screen, and nothing is shown twice",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 263
+ "attempt": 264
 }
