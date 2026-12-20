@@ -49,16 +49,11 @@ class _AppShellState extends State<AppShell> {
 
   /// The pages move under the finger: a sideways drag anywhere the page itself
   /// owns turns to the next tab, and a tap on the bar animates the same way.
-  late final PageController _pageController =
-      PageController(initialPage: _index);
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  static const Duration _motion = Duration(milliseconds: 260);
+  /// The tabs the patient has opened. A tab is built the first time it is
+  /// reached and kept from then on, so coming back to it finds the scroll
+  /// position and the loaded list where they were, while a tab nobody has
+  /// opened is never built and never asks the API for anything.
+  final Set<int> _opened = <int>{};
 
   void _select(int index) {
     if (index == _index) {
@@ -67,25 +62,32 @@ class _AppShellState extends State<AppShell> {
     }
     HapticFeedback.selectionClick();
     setState(() => _index = index);
-    if (_pageController.hasClients) {
-      _pageController.animateToPage(
-        index,
-        duration: MediaQuery.maybeDisableAnimationsOf(context) ?? false
-            ? Duration.zero
-            : _motion,
-        curve: Curves.easeOutCubic,
-      );
-    }
   }
 
-  /// A swipe landed on another tab. The bar follows it, without a second tap
-  /// sound: the drag already ended under the finger.
-  void _onPageChanged(int index) {
-    if (index == _index) {
+  /// A sideways drag ends: the page turns to the next tab in that direction,
+  /// in one step.
+  ///
+  /// The tabs in between are not dragged through, built or loaded on the way:
+  /// a patient swiping from home to their account passes the appointments tab
+  /// without that tab waking up and asking the API for a list they never
+  /// looked at. A drag that starts on a horizontal row belongs to that row and
+  /// never reaches this, and a slow drag under the threshold is a scroll that
+  /// ended, not a page turn.
+  void _onSwipeEnd(DragEndDetails details, int pageCount) {
+    final double velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 160) {
       return;
     }
-    HapticFeedback.selectionClick();
-    setState(() => _index = index);
+    // A right-to-left swipe goes forward in a left-to-right screen and back in
+    // an Arabic one: the direction the finger travels is the direction the
+    // pages would have moved.
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    final bool forward = rtl ? velocity > 0 : velocity < 0;
+    final int next = _index + (forward ? 1 : -1);
+    if (next < 0 || next >= pageCount) {
+      return;
+    }
+    _select(next);
   }
 
   @override
@@ -173,6 +175,7 @@ class _AppShellState extends State<AppShell> {
           ];
 
     final index = _index.clamp(0, pages.length - 1);
+    _opened.add(index);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     final homeIndex = single ? 2 : 0;
@@ -211,12 +214,24 @@ class _AppShellState extends State<AppShell> {
         // gesture arena sorts the rest: a drag that starts on a horizontal row
         // belongs to that row, and a vertical drag belongs to the page's own
         // list, so neither is stolen by the page turn.
-        body: PageView(
-          controller: _pageController,
-          onPageChanged: _onPageChanged,
-          children: <Widget>[
-            for (final Widget page in pages) _KeepAlive(child: page),
-          ],
+        body: GestureDetector(
+          // The gesture is the page turn itself: the pages never move under
+          // the finger, so nothing between the two tabs is ever shown.
+          onHorizontalDragEnd: (DragEndDetails details) =>
+              _onSwipeEnd(details, pages.length),
+          // No transition is drawn on the pages themselves: a fade would have
+          // to rebuild the tree it wraps, and rebuilding is what threw away
+          // the scroll position the patient left behind.
+          child: IndexedStack(
+            index: index,
+            children: <Widget>[
+              for (int i = 0; i < pages.length; i++)
+                if (_opened.contains(i))
+                  _KeepAlive(child: pages[i])
+                else
+                  const SizedBox.shrink(),
+            ],
+          ),
         ),
         bottomNavigationBar: _BottomBar(
           key: const Key('bottom-bar'),

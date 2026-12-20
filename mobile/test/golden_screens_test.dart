@@ -818,6 +818,38 @@ void main() {
     });
   }
 
+  // A jump from home to the account tab: the page arrives whole, with no
+  // half-built tab between the two.
+  testWidgets('golden: a jump to a far tab, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'مركز إتقان لطب الأسنان',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _settle(tester);
+    await tester.tap(find.text('حسابي'));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/74_jump_to_account_ar.png'),
+    );
+  });
+
   // The bar with its longest label chosen: the English "My appointments" is
   // wider than its tab, and the chosen weight is the widest it gets, so this
   // is the shot that proves the word is not cut when it is the open tab.
