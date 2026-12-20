@@ -39,11 +39,19 @@ class NotificationText {
       return parts.join(' · ');
     }
 
+    // A visit the centre cancelled is the doctor apologising, not the patient
+    // changing their mind: the event says who cancelled it.
+    final String? status = item.payload['status'] is String
+        ? (item.payload['status'] as String)
+        : null;
+    final bool byClinic = status == 'cancelled_by_provider';
+
     final String key = switch (item.eventType) {
       'appointment.booked' => 'notifications.booked',
       'appointment.approved' => 'notifications.approved',
       'appointment.rejected' => 'notifications.rejected',
-      'appointment.cancelled' => 'notifications.cancelled',
+      'appointment.cancelled' =>
+        byClinic ? 'notifications.apology' : 'notifications.cancelled',
       'appointment.rescheduled' => 'notifications.rescheduled',
       'appointment.checked_in' => 'notifications.checkedIn',
       'appointment.started' => 'notifications.started',

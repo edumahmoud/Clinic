@@ -235,6 +235,9 @@ class FakeBackend {
   /// When set, booking an offered alternative answers 409.
   bool alternativeTaken = false;
 
+  /// When set, the inbox carries a visit the centre cancelled.
+  bool clinicCancelledNotice = false;
+
   Map<String, dynamic> appointment({
     String status = 'confirmed',
     bool past = false,
@@ -817,6 +820,18 @@ class FakeBackend {
     if (path == '/me/notifications') {
       final page = int.tryParse(request.url.queryParameters['page'] ?? '1') ?? 1;
       final first = <Map<String, dynamic>>[
+        if (clinicCancelledNotice)
+          <String, dynamic>{
+            'id': 'n9',
+            'event_type': 'appointment.cancelled',
+            'payload': <String, dynamic>{
+              'appointment_id': 'appt1',
+              'status': 'cancelled_by_provider',
+              'starts_at': '2027-03-10T08:00:00Z',
+            },
+            'read_at': null,
+            'created_at': '2026-12-18T19:00:00+00:00',
+          },
         <String, dynamic>{
           'id': 'n1',
           'event_type': 'appointment.reminder_24h',

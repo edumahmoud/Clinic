@@ -138,4 +138,18 @@ void main() {
       contains('POST /api/v1/me/notifications/read-all'),
     );
   });
+
+  testWidgets('a visit the centre cancelled reads as the doctor apologising', (
+    tester,
+  ) async {
+    final harness = Harness(backend: FakeBackend()..clinicCancelledNotice = true);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('الدكتور اعتذر عن اليوم'), findsOneWidget);
+    expect(find.text('موعدك اتلغى'), findsNothing);
+    expect(find.textContaining('appointment.cancelled'), findsNothing);
+  });
 }
