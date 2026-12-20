@@ -34,3 +34,10 @@ Schedule::command('outbox:dispatch')
 Schedule::command('idempotency:prune')
     ->daily()
     ->withoutOverlapping();
+
+// A patient hears about their visit before it happens: once a day before and once two
+// hours before, unless the centre chose another rhythm. The rows the command writes are
+// what keep it to once.
+Schedule::command('appointments:send-reminders')
+    ->everyMinute()
+    ->withoutOverlapping();
