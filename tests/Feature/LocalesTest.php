@@ -61,4 +61,44 @@ final class LocalesTest extends TestCase
             $this->assertNotSame($standard, $egyptian, "{$key} is still the standard Arabic wording.");
         }
     }
+
+    public function test_every_locale_carries_the_same_keys(): void
+    {
+        /**
+         * @param  array<array-key, mixed>  $items
+         * @return array<int, string>
+         */
+        $flatten = static function (array $items, string $prefix = '') use (&$flatten): array {
+            $keys = [];
+
+            foreach ($items as $key => $value) {
+                $path = $prefix === '' ? (string) $key : $prefix.'.'.$key;
+
+                if (is_array($value)) {
+                    $keys = [...$keys, ...$flatten($value, $path)];
+
+                    continue;
+                }
+
+                $keys[] = $path;
+            }
+
+            return $keys;
+        };
+
+        /** @var array<string, mixed> $arabic */
+        $arabic = require lang_path('ar/app.php');
+        $base = $flatten($arabic);
+        sort($base);
+
+        foreach (['ar-EG', 'en'] as $locale) {
+            /** @var array<string, mixed> $items */
+            $items = require lang_path($locale.'/app.php');
+            $keys = $flatten($items);
+            sort($keys);
+
+            $this->assertSame([], array_values(array_diff($base, $keys)), $locale.' is missing app translation keys.');
+            $this->assertSame([], array_values(array_diff($keys, $base)), $locale.' has app translation keys the Arabic file lacks.');
+        }
+    }
 }

@@ -304,6 +304,7 @@ return [
         'member_created_hint' => 'The account was created with this temporary password; the member replaces it at first sign-in.',
         'member_refusals' => [
             'user_not_found' => 'No account with that email. Give a name and a password to create one.',
+            'license_taken' => 'That syndicate number already belongs to another doctor.',
             'email_taken' => 'That address already belongs to an account, so a new one cannot be created with it.',
             'membership_exists' => 'That member already exists.',
             'self_change' => 'You may not change your own permissions.',
