@@ -512,6 +512,9 @@ class PaymentObligation {
     required this.amountMinor,
     required this.currency,
     required this.state,
+    this.paidMinor = 0,
+    this.remainingMinor = 0,
+    this.planItemId,
     this.collectionPolicy,
   });
 
@@ -522,6 +525,14 @@ class PaymentObligation {
   /// `unpaid`, `partially_paid`, `paid`, `refunded` or `void`.
   final String state;
   final String? collectionPolicy;
+
+  /// What has been taken, and what is still owed: the ledger's own numbers, never
+  /// worked out here.
+  final int paidMinor;
+  final int remainingMinor;
+
+  /// The plan item this money belongs to, when it belongs to one.
+  final String? planItemId;
 
   bool get isPaid => state == 'paid';
   bool get isVoid => state == 'void';
@@ -536,5 +547,139 @@ class PaymentObligation {
         currency: (json['currency'] as String?)?.trim() ?? 'EGP',
         state: (json['state'] as String?)?.trim() ?? 'unpaid',
         collectionPolicy: (json['collection_policy'] as String?)?.trim(),
+        paidMinor: json['paid_minor'] is int
+            ? json['paid_minor'] as int
+            : int.tryParse('${json['paid_minor'] ?? ''}') ?? 0,
+        remainingMinor: json['remaining_minor'] is int
+            ? json['remaining_minor'] as int
+            : int.tryParse('${json['remaining_minor'] ?? ''}') ?? 0,
+        planItemId: json['plan_item_id'] == null
+            ? null
+            : '${json['plan_item_id']}',
       );
+}
+
+/// The doctor's plan for a patient: the work planned, what it costs, and the
+/// visits booked against it.
+class TreatmentPlan {
+  const TreatmentPlan({
+    required this.id,
+    required this.status,
+    this.openedAt,
+    this.notes,
+    this.doctorName,
+    this.branchName,
+    this.items = const <TreatmentPlanItem>[],
+  });
+
+  final String id;
+
+  /// `draft`, `active`, `completed` or `cancelled`.
+  final String status;
+  final DateTime? openedAt;
+  final String? notes;
+  final String? doctorName;
+  final String? branchName;
+  final List<TreatmentPlanItem> items;
+
+  int get sessions => items.fold<int>(
+    0,
+    (int sum, TreatmentPlanItem item) => sum + item.sessions,
+  );
+
+  factory TreatmentPlan.fromJson(Map<String, dynamic> json) => TreatmentPlan(
+    id: '${json['id']}',
+    status: '${json['status'] ?? 'active'}',
+    openedAt: DateTime.tryParse('${json['opened_at'] ?? ''}')?.toLocal(),
+    notes: (json['notes'] as String?)?.trim(),
+    doctorName: (json['doctor_name'] as String?)?.trim(),
+    branchName: (json['branch_name'] as String?)?.trim(),
+    items: json['items'] is List
+        ? (json['items'] as List<dynamic>)
+              .whereType<Map<String, dynamic>>()
+              .map(TreatmentPlanItem.fromJson)
+              .toList(growable: false)
+        : const <TreatmentPlanItem>[],
+  );
+}
+
+/// One item of the plan: the unit of work, and the unit of sale.
+class TreatmentPlanItem {
+  const TreatmentPlanItem({
+    required this.id,
+    required this.serviceName,
+    this.serviceNameEn,
+    this.toothArea,
+    this.priceMinor = 0,
+    this.currency = 'EGP',
+    this.sessions = 1,
+    this.status = 'planned',
+    this.visits = const <PlanVisit>[],
+    this.obligation,
+  });
+
+  final String id;
+  final String serviceName;
+  final String? serviceNameEn;
+
+  /// A tooth number, a quadrant, or a sentence: the doctor's own words.
+  final String? toothArea;
+  final int priceMinor;
+  final String currency;
+  final int sessions;
+
+  /// `planned`, `in_progress`, `completed` or `cancelled`.
+  final String status;
+  final List<PlanVisit> visits;
+  final PaymentObligation? obligation;
+
+  String name(String languageCode) {
+    final en = (serviceNameEn ?? '').trim();
+    if (languageCode == 'en' && en.isNotEmpty) {
+      return en;
+    }
+    return serviceName;
+  }
+
+  factory TreatmentPlanItem.fromJson(Map<String, dynamic> json) =>
+      TreatmentPlanItem(
+        id: '${json['id']}',
+        serviceName: (json['service_name'] as String?)?.trim() ?? '',
+        serviceNameEn: (json['service_name_en'] as String?)?.trim(),
+        toothArea: (json['tooth_area'] as String?)?.trim(),
+        priceMinor: json['price_minor'] is int
+            ? json['price_minor'] as int
+            : int.tryParse('${json['price_minor'] ?? ''}') ?? 0,
+        currency: (json['currency'] as String?)?.trim() ?? 'EGP',
+        sessions: json['sessions'] is int
+            ? json['sessions'] as int
+            : int.tryParse('${json['sessions'] ?? ''}') ?? 1,
+        status: '${json['status'] ?? 'planned'}',
+        visits: json['appointments'] is List
+            ? (json['appointments'] as List<dynamic>)
+                  .whereType<Map<String, dynamic>>()
+                  .map(PlanVisit.fromJson)
+                  .toList(growable: false)
+            : const <PlanVisit>[],
+        obligation: json['obligation'] is Map<String, dynamic>
+            ? PaymentObligation.fromJson(
+                json['obligation'] as Map<String, dynamic>,
+              )
+            : null,
+      );
+}
+
+/// One visit booked against a plan item.
+class PlanVisit {
+  const PlanVisit({required this.id, required this.startsAt, this.status});
+
+  final String id;
+  final DateTime startsAt;
+  final String? status;
+
+  factory PlanVisit.fromJson(Map<String, dynamic> json) => PlanVisit(
+    id: '${json['id']}',
+    startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
+    status: (json['status'] as String?)?.trim(),
+  );
 }

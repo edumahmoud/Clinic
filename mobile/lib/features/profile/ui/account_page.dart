@@ -10,6 +10,7 @@ import '../../../core/widgets/initials_avatar.dart';
 import '../../auth/models/user.dart';
 import '../../auth/ui/phone_verify.dart';
 import '../../appointments/ui/medical_record_tab.dart';
+import '../../appointments/ui/my_plan_page.dart';
 import 'notifications_page.dart';
 import 'profile_edit_page.dart';
 
@@ -177,6 +178,14 @@ class AccountPage extends StatelessWidget {
                       body: const MedicalRecordTab(),
                     ),
                   ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _ActionRow(
+                icon: Icons.assignment_outlined,
+                label: l10n.t('account.myPlan'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const MyPlanPage()),
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),

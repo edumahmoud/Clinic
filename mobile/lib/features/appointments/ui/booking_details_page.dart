@@ -32,6 +32,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
   AppointmentView? _view;
   Offering? _offering;
   PaymentObligation? _obligation;
+  String? _planItemName;
 
   @override
   void didChangeDependencies() {
@@ -77,6 +78,29 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       } catch (_) {
         // The booking's own price still stands; the money block stays off.
       }
+      // When the money belongs to a plan item, the patient should see which
+      // item: the amount alone would look like the visit's own price.
+      String? planItemName;
+      final String? planItemId = obligation?.planItemId;
+      if (planItemId != null && planItemId.isNotEmpty) {
+        try {
+          final language = Localizations.localeOf(context).languageCode;
+          final plans = await scope.appointments.treatmentPlans();
+          for (final TreatmentPlan plan in plans) {
+            for (final TreatmentPlanItem item in plan.items) {
+              if (item.id == planItemId) {
+                planItemName = item.name(language);
+                break;
+              }
+            }
+            if (planItemName != null) {
+              break;
+            }
+          }
+        } catch (_) {
+          // Without the plan the money still shows; only the name is missing.
+        }
+      }
       if (!mounted) {
         return;
       }
@@ -84,6 +108,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         _view = view;
         _offering = offering;
         _obligation = obligation;
+        _planItemName = planItemName;
         _loading = false;
       });
     } catch (error) {
@@ -212,24 +237,44 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               // price: it is the one that knows what was asked for and what
               // was taken.
               if (_obligation != null) ...<Widget>[
-                _Row(
-                  label: l10n.t('payment.required'),
-                  value: formatMoney(
-                    _obligation!.amountMinor,
-                    _obligation!.currency,
-                    locale,
+                // The ledger's own three numbers. A voided obligation has no
+                // figures on it at all: there is nothing to owe.
+                if (_obligation!.isVoid)
+                  _Row(
+                    label: l10n.t('payment.state'),
+                    value: l10n.t('payment.void'),
+                  )
+                else ...<Widget>[
+                  _Row(
+                    label: l10n.t('payment.required'),
+                    value: formatMoney(
+                      _obligation!.amountMinor,
+                      _obligation!.currency,
+                      locale,
+                    ),
                   ),
-                ),
-                _Row(
-                  label: l10n.t('payment.state'),
-                  value: _obligation!.isPaid
-                      ? l10n.t('payment.paid')
-                      : _obligation!.isVoid
-                      ? l10n.t('payment.void')
-                      : _obligation!.isRefunded
-                      ? l10n.t('payment.refunded')
-                      : l10n.t('payment.state.${_obligation!.state}'),
-                ),
+                  _Row(
+                    label: l10n.t('payment.paid'),
+                    value: formatMoney(
+                      _obligation!.paidMinor,
+                      _obligation!.currency,
+                      locale,
+                    ),
+                  ),
+                  _Row(
+                    label: l10n.t('payment.remaining'),
+                    value: formatMoney(
+                      _obligation!.remainingMinor,
+                      _obligation!.currency,
+                      locale,
+                    ),
+                  ),
+                  if ((_planItemName ?? '').isNotEmpty)
+                    _Row(
+                      label: l10n.t('payment.planItem'),
+                      value: _planItemName!,
+                    ),
+                ],
               ] else
                 _Row(
                   label: l10n.t('appointments.price'),
@@ -293,7 +338,9 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           const SizedBox(height: AppSpacing.lg),
           MedicalRecordSection(view: view),
         ],
-        if (_obligation?.isPaid ?? false) ...<Widget>[
+        if (_obligation != null &&
+            !_obligation!.isVoid &&
+            _obligation!.remainingMinor == 0) ...<Widget>[
           const SizedBox(height: AppSpacing.md),
           _Notice(
             icon: Icons.verified_outlined,

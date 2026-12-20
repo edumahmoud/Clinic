@@ -174,6 +174,20 @@ class AppointmentsRepository {
     }
   }
 
+  /// The patient's own treatment plans: what the doctor planned, the visits
+  /// booked against it, and what each item costs and still owes.
+  Future<List<TreatmentPlan>> treatmentPlans() async {
+    final json = await _api.get('/me/treatment-plans');
+    final raw = json['data'];
+    if (raw is! List) {
+      return const <TreatmentPlan>[];
+    }
+    return raw
+        .whereType<Map<String, dynamic>>()
+        .map(TreatmentPlan.fromJson)
+        .toList(growable: false);
+  }
+
   List<Map<String, dynamic>> _mapList(Object? value) {
     if (value is! List) {
       return const <Map<String, dynamic>>[];

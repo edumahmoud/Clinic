@@ -138,8 +138,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    // The ledger's three figures, in the order a patient reads a bill.
     expect(find.text('المبلغ المطلوب'), findsOneWidget);
-    expect(find.text('مدفوع جزء منه'), findsOneWidget);
+    expect(find.text('مدفوع'), findsOneWidget);
+    expect(find.text('المتبقي'), findsOneWidget);
     expect(find.text('مدفوع بالكامل'), findsNothing);
   });
 

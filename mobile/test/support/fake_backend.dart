@@ -247,6 +247,93 @@ class FakeBackend {
   /// When set, the visit has a payment obligation in this state.
   String? obligationState;
 
+  /// The ledger's own figures on that obligation.
+  int obligationPaidMinor = 0;
+  int obligationRemainingMinor = 35000;
+  String? obligationPlanItemId;
+
+  /// No plan has been set for the patient yet.
+  bool emptyTreatmentPlans = false;
+
+  /// The plan the doctor set: three items, one partly paid, one finished and
+  /// settled, one not started.
+  Map<String, dynamic> treatmentPlan() => <String, dynamic>{
+        'id': 'plan1',
+        'status': 'active',
+        'opened_at': '2026-12-01T09:00:00+00:00',
+        'notes': 'أربع جلسات على مدار شهر.',
+        'doctor_name': 'د. منى فؤاد',
+        'branch_name': 'فرع مدينة نصر',
+        'items': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'item1',
+            'service_name': 'حشو عصب',
+            'service_name_en': 'Root canal',
+            'tooth_area': 'الضرس السفلي الأيمن',
+            'price_minor': 35000,
+            'currency': 'EGP',
+            'sessions': 3,
+            'status': 'in_progress',
+            'appointments': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 'apt1',
+                'starts_at': '2026-12-22T08:00:00+00:00',
+                'status': 'confirmed',
+              },
+            ],
+            'obligation': <String, dynamic>{
+              'id': 'obl1',
+              'appointment_id': 'apt1',
+              'plan_item_id': 'item1',
+              'amount_minor': 35000,
+              'paid_minor': 15000,
+              'remaining_minor': 20000,
+              'currency': 'EGP',
+              'state': 'partially_paid',
+            },
+          },
+          <String, dynamic>{
+            'id': 'item2',
+            'service_name': 'تنظيف جير',
+            'service_name_en': 'Scaling',
+            'tooth_area': null,
+            'price_minor': 12000,
+            'currency': 'EGP',
+            'sessions': 1,
+            'status': 'planned',
+            'appointments': <Map<String, dynamic>>[],
+            'obligation': null,
+          },
+          <String, dynamic>{
+            'id': 'item3',
+            'service_name': 'خلع ضرس',
+            'service_name_en': 'Extraction',
+            'tooth_area': 'ضرس العقل',
+            'price_minor': 20000,
+            'currency': 'EGP',
+            'sessions': 1,
+            'status': 'completed',
+            'appointments': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 'apt0',
+                'starts_at': '2026-12-05T10:00:00+00:00',
+                'status': 'completed',
+              },
+            ],
+            'obligation': <String, dynamic>{
+              'id': 'obl3',
+              'appointment_id': 'apt0',
+              'plan_item_id': 'item3',
+              'amount_minor': 20000,
+              'paid_minor': 20000,
+              'remaining_minor': 0,
+              'currency': 'EGP',
+              'state': 'paid',
+            },
+          },
+        ],
+      };
+
   Map<String, dynamic> appointment({
     String status = 'confirmed',
     bool past = false,
@@ -607,6 +694,13 @@ class FakeBackend {
         ],
       });
     }
+    if (path == '/me/treatment-plans') {
+      return _json(<String, dynamic>{
+        'data': emptyTreatmentPlans
+            ? <Map<String, dynamic>>[]
+            : <Map<String, dynamic>>[treatmentPlan()],
+      });
+    }
     if (path == '/me/appointments') {
       final past = request.url.queryParameters['scope'] == 'past';
       if (emptyBookings) {
@@ -639,7 +733,14 @@ class FakeBackend {
         'obligation': <String, dynamic>{
           'id': 'obl1',
           'appointment_id': path.split('/')[3],
+          'plan_item_id': obligationPlanItemId,
           'amount_minor': 35000,
+          // A settled visit carries its own figures, whatever the test set.
+          'paid_minor': obligationState == 'paid' ? 35000 : obligationPaidMinor,
+          'remaining_minor':
+              obligationState == 'paid' || obligationState == 'void'
+              ? 0
+              : obligationRemainingMinor,
           'currency': 'EGP',
           'collection_policy': 'at_clinic',
           'state': obligationState,
