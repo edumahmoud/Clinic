@@ -14,7 +14,9 @@ use App\Services\ProviderStaff;
 use App\Services\StaffRefused;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
+use App\Support\Branding;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -78,6 +80,11 @@ final class ClinicAdmin extends Component
     #[Validate('required|string|in:provider_supervisor,doctor,booking_employee')]
     public string $memberRole = 'booking_employee';
 
+    /** How the logo appears on the sign-in page: the centre's choice, not the screen's. */
+    public string $logoSize = 'medium';
+
+    public string $logoPosition = 'inside_card';
+
     public ?string $notice = null;
 
     /** The centre's own logo, if it has uploaded one; the shipped file otherwise. */
@@ -128,6 +135,40 @@ final class ClinicAdmin extends Component
         $this->provider = $provider;
 
         Gate::authorize('provider_staff', [$provider]);
+
+        $identity = Branding::signInIdentity($provider);
+        $this->logoSize = $identity['size'];
+        $this->logoPosition = $identity['position'];
+    }
+
+    /**
+     * Save how the centre's logo appears on its sign-in page.
+     *
+     * Only a centre that has a logo is offered this: the settings move a picture that
+     * exists, and hiding them for a centre without one keeps the screen from promising
+     * a change it cannot show.
+     */
+    public function saveLogoAppearance(): void
+    {
+        if (! $this->claimOnce('save-logo-appearance')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+
+        $this->validate([
+            'logoSize' => ['required', Rule::in(Branding::LOGO_SIZES)],
+            'logoPosition' => ['required', Rule::in(Branding::LOGO_POSITIONS)],
+        ]);
+
+        DB::table('providers')->where('id', $this->provider)->update([
+            'logo_size' => $this->logoSize,
+            'logo_position' => $this->logoPosition,
+            'updated_at' => now(),
+        ]);
+
+        $this->notice = __('app.admin.logo_appearance_saved');
     }
 
     public function addBranch(ProviderCatalogue $catalogue): void

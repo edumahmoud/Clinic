@@ -57,4 +57,54 @@ final class Branding
 
         return is_string($path) && $path !== '' ? asset('storage/'.ltrim($path, '/')) : null;
     }
+
+    /** The sizes the sign-in page offers, and the class each one draws at. */
+    public const LOGO_SIZES = ['small', 'medium', 'large'];
+
+    /** Where the logo may sit on the sign-in page. */
+    public const LOGO_POSITIONS = ['inside_card', 'top_center', 'top_right', 'top_left'];
+
+    /**
+     * The centre's identity as the sign-in page draws it.
+     *
+     * One place decides it, so the sign-in page never invents a size or a place: the
+     * manager sets them on the centre and every sign-in page follows. A centre with no
+     * logo answers with the name alone, and the settings that would move a logo are not
+     * offered for it.
+     *
+     * @return array{url: ?string, name: ?string, size: string, position: string}
+     */
+    public static function signInIdentity(?string $providerId = null): array
+    {
+        $providerId = $providerId ?? CurrentClinic::providerId();
+
+        if ($providerId === null) {
+            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'inside_card'];
+        }
+
+        $row = DB::table('providers')
+            ->where('id', $providerId)
+            ->first(['display_name', 'logo_size', 'logo_position']);
+
+        if ($row === null) {
+            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'inside_card'];
+        }
+
+        /** @var array<string, mixed> $data */
+        $data = (array) $row;
+
+        $size = in_array($data['logo_size'] ?? null, self::LOGO_SIZES, true) ? (string) $data['logo_size'] : 'medium';
+        $position = in_array($data['logo_position'] ?? null, self::LOGO_POSITIONS, true)
+            ? (string) $data['logo_position']
+            : 'inside_card';
+
+        $hasLogo = DB::table('provider_logos')->where('provider_id', $providerId)->exists();
+
+        return [
+            'url' => $hasLogo ? self::logoUrl($providerId) : null,
+            'name' => $data['display_name'] === null ? null : (string) $data['display_name'],
+            'size' => $size,
+            'position' => $position,
+        ];
+    }
 }

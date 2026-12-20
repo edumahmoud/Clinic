@@ -23,6 +23,30 @@
                     @error('logo') <span class="field-error">{{ $message }}</span> @enderror
                     <button data-guard wire:target="saveLogo" type="submit" class="btn">{{ __('app.admin.logo_upload') }}</button>
                 </form>
+
+                @if (\App\Support\Branding::signInIdentity($provider)['url'] !== null)
+                    {{-- How the logo sits on the sign-in page. Offered only for a centre
+                         that has a logo: the choice moves a picture that exists. --}}
+                    <form wire:submit="saveLogoAppearance" class="row" style="margin-top:12px;align-items:flex-end;gap:12px;">
+                        <div class="field" style="margin:0;">
+                            <label for="logoSize">{{ __('app.admin.logo_size') }}</label>
+                            <select id="logoSize" wire:model="logoSize">
+                                @foreach (\App\Support\Branding::LOGO_SIZES as $size)
+                                    <option value="{{ $size }}">{{ __('app.admin.logo_sizes.'.$size) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="field" style="margin:0;">
+                            <label for="logoPosition">{{ __('app.admin.logo_position') }}</label>
+                            <select id="logoPosition" wire:model="logoPosition">
+                                @foreach (\App\Support\Branding::LOGO_POSITIONS as $position)
+                                    <option value="{{ $position }}">{{ __('app.admin.logo_positions.'.$position) }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <button data-guard wire:target="saveLogoAppearance" type="submit" class="btn btn-secondary">{{ __('app.admin.logo_appearance_save') }}</button>
+                    </form>
+                @endif
             </div>
         </div>
 

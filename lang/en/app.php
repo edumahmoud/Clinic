@@ -170,6 +170,7 @@ return [
         'need_account' => 'Need an account? Ask the clinic manager.',
         'forgot' => 'Forgot your password?',
         'password_hint' => 'Passwords are at least 12 characters.',
+        'first_sign_in_hint' => 'The clinic manager creates the account. Your first sign-in asks you to confirm your mobile number and set a new password.',
     ],
     'nav' => [
         'workspace' => 'Workspace',
@@ -371,6 +372,21 @@ return [
         'name_ar' => 'Arabic name',
         'name_en' => 'English name',
         'duration' => 'Duration (minutes)',
+        'logo_size' => 'Logo size',
+        'logo_position' => 'Logo position',
+        'logo_appearance_save' => 'Save the logo appearance',
+        'logo_appearance_saved' => 'The logo appearance on the sign-in page is saved.',
+        'logo_sizes' => [
+            'small' => 'Small',
+            'medium' => 'Medium',
+            'large' => 'Large',
+        ],
+        'logo_positions' => [
+            'inside_card' => 'Inside the card',
+            'top_center' => 'Top centre',
+            'top_right' => 'Top right',
+            'top_left' => 'Top left',
+        ],
     ],
     'password_change' => [
         'title' => 'Change your password',
