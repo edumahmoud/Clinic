@@ -144,6 +144,15 @@ class AppointmentsRepository {
     }
   }
 
+  /// The times the API offers in place of a cancelled visit. Both lists are
+  /// empty when the centre has nothing to offer, which is not an error.
+  Future<AppointmentAlternatives> alternatives(String appointmentId) async {
+    final json = await _api.get(
+      '/me/appointments/$appointmentId/alternatives',
+    );
+    return AppointmentAlternatives.fromJson(json);
+  }
+
   List<Map<String, dynamic>> _mapList(Object? value) {
     if (value is! List) {
       return const <Map<String, dynamic>>[];

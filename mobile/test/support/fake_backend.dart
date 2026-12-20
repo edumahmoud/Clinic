@@ -226,6 +226,15 @@ class FakeBackend {
   /// When set, the reschedule reason is the API's internal reference.
   bool internalReason = false;
 
+  /// When set, the appointment comes back cancelled by the doctor's apology.
+  bool doctorApology = false;
+
+  /// The slot the last booking asked for.
+  String? bookedSlotId;
+
+  /// When set, booking an offered alternative answers 409.
+  bool alternativeTaken = false;
+
   Map<String, dynamic> appointment({
     String status = 'confirmed',
     bool past = false,
@@ -246,6 +255,13 @@ class FakeBackend {
       'currency': 'EGP',
       'booking_reference': past ? 'BK-PAST' : 'BK-1001',
       'has_medical_record': past,
+      if (doctorApology) ...<String, Object?>{
+        'status': 'cancelled',
+        'cancel_reason': 'doctor_apology',
+        'cancel_reason_note': 'الدكتور عنده حالة طارئة واعتذر عن اليوم.',
+        'cancelled_at': '2026-12-20T09:00:00Z',
+        'payment_status': 'void',
+      },
       if (replacedById != null)
         'reschedule_deadline_at': '2027-03-11T06:00:00Z',
       'doctor_name': 'د. منى فؤاد',
@@ -598,6 +614,43 @@ class FakeBackend {
       });
     }
     if (path.startsWith('/me/appointments/') &&
+        path.endsWith('/alternatives')) {
+      return _json(<String, dynamic>{
+        'same_doctor': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'slot_id': 'alt-same-1',
+            'offering_id': 'off1',
+            'doctor_profile_id': 'doc1',
+            'doctor_name': 'د. منى فؤاد',
+            'doctor_specialty': 'تقويم أسنان',
+            'doctor_photo_url': 'doctors/photo-1.jpg',
+            'branch_id': 'br1',
+            'branch_name': 'فرع مدينة نصر',
+            'service_name': 'أسنان',
+            'starts_at': '2026-12-22T08:30:00Z',
+            'price_minor': 35000,
+            'currency': 'EGP',
+          },
+        ],
+        'other_doctor': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'slot_id': 'alt-other-1',
+            'offering_id': 'off2',
+            'doctor_profile_id': 'doc2',
+            'doctor_name': 'د. يوسف فتحي',
+            'doctor_specialty': 'علاج جذور',
+            'doctor_photo_url': null,
+            'branch_id': 'br1',
+            'branch_name': 'فرع مدينة النصر',
+            'service_name': 'أسنان',
+            'starts_at': '2026-12-23T11:00:00Z',
+            'price_minor': 40000,
+            'currency': 'EGP',
+          },
+        ],
+      });
+    }
+    if (path.startsWith('/me/appointments/') &&
         path.endsWith('/orders')) {
       final id = path.split('/')[3];
       if (id != 'appt-past' && !(completed && id == 'appt-done')) {
@@ -722,6 +775,13 @@ class FakeBackend {
       });
     }
     if (request.method == 'POST' && path == '/appointments') {
+      bookedSlotId = (jsonDecode(request.body) as Map<String, dynamic>)['slot_id']
+          ?.toString();
+      if (alternativeTaken && (bookedSlotId ?? '').startsWith('alt-')) {
+        return _json(<String, dynamic>{
+          'reason': 'slot_already_reserved',
+        }, 409);
+      }
       if (refuseBookingForPhone) {
         return _json(<String, dynamic>{
           'message': 'تأكد رقم الموبايل الأول قبل الحجز',

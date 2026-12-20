@@ -104,18 +104,21 @@ class AppointmentCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Text(
-                    formatMoney(
-                      appointment.priceMinor,
-                      appointment.currency,
-                      locale,
+                  // A booking the centre voided has no amount on it at all:
+                  // a price the patient does not owe is worse than no price.
+                  if (!appointment.nothingDue)
+                    Text(
+                      formatMoney(
+                        appointment.priceMinor,
+                        appointment.currency,
+                        locale,
+                      ),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
                     ),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.text,
-                    ),
-                  ),
                 ],
               ),
             ],
@@ -133,6 +136,11 @@ class AppointmentCard extends StatelessWidget {
       if (view.providerName == null && view.branchName != null)
         view.branchName!,
     ];
+    // The doctor apologised: the card says so before anything else, because
+    // the visit is no longer happening and that is the first thing to know.
+    if (view.appointment.isDoctorApology) {
+      return l10n.t('appointments.apologyTitle');
+    }
     if (parts.isEmpty) {
       return l10n.t('appointments.details');
     }

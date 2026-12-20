@@ -10,7 +10,9 @@ import '../../../core/widgets/state_views.dart';
 import '../../booking/ui/slot_picker_page.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../data/appointment_view.dart';
+import '../models/appointment.dart';
 import 'appointment_card.dart';
+import 'alternatives_page.dart';
 import 'medical_record_section.dart';
 
 /// One booking, with the two things a patient can do to a live one.
@@ -197,11 +199,16 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               ),
               _Row(
                 label: l10n.t('appointments.price'),
-                value: formatMoney(
-                  appointment.priceMinor,
-                  appointment.currency,
-                  locale,
-                ),
+                value: switch (paymentToneOf(appointment.paymentStatus)) {
+                  PaymentTone.voided => l10n.t('payment.void'),
+                  PaymentTone.paid => l10n.t('payment.paid'),
+                  PaymentTone.refunded => l10n.t('payment.refunded'),
+                  PaymentTone.amount => formatMoney(
+                    appointment.priceMinor,
+                    appointment.currency,
+                    locale,
+                  ),
+                },
               ),
               if (appointment.bookingReference != null)
                 _Row(
@@ -211,6 +218,41 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             ],
           ),
         ),
+        // The doctor could not keep the visit: the patient reads why, that
+        // nothing is owed, and the two ways to another time.
+        if (appointment.isDoctorApology) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          _Notice(
+            icon: Icons.event_busy_outlined,
+            title: l10n.t('appointments.apologyTitle'),
+            body: appointment.cancelNote(
+              Localizations.localeOf(context).languageCode,
+            ),
+            tone: AppColors.caution,
+            background: AppColors.cautionSoft,
+            border: AppColors.cautionBorder,
+          ),
+          if (appointment.nothingDue) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
+            _Notice(
+              icon: Icons.payments_outlined,
+              title: l10n.t('appointments.nothingDue'),
+              tone: AppColors.tealDark,
+              background: AppColors.primarySoft,
+              border: AppColors.border,
+            ),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton(
+            onPressed: () => _openAlternatives(AlternativesFocus.sameDoctor),
+            child: Text(l10n.t('appointments.nearestSameDoctor')),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          OutlinedButton(
+            onPressed: () => _openAlternatives(AlternativesFocus.otherDoctor),
+            child: Text(l10n.t('appointments.nearestOtherDoctor')),
+          ),
+        ],
         // The visit happened, so the doctor's note belongs here: what he
         // found, what he wrote, and the files he attached.
         if (appointment.isFinished) ...<Widget>[
@@ -281,6 +323,20 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         ],
       ],
     );
+  }
+
+  Future<void> _openAlternatives(AlternativesFocus focus) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => AlternativesPage(
+          appointmentId: widget.appointmentId,
+          focus: focus,
+        ),
+      ),
+    );
+    if (changed == true && mounted) {
+      await _load();
+    }
   }
 
   Future<void> _cancel() async {

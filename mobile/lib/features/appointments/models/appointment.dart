@@ -23,6 +23,12 @@ class Appointment {
     this.doctorPhotoUrl,
     this.cancelDeadline,
     this.hasMedicalRecord,
+    this.cancelReason,
+    this.cancelReasonNote,
+    this.cancelReasonNoteAr,
+    this.cancelReasonNoteEn,
+    this.cancelledAt,
+    this.paymentStatus,
   });
 
   final String id;
@@ -72,6 +78,39 @@ class Appointment {
   /// for once instead.
   final bool? hasMedicalRecord;
 
+  /// Why the booking ended: `doctor_apology`, `patient_cancelled`,
+  /// `clinic_cancelled`, or null when it was never cancelled.
+  final String? cancelReason;
+
+  /// The centre's own sentence about the cancellation, written server-side. It
+  /// is shown as it arrives: the app does not rewrite the clinic's words.
+  final String? cancelReasonNote;
+  final String? cancelReasonNoteAr;
+  final String? cancelReasonNoteEn;
+
+  /// The centre's sentence in the language the screen is in. The API writes
+  /// both, and the app picks one instead of translating the clinic's words.
+  String? cancelNote(String languageCode) {
+    final en = (cancelReasonNoteEn ?? '').trim();
+    final ar = (cancelReasonNoteAr ?? cancelReasonNote ?? '').trim();
+    if (languageCode == 'en') {
+      return en.isNotEmpty ? en : (ar.isNotEmpty ? ar : null);
+    }
+    return ar.isNotEmpty ? ar : (en.isNotEmpty ? en : null);
+  }
+  final DateTime? cancelledAt;
+
+  /// `void` means nothing is owed on this booking, and no amount is shown at
+  /// all. Any other value leaves the price where it was.
+  final String? paymentStatus;
+
+  /// The doctor apologised, so the visit was taken from the patient through no
+  /// fault of theirs.
+  bool get isDoctorApology => cancelReason == 'doctor_apology';
+
+  /// Nothing is owed on this booking.
+  bool get nothingDue => paymentStatus == 'void';
+
   bool get isLive => const <String>{
     'pending_approval',
     'awaiting_payment',
@@ -109,6 +148,12 @@ class Appointment {
     hasMedicalRecord: json['has_medical_record'] is bool
         ? json['has_medical_record'] as bool
         : null,
+    cancelReason: (json['cancel_reason'] as String?)?.trim(),
+    cancelReasonNote: (json['cancel_reason_note'] as String?)?.trim(),
+    cancelReasonNoteAr: (json['cancel_reason_note_ar'] as String?)?.trim(),
+    cancelReasonNoteEn: (json['cancel_reason_note_en'] as String?)?.trim(),
+    cancelledAt: DateTime.tryParse('${json['cancelled_at'] ?? ''}')?.toLocal(),
+    paymentStatus: (json['payment_status'] as String?)?.trim(),
     reason:
         (json['reschedule_reason'] as String?) ??
         (json['cancellation_reason'] as String?) ??
@@ -353,4 +398,105 @@ class MedicalOrder {
     'created_at': createdAt?.toIso8601String(),
     'completed_at': completedAt?.toIso8601String(),
   };
+}
+
+/// One bookable time the API offers in place of a cancelled visit.
+class AlternativeSlot {
+  const AlternativeSlot({
+    required this.slotId,
+    required this.startsAt,
+    this.offeringId,
+    this.doctorProfileId,
+    this.doctorName,
+    this.doctorSpecialty,
+    this.doctorPhotoUrl,
+    this.branchId,
+    this.branchName,
+    this.serviceName,
+    this.priceMinor = 0,
+    this.currency = 'EGP',
+  });
+
+  final String slotId;
+  final DateTime startsAt;
+  final String? offeringId;
+  final String? doctorProfileId;
+  final String? doctorName;
+  final String? doctorSpecialty;
+  final String? doctorPhotoUrl;
+  final String? branchId;
+  final String? branchName;
+  final String? serviceName;
+  final int priceMinor;
+  final String currency;
+
+  factory AlternativeSlot.fromJson(Map<String, dynamic> json) =>
+      AlternativeSlot(
+        slotId: '${json['slot_id'] ?? json['id'] ?? ''}',
+        startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
+        offeringId: (json['offering_id'] as String?)?.trim(),
+        doctorProfileId: (json['doctor_profile_id'] as String?)?.trim(),
+        doctorName: (json['doctor_name'] as String?)?.trim(),
+        doctorSpecialty: (json['doctor_specialty'] as String?)?.trim(),
+        doctorPhotoUrl: (json['doctor_photo_url'] as String?)?.trim(),
+        branchId: (json['branch_id'] as String?)?.trim(),
+        branchName: (json['branch_name'] as String?)?.trim(),
+        serviceName: (json['service_name'] as String?)?.trim(),
+        priceMinor: json['price_minor'] is int
+            ? json['price_minor'] as int
+            : int.tryParse('${json['price_minor'] ?? ''}') ?? 0,
+        currency: (json['currency'] as String?)?.trim() ?? 'EGP',
+      );
+}
+
+/// The two lists the API sends in place of a cancelled visit: the same doctor,
+/// and another one for the same service.
+class AppointmentAlternatives {
+  const AppointmentAlternatives({
+    required this.sameDoctor,
+    required this.otherDoctor,
+  });
+
+  final List<AlternativeSlot> sameDoctor;
+  final List<AlternativeSlot> otherDoctor;
+
+  bool get isEmpty => sameDoctor.isEmpty && otherDoctor.isEmpty;
+
+  factory AppointmentAlternatives.fromJson(Map<String, dynamic> json) {
+    List<AlternativeSlot> read(String key) {
+      final Object? raw = json[key];
+      if (raw is! List) {
+        return const <AlternativeSlot>[];
+      }
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(AlternativeSlot.fromJson)
+          .toList(growable: false);
+    }
+
+    return AppointmentAlternatives(
+      sameDoctor: read('same_doctor'),
+      otherDoctor: read('other_doctor'),
+    );
+  }
+}
+
+/// What the booking's money says on screen.
+///
+/// `void` is the one that changes the shape of the page: nothing is owed, so no
+/// amount is shown at all. `paid` and `refunded` replace the figure with a word;
+/// anything else leaves the price where it is.
+enum PaymentTone { amount, paid, refunded, voided }
+
+PaymentTone paymentToneOf(String? status) {
+  switch ((status ?? '').trim()) {
+    case 'paid':
+      return PaymentTone.paid;
+    case 'refunded':
+      return PaymentTone.refunded;
+    case 'void':
+      return PaymentTone.voided;
+    default:
+      return PaymentTone.amount;
+  }
 }
