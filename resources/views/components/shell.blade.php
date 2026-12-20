@@ -43,9 +43,12 @@
 <div class="shell">
     <aside class="sidebar" id="app-nav">
         <div class="brand">
-            <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl($providerId) }}"
-                 alt="{{ __('app.name') }}">
-            <span class="brand-name">{{ __('app.name') }}</span>
+            @php($brandLogo = \App\Support\Branding::signInIdentity($providerId)['url'])
+            {{-- The centre's own logo, and only that: no name text and no stand-in
+                 picture. A centre that has not uploaded one gets a clean sidebar. --}}
+            @if ($brandLogo !== null)
+                <img class="brand-logo" src="{{ $brandLogo }}" alt="">
+            @endif
             <button type="button" class="sidebar-collapse" data-nav-collapse
                     data-label-collapse="{{ __('app.nav.collapse') }}"
                     data-label-expand="{{ __('app.nav.expand') }}"
@@ -88,7 +91,7 @@
             @if ($patient && $user !== null)
                 {{ $user->name }}
             @else
-                {{ $clinic ?? __('app.name') }}@if ($branchName !== null) · {{ $branchName }}@endif
+                {{ $clinic }}@if ($branchName !== null && $clinic !== null) · {{ $branchName }}@endif
             @endif
         </div>
     </aside>

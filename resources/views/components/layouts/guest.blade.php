@@ -5,7 +5,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title ?? __('app.name') }}</title>
+    <title>{{ $title ?? '' }}</title>
     <link rel="stylesheet" href="{{ asset('css/clinicflow.css') }}?v={{ $cssVersion }}">
     {{-- The icon is the same file the screens show, so a centre that uploads a logo
          changes its favicon and its launcher icon with it. --}}
