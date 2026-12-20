@@ -180,17 +180,6 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
                 }
 
-                // A patient books far enough ahead that the clinic can plan the day. The
-                // desk and the doctor book same-day: they are the ones taking the call.
-                if ($actorRole === AppointmentHistory::PATIENT) {
-                    $lead = max(0, (int) config('clinic.online_booking_lead_hours', 48));
-                    $slotStart = CarbonImmutable::parse((string) $lockedRow['starts_at'], 'UTC');
-
-                    if ($slotStart->lessThan(now()->addHours($lead))) {
-                        return new BookingResult('slot_unavailable', null, 'online_booking_too_soon');
-                    }
-                }
-
                 // The slot's own schedule version has to be the published one: republishing
                 // a doctor's week retires the old slots, and a stale id must not book a time
                 // the clinic no longer works.
@@ -210,19 +199,22 @@ final class BookingService
                     return new BookingResult('conflict', null, 'daily_limit_reached');
                 }
 
-                // One visit at a time with one doctor. A second upcoming appointment
-                // with the same doctor is the same intention twice, and the desk ends up
-                // reconciling it: the patient is asked to cancel the first instead.
+                // One visit a day, whatever the doctor: two visits on the same day are a
+                // diary the desk has to reconcile, and the patient is asked to cancel the
+                // one they already hold.
+                $dayStart = $startsAt->startOfDay()->toDateTimeString();
+                $dayEnd = $startsAt->endOfDay()->toDateTimeString();
+
                 $alreadyBooked = DB::table('appointments')
                     ->where('provider_id', $providerId)
                     ->where('patient_id', $patientId)
-                    ->where('doctor_profile_id', $doctorId)
                     ->whereIn('status', ['pending_approval', 'awaiting_payment', 'confirmed'])
-                    ->where('starts_at', '>', now()->toDateTimeString())
+                    ->where('starts_at', '>=', $dayStart)
+                    ->where('starts_at', '<=', $dayEnd)
                     ->exists();
 
                 if ($alreadyBooked) {
-                    return new BookingResult('conflict', null, 'already_booked_with_doctor');
+                    return new BookingResult('conflict', null, 'already_booked_that_day');
                 }
 
                 $overlap = DB::table('doctor_occupancy_blocks')
