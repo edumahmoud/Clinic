@@ -294,18 +294,6 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.service-categories.store');
                 Route::patch('providers/{provider}/service-categories/{category}', [ProviderCatalogueController::class, 'updateCategory'])
                     ->name('providers.service-categories.update');
-                // The catalogue screen reads everything it shows in one answer: the
-                // services with the classification they carry, the classifications and
-                // specialities including the hidden ones, and the doctors and branches an
-                // offering is made of.
-                Route::get('providers/{provider}/catalogue', [ProviderCatalogueController::class, 'catalogue'])
-                    ->name('providers.catalogue');
-                Route::post('providers/{provider}/specialties', [ProviderCatalogueController::class, 'storeSpecialty'])
-                    ->name('providers.specialties.store');
-                Route::patch('providers/{provider}/specialties/{specialty}', [ProviderCatalogueController::class, 'updateSpecialty'])
-                    ->name('providers.specialties.update');
-                Route::post('providers/{provider}/services/{service}/photo', [ProviderCatalogueController::class, 'storeServicePhoto'])
-                    ->name('providers.services.photo.store');
                 Route::post('providers/{provider}/services', [ProviderCatalogueController::class, 'storeService'])
                     ->name('providers.services.store');
                 Route::patch('providers/{provider}/services/{service}', [ProviderCatalogueController::class, 'updateService'])
@@ -355,10 +343,6 @@ Route::prefix('v1')->group(function (): void {
                 ->name('marketplace.offerings');
             Route::get('providers/{provider}/categories', [MarketplaceController::class, 'categories'])
                 ->name('marketplace.categories');
-            // The centre's specialities, with the doctors behind each one: a patient picks
-            // a speciality before a doctor, and the count is what makes a list a choice.
-            Route::get('providers/{provider}/specialties', [MarketplaceController::class, 'specialties'])
-                ->name('marketplace.specialties');
             // The branches a patient picks between before booking. The catalogue's own
             // branches route needs a membership in the centre, which a patient has not
             // got: this is the same shape for the person booking.

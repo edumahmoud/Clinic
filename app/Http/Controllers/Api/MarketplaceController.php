@@ -285,45 +285,6 @@ final class MarketplaceController extends Controller
     }
 
     /**
-     * The centre's specialities, with the doctors behind each one.
-     *
-     * A patient picks a speciality before a doctor, so the count travels with the row:
-     * a speciality nobody practises is a door with nothing behind it. Only the centre's
-     * active specialities answer, and only an affiliation that is still active counts.
-     */
-    public function specialties(string $provider): JsonResponse
-    {
-        $this->assertActiveProvider($provider);
-
-        $rows = DB::table('specialties as sp')
-            ->leftJoin('doctor_affiliations as a', function ($join) use ($provider): void {
-                $join->on('a.specialty_id', '=', 'sp.id')
-                    ->where('a.provider_id', '=', $provider)
-                    ->where('a.status', '=', 'active');
-            })
-            ->where('sp.provider_id', $provider)
-            ->where('sp.is_active', true)
-            ->groupBy('sp.id', 'sp.name', 'sp.sort_order')
-            ->orderBy('sp.sort_order')
-            ->orderBy('sp.name')
-            ->get([
-                'sp.id',
-                'sp.name',
-                'sp.sort_order',
-                DB::raw('COUNT(DISTINCT a.doctor_profile_id) as doctors_count'),
-            ]);
-
-        return response()->json([
-            'data' => $rows->map(static fn (object $row): array => [
-                'id' => (string) ((array) $row)['id'],
-                'name' => (string) ((array) $row)['name'],
-                'sort_order' => (int) ((array) $row)['sort_order'],
-                'doctors_count' => (int) ((array) $row)['doctors_count'],
-            ])->all(),
-        ]);
-    }
-
-    /**
      * The branches of one centre, for the patient choosing where to go.
      *
      * Same shape as the catalogue's own branches answer, because it is the same branch:
