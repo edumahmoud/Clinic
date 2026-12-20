@@ -26,6 +26,23 @@ final class ProviderStaff
     private const PROVIDER_WIDE = '00000000-0000-0000-0000-000000000000';
 
     /**
+     * What each role can actually open, when the caller names no grants of its own.
+     *
+     * A membership alone opens nothing: the desk asks for `operations` on the branch and
+     * the money inside it asks for `finance`, so a receptionist created without those
+     * grants holds an account that cannot sign in to any screen. The screen that hires
+     * somebody is about the person, not about a list of strings, so the defaults live
+     * here, where both doors (the screen and the API) meet.
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const DEFAULT_CAPABILITIES = [
+        'provider_supervisor' => [],
+        'booking_employee' => ['operations', 'finance'],
+        'doctor' => ['clinical'],
+    ];
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function members(string $providerId): array
@@ -85,7 +102,9 @@ final class ProviderStaff
     {
         $branchId = $this->resolveBranch($providerId, $attributes['branch_id'] ?? null);
         $role = $attributes['role'];
-        $capabilities = array_values(array_unique($attributes['capabilities'] ?? []));
+        $capabilities = array_values(array_unique(
+            $attributes['capabilities'] ?? self::DEFAULT_CAPABILITIES[$role] ?? []
+        ));
 
         // What the caller may grant is decided before anything is written, and the
         // account the grant would land on is created inside the same transaction: a

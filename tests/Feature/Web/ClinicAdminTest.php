@@ -368,4 +368,34 @@ final class ClinicAdminTest extends TestCase
 
         $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $ownMembership)->value('status'));
     }
+
+    public function test_a_receptionist_created_from_the_screen_can_open_the_desk(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->set('memberName', 'Reception Two')
+            ->set('memberEmail', 'reception.two@clinic.test')
+            ->set('memberPassword', 'Temporary!Pass123')
+            ->set('memberRole', 'booking_employee')
+            ->call('addMember')
+            ->assertSee(__('app.admin.member_added'));
+
+        $userId = (string) DB::table('users')->where('email', 'reception.two@clinic.test')->value('id');
+        $membershipId = (string) DB::table('provider_memberships')->where('user_id', $userId)->value('id');
+
+        $capabilities = DB::table('provider_capability_assignments')
+            ->where('membership_id', $membershipId)
+            ->where('status', 'active')
+            ->pluck('capability')
+            ->all();
+
+        sort($capabilities);
+
+        // The desk asks for `operations` and the money inside it for `finance`: without
+        // them the new account exists and can open nothing.
+        $this->assertSame(['finance', 'operations'], $capabilities);
+    }
+
 }
