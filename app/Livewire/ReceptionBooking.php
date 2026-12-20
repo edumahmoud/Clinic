@@ -11,6 +11,7 @@ use App\Booking\BranchTime;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Scheduling\Availability;
+use App\Support\PatientNoShows;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -41,6 +42,9 @@ final class ReceptionBooking extends Component
     public array $patients = [];
 
     public ?string $patientId = null;
+
+    /** How many visits this patient did not turn up for at this centre. */
+    public int $patientNoShows = 0;
 
     public ?string $patientLabel = null;
 
@@ -132,6 +136,8 @@ final class ReceptionBooking extends Component
 
         $this->patientId = (string) $row['id'];
         $this->patientLabel = (string) $row['display_name'];
+        // The desk books with the number in front of it, and decides what to do.
+        $this->patientNoShows = app(PatientNoShows::class)->count($this->provider, $this->patientId);
         $this->selectedSlot = null;
         $this->notice = null;
         $this->refusal = null;

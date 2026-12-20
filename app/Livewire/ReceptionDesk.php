@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Payments\ObligationService;
 use App\Support\Display;
 use App\Support\FeatureGate;
+use App\Support\PatientNoShows;
 use App\Support\ShellContext;
 use App\Support\StaffPresence;
 use Carbon\CarbonImmutable;
@@ -359,6 +360,19 @@ final class ReceptionDesk extends Component
         $dayStart = CarbonImmutable::now($timezone)->startOfDay();
         $dayEnd = $dayStart->endOfDay();
 
+        // Counted once for the whole day rather than per row: the desk reads a list,
+        // not one patient at a time.
+        $dayPatients = DB::table('appointments')
+            ->where('provider_id', $this->provider)
+            ->when($this->branch !== null, fn ($query) => $query->where('branch_id', $this->branch))
+            ->where('starts_at', '>=', $dayStart->utc()->toDateTimeString())
+            ->where('starts_at', '<=', $dayEnd->utc()->toDateTimeString())
+            ->pluck('patient_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        $noShows = app(PatientNoShows::class)->counts($this->provider, $dayPatients);
+
         $appointments = DB::table('appointments as a')
             ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
             ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
@@ -380,6 +394,7 @@ final class ReceptionDesk extends Component
                 'a.ends_at',
                 'a.branch_id',
                 'pt.display_name as patient_name',
+                'a.patient_id',
                 'du.name as doctor_name',
                 'b.name as branch_name',
                 // «جاي ليه»: the desk hands the patient to the doctor knowing what the
@@ -388,7 +403,7 @@ final class ReceptionDesk extends Component
                 'c.name as category_name',
                 'a.price_minor',
             ])
-            ->map(static function (object $row) use ($timezone): array {
+            ->map(static function (object $row) use ($timezone, $noShows): array {
                 /** @var array<string, mixed> $data */
                 $data = (array) $row;
                 $startsAt = CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone);
@@ -403,6 +418,8 @@ final class ReceptionDesk extends Component
                     // receipt to print. A booked visit has not happened yet.
                     'arrived' => in_array((string) $data['status'], ['checked_in', 'in_progress', 'completed'], true),
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
+                    // The count the desk decides on: how often this person did not come.
+                    'no_shows' => $noShows[(string) ($data['patient_id'] ?? '')] ?? 0,
                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
                     // «جاي ليه»: the service, and the category it sits in.

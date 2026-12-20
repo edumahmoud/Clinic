@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Models\User;
 use App\Support\Display;
 use App\Support\FeatureGate;
+use App\Support\PatientNoShows;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,17 @@ final class DoctorPanel extends Component
         $timezone = $this->branchTimezone();
         $from = CarbonImmutable::now($timezone)->startOfDay()->utc();
 
+        // The count the doctor decides on, read once for the whole list.
+        $doctorPatients = DB::table('appointments')
+            ->where('provider_id', $this->provider)
+            ->where('doctor_profile_id', $doctorId)
+            ->where('starts_at', '>=', $from->toDateTimeString())
+            ->pluck('patient_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        $noShows = app(PatientNoShows::class)->counts($this->provider, $doctorPatients);
+
         $appointments = DB::table('appointments as a')
             ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
@@ -65,7 +77,7 @@ final class DoctorPanel extends Component
                 's.name_ar as service_name',
                 'c.name as category_name',
             ])
-            ->map(static function (object $row) use ($timezone): array {
+            ->map(static function (object $row) use ($timezone, $noShows): array {
                 /** @var array<string, mixed> $data */
                 $data = (array) $row;
                 $startsAt = CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone);
@@ -77,6 +89,8 @@ final class DoctorPanel extends Component
                     'reference' => (string) $data['booking_reference'],
                     'status' => (string) $data['status'],
                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
+                    // What the doctor decides on when the visit is booked or moved.
+                    'no_shows' => $noShows[(string) ($data['patient_id'] ?? '')] ?? 0,
                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
                     'service_name' => $data['service_name'] === null ? null : (string) $data['service_name'],
                     'category_name' => $data['category_name'] === null ? null : (string) $data['category_name'],
