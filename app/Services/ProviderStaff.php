@@ -552,7 +552,7 @@ final class ProviderStaff
     /**
      * Whether this request would create an account rather than attach an existing one.
      *
-     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null}  $attributes
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null}  $attributes
      */
     private function wouldCreateAccount(array $attributes): bool
     {
@@ -617,9 +617,7 @@ final class ProviderStaff
 
         // The number rides on the account unproved: the member proves it on the first
         // sign-in, which is what `phone_verified_at` records.
-        $phone = isset($attributes['phone']) && is_string($attributes['phone']) && $attributes['phone'] !== ''
-            ? $attributes['phone']
-            : null;
+        $phone = $attributes['phone'] ?? null;
 
         try {
             DB::table('users')->insert([

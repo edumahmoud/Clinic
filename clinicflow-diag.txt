@@ -11,38 +11,18 @@
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Livewire/FirstSignIn.php,line=168,col=0::Method App\Livewire\FirstSignIn::user() should return App\Models\User but returns Illuminate\Contracts\Auth\Authenticatable|null.%0A🪪  return.type: https://phpstan.org/error-identifiers/return.type
-::error file=app/Services/ProviderStaff.php,line=620,col=0::Offset 'phone' on array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null} in isset() does not exist.%0A🪪  isset.offset: https://phpstan.org/error-identifiers/isset.offset
-::error file=app/Services/ProviderStaff.php,line=620,col=0::Result of && is always false.%0A🪪  booleanAnd.alwaysFalse: https://phpstan.org/error-identifiers/booleanAnd.alwaysFalse%0A💡  Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your phpstan.neon.
-::error file=app/Services/ProviderStaff.php,line=620,col=0::Result of && is always false.%0A🪪  booleanAnd.alwaysFalse: https://phpstan.org/error-identifiers/booleanAnd.alwaysFalse%0A💡  Because the type is coming from a PHPDoc, you can turn off this check by setting treatPhpDocTypesAsCertain: false in your phpstan.neon.
- ------ ----------------------------------------------------------------------- 
-  Line   app/Livewire/FirstSignIn.php                                           
- ------ ----------------------------------------------------------------------- 
-  168    Method App\Livewire\FirstSignIn::user() should return App\Models\User  
-         but returns Illuminate\Contracts\Auth\Authenticatable|null.            
-         🪪  return.type                                                        
- ------ ----------------------------------------------------------------------- 
+::error file=app/Services/ProviderStaff.php,line=620,col=0::Offset 'phone' on array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null} on left side of ?? does not exist.%0A🪪  nullCoalesce.offset: https://phpstan.org/error-identifiers/nullCoalesce.offset
+ ------ --------------------------------------------------------------------- 
+  Line   app/Services/ProviderStaff.php                                       
+ ------ --------------------------------------------------------------------- 
+  620    Offset 'phone' on array{email?: string|null, user_id?: string|null,  
+         name?: string|null, password?: string|null} on left side of ?? does  
+         not exist.                                                           
+         🪪  nullCoalesce.offset                                              
+ ------ --------------------------------------------------------------------- 
 
- ------ ----------------------------------------------------------------------- 
-  Line   app/Services/ProviderStaff.php                                         
- ------ ----------------------------------------------------------------------- 
-  620    Offset 'phone' on array{email?: string|null, user_id?: string|null,    
-         name?: string|null, password?: string|null} in isset() does not        
-         exist.                                                                 
-         🪪  isset.offset                                                       
-  620    Result of && is always false.                                          
-         🪪  booleanAnd.alwaysFalse                                             
-         💡  Because the type is coming from a PHPDoc, you can turn off this    
-         check by setting treatPhpDocTypesAsCertain: false in your phpstan.neo  
-         n.                                                                     
-  620    Result of && is always false.                                          
-         🪪  booleanAnd.alwaysFalse                                             
-         💡  Because the type is coming from a PHPDoc, you can turn off this    
-         check by setting treatPhpDocTypesAsCertain: false in your phpstan.neo  
-         n.                                                                     
- ------ ----------------------------------------------------------------------- 
 
- [ERROR] Found 4 errors                                                         
+ [ERROR] Found 1 error                                                          
 
 === tests log (tail) ===
 no tests log

@@ -167,4 +167,35 @@ final class PatientProfileApiTest extends TestCase
             ->assertStatus(404)
             ->assertJsonPath('reason', 'patient_profile_not_found');
     }
+
+    public function test_the_birthdate_the_app_sends_is_stored_and_counted(): void
+    {
+        $session = $this->signIn();
+
+        $response = $this->withHeaders($this->headers($session['token']))
+            ->patchJson('/api/v1/patient/profile', ['birthdate' => '1996-07-28'])
+            ->assertOk()
+            ->assertJsonPath('patient.birthdate', '1996-07-28');
+
+        $this->assertIsInt($response->json('patient.age'));
+        $this->assertGreaterThanOrEqual(29, (int) $response->json('patient.age'));
+
+        $this->assertSame(
+            '1996-07-28',
+            substr((string) DB::table('patients')->where('id', $session['patient_id'])->value('date_of_birth'), 0, 10),
+        );
+
+        // The read returns the same pair, so the app draws the account screen from one
+        // shape whether it just saved or just opened.
+        $this->withHeaders($this->headers($session['token']))
+            ->getJson('/api/v1/patient/profile')
+            ->assertOk()
+            ->assertJsonPath('patient.birthdate', '1996-07-28')
+            ->assertJsonStructure(['patient' => ['age']]);
+
+        $this->withHeaders($this->headers($session['token']))
+            ->patchJson('/api/v1/patient/profile', ['birthdate' => '2030-01-01'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('birthdate');
+    }
 }

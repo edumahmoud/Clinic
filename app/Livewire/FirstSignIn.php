@@ -163,7 +163,9 @@ final class FirstSignIn extends Component
     {
         $user = Auth::guard('web')->user();
 
-        abort_unless($user instanceof User, 403);
+        if (! $user instanceof User) {
+            abort(403);
+        }
 
         return $user;
     }

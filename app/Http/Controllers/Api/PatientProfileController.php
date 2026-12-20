@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Patient\PatientProfile;
 use App\Support\PublicUrl;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -63,6 +64,10 @@ final class PatientProfileController extends Controller
         $data = $request->validate([
             'display_name' => ['sometimes', 'string', 'max:255'],
             'phone' => ['sometimes', 'string', 'max:20'],
+            // `birthdate` is the name the app sends everywhere - registration, sign-in
+            // and the appointment cards - so it is the one this route reads. The older
+            // `date_of_birth` is still accepted for a client that has not moved yet.
+            'birthdate' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
             'date_of_birth' => ['sometimes', 'nullable', 'date', 'before:today'],
             'email' => ['sometimes', 'nullable', 'email', 'max:254'],
         ]);
@@ -79,7 +84,9 @@ final class PatientProfileController extends Controller
             $changes['display_name'] = $name;
         }
 
-        if (array_key_exists('date_of_birth', $data)) {
+        if (array_key_exists('birthdate', $data)) {
+            $changes['date_of_birth'] = $data['birthdate'];
+        } elseif (array_key_exists('date_of_birth', $data)) {
             $changes['date_of_birth'] = $data['date_of_birth'];
         }
 
@@ -424,6 +431,9 @@ final class PatientProfileController extends Controller
         /** @var array<string, mixed> $row */
         $row = $patient === null ? [] : (array) $patient;
 
+        $stored = $row['date_of_birth'] ?? null;
+        $birthdate = is_string($stored) && $stored !== '' ? substr($stored, 0, 10) : null;
+
         return [
             'user' => [
                 'id' => (string) $user->id,
@@ -434,7 +444,12 @@ final class PatientProfileController extends Controller
                 'id' => (string) ($row['id'] ?? ''),
                 'display_name' => (string) ($row['display_name'] ?? ''),
                 'phone' => $row['phone'] ?? null,
-                'date_of_birth' => $row['date_of_birth'] ?? null,
+                // The one name the app reads, and the age counted from the date itself
+                // so the birthday is the day it changes. `date_of_birth` stays for a
+                // client that still asks for it.
+                'birthdate' => $birthdate,
+                'age' => $birthdate === null ? null : (int) Carbon::parse($birthdate)->age,
+                'date_of_birth' => $birthdate,
                 'email' => $row['email'] ?? null,
                 'locale' => (string) ($row['locale'] ?? 'ar'),
                 'status' => (string) ($row['status'] ?? 'active'),
