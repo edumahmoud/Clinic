@@ -199,11 +199,13 @@ final class BookingService
                     return new BookingResult('conflict', null, 'daily_limit_reached');
                 }
 
-                // One visit a day, whatever the doctor: two visits on the same day are a
-                // diary the desk has to reconcile, and the patient is asked to cancel the
-                // one they already hold.
-                $dayStart = $startsAt->startOfDay()->toDateTimeString();
-                $dayEnd = $startsAt->endOfDay()->toDateTimeString();
+                // One visit a day, whatever the doctor, and "a day" is the clinic's day:
+                // 01:00 and 23:00 in Cairo are the same day for the patient even though
+                // they fall either side of midnight in UTC.
+                $dayZone = BranchTime::timezone($providerId, $branchId);
+                $localDay = $startsAt->setTimezone($dayZone);
+                $dayStart = $localDay->startOfDay()->utc()->toDateTimeString();
+                $dayEnd = $localDay->endOfDay()->utc()->toDateTimeString();
 
                 $alreadyBooked = DB::table('appointments')
                     ->where('provider_id', $providerId)
