@@ -1,7 +1,7 @@
 @php($locale = app()->getLocale())
 @php($cssVersion = @filemtime(public_path('css/clinicflow.css')) ?: 1)
 <!DOCTYPE html>
-<html lang="{{ $locale }}" dir="{{ $locale === 'ar' ? 'rtl' : 'ltr' }}">
+<html lang="{{ $locale }}" dir="{{ str_starts_with($locale, 'ar') ? 'rtl' : 'ltr' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
