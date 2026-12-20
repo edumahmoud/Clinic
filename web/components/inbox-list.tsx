@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { markAllRead, markRead, type InboxItem } from "@/lib/actions/notifications";
-import { translator, type Locale } from "@/lib/i18n";
+import { translator, type Locale, type MessageKey, type Translate } from "@/lib/i18n";
 
 import { Alert, Card, buttonClass } from "./ui";
 
@@ -22,6 +22,35 @@ function when(value: string | null, locale: Locale): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+/** The line a person reads: the platform's own words for the event, never its code. */
+function headline(item: InboxItem, t: Translate): string {
+  const key = `inbox.types.${item.event_type}` as MessageKey;
+  const said = t(key);
+
+  if (said !== key) {
+    return said;
+  }
+
+  const titled = item.payload?.["title"];
+
+  return typeof titled === "string" && titled !== "" ? titled : t("inbox.genericTitle");
+}
+
+/** What the event carries: the reference, the branch and the doctor, as the live screen says them. */
+function detail(item: InboxItem, t: Translate): string {
+  const body = item.payload?.["body"];
+
+  if (typeof body === "string" && body !== "") {
+    return body;
+  }
+
+  const parts = ["booking_reference", "branch_name", "doctor_name"]
+    .map((name) => item.payload?.[name])
+    .filter((value): value is string => typeof value === "string" && value !== "");
+
+  return parts.length > 0 ? parts.join(" · ") : t("inbox.genericBody");
 }
 
 /** The signed-in person's own inbox: what the platform told them, and whether it is read. */
@@ -95,9 +124,10 @@ export function InboxList({ locale, initial }: { locale: Locale; initial: InboxI
               className={item.read_at === null ? "flex flex-col gap-1 border-brand/40 p-3" : "flex flex-col gap-1 p-3"}
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold">{item.event_type}</span>
+                <span className="text-sm font-semibold">{headline(item, t)}</span>
                 <span className="ms-auto text-xs text-ink-muted">{when(item.created_at, locale)}</span>
               </div>
+              <span className="text-sm text-ink-soft">{detail(item, t)}</span>
               {item.read_at === null ? (
                 <button
                   type="button"
