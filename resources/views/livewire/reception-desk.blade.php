@@ -68,16 +68,16 @@
                         <tbody>
                             @foreach ($appointments as $appointment)
                                 <tr wire:key="appointment-{{ $appointment['id'] }}">
-                                    <td class="num nowrap" data-label="{{ __('app.time') }}">{{ $appointment['time'] }}</td>
+                                    <td class="num nowrap" data-label="{{ __('app.desk.time') }}">{{ $appointment['time'] }}</td>
                                     <td>
                                         {{ $appointment['patient_name'] }}
                                         @if (($appointment['service_name'] ?? null) !== null)
                                             <small class="muted">{{ $appointment['service_name'] }}@if (($appointment['category_name'] ?? null) !== null) · {{ $appointment['category_name'] }}@endif</small>
                                         @endif
                                     </td>
-                                    <td data-label="{{ __('app.doctor') }}">{{ $appointment['doctor_name'] }}</td>
+                                    <td data-label="{{ __('app.desk.doctor') }}">{{ $appointment['doctor_name'] }}</td>
                                     @if ($branch === null)
-                                        <td data-label="{{ __('app.branch') }}">{{ $appointment['branch_name'] }}</td>
+                                        <td data-label="{{ __('app.desk.branch') }}">{{ $appointment['branch_name'] }}</td>
                                     @endif
                                     <td class="num nowrap" data-label="{{ __('app.desk.reference') }}"><span class="code">{{ $appointment['reference'] }}</span></td>
                                     <td>
