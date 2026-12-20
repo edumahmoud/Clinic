@@ -6,6 +6,8 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -92,6 +94,23 @@ final class ReceiptApiTest extends TestCase
             'appointment' => $appointment,
             'member' => $this->makeUser(),
         ];
+    }
+
+
+    /** A capability granted on one branch, which is how a desk clerk is employed. */
+    private function grantOn(string $provider, string $membership, string $capability, string $branch): void
+    {
+        DB::table('provider_capability_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $membership,
+            'capability' => $capability,
+            'branch_id' => $branch,
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 
     private function authenticate(string $userId): void
