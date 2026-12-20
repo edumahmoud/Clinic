@@ -148,7 +148,7 @@ export function BookingPicker({
             aria-pressed={offering === choice.id}
             className={
               offering === choice.id
-                ? "rounded-field border border-select bg-select px-3 py-2 text-start text-sm font-semibold text-on-select"
+                ? "rounded-field border-select bg-select-tint px-3 py-2 text-start text-sm font-semibold text-select-ink"
                 : "rounded-field border border-line bg-surface px-3 py-2 text-start text-sm text-ink-soft hover:bg-line-soft"
             }
           >
@@ -192,8 +192,10 @@ export function BookingPicker({
                   aria-pressed={isToday}
                   className={
                     isToday
-                      ? "min-w-24 rounded-field border border-select bg-select px-3 py-2 text-center text-on-select"
-                      : "min-w-24 rounded-field border border-line bg-surface px-3 py-2 text-center hover:bg-line-soft"
+                      ? "min-w-24 rounded-field border border-select bg-select-tint px-3 py-2 text-center text-select-ink"
+                      : free > 0
+                        ? "min-w-24 rounded-field border border-brand/30 bg-brand-tint px-3 py-2 text-center text-ink hover:border-brand"
+                        : "min-w-24 rounded-field border border-line bg-surface px-3 py-2 text-center text-ink-muted hover:bg-line-soft"
                   }
                 >
                   <span className={isToday ? "flex items-center justify-center gap-1 text-xs opacity-90" : "block text-xs text-ink-muted"}>
@@ -230,8 +232,8 @@ export function BookingPicker({
                       aria-pressed={selected === slot.id}
                       className={
                         selected === slot.id
-                          ? "flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-field border border-select bg-select px-2 pb-1 pt-0 font-semibold text-on-select"
-                          : "rounded-field border border-line bg-surface px-2 py-2 text-sm hover:border-select hover:text-select"
+                          ? "flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-field border border-select bg-select-tint px-2 pb-1 pt-0 font-semibold text-select-ink"
+                          : "rounded-field border border-brand/30 bg-brand-tint px-2 py-2 text-sm text-ink hover:border-brand hover:font-semibold"
                       }
                     >
                       {selected === slot.id ? (
@@ -262,13 +264,13 @@ export function BookingPicker({
 
             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-ink-muted">
               <span className="flex items-center gap-1.5">
-                <span className="size-3 rounded-sm border border-line bg-surface" /> {t("booking.legendFree")}
+                <span className="size-3 rounded-sm border border-brand/30 bg-brand-tint" /> {t("booking.legendFree")}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="size-3 rounded-sm border border-ink/15 bg-ink/10" /> {t("booking.legendTaken")}
               </span>
               <span className="flex items-center gap-1.5">
-                <span className="size-3 rounded-sm border border-select bg-select" /> {t("booking.selected")}
+                <span className="size-3 rounded-sm border border-select bg-select-tint" /> {t("booking.selected")}
               </span>
             </div>
           </Card>

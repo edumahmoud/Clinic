@@ -23,6 +23,8 @@
   --color-on-brand: var(--cf-on-brand);
   --color-select: var(--cf-select);
   --color-on-select: var(--cf-on-select);
+  --color-select-tint: var(--cf-select-tint);
+  --color-select-ink: var(--cf-select-ink);
 
   --color-ok: var(--cf-ok);
   --color-ok-tint: var(--cf-ok-tint);
@@ -64,6 +66,10 @@
      so a selection never reads as the brand red of the call to action. */
   --cf-select: #0e7c70;
   --cf-on-select: #ffffff;
+  /* The chosen slot and day are drawn light: a pale teal fill with the dark teal as
+     its text, so the selection reads as chosen without shouting over the coral. */
+  --cf-select-tint: #d9f2ee;
+  --cf-select-ink: #0b3f3a;
 
   --cf-ok: #1f6b3f;
   --cf-ok-tint: #e7f4ec;
@@ -79,6 +85,8 @@
   --cf-brand: #0e7c70;
   --cf-select: #b4651b;
   --cf-on-select: #ffffff;
+  --cf-select-tint: #fbeadb;
+  --cf-select-ink: #4a2a06;
   --cf-brand-strong: #0a5f56;
   --cf-brand-tint: #e3f4f1;
 }
@@ -95,6 +103,8 @@
   --cf-brand: #b4651b;
   --cf-select: #5c7a16;
   --cf-on-select: #ffffff;
+  --cf-select-tint: #eef4d8;
+  --cf-select-ink: #2b3a08;
   --cf-brand-strong: #92500d;
   --cf-brand-tint: #fceddd;
 }
@@ -125,6 +135,8 @@
   --cf-on-brand: #1a1110;
   --cf-select: #4fc3b4;
   --cf-on-select: #06211d;
+  --cf-select-tint: #123c37;
+  --cf-select-ink: #c8f2ea;
 
   --cf-ok: #7fd6a4;
   --cf-ok-tint: #17301f;
@@ -136,9 +148,9 @@
   --cf-info-tint: #122b30;
 }
 
-:root[data-theme="dark"][data-accent="teal"] { --cf-select: #e9a75f; --cf-on-select: #221407; --cf-brand: #4fc3b4; --cf-brand-strong: #6ad3c5; --cf-brand-tint: #12312e; --cf-on-brand: #06211d; }
+:root[data-theme="dark"][data-accent="teal"] { --cf-select: #e9a75f; --cf-on-select: #221407; --cf-select-tint: #3a2712; --cf-select-ink: #f7d6ac; --cf-brand: #4fc3b4; --cf-brand-strong: #6ad3c5; --cf-brand-tint: #12312e; --cf-on-brand: #06211d; }
 :root[data-theme="dark"][data-accent="lime"] { --cf-select: #4fc3b4; --cf-on-select: #06211d; --cf-brand: #b6d264; --cf-brand-strong: #c8e07f; --cf-brand-tint: #262f14; --cf-on-brand: #17200a; }
-:root[data-theme="dark"][data-accent="peach"] { --cf-select: #b6d264; --cf-on-select: #17200a; --cf-brand: #e9a75f; --cf-brand-strong: #f2bb7f; --cf-brand-tint: #332415; --cf-on-brand: #221407; }
+:root[data-theme="dark"][data-accent="peach"] { --cf-select: #b6d264; --cf-on-select: #17200a; --cf-select-tint: #2b3413; --cf-select-ink: #e0eeb8; --cf-brand: #e9a75f; --cf-brand-strong: #f2bb7f; --cf-brand-tint: #332415; --cf-on-brand: #221407; }
 :root[data-theme="dark"][data-accent="ink"] { --cf-select: #4fc3b4; --cf-on-select: #06211d; --cf-brand: #a9bcc7; --cf-brand-strong: #c2d2db; --cf-brand-tint: #1d2a33; --cf-on-brand: #101a21; }
 
 html,
