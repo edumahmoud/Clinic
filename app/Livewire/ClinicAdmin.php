@@ -175,10 +175,11 @@ final class ClinicAdmin extends Component
     public function mount(?string $provider = null, ?string $section = null): void
     {
         // The settings URL names no clinic, so it opens on the clinic's own details; the
-        // old admin URL names one and keeps showing the whole screen.
+        // admin URL names one and opens on the people who work there. Every other part of
+        // the setup has its own page now, so nothing is shown twice.
         $onSettings = $provider === null || $provider === '';
 
-        $this->section = $section === null || $section === '' ? ($onSettings ? 'clinic' : 'all') : $section;
+        $this->section = $section === null || $section === '' ? ($onSettings ? 'clinic' : 'team') : $section;
 
         $resolved = $onSettings ? $this->ownProvider() : $provider;
 
@@ -262,6 +263,7 @@ final class ClinicAdmin extends Component
             'specialties' => (string) __('app.nav.settings_specialties'),
             'services' => (string) __('app.nav.settings_services'),
             'notifications' => (string) __('app.nav.settings_notifications'),
+            'team' => (string) __('app.nav.team'),
             default => null,
         };
     }

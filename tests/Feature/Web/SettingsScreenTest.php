@@ -61,17 +61,20 @@ final class SettingsScreenTest extends TestCase
         }
     }
 
-    public function test_the_old_admin_url_still_shows_the_whole_screen(): void
+    public function test_the_admin_url_is_the_people_screen_and_nothing_else(): void
     {
         $provider = $this->makeProvider();
         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
 
+        // Every part of the setup has its own page: the admin URL is the team, and the
+        // clinic's details, its branches, its services and its reminders are elsewhere.
         $this->get('/app/admin/'.$provider)
             ->assertOk()
-            ->assertSee('wire:submit="saveLogo"', false)
-            ->assertSee('id="branchCode"', false)
-            ->assertSee('id="serviceCode"', false)
-            ->assertSee('id="reminderHours"', false);
+            ->assertSee('id="memberEmail"', false)
+            ->assertDontSee('wire:submit="saveLogo"', false)
+            ->assertDontSee('id="branchCode"', false)
+            ->assertDontSee('id="serviceCode"', false)
+            ->assertDontSee('id="reminderHours"', false);
     }
 
     public function test_a_plain_member_cannot_open_the_settings(): void
