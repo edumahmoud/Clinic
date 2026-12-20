@@ -129,7 +129,7 @@ return [
         'cancelled' => 'The visit is cancelled.',
         'profile_hint' => 'You can change your name and number when you book.',
         'refusals' => [
-        'read_only_role' => 'Read-only role: finance and reports are open to you, but moving visits or collecting money is not.',
+            'read_only_role' => 'Read-only role: finance and reports are open to you, but moving visits or collecting money is not.',
             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
             'appointment_not_found' => 'That visit does not exist.',
             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
