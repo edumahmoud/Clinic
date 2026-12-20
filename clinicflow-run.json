@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix239b.patch",
- "commit_message": "The settings tests open from the clinic's own supervisor",
+ "patch_file": "fix240.patch",
+ "commit_message": "The settings open on the clinic's own details",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 239
+ "attempt": 240
 }
