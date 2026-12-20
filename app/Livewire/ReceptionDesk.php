@@ -17,6 +17,7 @@ use App\Payments\ObligationService;
 use App\Support\Display;
 use App\Support\FeatureGate;
 use App\Support\Money;
+use App\Support\ProviderSlug;
 use App\Support\ShellContext;
 use App\Support\StaffPresence;
 use Carbon\CarbonImmutable;
@@ -53,7 +54,11 @@ final class ReceptionDesk extends Component
     /** Staff actions the desk may offer. `approve`, `reject` and `payment_confirmed` are not staff actions. */
     private const DESK_ACTIONS = ['check-in', 'start', 'complete', 'no-show'];
 
+    /** The centre's address, which is what the page and the snapshot carry. */
     public string $provider = '';
+
+    /** The id behind that address, resolved on demand and never serialised. */
+    private ?string $providerIdCache = null;
 
     public ?string $branch = null;
 
@@ -73,9 +78,24 @@ final class ReceptionDesk extends Component
     /** The name or role the manager typed to narrow who is on the system. */
     public string $presenceSearch = '';
 
+    /** The centre the page works in: the id behind the address in the snapshot. */
+    public function providerId(): string
+    {
+        if ($this->providerIdCache !== null) {
+            return $this->providerIdCache;
+        }
+
+        $resolved = ProviderSlug::resolve($this->provider);
+
+        return $this->providerIdCache = $resolved === null ? '' : (string) $resolved['id'];
+    }
+
     public function mount(string $provider, ?string $branch = null): void
     {
-        $this->provider = $provider;
+        // The page carries the centre's address; the id is resolved from it on
+        // every request, so the snapshot never holds an identifier.
+        $this->provider = ProviderSlug::of($provider);
+        $this->providerIdCache = $provider;
         $this->branch = $branch === '' ? null : $branch;
 
         $this->assertMayWorkTheDesk();
@@ -99,7 +119,7 @@ final class ReceptionDesk extends Component
         // The accountant reads the money; moving a visit is not a reading. The refusal
         // is the same one an unknown action gets, so the role cannot learn the state
         // machine by watching which attempts answer differently.
-        if ((new ProviderAccess($this->actorId()))->isReadOnly($this->provider)) {
+        if ((new ProviderAccess($this->actorId()))->isReadOnly($this->providerId())) {
             $this->refusal = __('app.refusals.read_only_role');
 
             return;
@@ -112,7 +132,7 @@ final class ReceptionDesk extends Component
         }
 
         $branchId = DB::table('appointments')
-            ->where('provider_id', $this->provider)
+            ->where('provider_id', $this->providerId())
             ->where('id', $appointmentId)
             ->value('branch_id');
 
@@ -130,7 +150,7 @@ final class ReceptionDesk extends Component
         }
 
         $result = $lifecycle->transition(
-            $this->provider,
+            $this->providerId(),
             $appointmentId,
             $action,
             $this->actorId(),
@@ -172,7 +192,7 @@ final class ReceptionDesk extends Component
             return;
         }
 
-        $outstanding = $obligations->outstanding($this->provider, $obligationId);
+        $outstanding = $obligations->outstanding($this->providerId(), $obligationId);
 
         if ($outstanding <= 0) {
             $this->notice = __('app.desk.already_paid');
@@ -193,7 +213,7 @@ final class ReceptionDesk extends Component
     private function obligationFor(string $appointmentId): ?string
     {
         $own = DB::table('payment_obligations')
-            ->where('provider_id', $this->provider)
+            ->where('provider_id', $this->providerId())
             ->where('appointment_id', $appointmentId)
             ->orderByDesc('created_at')
             ->value('id');
@@ -203,7 +223,7 @@ final class ReceptionDesk extends Component
         }
 
         $itemId = DB::table('appointments')
-            ->where('provider_id', $this->provider)
+            ->where('provider_id', $this->providerId())
             ->where('id', $appointmentId)
             ->value('plan_item_id');
 
@@ -212,7 +232,7 @@ final class ReceptionDesk extends Component
         }
 
         $onItem = DB::table('payment_obligations')
-            ->where('provider_id', $this->provider)
+            ->where('provider_id', $this->providerId())
             ->where('plan_item_id', $itemId)
             ->orderByDesc('created_at')
             ->value('id');
@@ -243,7 +263,7 @@ final class ReceptionDesk extends Component
         }
 
         $branchId = DB::table('appointments')
-            ->where('provider_id', $this->provider)
+            ->where('provider_id', $this->providerId())
             ->where('id', $appointmentId)
             ->value('branch_id');
 
@@ -254,7 +274,7 @@ final class ReceptionDesk extends Component
         }
 
         // Money is the finance capability's business, on the visit's own branch.
-        if (! (new ProviderAccess($this->actorId()))->mayActOnBranch($this->provider, 'finance', (string) $branchId)) {
+        if (! (new ProviderAccess($this->actorId()))->mayActOnBranch($this->providerId(), 'finance', (string) $branchId)) {
             $this->refusal = __('app.refusals.finance_forbidden');
 
             return;
@@ -268,7 +288,7 @@ final class ReceptionDesk extends Component
             return;
         }
 
-        $outstanding = $obligations->outstanding($this->provider, $obligationId);
+        $outstanding = $obligations->outstanding($this->providerId(), $obligationId);
 
         if ($outstanding <= 0) {
             $this->notice = __('app.desk.already_paid');
@@ -292,7 +312,7 @@ final class ReceptionDesk extends Component
         $method = in_array($this->collectMethod, self::PAYMENT_METHODS, true) ? $this->collectMethod : 'cash';
 
         $outcome = $obligations->record(
-            $this->provider,
+            $this->providerId(),
             $obligationId,
             ObligationService::PAYMENT,
             $amount,
@@ -319,7 +339,7 @@ final class ReceptionDesk extends Component
         // Who took what, when, and how: the ledger says the money moved, this says the
         // person who moved it.
         (new AuditLog)->record(
-            $this->provider,
+            $this->providerId(),
             $this->actorId(),
             null,
             'payment.collected',
@@ -359,8 +379,8 @@ final class ReceptionDesk extends Component
 
         $access = new ProviderAccess((string) $user->id);
 
-        return $access->hasRole($this->provider, 'provider_supervisor', $this->branch)
-            || $access->mayActOnBranch($this->provider, 'operations', $this->branch);
+        return $access->hasRole($this->providerId(), 'provider_supervisor', $this->branch)
+            || $access->mayActOnBranch($this->providerId(), 'operations', $this->branch);
     }
 
     private function amountMinor(string $typed): ?int
@@ -370,7 +390,7 @@ final class ReceptionDesk extends Component
 
     public function render(): mixed
     {
-        $timezone = $this->branch === null ? 'Africa/Cairo' : BranchTime::timezone($this->provider, $this->branch);
+        $timezone = $this->branch === null ? 'Africa/Cairo' : BranchTime::timezone($this->providerId(), $this->branch);
         $dayStart = CarbonImmutable::now($timezone)->startOfDay();
         $dayEnd = $dayStart->endOfDay();
 
@@ -382,7 +402,7 @@ final class ReceptionDesk extends Component
             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
-            ->where('a.provider_id', $this->provider)
+            ->where('a.provider_id', $this->providerId())
             ->when($this->branch !== null, fn ($query) => $query->where('a.branch_id', $this->branch))
             ->where('a.starts_at', '>=', $dayStart->utc()->toDateTimeString())
             ->where('a.starts_at', '<=', $dayEnd->utc()->toDateTimeString())
@@ -458,7 +478,7 @@ final class ReceptionDesk extends Component
         $recorded = $appointments === []
             ? []
             : DB::table('medical_records')
-                ->where('provider_id', $this->provider)
+                ->where('provider_id', $this->providerId())
                 ->whereIn('appointment_id', array_column($appointments, 'id'))
                 ->pluck('appointment_id')
                 ->map(static fn ($id): string => (string) $id)
@@ -479,7 +499,7 @@ final class ReceptionDesk extends Component
 
         if ($appointments !== []) {
             $obligations = DB::table('payment_obligations')
-                ->where('provider_id', $this->provider)
+                ->where('provider_id', $this->providerId())
                 ->whereIn('appointment_id', array_column($appointments, 'id'))
                 ->orderBy('created_at')
                 ->get(['id', 'appointment_id', 'state', 'amount_minor']);
@@ -505,7 +525,7 @@ final class ReceptionDesk extends Component
             }
         }
 
-        $provider = $this->provider;
+        $provider = $this->providerId();
         $access = new ProviderAccess($this->actorId());
 
         $appointments = array_map(static function (array $appointment) use ($owed, $provider, $access): array {
@@ -552,7 +572,7 @@ final class ReceptionDesk extends Component
             };
         }
 
-        $names = ShellContext::names($this->provider, $this->branch);
+        $names = ShellContext::names($this->providerId(), $this->branch);
         $user = Auth::guard('web')->user();
 
         // Who of the booking team is on the system now. The clinic manager asked for it,
@@ -560,9 +580,9 @@ final class ReceptionDesk extends Component
         $presence = null;
 
         if ($user instanceof User
-            && (new ProviderAccess((string) $user->id))->hasRole($this->provider, 'provider_supervisor')
+            && (new ProviderAccess((string) $user->id))->hasRole($this->providerId(), 'provider_supervisor')
         ) {
-            $presence = StaffPresence::available($this->provider, $timezone);
+            $presence = StaffPresence::available($this->providerId(), $timezone);
 
             $term = trim($this->presenceSearch);
 
@@ -589,7 +609,7 @@ final class ReceptionDesk extends Component
             'pastCount' => $pastCount,
             'clinic' => $names['clinic'],
             'branchName' => $names['branch'],
-            'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
+            'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->providerId()) : null,
             'presence' => $presence,
             // The booking door is offered only to a member the page behind it would let in.
             'canBook' => $this->mayBookHere(),
@@ -611,7 +631,7 @@ final class ReceptionDesk extends Component
             return false;
         }
 
-        return (new ProviderAccess((string) $user->id))->mayActOnBranch($this->provider, 'operations', $branchId);
+        return (new ProviderAccess((string) $user->id))->mayActOnBranch($this->providerId(), 'operations', $branchId);
     }
 
     private function actorId(): string

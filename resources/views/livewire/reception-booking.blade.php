@@ -1,5 +1,5 @@
 <div wire:poll.15s="refreshTimes">
-    <x-shell :provider="$provider" :heading="__('app.desk_booking.title')" :sub="__('app.desk_booking.hint')">
+    <x-shell :provider="$providerId()" :heading="__('app.desk_booking.title')" :sub="__('app.desk_booking.hint')">
         @if ($notice !== null)
             <p class="notice" role="status">
                 {{ $notice }} @if ($reference !== null) <span class="num code">{{ $reference }}</span> @endif

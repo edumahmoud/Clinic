@@ -12,6 +12,7 @@ use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Notifications\BookingConfirmation;
 use App\Scheduling\Availability;
+use App\Support\ProviderSlug;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -33,7 +34,11 @@ final class ReceptionBooking extends Component
 {
     use GuardsRepeatedSubmission;
 
+    /** The centre's address, which is what the page and the snapshot carry. */
     public string $provider = '';
+
+    /** The id behind that address, resolved on demand and never serialised. */
+    private ?string $providerIdCache = null;
 
     /** The branch the desk is standing at: the page, the services and the times are its. */
     public string $branch = '';
@@ -69,9 +74,24 @@ final class ReceptionBooking extends Component
 
     public ?string $confirmationText = null;
 
+    /** The centre the page works in: the id behind the address in the snapshot. */
+    public function providerId(): string
+    {
+        if ($this->providerIdCache !== null) {
+            return $this->providerIdCache;
+        }
+
+        $resolved = ProviderSlug::resolve($this->provider);
+
+        return $this->providerIdCache = $resolved === null ? '' : (string) $resolved['id'];
+    }
+
     public function mount(string $provider, string $branch): void
     {
-        $this->provider = $provider;
+        // The page carries the centre's address; the id is resolved from it on
+        // every request, so the snapshot never holds an identifier.
+        $this->provider = ProviderSlug::of($provider);
+        $this->providerIdCache = $provider;
         $this->branch = $branch;
 
         abort_unless($this->mayBook(), 403, 'branch_scope_forbidden');
@@ -103,7 +123,7 @@ final class ReceptionBooking extends Component
         $this->patients = DB::table('appointments as a')
             ->join('patients as pt', 'pt.id', '=', 'a.patient_id')
             ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
-            ->where('a.provider_id', $this->provider)
+            ->where('a.provider_id', $this->providerId())
             ->where(function ($query) use ($like): void {
                 $query->where('pt.display_name', 'like', $like)
                     ->orWhere('pt.phone', 'like', $like)
@@ -133,7 +153,7 @@ final class ReceptionBooking extends Component
         // by hand cannot pull a stranger's name and number onto the counter's screen.
         $patient = DB::table('patients as pt')
             ->join('appointments as a', 'a.patient_id', '=', 'pt.id')
-            ->where('a.provider_id', $this->provider)
+            ->where('a.provider_id', $this->providerId())
             ->where('pt.id', $patientId)
             ->first(['pt.id', 'pt.display_name', 'pt.phone']);
 
@@ -225,7 +245,7 @@ final class ReceptionBooking extends Component
         }
 
         $result = $bookings->book(
-            $this->provider,
+            $this->providerId(),
             $this->selectedSlot,
             $this->patientId,
             $this->actorId(),
@@ -248,7 +268,7 @@ final class ReceptionBooking extends Component
         // link opens WhatsApp with the words ready, and the staff member sends it.
         $confirmation = $result->appointmentId === null
             ? null
-            : BookingConfirmation::for($this->provider, $result->appointmentId);
+            : BookingConfirmation::for($this->providerId(), $result->appointmentId);
 
         if ($confirmation !== null) {
             $this->confirmationText = (string) $confirmation['text'];
@@ -270,14 +290,14 @@ final class ReceptionBooking extends Component
         $to = $from->addDays(7)->endOfDay();
 
         $times = app(Availability::class)
-            ->timesFor($this->provider, $offeringId, $from->utc(), $to->utc());
+            ->timesFor($this->providerId(), $offeringId, $from->utc(), $to->utc());
 
         // The slots of this branch, not of every branch the doctor works: a time the
         // desk cannot put a patient into is not a time it offers.
         $ids = $times->pluck('id')->map(static fn ($id): string => (string) $id)->all();
 
         $here = DB::table('appointment_slots')
-            ->where('provider_id', $this->provider)
+            ->where('provider_id', $this->providerId())
             ->where('branch_id', $this->branch)
             ->whereIn('id', $ids)
             ->pluck('id')
@@ -336,12 +356,12 @@ final class ReceptionBooking extends Component
     private function timezoneFor(string $offeringId): string
     {
         $branchId = DB::table('doctor_service_branches')
-            ->where('provider_id', $this->provider)
+            ->where('provider_id', $this->providerId())
             ->where('id', $offeringId)
             ->value('branch_id');
 
         return is_string($branchId) && $branchId !== ''
-            ? BranchTime::timezone($this->provider, $branchId)
+            ? BranchTime::timezone($this->providerId(), $branchId)
             : 'Africa/Cairo';
     }
 
@@ -355,7 +375,7 @@ final class ReceptionBooking extends Component
             ->leftJoin('branches as b', 'b.id', '=', 'o.branch_id')
             ->leftJoin('doctor_profiles as d', 'd.id', '=', 'o.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
-            ->where('o.provider_id', $this->provider)
+            ->where('o.provider_id', $this->providerId())
             ->where('o.branch_id', $this->branch)
             ->where('o.status', 'active')
             ->orderBy('s.name_ar')
@@ -393,8 +413,8 @@ final class ReceptionBooking extends Component
         $access = new ProviderAccess((string) $user->id);
 
         // The grant is the branch's: a manager of one branch books there, not anywhere.
-        return $access->hasRole($this->provider, 'provider_supervisor', $this->branch)
-            || $access->mayActOnBranch($this->provider, 'operations', $this->branch);
+        return $access->hasRole($this->providerId(), 'provider_supervisor', $this->branch)
+            || $access->mayActOnBranch($this->providerId(), 'operations', $this->branch);
     }
 
     private function actorId(): string
