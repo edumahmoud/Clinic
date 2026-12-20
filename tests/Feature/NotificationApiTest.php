@@ -53,7 +53,7 @@ final class NotificationApiTest extends TestCase
 
         try {
             DB::transaction(function () use ($context): void {
-                (new BookingService)->book($context['provider'], $context['slot'], $context['patient'], $context['patient_user'], 'notify-rollback');
+                (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['patient_user'], 'notify-rollback');
                 throw new \RuntimeException('the request failed after the booking');
             });
         } catch (\RuntimeException) {

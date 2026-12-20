@@ -30,7 +30,7 @@ final class AtomicBookingTest extends TestCase
     {
         $context = $this->context();
 
-        $result = (new BookingService)->book(
+        $result = (app(BookingService::class))->book(
             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
         );
 
@@ -44,7 +44,7 @@ final class AtomicBookingTest extends TestCase
     public function test_the_same_idempotency_key_returns_the_same_appointment(): void
     {
         $context = $this->context();
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
         $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
@@ -58,7 +58,7 @@ final class AtomicBookingTest extends TestCase
     {
         $context = $this->context();
         $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-05-03 09:00:00');
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
 
@@ -73,7 +73,7 @@ final class AtomicBookingTest extends TestCase
     public function test_a_second_booking_for_the_same_slot_is_refused(): void
     {
         $context = $this->context();
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
         $second = $service->book($context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2');
@@ -104,7 +104,7 @@ final class AtomicBookingTest extends TestCase
         // Fail fast instead of waiting the default 50 seconds.
         DB::statement('set session innodb_lock_wait_timeout = 1');
 
-        $blocked = (new BookingService)->book(
+        $blocked = (app(BookingService::class))->book(
             $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard'
         );
 
@@ -116,7 +116,7 @@ final class AtomicBookingTest extends TestCase
 
         $pdo->rollBack();
 
-        $released = (new BookingService)->book(
+        $released = (app(BookingService::class))->book(
             $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard'
         );
 

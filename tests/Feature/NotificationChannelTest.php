@@ -117,7 +117,7 @@ final class NotificationChannelTest extends TestCase
     private function recordEvent(array $recipients): void
     {
         Outbox::record(
-            Outbox::BOOKED,
+            Outbox::CANCELLED,
             'appointment',
             (string) Str::uuid(),
             ['appointment_id' => (string) Str::uuid()],

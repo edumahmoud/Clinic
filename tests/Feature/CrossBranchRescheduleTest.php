@@ -45,12 +45,12 @@ final class CrossBranchRescheduleTest extends TestCase
         $patient = $this->makePatient();
         $actor = $this->makeUser();
 
-        $booked = (new BookingService)->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid());
+        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid());
         $this->assertTrue($booked->isSuccess());
 
         $appointmentId = (string) $booked->appointmentId;
 
-        $moved = (new BookingService)->reschedule($provider, $appointmentId, $dubaiSlot, $actor, 'provider');
+        $moved = (app(BookingService::class))->reschedule($provider, $appointmentId, $dubaiSlot, $actor, 'provider');
 
         $this->assertTrue($moved->isSuccess(), 'reschedule refused: '.$moved->reason);
         $newAppointmentId = (string) $moved->appointmentId;
@@ -94,9 +94,9 @@ final class CrossBranchRescheduleTest extends TestCase
 
         $patient = $this->makePatient();
         $actor = $this->makeUser();
-        $booked = (new BookingService)->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid());
+        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid());
 
-        $moved = (new BookingService)->reschedule($provider, (string) $booked->appointmentId, $inconsistent, $actor, 'provider');
+        $moved = (app(BookingService::class))->reschedule($provider, (string) $booked->appointmentId, $inconsistent, $actor, 'provider');
 
         $this->assertFalse($moved->isSuccess());
         $this->assertSame('slot_offering_branch_mismatch', $moved->reason);

@@ -30,7 +30,7 @@ final class BookingGuardsTest extends TestCase
         $context = $this->context();
         $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, now()->subHour()->format('Y-m-d H:i:s'));
 
-        $result = (new BookingService)->book($context['provider'], $slot, $context['patient'], $context['staff'], (string) Str::uuid());
+        $result = (app(BookingService::class))->book($context['provider'], $slot, $context['patient'], $context['staff'], (string) Str::uuid());
 
         $this->assertFalse($result->isSuccess());
         $this->assertSame('slot_in_the_past', $result->reason);
@@ -41,7 +41,7 @@ final class BookingGuardsTest extends TestCase
     {
         $context = $this->context();
         $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, now()->addDays(2)->format('Y-m-d').' 09:00:00');
-        $booking = (new BookingService)->book($context['provider'], $slot, $context['patient'], $context['staff'], (string) Str::uuid());
+        $booking = (app(BookingService::class))->book($context['provider'], $slot, $context['patient'], $context['staff'], (string) Str::uuid());
 
         $obligation = (string) DB::table('payment_obligations')
             ->where('appointment_id', (string) $booking->appointmentId)
@@ -110,7 +110,7 @@ final class BookingGuardsTest extends TestCase
 
         DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
 
-        $result = (new BookingService)->reschedule(
+        $result = (app(BookingService::class))->reschedule(
             $context['provider'],
             $appointment,
             $newSlot,

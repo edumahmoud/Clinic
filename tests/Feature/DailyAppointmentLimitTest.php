@@ -152,10 +152,12 @@ final class DailyAppointmentLimitTest extends TestCase
      */
     private function book(array $context, string $slotId): BookingResult
     {
-        return (new BookingService)->book(
+        // One visit a day is the patient's rule; this suite is about the doctor's daily
+        // limit, so each booking is a different patient.
+        return app(BookingService::class)->book(
             $context['provider'],
             $slotId,
-            $context['patient'],
+            $this->makePatient(),
             $context['member'],
             (string) Str::uuid(),
         );

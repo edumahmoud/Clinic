@@ -124,6 +124,7 @@ final class TreatmentPlanTest extends TestCase
         $branch = $this->makeBranch($provider);
         $doctorUser = $this->makeUser();
         $doctor = $this->makeDoctorProfile($doctorUser);
+        $this->makeMembership($provider, $doctorUser);
         $this->makeAffiliation($provider, $doctor, $branch);
 
         $service = $this->makeService($provider, 'ENDO');

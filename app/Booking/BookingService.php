@@ -65,6 +65,12 @@ final class BookingService
         AppointmentHistory::PLATFORM,
     ];
 
+    /**
+     * The ledger, for the one question a cancellation asks it: what has actually been
+     * paid on this obligation. Injected, so the service has one way to reach the money.
+     */
+    public function __construct(private readonly ObligationService $obligations) {}
+
     public function book(
         string $providerId,
         string $slotId,
@@ -191,6 +197,24 @@ final class BookingService
 
                 if ($currentVersion !== null && (int) $lockedRow['schedule_version'] !== (int) $currentVersion) {
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
+                }
+
+                // The patient has to be this centre's to book. A patient belongs to a
+                // centre through a visit it already holds there, or because the person
+                // booking is the patient themselves. Anything else would put a stranger's
+                // name and number into this clinic's patient search.
+                $belongs = DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('patient_id', $patientId)
+                    ->exists();
+
+                $isSelf = DB::table('patients')
+                    ->where('id', $patientId)
+                    ->where('user_id', $actorUserId)
+                    ->exists();
+
+                if (! $belongs && ! $isSelf) {
+                    return new BookingResult('conflict', null, 'patient_not_known_here');
                 }
 
                 $limitReached = $this->dailyLimitReached($providerId, $doctorId, $branchId, $startsAt);
@@ -485,10 +509,46 @@ final class BookingService
                     $correlationId,
                 );
 
+                // A visit that will not happen is not owed, whoever cancelled it: what is
+                // still unpaid is voided here so the desk never chases it, and money
+                // already taken stays on its obligation for the refund desk.
+                $this->voidWhatIsOwed($providerId, $appointmentId, $actorUserId);
+
                 return new BookingResult($target, $appointmentId, null, false, false, $reference);
             });
         } catch (Throwable $exception) {
             return $this->conflictOrRethrow($exception, $actorUserId, '', '');
+        }
+    }
+
+    /**
+     * Void every obligation on this visit that holds no money.
+     *
+     * Called from the one cancellation path, so the desk, the API and the patient's own
+     * app all leave the ledger in the same state.
+     */
+    private function voidWhatIsOwed(string $providerId, string $appointmentId, string $actorUserId): void
+    {
+        $obligations = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('appointment_id', $appointmentId)
+            ->get(['id', 'state'])
+            ->all();
+
+        foreach ($obligations as $obligation) {
+            /** @var array<string, mixed> $row */
+            $row = (array) $obligation;
+            $id = (string) $row['id'];
+
+            if ((string) $row['state'] === 'void') {
+                continue;
+            }
+
+            if ($this->obligations->netPaidFor($id) > 0) {
+                continue;
+            }
+
+            $this->obligations->void($providerId, $id, $actorUserId, 'visit_cancelled');
         }
     }
 
@@ -532,17 +592,17 @@ final class BookingService
                 /** @var array<string, mixed> $old */
                 $old = (array) $appointment;
 
-                // A patient moves a visit until the clinic's window closes; after that
-                // the doctor's day is planned and the phone is the way to change it.
-                // The desk and the doctor keep their own freedom: they are the ones
-                // taking the call.
+                // A patient may move a visit at any moment. A blocked move does not stop
+                // them changing their mind; it only keeps the old slot hostage while
+                // nobody else can take it. A move inside the window is recorded as a late
+                // reschedule instead, next to the late cancellations, so the desk and the
+                // doctor still see the pattern. The desk and the doctor are unrestricted.
+                $late = false;
+
                 if ($actorRole === AppointmentHistory::PATIENT) {
                     $oldStart = CarbonImmutable::parse((string) $old['starts_at'], 'UTC');
-                    $window = max(0, (int) config('clinic.reschedule_window_hours', 6));
-
-                    if ($oldStart->subHours($window)->isPast()) {
-                        return new BookingResult('conflict', null, 'reschedule_window_closed');
-                    }
+                    $window = max(0, (int) config('clinic.cancellation_window_hours', 6));
+                    $late = $oldStart->subHours($window)->isPast();
                 }
 
                 $slot = DB::table('appointment_slots')
@@ -609,6 +669,27 @@ final class BookingService
                 $oldEndsAt = CarbonImmutable::parse((string) $old['ends_at'], 'UTC');
                 $newStartsAt = CarbonImmutable::parse((string) $slotRow['starts_at'], 'UTC');
                 $newEndsAt = CarbonImmutable::parse((string) $slotRow['ends_at'], 'UTC');
+
+                // One visit a day is a rule about the patient's day, and a move is not a
+                // way around it: the destination day is checked with this appointment
+                // excluded, because it is the one leaving.
+                $dayZone = BranchTime::timezone($providerId, $destinationBranch);
+                $localDay = $newStartsAt->setTimezone($dayZone);
+                $dayStart = $localDay->startOfDay()->utc()->toDateTimeString();
+                $dayEnd = $localDay->endOfDay()->utc()->toDateTimeString();
+
+                $alreadyBooked = DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('patient_id', (string) $old['patient_id'])
+                    ->where('id', '<>', $appointmentId)
+                    ->whereIn('status', ['pending_approval', 'awaiting_payment', 'confirmed'])
+                    ->where('starts_at', '>=', $dayStart)
+                    ->where('starts_at', '<=', $dayEnd)
+                    ->exists();
+
+                if ($alreadyBooked) {
+                    return new BookingResult('conflict', null, 'already_booked_that_day');
+                }
 
                 // Both intervals, in one sorted set, so a move and a booking can never
                 // take the same two rows in opposite order.
@@ -848,10 +929,16 @@ final class BookingService
                         ->update(['appointment_id' => $newAppointmentId, 'updated_at' => $now]);
                 }
 
+                $moved = ['status' => 'rescheduled', 'updated_at' => $now];
+
+                if ($late) {
+                    $moved['late_rescheduled_at'] = $now;
+                }
+
                 DB::table('appointments')
                     ->where('provider_id', $providerId)
                     ->where('id', $appointmentId)
-                    ->update(['status' => 'rescheduled', 'updated_at' => $now]);
+                    ->update($moved);
 
                 AppointmentHistory::record(
                     $providerId,

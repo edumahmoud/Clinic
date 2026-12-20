@@ -290,7 +290,7 @@ final class PaymentBeforeVisitTest extends TestCase
      */
     private function book(array $context): string
     {
-        $result = (new BookingService)->book(
+        $result = (app(BookingService::class))->book(
             $context['provider'],
             $context['slot'],
             $context['patient'],

@@ -161,7 +161,7 @@ final class CheckInCodeTest extends TestCase
         $patientUser = $this->makeUser();
         DB::table('patients')->where('id', $patient)->update(['user_id' => $patientUser]);
 
-        $booking = (new BookingService)->book($provider, $slot, $patient, $staff, (string) Str::uuid());
+        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $staff, (string) Str::uuid());
 
         return [
             'provider' => $provider,

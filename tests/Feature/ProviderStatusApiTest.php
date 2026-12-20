@@ -130,7 +130,7 @@ final class ProviderStatusApiTest extends TestCase
      */
     private function book(array $context): BookingResult
     {
-        return (new BookingService)->book(
+        return app(BookingService::class)->book(
             $context['provider'],
             $context['slot'],
             $context['patient'],

@@ -49,7 +49,7 @@ final class CrossBranchGuardTest extends TestCase
 
         DB::statement('set session innodb_lock_wait_timeout = 1');
 
-        $blocked = (new BookingService)->book(
+        $blocked = (app(BookingService::class))->book(
             $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai'
         );
 
@@ -62,12 +62,12 @@ final class CrossBranchGuardTest extends TestCase
 
         // With the row free the same booking goes through, and the second, overlapping
         // booking is refused by the occupancy check even though its local day differs.
-        $dubai = (new BookingService)->book(
+        $dubai = (app(BookingService::class))->book(
             $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai'
         );
         $this->assertTrue($dubai->isSuccess(), 'dubai booking refused: '.$dubai->reason);
 
-        $overlapping = (new BookingService)->book(
+        $overlapping = (app(BookingService::class))->book(
             $seeded['provider'], $cairoSlot, $seeded['patient'], $seeded['actor'], 'key-cairo'
         );
 
@@ -87,7 +87,7 @@ final class CrossBranchGuardTest extends TestCase
         // 23:30 UTC on 4 May to 00:30 UTC on 5 May: one local evening in Cairo.
         $slot = $this->addSlot($pdo, $seeded, $seeded['branch'], $seeded['offering'], '2027-05-04 23:30:00', '2027-05-05 00:30:00');
 
-        $result = (new BookingService)->book(
+        $result = (app(BookingService::class))->book(
             $seeded['provider'], $slot, $seeded['patient'], $seeded['actor'], 'key-midnight'
         );
 

@@ -32,7 +32,7 @@ final class BookingLifecycleTest extends TestCase
     public function test_an_expired_hold_returns_the_slot_to_availability(): void
     {
         $context = $this->context('online_required');
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $booked = $service->book(
             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold'
@@ -76,7 +76,7 @@ final class BookingLifecycleTest extends TestCase
     public function test_the_expiry_sweep_can_run_twice_without_double_releasing(): void
     {
         $context = $this->context('online_required');
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $booked = $service->book(
             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold'
@@ -102,7 +102,7 @@ final class BookingLifecycleTest extends TestCase
     public function test_cancelling_an_appointment_releases_the_slot_and_records_who_and_why(): void
     {
         $context = $this->context();
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $booked = $service->book(
             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
@@ -170,7 +170,7 @@ final class BookingLifecycleTest extends TestCase
     public function test_a_reschedule_moves_the_appointment_and_frees_the_old_slot(): void
     {
         $context = $this->context();
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $booked = $service->book(
             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
@@ -229,7 +229,7 @@ final class BookingLifecycleTest extends TestCase
     public function test_a_reschedule_to_a_booked_slot_is_refused(): void
     {
         $context = $this->context();
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $first = $service->book(
             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
@@ -267,7 +267,7 @@ final class BookingLifecycleTest extends TestCase
         $pdo = $this->secondConnection();
         $seeded = $this->seedCommitted($pdo);
 
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $booked = $service->book(
             $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-1'
@@ -347,7 +347,7 @@ final class BookingLifecycleTest extends TestCase
     {
         $context = $this->context();
 
-        (new BookingService)->book(
+        (app(BookingService::class))->book(
             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
         );
 

@@ -1,8 +1,140 @@
 === pint --test ===
-/home/runner/work/_temp/9d2ac028-a495-4ce7-ad39-02fe3489992f.sh: line 4: ./vendor/bin/pint: No such file or directory
+
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  .......................................................................
+
+  ──────────────────────────────────────────────────────────────────── Laravel  
+    PASS   ......................................................... 451 files  
+
 === phpstan ===
-/home/runner/work/_temp/9d2ac028-a495-4ce7-ad39-02fe3489992f.sh: line 6: ./vendor/bin/phpstan: No such file or directory
+Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
+
+ [OK] No errors                                                                 
+
 === tests log (tail) ===
-no tests log
+    107▕         $booked = $service->book(
+    108▕             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
+    109▕         );
+    110▕ 
+  ➜ 111▕         $this->assertTrue($booked->isSuccess());
+    112▕         $this->assertSame('held', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+    113▕ 
+    114▕         $cancelled = $service->cancel(
+    115▕             $context['provider'],
+
+  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m111[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingLifecycleTest[22m [90m>[39m a reschedule moves the a…   
+[39;1m  Failed asserting that false is true.[39;22m
+
+  at [32mtests/Concurrency/BookingLifecycleTest.php[39m:[32m189[39m
+    185▕             $context['actor'],
+    186▕             'patient',
+    187▕         );
+    188▕ 
+  ➜ 189▕         $this->assertTrue($moved->isSuccess());
+    190▕         $this->assertSame('rescheduled', $moved->status);
+    191▕         $this->assertNotSame($booked->appointmentId, $moved->appointmentId);
+    192▕ 
+    193▕         $new = (array) DB::table('appointments')->where('id', $moved->appointmentId)->first();
+
+  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m189[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingLifecycleTest[22m [90m>[39m a reschedule to a booked…   
+[39;1m  Failed asserting that false is true.[39;22m
+
+  at [32mtests/Concurrency/BookingLifecycleTest.php[39m:[32m244[39m
+    240▕         $second = $service->book(
+    241▕             $context['provider'], $takenSlot, $this->makePatient(), $context['actor'], 'key-2'
+    242▕         );
+    243▕ 
+  ➜ 244▕         $this->assertTrue($second->isSuccess());
+    245▕ 
+    246▕         $refused = $service->reschedule(
+    247▕             $context['provider'],
+    248▕             (string) $first->appointmentId,
+
+  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m244[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingLifecycleTest[22m [90m>[39m two reschedules for the…    
+[39;1m  Failed asserting that false is true.[39;22m
+
+  at [32mtests/Concurrency/BookingLifecycleTest.php[39m:[32m276[39m
+    272▕         $booked = $service->book(
+    273▕             $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-1'
+    274▕         );
+    275▕ 
+  ➜ 276▕         $this->assertTrue($booked->isSuccess());
+    277▕ 
+    278▕         $laterSlot = $this->makeSlot($seeded['provider'], $seeded['branch'], $seeded['offering'], 1, '2027-05-05 09:00:00');
+    279▕ 
+    280▕         // The competing writer takes the later date first, which is the order that
+
+  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m276[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingLifecycleTest[22m [90m>[39m appointment history is a…   
+[39;1m  Failed asserting that 0 is identical to 1.[39;22m
+
+  at [32mtests/Concurrency/BookingLifecycleTest.php[39m:[32m354[39m
+    350▕         (app(BookingService::class))->book(
+    351▕             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
+    352▕         );
+    353▕ 
+  ➜ 354▕         $this->assertSame(1, DB::table('appointment_status_history')->count());
+    355▕ 
+    356▕         $this->expectException(QueryException::class);
+    357▕ 
+    358▕         DB::table('appointment_status_history')->update(['to_status' => 'tampered']);
+
+  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m354[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Concurrency\CrossBranchGuardTest[22m [90m>[39m an overlapping booking i…   
+[39;1m  dubai booking refused: patient_not_known_here
+Failed asserting that false is true.[39;22m
+
+  at [32mtests/Concurrency/CrossBranchGuardTest.php[39m:[32m68[39m
+     64▕         // booking is refused by the occupancy check even though its local day differs.
+     65▕         $dubai = (app(BookingService::class))->book(
+     66▕             $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai'
+     67▕         );
+  ➜  68▕         $this->assertTrue($dubai->isSuccess(), 'dubai booking refused: '.$dubai->reason);
+     69▕ 
+     70▕         $overlapping = (app(BookingService::class))->book(
+     71▕             $seeded['provider'], $cairoSlot, $seeded['patient'], $seeded['actor'], 'key-cairo'
+     72▕         );
+
+  [33m1   [39m[39;1mtests/Concurrency/CrossBranchGuardTest.php[39;22m:[39;1m68[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Concurrency\CrossBranchGuardTest[22m [90m>[39m a booking holds both utc…   
+[39;1m  booking refused: patient_not_known_here
+Failed asserting that false is true.[39;22m
+
+  at [32mtests/Concurrency/CrossBranchGuardTest.php[39m:[32m94[39m
+     90▕         $result = (app(BookingService::class))->book(
+     91▕             $seeded['provider'], $slot, $seeded['patient'], $seeded['actor'], 'key-midnight'
+     92▕         );
+     93▕ 
+  ➜  94▕         $this->assertTrue($result->isSuccess(), 'booking refused: '.$result->reason);
+     95▕ 
+     96▕         $dates = DB::table('doctor_schedule_guards')
+     97▕             ->where('doctor_profile_id', $seeded['doctor'])
+     98▕             ->pluck('service_date')
+
+  [33m1   [39m[39;1mtests/Concurrency/CrossBranchGuardTest.php[39;22m:[39;1m94[39;22m
+
+
+  [90mTests:[39m    [31;1m109 failed[39;22m[90m,[39m[39m [39m[32;1m620 passed[39;22m[90m (2635 assertions)[39m
+  [90mDuration:[39m [39m41.63s[39m
+
 === smoke log (tail) ===
 no smoke log

@@ -156,6 +156,10 @@ final class ReceptionBooking extends Component
 
     public function chooseOffering(string $offeringId): void
     {
+        // An offering id is not a permission: the offering carries the branch, and the
+        // grant has to cover that branch, not just the one in the URL.
+        $this->assertMayActOnOffering($offeringId);
+
         $this->offeringId = $offeringId;
         $this->selectedSlot = null;
         $this->notice = null;
@@ -224,6 +228,11 @@ final class ReceptionBooking extends Component
         if (! $this->claimOnce('desk-booking')) {
             return;
         }
+
+        // Mount checked the branch in the URL; the action checks the branch of the slot
+        // that will actually be booked, because a Livewire action can be called on a
+        // component that was mounted for someone else.
+        $this->assertMayActOnSlot($this->selectedSlot);
 
         $result = $bookings->book(
             $this->provider,
@@ -325,6 +334,47 @@ final class ReceptionBooking extends Component
                 ];
             })
             ->all();
+    }
+
+    /**
+     * The offering's own branch, against the caller's grant.
+     */
+    private function assertMayActOnOffering(string $offeringId): void
+    {
+        $branch = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->where('id', $offeringId)
+            ->value('branch_id');
+
+        abort_unless(
+            is_string($branch) && $this->access()->mayActOnBranch($this->provider, 'operations', $branch),
+            403,
+            'branch_scope_forbidden',
+        );
+    }
+
+    /**
+     * The slot's own branch, against the caller's grant.
+     */
+    private function assertMayActOnSlot(string $slotId): void
+    {
+        $branch = DB::table('appointment_slots')
+            ->where('provider_id', $this->provider)
+            ->where('id', $slotId)
+            ->value('branch_id');
+
+        abort_unless(
+            is_string($branch) && $this->access()->mayActOnBranch($this->provider, 'operations', $branch),
+            403,
+            'branch_scope_forbidden',
+        );
+    }
+
+    private function access(): ProviderAccess
+    {
+        $user = Auth::guard('web')->user();
+
+        return new ProviderAccess($user instanceof User ? (string) $user->id : '');
     }
 
     private function mayBook(): bool

@@ -36,10 +36,15 @@ final class ProviderPatientController extends Controller
         $branch = $request->query('branch_id');
 
         $access = new ProviderAccess((string) $user->id);
-        $providerWide = $access->hasRole($provider, 'provider_supervisor')
-            || $access->hasCapability($provider, 'operations');
-
-        if (! $providerWide && (! is_string($branch) || $branch === '')) {
+        // The payload carries the branch, so the question is about that branch: a
+        // provider-wide member may ask for any of them, and a branch-scoped one only for
+        // the branch the grant names. Naming no branch stays the provider-wide read.
+        if (is_string($branch) && $branch !== '') {
+            if (! $access->mayActOnBranch($provider, 'operations', $branch)) {
+                return response()->json(['reason' => 'branch_scope_forbidden'], 403);
+            }
+        } elseif (! $access->hasRole($provider, 'provider_supervisor')
+            && ! $access->hasCapability($provider, 'operations')) {
             return response()->json(['reason' => 'branch_scope_required'], 403);
         }
 

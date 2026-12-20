@@ -144,7 +144,7 @@ final class ProviderCapabilityTest extends TestCase
         $patient = $this->makePatient();
         $bookedBy = $this->makeUser();
 
-        $result = (new BookingService)->book($provider, $slot, $patient, $bookedBy, (string) Str::uuid());
+        $result = (app(BookingService::class))->book($provider, $slot, $patient, $bookedBy, (string) Str::uuid());
         $appointmentId = (string) $result->appointmentId;
 
         $this->assertSame(

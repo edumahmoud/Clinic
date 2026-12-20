@@ -251,7 +251,7 @@ final class AppointmentLifecycleApiTest extends TestCase
      */
     private function book(array $context, string $slotId, string $patientId): string
     {
-        $result = (new BookingService)->book(
+        $result = (app(BookingService::class))->book(
             $context['provider'],
             $slotId,
             $patientId,

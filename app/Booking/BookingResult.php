@@ -47,7 +47,7 @@ final readonly class BookingResult
         'cancellation_window_closed' => 'مش ممكن تلغي قبل الزيارة بأقل من ست ساعات. كلم المركز.',
         // One visit at a time with one doctor: the second booking would be a duplicate
         // the desk has to reconcile, so the patient is asked to cancel the first.
-        'already_booked_that_day' => 'عندك موعد في اليوم ده. الغيه الأول وبعدين احجز.',
+        'already_booked_that_day' => 'لديك موعد في هذا اليوم. ألغِه أولًا ثم احجز من جديد.',
     ];
 
     public function __construct(

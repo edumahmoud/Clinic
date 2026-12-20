@@ -102,7 +102,7 @@ final class ScheduleVersionTest extends TestCase
         // Even with the row forced back to open, the booking path knows the week is gone.
         DB::table('appointment_slots')->where('id', $stale)->update(['status' => 'open']);
 
-        $result = (new BookingService)->book($context['provider'], $stale, $context['patient'], $context['staff'], (string) Str::uuid());
+        $result = (app(BookingService::class))->book($context['provider'], $stale, $context['patient'], $context['staff'], (string) Str::uuid());
 
         $this->assertFalse($result->isSuccess());
         $this->assertSame('slot_not_open', $result->reason);

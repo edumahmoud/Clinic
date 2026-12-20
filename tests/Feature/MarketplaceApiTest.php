@@ -120,7 +120,7 @@ final class MarketplaceApiTest extends TestCase
     public function test_every_booking_returns_a_unique_readable_reference(): void
     {
         $context = $this->context();
-        $service = new BookingService;
+        $service = app(BookingService::class);
 
         $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1');
         $this->makeSchedule($context['provider'], $context['offering'], 1);

@@ -104,7 +104,7 @@ final class FinanceScreenTest extends TestCase
 
         // Booked through the real path, so the obligation the payment is recorded against
         // exists exactly as it does in production.
-        $booking = (new BookingService)->book($provider, $slot, $patient, $member, (string) Str::uuid());
+        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $member, (string) Str::uuid());
         $this->assertTrue($booking->isSuccess(), 'the fixture booking must succeed');
 
         $this->actingAs(User::query()->findOrFail($member));

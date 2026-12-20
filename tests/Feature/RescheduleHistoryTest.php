@@ -112,7 +112,7 @@ final class RescheduleHistoryTest extends TestCase
 
         $otherPatient = $this->makePatient();
 
-        $again = (new BookingService)->book(
+        $again = (app(BookingService::class))->book(
             $context['provider'],
             $context['slot'],
             $otherPatient,

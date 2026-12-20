@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Booking\BookingReference;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -253,8 +254,13 @@ trait TenantFixtures
         string $patientId,
         ?string $slotId,
         string $startsAt = '2027-02-01 09:00:00',
-        string $endsAt = '2027-02-01 09:30:00'
+        ?string $endsAt = null
     ): string {
+        // The schema refuses a visit that ends before it starts, and a fixture that
+        // passes only a start used to keep the default end in February: the row never
+        // inserted, so the test never reached its assertion. The end follows the start.
+        $endsAt ??= CarbonImmutable::parse($startsAt, 'UTC')->addMinutes(30)->format('Y-m-d H:i:s');
+
         $id = (string) Str::uuid();
 
         DB::table('appointments')->insert([

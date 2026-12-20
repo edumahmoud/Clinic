@@ -266,7 +266,7 @@ final class BookingApiTest extends TestCase
         $this->actingAsPatient($context);
 
         // Someone already holds the slot.
-        (new BookingService)->book(
+        (app(BookingService::class))->book(
             $context['provider'], $context['slot'], $this->makePatient(), $this->makeUser(), 'key-seed'
         );
 
@@ -306,7 +306,7 @@ final class BookingApiTest extends TestCase
     {
         $context = $this->context();
 
-        $appointmentId = (new BookingService)->book(
+        $appointmentId = (app(BookingService::class))->book(
             $context['provider'], $context['slot'], $context['patient'], $this->makeUser(), 'key-seed'
         )->appointmentId;
 
@@ -331,7 +331,7 @@ final class BookingApiTest extends TestCase
         $free = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-02 09:00:00');
         $taken = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-03 09:00:00');
 
-        (new BookingService)->book(
+        (app(BookingService::class))->book(
             $context['provider'], $taken, $this->makePatient(), $this->makeUser(), 'key-seed'
         );
 

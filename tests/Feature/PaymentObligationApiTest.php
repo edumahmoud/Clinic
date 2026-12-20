@@ -242,7 +242,7 @@ final class PaymentObligationApiTest extends TestCase
         DB::table('doctor_service_branches')->where('id', $otherOffering)->update(['price_minor' => 40000]);
         $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $otherOffering, 1, '2027-08-05 09:00:00');
 
-        $moved = (new BookingService)->reschedule(
+        $moved = (app(BookingService::class))->reschedule(
             $context['provider'],
             $appointmentId,
             $otherSlot,
@@ -297,7 +297,7 @@ final class PaymentObligationApiTest extends TestCase
         );
         $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $otherOffering, 1, '2027-08-06 09:00:00');
 
-        $refused = (new BookingService)->reschedule(
+        $refused = (app(BookingService::class))->reschedule(
             $context['provider'],
             $appointmentId,
             $otherSlot,
@@ -315,7 +315,7 @@ final class PaymentObligationApiTest extends TestCase
      */
     private function book(array $context, string $slotId, ?string $patientId = null): string
     {
-        $result = (new BookingService)->book(
+        $result = (app(BookingService::class))->book(
             $context['provider'],
             $slotId,
             $patientId ?? $context['patient'],

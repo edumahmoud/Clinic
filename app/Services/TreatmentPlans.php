@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Payments\ObligationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -290,6 +291,18 @@ final class TreatmentPlans
             throw new InvalidArgumentException('appointment_not_on_plan');
         }
 
+        // One transaction: the visit is pointed at the item, the visit's own price is
+        // withdrawn and what was paid on it moves onto the item, or none of it happens.
+        DB::transaction(function () use ($providerId, $appointmentId, $planItemId): void {
+            $this->attachInsideTransaction($providerId, $appointmentId, $planItemId);
+        });
+    }
+
+    /**
+     * The move itself, inside the caller's transaction.
+     */
+    private function attachInsideTransaction(string $providerId, string $appointmentId, string $planItemId): void
+    {
         DB::table('appointments')
             ->where('provider_id', $providerId)
             ->where('id', $appointmentId)
@@ -308,10 +321,10 @@ final class TreatmentPlans
             /** @var array<string, mixed> $row */
             $row = (array) $obligation;
 
-            $paid = (int) DB::table('payment_transactions')
-                ->where('provider_id', $providerId)
-                ->where('obligation_id', (string) $row['id'])
-                ->sum('amount_minor');
+            // What the patient actually paid, from the ledger: a refund taken off this
+            // obligation is not money received, and summing the transactions would
+            // count it as if it were.
+            $paid = app(ObligationService::class)->netPaidFor((string) $row['id']);
 
             if ($paid === 0 && (string) $row['state'] === 'unpaid') {
                 DB::table('payment_obligations')
