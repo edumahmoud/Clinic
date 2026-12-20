@@ -1,0 +1,187 @@
+diff --git a/app/Livewire/ScheduleEditor.php b/app/Livewire/ScheduleEditor.php
+index b25da57..e754e0a 100644
+--- a/app/Livewire/ScheduleEditor.php
++++ b/app/Livewire/ScheduleEditor.php
+@@ -13,6 +13,7 @@
+ use App\Services\ProviderCatalogue;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Support\Facades\Auth;
++use App\Scheduling\VisitDuration;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Gate;
+ use Livewire\Attributes\Layout;
+@@ -154,24 +155,49 @@ public function cancelPublish(): void
+      * service's only when the doctor has none — exactly what the generator reads.
+      */
+     private function visitMinutes(): int
++    {
++        return app(VisitDuration::class)->forOffering($this->doctorId(), $this->offeringDuration());
++    }
++
++    /**
++     * Where the length came from, so the manager knows what to change to change it.
++     *
++     * The doctor's own consultation time is the source; the service's is what a doctor
++     * who never set one falls back to, and the deployment's default is the last resort.
++     */
++    private function visitMinutesSource(): string
++    {
++        if ($this->doctorId() !== '') {
++            $doctorDuration = DB::table('doctor_profiles')
++                ->where('id', $this->doctorId())
++                ->value('consultation_duration_minutes');
++
++            if ($doctorDuration !== null) {
++                return 'doctor';
++            }
++        }
++
++        return $this->offeringDuration() === null ? 'default' : 'service';
++    }
++
++    private function doctorId(): string
+     {
+         $doctorId = DB::table('doctor_service_branches')
+             ->where('provider_id', $this->provider)
+             ->where('id', $this->offering)
+             ->value('doctor_profile_id');
+ 
+-        $doctorDuration = $doctorId === null
+-            ? null
+-            : DB::table('doctor_profiles')->where('id', (string) $doctorId)->value('consultation_duration_minutes');
+-
+-        if ($doctorDuration !== null) {
+-            return max(5, (int) $doctorDuration);
+-        }
++        return $doctorId === null ? '' : (string) $doctorId;
++    }
+ 
+-        return max(5, (int) (DB::table('doctor_service_branches')
++    private function offeringDuration(): ?int
++    {
++        $minutes = DB::table('doctor_service_branches')
+             ->where('provider_id', $this->provider)
+             ->where('id', $this->offering)
+-            ->value('duration_minutes') ?? 30));
++            ->value('duration_minutes');
++
++        return $minutes === null ? null : (int) $minutes;
+     }
+ 
+     private function dailyLimit(): ?int
+@@ -333,6 +359,10 @@ public function render(): mixed
+         }
+ 
+         return view('livewire.schedule-editor', [
++            // The length the week is generated at, said on the screen: a manager who
++            // wants 20-minute visits needs to know which setting decides it.
++            'visitMinutes' => $this->visitMinutes(),
++            'visitSource' => $this->visitMinutesSource(),
+             'current' => $current,
+             'version' => $schedule === null ? null : (int) ((array) $schedule)['schedule_version'],
+             'leaves' => (new ScheduleLeaves)->list($this->provider, $this->offering),
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 482b0c1..9d1018b 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -437,6 +437,13 @@
+         ],
+     ],
+     'schedule' => [
++        // The visit length the week is generated at, and which setting decides it.
++        'visit_minutes' => 'مدة الزيارة: :minutes دقيقة',
++        'visit_source' => [
++            'doctor' => 'من إعداد الطبيب (مدة الاستشارة)',
++            'service' => 'من إعداد الخدمة — الطبيب لسه محددش مدة الاستشارة',
++            'default' => 'القيمة الافتراضية للمنصة',
++        ],
+         'preview' => [
+             'title' => 'كده الأسبوع هياخد:',
+             'visits' => ':count كشف',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 66938c2..526c014 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -432,6 +432,12 @@
+         ],
+     ],
+     'schedule' => [
++        'visit_minutes' => 'Visit length: :minutes minutes',
++        'visit_source' => [
++            'doctor' => 'from the doctor\'s consultation time',
++            'service' => 'from the service — the doctor has not set a consultation time yet',
++            'default' => 'the platform default',
++        ],
+         'preview' => [
+             'title' => 'This week would hold:',
+             'visits' => ':count visits',
+diff --git a/resources/views/livewire/schedule-editor.blade.php b/resources/views/livewire/schedule-editor.blade.php
+index 33a524c..4059183 100644
+--- a/resources/views/livewire/schedule-editor.blade.php
++++ b/resources/views/livewire/schedule-editor.blade.php
+@@ -14,6 +14,12 @@
+ 
+         <div class="card">
+             <div class="card-head"><h2>{{ __('app.schedule.current') }}</h2></div>
++            <div class="card-body">
++                <p class="muted small" data-visit-minutes>
++                    {{ __('app.schedule.visit_minutes', ['minutes' => $visitMinutes]) }}
++                    — {{ __('app.schedule.visit_source.'.$visitSource) }}
++                </p>
++            </div>
+ 
+             @php
+                 $byDay = [];
+diff --git a/tests/Feature/VisitDurationTest.php b/tests/Feature/VisitDurationTest.php
+new file mode 100644
+index 0000000..97ed356
+--- /dev/null
++++ b/tests/Feature/VisitDurationTest.php
+@@ -0,0 +1,47 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Scheduling\VisitDuration;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * How long a visit is, decided in one place.
++ *
++ * The doctor's own consultation time wins, the service's is the fallback for a doctor
++ * who never set one, and the deployment's configured default is the last resort - the
++ * same order the slot generator and the booking both read.
++ */
++final class VisitDurationTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_doctors_own_consultation_time_wins(): void
++    {
++        $doctor = $this->makeDoctorProfile();
++        DB::table('doctor_profiles')->where('id', $doctor)->update(['consultation_duration_minutes' => 20]);
++
++        $this->assertSame(20, app(VisitDuration::class)->forOffering($doctor, 30));
++    }
++
++    public function test_a_doctor_without_a_time_falls_back_to_the_service(): void
++    {
++        $doctor = $this->makeDoctorProfile();
++        DB::table('doctor_profiles')->where('id', $doctor)->update(['consultation_duration_minutes' => null]);
++
++        $this->assertSame(45, app(VisitDuration::class)->forOffering($doctor, 45));
++    }
++
++    public function test_neither_set_falls_back_to_the_configured_default(): void
++    {
++        config(['clinic.default_visit_minutes' => 25]);
++
++        $this->assertSame(25, app(VisitDuration::class)->forOffering('', null));
++    }
++}
