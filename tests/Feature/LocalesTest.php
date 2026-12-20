@@ -46,4 +46,19 @@ final class LocalesTest extends TestCase
 
         $this->assertSame('ar-EG', session('locale'));
     }
+
+    public function test_the_egyptian_locale_speaks_differently_on_the_sign_in_screen(): void
+    {
+        $keys = ['app.auth.pitch', 'app.auth.forgot', 'app.auth.need_account', 'app.sign_in'];
+
+        foreach ($keys as $key) {
+            app()->setLocale('ar');
+            $standard = __($key);
+
+            app()->setLocale('ar-EG');
+            $egyptian = __($key);
+
+            $this->assertNotSame($standard, $egyptian, "{$key} is still the standard Arabic wording.");
+        }
+    }
 }
