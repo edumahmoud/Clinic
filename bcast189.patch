@@ -1,0 +1,278 @@
+diff --git a/app/Notifications/Broadcast.php b/app/Notifications/Broadcast.php
+new file mode 100644
+index 0000000..139500f
+--- /dev/null
++++ b/app/Notifications/Broadcast.php
+@@ -0,0 +1,148 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Notifications;
++
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++
++/**
++ * A message the centre writes itself, to an audience it chooses.
++ *
++ * The audience is resolved to people at the moment of sending and never stored as a
++ * rule, so a message sent to "the doctors" reaches the doctors who exist now. The count
++ * is written with the message: the log has to be a fact, not a reconstruction.
++ */
++final class Broadcast
++{
++    public const AUDIENCES = ['all', 'patients', 'doctors', 'staff', 'appointments'];
++
++    /**
++     * Who would hear this message, without sending it.
++     *
++     * @param  array<string, mixed>  $filters
++     * @return array<int, string>
++     */
++    public function audience(string $providerId, string $audience, array $filters = []): array
++    {
++        return array_values(array_unique(match ($audience) {
++            'patients' => $this->patients($providerId, $filters),
++            'doctors' => $this->membersWithRole($providerId, ['doctor']),
++            'staff' => $this->membersWithRole($providerId, ['booking_employee', 'provider_supervisor']),
++            'appointments' => $this->patients($providerId, $filters),
++            'all' => array_merge(
++                $this->membersWithRole($providerId, ['provider_supervisor', 'doctor', 'booking_employee', 'accountant']),
++                $this->patients($providerId, $filters),
++            ),
++            default => [],
++        }));
++    }
++
++    /**
++     * @param  array<string, mixed>  $filters
++     * @return array{broadcast_id: string, recipients: int}
++     */
++    public function send(
++        string $providerId,
++        ?string $actorUserId,
++        string $title,
++        string $body,
++        string $audience,
++        array $filters = [],
++    ): array {
++        if (! in_array($audience, self::AUDIENCES, true)) {
++            throw new \InvalidArgumentException('Unknown audience: '.$audience);
++        }
++
++        $recipients = $this->audience($providerId, $audience, $filters);
++        $id = (string) Str::uuid();
++
++        DB::table('notification_broadcasts')->insert([
++            'id' => $id,
++            'provider_id' => $providerId,
++            'actor_user_id' => $actorUserId,
++            'title' => $title,
++            'body' => $body,
++            'audience' => $audience,
++            'filters' => $filters === [] ? null : json_encode($filters, JSON_THROW_ON_ERROR),
++            'recipient_count' => count($recipients),
++            'created_at' => now(),
++        ]);
++
++        Outbox::record(
++            'message.broadcast',
++            'provider',
++            $providerId,
++            ['title' => $title, 'body' => $body, 'audience' => $audience, 'broadcast_id' => $id],
++            $recipients,
++            $providerId,
++        );
++
++        return ['broadcast_id' => $id, 'recipients' => count($recipients)];
++    }
++
++    /**
++     * @param  array<int, string>  $roles
++     * @return array<int, string>
++     */
++    private function membersWithRole(string $providerId, array $roles): array
++    {
++        $now = now();
++
++        return DB::table('provider_role_assignments as r')
++            ->join('provider_memberships as m', function ($join): void {
++                $join->on('m.id', '=', 'r.membership_id')->on('m.provider_id', '=', 'r.provider_id');
++            })
++            ->where('r.provider_id', $providerId)
++            ->whereIn('r.role', $roles)
++            ->where('r.status', 'active')
++            ->whereNull('r.revoked_at')
++            ->where('m.status', 'active')
++            ->where(function ($query) use ($now): void {
++                $query->whereNull('r.starts_at')->orWhere('r.starts_at', '<=', $now);
++            })
++            ->where(function ($query) use ($now): void {
++                $query->whereNull('r.ends_at')->orWhere('r.ends_at', '>', $now);
++            })
++            ->pluck('m.user_id')
++            ->map(static fn ($id): string => (string) $id)
++            ->all();
++    }
++
++    /**
++     * The patients of this centre: everyone with a visit here, narrowed by the filters
++     * the manager chose.
++     *
++     * @param  array<string, mixed>  $filters
++     * @return array<int, string>
++     */
++    private function patients(string $providerId, array $filters): array
++    {
++        $query = DB::table('appointments as a')
++            ->join('patients as p', 'p.id', '=', 'a.patient_id')
++            ->where('a.provider_id', $providerId)
++            ->whereNotNull('p.user_id');
++
++        if (isset($filters['branch_id']) && is_string($filters['branch_id']) && $filters['branch_id'] !== '') {
++            $query->where('a.branch_id', $filters['branch_id']);
++        }
++
++        if (isset($filters['doctor_profile_id']) && is_string($filters['doctor_profile_id']) && $filters['doctor_profile_id'] !== '') {
++            $query->where('a.doctor_profile_id', $filters['doctor_profile_id']);
++        }
++
++        if (isset($filters['from']) && is_string($filters['from']) && $filters['from'] !== '') {
++            $query->where('a.starts_at', '>=', $filters['from'].' 00:00:00');
++        }
++
++        if (isset($filters['to']) && is_string($filters['to']) && $filters['to'] !== '') {
++            $query->where('a.starts_at', '<=', $filters['to'].' 23:59:59');
++        }
++
++        return $query->distinct()
++            ->pluck('p.user_id')
++            ->map(static fn ($id): string => (string) $id)
++            ->all();
++    }
++}
+diff --git a/tests/Feature/NotificationBroadcastTest.php b/tests/Feature/NotificationBroadcastTest.php
+new file mode 100644
+index 0000000..cfe7ec3
+--- /dev/null
++++ b/tests/Feature/NotificationBroadcastTest.php
+@@ -0,0 +1,118 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Notifications\Broadcast;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The manager's own message: an audience, a preview, and a log that is a fact.
++ */
++final class NotificationBroadcastTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    /**
++     * @return array{provider: string, branch: string, patient_user: string, doctor_user: string, staff_user: string}
++     */
++    private function centre(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++
++        $doctorUser = $this->makeUser();
++        $doctor = $this->makeDoctorProfile($doctorUser);
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++
++        $patientUser = $this->makeUser();
++        $patient = $this->makePatient($patientUser);
++
++        $staffUser = $this->makeUser();
++        $membership = $this->makeMembership($provider, $staffUser);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'membership_id' => $membership,
++            'role' => 'booking_employee',
++            'status' => 'active',
++            'starts_at' => now(),
++        ]);
++
++        $starts = CarbonImmutable::now('UTC')->addDays(2);
++        $this->makeAppointment(
++            $provider,
++            $branch,
++            $offering,
++            $doctor,
++            $patient,
++            null,
++            $starts->format('Y-m-d H:i:s'),
++            $starts->addMinutes(30)->format('Y-m-d H:i:s'),
++        );
++
++        return compact('provider', 'branch', 'patient_user', 'doctor_user', 'staff_user');
++    }
++
++    public function test_the_staff_audience_reaches_the_desk_and_not_the_patients(): void
++    {
++        $centre = $this->centre();
++        $broadcast = app(Broadcast::class);
++
++        $audience = $broadcast->audience($centre['provider'], 'staff');
++
++        $this->assertContains($centre['staff_user'], $audience);
++        $this->assertNotContains($centre['patient_user'], $audience);
++    }
++
++    public function test_a_sent_message_is_logged_with_its_count(): void
++    {
++        $centre = $this->centre();
++
++        $result = app(Broadcast::class)->send(
++            $centre['provider'],
++            $centre['staff_user'],
++            'إغلاق الجمعة',
++            'المركز مغلق يوم الجمعة القادم.',
++            'all',
++        );
++
++        $this->assertGreaterThanOrEqual(2, $result['recipients']);
++
++        $log = DB::table('notification_broadcasts')->where('id', $result['broadcast_id'])->first();
++        $this->assertNotNull($log);
++        $this->assertSame($result['recipients'], (int) $log->recipient_count);
++        $this->assertSame('all', (string) $log->audience);
++        $this->assertSame($centre['staff_user'], (string) $log->actor_user_id);
++
++        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'message.broadcast')->count());
++    }
++
++    public function test_the_appointments_audience_takes_only_the_visits_in_the_range(): void
++    {
++        $centre = $this->centre();
++        $broadcast = app(Broadcast::class);
++
++        $inside = $broadcast->audience($centre['provider'], 'appointments', [
++            'from' => CarbonImmutable::now('UTC')->toDateString(),
++            'to' => CarbonImmutable::now('UTC')->addDays(7)->toDateString(),
++        ]);
++
++        $outside = $broadcast->audience($centre['provider'], 'appointments', [
++            'from' => CarbonImmutable::now('UTC')->addDays(30)->toDateString(),
++            'to' => CarbonImmutable::now('UTC')->addDays(40)->toDateString(),
++        ]);
++
++        $this->assertContains($centre['patient_user'], $inside);
++        $this->assertSame([], $outside);
++    }
++}
