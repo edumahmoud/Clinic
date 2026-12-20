@@ -289,6 +289,7 @@ export function BookingPicker({
                       : await bookSlot(offering, selected);
 
                   if (!result.ok) {
+                    fetchWindow(offering, days[0], days[days.length - 1]);
                     setError(
                       result.message === "slot_taken"
                         ? t("booking.slotTaken")

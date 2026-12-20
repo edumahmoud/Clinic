@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MeDoctorDiaryController;
 use App\Http\Controllers\Api\MedicalOrderController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
@@ -420,6 +421,15 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.doctor.appointments.index');
         Route::post('me/doctor/appointments/{appointment}/confirm', [DoctorAppointmentController::class, 'confirm'])
             ->name('me.doctor.appointments.confirm');
+
+        // The doctor's own diary: the week the clinic published, read-only, and the one
+        // scheduling decision that stays with the doctor - the apology. It answers for the
+        // visits already inside the window through the same service the clinic's screen uses.
+        Route::get('me/doctor/diary', [MeDoctorDiaryController::class, 'show'])
+            ->name('me.doctor.diary');
+        Route::post('me/doctor/offerings/{offering}/apology', [MeDoctorDiaryController::class, 'apologise'])
+            ->middleware('throttle:30,1')
+            ->name('me.doctor.apology');
 
         // The signed-in user's own inbox.
         Route::get('me/notifications', [NotificationController::class, 'index'])->name('me.notifications.index');

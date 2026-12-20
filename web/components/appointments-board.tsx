@@ -2,7 +2,7 @@
 
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import {
   cancelAppointment,
@@ -117,6 +117,30 @@ export function AppointmentsBoard({
       setTotal(result.total);
     });
   }
+
+  // A patient booking from the app closes a slot on the same rows this board reads, so
+  // the board asks again on its own: every 30 seconds while the tab is visible, and the
+  // moment the tab comes back into view.
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === "visible") {
+        refreshRef.current();
+      }
+    };
+
+    const timer = window.setInterval(tick, 30_000);
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("focus", tick);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("focus", tick);
+    };
+  }, []);
 
   function act(appointment: DeskAppointment, action: Action) {
     start(async () => {
@@ -272,7 +296,9 @@ export function AppointmentsBoard({
               {tab === "" ? t("desk.all") : t(`desk.statuses.${tab}` as MessageKey)}
             </button>
           ))}
-          <span className="ms-auto self-center text-xs text-ink-muted">{t("desk.count", { count: total })}</span>
+          <span className="ms-auto self-center text-xs text-ink-muted">
+            {t("desk.count", { count: total })} · {t("desk.autoRefresh")}
+          </span>
         </div>
       </Card>
 
