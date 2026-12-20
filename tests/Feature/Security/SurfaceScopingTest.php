@@ -250,7 +250,13 @@ final class SurfaceScopingTest extends TestCase
 
         // The message carries what the listing actually returned, so a failure says why.
         $this->assertCount(1, $offerings, 'listed: '.json_encode(array_map(
-            static fn (array $offering): array => [$offering['service_id'] ?? null, $offering['kind'] ?? null],
+            static fn (array $offering): array => [
+                $offering['id'] ?? null,
+                $offering['service_id'] ?? null,
+                $offering['kind'] ?? null,
+                $offering['doctor_profile_id'] ?? null,
+                $offering['branch_id'] ?? null,
+            ],
             $offerings,
         )));
         $this->assertSame('direct', $offerings[0]['kind']);
