@@ -132,6 +132,7 @@ class SessionController extends ChangeNotifier {
     required String name,
     required String phone,
     required String password,
+    required DateTime birthdate,
   }) async {
     _setBusy(true);
     try {
@@ -139,6 +140,7 @@ class SessionController extends ChangeNotifier {
         name: name,
         phone: phone,
         password: password,
+        birthdate: birthdate,
       );
     } finally {
       _setBusy(false);

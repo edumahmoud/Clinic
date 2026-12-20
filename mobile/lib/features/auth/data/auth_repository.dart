@@ -123,6 +123,7 @@ class AuthRepository {
     required String name,
     required String phone,
     required String password,
+    required DateTime birthdate,
   }) async {
     final json = await _api.post(
       '/auth/patient/register',
@@ -134,6 +135,10 @@ class AuthRepository {
         // The API checks the two fields itself (`confirmed`), so a client that
         // skipped the comparison cannot create an account with a typo in it.
         'password_confirmation': password,
+        // The date the clinic reads on the first visit. The API asks for it at
+        // sign-up and carries it into the patient record the code creates, so
+        // it goes with the account rather than being patched on afterwards.
+        'birthdate': _isoDay(birthdate),
       },
     );
     return RegistrationChallenge(
@@ -382,3 +387,10 @@ String _isoDate(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-'
     '${value.month.toString().padLeft(2, '0')}-'
     '${value.day.toString().padLeft(2, '0')}';
+
+/// A day the way the API writes it: `1996-07-28`.
+String _isoDay(DateTime value) {
+  final String month = value.month.toString().padLeft(2, '0');
+  final String day = value.day.toString().padLeft(2, '0');
+  return '${value.year}-$month-$day';
+}

@@ -17,6 +17,7 @@ void main() {
       name: 'Nour Hassan',
       phone: '+201111222333',
       password: 'a long enough password',
+      birthdate: DateTime(1996, 7, 28),
     );
 
     expect(challenge.phone, '+201111222333');
@@ -38,6 +39,7 @@ void main() {
       name: 'Nour Hassan',
       phone: '+201111222333',
       password: 'a long enough password',
+      birthdate: DateTime(1996, 7, 28),
     );
     await harness.session.completeRegistration(
       phone: '+201111222333',
@@ -57,6 +59,7 @@ void main() {
       name: 'Nour Hassan',
       phone: '+201111222333',
       password: 'a long enough password',
+      birthdate: DateTime(1996, 7, 28),
     );
 
     await expectLater(
@@ -80,6 +83,7 @@ void main() {
         name: 'Nour Hassan',
         phone: '+201000000000',
         password: 'a long enough password',
+      birthdate: DateTime(1996, 7, 28),
       ),
       throwsA(isA<ApiException>()),
     );

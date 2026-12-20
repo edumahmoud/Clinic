@@ -1,8 +1,11 @@
+import 'dart:io';
+
 import 'package:clinicflow/core/phone.dart';
 import 'package:clinicflow/features/auth/data/session_controller.dart';
 import 'package:clinicflow/features/auth/ui/register_page.dart';
 import 'package:clinicflow/features/auth/ui/registration_verification_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -27,8 +30,35 @@ Future<void> pickBirthDate(WidgetTester tester) async {
   await settle(tester, steps: 4);
 }
 
+Future<void> _loadFonts() async {
+  final FontLoader loader = FontLoader('IBMPlexSansArabic');
+  for (final String path in <String>[
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/IBMPlexSansArabic-SemiBold.ttf',
+    'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+  ]) {
+    loader.addFont(rootBundle.load(path));
+  }
+  await loader.load();
+  final String? root = Platform.environment['FLUTTER_ROOT'];
+  if (root != null) {
+    final File file = File(
+      '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
+    if (file.existsSync()) {
+      final FontLoader icons = FontLoader('MaterialIcons');
+      icons.addFont(
+        Future<ByteData>.value(ByteData.view(file.readAsBytesSync().buffer)),
+      );
+      await icons.load();
+    }
+  }
+}
+
 void main() {
   setUpAll(() async {
+    await _loadFonts();
     await initializeDateFormatting();
   });
 
@@ -232,4 +262,110 @@ void main() {
     );
     expect(confirm.onPressed, isNull);
   });
+
+  testWidgets('the birth date travels with the registration, not after it', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend, token: null);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
+    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      'a long enough password',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(3),
+      'a long enough password',
+    );
+    await pickBirthDate(tester);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await settle(tester);
+
+    // The API asks for it at sign-up: a client that leaves it out is refused.
+    expect(backend.lastRegisterBody?['birthdate'], isA<String>());
+    expect(
+      '${backend.lastRegisterBody?['birthdate']}',
+      matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')),
+    );
+  });
+
+  testWidgets('golden: a refusal on the birth date is said under the date', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeBackend()..registerRefusesField = 'birthdate';
+    final harness = Harness(backend: backend, token: null);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
+    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      'a long enough password',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(3),
+      'a long enough password',
+    );
+    await pickBirthDate(tester);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await settle(tester);
+
+    // Something has to be on screen: a tap that answers with nothing reads as
+    // a button that does not work.
+    expect(find.text('اختر تاريخ ميلادك.'), findsOneWidget);
+    // And never the server's English.
+    expect(find.textContaining('field is required'), findsNothing);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/63_register_refused_ar.png'),
+    );
+  });
+
+  testWidgets('a refusal on a field this screen does not have is not silent', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..registerRefusesField = 'email';
+    final harness = Harness(backend: backend, token: null);
+    await tester.pumpWidget(harness.screen(const RegisterPage()));
+    await settle(tester);
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'Nour Hassan');
+    await tester.enterText(find.byType(TextFormField).at(1), '1112223334');
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      'a long enough password',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(3),
+      'a long enough password',
+    );
+    await pickBirthDate(tester);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
+    await settle(tester);
+
+    expect(find.textContaining('field is required'), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    // The banner above the button carries the general sentence.
+    expect(
+      find.text('راجع البيانات وحاول مرة أخرى.'),
+      findsOneWidget,
+    );
+  });
+
 }

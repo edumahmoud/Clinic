@@ -46,6 +46,10 @@ class FakeBackend {
   String? registeredName;
   String? registeredPhone;
   Map<String, dynamic>? lastRegisterBody;
+
+  /// When set, registration answers 422 with an error on this field, the way
+  /// the API does when a rule it added is not met.
+  String? registerRefusesField;
   String registrationCode = '654321';
 
   late final http.Client client = MockClient(_handle);
@@ -535,6 +539,28 @@ class FakeBackend {
     }
     if (request.method == 'POST' && path == '/auth/patient/register') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
+      lastRegisterBody = body;
+      // The live API asks for the birth date at sign-up; a client that forgets
+      // it is refused exactly like this.
+      if (registerRefusesField != null) {
+        return _json(<String, dynamic>{
+          'message': 'The ${registerRefusesField} field is required.',
+          'errors': <String, dynamic>{
+            registerRefusesField!: <String>[
+              'The ${registerRefusesField} field is required.',
+            ],
+          },
+        }, 422);
+      }
+      if (!body.containsKey('birthdate') ||
+          '${body['birthdate'] ?? ''}'.isEmpty) {
+        return _json(<String, dynamic>{
+          'message': 'The birthdate field is required.',
+          'errors': <String, dynamic>{
+            'birthdate': <String>['The birthdate field is required.'],
+          },
+        }, 422);
+      }
       if ('${body['phone']}' == '+201000000000') {
         return _json(<String, dynamic>{
           'reason': 'phone_taken',

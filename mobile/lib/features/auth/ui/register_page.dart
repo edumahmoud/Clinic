@@ -93,6 +93,7 @@ class _RegisterPageState extends State<RegisterPage> {
         name: name,
         phone: phone,
         password: password,
+        birthdate: _birthDate!,
       );
       if (!mounted) {
         return;
@@ -112,20 +113,11 @@ class _RegisterPageState extends State<RegisterPage> {
               name: name,
               phone: phone,
               password: password,
+              birthdate: _birthDate!,
             ),
           ),
         ),
       );
-      // The registration route does not carry the birth date, so it is written
-      // to the record the moment the account exists. A failure here is not a
-      // failed registration: the patient can add it from the profile.
-      if (mounted && _birthDate != null) {
-        try {
-          await scope.session.updateProfile(dateOfBirth: _birthDate);
-        } on ApiException {
-          // Left for the profile screen.
-        }
-      }
     } on ApiException catch (error) {
       if (!mounted) {
         return;
@@ -133,15 +125,21 @@ class _RegisterPageState extends State<RegisterPage> {
       // A field the server complained about gets its sentence under that
       // field; everything else (429, a slow server) gets the banner.
       final sentence = describeFailure(context, error);
+      // A field this screen draws gets its sentence under it. Anything else —
+      // a field the API added and this screen does not have yet, a 429, a
+      // server error — has to be said out loud in the banner: a tap that
+      // answers with nothing is a button that looks broken.
       setState(() {
         _fieldErrors = <String, String>{
           for (final MapEntry<String, List<String>> entry
               in error.fieldErrors.entries)
-            entry.key: entry.value.first,
+            if (entry.value.isNotEmpty)
+              if (_sentenceFor(L10n.of(context), entry.key) case final String s)
+                entry.key: s,
         };
         // The registration refusals arrive with a reason instead of a field
         // map; they still belong under the field they are about.
-        if (_fieldErrors.isEmpty) {
+        if (_fieldErrors.isEmpty && error.fieldErrors.isEmpty) {
           final reason = error.reason ?? '';
           if (reason.startsWith('phone')) {
             _fieldErrors = <String, String>{'phone': sentence};
@@ -265,7 +263,7 @@ class _RegisterPageState extends State<RegisterPage> {
                 label: l10n.t('auth.birthDate'),
                 hint: l10n.t('auth.pickBirthDate'),
                 date: _birthDate,
-                errorText: _birthDateError,
+                errorText: _birthDateError ?? _fieldErrors['birthdate'],
                 onTap: _pickBirthDate,
               ),
               if (_error != null) ...<Widget>[
@@ -381,3 +379,15 @@ class _BirthDateField extends StatelessWidget {
     );
   }
 }
+
+/// What to say under a field the API refused. The server's own sentences are
+/// English, and an English sentence never goes on this screen: each field the
+/// form draws has a line in the patient's language that states the rule the
+/// server is enforcing.
+String? _sentenceFor(L10n l10n, String field) => switch (field) {
+  'name' => l10n.t('auth.nameRule'),
+  'phone' => l10n.t('auth.phoneInvalid'),
+  'password' => l10n.t('auth.passwordRule'),
+  'birthdate' => l10n.t('auth.birthDateRequired'),
+  _ => null,
+};
