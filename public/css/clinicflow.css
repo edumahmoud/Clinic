@@ -355,6 +355,11 @@ body.app { background: var(--bg); }
    الشاشات الضيقة: الشريط الجانبي درج، والشبكات عمود واحد
    -------------------------------------------------------------------------- */
 @media (max-width: 960px) {
+  /* The closed drawer sits outside the viewport, and a transformed element still
+     counts towards the page's scrollable width: without this, a phone could scroll
+     the whole page sideways and read the screens half off the screen. */
+  html, body { overflow-x: clip; }
+
   .shell { grid-template-columns: 1fr; }
   .nav-toggle { display: inline-flex; }
 
@@ -364,9 +369,10 @@ body.app { background: var(--bg); }
     flex-direction: column; gap: var(--s5); align-items: stretch;
     transform: translateX(-102%); transition: transform .18s ease;
     box-shadow: var(--sh2); border-left: 1px solid var(--line);
+    visibility: hidden;
   }
   [dir="rtl"] .sidebar { transform: translateX(102%); }
-  .shell.is-nav-open .sidebar { transform: none; }
+  .shell.is-nav-open .sidebar { transform: none; visibility: visible; }
   .shell.is-nav-open .nav-backdrop {
     display: block; position: fixed; inset: 0; z-index: 30; background: rgba(31, 42, 51, .42);
   }

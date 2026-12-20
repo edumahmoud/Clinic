@@ -114,8 +114,10 @@ final class DoctorStatistics extends Component
             'isSupervisor' => $isSupervisor,
             'doctors' => $isSupervisor
                 ? DB::table('doctor_profiles as d')
+                    ->join('doctor_affiliations as a', 'a.doctor_profile_id', '=', 'd.id')
                     ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
-                    ->where('d.provider_id', $this->provider)
+                    ->where('a.provider_id', $this->provider)
+                    ->distinct()
                     ->orderBy('u.name')
                     ->get(['d.id', 'u.name'])
                     ->map(static fn (object $row): array => [
