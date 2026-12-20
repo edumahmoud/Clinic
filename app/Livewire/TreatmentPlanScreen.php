@@ -147,7 +147,7 @@ final class TreatmentPlanScreen extends Component
 
         $itemId = $this->linkChoice[$appointmentId] ?? '';
 
-        if (! is_string($itemId) || $itemId === '') {
+        if ($itemId === '') {
             $this->refusal = __('app.plan.pick_item');
 
             return;

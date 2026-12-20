@@ -58,6 +58,9 @@ final class ReceiptController extends Controller
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            // A follow-up session is the plan item's, so the receipt names the item.
+            ->leftJoin('treatment_plan_items as pi', 'pi.id', '=', 'a.plan_item_id')
+            ->leftJoin('provider_services as psi', 'psi.id', '=', 'pi.provider_service_id')
             ->where('a.provider_id', $provider)
             ->where('a.id', $appointment)
             ->first([
@@ -67,8 +70,8 @@ final class ReceiptController extends Controller
                 'b.city as branch_city',
                 'pa.display_name as patient_name',
                 'du.name as doctor_name',
-                's.name_ar as service_name_ar',
-                's.name_en as service_name_en',
+                DB::raw('coalesce(psi.name_ar, s.name_ar) as service_name_ar'),
+                DB::raw('coalesce(psi.name_en, s.name_en) as service_name_en'),
             ]);
 
         if ($record === null) {

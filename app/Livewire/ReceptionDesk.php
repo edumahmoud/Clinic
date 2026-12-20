@@ -158,11 +158,7 @@ final class ReceptionDesk extends Component
         $this->notice = null;
         $this->refusal = null;
 
-        $obligationId = DB::table('payment_obligations')
-            ->where('provider_id', $this->provider)
-            ->where('appointment_id', $appointmentId)
-            ->orderByDesc('created_at')
-            ->value('id');
+        $obligationId = $this->obligationFor($appointmentId);
 
         if (! is_string($obligationId)) {
             $this->refusal = __('app.refusals.nothing_to_collect');
@@ -182,6 +178,40 @@ final class ReceptionDesk extends Component
         $this->collectAmount = number_format($outstanding / 100, 2, '.', '');
         $this->collectMethod = 'cash';
         $this->collectNote = '';
+    }
+
+    /**
+     * What this visit is collected against: its own obligation, or the plan item's when
+     * the visit is a follow-up session and the money sits on the item.
+     */
+    private function obligationFor(string $appointmentId): ?string
+    {
+        $own = DB::table('payment_obligations')
+            ->where('provider_id', $this->provider)
+            ->where('appointment_id', $appointmentId)
+            ->orderByDesc('created_at')
+            ->value('id');
+
+        if (is_string($own)) {
+            return $own;
+        }
+
+        $itemId = DB::table('appointments')
+            ->where('provider_id', $this->provider)
+            ->where('id', $appointmentId)
+            ->value('plan_item_id');
+
+        if (! is_string($itemId)) {
+            return null;
+        }
+
+        $onItem = DB::table('payment_obligations')
+            ->where('provider_id', $this->provider)
+            ->where('plan_item_id', $itemId)
+            ->orderByDesc('created_at')
+            ->value('id');
+
+        return is_string($onItem) ? $onItem : null;
     }
 
     public function cancelCollect(): void
@@ -224,11 +254,7 @@ final class ReceptionDesk extends Component
             return;
         }
 
-        $obligationId = DB::table('payment_obligations')
-            ->where('provider_id', $this->provider)
-            ->where('appointment_id', $appointmentId)
-            ->orderByDesc('created_at')
-            ->value('id');
+        $obligationId = $this->obligationFor($appointmentId);
 
         if (! is_string($obligationId)) {
             $this->refusal = __('app.refusals.nothing_to_collect');

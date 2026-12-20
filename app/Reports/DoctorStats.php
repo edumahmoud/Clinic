@@ -82,6 +82,35 @@ final class DoctorStats
             ->groupByRaw("coalesce(a.service_name_snapshot, s.name_ar, s.name_en, '—')")
             ->get();
 
+        // A follow-up session carries no obligation of its own: its money sits on the
+        // plan item, so the item's collections are read separately and added once.
+        $itemMoney = DB::table('payment_transactions as t')
+            ->join('payment_obligations as po', function ($join): void {
+                $join->on('po.id', '=', 't.obligation_id')->on('po.provider_id', '=', 't.provider_id');
+            })
+            ->join('treatment_plan_items as pi', function ($join): void {
+                $join->on('pi.id', '=', 'po.plan_item_id')->on('pi.provider_id', '=', 'po.provider_id');
+            })
+            ->join('treatment_plans as tp', function ($join): void {
+                $join->on('tp.id', '=', 'pi.plan_id')->on('tp.provider_id', '=', 'pi.provider_id');
+            })
+            ->join('provider_services as ps', function ($join): void {
+                $join->on('ps.id', '=', 'pi.provider_service_id')->on('ps.provider_id', '=', 'pi.provider_id');
+            })
+            ->where('t.provider_id', $providerId)
+            ->where('tp.doctor_profile_id', $doctorProfileId)
+            ->where('t.occurred_at', '>=', $fromUtc)
+            ->where('t.occurred_at', '<', $toUtc)
+            ->when(
+                $branchId !== null,
+                static fn ($query) => $query->where('tp.branch_id', $branchId),
+            )
+            ->selectRaw("coalesce(ps.name_ar, ps.name_en, '—') as service")
+            ->selectRaw("sum(case when t.type = 'payment' then t.amount_minor else 0 end) as collected_minor")
+            ->selectRaw("sum(case when t.type = 'refund' then t.amount_minor else 0 end) as refunded_minor")
+            ->groupByRaw("coalesce(ps.name_ar, ps.name_en, '—')")
+            ->get();
+
         $byService = [];
         $currency = 'EGP';
 
@@ -120,6 +149,29 @@ final class DoctorStats
 
             $byService[$service]['collected_minor'] = $paid;
             $byService[$service]['net_minor'] = $paid - $back;
+        }
+
+        foreach ($itemMoney as $row) {
+            /** @var array<string, mixed> $entry */
+            $entry = (array) $row;
+            $service = (string) $entry['service'];
+            $paid = (int) $entry['collected_minor'];
+            $back = (int) $entry['refunded_minor'];
+
+            $collected += $paid;
+            $refunded += $back;
+
+            // An item can be collected before its first session: the row is the money
+            // that was taken, and it says so by carrying no visits.
+            $byService[$service] ??= [
+                'service' => $service,
+                'visits' => 0,
+                'collected_minor' => 0,
+                'net_minor' => 0,
+            ];
+
+            $byService[$service]['collected_minor'] += $paid;
+            $byService[$service]['net_minor'] += $paid - $back;
         }
 
         // The row order the screen asks for: most visits first, then the most money.

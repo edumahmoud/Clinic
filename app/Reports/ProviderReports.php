@@ -131,23 +131,31 @@ final class ProviderReports
             ->join('payment_obligations as o', function ($join): void {
                 $join->on('o.id', '=', 't.obligation_id')->on('o.provider_id', '=', 't.provider_id');
             })
-            ->join('appointments as a', function ($join): void {
+            // Money may sit on a visit or on a plan item: the item's branch is the
+            // plan's, so a collection is counted at the branch that made it either way.
+            ->leftJoin('appointments as a', function ($join): void {
                 $join->on('a.id', '=', 'o.appointment_id')->on('a.provider_id', '=', 'o.provider_id');
+            })
+            ->leftJoin('treatment_plan_items as pi', function ($join): void {
+                $join->on('pi.id', '=', 'o.plan_item_id')->on('pi.provider_id', '=', 'o.provider_id');
+            })
+            ->leftJoin('treatment_plans as tp', function ($join): void {
+                $join->on('tp.id', '=', 'pi.plan_id')->on('tp.provider_id', '=', 'pi.provider_id');
             })
             ->where('t.provider_id', $providerId)
             ->where('t.occurred_at', '>=', $fromUtc)
             ->where('t.occurred_at', '<', $toUtc)
             ->when(
                 isset($filters['branch_id']),
-                static fn (Builder $query): Builder => $query->where('a.branch_id', $filters['branch_id'])
+                static fn (Builder $query): Builder => $query->whereRaw('coalesce(a.branch_id, tp.branch_id) = ?', [$filters['branch_id']])
             )
             ->selectRaw("date_format(t.occurred_at, '%Y-%m-%d %H') as utc_hour")
-            ->selectRaw('a.branch_id')
+            ->selectRaw('coalesce(a.branch_id, tp.branch_id) as branch_id')
             ->selectRaw('t.currency')
             ->selectRaw('t.type')
             ->selectRaw('sum(t.amount_minor) as amount')
             ->selectRaw('count(*) as entries')
-            ->groupByRaw("date_format(t.occurred_at, '%Y-%m-%d %H'), a.branch_id, t.currency, t.type")
+            ->groupByRaw("date_format(t.occurred_at, '%Y-%m-%d %H'), coalesce(a.branch_id, tp.branch_id), t.currency, t.type")
             ->get();
 
         $periods = [];

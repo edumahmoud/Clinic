@@ -111,13 +111,15 @@ final class TreatmentPlans
         $id = (string) Str::uuid();
         $now = now();
 
+        $priceMinor = $price === null ? 0 : (int) $price;
+
         DB::table('treatment_plan_items')->insert([
             'id' => $id,
             'provider_id' => $providerId,
             'plan_id' => $planId,
             'provider_service_id' => (string) $service['id'],
             'tooth_area' => isset($attributes['tooth_area']) ? (string) $attributes['tooth_area'] : null,
-            'price_minor' => $price === null ? 0 : (int) $price,
+            'price_minor' => $priceMinor,
             'currency' => (string) ($service['currency'] ?? 'EGP'),
             'sessions' => $sessions === null ? 1 : (int) $sessions,
             'status' => 'planned',
@@ -125,6 +127,24 @@ final class TreatmentPlans
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        // The item is what the patient owes for: its obligation is opened here, once,
+        // with the price that was just agreed. A session on it adds nothing.
+        if ($priceMinor > 0) {
+            DB::table('payment_obligations')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'appointment_id' => null,
+                'plan_item_id' => $id,
+                'amount_minor' => $priceMinor,
+                'currency' => (string) ($service['currency'] ?? 'EGP'),
+                'collection_policy' => 'pay_at_clinic',
+                'price_minor' => $priceMinor,
+                'state' => 'unpaid',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
 
         return $id;
     }
@@ -205,5 +225,30 @@ final class TreatmentPlans
             ->where('provider_id', $providerId)
             ->where('id', $appointmentId)
             ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
+
+        // The visit is the item's session now, so the price it was booked with is not
+        // owed twice: an untouched obligation is withdrawn. Money already taken on it
+        // stays on the ledger, and so does the obligation that holds it.
+        $obligation = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('appointment_id', $appointmentId)
+            ->orderByDesc('created_at')
+            ->first(['id', 'state']);
+
+        if ($obligation !== null) {
+            /** @var array<string, mixed> $row */
+            $row = (array) $obligation;
+            $taken = DB::table('payment_transactions')
+                ->where('provider_id', $providerId)
+                ->where('obligation_id', (string) $row['id'])
+                ->exists();
+
+            if (! $taken && (string) $row['state'] === 'unpaid') {
+                DB::table('payment_obligations')
+                    ->where('provider_id', $providerId)
+                    ->where('id', (string) $row['id'])
+                    ->delete();
+            }
+        }
     }
 }
