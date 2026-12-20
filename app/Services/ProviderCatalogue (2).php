@@ -1,0 +1,503 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Scheduling\SlotGenerator;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+
+/**
+ * The clinic's own catalogue: branches, services, offerings, a doctor's schedule and
+ * the slots generated from it.
+ *
+ * Every write is scoped by provider id, and every reference the client sends (a
+ * branch, a service, a doctor) is checked against the same provider before it is
+ * used, so an id from another tenant is a 404 rather than a cross-tenant write.
+ */
+final class ProviderCatalogue
+{
+    public function __construct(private readonly SlotGenerator $generator) {}
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createBranch(string $providerId, array $attributes): string
+    {
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('branches')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'code' => strtoupper((string) $attributes['code']),
+            'name' => (string) $attributes['name'],
+            'address_line' => $attributes['address_line'] ?? null,
+            'phone' => $attributes['phone'] ?? null,
+            'opening_hours' => isset($attributes['opening_hours'])
+                ? (string) json_encode($attributes['opening_hours'], JSON_UNESCAPED_UNICODE)
+                : null,
+            'city' => $attributes['city'] ?? null,
+            'country_code' => strtoupper((string) ($attributes['country_code'] ?? 'EG')),
+            'timezone' => (string) ($attributes['timezone'] ?? 'Africa/Cairo'),
+            'status' => (string) ($attributes['status'] ?? 'active'),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateBranch(string $providerId, string $branchId, array $attributes): void
+    {
+        $this->requireBranch($providerId, $branchId);
+
+        $update = array_intersect_key($attributes, array_flip(['name', 'address_line', 'phone', 'city', 'country_code', 'timezone', 'status']));
+
+        if (array_key_exists('opening_hours', $attributes)) {
+            $update['opening_hours'] = $attributes['opening_hours'] === null
+                ? null
+                : (string) json_encode($attributes['opening_hours'], JSON_UNESCAPED_UNICODE);
+        }
+
+        if (isset($attributes['code'])) {
+            $update['code'] = strtoupper((string) $attributes['code']);
+        }
+
+        if ($update === []) {
+            return;
+        }
+
+        $update['updated_at'] = now();
+
+        DB::table('branches')->where('provider_id', $providerId)->where('id', $branchId)->update($update);
+    }
+
+    /**
+     * A category the centre names itself, so a new speciality needs no release.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createCategory(string $providerId, array $attributes): string
+    {
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('service_categories')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'name' => trim((string) $attributes['name']),
+            'sort_order' => (int) ($attributes['sort_order'] ?? 0),
+            'is_active' => (bool) ($attributes['is_active'] ?? true),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateCategory(string $providerId, string $categoryId, array $attributes): void
+    {
+        $update = array_intersect_key($attributes, array_flip(['name', 'sort_order', 'is_active']));
+
+        if ($update === []) {
+            return;
+        }
+
+        if (array_key_exists('name', $update)) {
+            $update['name'] = trim((string) $update['name']);
+        }
+
+        $update['updated_at'] = now();
+
+        DB::table('service_categories')
+            ->where('provider_id', $providerId)
+            ->where('id', $categoryId)
+            ->update($update);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createService(string $providerId, array $attributes): string
+    {
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('provider_services')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'service_code' => strtoupper((string) $attributes['service_code']),
+            'category_id' => $attributes['category_id'] ?? null,
+            // What the service is: asked for directly, opened by a doctor on a plan,
+            // or the optional follow-up charge.
+            'kind' => (string) ($attributes['kind'] ?? 'direct'),
+            'default_sessions' => isset($attributes['default_sessions']) ? (int) $attributes['default_sessions'] : null,
+            'list_price_minor' => isset($attributes['list_price_minor']) ? (int) $attributes['list_price_minor'] : null,
+            'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
+            'name_ar' => (string) $attributes['name_ar'],
+            'name_en' => (string) $attributes['name_en'],
+            'description_ar' => $attributes['description_ar'] ?? null,
+            'description_en' => $attributes['description_en'] ?? null,
+            'default_duration_minutes' => (int) $attributes['default_duration_minutes'],
+            'status' => (string) ($attributes['status'] ?? 'active'),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateService(string $providerId, string $serviceId, array $attributes): void
+    {
+        $exists = DB::table('provider_services')->where('provider_id', $providerId)->where('id', $serviceId)->exists();
+
+        if ($exists === false) {
+            throw new InvalidArgumentException('service_not_found');
+        }
+
+        $update = array_intersect_key($attributes, array_flip([
+            'name_ar', 'name_en', 'description_ar', 'description_en', 'default_duration_minutes', 'status',
+            'kind', 'default_sessions', 'list_price_minor', 'currency',
+        ]));
+
+        if (isset($update['currency'])) {
+            $update['currency'] = strtoupper((string) $update['currency']);
+        }
+
+        if (isset($attributes['service_code'])) {
+            $update['service_code'] = strtoupper((string) $attributes['service_code']);
+        }
+
+        if ($update === []) {
+            return;
+        }
+
+        $update['updated_at'] = now();
+
+        DB::table('provider_services')->where('provider_id', $providerId)->where('id', $serviceId)->update($update);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createOffering(string $providerId, array $attributes): string
+    {
+        $branchId = $attributes['branch_id'] ?? null;
+
+        if (is_string($branchId) && $branchId !== '') {
+            $this->requireBranch($providerId, $branchId);
+        } else {
+            $branchId = null;
+        }
+
+        $this->requireService($providerId, (string) $attributes['provider_service_id']);
+        $this->requireDoctor($providerId, (string) $attributes['doctor_profile_id']);
+        $this->refuseRetiredBookingMode($attributes['booking_mode'] ?? null);
+        $this->refuseOnlineCollection($attributes['collection_policy'] ?? null);
+
+        // The same doctor, service and branch is one offering, however many times the
+        // catalogue is asked for it. A seeder that runs twice, a manager who presses the
+        // button twice, two workers racing: the unique key decides, and the row that
+        // already exists is the answer instead of a second copy of it.
+        $existing = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', (string) $attributes['doctor_profile_id'])
+            ->where('provider_service_id', (string) $attributes['provider_service_id'])
+            ->where('branch_id', $branchId)
+            ->value('id');
+
+        if (is_string($existing)) {
+            // The link is already there. Ticking it again with new numbers is how a
+            // manager brings a service back after switching it off, so the row takes
+            // the numbers it was just given and returns to active instead of staying
+            // dormant and answering with an id nothing visible changed.
+            DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $existing)->update([
+                'booking_mode' => (string) ($attributes['booking_mode'] ?? 'instant'),
+                'duration_minutes' => (int) $attributes['duration_minutes'],
+                'price_minor' => (int) $attributes['price_minor'],
+                'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
+                'collection_policy' => (string) ($attributes['collection_policy'] ?? 'pay_at_clinic'),
+                'status' => 'active',
+                'updated_at' => now(),
+            ]);
+
+            return $existing;
+        }
+
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('doctor_service_branches')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'branch_id' => $branchId,
+            'doctor_profile_id' => (string) $attributes['doctor_profile_id'],
+            'provider_service_id' => (string) $attributes['provider_service_id'],
+            'booking_mode' => (string) ($attributes['booking_mode'] ?? 'instant'),
+            'duration_minutes' => (int) $attributes['duration_minutes'],
+            'price_minor' => (int) $attributes['price_minor'],
+            'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
+            'collection_policy' => (string) ($attributes['collection_policy'] ?? 'pay_at_clinic'),
+            'status' => (string) ($attributes['status'] ?? 'active'),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * Every booking is confirmed on the spot: the clinic does not approve bookings
+     * any more, so an offering cannot ask for it.
+     */
+    private function refuseRetiredBookingMode(mixed $bookingMode): void
+    {
+        if ($bookingMode === 'approval') {
+            throw new InvalidArgumentException('approval_mode_retired');
+        }
+    }
+
+    /**
+     * Online collection needs a patient payment route, which does not exist yet:
+     * until it does, an offering can only collect at the clinic.
+     */
+    private function refuseOnlineCollection(mixed $collectionPolicy): void
+    {
+        if ($collectionPolicy === 'online_required') {
+            throw new InvalidArgumentException('online_collection_not_available');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateOffering(string $providerId, string $offeringId, array $attributes): void
+    {
+        $this->requireOffering($providerId, $offeringId);
+
+        $this->refuseRetiredBookingMode($attributes['booking_mode'] ?? null);
+        $this->refuseOnlineCollection($attributes['collection_policy'] ?? null);
+
+        $update = array_intersect_key($attributes, array_flip([
+            'booking_mode', 'duration_minutes', 'price_minor', 'collection_policy', 'status',
+        ]));
+
+        if (isset($attributes['currency'])) {
+            $update['currency'] = strtoupper((string) $attributes['currency']);
+        }
+
+        if (array_key_exists('branch_id', $attributes) && $attributes['branch_id'] !== null) {
+            $this->requireBranch($providerId, (string) $attributes['branch_id']);
+            $update['branch_id'] = (string) $attributes['branch_id'];
+        }
+
+        if ($update === []) {
+            return;
+        }
+
+        $update['updated_at'] = now();
+
+        DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $offeringId)->update($update);
+    }
+
+    /**
+     * Publishes a new schedule version for an offering, replacing its weekly rules.
+     *
+     * A new version rather than an edit: slots already generated carry the version
+     * they came from, so a change never rewrites the past.
+     *
+     * @param  array<int, array<string, mixed>>  $rules
+     * @return array{schedule_id: string, version: int}
+     */
+    public function publishSchedule(string $providerId, string $offeringId, string $actorId, string $timezone, array $rules): array
+    {
+        $offering = $this->requireOffering($providerId, $offeringId);
+
+        if ($rules === []) {
+            throw new InvalidArgumentException('schedule_needs_rules');
+        }
+
+        return DB::transaction(function () use ($providerId, $offeringId, $actorId, $timezone, $rules, $offering): array {
+            $version = (int) DB::table('doctor_schedules')
+                ->where('provider_id', $providerId)
+                ->where('offering_id', $offeringId)
+                ->max('schedule_version') + 1;
+
+            $scheduleId = (string) Str::uuid();
+            $now = now();
+
+            DB::table('doctor_schedules')->insert([
+                'id' => $scheduleId,
+                'provider_id' => $providerId,
+                'offering_id' => $offeringId,
+                'schedule_version' => $version,
+                'timezone' => $timezone,
+                'status' => 'published',
+                'created_by_user_id' => $actorId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            foreach ($rules as $rule) {
+                DB::table('doctor_schedule_rules')->insert([
+                    'id' => (string) Str::uuid(),
+                    'provider_id' => $providerId,
+                    'schedule_id' => $scheduleId,
+                    'weekday' => (int) $rule['weekday'],
+                    'local_start' => (string) $rule['local_start'],
+                    'local_end' => (string) $rule['local_end'],
+                    'break_start' => $rule['break_start'] ?? null,
+                    'break_end' => $rule['break_end'] ?? null,
+                    // Empty means this day inherits the doctor's length; a number is
+                    // the clinic saying this day is cut differently.
+                    'duration_minutes' => ($rule['duration_minutes'] ?? null) === null
+                        ? null
+                        : (int) $rule['duration_minutes'],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            // The previous versions stop being the current one.
+            DB::table('doctor_schedules')
+                ->where('provider_id', $providerId)
+                ->where('offering_id', $offeringId)
+                ->where('id', '<>', $scheduleId)
+                ->where('status', 'published')
+                ->update(['status' => 'retired', 'updated_at' => $now]);
+
+            // Their future slots go with them. A slot is a promise about a time the doctor
+            // works; the times changed, so those promises are withdrawn rather than left
+            // bookable in a schedule nobody works any more. Slots that already have a
+            // patient are untouched: cancelling a visit is a decision, not a side effect.
+            DB::table('appointment_slots')
+                ->where('provider_id', $providerId)
+                ->where('offering_id', $offeringId)
+                ->where('schedule_version', '<', $version)
+                ->where('status', 'open')
+                ->where('starts_at', '>', $now)
+                ->whereNotExists(function ($query): void {
+                    $query->select(DB::raw('1'))
+                        ->from('appointment_reservations as reservations')
+                        ->whereColumn('reservations.slot_id', 'appointment_slots.id')
+                        ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
+                })
+                ->update(['status' => 'cancelled', 'updated_at' => $now]);
+
+            unset($offering);
+
+            return ['schedule_id' => $scheduleId, 'version' => $version];
+        });
+    }
+
+    /**
+     * Materialises slots for a date range from the offering's current schedule.
+     * Idempotent: the generator upserts on the natural key.
+     *
+     * @return array{schedule_version: int, slots_written: int, branch_id: string}
+     */
+    public function generateSlots(string $providerId, string $offeringId, string $from, string $to): array
+    {
+        $offering = $this->requireOffering($providerId, $offeringId);
+
+        $branchId = $offering['branch_id'] === null ? null : (string) $offering['branch_id'];
+
+        if ($branchId === null) {
+            throw new InvalidArgumentException('offering_needs_a_branch');
+        }
+
+        $version = (int) DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('status', 'published')
+            ->max('schedule_version');
+
+        if ($version === 0) {
+            throw new InvalidArgumentException('schedule_not_published');
+        }
+
+        $written = $this->generator->generate(
+            $providerId,
+            $offeringId,
+            $version,
+            $branchId,
+            CarbonImmutable::parse($from, 'UTC'),
+            CarbonImmutable::parse($to, 'UTC'),
+        );
+
+        return ['schedule_version' => $version, 'slots_written' => $written, 'branch_id' => $branchId];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function requireOffering(string $providerId, string $offeringId): array
+    {
+        $offering = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $offeringId)
+            ->first();
+
+        if ($offering === null) {
+            throw new InvalidArgumentException('offering_not_found');
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $offering;
+
+        return $row;
+    }
+
+    private function requireBranch(string $providerId, string $branchId): void
+    {
+        if (DB::table('branches')->where('provider_id', $providerId)->where('id', $branchId)->exists() === false) {
+            throw new InvalidArgumentException('branch_not_found');
+        }
+    }
+
+    private function requireService(string $providerId, string $serviceId): void
+    {
+        if (DB::table('provider_services')->where('provider_id', $providerId)->where('id', $serviceId)->exists() === false) {
+            throw new InvalidArgumentException('service_not_found');
+        }
+    }
+
+    /**
+     * A provider may only sell an offering for a doctor who actually works there.
+     *
+     * The affiliation row is that link, and it is written when the provider adds the
+     * doctor as staff (ProviderStaff::add), so a provider can no longer attach any
+     * doctor profile in the country to its own price list.
+     */
+    private function requireDoctor(string $providerId, string $doctorProfileId): void
+    {
+        $exists = DB::table('doctor_profiles')->where('id', $doctorProfileId)->exists();
+
+        if ($exists === false) {
+            throw new InvalidArgumentException('doctor_not_found');
+        }
+
+        $affiliated = DB::table('doctor_affiliations')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorProfileId)
+            ->where('status', 'active')
+            ->exists();
+
+        if ($affiliated === false) {
+            throw new InvalidArgumentException('doctor_not_affiliated');
+        }
+    }
+}
