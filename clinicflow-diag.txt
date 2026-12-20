@@ -15,6 +15,26 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
+  [32;1m✓[39;22m[90m [39m[90mthe same press is claimed once[39m[90m                                      [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma released claim may be claimed again[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second press from the same page adds no second branch[39m[90m             [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe next deliberate press after an answer still writes[39m[90m              [39m [90m0.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo different actions from the same page are two presses[39m[90m            [39m [90m0.10s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
+  [32;1m✓[39;22m[90m [39m[90mpublishing a week opens the slots it describes[39m[90m                      [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma day off over a booked patient is refused[39m[90m                          [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SignInTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma valid password starts the session and opens the workspace[39m[90m         [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma wrong password is refused without saying whether the account exis[39m[90m…[39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man inactive account cannot sign in[39m[90m                                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe sign in screen is where a guest is sent[39m[90m                         [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe language switch is remembered[39m[90m                                   [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SingleClinicTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe dashboard opens on the configured centre for its staff[39m[90m          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma manager lands on the clinic screen of that centre[39m[90m                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma patient lands on their own visits[39m[90m                                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma deployment that names no centre keeps the workspace list[39m[90m          [39m [90m0.02s[39m  
 
@@ -25,7 +45,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
   [32;1m✓[39;22m[90m [39m[90mit lists the clinics and branches the caller belongs to[39m[90m             [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma person with no membership is told so[39m[90m                              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma person with no membership is told so[39m[90m                              [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
   [32;1m✓[39;22m[90m [39m[90ma slot cannot hold two live reservations[39m[90m                            [39m [90m0.01s[39m  
@@ -56,7 +76,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
   [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma failed insert leaves no partial provider[39m[90m                          [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
@@ -65,15 +85,15 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
 
@@ -96,8 +116,8 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
@@ -105,35 +125,94 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
-  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.04s[39m  
   [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\DoctorApologyTest[22m [90m>[39m an apology cancels the visits i…   
-[39;1m  Failed asserting that two strings are identical.
-  [39;22m[31m-'2027-06-10 09:00:00'[39m[39;1m
-  [39;22m[32m+'2027-06-10 09:00:00.000000'[39m[39;1m
-  [39;22m
 
-  at [32mtests/Feature/DoctorApologyTest.php[39m:[32m105[39m
-    101▕ 
-    102▕         // The window the doctor named is on the schedule, and the apology is on the trail.
-    103▕         $leave = DB::table('schedule_exceptions')->where('provider_id', $context['provider'])->where('exception_type', 'leave')->first();
-    104▕         $this->assertNotNull($leave);
-  ➜ 105▕         $this->assertSame('2027-06-10 09:00:00', (string) $leave->starts_at);
-    106▕         $this->assertSame('2027-06-10 12:00:00', (string) $leave->ends_at);
-    107▕ 
-    108▕         $this->assertSame(1, DB::table('provider_audit_log')
-    109▕             ->where('provider_id', $context['provider'])
-
-  [33m1   [39m[39;1mtests/Feature/DoctorApologyTest.php[39;22m:[39;1m105[39;22m
-
-
-  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m551 passed[39;22m[90m (2403 assertions)[39m
-  [90mDuration:[39m [39m26.32s[39m
+  [90mTests:[39m    [32;1m552 passed[39;22m[90m (2405 assertions)[39m
+  [90mDuration:[39m [39m22.96s[39m
 
 === smoke log (tail) ===
-no smoke log
+   replayed               null
+
+== STEP 13: the clinic reads the appointment and checks the patient in
+   status 200 (as expected)
+   appointments           0
+   first status           null
+   reference in list      null
+   status 404 — expected 200 (check-in)
+   body: {
+    "message": "The route api/v1/providers/71556fff-4db9-4080-a3eb-66f9ee611d87/appointments//check-in could not be found.",
+    "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
+    "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
+    "line": 47,
+    "trace": [
+        {
+            "file": "/ho
+   status                 null
+   booking_reference      null
+
+== STEP 14: the outbox is drained (in production the scheduler runs this every minute)
+   Examined 0 events, delivered 0, skipped 0, failed 0, quarantined 0.
+
+== STEP 15: both inboxes
+   status 200 (as expected)
+   unread                 0
+   types                  
+   status 200 (as expected)
+   appointments           0
+   status                 null
+   reference in list      null
+   status 200 (as expected)
+   booking_reference      null
+   status 200 (as expected)
+   unread                 0
+   types                  
+
+== STEP 16: the clinic reads its reports
+   status 200 (as expected)
+   appointments           0
+   by_status              []
+   day_basis              branch local day
+   status 200 (as expected)
+   totals                 []
+   status 200 (as expected)
+   counts                 {"total":0,"completed":0,"no_show":0,"cancelled":0,"other":0}
+   no_show_rate           null
+   cancellation_rate      null
+
+== STEP 17: twenty callers race for one slot (patient app, front desk, same phone twice)
+      provider 5389cbc3-2147-474d-ad02-80973b700bc4
+      slot     eb642426-adfe-4d5a-aeb1-403b93da3c85
+      #   source       http   reason                     message (the sentence the API returns)   appointment
+      1   same-phone   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      2   same-phone   201    -                          -                                        e9253822-d1e8-49ad-a559-bf0b1e61118c
+      3   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      6   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      7   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      9   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      11  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      12  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      13  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      14  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      15  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      16  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      17  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      18  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      19  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      20  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      callers that got an appointment: 1
+      rows: {"appointments_for_slot":1,"live_reservations":1,"occupancy_blocks":1,"slot_status":"held"}
+
+== SUMMARY
+   steps                  17
+   unexpected statuses    12
+   booking_reference      
+   provider_id            71556fff-4db9-4080-a3eb-66f9ee611d87
