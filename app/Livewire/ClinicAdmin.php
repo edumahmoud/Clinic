@@ -818,6 +818,27 @@ final class ClinicAdmin extends Component
             ])
             ->all();
 
+        // What the clinic charges is on the offering, not on the service: a service
+        // priced once for every doctor shows one number, one priced differently shows
+        // the range, and one nobody offers yet shows nothing at all.
+        $offeringPrices = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->whereIn('status', ['active', 'paused'])
+            ->groupBy('provider_service_id')
+            ->selectRaw('provider_service_id, min(price_minor) as low_price, max(price_minor) as high_price, min(currency) as currency')
+            ->get()
+            ->mapWithKeys(static function (object $row): array {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+
+                return [(string) $data['provider_service_id'] => [
+                    'low' => (int) $data['low_price'],
+                    'high' => (int) $data['high_price'],
+                    'currency' => (string) $data['currency'],
+                ]];
+            })
+            ->all();
+
         $services = DB::table('provider_services')
             ->where('provider_id', $this->provider)
             ->orderBy('service_code')
@@ -825,19 +846,34 @@ final class ClinicAdmin extends Component
                 'id', 'service_code', 'name_ar', 'name_en', 'default_duration_minutes', 'status',
                 'kind', 'default_sessions', 'list_price_minor', 'currency',
             ])
-            ->map(static fn (object $row): array => [
-                'id' => (string) $row->id,
-                'code' => (string) $row->service_code,
-                'name_ar' => (string) $row->name_ar,
-                'name_en' => (string) $row->name_en,
-                'duration' => (int) $row->default_duration_minutes,
-                'status' => (string) $row->status,
-                'kind' => (string) $row->kind,
-                'sessions' => $row->default_sessions === null ? null : (int) $row->default_sessions,
-                'price' => $row->list_price_minor === null
-                    ? null
-                    : number_format(((int) $row->list_price_minor) / 100, 2).' '.((string) $row->currency),
-            ])
+            ->map(static function (object $row) use ($offeringPrices): array {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+                $id = (string) $data['id'];
+                $price = null;
+
+                if ($data['list_price_minor'] !== null) {
+                    $price = number_format(((int) $data['list_price_minor']) / 100, 2).' '.((string) $data['currency']);
+                } elseif (isset($offeringPrices[$id])) {
+                    $offering = $offeringPrices[$id];
+                    $low = number_format($offering['low'] / 100, 2);
+                    $price = $offering['low'] === $offering['high']
+                        ? $low.' '.$offering['currency']
+                        : $low.' – '.number_format($offering['high'] / 100, 2).' '.$offering['currency'];
+                }
+
+                return [
+                    'id' => $id,
+                    'code' => (string) $data['service_code'],
+                    'name_ar' => (string) $data['name_ar'],
+                    'name_en' => (string) $data['name_en'],
+                    'duration' => (int) $data['default_duration_minutes'],
+                    'status' => (string) $data['status'],
+                    'kind' => (string) $data['kind'],
+                    'sessions' => $data['default_sessions'] === null ? null : (int) $data['default_sessions'],
+                    'price' => $price,
+                ];
+            })
             ->all();
 
         $specialties = DB::table('specialties')

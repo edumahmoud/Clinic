@@ -351,6 +351,7 @@ return [
         'service_price' => 'Price',
         'service_sessions' => 'Visits',
         'service_description' => 'Description',
+        'no_price' => 'No price',
         'specialties' => 'Specialities',
         'specialty' => 'Speciality',
         'specialty_new' => 'Or a new speciality',
@@ -592,6 +593,8 @@ return [
         'inactive' => 'Inactive',
         'closed' => 'Closed',
         'ended' => 'Ended',
+        'paused' => 'Paused',
+        'retired' => 'Retired',
     ],
     'stats' => [
         'title' => 'Doctor statistics',

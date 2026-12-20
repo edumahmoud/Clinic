@@ -169,7 +169,7 @@
                                 <td data-label="{{ __('app.admin.name_en') }}">{{ $service['name_en'] }}</td>
                                 <td data-label="{{ __('app.admin.service_kind') }}">{{ __('app.admin.service_kinds.'.$service['kind']) }}</td>
                                 <td class="num" data-label="{{ __('app.admin.duration') }}">{{ $service['duration'] }}</td>
-                                <td class="num" data-label="{{ __('app.admin.service_price') }}">{{ $service['price'] ?? '—' }}</td>
+                                <td class="num" data-label="{{ __('app.admin.service_price') }}">{{ $service['price'] ?? __('app.admin.no_price') }}</td>
                                 <td>
                                     <x-ui.badge :variant="$service['status'] === 'active' ? 'ok' : 'neutral'">
                                         {{ __('app.statuses.'.$service['status']) }}

@@ -351,6 +351,7 @@ return [
         'service_price' => 'السعر',
         'service_sessions' => 'عدد الجلسات',
         'service_description' => 'الوصف',
+        'no_price' => 'بدون سعر',
         'specialties' => 'التخصصات',
         'specialty' => 'التخصص',
         'specialty_new' => 'أو تخصص جديد',
@@ -597,6 +598,8 @@ return [
         'inactive' => 'غير نشط',
         'closed' => 'مغلق',
         'ended' => 'منتهٍ',
+        'paused' => 'موقوفة مؤقتًا',
+        'retired' => 'متقاعدة',
     ],
     'stats' => [
         'title' => 'إحصائيات الدكتور',
