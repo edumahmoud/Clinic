@@ -96,7 +96,6 @@ final class ReceiptApiTest extends TestCase
         ];
     }
 
-
     /** A capability granted on one branch, which is how a desk clerk is employed. */
     private function grantOn(string $provider, string $membership, string $capability, string $branch): void
     {
