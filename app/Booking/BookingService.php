@@ -199,6 +199,21 @@ final class BookingService
                     return new BookingResult('conflict', null, 'daily_limit_reached');
                 }
 
+                // One visit at a time with one doctor. A second upcoming appointment
+                // with the same doctor is the same intention twice, and the desk ends up
+                // reconciling it: the patient is asked to cancel the first instead.
+                $alreadyBooked = DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('patient_id', $patientId)
+                    ->where('doctor_profile_id', $doctorId)
+                    ->whereIn('status', ['pending_approval', 'awaiting_payment', 'confirmed'])
+                    ->where('starts_at', '>', now()->toDateTimeString())
+                    ->exists();
+
+                if ($alreadyBooked) {
+                    return new BookingResult('conflict', null, 'already_booked_with_doctor');
+                }
+
                 $overlap = DB::table('doctor_occupancy_blocks')
                     ->where('doctor_profile_id', $doctorId)
                     ->where('status', 'active')
@@ -511,6 +526,19 @@ final class BookingService
 
                 /** @var array<string, mixed> $old */
                 $old = (array) $appointment;
+
+                // A patient moves a visit until the clinic's window closes; after that
+                // the doctor's day is planned and the phone is the way to change it.
+                // The desk and the doctor keep their own freedom: they are the ones
+                // taking the call.
+                if ($actorRole === AppointmentHistory::PATIENT) {
+                    $oldStart = CarbonImmutable::parse((string) $old['starts_at'], 'UTC');
+                    $window = max(0, (int) config('clinic.reschedule_window_hours', 2));
+
+                    if ($oldStart->subHours($window)->isPast()) {
+                        return new BookingResult('conflict', null, 'reschedule_window_closed');
+                    }
+                }
 
                 $slot = DB::table('appointment_slots')
                     ->where('provider_id', $providerId)
