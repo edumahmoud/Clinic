@@ -28,8 +28,10 @@
             // No storage: the sidebar simply opens expanded.
         }
     </script>
-    <link rel="icon" href="{{ $brandIcon }}">
-    <link rel="apple-touch-icon" href="{{ $brandIcon }}">
+    @if ($brandIcon !== null)
+        <link rel="icon" href="{{ $brandIcon }}">
+        <link rel="apple-touch-icon" href="{{ $brandIcon }}">
+    @endif
     <link rel="manifest" href="{{ asset('manifest.json') }}">
 </head>
 <body class="app">

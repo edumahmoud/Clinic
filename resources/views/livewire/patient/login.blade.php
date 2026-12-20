@@ -1,11 +1,6 @@
 <div class="auth">
     <div class="auth-form">
         <form class="auth-card" wire:submit="submit" novalidate>
-            <div class="brand">
-                <span class="brand-mark">{{ mb_substr(__('app.name'), 0, 1) }}</span>
-                <span class="brand-name">{{ __('app.name') }}</span>
-            </div>
-
             <div>
                 <h1>{{ __('app.patient.login_title') }}</h1>
                 <p class="sub">{{ __('app.patient.login_hint') }}</p>
@@ -49,10 +44,6 @@
     </div>
 
     <aside class="auth-panel">
-        <div class="brand">
-            <span class="brand-mark">{{ mb_substr(__('app.name'), 0, 1) }}</span>
-            <span class="brand-name">{{ __('app.name') }}</span>
-        </div>
         <div>
             <p class="pitch">{{ __('app.patient.pitch') }}</p>
             <ul>

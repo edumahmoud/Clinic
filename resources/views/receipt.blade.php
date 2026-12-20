@@ -40,7 +40,9 @@
 
 <div class="sheet">
     <header>
-        <img src="{{ $logoUrl }}" alt="">
+        @if ($logoUrl !== null)
+            <img src="{{ $logoUrl }}" alt="">
+        @endif
         <div>
             <h1>{{ $providerName }}</h1>
             <div class="muted">{{ $branchName }}@if ($branchCity !== null) — {{ $branchCity }}@endif</div>

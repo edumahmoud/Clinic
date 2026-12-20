@@ -10,8 +10,10 @@
     {{-- The icon is the same file the screens show, so a centre that uploads a logo
          changes its favicon and its launcher icon with it. --}}
     @php($brandIcon = \App\Support\Branding::iconUrl())
-    <link rel="icon" href="{{ $brandIcon }}">
-    <link rel="apple-touch-icon" href="{{ $brandIcon }}">
+    @if ($brandIcon !== null)
+        <link rel="icon" href="{{ $brandIcon }}">
+        <link rel="apple-touch-icon" href="{{ $brandIcon }}">
+    @endif
     <link rel="manifest" href="{{ asset('manifest.json') }}">
 </head>
 <body>

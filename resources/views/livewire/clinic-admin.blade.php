@@ -17,8 +17,10 @@
             <div class="card-head"><h2>{{ __('app.admin.logo') }}</h2></div>
             <div class="card-body">
                 <p class="muted small">{{ __('app.admin.logo_hint') }}</p>
-                <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl($provider) }}"
-                     alt="{{ __('app.name') }}">
+                @php($adminLogo = \App\Support\Branding::logoUrl($provider))
+                @if ($adminLogo !== null)
+                    <img class="brand-logo" src="{{ $adminLogo }}" alt="">
+                @endif
                 <form wire:submit="saveLogo" class="row">
                     <input type="file" wire:model="logo" accept="image/*">
                     @error('logo') <span class="field-error">{{ $message }}</span> @enderror

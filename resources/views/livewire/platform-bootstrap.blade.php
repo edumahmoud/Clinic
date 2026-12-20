@@ -1,12 +1,6 @@
 <div class="auth">
     <div class="auth-form">
         <form class="auth-card" wire:submit="create" novalidate>
-            <div class="brand">
-                <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl() }}"
-                     alt="{{ __('app.name') }}">
-                <span class="brand-name">{{ __('app.name') }}</span>
-            </div>
-
             <div>
                 <h1>{{ __('app.platform_bootstrap.title') }}</h1>
                 <p class="sub">{{ __('app.platform_bootstrap.hint') }}</p>

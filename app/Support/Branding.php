@@ -15,19 +15,20 @@ use Illuminate\Support\Facades\DB;
  */
 final class Branding
 {
-    public const DEFAULT_LOGO = 'branding/itqan-logo.png';
 
-    public const DEFAULT_ICON = 'branding/itqan-icon.png';
-
-    public static function logoUrl(?string $providerId = null): string
+    /**
+     * The centre's uploaded logo, or null when it has none: the app shows nothing
+     * rather than a picture of its own making.
+     */
+    public static function logoUrl(?string $providerId = null): ?string
     {
-        return self::stored($providerId) ?? asset(self::DEFAULT_LOGO);
+        return self::stored($providerId);
     }
 
-    /** The square mark a favicon or a launcher icon needs. */
-    public static function iconUrl(?string $providerId = null): string
+    /** The square mark a favicon or a launcher icon needs, or null when the centre has none. */
+    public static function iconUrl(?string $providerId = null): ?string
     {
-        return self::stored($providerId) ?? asset(self::DEFAULT_ICON);
+        return self::stored($providerId);
     }
 
     /**

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'name' => 'Itqan',
+    'name' => '',
     'sign_in' => 'Sign in',
     'sign_in_hint' => 'One account for the clinic, the doctor and the front desk. Use the email the clinic manager added.',
     'password_confirmation' => 'Confirm the password',
@@ -65,7 +65,7 @@ return [
     ],
     'patient_app' => [
         'title' => 'The app is where patients go',
-        'hint' => 'Booking, visits and the medical record all live in the ClinicFlow app. Clinic staff sign in on the web.',
+        'hint' => 'Booking, visits and the medical record all live in the app. Clinic staff sign in on the web.',
         'download' => 'Get the app',
     ],
     'patient' => [
@@ -83,7 +83,7 @@ return [
         'point_1' => 'Your coming visits in one place',
         'point_2' => 'Instant confirmation and a clear reference',
         'point_3' => 'The visit details once it is done',
-        'panel_foot' => 'Itqan Dental Centre — centre management',
+        'panel_foot' => 'Clinic management system',
         'phone_invalid' => 'That mobile number is not valid. Use the form 01xxxxxxxxx.',
         'code_invalid' => 'That code is wrong or expired. Request a new one.',
         'group' => 'My account',
