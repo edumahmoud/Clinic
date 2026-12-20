@@ -8,6 +8,7 @@ use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Booking\BranchTime;
 use App\Models\User;
+use App\Pricing\Offers;
 use App\Scheduling\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -109,8 +110,12 @@ final class BookingPage extends Component
             ->orderBy('o.created_at')
             ->get([
                 'o.id',
+                'o.provider_id',
                 'o.duration_minutes',
                 'o.price_minor',
+                'o.provider_service_id',
+                'o.doctor_profile_id',
+                'o.branch_id',
                 'o.currency',
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
@@ -130,6 +135,15 @@ final class BookingPage extends Component
                     'duration' => (int) $data['duration_minutes'],
                     'price' => number_format(((int) $data['price_minor']) / 100, 2),
                     'currency' => (string) $data['currency'],
+                    // What the patient will actually be charged today, and why: the
+                    // offer the booking will apply is the one quoted here.
+                    'offer' => app(Offers::class)->best(
+                        (string) $data['provider_id'],
+                        (int) $data['price_minor'],
+                        $data['provider_service_id'] === null ? null : (string) $data['provider_service_id'],
+                        $data['doctor_profile_id'] === null ? null : (string) $data['doctor_profile_id'],
+                        $data['branch_id'] === null ? null : (string) $data['branch_id'],
+                    ),
                 ];
             })
             ->all();

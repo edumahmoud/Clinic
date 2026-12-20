@@ -44,7 +44,18 @@
                                 <td>{{ $offering['doctor_name'] ?? $offering['doctor'] ?? '—' }}</td>
                                 <td>{{ $offering['branch_name'] ?? $offering['branch'] ?? '—' }}</td>
                                 <td class="num">{{ $offering['duration'] ?? '—' }}</td>
-                                <td class="money">{{ $offering['price'] ?? '—' }} @if (isset($offering['currency']))<span class="muted small">{{ $offering['currency'] }}</span>@endif</td>
+                                <td class="money">
+                                    @if (($offering['offer'] ?? null) !== null)
+                                        {{-- The price after the offer, with the catalogue price
+                                             struck through and the offer named. --}}
+                                        <strong>{{ number_format($offering['offer']['final_minor'] / 100, 2) }}</strong>
+                                        <span class="muted small">{{ $offering['currency'] }}</span>
+                                        <s class="muted small">{{ $offering['price'] }}</s>
+                                        <span class="offer-tag">{{ $offering['offer']['label'] }}</span>
+                                    @else
+                                        {{ $offering['price'] ?? '—' }} @if (isset($offering['currency']))<span class="muted small">{{ $offering['currency'] }}</span>@endif
+                                    @endif
+                                </td>
                                 <td class="cell-actions">
                                     <button data-guard wire:target="selectOffering"
                                         type="button"
