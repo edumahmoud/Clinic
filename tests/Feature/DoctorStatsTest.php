@@ -52,7 +52,7 @@ final class DoctorStatsTest extends TestCase
             'offering_id' => $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $context['service']),
             'service_name_snapshot' => $serviceName,
             'starts_at' => $startsAt,
-            'ends_at' => $startsAt,
+            'ends_at' => \Carbon\CarbonImmutable::parse($startsAt)->addMinutes(30)->toDateTimeString(),
             'duration_minutes' => 30,
             'price_minor' => $priceMinor,
             'currency' => 'EGP',

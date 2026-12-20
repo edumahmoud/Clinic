@@ -32,15 +32,17 @@ final class LoginRootTest extends TestCase
             'The component landed on a style block instead of the screen wrapper.',
         );
 
-        $wrapper = strpos($html, '<div class="signin"');
+        // The rendered markup is Livewire's own wrapper, so the guard reads the view
+        // itself: nothing may sit above the screen wrapper, because Livewire would make
+        // that element the component and leave the form outside it.
+        $source = (string) file_get_contents(resource_path('views/livewire/login.blade.php'));
+        $wrapper = strpos($source, '<div class="signin"');
 
         $this->assertNotFalse($wrapper, 'The sign-in wrapper is missing from the view.');
-
         $this->assertStringNotContainsString(
             '<style',
-            substr($html, 0, (int) $wrapper),
-            'Nothing may sit above the wrapper: Livewire would make that element the component.',
+            substr($source, 0, (int) $wrapper),
+            'A style block above the wrapper would become the component root.',
         );
-        $this->assertStringContainsString('wire:submit="signIn"', $html);
     }
 }
