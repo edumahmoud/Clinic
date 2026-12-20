@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Livewire\Login;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * The sign-in form has to be inside the Livewire component, not beside it.
+ *
+ * Livewire puts the component on the first root node of the view. A style block or any
+ * other element above the wrapper becomes the component, the form lands outside it, and
+ * the page quietly falls back to a plain browser submit: the fields post nowhere, the
+ * screen reloads empty, and no request ever reaches the server. It looks like a
+ * server-side refusal and it is not one.
+ */
+final class LoginRootTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_the_component_is_the_screen_and_the_form_is_inside_it(): void
+    {
+        $html = Livewire::test(Login::class)->html();
+
+        $this->assertMatchesRegularExpression(
+            '/^\s*<div class="signin"/',
+            $html,
+            'The first root node of the sign-in view must be the wrapper, not a style block.',
+        );
+
+        $this->assertStringNotContainsString('<style wire:', $html);
+        $this->assertStringContainsString('wire:submit="signIn"', $html);
+    }
+}

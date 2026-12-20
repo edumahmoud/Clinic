@@ -9,6 +9,7 @@ use App\Livewire\BookingPage;
 use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
+use App\Livewire\DoctorStatistics;
 use App\Livewire\FinanceScreen;
 use App\Livewire\FirstSignIn;
 use App\Livewire\Login;
@@ -116,5 +117,9 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
 
     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
+
+    // What a doctor did in a period: the doctor's own figures, and the manager's view of
+    // any doctor in the centre. One component, one query, the same numbers.
+    Route::get('app/stats/{provider}/{doctor?}', DoctorStatistics::class)->name('stats');
     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
 });
