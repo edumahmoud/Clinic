@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix233.patch",
- "commit_message": "Keep the diagnosis file out of a passing run",
+ "patch_file": "fix234.patch",
+ "commit_message": "Read the item on the receipt and give every doctor a profile",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 233
+ "attempt": 234
 }

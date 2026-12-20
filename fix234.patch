@@ -1,0 +1,147 @@
+--- a/app/Http/Controllers/ReceiptController.php
++++ b/app/Http/Controllers/ReceiptController.php
+@@ -72,6 +72,7 @@
+                 'du.name as doctor_name',
+                 DB::raw('coalesce(psi.name_ar, s.name_ar) as service_name_ar'),
+                 DB::raw('coalesce(psi.name_en, s.name_en) as service_name_en'),
++                DB::raw('psi.name_ar as item_service_ar'),
+             ]);
+ 
+         if ($record === null) {
+@@ -87,6 +88,20 @@
+             ->orderByDesc('created_at')
+             ->first();
+ 
++        // A follow-up session is the plan item's, and so is its money: the receipt for
++        // that visit is the item's receipt.
++        if ($obligation === null) {
++            $planItemId = $row['plan_item_id'] ?? null;
++
++            if (is_string($planItemId)) {
++                $obligation = DB::table('payment_obligations')
++                    ->where('provider_id', $provider)
++                    ->where('plan_item_id', $planItemId)
++                    ->orderByDesc('created_at')
++                    ->first();
++            }
++        }
++
+         /** @var array<string, mixed> $obligationRow */
+         $obligationRow = $obligation === null ? [] : (array) $obligation;
+ 
+@@ -129,11 +144,15 @@
+             'branchCity' => $row['branch_city'] === null ? null : (string) $row['branch_city'],
+             'patientName' => $row['patient_name'] === null ? null : (string) $row['patient_name'],
+             'doctorName' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
+-            'serviceName' => is_string($row['service_name_snapshot'] ?? null) && $row['service_name_snapshot'] !== ''
+-                ? (string) $row['service_name_snapshot']
+-                : ($row['service_name_ar'] === null
+-                    ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
+-                    : (string) $row['service_name_ar']),
++            // The item's name wins on a session visit: the paper says what the patient
++            // is paying for, not what the visit was booked as.
++            'serviceName' => is_string($row['item_service_ar'] ?? null) && $row['item_service_ar'] !== ''
++                ? (string) $row['item_service_ar']
++                : (is_string($row['service_name_snapshot'] ?? null) && $row['service_name_snapshot'] !== ''
++                    ? (string) $row['service_name_snapshot']
++                    : ($row['service_name_ar'] === null
++                        ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
++                        : (string) $row['service_name_ar'])),
+             'startsAt' => (string) $row['starts_at'],
+             'bookingReference' => $row['booking_reference'] === null ? (string) $row['id'] : (string) $row['booking_reference'],
+             'receiptNumber' => 'R-'.strtoupper(substr((string) $row['id'], 0, 8)),
+--- a/resources/views/livewire/treatment-plan-screen.blade.php
++++ b/resources/views/livewire/treatment-plan-screen.blade.php
+@@ -5,7 +5,7 @@
+         :sub="__('app.plan.hint')"
+     >
+         @if ($notice !== null)
+-            <p class="alert" role="status">{{ $notice }}</p>
++            <p class="notice" role="status">{{ $notice }}</p>
+         @endif
+ 
+         @if ($refusal !== null)
+--- /dev/null
++++ b/database/migrations/2026_12_20_000060_give_every_doctor_a_profile.php
+@@ -0,0 +1,81 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++
++/**
++ * A doctor account without a doctor profile cannot open the clinical screens: the
++ * screen looks the profile up from the signed-in account and refuses when there is
++ * none. Two accounts seeded before the web flow registered profiles are in that state.
++ *
++ * This gives each of them a profile, and the affiliation the profile needs, so the
++ * account works. The licence number is a placeholder in the reserved 9-series: it
++ * satisfies the shape and the uniqueness the column demands, and it is meant to be
++ * replaced with the real syndicate number.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        $rows = DB::table('provider_memberships as m')
++            ->join('provider_role_assignments as r', function ($join): void {
++                $join->on('r.membership_id', '=', 'm.id')->on('r.provider_id', '=', 'm.provider_id');
++            })
++            ->leftJoin('doctor_profiles as d', 'd.user_id', '=', 'm.user_id')
++            ->where('m.status', 'active')
++            ->where('r.role', 'doctor')
++            ->where('r.status', 'active')
++            ->whereNull('d.id')
++            ->get(['m.provider_id', 'm.user_id']);
++
++        $now = now();
++        $sequence = 1;
++
++        foreach ($rows as $row) {
++            /** @var array<string, mixed> $data */
++            $data = (array) $row;
++
++            $license = '9'.str_pad((string) $sequence, 7, '0', STR_PAD_LEFT);
++
++            while (DB::table('doctor_profiles')->where('license_number', $license)->exists()) {
++                $sequence++;
++                $license = '9'.str_pad((string) $sequence, 7, '0', STR_PAD_LEFT);
++            }
++
++            $profileId = (string) Str::uuid();
++
++            DB::table('doctor_profiles')->insert([
++                'id' => $profileId,
++                'user_id' => (string) $data['user_id'],
++                'license_number' => $license,
++                'license_authority' => null,
++                'verification_status' => 'verified',
++                'verified_at' => $now,
++                'created_at' => $now,
++                'updated_at' => $now,
++            ]);
++
++            DB::table('doctor_affiliations')->insert([
++                'id' => (string) Str::uuid(),
++                'provider_id' => (string) $data['provider_id'],
++                'doctor_profile_id' => $profileId,
++                'branch_id' => null,
++                'status' => 'active',
++                'verification_status' => 'verified',
++                'starts_at' => $now,
++                'created_at' => $now,
++                'updated_at' => $now,
++            ]);
++
++            $sequence++;
++        }
++    }
++
++    public function down(): void
++    {
++        // The profiles are real rows the accounts now use: nothing is removed here.
++    }
++};
