@@ -224,6 +224,9 @@
                                         @foreach (($member['roles'] ?? []) as $role)
                                             <span class="chip">{{ __('app.roles.'.$role) }}</span>
                                         @endforeach
+                                        @foreach (($member['capabilities'] ?? []) as $capability)
+                                            <span class="chip">{{ __('app.capabilities.'.$capability) }}</span>
+                                        @endforeach
                                     </span>
                                 </td>
                                 <td>
@@ -279,6 +282,17 @@
                             <label for="editLicense">{{ __('app.admin.license_number') }}</label>
                             <input id="editLicense" type="text" dir="ltr" wire:model="editLicense">
                             @error('editLicense') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field">
+                            <label>{{ __('app.admin.capabilities') }}</label>
+                            <span class="row wrap">
+                                @foreach (['operations', 'finance', 'collection', 'clinical', 'reports', 'staff'] as $capability)
+                                    <label class="chip" style="cursor:pointer;">
+                                        <input type="checkbox" value="{{ $capability }}" wire:model="editCapabilities">
+                                        {{ __('app.capabilities.'.$capability) }}
+                                    </label>
+                                @endforeach
+                            </span>
                         </div>
                         <button type="submit" class="btn" data-guard wire:target="saveEdit">{{ __('app.admin.save_changes') }}</button>
                         <button type="button" class="btn btn-secondary" wire:click="cancelEdit">{{ __('app.admin.cancel') }}</button>

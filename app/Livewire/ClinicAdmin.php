@@ -104,6 +104,14 @@ final class ClinicAdmin extends Component
     #[Validate('nullable|string|digits_between:4,60')]
     public string $editLicense = '';
 
+    /**
+     * What this member may open, as the manager sets it. The service decides whether the
+     * manager may hand any of it out; the screen only shows the list.
+     *
+     * @var array<int, string>
+     */
+    public array $editCapabilities = [];
+
     /** The member whose suspension is waiting for a second click. */
     public ?string $confirmingSuspend = null;
 
@@ -350,11 +358,13 @@ final class ClinicAdmin extends Component
         $this->editName = (string) ($member['user']['name'] ?? '');
         $this->editEmail = (string) ($member['user']['email'] ?? '');
         $this->editLicense = (string) ($member['license'] ?? '');
+        $this->editCapabilities = array_values(array_map('strval', (array) ($member['capabilities'] ?? [])));
     }
 
     public function cancelEdit(): void
     {
         $this->editing = null;
+        $this->editCapabilities = [];
         $this->resetValidation();
     }
 
@@ -387,12 +397,22 @@ final class ClinicAdmin extends Component
         $before = $staff->member($this->provider, $this->editing);
         $license = trim($this->editLicense);
 
+        // Your own grants are not yours to change: the service refuses it, so the screen
+        // does not send them and a manager can still correct their own name.
+        $isSelf = (string) ($before['user']['id'] ?? '') === (string) $user->id;
+
+        $attributes = [
+            'name' => $this->editName,
+            'email' => $this->editEmail,
+            'license' => $license === '' ? null : $license,
+        ];
+
+        if (! $isSelf) {
+            $attributes['capabilities'] = array_values(array_unique($this->editCapabilities));
+        }
+
         try {
-            $staff->update($this->provider, $this->editing, (string) $user->id, [
-                'name' => $this->editName,
-                'email' => $this->editEmail,
-                'license' => $license === '' ? null : $license,
-            ]);
+            $staff->update($this->provider, $this->editing, (string) $user->id, $attributes);
         } catch (StaffRefused $refused) {
             $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
 

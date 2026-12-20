@@ -48,6 +48,14 @@ return [
         'by' => 'By',
         'patient' => 'Patient',
     ],
+    'capabilities' => [
+        'operations' => 'Desk and schedule',
+        'finance' => 'Taking money',
+        'clinical' => 'Medical record',
+        'staff' => 'Managing the team',
+        'reports' => 'Reports',
+        'collection' => 'Financial collection',
+    ],
     'platform_bootstrap' => [
         'title' => 'The first platform account',
         'hint' => 'The first platform administrator. This page closes itself as soon as one exists.',
@@ -299,6 +307,7 @@ return [
         'password_reset_once' => 'Hand it over in person. The member replaces it at first sign-in, and it is not shown here again.',
         'password_reset_done' => 'Recorded',
         'edit_member' => 'Edit',
+        'capabilities' => 'Permissions',
         'edit_hint' => 'Correct the name, the address or the syndicate number. An address belongs to one account only.',
         'save_changes' => 'Save the change',
         'cancel' => 'Cancel',

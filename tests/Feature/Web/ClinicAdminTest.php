@@ -427,4 +427,29 @@ final class ClinicAdminTest extends TestCase
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
         $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.needs_reschedule')->count());
     }
+
+    public function test_the_manager_sets_what_a_member_may_open(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $member);
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            ->call('startEdit', $membershipId)
+            ->set('editCapabilities', ['operations', 'collection'])
+            ->call('saveEdit')
+            ->assertSet('refusal', null)
+            ->assertSee(__('app.admin.member_saved'));
+
+        $capabilities = DB::table('provider_capability_assignments')
+            ->where('membership_id', $membershipId)
+            ->where('status', 'active')
+            ->pluck('capability')
+            ->all();
+
+        sort($capabilities);
+
+        $this->assertSame(['collection', 'operations'], $capabilities);
+    }
 }
