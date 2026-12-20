@@ -1,3 +1,4 @@
+import '../../../core/time.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../data/notifications_repository.dart';
@@ -111,7 +112,7 @@ class NotificationText {
     if (raw is! String || raw.trim().isEmpty) {
       return null;
     }
-    final DateTime? at = DateTime.tryParse(raw)?.toLocal();
+    final DateTime? at = tryParseApiInstant(raw);
     return at == null ? null : formatDayTime(at, locale);
   }
 

@@ -1,3 +1,4 @@
+import '../../../core/time.dart';
 import '../../../core/format.dart' show cleanServiceName;
 import '../../auth/models/user.dart' show initialsOf;
 
@@ -391,8 +392,8 @@ class Slot {
 
   factory Slot.fromJson(Map<String, dynamic> json) => Slot(
     id: '${json['id']}',
-    startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
-    endsAt: DateTime.parse('${json['ends_at']}').toLocal(),
+    startsAt: parseApiInstant('${json['starts_at']}'),
+    endsAt: parseApiInstant('${json['ends_at']}'),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{

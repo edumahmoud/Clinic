@@ -290,7 +290,7 @@ class FakeBackend {
             'appointments': <Map<String, dynamic>>[
               <String, dynamic>{
                 'id': 'apt1',
-                'starts_at': '2026-12-22T08:00:00+00:00',
+                'starts_at': '2026-12-22 08:00:00',
                 'status': 'confirmed',
               },
             ],
@@ -329,7 +329,7 @@ class FakeBackend {
             'appointments': <Map<String, dynamic>>[
               <String, dynamic>{
                 'id': 'apt0',
-                'starts_at': '2026-12-05T10:00:00+00:00',
+                'starts_at': '2026-12-05 10:00:00',
                 'status': 'completed',
               },
             ],

@@ -1,3 +1,5 @@
+import '../../../core/time.dart';
+
 /// One appointment, as `GET /me/appointments` returns it.
 class Appointment {
   const Appointment({
@@ -129,8 +131,8 @@ class Appointment {
     doctorProfileId: '${json['doctor_profile_id']}',
     offeringId: '${json['offering_id']}',
     status: '${json['status']}',
-    startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
-    endsAt: DateTime.parse('${json['ends_at']}').toLocal(),
+    startsAt: parseApiInstant('${json['starts_at']}'),
+    endsAt: parseApiInstant('${json['ends_at']}'),
     durationMinutes: int.tryParse('${json['duration_minutes']}') ?? 0,
     priceMinor: int.tryParse('${json['price_minor']}') ?? 0,
     currency: (json['currency'] as String?) ?? '',
@@ -139,12 +141,12 @@ class Appointment {
     replacedById:
         (json['replaced_by_id'] as String?) ??
         (json['rescheduled_to_id'] as String?),
-    rescheduledTo: DateTime.tryParse(
+    rescheduledTo: tryParseApiInstant(
       '${json['rescheduled_at'] ?? json['rescheduled_to_at'] ?? json['moved_to_at'] ?? ''}',
-    )?.toLocal(),
-    cancelDeadline: DateTime.tryParse(
+    ),
+    cancelDeadline: tryParseApiInstant(
       '${json['reschedule_deadline_at'] ?? json['cancellation_deadline_at'] ?? ''}',
-    )?.toLocal(),
+    ),
     hasMedicalRecord: json['has_medical_record'] is bool
         ? json['has_medical_record'] as bool
         : null,
@@ -152,7 +154,7 @@ class Appointment {
     cancelReasonNote: (json['cancel_reason_note'] as String?)?.trim(),
     cancelReasonNoteAr: (json['cancel_reason_note_ar'] as String?)?.trim(),
     cancelReasonNoteEn: (json['cancel_reason_note_en'] as String?)?.trim(),
-    cancelledAt: DateTime.tryParse('${json['cancelled_at'] ?? ''}')?.toLocal(),
+    cancelledAt: tryParseApiInstant('${json['cancelled_at']}'),
     paymentStatus: (json['payment_status'] as String?)?.trim(),
     reason:
         (json['reschedule_reason'] as String?) ??
@@ -433,7 +435,7 @@ class AlternativeSlot {
   factory AlternativeSlot.fromJson(Map<String, dynamic> json) =>
       AlternativeSlot(
         slotId: '${json['slot_id'] ?? json['id'] ?? ''}',
-        startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
+        startsAt: parseApiInstant('${json['starts_at']}'),
         offeringId: (json['offering_id'] as String?)?.trim(),
         doctorProfileId: (json['doctor_profile_id'] as String?)?.trim(),
         doctorName: (json['doctor_name'] as String?)?.trim(),
@@ -679,7 +681,7 @@ class PlanVisit {
 
   factory PlanVisit.fromJson(Map<String, dynamic> json) => PlanVisit(
     id: '${json['id']}',
-    startsAt: DateTime.parse('${json['starts_at']}').toLocal(),
+    startsAt: parseApiInstant('${json['starts_at']}'),
     status: (json['status'] as String?)?.trim(),
   );
 }
