@@ -266,8 +266,16 @@ class _SearchField extends StatelessWidget {
 const double kNextAppointmentCardHeight = 162;
 
 /// The doctor's face on the next-appointment card: twice the circle it used to
-/// be, hanging half over the card's top edge.
+/// be, hanging over the card's top edge.
 const double kNextAppointmentFace = 96;
+
+/// How much of that face sits above the card's edge. More than half, so the
+/// face is read as hanging on the card rather than sitting in it.
+const double kNextAppointmentFaceOverhang = 62;
+
+/// The drop the card's own header line takes when a face hangs on the edge, so
+/// «موعدك القادم» clears the picture instead of touching it.
+const double kNextAppointmentHeaderDrop = 14;
 
 class NextAppointmentCard extends StatelessWidget {
   const NextAppointmentCard({
@@ -363,8 +371,16 @@ class NextAppointmentCard extends StatelessWidget {
     // drawn when there is not: a placeholder at this size crowds the time.
     final hasFace = (view!.doctorPhotoUrl ?? '').isNotEmpty;
     final Widget card = Container(
-      height: kNextAppointmentCardHeight,
-      padding: const EdgeInsets.all(AppSpacing.lg),
+      // The face pushes the header down, so the card grows by that much and
+      // its own words keep the room they had.
+      height: kNextAppointmentCardHeight +
+          (hasFace ? kNextAppointmentHeaderDrop : 0),
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.lg + (hasFace ? kNextAppointmentHeaderDrop : 0),
+        AppSpacing.lg,
+        AppSpacing.lg,
+      ),
       decoration: BoxDecoration(
         // The palette's own coral. Every word on it is white: dark ink on
         // a warm surface is tiring to read.
@@ -474,13 +490,13 @@ class NextAppointmentCard extends StatelessWidget {
     // meets the doctor's face at the size a face is read at, and the words
     // stay inside the card where the coral carries them.
     return Padding(
-      padding: const EdgeInsets.only(top: kNextAppointmentFace / 2),
+      padding: const EdgeInsets.only(top: kNextAppointmentFaceOverhang),
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
           card,
           PositionedDirectional(
-            top: -kNextAppointmentFace / 2,
+            top: -kNextAppointmentFaceOverhang,
             end: AppSpacing.lg,
             child: Container(
               padding: const EdgeInsets.all(2),

@@ -360,9 +360,14 @@ class _DoctorCardState extends State<DoctorCard> {
     // grid measures the cards for equal heights, and a box that asks for the
     // width it will be given cannot answer that question.
     final Widget face = AspectRatio(
-      aspectRatio: 1,
+      // Four by three rather than a square: the card keeps the face large and
+      // still leaves the page room for the row under it.
+      aspectRatio: 4 / 3,
       child: FittedBox(
         fit: BoxFit.cover,
+        // Cover on a box that is wider than it is tall makes the square face
+        // taller than the box; without this it paints over the name below it.
+        clipBehavior: Clip.hardEdge,
         child: DoctorAvatar(
           name: doctor.name,
           id: doctor.id,

@@ -57,9 +57,9 @@ Future<void> _settle(WidgetTester tester, {int steps = 10}) async {
 }
 
 Future<Harness> _harness(WidgetTester tester, {required bool withPhoto}) async {
-  final Uint8List picture =
-      (await rootBundle.load('assets/doctors/doc-female-1-cut.png')).buffer
-          .asUint8List();
+  final Uint8List picture = File(
+    'test/fixtures/doctor_photo.jpg',
+  ).readAsBytesSync();
   HttpOverrides.global = ImageHttpOverrides(picture);
   addTearDown(() => HttpOverrides.global = null);
   imageCache.clear();

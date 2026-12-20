@@ -140,10 +140,12 @@ void main() {
     // Every doctor in the fixtures has a picture, so every golden serves one
     // for any network address: the screen photographs the photo the phone
     // would draw, not the letters that stand in for it.
-    final Uint8List face =
-        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
-            .buffer
-            .asUint8List();
+    // A real photograph, not the drawn avatar: the goldens photograph the
+    // card the patient sees when the clinic uploaded a photo. The bytes are a
+    // crop of the centre's own doctor photo, kept small in the repository.
+    final Uint8List face = File(
+      'test/fixtures/doctor_photo.jpg',
+    ).readAsBytesSync();
     HttpOverrides.global = ImageHttpOverrides(face);
     addTearDown(() => HttpOverrides.global = null);
     imageCache.clear();
@@ -158,6 +160,34 @@ void main() {
     await harness.signIn();
     return harness;
   }
+
+  testWidgets('golden: the centre home scrolled to its last card', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester, locale: 'ar-EG');
+    AppConfig.overrideCenter(
+      id: FakeBackend.previewProviderId,
+      name: 'مركز إتقان لطب الأسنان',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    harness.backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.previewProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    await tester.pumpWidget(
+      harness.screen(const CenterHome(onOpenDoctors: _noop, onOpenBookings: _noop)),
+    );
+    await _settle(tester);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+    await _settle(tester, steps: 6);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/66_center_home_bottom_ar.png'),
+    );
+  });
 
   testWidgets('golden: sign in, Arabic', (tester) async {
     final harness = await harnessFor(tester, locale: 'ar');
@@ -1285,3 +1315,5 @@ Map<String, dynamic> _doctorCatalogue({required bool arabic}) {
     'offerings': offerings,
   };
 }
+
+void _noop() {}
