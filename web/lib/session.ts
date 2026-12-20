@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { cache } from "react";
 
 import { apiFetch, type ApiFailure } from "./api";
-import { TOKEN_COOKIE } from "./cookies";
+import { TOKEN_COOKIE, type Prefs } from "./cookies";
 
 export type SessionUser = {
   id: string;
@@ -13,6 +13,7 @@ export type SessionUser = {
   password_change_required?: boolean;
   /** An account-level grant: the platform screens open without a clinic. */
   platform_admin?: boolean;
+  preferences?: Partial<Prefs>;
 };
 
 export type Membership = {

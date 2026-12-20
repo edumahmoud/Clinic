@@ -80,7 +80,33 @@ final class AuthController extends Controller
 
         abort_unless($user instanceof User, 401);
 
-        return response()->json(['user' => $this->payload($user)]);
+        return response()->json(['user' => $this->payload($user) + ['preferences' => $this->preferences($user)]]);
+    }
+
+    public function updatePreferences(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $changes = $request->validate([
+            'locale' => ['sometimes', 'required', 'in:ar,en'],
+            'theme' => ['sometimes', 'required', 'in:light,dark'],
+            'accent' => ['sometimes', 'required', 'in:brand,teal,lime,peach,ink'],
+        ]);
+
+        $user->forceFill($changes)->save();
+
+        return response()->json(['preferences' => $this->preferences($user)]);
+    }
+
+    /** @return array{locale: string, theme: string, accent: string} */
+    private function preferences(User $user): array
+    {
+        return [
+            'locale' => $user->locale === 'en' ? 'en' : 'ar',
+            'theme' => $user->theme === 'dark' ? 'dark' : 'light',
+            'accent' => in_array($user->accent, ['brand', 'teal', 'lime', 'peach', 'ink'], true) ? (string) $user->accent : 'brand',
+        ];
     }
 
     public function logout(Request $request): JsonResponse

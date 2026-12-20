@@ -7,18 +7,14 @@ import {
   CalendarDays,
   ChevronRight,
   ClipboardList,
-  Languages,
   Layers,
   LayoutGrid,
   ListChecks,
   LogOut,
   MapPin,
   Menu,
-  Moon,
-  Palette,
   SlidersHorizontal,
   Stethoscope,
-  Sun,
   Tag,
   UserRound,
   Users,
@@ -29,9 +25,9 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { translator, type MessageKey } from "@/lib/i18n";
+import { translator } from "@/lib/i18n";
 import type { NavGroup, NavIcon } from "@/lib/nav";
-import { ACCENT_COOKIE, THEME_COOKIE, type Accent, type Prefs, type Theme } from "@/lib/cookies";
+import type { Prefs } from "@/lib/cookies";
 import type { Membership, SessionUser } from "@/lib/session";
 
 
@@ -52,20 +48,6 @@ const icons: Record<NavIcon, typeof LayoutGrid> = {
   records: ClipboardList,
   specialties: Layers,
 };
-
-const ACCENTS: Accent[] = ["brand", "teal", "lime", "peach", "ink"];
-
-const ACCENT_SWATCH: Record<Accent, string> = {
-  brand: "#c9452f",
-  teal: "#0e7c70",
-  lime: "#5c7a16",
-  peach: "#b4651b",
-  ink: "#26333c",
-};
-
-function setCookie(name: string, value: string) {
-  document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
-}
 
 export function AppShell({
   user,
@@ -111,16 +93,6 @@ export function AppShell({
     } catch {
       // A browser that refuses storage still folds for this page.
     }
-  }
-
-  function chooseTheme(theme: Theme) {
-    setCookie(THEME_COOKIE, theme);
-    router.refresh();
-  }
-
-  function chooseAccent(accent: Accent) {
-    setCookie(ACCENT_COOKIE, accent);
-    router.refresh();
   }
 
   async function signOut() {
@@ -260,68 +232,6 @@ export function AppShell({
               ) : null}
             </Link>
 
-            <details className="relative">
-              <summary
-                className="grid size-11 cursor-pointer list-none place-items-center rounded-field text-ink hover:bg-line-soft"
-                aria-label={t("shell.appearance")}
-              >
-                <Palette size={19} aria-hidden="true" />
-              </summary>
-
-              <div className="absolute end-0 z-40 mt-1 w-56 rounded-card border border-line bg-surface p-3 shadow-panel">
-                <p className="mb-2 text-xs font-semibold text-ink-muted">{t("shell.appearance")}</p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => chooseTheme("light")}
-                    aria-pressed={prefs.theme === "light"}
-                    className={clsx(
-                      "flex flex-1 items-center justify-center gap-1.5 rounded-field border px-2 py-2 text-sm",
-                      prefs.theme === "light" ? "border-brand bg-brand-tint text-brand" : "border-line",
-                    )}
-                  >
-                    <Sun size={15} aria-hidden="true" /> {t("shell.themeLight")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => chooseTheme("dark")}
-                    aria-pressed={prefs.theme === "dark"}
-                    className={clsx(
-                      "flex flex-1 items-center justify-center gap-1.5 rounded-field border px-2 py-2 text-sm",
-                      prefs.theme === "dark" ? "border-brand bg-brand-tint text-brand" : "border-line",
-                    )}
-                  >
-                    <Moon size={15} aria-hidden="true" /> {t("shell.themeDark")}
-                  </button>
-                </div>
-
-                <p className="mb-2 mt-3 text-xs font-semibold text-ink-muted">{t("shell.accent")}</p>
-                <div className="flex gap-2">
-                  {ACCENTS.map((accent) => (
-                    <button
-                      key={accent}
-                      type="button"
-                      onClick={() => chooseAccent(accent)}
-                      aria-pressed={prefs.accent === accent}
-                      aria-label={t(`accent.${accent}` as MessageKey)}
-                      title={t(`accent.${accent}` as MessageKey)}
-                      style={{ backgroundColor: ACCENT_SWATCH[accent] }}
-                      className={clsx(
-                        "size-8 rounded-field border-2",
-                        prefs.accent === accent ? "border-ink" : "border-transparent",
-                      )}
-                    />
-                  ))}
-                </div>
-
-                <Link
-                  href="/app/account"
-                  className="mt-3 flex items-center justify-between gap-2 rounded-field border border-line px-2 py-1.5 text-xs text-ink-soft hover:bg-line-soft"
-                >
-                  {t("account.language")} <Languages size={14} aria-hidden="true" />
-                </Link>
-              </div>
-            </details>
 
             <Link
               href="/app/account"

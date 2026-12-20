@@ -3,14 +3,13 @@
 import clsx from "clsx";
 import { Check, Moon, Palette, Sun } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 
-import { ACCENT_COOKIE, LOCALE_COOKIE, THEME_COOKIE, type Accent, type Prefs, type Theme } from "@/lib/cookies";
-import { LOCALE_LABELS, LOCALES, translator, type Locale, type MessageKey } from "@/lib/i18n";
+import { savePreferences } from "@/lib/actions/preferences";
+import { ACCENTS, type Accent, type Prefs, type Theme } from "@/lib/cookies";
+import { LOCALE_LABELS, LOCALES, translator, type MessageKey } from "@/lib/i18n";
 
-import { Card } from "./ui";
-
-const ACCENTS: Accent[] = ["brand", "teal", "lime", "peach", "ink"];
+import { Alert, Card } from "./ui";
 
 const ACCENT_SWATCH: Record<Accent, string> = {
   brand: "#c9452f",
@@ -20,34 +19,36 @@ const ACCENT_SWATCH: Record<Accent, string> = {
   ink: "#26333c",
 };
 
-function setCookie(name: string, value: string) {
-  document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
-}
-
-/** The account's own preferences: the language every screen speaks, and how it looks.
- *
- * The language is a cookie so the server renders the right direction on the first
- * byte instead of flashing the wrong one. */
+/** Preferences are shared across sessions of this account, not across accounts on this device. */
 export function AccountSettings({ prefs }: { prefs: Prefs }) {
   const t = translator(prefs.locale);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState(false);
 
-  function choose(name: string, value: string) {
-    setCookie(name, value);
-
-    startTransition(() => {
-      router.refresh();
+  function choose(changes: Partial<Prefs>) {
+    startTransition(async () => {
+      setError(false);
+      try {
+        if (await savePreferences(changes)) {
+          router.refresh();
+        } else {
+          setError(true);
+        }
+      } catch {
+        setError(true);
+      }
     });
   }
 
   return (
     <div className="flex flex-col gap-4" aria-busy={pending}>
+      {error ? <Alert tone="danger">{t("error.failed")}</Alert> : null}
       <Card className="p-5">
         <h2 className="text-base font-semibold">{t("account.language")}</h2>
         <p className="mt-1 text-sm text-ink-soft">{t("account.languageHint")}</p>
 
-        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {LOCALES.map((code) => {
             const active = prefs.locale === code;
 
@@ -55,7 +56,8 @@ export function AccountSettings({ prefs }: { prefs: Prefs }) {
               <button
                 key={code}
                 type="button"
-                onClick={() => choose(LOCALE_COOKIE, code)}
+                onClick={() => choose({ locale: code })}
+                disabled={pending}
                 aria-pressed={active}
                 lang={code}
                 dir={code === "en" ? "ltr" : "rtl"}
@@ -83,7 +85,8 @@ export function AccountSettings({ prefs }: { prefs: Prefs }) {
             <button
               key={theme}
               type="button"
-              onClick={() => choose(THEME_COOKIE, theme)}
+              onClick={() => choose({ theme })}
+              disabled={pending}
               aria-pressed={prefs.theme === theme}
               className={clsx(
                 "flex flex-1 items-center justify-center gap-1.5 rounded-field border px-2 py-2 text-sm",
@@ -102,7 +105,8 @@ export function AccountSettings({ prefs }: { prefs: Prefs }) {
             <button
               key={accent}
               type="button"
-              onClick={() => choose(ACCENT_COOKIE, accent)}
+              onClick={() => choose({ accent })}
+              disabled={pending}
               aria-pressed={prefs.accent === accent}
               aria-label={t(`accent.${accent}` as MessageKey)}
               title={t(`accent.${accent}` as MessageKey)}

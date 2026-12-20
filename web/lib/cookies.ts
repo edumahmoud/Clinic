@@ -4,9 +4,6 @@
  * the middleware, neither of which may pull in `next/headers`. */
 
 export const TOKEN_COOKIE = "cf_token";
-export const LOCALE_COOKIE = "cf_locale";
-export const THEME_COOKIE = "cf_theme";
-export const ACCENT_COOKIE = "cf_accent";
 
 export const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
