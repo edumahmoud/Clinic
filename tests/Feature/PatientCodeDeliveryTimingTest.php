@@ -57,6 +57,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'phone' => '01001234567',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthdate' => '1990-05-04',
         ]);
 
         $response->assertAccepted()
@@ -85,6 +86,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'phone' => '01001234567',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthdate' => '1990-05-04',
         ]);
 
         // The answer is the failure, not a hopeful "sent".
@@ -122,6 +124,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'phone' => '01001234567',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthdate' => '1990-05-04',
         ])->assertAccepted();
 
         // The shape a request that died leaves behind: the message written, nothing
@@ -147,6 +150,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'phone' => '01001234567',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthdate' => '1990-05-04',
         ])->assertAccepted();
 
         $this->leaveOneWaiting('+201001234567');
@@ -179,6 +183,7 @@ final class PatientCodeDeliveryTimingTest extends TestCase
             'phone' => '01001234567',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthdate' => '1990-05-04',
         ])->assertAccepted()->json('delivery_id');
 
         // The code went out with the registration itself, so the poll confirms it

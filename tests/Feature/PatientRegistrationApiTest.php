@@ -37,6 +37,7 @@ final class PatientRegistrationApiTest extends TestCase
             'phone' => '0100 123 4567',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthdate' => '1990-05-04',
         ], $overrides));
     }
 
@@ -121,4 +122,19 @@ final class PatientRegistrationApiTest extends TestCase
 
         $this->assertSame(0, DB::table('patient_registration_intents')->count());
     }
+
+    public function test_a_birthdate_in_the_future_is_refused(): void
+    {
+        $this->register(['birthdate' => now()->addDay()->format('Y-m-d')])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('birthdate');
+    }
+
+    public function test_a_birthdate_older_than_a_hundred_and_twenty_years_is_refused(): void
+    {
+        $this->register(['birthdate' => now()->subYears(121)->format('Y-m-d')])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('birthdate');
+    }
+
 }

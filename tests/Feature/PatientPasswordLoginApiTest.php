@@ -37,6 +37,7 @@ final class PatientPasswordLoginApiTest extends TestCase
             'phone' => $phone,
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthdate' => '1990-05-04',
         ])->assertAccepted();
 
         return $this->postJson('/api/v1/auth/patient/register/verify', [

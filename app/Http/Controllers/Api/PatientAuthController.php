@@ -102,6 +102,14 @@ final class PatientAuthController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'phone' => ['required', 'string', 'max:20'],
             'password' => ['required', 'string', Password::min(12), 'confirmed'],
+            // The date is required at sign-up, and the window is the one a clinic can
+            // act on: today or earlier, and not more than a hundred and twenty years back.
+            'birthdate' => [
+                'required',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+                'after_or_equal:'.now()->subYears(120)->format('Y-m-d'),
+            ],
         ]);
 
         try {
@@ -110,6 +118,7 @@ final class PatientAuthController extends Controller
                 (string) $data['phone'],
                 (string) $data['password'],
                 $request->ip(),
+                (string) $data['birthdate'],
             );
         } catch (PatientLoginRefused $refused) {
             return $this->refused($refused);
@@ -243,6 +252,8 @@ final class PatientAuthController extends Controller
             'patient' => $patient === null ? null : [
                 'id' => (string) $patient->id,
                 'display_name' => (string) $patient->display_name,
+                'birthdate' => $this->birthdate(((array) $patient)['birthdate'] ?? null),
+                'age' => $this->age(((array) $patient)['birthdate'] ?? null),
                 // The account picture, so a signed-in app draws the face it already has
                 // instead of asking the profile for it again.
                 'photo_url' => $this->photoUrl(((array) $patient)['photo_url'] ?? null),
@@ -255,6 +266,25 @@ final class PatientAuthController extends Controller
      * says nothing about which part of a sign-in was wrong, and nothing about whether
      * the number has an account.
      */
+    /** The stored date, as the one shape the app parses. */
+    private function birthdate(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? substr($value, 0, 10) : null;
+    }
+
+    /**
+     * Age in whole years, counted from the date itself so the birthday is the day it
+     * changes and not the first of January.
+     */
+    private function age(mixed $value): ?int
+    {
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        return (int) \Carbon\Carbon::parse($value)->age;
+    }
+
     /** The stored path as a URL the app can load, or null when there is no picture. */
     private function photoUrl(mixed $path): ?string
     {

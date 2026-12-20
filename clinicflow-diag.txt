@@ -4,30 +4,20 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  ................................
+  .................................
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 336 files  
+    PASS   ......................................................... 337 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=154,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::present() has parameter $history with no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
-::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=154,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::present() has parameter $withRecord with no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
+::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=159,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::present() return type has no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
  ------ ----------------------------------------------------------------------- 
   Line   app/Http/Controllers/Api/PatientAppointmentController.php              
  ------ ----------------------------------------------------------------------- 
-  154    Method                                                                 
-         App\Http\Controllers\Api\PatientAppointmentController::present() has   
-         parameter $history with no value type specified in iterable type       
-         array.                                                                 
-         🪪  missingType.iterableValue                                          
-         💡  See:                                                               
-         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
-         terable-type                                                           
-  154    Method                                                                 
-         App\Http\Controllers\Api\PatientAppointmentController::present() has   
-         parameter $withRecord with no value type specified in iterable type    
-         array.                                                                 
+  159    Method                                                                 
+         App\Http\Controllers\Api\PatientAppointmentController::present()       
+         return type has no value type specified in iterable type array.        
          🪪  missingType.iterableValue                                          
          💡  See:                                                               
          https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
@@ -35,7 +25,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  ------ ----------------------------------------------------------------------- 
 
 
- [ERROR] Found 2 errors                                                         
+ [ERROR] Found 1 error                                                          
 
 === tests log (tail) ===
 no tests log

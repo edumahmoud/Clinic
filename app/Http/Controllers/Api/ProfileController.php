@@ -36,12 +36,28 @@ final class ProfileController extends Controller
             'patient' => [
                 'id' => (string) $row['id'],
                 'display_name' => (string) $row['display_name'],
+                'birthdate' => $this->birthdate($row['birthdate'] ?? null),
+                'age' => $this->age($row['birthdate'] ?? null),
                 'phone' => $row['phone'],
                 'locale' => (string) $row['locale'],
                 'status' => (string) $row['status'],
                 'photo_url' => $this->photoUrl($row['photo_url'] ?? null),
             ],
         ]);
+    }
+
+    private function birthdate(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? substr($value, 0, 10) : null;
+    }
+
+    private function age(mixed $value): ?int
+    {
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        return (int) \Carbon\Carbon::parse($value)->age;
     }
 
     /** The stored path as a URL the app can load, or null when there is no picture. */
@@ -68,6 +84,12 @@ final class ProfileController extends Controller
             'display_name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:20'],
             'locale' => ['nullable', 'string', 'max:10'],
+            'birthdate' => [
+                'nullable',
+                'date_format:Y-m-d',
+                'before_or_equal:today',
+                'after_or_equal:'.now()->subYears(120)->format('Y-m-d'),
+            ],
         ]);
 
         $id = (string) Str::uuid();
@@ -77,6 +99,7 @@ final class ProfileController extends Controller
             'id' => $id,
             'user_id' => $userId,
             'display_name' => (string) $data['display_name'],
+            'birthdate' => $data['birthdate'] ?? null,
             'phone' => $data['phone'] ?? null,
             'locale' => (string) ($data['locale'] ?? 'ar'),
             'status' => 'active',

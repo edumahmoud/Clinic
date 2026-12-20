@@ -49,6 +49,7 @@ final class ResendWindowTest extends TestCase
             'phone' => '01001234567',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
+            'birthdate' => '1990-05-04',
         ])->assertAccepted()->assertJsonPath('resend_after', 60);
     }
 

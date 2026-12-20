@@ -42,7 +42,7 @@ final class PatientRegistration
      *
      * @throws PatientLoginRefused
      */
-    public function start(string $name, string $phone, string $password, ?string $ip = null): array
+    public function start(string $name, string $phone, string $password, ?string $ip = null, ?string $birthdate = null): array
     {
         $normalized = $this->codes->normalize($phone);
 
@@ -82,6 +82,7 @@ final class PatientRegistration
             'id' => $intentId,
             'phone' => $normalized,
             'name' => $name,
+            'birthdate' => $birthdate,
             'password_hash' => bcrypt($password),
             'code_hash' => $this->codes->hash($code),
             'attempts' => 0,
@@ -184,6 +185,7 @@ final class PatientRegistration
                     'id' => (string) Str::uuid(),
                     'user_id' => (string) $user->id,
                     'display_name' => (string) $row['name'],
+                    'birthdate' => $row['birthdate'] === null ? null : (string) $row['birthdate'],
                     'phone' => $normalized,
                     'locale' => 'ar',
                     'status' => 'active',
