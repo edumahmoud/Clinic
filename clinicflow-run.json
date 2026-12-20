@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "clinical-privacy-05a4cc07.patch",
-  "commit_message": "clinical: the note and the plan belong to the patient and the doctor, on every path",
+  "patch_file": "clinical-ci-a77ed2bb.patch",
+  "commit_message": "clinical: the note and the plan belong to the patient and the doctor; the late-cancellation column comes back",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 339
+  "attempt": 340
 }
