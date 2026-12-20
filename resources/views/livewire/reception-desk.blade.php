@@ -248,7 +248,7 @@
                                                     <span class="badge {{ $person['badge'] }}">{{ __('app.desk.presence_status.'.$person['status']) }}</span>
                                                 </p>
                                                 <small>
-                                                    {{ __('app.roles.'.$person['role']) }}@if ($person['specialty'] !== null) · {{ $person['specialty'] }}@endif
+                                                    {{ $person['job_title'] ?? __('app.roles.'.$person['role']) }}@if ($person['specialty'] !== null) · {{ $person['specialty'] }}@endif
                                                     @if ($person['last_seen'] !== null) · {{ __('app.desk.presence_last_seen', ['time' => $person['last_seen']]) }}@endif
                                                 </small>
                                             </div>

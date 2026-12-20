@@ -116,6 +116,9 @@ final class ClinicAdmin extends Component
     #[Validate('required|string|in:provider_supervisor,doctor,booking_employee')]
     public string $memberRole = 'booking_employee';
 
+    /** What the clinic calls the post: reception, call centre, or a name of its own. */
+    public string $memberJobTitle = 'استقبال';
+
     /** How the logo appears on the sign-in page: the centre's choice, not the screen's. */
     public string $logoSize = 'medium';
 
@@ -487,6 +490,9 @@ final class ClinicAdmin extends Component
             'memberPassword' => ['required', 'string', 'min:12'],
             'memberRole' => ['required', 'string', 'in:provider_supervisor,doctor,booking_employee'],
             'memberLicense' => ['nullable', 'string', 'digits_between:4,60', 'required_if:memberRole,doctor'],
+            // Blank is not an error: a booking employee without a title is on the desk,
+            // which is the same default the form opens with.
+            'memberJobTitle' => ['nullable', 'string', 'max:40'],
             'memberSpecialtyId' => ['nullable', 'string', 'uuid'],
             'memberNewSpecialty' => ['nullable', 'string', 'max:120'],
         ]);
@@ -521,6 +527,7 @@ final class ClinicAdmin extends Component
                 'name' => $this->memberName,
                 'password' => $this->memberPassword,
                 'role' => $this->memberRole,
+                'job_title' => $this->memberRole === 'booking_employee' ? trim($this->memberJobTitle) : null,
             ]);
         } catch (StaffRefused $refused) {
             $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
@@ -594,6 +601,7 @@ final class ClinicAdmin extends Component
         $this->memberName = '';
         $this->memberEmail = '';
         $this->memberPassword = '';
+        $this->memberJobTitle = 'استقبال';
         $this->memberLicense = '';
         $this->memberSpecialtyId = '';
         $this->memberNewSpecialty = '';

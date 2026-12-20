@@ -32,7 +32,7 @@ final class StaffPresence
     /**
      * Everyone on the team with the state they are in now.
      *
-     * @return list<array{id: string, name: string, role: string, specialty: ?string, status: string, badge: string, last_seen: ?string}>
+     * @return list<array{id: string, name: string, role: string, job_title: ?string, specialty: ?string, status: string, badge: string, last_seen: ?string}>
      */
     public static function available(
         string $providerId,
@@ -79,6 +79,7 @@ final class StaffPresence
                 'id' => $person['id'],
                 'name' => $person['name'],
                 'role' => $person['role'],
+                'job_title' => $person['job_title'],
                 'specialty' => $person['specialty'],
                 'status' => $status,
                 'badge' => $badge,
@@ -89,7 +90,13 @@ final class StaffPresence
             ];
         }
 
-        usort($rows, static fn (array $a, array $b): int => [$a['sort'], $a['name']] <=> [$b['sort'], $b['name']]);
+        usort($rows, static function (array $a, array $b): int {
+            if ($a['sort'] !== $b['sort']) {
+                return (int) $a['sort'] <=> (int) $b['sort'];
+            }
+
+            return (string) $a['name'] <=> (string) $b['name'];
+        });
 
         return array_map(static function (array $row): array {
             unset($row['sort']);
@@ -101,7 +108,7 @@ final class StaffPresence
     /**
      * The clinic's own team: the doctors and the people who book for it.
      *
-     * @return list<array{id: string, name: string, role: string, profile: ?string, specialty: ?string}>
+     * @return list<array{id: string, name: string, role: string, profile: ?string, job_title: ?string, specialty: ?string}>
      */
     private static function team(string $providerId): array
     {
@@ -121,7 +128,7 @@ final class StaffPresence
             ->leftJoin('specialties as sp', 'sp.id', '=', 'a.specialty_id')
             ->where('m.provider_id', '=', $providerId)
             ->where('m.status', '=', 'active')
-            ->groupBy('m.user_id', 'u.name', 'r.role', 'd.id', 'sp.name')
+            ->groupBy('m.user_id', 'u.name', 'r.role', 'd.id', 'sp.name', 'm.job_title')
             ->orderBy('u.name')
             ->get([
                 'm.user_id as user_id',
@@ -129,6 +136,7 @@ final class StaffPresence
                 'r.role as role',
                 'd.id as profile_id',
                 'sp.name as specialty',
+                'm.job_title as job_title',
             ]);
 
         $team = [];
@@ -142,6 +150,7 @@ final class StaffPresence
                 'name' => (string) $data['name'],
                 'role' => (string) $data['role'],
                 'profile' => $data['profile_id'] === null ? null : (string) $data['profile_id'],
+                'job_title' => $data['job_title'] === null ? null : (string) $data['job_title'],
                 'specialty' => $data['specialty'] === null ? null : (string) $data['specialty'],
             ];
         }

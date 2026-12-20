@@ -61,6 +61,7 @@ final class ProviderStaff
                 'u.name',
                 'u.email',
                 'd.license_number',
+                'm.job_title',
             ]);
 
         $ids = $memberships->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
@@ -85,6 +86,7 @@ final class ProviderStaff
                     'email' => (string) $member['email'],
                 ],
                 'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
+                'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
                 'status' => (string) $member['status'],
                 'roles' => $roles[$id] ?? [],
                 'capabilities' => $capabilities[$id] ?? [],
@@ -95,13 +97,24 @@ final class ProviderStaff
     }
 
     /**
-     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, job_title?: string|null, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
      * @return array<string, mixed>
      */
     public function add(string $providerId, string $actorId, array $attributes): array
     {
         $branchId = $this->resolveBranch($providerId, $attributes['branch_id'] ?? null);
         $role = $attributes['role'];
+
+        // The job title is what the clinic calls the post - reception, call centre, or a
+        // name of its own. The role stays one: what a person may do is the role's, and
+        // the title only says what they are called.
+        $jobTitle = $role === 'booking_employee'
+            ? trim((string) ($attributes['job_title'] ?? ''))
+            : '';
+
+        if ($role === 'booking_employee' && $jobTitle === '') {
+            $jobTitle = 'استقبال';
+        }
         // The role's defaults are the supervisor's to hand out: a delegate holding only
         // the `staff` capability hires the person, and the supervisor who delegated adds
         // the grants. Applying the defaults for the delegate too would hand them
@@ -145,7 +158,7 @@ final class ProviderStaff
             }
         }
 
-        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly): string {
+        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly, $jobTitle): string {
             $userId = $this->resolveOrCreateUser($attributes);
 
             // Nobody grants themselves anything, including by pointing a grant at the
@@ -179,6 +192,7 @@ final class ProviderStaff
                 'provider_id' => $providerId,
                 'user_id' => $userId,
                 'status' => 'active',
+                'job_title' => $jobTitle === '' ? null : $jobTitle,
                 'starts_at' => $now,
                 'invited_by_user_id' => $actorId,
                 'created_at' => $now,

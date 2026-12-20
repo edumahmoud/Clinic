@@ -341,7 +341,7 @@
                                 <td>
                                     <span class="row wrap">
                                         @foreach (($member['roles'] ?? []) as $role)
-                                            <span class="chip">{{ __('app.roles.'.$role) }}</span>
+                                            <span class="chip">{{ $role === 'booking_employee' && ($member['job_title'] ?? null) !== null ? $member['job_title'] : __('app.roles.'.$role) }}</span>
                                         @endforeach
                                         @foreach (($member['capabilities'] ?? []) as $capability)
                                             <span class="chip">{{ __('app.capabilities.'.$capability) }}</span>
@@ -485,6 +485,18 @@
                         </select>
                         @error('memberRole') <span class="error">{{ $message }}</span> @enderror
                     </div>
+                    @if ($memberRole === 'booking_employee')
+                        <div class="field @error('memberJobTitle') has-error @enderror">
+                            <label for="memberJobTitle">{{ __('app.admin.job_title') }}</label>
+                            <input id="memberJobTitle" type="text" list="jobTitles" wire:model="memberJobTitle"
+                                   placeholder="{{ __('app.admin.job_title_hint') }}">
+                            <datalist id="jobTitles">
+                                <option value="{{ __('app.admin.job_titles.reception') }}"></option>
+                                <option value="{{ __('app.admin.job_titles.call_center') }}"></option>
+                            </datalist>
+                            @error('memberJobTitle') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                    @endif
                     <div class="field @error('memberLicense') has-error @enderror">
                         <label for="memberLicense">{{ __('app.admin.license_number') }}</label>
                         <input id="memberLicense" type="text" dir="ltr" inputmode="numeric"

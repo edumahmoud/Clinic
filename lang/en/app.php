@@ -320,6 +320,12 @@ return [
         'staff' => 'Team',
         'no_staff' => 'No members besides you.',
         'add_member' => 'Add a member',
+        'job_title' => 'Job title',
+        'job_title_hint' => 'Reception, call centre, or any title of your own',
+        'job_titles' => [
+            'reception' => 'Reception',
+            'call_center' => 'Call centre',
+        ],
         'member' => 'Member',
         'email' => 'Email',
         'name' => 'Name',
