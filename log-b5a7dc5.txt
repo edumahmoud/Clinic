@@ -1,0 +1,649 @@
+﻿2026-12-20T21:54:52.7261706Z Current runner version: '2.338.2'
+2026-12-20T21:54:52.7277871Z ##[group]Runner Image Provisioner
+2026-12-20T21:54:52.7278495Z Hosted Compute Agent
+2026-12-20T21:54:52.7279255Z Version: 20261111.635
+2026-12-20T21:54:52.7279716Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-20T21:54:52.7280249Z Build Date: 2026-11-11T01:49:01Z
+2026-12-20T21:54:52.7280755Z Worker ID: {ab47544d-0d6e-4cbb-99d9-7ea9cb67c395}
+2026-12-20T21:54:52.7281259Z Region: us-east-1
+2026-12-20T21:54:52.7281668Z Cloud: AWS
+2026-12-20T21:54:52.7282048Z ##[endgroup]
+2026-12-20T21:54:52.7283000Z ##[group]Operating System
+2026-12-20T21:54:52.7283440Z Ubuntu
+2026-12-20T21:54:52.7283802Z 24.04.5
+2026-12-20T21:54:52.7284160Z LTS
+2026-12-20T21:54:52.7284537Z ##[endgroup]
+2026-12-20T21:54:52.7284934Z ##[group]Runner Image
+2026-12-20T21:54:52.7285357Z Image: ubuntu-24.04
+2026-12-20T21:54:52.7285762Z Version: 20261129.29.1
+2026-12-20T21:54:52.7286690Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-20T21:54:52.7288011Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-20T21:54:52.7288738Z ##[endgroup]
+2026-12-20T21:54:52.7289603Z ##[group]GITHUB_TOKEN Permissions
+2026-12-20T21:54:52.7291319Z Contents: read
+2026-12-20T21:54:52.7291729Z Metadata: read
+2026-12-20T21:54:52.7292130Z Packages: read
+2026-12-20T21:54:52.7292542Z ##[endgroup]
+2026-12-20T21:54:52.7293990Z Secret source: Actions
+2026-12-20T21:54:52.7294663Z Cache mode: write
+2026-12-20T21:54:52.7295248Z Prepare workflow directory
+2026-12-20T21:54:52.7596286Z Prepare all required actions
+2026-12-20T21:54:52.7646205Z Getting action download info
+2026-12-20T21:54:53.0372271Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-20T21:54:54.6693119Z Download action repository 'shivammathur/setup-php@v2' (SHA:c91f2a269170e088f7ac26baf75b2ed61772ce8a)
+2026-12-20T21:54:55.5783978Z Complete job name: Tests on MySQL 8.4
+2026-12-20T21:54:55.6292210Z ##[group]Checking docker version
+2026-12-20T21:54:55.6302733Z ##[command]/usr/bin/docker version --format '{{.Server.APIVersion}}'
+2026-12-20T21:54:57.2315917Z '1.48'
+2026-12-20T21:54:57.2322180Z Docker daemon API version: '1.48'
+2026-12-20T21:54:57.2322576Z ##[command]/usr/bin/docker version --format '{{.Client.APIVersion}}'
+2026-12-20T21:54:57.2443229Z '1.48'
+2026-12-20T21:54:57.2449948Z Docker client API version: '1.48'
+2026-12-20T21:54:57.2453365Z ##[endgroup]
+2026-12-20T21:54:57.2454936Z ##[group]Clean up resources from previous jobs
+2026-12-20T21:54:57.2458452Z ##[command]/usr/bin/docker ps --all --quiet --no-trunc --filter "label=cde29e"
+2026-12-20T21:54:57.2570481Z ##[command]/usr/bin/docker network prune --force --filter "label=cde29e"
+2026-12-20T21:54:57.2665742Z ##[endgroup]
+2026-12-20T21:54:57.2666017Z ##[group]Create local container network
+2026-12-20T21:54:57.2672603Z ##[command]/usr/bin/docker network create --label cde29e github_network_ec0d6d928ada46e68f41d2ad171012aa
+2026-12-20T21:54:57.3010685Z 3fb56e07ed63a2507bf4a5bd46e3ed3aa790056c526a08bd4a299352605aa357
+2026-12-20T21:54:57.3021144Z ##[endgroup]
+2026-12-20T21:54:57.3039329Z ##[group]Starting mysql service container
+2026-12-20T21:54:57.3053770Z ##[command]/usr/bin/docker pull mysql:8.4
+2026-12-20T21:54:57.5231763Z 8.4: Pulling from library/mysql
+2026-12-20T21:54:57.6692674Z 4eb041f1c0c8: Pulling fs layer
+2026-12-20T21:54:57.6693221Z 03d72ba1513a: Pulling fs layer
+2026-12-20T21:54:57.6693656Z 79bd3270d327: Pulling fs layer
+2026-12-20T21:54:57.6693902Z d0a06b14467a: Pulling fs layer
+2026-12-20T21:54:57.6694177Z e44a902851f9: Pulling fs layer
+2026-12-20T21:54:57.6694405Z 5732e5d6f134: Pulling fs layer
+2026-12-20T21:54:57.6694669Z 2e0bef96c96e: Pulling fs layer
+2026-12-20T21:54:57.6694922Z 54c9de00c3e5: Pulling fs layer
+2026-12-20T21:54:57.6695162Z 9994b4c57ac5: Pulling fs layer
+2026-12-20T21:54:57.6695410Z 6f8a7541e1c6: Pulling fs layer
+2026-12-20T21:54:57.6695646Z d0a06b14467a: Waiting
+2026-12-20T21:54:57.6695905Z e44a902851f9: Waiting
+2026-12-20T21:54:57.6696330Z 9994b4c57ac5: Waiting
+2026-12-20T21:54:57.6696552Z 5732e5d6f134: Waiting
+2026-12-20T21:54:57.6696804Z 2e0bef96c96e: Waiting
+2026-12-20T21:54:57.6697063Z 54c9de00c3e5: Waiting
+2026-12-20T21:54:57.6697269Z 6f8a7541e1c6: Waiting
+2026-12-20T21:54:57.7127053Z 03d72ba1513a: Download complete
+2026-12-20T21:54:57.7283328Z 79bd3270d327: Download complete
+2026-12-20T21:54:57.7676355Z e44a902851f9: Verifying Checksum
+2026-12-20T21:54:57.7676822Z e44a902851f9: Download complete
+2026-12-20T21:54:57.7945179Z d0a06b14467a: Verifying Checksum
+2026-12-20T21:54:57.7945543Z d0a06b14467a: Download complete
+2026-12-20T21:54:57.8067469Z 5732e5d6f134: Verifying Checksum
+2026-12-20T21:54:57.8068040Z 5732e5d6f134: Download complete
+2026-12-20T21:54:57.8511735Z 54c9de00c3e5: Verifying Checksum
+2026-12-20T21:54:57.8512381Z 54c9de00c3e5: Download complete
+2026-12-20T21:54:58.0871792Z 4eb041f1c0c8: Verifying Checksum
+2026-12-20T21:54:58.0876332Z 4eb041f1c0c8: Download complete
+2026-12-20T21:54:58.1310365Z 6f8a7541e1c6: Verifying Checksum
+2026-12-20T21:54:58.1310841Z 6f8a7541e1c6: Download complete
+2026-12-20T21:54:58.3904132Z 2e0bef96c96e: Verifying Checksum
+2026-12-20T21:54:58.3904797Z 2e0bef96c96e: Download complete
+2026-12-20T21:54:58.8824159Z 4eb041f1c0c8: Pull complete
+2026-12-20T21:54:58.9532434Z 03d72ba1513a: Pull complete
+2026-12-20T21:54:58.9646263Z 79bd3270d327: Pull complete
+2026-12-20T21:54:59.0679217Z d0a06b14467a: Pull complete
+2026-12-20T21:54:59.0721748Z e44a902851f9: Pull complete
+2026-12-20T21:54:59.0763165Z 5732e5d6f134: Pull complete
+2026-12-20T21:54:59.1954307Z 9994b4c57ac5: Verifying Checksum
+2026-12-20T21:54:59.1954959Z 9994b4c57ac5: Download complete
+2026-12-20T21:54:59.6260945Z 2e0bef96c96e: Pull complete
+2026-12-20T21:54:59.6304929Z 54c9de00c3e5: Pull complete
+2026-12-20T21:55:03.2388482Z 9994b4c57ac5: Pull complete
+2026-12-20T21:55:03.2426248Z 6f8a7541e1c6: Pull complete
+2026-12-20T21:55:03.2450381Z Digest: sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+2026-12-20T21:55:03.2460164Z Status: Downloaded newer image for mysql:8.4
+2026-12-20T21:55:03.2468796Z docker.io/library/mysql:8.4
+2026-12-20T21:55:03.2514063Z ##[command]/usr/bin/docker create --name 8d4100519ef2449ea9f13e0db7b08cb2_mysql84_97d394 --label cde29e --network github_network_ec0d6d928ada46e68f41d2ad171012aa --network-alias mysql -p 3306:3306 --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot" --health-interval=10s --health-timeout=5s --health-retries=12 -e "MYSQL_ROOT_PASSWORD=root" -e "MYSQL_DATABASE=clinicflow_test" -e "MYSQL_USER=clinicflow" -e "MYSQL_PASSWORD=clinicflow" -e GITHUB_ACTIONS=true -e CI=true mysql:8.4
+2026-12-20T21:55:05.4058823Z 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:05.4074541Z ##[command]/usr/bin/docker start 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:06.2109280Z 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:06.2122842Z ##[command]/usr/bin/docker ps --all --filter id=15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b --filter status=running --no-trunc --format "{{.ID}} {{.Status}}"
+2026-12-20T21:55:06.2224126Z 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b Up Less than a second (health: starting)
+2026-12-20T21:55:06.2241744Z ##[command]/usr/bin/docker port 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:06.2348149Z 3306/tcp -> 0.0.0.0:3306
+2026-12-20T21:55:06.2348790Z 3306/tcp -> [::]:3306
+2026-12-20T21:55:06.2386251Z ##[endgroup]
+2026-12-20T21:55:06.2395875Z ##[group]Waiting for all services to be ready
+2026-12-20T21:55:06.2410990Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:06.2534363Z starting
+2026-12-20T21:55:06.2552131Z mysql service is starting, waiting 2 seconds before checking again.
+2026-12-20T21:55:08.2550497Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:08.2663042Z starting
+2026-12-20T21:55:08.2670355Z mysql service is starting, waiting 4 seconds before checking again.
+2026-12-20T21:55:12.4715631Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:12.4820694Z starting
+2026-12-20T21:55:12.4828561Z mysql service is starting, waiting 7 seconds before checking again.
+2026-12-20T21:55:19.8078710Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:19.8191434Z healthy
+2026-12-20T21:55:19.8205142Z mysql service is healthy.
+2026-12-20T21:55:19.8205704Z ##[endgroup]
+2026-12-20T21:55:19.8424627Z ##[group]Run actions/checkout@v4
+2026-12-20T21:55:19.8425082Z with:
+2026-12-20T21:55:19.8425309Z   repository: edumahmoud/Clinic
+2026-12-20T21:55:19.8427233Z   token: ***
+2026-12-20T21:55:19.8427789Z   ssh-strict: true
+2026-12-20T21:55:19.8427999Z   ssh-user: git
+2026-12-20T21:55:19.8428248Z   persist-credentials: true
+2026-12-20T21:55:19.8428484Z   clean: true
+2026-12-20T21:55:19.8428708Z   sparse-checkout-cone-mode: true
+2026-12-20T21:55:19.8428981Z   fetch-depth: 1
+2026-12-20T21:55:19.8429191Z   fetch-tags: false
+2026-12-20T21:55:19.8429414Z   show-progress: true
+2026-12-20T21:55:19.8429629Z   lfs: false
+2026-12-20T21:55:19.8429819Z   submodules: false
+2026-12-20T21:55:19.8430102Z   set-safe-directory: true
+2026-12-20T21:55:19.8430350Z   allow-unsafe-pr-checkout: false
+2026-12-20T21:55:19.8430735Z env:
+2026-12-20T21:55:19.8430936Z   DB_CONNECTION: mysql
+2026-12-20T21:55:19.8431143Z   DB_HOST: 127.0.0.1
+2026-12-20T21:55:19.8431397Z   DB_PORT: 3306
+2026-12-20T21:55:19.8431683Z   DB_DATABASE: clinicflow_test
+2026-12-20T21:55:19.8431950Z   DB_USERNAME: clinicflow
+2026-12-20T21:55:19.8432226Z   DB_PASSWORD: clinicflow
+2026-12-20T21:55:19.8432464Z ##[endgroup]
+2026-12-20T21:55:22.6981631Z Syncing repository: edumahmoud/Clinic
+2026-12-20T21:55:22.6982789Z ##[group]Getting Git version info
+2026-12-20T21:55:22.6983136Z Working directory is '/home/runner/work/Clinic/Clinic'
+2026-12-20T21:55:22.6983626Z [command]/usr/bin/git version
+2026-12-20T21:55:22.8442731Z git version 2.56.1
+2026-12-20T21:55:22.8455185Z ##[endgroup]
+2026-12-20T21:55:22.8465785Z Temporarily overriding HOME='/home/runner/work/_temp/336629b4-a9ac-4899-948f-022b50fe773d' before making global git config changes
+2026-12-20T21:55:22.8466737Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T21:55:22.8470387Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Clinic/Clinic
+2026-12-20T21:55:22.8798181Z Deleting the contents of '/home/runner/work/Clinic/Clinic'
+2026-12-20T21:55:22.8800384Z ##[group]Initializing the repository
+2026-12-20T21:55:22.8803043Z [command]/usr/bin/git init /home/runner/work/Clinic/Clinic
+2026-12-20T21:55:22.9326737Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-20T21:55:22.9327557Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-20T21:55:22.9328072Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-20T21:55:22.9328390Z hint: call:
+2026-12-20T21:55:22.9328644Z hint:
+2026-12-20T21:55:22.9328913Z hint: 	git config --global init.defaultBranch <name>
+2026-12-20T21:55:22.9329194Z hint:
+2026-12-20T21:55:22.9329489Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-20T21:55:22.9329909Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-20T21:55:22.9330255Z hint:
+2026-12-20T21:55:22.9330464Z hint: 	git branch -m <name>
+2026-12-20T21:55:22.9330786Z hint:
+2026-12-20T21:55:22.9331181Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-20T21:55:22.9340882Z Initialized empty Git repository in /home/runner/work/Clinic/Clinic/.git/
+2026-12-20T21:55:22.9346909Z [command]/usr/bin/git remote add origin https://github.com/edumahmoud/Clinic
+2026-12-20T21:55:22.9393875Z ##[endgroup]
+2026-12-20T21:55:22.9394378Z ##[group]Disabling automatic garbage collection
+2026-12-20T21:55:22.9396193Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-20T21:55:22.9417667Z ##[endgroup]
+2026-12-20T21:55:22.9418245Z ##[group]Setting up auth
+2026-12-20T21:55:22.9422517Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T21:55:22.9449658Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T21:55:23.1701868Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T21:55:23.1725865Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T21:55:23.1871253Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T21:55:23.1893805Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T21:55:23.2039437Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-20T21:55:23.2065359Z ##[endgroup]
+2026-12-20T21:55:23.2065754Z ##[group]Fetching the repository
+2026-12-20T21:55:23.2075953Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +b5a7dc50e6f1c1a4297c387ac5904cc4fc4be476:refs/remotes/origin/fix338
+2026-12-20T21:55:23.7826401Z From https://github.com/edumahmoud/Clinic
+2026-12-20T21:55:23.7827163Z  * [new ref]         b5a7dc50e6f1c1a4297c387ac5904cc4fc4be476 -> origin/fix338
+2026-12-20T21:55:23.7829612Z ##[endgroup]
+2026-12-20T21:55:23.7830127Z ##[group]Determining the checkout info
+2026-12-20T21:55:23.7831348Z ##[endgroup]
+2026-12-20T21:55:23.7835165Z [command]/usr/bin/git sparse-checkout disable
+2026-12-20T21:55:23.7901694Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-20T21:55:23.7910828Z ##[group]Checking out the ref
+2026-12-20T21:55:23.7919409Z [command]/usr/bin/git checkout --progress --force -B fix338 refs/remotes/origin/fix338
+2026-12-20T21:55:23.8439398Z Switched to a new branch 'fix338'
+2026-12-20T21:55:23.8446027Z branch 'fix338' set up to track 'origin/fix338'.
+2026-12-20T21:55:23.8451487Z ##[endgroup]
+2026-12-20T21:55:23.8481861Z [command]/usr/bin/git log -1 --format=%H
+2026-12-20T21:55:23.8498674Z b5a7dc50e6f1c1a4297c387ac5904cc4fc4be476
+2026-12-20T21:55:23.8652136Z ##[group]Run shivammathur/setup-php@v2
+2026-12-20T21:55:23.8652401Z with:
+2026-12-20T21:55:23.8652606Z   php-version: 8.4
+2026-12-20T21:55:23.8653027Z   extensions: mbstring, pdo_mysql, sodium, intl, bcmath, ctype, curl, dom, fileinfo, filter, hash, openssl, tokenizer, xml
+2026-12-20T21:55:23.8653467Z   coverage: none
+2026-12-20T21:55:23.8653685Z   ini-file: production
+2026-12-20T21:55:23.8655511Z   github-token: ***
+2026-12-20T21:55:23.8655703Z env:
+2026-12-20T21:55:23.8655941Z   DB_CONNECTION: mysql
+2026-12-20T21:55:23.8656155Z   DB_HOST: 127.0.0.1
+2026-12-20T21:55:23.8656367Z   DB_PORT: 3306
+2026-12-20T21:55:23.8656630Z   DB_DATABASE: clinicflow_test
+2026-12-20T21:55:23.8656883Z   DB_USERNAME: clinicflow
+2026-12-20T21:55:23.8657150Z   DB_PASSWORD: clinicflow
+2026-12-20T21:55:23.8657604Z ##[endgroup]
+2026-12-20T21:55:23.8975150Z [command]/usr/bin/bash /home/runner/work/_actions/shivammathur/setup-php/v2/src/scripts/run.sh
+2026-12-20T21:55:23.9075459Z 
+2026-12-20T21:55:23.9076272Z [90;1m==> [0m[37;1mSetup PHP[0m
+2026-12-20T21:55:26.0053530Z [32;1m✓ [0m[34;1mPHP [0m[90;1mInstalled PHP 8.4.29[0m
+2026-12-20T21:55:26.0061144Z 
+2026-12-20T21:55:26.0061380Z [90;1m==> [0m[37;1mSetup Extensions[0m
+2026-12-20T21:55:26.0364806Z [32;1m✓ [0m[34;1mmbstring [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0374682Z [32;1m✓ [0m[34;1mpdo_mysql [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0395201Z [32;1m✓ [0m[34;1msodium [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0414512Z [32;1m✓ [0m[34;1mintl [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0434736Z [32;1m✓ [0m[34;1mbcmath [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0455311Z [32;1m✓ [0m[34;1mctype [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0475451Z [32;1m✓ [0m[34;1mcurl [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0494976Z [32;1m✓ [0m[34;1mdom [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0514971Z [32;1m✓ [0m[34;1mfileinfo [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0534067Z [32;1m✓ [0m[34;1mfilter [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0554556Z [32;1m✓ [0m[34;1mhash [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0573287Z [32;1m✓ [0m[34;1mopenssl [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0592450Z [32;1m✓ [0m[34;1mtokenizer [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0611235Z [32;1m✓ [0m[34;1mxml [0m[90;1mEnabled[0m
+2026-12-20T21:55:26.0611566Z 
+2026-12-20T21:55:26.0611969Z [90;1m==> [0m[37;1mSetup Tools[0m
+2026-12-20T21:55:26.3127277Z [32;1m✓ [0m[34;1mcomposer [0m[90;1mAdded composer 2.11.4[0m
+2026-12-20T21:55:26.3127763Z 
+2026-12-20T21:55:26.3127944Z [90;1m==> [0m[37;1mSetup Coverage[0m
+2026-12-20T21:55:26.4466911Z [32;1m✓ [0m[34;1mnone [0m[90;1mDisabled Xdebug and PCOV[0m
+2026-12-20T21:55:26.4467601Z 
+2026-12-20T21:55:26.4468135Z [90;1m==> [0m[37;1mSponsor setup-php[0m
+2026-12-20T21:55:26.4468767Z [32;1m✓ [0m[34;1msetup-php [0m[90;1mhttps://setup-php.com/sponsor[0m
+2026-12-20T21:55:26.4548630Z ##[group]Run mysql -h 127.0.0.1 -P 3306 -uclinicflow -pclinicflow -e "SELECT VERSION() AS server_version;"
+2026-12-20T21:55:26.4549343Z [36;1mmysql -h 127.0.0.1 -P 3306 -uclinicflow -pclinicflow -e "SELECT VERSION() AS server_version;"[0m
+2026-12-20T21:55:26.4549879Z [36;1mversion=$(mysql -h 127.0.0.1 -P 3306 -uclinicflow -pclinicflow -N -B -e "SELECT VERSION();")[0m
+2026-12-20T21:55:26.4550248Z [36;1mcase "$version" in[0m
+2026-12-20T21:55:26.4550528Z [36;1m  8.4.*) echo "MySQL $version" ;;[0m
+2026-12-20T21:55:26.4550844Z [36;1m  *) echo "Expected MySQL 8.4, got $version" >&2; exit 1 ;;[0m
+2026-12-20T21:55:26.4551155Z [36;1mesac[0m
+2026-12-20T21:55:26.4900793Z shell: /usr/bin/bash -e {0}
+2026-12-20T21:55:26.4901147Z env:
+2026-12-20T21:55:26.4901379Z   DB_CONNECTION: mysql
+2026-12-20T21:55:26.4901618Z   DB_HOST: 127.0.0.1
+2026-12-20T21:55:26.4901864Z   DB_PORT: 3306
+2026-12-20T21:55:26.4902103Z   DB_DATABASE: clinicflow_test
+2026-12-20T21:55:26.4902456Z   DB_USERNAME: clinicflow
+2026-12-20T21:55:26.4902691Z   DB_PASSWORD: clinicflow
+2026-12-20T21:55:26.4902918Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T21:55:26.4903196Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T21:55:26.4903425Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T21:55:26.4903649Z ##[endgroup]
+2026-12-20T21:55:26.8351351Z mysql: [Warning] Using a password on the command line interface can be insecure.
+2026-12-20T21:55:26.8850236Z server_version
+2026-12-20T21:55:26.8850612Z 8.4.13
+2026-12-20T21:55:26.8871640Z mysql: [Warning] Using a password on the command line interface can be insecure.
+2026-12-20T21:55:26.9049524Z MySQL 8.4.13
+2026-12-20T21:55:26.9074173Z ##[group]Run mysql -h 127.0.0.1 -P 3306 -uroot -proot -e 'SET GLOBAL log_bin_trust_function_creators = 1;'
+2026-12-20T21:55:26.9074743Z [36;1mmysql -h 127.0.0.1 -P 3306 -uroot -proot -e 'SET GLOBAL log_bin_trust_function_creators = 1;'[0m
+2026-12-20T21:55:26.9096611Z shell: /usr/bin/bash -e {0}
+2026-12-20T21:55:26.9096854Z env:
+2026-12-20T21:55:26.9097058Z   DB_CONNECTION: mysql
+2026-12-20T21:55:26.9097440Z   DB_HOST: 127.0.0.1
+2026-12-20T21:55:26.9097665Z   DB_PORT: 3306
+2026-12-20T21:55:26.9097976Z   DB_DATABASE: clinicflow_test
+2026-12-20T21:55:26.9098215Z   DB_USERNAME: clinicflow
+2026-12-20T21:55:26.9098539Z   DB_PASSWORD: clinicflow
+2026-12-20T21:55:26.9098836Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T21:55:26.9099081Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T21:55:26.9099322Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T21:55:26.9099533Z ##[endgroup]
+2026-12-20T21:55:26.9152035Z mysql: [Warning] Using a password on the command line interface can be insecure.
+2026-12-20T21:55:26.9351163Z ##[group]Run composer install --prefer-dist --no-interaction --no-progress
+2026-12-20T21:55:26.9351588Z [36;1mcomposer install --prefer-dist --no-interaction --no-progress[0m
+2026-12-20T21:55:26.9371601Z shell: /usr/bin/bash -e {0}
+2026-12-20T21:55:26.9371884Z env:
+2026-12-20T21:55:26.9372083Z   DB_CONNECTION: mysql
+2026-12-20T21:55:26.9372348Z   DB_HOST: 127.0.0.1
+2026-12-20T21:55:26.9372561Z   DB_PORT: 3306
+2026-12-20T21:55:26.9372784Z   DB_DATABASE: clinicflow_test
+2026-12-20T21:55:26.9373034Z   DB_USERNAME: clinicflow
+2026-12-20T21:55:26.9373267Z   DB_PASSWORD: clinicflow
+2026-12-20T21:55:26.9373534Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T21:55:26.9373788Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T21:55:26.9374012Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T21:55:26.9374435Z ##[endgroup]
+2026-12-20T21:55:27.0358800Z Installing dependencies from lock file (including require-dev)
+2026-12-20T21:55:27.0392978Z Verifying lock file contents can be installed on current platform.
+2026-12-20T21:55:27.2129544Z Package operations: 106 installs, 0 updates, 0 removals
+2026-12-20T21:55:27.2133773Z   - Downloading doctrine/inflector (2.1.1)
+2026-12-20T21:55:27.2135451Z   - Downloading doctrine/lexer (3.0.3)
+2026-12-20T21:55:27.2137198Z   - Downloading dragonmantank/cron-expression (v3.6.1)
+2026-12-20T21:55:27.2139024Z   - Downloading symfony/polyfill-mbstring (v1.44.1)
+2026-12-20T21:55:27.2140200Z   - Downloading symfony/polyfill-deepclone (v1.44.1)
+2026-12-20T21:55:27.2141439Z   - Downloading symfony/deprecation-contracts (v3.8.1)
+2026-12-20T21:55:27.2142542Z   - Downloading symfony/http-foundation (v8.2.2)
+2026-12-20T21:55:27.2143867Z   - Downloading fruitcake/php-cors (v1.4.0)
+2026-12-20T21:55:27.2144977Z   - Downloading symfony/polyfill-php82 (v1.43.0)
+2026-12-20T21:55:27.2146031Z   - Downloading symfony/polyfill-php80 (v1.43.0)
+2026-12-20T21:55:27.2147586Z   - Downloading psr/http-message (2.0)
+2026-12-20T21:55:27.2148794Z   - Downloading psr/http-factory (1.1.0)
+2026-12-20T21:55:27.2149917Z   - Downloading psr/http-client (1.0.3)
+2026-12-20T21:55:27.2150560Z   - Downloading guzzlehttp/psr7 (3.7.0)
+2026-12-20T21:55:27.2151141Z   - Downloading guzzlehttp/promises (3.2.0)
+2026-12-20T21:55:27.2151661Z   - Downloading guzzlehttp/guzzle (8.8.1)
+2026-12-20T21:55:27.2152344Z   - Downloading guzzlehttp/uri-template (v2.0.1)
+2026-12-20T21:55:27.2153082Z   - Downloading laravel/pint (v1.33.0)
+2026-12-20T21:55:27.2153719Z   - Downloading symfony/polyfill-intl-normalizer (v1.43.0)
+2026-12-20T21:55:27.2154226Z   - Downloading symfony/polyfill-intl-grapheme (v1.44.1)
+2026-12-20T21:55:27.2154835Z   - Downloading symfony/polyfill-ctype (v1.37.0)
+2026-12-20T21:55:27.2155371Z   - Downloading symfony/string (v8.2.2)
+2026-12-20T21:55:27.2155973Z   - Downloading psr/container (2.0.2)
+2026-12-20T21:55:27.2156542Z   - Downloading symfony/service-contracts (v3.8.1)
+2026-12-20T21:55:27.2157047Z   - Downloading symfony/polyfill-php85 (v1.44.0)
+2026-12-20T21:55:27.2157871Z   - Downloading symfony/console (v8.2.2)
+2026-12-20T21:55:27.2158519Z   - Downloading voku/portable-ascii (2.1.1)
+2026-12-20T21:55:27.2159155Z   - Downloading phpoption/phpoption (1.10.0)
+2026-12-20T21:55:27.2159947Z   - Downloading graham-campbell/result-type (v1.2.0)
+2026-12-20T21:55:27.2160453Z   - Downloading vlucas/phpdotenv (v5.8.1)
+2026-12-20T21:55:27.2161075Z   - Downloading symfony/css-selector (v8.2.1)
+2026-12-20T21:55:27.2161676Z   - Downloading tijsverkoyen/css-to-inline-styles (v2.4.0)
+2026-12-20T21:55:27.2162169Z   - Downloading symfony/var-dumper (v8.2.1)
+2026-12-20T21:55:27.2162722Z   - Downloading symfony/uid (v8.2.1)
+2026-12-20T21:55:27.2163328Z   - Downloading symfony/routing (v8.2.2)
+2026-12-20T21:55:27.2163979Z   - Downloading symfony/process (v8.2.2)
+2026-12-20T21:55:27.2164517Z   - Downloading symfony/polyfill-php86 (v1.44.1)
+2026-12-20T21:55:27.2165018Z   - Downloading symfony/polyfill-php84 (v1.43.0)
+2026-12-20T21:55:27.2165551Z   - Downloading symfony/polyfill-intl-idn (v1.43.0)
+2026-12-20T21:55:27.2166161Z   - Downloading symfony/mime (v8.2.2)
+2026-12-20T21:55:27.2166646Z   - Downloading psr/event-dispatcher (1.0.0)
+2026-12-20T21:55:27.2167252Z   - Downloading symfony/event-dispatcher-contracts (v3.8.1)
+2026-12-20T21:55:27.2168081Z   - Downloading symfony/event-dispatcher (v8.2.1)
+2026-12-20T21:55:27.2168663Z   - Downloading psr/log (3.0.2)
+2026-12-20T21:55:27.2169345Z   - Downloading egulias/email-validator (4.0.5)
+2026-12-20T21:55:27.2169930Z   - Downloading symfony/mailer (v8.2.2)
+2026-12-20T21:55:27.2170607Z   - Downloading symfony/error-handler (v8.2.2)
+2026-12-20T21:55:27.2171118Z   - Downloading symfony/http-kernel (v8.2.2)
+2026-12-20T21:55:27.2171621Z   - Downloading symfony/finder (v8.2.2)
+2026-12-20T21:55:27.2172281Z   - Downloading ramsey/collection (2.1.1)
+2026-12-20T21:55:27.2172893Z   - Downloading brick/math (1.0.0)
+2026-12-20T21:55:27.2173628Z   - Downloading ramsey/uuid (4.10.0)
+2026-12-20T21:55:27.2174221Z   - Downloading psr/simple-cache (3.0.0)
+2026-12-20T21:55:27.2174981Z   - Downloading nunomaduro/termwind (v2.4.1)
+2026-12-20T21:55:27.2175588Z   - Downloading symfony/translation-contracts (v3.8.1)
+2026-12-20T21:55:27.2176246Z   - Downloading symfony/translation (v8.2.2)
+2026-12-20T21:55:27.2176658Z   - Downloading symfony/polyfill-time (v1.42.0)
+2026-12-20T21:55:27.2177205Z   - Downloading psr/clock (1.0.0)
+2026-12-20T21:55:27.2178153Z   - Downloading symfony/clock (v8.2.0)
+2026-12-20T21:55:27.2179015Z   - Downloading carbonphp/carbon-doctrine-types (3.2.1)
+2026-12-20T21:55:27.2179698Z   - Downloading nesbot/carbon (3.16.0)
+2026-12-20T21:55:27.2180339Z   - Downloading monolog/monolog (3.14.0)
+2026-12-20T21:55:27.2181043Z   - Downloading league/uri-interfaces (7.10.1)
+2026-12-20T21:55:27.2181579Z   - Downloading league/uri (7.10.1)
+2026-12-20T21:55:27.2182227Z   - Downloading league/mime-type-detection (1.17.0)
+2026-12-20T21:55:27.2182908Z   - Downloading league/flysystem-local (3.35.3)
+2026-12-20T21:55:27.2183414Z   - Downloading league/flysystem (3.36.0)
+2026-12-20T21:55:27.2184061Z   - Downloading nette/utils (v4.1.6)
+2026-12-20T21:55:27.2184789Z   - Downloading nette/schema (v1.4.0)
+2026-12-20T21:55:27.2185449Z   - Downloading dflydev/dot-access-data (v3.0.3)
+2026-12-20T21:55:27.2186013Z   - Downloading league/config (v1.2.0)
+2026-12-20T21:55:27.2186624Z   - Downloading league/commonmark (2.10.15)
+2026-12-20T21:55:27.2187545Z   - Downloading laravel/serializable-closure (v2.2.0)
+2026-12-20T21:55:27.2188174Z   - Downloading laravel/prompts (v0.3.29)
+2026-12-20T21:55:27.2188678Z   - Downloading laravel/framework (v13.48.0)
+2026-12-20T21:55:27.2189222Z   - Downloading laravel/sanctum (v4.5.0)
+2026-12-20T21:55:27.2189991Z   - Downloading nikic/php-parser (v5.10.0)
+2026-12-20T21:55:27.2190630Z   - Downloading psy/psysh (v0.12.24)
+2026-12-20T21:55:27.2191266Z   - Downloading laravel/tinker (v3.2.0)
+2026-12-20T21:55:27.2191863Z   - Downloading livewire/livewire (v3.8.15)
+2026-12-20T21:55:27.2192544Z   - Downloading filp/whoops (2.19.5)
+2026-12-20T21:55:27.2193137Z   - Downloading nunomaduro/collision (v8.9.6)
+2026-12-20T21:55:27.2193802Z   - Downloading phpstan/phpstan (2.4.0)
+2026-12-20T21:55:27.2194860Z   - Downloading staabm/side-effects-detector (1.0.5)
+2026-12-20T21:55:27.2195471Z   - Downloading sebastian/version (6.0.2)
+2026-12-20T21:55:27.2195943Z   - Downloading sebastian/type (6.0.4)
+2026-12-20T21:55:27.2196606Z   - Downloading sebastian/recursion-context (7.0.1)
+2026-12-20T21:55:27.2197139Z   - Downloading sebastian/object-reflector (5.0.0)
+2026-12-20T21:55:27.2198070Z   - Downloading sebastian/object-enumerator (7.0.0)
+2026-12-20T21:55:27.2198577Z   - Downloading sebastian/global-state (8.0.3)
+2026-12-20T21:55:27.2199232Z   - Downloading sebastian/exporter (7.0.3)
+2026-12-20T21:55:27.2199881Z   - Downloading sebastian/environment (8.1.2)
+2026-12-20T21:55:27.2200306Z   - Downloading sebastian/diff (7.0.1)
+2026-12-20T21:55:27.2201008Z   - Downloading sebastian/comparator (7.1.9)
+2026-12-20T21:55:27.2201451Z   - Downloading sebastian/cli-parser (4.2.1)
+2026-12-20T21:55:27.2202342Z   - Downloading phpunit/php-timer (8.0.0)
+2026-12-20T21:55:27.2202905Z   - Downloading phpunit/php-text-template (5.0.1)
+2026-12-20T21:55:27.2203351Z   - Downloading phpunit/php-invoker (6.0.0)
+2026-12-20T21:55:27.2203896Z   - Downloading phpunit/php-file-iterator (6.0.2)
+2026-12-20T21:55:27.2204604Z   - Downloading theseer/tokenizer (2.0.1)
+2026-12-20T21:55:27.2205299Z   - Downloading sebastian/lines-of-code (4.0.1)
+2026-12-20T21:55:27.2206000Z   - Downloading sebastian/complexity (5.0.1)
+2026-12-20T21:55:27.2206624Z   - Downloading phpunit/php-code-coverage (12.5.10)
+2026-12-20T21:55:27.2207619Z   - Downloading phar-io/version (3.2.1)
+2026-12-20T21:55:27.2208068Z   - Downloading phar-io/manifest (2.0.4)
+2026-12-20T21:55:27.2208700Z   - Downloading phpunit/phpunit (12.5.50)
+2026-12-20T21:55:29.2068176Z   - Installing doctrine/inflector (2.1.1): Extracting archive
+2026-12-20T21:55:29.2081692Z   - Installing doctrine/lexer (3.0.3): Extracting archive
+2026-12-20T21:55:29.2085679Z   - Installing dragonmantank/cron-expression (v3.6.1): Extracting archive
+2026-12-20T21:55:29.2089772Z   - Installing symfony/polyfill-mbstring (v1.44.1): Extracting archive
+2026-12-20T21:55:29.2093383Z   - Installing symfony/polyfill-deepclone (v1.44.1): Extracting archive
+2026-12-20T21:55:29.2097780Z   - Installing symfony/deprecation-contracts (v3.8.1): Extracting archive
+2026-12-20T21:55:29.2101542Z   - Installing symfony/http-foundation (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2105692Z   - Installing fruitcake/php-cors (v1.4.0): Extracting archive
+2026-12-20T21:55:29.2109561Z   - Installing symfony/polyfill-php82 (v1.43.0): Extracting archive
+2026-12-20T21:55:29.2113512Z   - Installing symfony/polyfill-php80 (v1.43.0): Extracting archive
+2026-12-20T21:55:29.2117094Z   - Installing psr/http-message (2.0): Extracting archive
+2026-12-20T21:55:29.2118884Z   - Installing psr/http-factory (1.1.0): Extracting archive
+2026-12-20T21:55:29.2120205Z   - Installing psr/http-client (1.0.3): Extracting archive
+2026-12-20T21:55:29.2121349Z   - Installing guzzlehttp/psr7 (3.7.0): Extracting archive
+2026-12-20T21:55:29.2122147Z   - Installing guzzlehttp/promises (3.2.0): Extracting archive
+2026-12-20T21:55:29.2123422Z   - Installing guzzlehttp/guzzle (8.8.1): Extracting archive
+2026-12-20T21:55:29.2124030Z   - Installing guzzlehttp/uri-template (v2.0.1): Extracting archive
+2026-12-20T21:55:29.2125119Z   - Installing laravel/pint (v1.33.0): Extracting archive
+2026-12-20T21:55:29.2125957Z   - Installing symfony/polyfill-intl-normalizer (v1.43.0): Extracting archive
+2026-12-20T21:55:29.2126633Z   - Installing symfony/polyfill-intl-grapheme (v1.44.1): Extracting archive
+2026-12-20T21:55:29.2127691Z   - Installing symfony/polyfill-ctype (v1.37.0): Extracting archive
+2026-12-20T21:55:29.2128699Z   - Installing symfony/string (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2129442Z   - Installing psr/container (2.0.2): Extracting archive
+2026-12-20T21:55:29.2130467Z   - Installing symfony/service-contracts (v3.8.1): Extracting archive
+2026-12-20T21:55:29.2131079Z   - Installing symfony/polyfill-php85 (v1.44.0): Extracting archive
+2026-12-20T21:55:29.2132062Z   - Installing symfony/console (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2132690Z   - Installing voku/portable-ascii (2.1.1): Extracting archive
+2026-12-20T21:55:29.2133700Z   - Installing phpoption/phpoption (1.10.0): Extracting archive
+2026-12-20T21:55:29.2134372Z   - Installing graham-campbell/result-type (v1.2.0): Extracting archive
+2026-12-20T21:55:29.2135199Z   - Installing vlucas/phpdotenv (v5.8.1): Extracting archive
+2026-12-20T21:55:29.2136273Z   - Installing symfony/css-selector (v8.2.1): Extracting archive
+2026-12-20T21:55:29.2136971Z   - Installing tijsverkoyen/css-to-inline-styles (v2.4.0): Extracting archive
+2026-12-20T21:55:29.2138133Z   - Installing symfony/var-dumper (v8.2.1): Extracting archive
+2026-12-20T21:55:29.2139137Z   - Installing symfony/uid (v8.2.1): Extracting archive
+2026-12-20T21:55:29.2139785Z   - Installing symfony/routing (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2140889Z   - Installing symfony/process (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2141460Z   - Installing symfony/polyfill-php86 (v1.44.1): Extracting archive
+2026-12-20T21:55:29.2142469Z   - Installing symfony/polyfill-php84 (v1.43.0): Extracting archive
+2026-12-20T21:55:29.2143222Z   - Installing symfony/polyfill-intl-idn (v1.43.0): Extracting archive
+2026-12-20T21:55:29.2144193Z   - Installing symfony/mime (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2144860Z   - Installing psr/event-dispatcher (1.0.0): Extracting archive
+2026-12-20T21:55:29.2145911Z   - Installing symfony/event-dispatcher-contracts (v3.8.1): Extracting archive
+2026-12-20T21:55:29.2146512Z   - Installing symfony/event-dispatcher (v8.2.1): Extracting archive
+2026-12-20T21:55:29.2147431Z   - Installing psr/log (3.0.2): Extracting archive
+2026-12-20T21:55:29.2148603Z   - Installing egulias/email-validator (4.0.5): Extracting archive
+2026-12-20T21:55:29.2149320Z   - Installing symfony/mailer (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2150183Z   - Installing symfony/error-handler (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2150885Z   - Installing symfony/http-kernel (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2151592Z   - Installing symfony/finder (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2152324Z   - Installing ramsey/collection (2.1.1): Extracting archive
+2026-12-20T21:55:29.2153085Z   - Installing brick/math (1.0.0): Extracting archive
+2026-12-20T21:55:29.2153723Z   - Installing ramsey/uuid (4.10.0): Extracting archive
+2026-12-20T21:55:29.2154432Z   - Installing psr/simple-cache (3.0.0): Extracting archive
+2026-12-20T21:55:29.2155151Z   - Installing nunomaduro/termwind (v2.4.1): Extracting archive
+2026-12-20T21:55:29.2156002Z   - Installing symfony/translation-contracts (v3.8.1): Extracting archive
+2026-12-20T21:55:29.2156699Z   - Installing symfony/translation (v8.2.2): Extracting archive
+2026-12-20T21:55:29.2157988Z   - Installing symfony/polyfill-time (v1.42.0): Extracting archive
+2026-12-20T21:55:29.2158624Z   - Installing psr/clock (1.0.0): Extracting archive
+2026-12-20T21:55:29.2159343Z   - Installing symfony/clock (v8.2.0): Extracting archive
+2026-12-20T21:55:29.2160146Z   - Installing carbonphp/carbon-doctrine-types (3.2.1): Extracting archive
+2026-12-20T21:55:29.2160882Z   - Installing nesbot/carbon (3.16.0): Extracting archive
+2026-12-20T21:55:29.2161631Z   - Installing monolog/monolog (3.14.0): Extracting archive
+2026-12-20T21:55:29.2162405Z   - Installing league/uri-interfaces (7.10.1): Extracting archive
+2026-12-20T21:55:29.2163119Z   - Installing league/uri (7.10.1): Extracting archive
+2026-12-20T21:55:29.2163891Z   - Installing league/mime-type-detection (1.17.0): Extracting archive
+2026-12-20T21:55:29.2164646Z   - Installing league/flysystem-local (3.35.3): Extracting archive
+2026-12-20T21:55:29.2165720Z   - Installing league/flysystem (3.36.0): Extracting archive
+2026-12-20T21:55:29.2166249Z   - Installing nette/utils (v4.1.6): Extracting archive
+2026-12-20T21:55:29.2166984Z   - Installing nette/schema (v1.4.0): Extracting archive
+2026-12-20T21:55:29.2168315Z   - Installing dflydev/dot-access-data (v3.0.3): Extracting archive
+2026-12-20T21:55:29.2168871Z   - Installing league/config (v1.2.0): Extracting archive
+2026-12-20T21:55:29.2169633Z   - Installing league/commonmark (2.10.15): Extracting archive
+2026-12-20T21:55:29.2170383Z   - Installing laravel/serializable-closure (v2.2.0): Extracting archive
+2026-12-20T21:55:29.2171051Z   - Installing laravel/prompts (v0.3.29): Extracting archive
+2026-12-20T21:55:29.2171762Z   - Installing laravel/framework (v13.48.0): Extracting archive
+2026-12-20T21:55:29.2172465Z   - Installing laravel/sanctum (v4.5.0): Extracting archive
+2026-12-20T21:55:29.2173185Z   - Installing nikic/php-parser (v5.10.0): Extracting archive
+2026-12-20T21:55:29.2173920Z   - Installing psy/psysh (v0.12.24): Extracting archive
+2026-12-20T21:55:29.2174704Z   - Installing laravel/tinker (v3.2.0): Extracting archive
+2026-12-20T21:55:29.2175423Z   - Installing livewire/livewire (v3.8.15): Extracting archive
+2026-12-20T21:55:29.2176246Z   - Installing filp/whoops (2.19.5): Extracting archive
+2026-12-20T21:55:29.2176955Z   - Installing nunomaduro/collision (v8.9.6): Extracting archive
+2026-12-20T21:55:29.2178370Z   - Installing phpstan/phpstan (2.4.0): Extracting archive
+2026-12-20T21:55:29.2178923Z   - Installing staabm/side-effects-detector (1.0.5): Extracting archive
+2026-12-20T21:55:29.2179675Z   - Installing sebastian/version (6.0.2): Extracting archive
+2026-12-20T21:55:29.2180839Z   - Installing sebastian/type (6.0.4): Extracting archive
+2026-12-20T21:55:29.2181456Z   - Installing sebastian/recursion-context (7.0.1): Extracting archive
+2026-12-20T21:55:29.2182221Z   - Installing sebastian/object-reflector (5.0.0): Extracting archive
+2026-12-20T21:55:29.2182922Z   - Installing sebastian/object-enumerator (7.0.0): Extracting archive
+2026-12-20T21:55:29.2183683Z   - Installing sebastian/global-state (8.0.3): Extracting archive
+2026-12-20T21:55:29.2184848Z   - Installing sebastian/exporter (7.0.3): Extracting archive
+2026-12-20T21:55:29.2185569Z   - Installing sebastian/environment (8.1.2): Extracting archive
+2026-12-20T21:55:29.2186301Z   - Installing sebastian/diff (7.0.1): Extracting archive
+2026-12-20T21:55:29.2187475Z   - Installing sebastian/comparator (7.1.9): Extracting archive
+2026-12-20T21:55:29.2188229Z   - Installing sebastian/cli-parser (4.2.1): Extracting archive
+2026-12-20T21:55:29.2189324Z   - Installing phpunit/php-timer (8.0.0): Extracting archive
+2026-12-20T21:55:29.2190066Z   - Installing phpunit/php-text-template (5.0.1): Extracting archive
+2026-12-20T21:55:29.2191130Z   - Installing phpunit/php-invoker (6.0.0): Extracting archive
+2026-12-20T21:55:29.2191694Z   - Installing phpunit/php-file-iterator (6.0.2): Extracting archive
+2026-12-20T21:55:29.2192471Z   - Installing theseer/tokenizer (2.0.1): Extracting archive
+2026-12-20T21:55:29.2193530Z   - Installing sebastian/lines-of-code (4.0.1): Extracting archive
+2026-12-20T21:55:29.2194028Z   - Installing sebastian/complexity (5.0.1): Extracting archive
+2026-12-20T21:55:29.2194862Z   - Installing phpunit/php-code-coverage (12.5.10): Extracting archive
+2026-12-20T21:55:29.2195517Z   - Installing phar-io/version (3.2.1): Extracting archive
+2026-12-20T21:55:29.2196241Z   - Installing phar-io/manifest (2.0.4): Extracting archive
+2026-12-20T21:55:29.2196966Z   - Installing phpunit/phpunit (12.5.50): Extracting archive
+2026-12-20T21:55:30.3477136Z Generating optimized autoload files
+2026-12-20T21:55:31.0008370Z > Illuminate\Foundation\ComposerScripts::postAutoloadDump
+2026-12-20T21:55:31.0114790Z > @php artisan package:discover --ansi
+2026-12-20T21:55:31.1428872Z 
+2026-12-20T21:55:31.1429910Z   [37;44m INFO [39;49m Discovering packages.  
+2026-12-20T21:55:31.1430256Z 
+2026-12-20T21:55:31.1452088Z   laravel/sanctum [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+2026-12-20T21:55:31.1455054Z   laravel/tinker [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+2026-12-20T21:55:31.1458202Z   livewire/livewire [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+2026-12-20T21:55:31.1461298Z   nesbot/carbon [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+2026-12-20T21:55:31.1463710Z   nunomaduro/collision [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+2026-12-20T21:55:31.1465830Z   nunomaduro/termwind [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+2026-12-20T21:55:31.1466796Z 
+2026-12-20T21:55:31.1537060Z 81 packages you are using are looking for funding.
+2026-12-20T21:55:31.1538042Z Use the `composer fund` command to find out more!
+2026-12-20T21:55:31.1724859Z ##[group]Run cp .env.example .env
+2026-12-20T21:55:31.1725181Z [36;1mcp .env.example .env[0m
+2026-12-20T21:55:31.1725442Z [36;1mphp artisan key:generate --ansi[0m
+2026-12-20T21:55:31.1753826Z shell: /usr/bin/bash -e {0}
+2026-12-20T21:55:31.1754086Z env:
+2026-12-20T21:55:31.1754344Z   DB_CONNECTION: mysql
+2026-12-20T21:55:31.1754568Z   DB_HOST: 127.0.0.1
+2026-12-20T21:55:31.1754794Z   DB_PORT: 3306
+2026-12-20T21:55:31.1755076Z   DB_DATABASE: clinicflow_test
+2026-12-20T21:55:31.1755320Z   DB_USERNAME: clinicflow
+2026-12-20T21:55:31.1755563Z   DB_PASSWORD: clinicflow
+2026-12-20T21:55:31.1755811Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T21:55:31.1756041Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T21:55:31.1756296Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T21:55:31.1756506Z ##[endgroup]
+2026-12-20T21:55:31.3077548Z 
+2026-12-20T21:55:31.3078235Z   [37;44m INFO [39;49m Application key set successfully.  
+2026-12-20T21:55:31.3078854Z 
+2026-12-20T21:55:31.3160361Z ##[group]Run ./vendor/bin/pint --test
+2026-12-20T21:55:31.3160659Z [36;1m./vendor/bin/pint --test[0m
+2026-12-20T21:55:31.3181577Z shell: /usr/bin/bash -e {0}
+2026-12-20T21:55:31.3181855Z env:
+2026-12-20T21:55:31.3182123Z   DB_CONNECTION: mysql
+2026-12-20T21:55:31.3182347Z   DB_HOST: 127.0.0.1
+2026-12-20T21:55:31.3182583Z   DB_PORT: 3306
+2026-12-20T21:55:31.3182810Z   DB_DATABASE: clinicflow_test
+2026-12-20T21:55:31.3183057Z   DB_USERNAME: clinicflow
+2026-12-20T21:55:31.3183297Z   DB_PASSWORD: clinicflow
+2026-12-20T21:55:31.3183526Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T21:55:31.3183774Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T21:55:31.3184051Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T21:55:31.3184272Z ##[endgroup]
+2026-12-20T21:55:31.4949451Z 
+2026-12-20T21:55:32.0132991Z   ............................................................................
+2026-12-20T21:55:32.8950555Z   ............................................................................
+2026-12-20T21:55:34.3731735Z   ............................................................................
+2026-12-20T21:55:36.6864918Z   ............................................................................
+2026-12-20T21:55:38.7846793Z   .......⨯....................................................................
+2026-12-20T21:55:40.4964783Z   ............................................................................
+2026-12-20T21:55:40.6220250Z   .......
+2026-12-20T21:55:40.6220510Z 
+2026-12-20T21:55:40.6220830Z   ──────────────────────────────────────────────────────────────────── Laravel  
+2026-12-20T21:55:40.6221304Z     FAIL   .......................................... 463 files, 1 style issue  
+2026-12-20T21:55:40.6226235Z   ⨯ app/Livewire/ReceptionDesk.php unary_operator_spaces, not_operator_with_s…  
+2026-12-20T21:55:40.6226583Z 
+2026-12-20T21:55:40.6323100Z ##[error]Process completed with exit code 1.
+2026-12-20T21:55:40.6421073Z Post job cleanup.
+2026-12-20T21:55:40.7084430Z [command]/usr/bin/git version
+2026-12-20T21:55:40.7111406Z git version 2.56.1
+2026-12-20T21:55:40.7136033Z Temporarily overriding HOME='/home/runner/work/_temp/2998ba42-7f91-441b-8c12-24ba3213a756' before making global git config changes
+2026-12-20T21:55:40.7137564Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T21:55:40.7140800Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Clinic/Clinic
+2026-12-20T21:55:40.7166284Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T21:55:40.7190595Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T21:55:40.7347802Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T21:55:40.7379400Z http.https://github.com/.extraheader
+2026-12-20T21:55:40.7386702Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-20T21:55:40.7434720Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T21:55:40.7584687Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T21:55:40.7604940Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T21:55:40.7856495Z Print service container logs: 8d4100519ef2449ea9f13e0db7b08cb2_mysql84_97d394
+2026-12-20T21:55:40.7860845Z ##[command]/usr/bin/docker logs --details 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:40.7961951Z  2026-12-20T21:55:06.471921Z 0 [System] [MY-015017] [Server] MySQL Server Initialization - start.
+2026-12-20T21:55:40.7962619Z  2026-12-20 21:55:06+00:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.4.13.1-1.el9 started.
+2026-12-20T21:55:40.7963397Z  2026-12-20T21:55:06.472828Z 0 [System] [MY-013169] [Server] /usr/sbin/mysqld (mysqld 8.4.13) initializing of server in progress as process 80
+2026-12-20T21:55:40.7964019Z  2026-12-20T21:55:06.472830Z 0 [System] [MY-015150] [Server] Server version with update: '8.4.13.1'
+2026-12-20T21:55:40.7964512Z  2026-12-20T21:55:06.475844Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-20T21:55:40.7965049Z  2026-12-20T21:55:06.579351Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-20T21:55:40.7965686Z  2026-12-20T21:55:07.010335Z 6 [Warning] [MY-010453] [Server] root@localhost is created with an empty password ! Please consider switching off the --initialize-insecure option.
+2026-12-20T21:55:40.7966339Z  2026-12-20T21:55:08.339796Z 0 [System] [MY-015018] [Server] MySQL Server Initialization - end.
+2026-12-20T21:55:40.7966810Z  2026-12-20T21:55:08.368463Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-20T21:55:40.7967271Z  2026-12-20T21:55:08.575778Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.4.13) starting as process 121
+2026-12-20T21:55:40.7968081Z  2026-12-20T21:55:08.575782Z 0 [System] [MY-015150] [Server] Server version with update: '8.4.13.1'
+2026-12-20T21:55:40.7968567Z  2026-12-20T21:55:08.585165Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-20T21:55:40.7969020Z  2026-12-20T21:55:08.729530Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-20T21:55:40.7969486Z  2026-12-20T21:55:08.885548Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-20T21:55:40.7970109Z  2026-12-20T21:55:08.885564Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-20T21:55:40.7971013Z  2026-12-20T21:55:08.886631Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-20T21:55:40.7971787Z  2026-12-20T21:55:08.898138Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Socket: /var/run/mysqld/mysqlx.sock
+2026-12-20T21:55:40.7972565Z  2026-12-20T21:55:08.898184Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.13'  socket: '/var/run/mysqld/mysqld.sock'  port: 0  MySQL Community Server - GPL.
+2026-12-20T21:55:40.7973363Z  2026-12-20T21:55:09.650346Z 13 [System] [MY-013172] [Server] Received SHUTDOWN from user root. Shutting down mysqld (Version: 8.4.13).
+2026-12-20T21:55:40.7974276Z  2026-12-20T21:55:10.364989Z 0 [System] [MY-010910] [Server] /usr/sbin/mysqld: Shutdown complete (mysqld 8.4.13)  MySQL Community Server - GPL.
+2026-12-20T21:55:40.7974955Z  2026-12-20T21:55:10.364997Z 0 [System] [MY-015016] [Server] MySQL Server - end.
+2026-12-20T21:55:40.7975424Z  2026-12-20T21:55:10.661767Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-20T21:55:40.7975875Z  2026-12-20T21:55:10.865569Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.4.13) starting as process 1
+2026-12-20T21:55:40.7976357Z  2026-12-20T21:55:10.865573Z 0 [System] [MY-015150] [Server] Server version with update: '8.4.13.1'
+2026-12-20T21:55:40.7976817Z  2026-12-20T21:55:10.869078Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-20T21:55:40.7977262Z  2026-12-20T21:55:10.968612Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-20T21:55:40.7978008Z  2026-12-20T21:55:11.108469Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-20T21:55:40.7978948Z  2026-12-20T21:55:11.108486Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-20T21:55:40.7979843Z  2026-12-20T21:55:11.109490Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-20T21:55:40.7980808Z  2026-12-20T21:55:11.124059Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+2026-12-20T21:55:40.7981605Z  2026-12-20T21:55:11.124093Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.13'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.
+2026-12-20T21:55:40.7982339Z  2026-12-20 21:55:06+00:00 [Note] [Entrypoint]: Switching to dedicated user 'mysql'
+2026-12-20T21:55:40.7982808Z  2026-12-20 21:55:06+00:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.4.13.1-1.el9 started.
+2026-12-20T21:55:40.7983501Z  2026-12-20 21:55:06+00:00 [Note] [Entrypoint]: Initializing database files
+2026-12-20T21:55:40.7983865Z  2026-12-20 21:55:08+00:00 [Note] [Entrypoint]: Database files initialized
+2026-12-20T21:55:40.7984210Z  2026-12-20 21:55:08+00:00 [Note] [Entrypoint]: Starting temporary server
+2026-12-20T21:55:40.7984590Z  2026-12-20 21:55:08+00:00 [Note] [Entrypoint]: Temporary server started.
+2026-12-20T21:55:40.7984940Z  '/var/lib/mysql/mysql.sock' -> '/var/run/mysqld/mysqld.sock'
+2026-12-20T21:55:40.7985360Z  2026-12-20 21:55:09+00:00 [Note] [Entrypoint]: Creating database clinicflow_test
+2026-12-20T21:55:40.7985748Z  2026-12-20 21:55:09+00:00 [Note] [Entrypoint]: Creating user clinicflow
+2026-12-20T21:55:40.7986159Z  2026-12-20 21:55:09+00:00 [Note] [Entrypoint]: Giving user clinicflow access to schema clinicflow_test
+2026-12-20T21:55:40.7986536Z  
+2026-12-20T21:55:40.7986784Z  2026-12-20 21:55:09+00:00 [Note] [Entrypoint]: Stopping temporary server
+2026-12-20T21:55:40.7987185Z  2026-12-20 21:55:10+00:00 [Note] [Entrypoint]: Temporary server stopped
+2026-12-20T21:55:40.7987642Z  
+2026-12-20T21:55:40.7987915Z  2026-12-20 21:55:10+00:00 [Note] [Entrypoint]: MySQL init process done. Ready for start up.
+2026-12-20T21:55:40.7988274Z  
+2026-12-20T21:55:40.7992193Z Stop and remove container: 8d4100519ef2449ea9f13e0db7b08cb2_mysql84_97d394
+2026-12-20T21:55:40.7995298Z ##[command]/usr/bin/docker rm --force 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:41.7379519Z 15af7a8417a2fc9e907b092567dc3ca636f9a0dd14893e83565bfa6d492e5c2b
+2026-12-20T21:55:41.7397180Z Remove container network: github_network_ec0d6d928ada46e68f41d2ad171012aa
+2026-12-20T21:55:41.7400713Z ##[command]/usr/bin/docker network rm github_network_ec0d6d928ada46e68f41d2ad171012aa
+2026-12-20T21:55:41.8347216Z github_network_ec0d6d928ada46e68f41d2ad171012aa
+2026-12-20T21:55:41.8401490Z Cleaning up orphan processes
+2026-12-20T21:55:41.8668883Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
