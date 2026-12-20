@@ -110,6 +110,13 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     // one the API's staff routes carry.
     Route::get('app/admin/{provider}', ClinicAdmin::class)->name('admin');
 
+    // The same setup screen, opened on one section at a time: the clinic's own details,
+    // its branches, its specialties, its services and its reminders. The clinic comes
+    // from the signed-in person, so the URL stays short and every old link still answers.
+    Route::get('app/settings/{section?}', ClinicAdmin::class)
+        ->whereIn('section', ['clinic', 'branches', 'specialties', 'services', 'notifications'])
+        ->name('settings');
+
     // The money, from the ledger. Opening it is the `provider_reports` gate's decision.
     Route::get('app/finance/{provider}/{branch?}', FinanceScreen::class)->name('finance');
 

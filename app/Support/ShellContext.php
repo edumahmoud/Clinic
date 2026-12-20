@@ -137,10 +137,42 @@ final class ShellContext
         }
 
         if ($supervisor) {
+            // The settings open as one section that carries its own five pages: the sidebar
+            // lists them under it and every page is the same setup screen on one section.
+            $onSettings = request()->routeIs('settings');
+            $section = $onSettings ? (string) (request()->route('section') ?? 'clinic') : '';
+
             $admin[] = [
-                'label' => __('app.nav.admin'),
-                'route' => route('admin', ['provider' => $provider]),
-                'active' => request()->routeIs('admin') && request()->query('view') !== 'team',
+                'label' => __('app.nav.settings'),
+                'route' => route('settings'),
+                'active' => $onSettings,
+                'children' => [
+                    [
+                        'label' => __('app.nav.settings_clinic'),
+                        'route' => route('settings', ['section' => 'clinic']),
+                        'active' => $section === 'clinic',
+                    ],
+                    [
+                        'label' => __('app.nav.settings_branches'),
+                        'route' => route('settings', ['section' => 'branches']),
+                        'active' => $section === 'branches',
+                    ],
+                    [
+                        'label' => __('app.nav.settings_specialties'),
+                        'route' => route('settings', ['section' => 'specialties']),
+                        'active' => $section === 'specialties',
+                    ],
+                    [
+                        'label' => __('app.nav.settings_services'),
+                        'route' => route('settings', ['section' => 'services']),
+                        'active' => $section === 'services',
+                    ],
+                    [
+                        'label' => __('app.nav.settings_notifications'),
+                        'route' => route('settings', ['section' => 'notifications']),
+                        'active' => $section === 'notifications',
+                    ],
+                ],
             ];
             $admin[] = [
                 'label' => __('app.nav.team'),

@@ -53,9 +53,22 @@
                 @if ($groupItems !== [])
                     <span class="nav-title">{{ $label }}</span>
                     @foreach ($groupItems as $item)
-                        <a href="{{ $item['route'] }}" @class(['is-active' => $item['active']])>
-                            <span class="dot"></span> {{ $item['label'] }}
-                        </a>
+                        @if (($item['children'] ?? []) === [])
+                            <a href="{{ $item['route'] }}" @class(['is-active' => $item['active']])>
+                                <span class="dot"></span> {{ $item['label'] }}
+                            </a>
+                        @else
+                            <details class="nav-group" @if ($item['active']) open @endif>
+                                <summary @class(['is-active' => $item['active']])>
+                                    <span class="dot"></span> {{ $item['label'] }}
+                                </summary>
+                                @foreach ($item['children'] as $child)
+                                    <a href="{{ $child['route'] }}" @class(['nav-child', 'is-active' => $child['active']])>
+                                        <span class="dot"></span> {{ $child['label'] }}
+                                    </a>
+                                @endforeach
+                            </details>
+                        @endif
                     @endforeach
                 @endif
             @endforeach

@@ -6,6 +6,7 @@ namespace App\Livewire;
 
 use App\Audit\AuditLog;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
+use App\Membership\Workspace;
 use App\Models\User;
 use App\Notifications\Outbox;
 use App\Services\DoctorRegistration;
@@ -39,6 +40,15 @@ final class ClinicAdmin extends Component
     use WithFileUploads;
 
     public string $provider = '';
+
+    /**
+     * Which settings section this page shows. `all` is the whole setup screen the old
+     * admin URL still opens; the five section names are the pages the sidebar links to.
+     */
+    public string $section = 'all';
+
+    /** The hours before a visit the clinic reminds the patient, as the form shows them. */
+    public string $reminderHours = '';
 
     #[Validate('required|string|min:2|max:20')]
     public string $branchCode = '';
@@ -156,15 +166,139 @@ final class ClinicAdmin extends Component
      */
     public array $suspendInfo = [];
 
-    public function mount(string $provider): void
+    public function mount(?string $provider = null, ?string $section = null): void
     {
-        $this->provider = $provider;
+        $this->section = $section === null || $section === '' ? 'all' : $section;
 
-        Gate::authorize('provider_staff', [$provider]);
+        $resolved = $provider === null || $provider === '' ? $this->ownProvider() : $provider;
 
-        $identity = Branding::signInIdentity($provider);
+        if ($resolved === null) {
+            abort(403);
+        }
+
+        $this->provider = $resolved;
+
+        Gate::authorize('provider_staff', [$resolved]);
+
+        $identity = Branding::signInIdentity($resolved);
         $this->logoSize = $identity['size'];
         $this->logoPosition = $identity['position'];
+        $this->reminderHours = self::hoursToText(
+            DB::table('providers')->where('id', $resolved)->value('reminder_hours')
+        );
+    }
+
+    /**
+     * The clinic whose settings a member opens when the URL names none.
+     */
+    private function ownProvider(): ?string
+    {
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            return null;
+        }
+
+        $entries = (new Workspace)->forUser((string) $user->id);
+
+        if ($entries === []) {
+            return null;
+        }
+
+        $first = $entries[0];
+
+        return isset($first['provider_id']) && is_string($first['provider_id']) && $first['provider_id'] !== ''
+            ? $first['provider_id']
+            : null;
+    }
+
+    /**
+     * The stored reminder hours as the form's comma-separated text.
+     */
+    private static function hoursToText(mixed $stored): string
+    {
+        if (! is_string($stored) || $stored === '') {
+            return '';
+        }
+
+        /** @var mixed $decoded */
+        $decoded = json_decode($stored, true);
+
+        if (! is_array($decoded)) {
+            return '';
+        }
+
+        $hours = [];
+
+        foreach ($decoded as $value) {
+            if (is_int($value)) {
+                $hours[] = (string) $value;
+            } elseif (is_string($value) && $value !== '' && ctype_digit($value)) {
+                $hours[] = (string) (int) $value;
+            }
+        }
+
+        return implode(', ', $hours);
+    }
+
+    /**
+     * The heading a section page carries, or null for the whole setup screen.
+     */
+    private function sectionHeading(): ?string
+    {
+        return match ($this->section) {
+            'clinic' => (string) __('app.nav.settings_clinic'),
+            'branches' => (string) __('app.nav.settings_branches'),
+            'specialties' => (string) __('app.nav.settings_specialties'),
+            'services' => (string) __('app.nav.settings_services'),
+            'notifications' => (string) __('app.nav.settings_notifications'),
+            default => null,
+        };
+    }
+
+    /**
+     * The hours before a visit the clinic wants the patient reminded, kept as a short
+     * list of whole hours on the provider, the same column the reminder job reads.
+     */
+    public function saveReminderHours(): void
+    {
+        if (! $this->claimOnce('save-reminder-hours')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+
+        $hours = [];
+
+        foreach (explode(',', $this->reminderHours) as $part) {
+            $part = trim($part);
+
+            if ($part === '') {
+                continue;
+            }
+
+            if (! ctype_digit($part) || (int) $part < 1 || (int) $part > 168) {
+                $this->refusal = (string) __('app.admin.reminder_hours_invalid');
+
+                return;
+            }
+
+            $hours[] = (int) $part;
+        }
+
+        $hours = array_values(array_unique($hours));
+        sort($hours);
+
+        DB::table('providers')
+            ->where('id', $this->provider)
+            ->update([
+                'reminder_hours' => $hours === [] ? null : (string) json_encode($hours),
+                'updated_at' => now(),
+            ]);
+
+        $this->reminderHours = implode(', ', array_map(static fn (int $hour): string => (string) $hour, $hours));
+        $this->notice = (string) __('app.admin.reminder_hours_saved');
     }
 
     /**
@@ -924,6 +1058,8 @@ final class ClinicAdmin extends Component
             'specialties' => $specialties,
             'members' => $members,
             'offerings' => $offerings,
+            'section' => $this->section,
+            'sectionHeading' => $this->sectionHeading(),
         ]);
     }
 }

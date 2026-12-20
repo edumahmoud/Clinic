@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Web;
+
+use App\Livewire\ClinicAdmin;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Livewire\Livewire;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The settings open as five pages, one section each, under one sidebar entry. Every page
+ * is the same setup screen on one section, and the old admin URL still shows all of it.
+ */
+final class SettingsScreenTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_the_settings_open_on_the_clinic_details(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $this->get('/app/settings')
+            ->assertOk()
+            ->assertSee('id="logoSize"', false)
+            ->assertDontSee('id="serviceCode"', false)
+            ->assertSee('/app/settings/branches', false);
+    }
+
+    public function test_each_section_shows_its_own_card_and_no_other(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $sections = [
+            'clinic' => 'id="logoSize"',
+            'branches' => 'id="branchCode"',
+            'specialties' => 'id="specialtyName"',
+            'services' => 'id="serviceCode"',
+            'notifications' => 'id="reminderHours"',
+        ];
+
+        foreach ($sections as $section => $marker) {
+            $response = $this->get('/app/settings/'.$section)->assertOk();
+            $response->assertSee($marker, false);
+
+            foreach ($sections as $other => $otherMarker) {
+                if ($other === $section) {
+                    continue;
+                }
+
+                $response->assertDontSee($otherMarker, false);
+            }
+        }
+    }
+
+    public function test_the_old_admin_url_still_shows_the_whole_screen(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        $this->get('/app/admin/'.$provider)
+            ->assertOk()
+            ->assertSee('id="logoSize"', false)
+            ->assertSee('id="branchCode"', false)
+            ->assertSee('id="serviceCode"', false)
+            ->assertSee('id="reminderHours"', false);
+    }
+
+    public function test_a_plain_member_cannot_open_the_settings(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $this->makeMembership($provider, $member);
+        $this->actingAs(User::query()->findOrFail($member));
+
+        $this->get('/app/settings')->assertForbidden();
+        $this->get('/app/settings/services')->assertForbidden();
+    }
+
+    public function test_the_clinic_saves_its_reminder_hours_in_order(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider, 'section' => 'notifications'])
+            ->set('reminderHours', '24, 2, 24')
+            ->call('saveReminderHours')
+            ->assertSee(__('app.admin.reminder_hours_saved'))
+            ->assertSet('reminderHours', '2, 24');
+
+        $this->assertSame(
+            '[2,24]',
+            (string) DB::table('providers')->where('id', $provider)->value('reminder_hours')
+        );
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider, 'section' => 'notifications'])
+            ->set('reminderHours', '0, 500')
+            ->call('saveReminderHours')
+            ->assertSee(__('app.admin.reminder_hours_invalid'));
+
+        $this->assertSame(
+            '[2,24]',
+            (string) DB::table('providers')->where('id', $provider)->value('reminder_hours')
+        );
+    }
+}

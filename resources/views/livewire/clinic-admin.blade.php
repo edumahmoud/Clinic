@@ -1,8 +1,8 @@
 <div>
     <x-shell
         :provider="$provider"
-        :heading="__('app.admin.title')"
-        :sub="__('app.admin.hint')"
+        :heading="$sectionHeading !== null ? $sectionHeading : __('app.admin.title')"
+        :sub="$sectionHeading !== null ? __('app.nav.settings') : __('app.admin.hint')"
     >
         @if ($notice !== null)
             <p class="notice" role="status">{{ $notice }}</p>
@@ -12,6 +12,7 @@
             <p class="alert" role="alert">{{ $refusal }}</p>
         @endif
 
+        @if (in_array($section, ['all', 'clinic'], true))
         <div class="card">
             <div class="card-head"><h2>{{ __('app.admin.logo') }}</h2></div>
             <div class="card-body">
@@ -50,6 +51,9 @@
             </div>
         </div>
 
+        @endif
+
+        @if (in_array($section, ['all', 'branches'], true))
         <div class="card">
             <div class="card-head"><h2>{{ __('app.admin.branches') }}</h2></div>
 
@@ -113,6 +117,9 @@
             </form>
         </div>
 
+        @endif
+
+        @if (in_array($section, ['all', 'specialties'], true))
         <div class="card">
             <div class="card-head"><h2>{{ __('app.admin.specialties') }}</h2></div>
 
@@ -143,6 +150,9 @@
             </form>
         </div>
 
+        @endif
+
+        @if (in_array($section, ['all', 'services'], true))
         <div class="card">
             <div class="card-head"><h2>{{ __('app.admin.services') }}</h2></div>
 
@@ -234,6 +244,30 @@
             </form>
         </div>
 
+        @endif
+
+        @if (in_array($section, ['all', 'notifications'], true))
+        <div class="card">
+            <div class="card-head"><h2>{{ __('app.admin.notifications') }}</h2></div>
+            <div class="card-body">
+                <p class="muted small">{{ __('app.admin.reminder_hours_hint') }}</p>
+                <form wire:submit="saveReminderHours" novalidate>
+                    <div class="form-grid">
+                        <div class="field @error('reminderHours') has-error @enderror">
+                            <label for="reminderHours">{{ __('app.admin.reminder_hours') }}</label>
+                            <input id="reminderHours" type="text" dir="ltr" wire:model="reminderHours" placeholder="24, 2">
+                            @error('reminderHours') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button data-guard wire:target="saveReminderHours" class="btn btn-secondary btn-sm" type="submit">{{ __('app.admin.save_reminder_hours') }}</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        @endif
+
+        @if (in_array($section, ['all'], true))
         <div class="card">
             <div class="card-head"><h2>{{ __('app.admin.offerings') }}</h2></div>
 
@@ -280,6 +314,9 @@
             @endif
         </div>
 
+        @endif
+
+        @if (in_array($section, ['all'], true))
         <div class="card" id="team">
             <div class="card-head"><h2>{{ __('app.admin.staff') }}</h2></div>
 
@@ -475,5 +512,6 @@
                 </div>
             </form>
         </div>
+        @endif
     </x-shell>
 </div>
