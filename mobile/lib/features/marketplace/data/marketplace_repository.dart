@@ -4,6 +4,7 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/storage/cache_store.dart';
 import '../models/branch.dart';
 import '../models/marketplace.dart';
+import 'provider_specialty.dart';
 
 /// A value that may have come from the cache instead of the network.
 ///
@@ -101,6 +102,50 @@ class MarketplaceRepository {
       for (final Map<String, dynamic> row in rows)
         if ('${row['name'] ?? ''}'.trim().isNotEmpty) Branch.fromJson(row),
     ];
+  }
+
+  /// The centre's specialties, as the API names them: the rows the specialties
+  /// tab is built from, each with how many doctors are reachable in it.
+  Future<List<ProviderSpecialty>> specialties(
+    String providerId, {
+    bool strict = false,
+  }) async {
+    final key = 'marketplace.specialties.$providerId';
+    try {
+      final json = await _api.get(
+        '/marketplace/providers/$providerId/specialties',
+      );
+      final list =
+          _mapList(json['data'])
+              .map(ProviderSpecialty.fromJson)
+              .where((ProviderSpecialty row) => row.name.isNotEmpty)
+              .toList()
+            ..sort(
+              (ProviderSpecialty a, ProviderSpecialty b) =>
+                  a.sortOrder.compareTo(b.sortOrder),
+            );
+      await _cache.put(
+        key,
+        list.map((ProviderSpecialty row) => row.toJson()).toList(),
+      );
+      return list;
+    } on ApiException catch (error) {
+      if (strict) {
+        rethrow;
+      }
+      if (!error.isNetwork) {
+        return const <ProviderSpecialty>[];
+      }
+      final entry = await _cache.read(key);
+      final data = entry?.data;
+      if (data is List) {
+        return data
+            .whereType<Map<String, dynamic>>()
+            .map(ProviderSpecialty.fromJson)
+            .toList();
+      }
+      return const <ProviderSpecialty>[];
+    }
   }
 
   Future<List<ServiceCategory>> categories(

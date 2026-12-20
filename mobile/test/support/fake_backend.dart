@@ -230,6 +230,10 @@ class FakeBackend {
   /// A fixed future day: goldens must not change when the clock does.
   DateTime get slotDay => DateTime(2027, 3, 10, 10);
 
+  /// When set, the specialties route answers 500 and the tab falls back to the
+  /// departments the catalogue names.
+  bool failSpecialties = false;
+
   /// When set, the appointment it is asked for comes back as a booking that
   /// was moved to this id.
   String? replacedById;
@@ -647,6 +651,49 @@ class FakeBackend {
           'current_page': 1,
           'last_page': 1,
         },
+      });
+    }
+    if (path.startsWith('/marketplace/providers/') &&
+        path.endsWith('/specialties')) {
+      if (failSpecialties) {
+        return _json(<String, dynamic>{'message': 'Server Error'}, 500);
+      }
+      // The shape the live API answers with: the centre's own specialty names,
+      // their order, and how many doctors are reachable in each. «تقويم» has
+      // nobody reachable, so the tab must leave it out.
+      return _json(<String, dynamic>{
+        'data': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'spec-exam',
+            'name': 'كشف',
+            'sort_order': 1,
+            'doctors_count': 1,
+          },
+          <String, dynamic>{
+            'id': 'spec-ortho',
+            'name': 'تقويم',
+            'sort_order': 2,
+            'doctors_count': 0,
+          },
+          <String, dynamic>{
+            'id': 'spec-root',
+            'name': 'علاج جذور',
+            'sort_order': 3,
+            'doctors_count': 1,
+          },
+          <String, dynamic>{
+            'id': 'spec-surg',
+            'name': 'جراحة فم',
+            'sort_order': 4,
+            'doctors_count': 1,
+          },
+          <String, dynamic>{
+            'id': 'spec-kids',
+            'name': 'أسنان أطفال',
+            'sort_order': 5,
+            'doctors_count': 1,
+          },
+        ],
       });
     }
     if (path.startsWith('/marketplace/providers/') && path.endsWith('/offerings')) {

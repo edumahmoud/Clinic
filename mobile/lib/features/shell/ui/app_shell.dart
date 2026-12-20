@@ -43,7 +43,6 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   late int _index = widget.initialIndex ?? (AppConfig.isSingleProvider ? 2 : 0);
-  late int _previous = _index;
 
   /// When the last back press on home happened, for the two-press exit.
   DateTime? _lastBack;
@@ -67,10 +66,7 @@ class _AppShellState extends State<AppShell> {
       return;
     }
     HapticFeedback.selectionClick();
-    setState(() {
-      _previous = _index;
-      _index = index;
-    });
+    setState(() => _index = index);
     if (_pageController.hasClients) {
       _pageController.animateToPage(
         index,
@@ -89,10 +85,7 @@ class _AppShellState extends State<AppShell> {
       return;
     }
     HapticFeedback.selectionClick();
-    setState(() {
-      _previous = _index;
-      _index = index;
-    });
+    setState(() => _index = index);
   }
 
   @override

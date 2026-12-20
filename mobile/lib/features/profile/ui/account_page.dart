@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
@@ -40,60 +42,31 @@ class AccountPage extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.xxxl,
-          ),
-          children: <Widget>[
-            Text(
-              l10n.t('account.title'),
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            // The face in the middle with the name under it, and the pencil
-            // beside the name: the photo is the one thing on this page the
-            // patient changes about themselves, so it leads.
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: <Widget>[
-                _ProfilePhoto(
-                  name: user?.name ?? '',
-                  photoUrl: user?.photoUrl ?? patient?.photoUrl,
-                  size: 96,
+        child: CustomScrollView(
+          slivers: <Widget>[
+            // The face in the middle with the name under it and the pencil
+            // beside it, shrinking into a pinned bar as the page scrolls: the
+            // photo is the one thing here the patient changes about
+            // themselves, so it leads and it stays.
+            _AccountHeaderSliver(
+              name: user?.name ?? '',
+              photoUrl: user?.photoUrl ?? patient?.photoUrl,
+              title: l10n.t('account.title'),
+              onEdit: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ProfileEditPage(),
                 ),
-                const SizedBox(height: AppSpacing.md),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Flexible(
-                      child: Text(
-                        user?.name ?? '',
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    _EditChip(
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const ProfileEditPage(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                0,
+                AppSpacing.lg,
+                AppSpacing.xxxl,
+              ),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate(<Widget>[
             const SizedBox(height: AppSpacing.xl),
             _InfoRow(
               icon: Icons.mail_outline_rounded,
@@ -244,6 +217,9 @@ class AccountPage extends StatelessWidget {
                 side: const BorderSide(color: AppColors.border),
               ),
               child: Text(l10n.t('auth.signOut')),
+            ),
+                ]),
+              ),
             ),
           ],
         ),
@@ -476,6 +452,16 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
     super.dispose();
   }
 
+  double get _badge {
+    if (widget.size >= 80) {
+      return 28;
+    }
+    if (widget.size <= 48) {
+      return 16;
+    }
+    return 22;
+  }
+
   Future<void> _tap() async {
     final l10n = L10n.of(context);
     final session = AppScope.of(context).session;
@@ -632,12 +618,17 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
               bottom: -2,
               end: -2,
               child: Container(
-                width: widget.size >= 80 ? 28 : 22,
-                height: widget.size >= 80 ? 28 : 22,
+                // The badge keeps its share of the circle: a 28px camera on a
+                // 40px face in the pinned bar swallowed the face.
+                width: _badge,
+                height: _badge,
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(
+                    color: Colors.white,
+                    width: _badge >= 22 ? 2 : 1.4,
+                  ),
                 ),
                 child: _busy
                     ? const Padding(
@@ -649,7 +640,7 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
                       )
                     : Icon(
                         Icons.photo_camera_rounded,
-                        size: widget.size >= 80 ? 14 : 11,
+                        size: _badge >= 26 ? 14 : 9,
                         color: Colors.white,
                       ),
               ),
@@ -897,6 +888,149 @@ class _EditChip extends StatelessWidget {
             color: AppColors.text,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The account's header: the face, the name under it and the pencil beside it.
+///
+/// Pinned, and shrinking as the page scrolls: the face comes down from 96 to
+/// 40 and moves to the leading edge, the name follows it, and the page's title
+/// steps out once the bar has taken over.
+class _AccountHeaderSliver extends StatelessWidget {
+  const _AccountHeaderSliver({
+    required this.name,
+    required this.photoUrl,
+    required this.title,
+    required this.onEdit,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final String title;
+  final VoidCallback onEdit;
+
+  static const double expandedHeight = 196;
+
+  static const double _faceBig = 96;
+  static const double _faceSmall = 40;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    final double status = MediaQuery.paddingOf(context).top;
+
+    return SliverAppBar(
+      pinned: true,
+      primary: true,
+      expandedHeight: expandedHeight,
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      flexibleSpace: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double rest = expandedHeight + status;
+          final double shrunk = status + kToolbarHeight;
+          final double span = rest - shrunk;
+          final double t = span <= 0
+              ? 1
+              : ((rest - constraints.maxHeight) / span).clamp(0.0, 1.0);
+
+          final double width = constraints.maxWidth;
+          final double face = lerpDouble(_faceBig, _faceSmall, t)!;
+          final double faceLead = lerpDouble(
+            width / 2 - _faceBig / 2,
+            AppSpacing.lg,
+            t,
+          )!;
+          final double faceTop = lerpDouble(
+            status + 46,
+            status + (kToolbarHeight - _faceSmall) / 2,
+            t,
+          )!;
+          final double nameSize = lerpDouble(18, 15.5, t)!;
+          final double nameTop = lerpDouble(
+            status + 46 + _faceBig + AppSpacing.md,
+            status + (kToolbarHeight - 30) / 2,
+            t,
+          )!;
+          final double nameLead = lerpDouble(
+            0,
+            AppSpacing.lg + _faceSmall + AppSpacing.sm,
+            t,
+          )!;
+          final double nameWidth = lerpDouble(
+            width,
+            width - (AppSpacing.lg + _faceSmall + AppSpacing.sm) - AppSpacing.lg,
+            t,
+          )!;
+          final double titleFade = (1 - t * 2.4).clamp(0.0, 1.0);
+
+          return Stack(
+            children: <Widget>[
+              if (titleFade > 0.01)
+                PositionedDirectional(
+                  start: AppSpacing.lg,
+                  top: status + AppSpacing.md,
+                  child: Opacity(
+                    opacity: titleFade,
+                    child: Text(
+                      title,
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                  ),
+                ),
+              Positioned(
+                left: rtl ? width - faceLead - face : faceLead,
+                top: faceTop,
+                width: face,
+                height: face,
+                child: _ProfilePhoto(
+                  name: name,
+                  photoUrl: photoUrl,
+                  size: face,
+                ),
+              ),
+              Positioned(
+                left: rtl ? width - nameLead - nameWidth : nameLead,
+                top: nameTop,
+                width: nameWidth,
+                height: 30,
+                child: Align(
+                  alignment: Alignment.lerp(
+                    Alignment.center,
+                    AlignmentDirectional.centerStart.resolve(
+                      Directionality.of(context),
+                    ),
+                    t,
+                  )!,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Flexible(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: nameSize,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.text,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      _EditChip(onTap: onEdit),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

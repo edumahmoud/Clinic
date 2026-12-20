@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -188,30 +190,20 @@ class _CenterHomeState extends State<CenterHome> {
         bottom: false,
         child: RefreshIndicator(
           onRefresh: _load,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.lg,
-              AppSpacing.lg,
-              // Room under the last card so the bar never sits on it.
-              AppSpacing.xxxl + 48,
-            ),
-            children: <Widget>[
-              // A soft teal wash at the top of the page, the palette's own
-              // light surface, so the header reads as the centre's.
-              Container(
-                margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: AlignmentDirectional.topStart,
-                    end: AlignmentDirectional.bottomEnd,
-                    colors: <Color>[Color(0x5588D5C9), Color(0x00FFFFFF)],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
+          child: CustomScrollView(
+            slivers: <Widget>[
+              _HomeHeaderSliver(name: _patientName()),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  // Room under the last card so the bar never sits on it.
+                  AppSpacing.xxxl + 48,
                 ),
-                child: _Header(name: _patientName()),
-              ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate(<Widget>[
+                    const SizedBox.shrink(),
               // No heading over the card, and no gap of its own either: it
               // says «موعدك القادم» in its own header line, and the header's
               // own margin is the only space between the two.
@@ -378,10 +370,13 @@ class _CenterHomeState extends State<CenterHome> {
                     ),
                   ),
               ],
-            ],
+                    ]),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-      ),
     );
   }
 
@@ -391,43 +386,114 @@ class _CenterHomeState extends State<CenterHome> {
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.name});
+/// The home's header: the greeting and the patient's name on one side, the
+/// centre's lockup on the other.
+///
+/// It stays on screen when the page scrolls and shrinks as it goes: the lockup
+/// comes down from 64 to 40, the name from 17 to 14.5, and the greeting line
+/// steps out of the way once there is no room for it. The patient asked for it
+/// to stay put rather than leave the screen, so it is pinned, never gone.
+class _HomeHeaderSliver extends StatelessWidget {
+  const _HomeHeaderSliver({required this.name});
 
   final String name;
+
+  static const double expandedHeight = 96;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
+    final double status = MediaQuery.paddingOf(context).top;
 
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                l10n.t('home.welcome'),
-                style: const TextStyle(fontSize: 12, color: AppColors.muted),
+    return SliverAppBar(
+      pinned: true,
+      primary: true,
+      expandedHeight: expandedHeight,
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      flexibleSpace: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double rest = expandedHeight + status;
+          final double shrunk = status + kToolbarHeight;
+          final double span = rest - shrunk;
+          final double t = span <= 0
+              ? 1
+              : ((rest - constraints.maxHeight) / span).clamp(0.0, 1.0);
+
+          final double barHeight = constraints.maxHeight - status;
+          final double mark = lerpDouble(64, 40, t)!;
+          final double nameSize = lerpDouble(17, 14.5, t)!;
+          // The greeting is the first thing to go: a pinned bar has room for
+          // the name and the lockup, not for three lines of text.
+          final double greeting = (1 - t * 2.4).clamp(0.0, 1.0);
+
+          return Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: <Color>[Color(0x5588D5C9), Color(0x00FFFFFF)],
               ),
-              const SizedBox(height: 2),
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+            ),
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  top: status,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      start: AppSpacing.lg,
+                      end: mark + AppSpacing.lg * 2,
+                    ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (greeting > 0.01)
+                            Opacity(
+                              opacity: greeting,
+                              child: Text(
+                                l10n.t('home.welcome'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ),
+                          if (greeting > 0.01) const SizedBox(height: 2),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: nameSize,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        // The brand's own lockup, the same file the auth screens carry: no
-        // plate, no recolouring, both words, only its height is ours.
-        const BrandMark(size: 64, bare: true),
-      ],
+                // The brand's own lockup, the same file the auth screens carry:
+                // no plate, no recolouring, both words, only its height is ours.
+                PositionedDirectional(
+                  end: AppSpacing.lg,
+                  top: status + (barHeight - mark) / 2,
+                  width: mark,
+                  height: mark,
+                  child: BrandMark(size: mark, bare: true),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

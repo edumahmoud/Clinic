@@ -62,8 +62,14 @@ void main() {
     // dentist, so the card carries the face and the name only.
     expect(find.text('أسنان'), findsNothing);
     // The branch sits below the fold of a 390×844 phone, and the doctor card
-    // is taller than it was: the scroll has to go further to reach it.
-    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    // is taller than it was: the scroll has to go further to reach it. The
+    // page is a CustomScrollView now, and the first Scrollable on screen is
+    // the tab pager, so the page's own vertical one is the one to move.
+    final Finder vertical = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    tester.state<ScrollableState>(vertical.first).position.jumpTo(700);
     await settle(tester);
     expect(find.text('فرع مدينة نصر'), findsWidgets);
   });
@@ -80,7 +86,7 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    for (final String label in <String>['الأقسام', 'الأطباء', 'مواعيدي', 'حسابي']) {
+    for (final String label in <String>['التخصصات', 'الأطباء', 'مواعيدي', 'حسابي']) {
       expect(
         find.descendant(
           of: find.byKey(const Key('bottom-bar')),

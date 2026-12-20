@@ -575,6 +575,29 @@ void main() {
     );
   });
 
+  // The account scrolled: the face has moved to the leading edge of a pinned
+  // bar and shrunk, with the name beside it, and the title has stepped out.
+  testWidgets('golden: account scrolled, Arabic', (tester) async {
+    final harness = await harnessFor(tester);
+    // A shorter viewport, so this fixture's page overflows and the header has
+    // somewhere to collapse to.
+    tester.view.physicalSize = const Size(390, 560);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await _settle(tester);
+    final Finder vertical = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    tester.state<ScrollableState>(vertical.first).position.jumpTo(140);
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/70_account_scrolled_ar.png'),
+    );
+  });
+
   // The same screen in Egyptian Arabic: the third written set, and the one a
   // patient actually speaks.
   testWidgets('golden: account, Egyptian Arabic', (tester) async {
@@ -767,6 +790,45 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/26_doctors_ar.png'),
+    );
+  });
+
+  // The same home scrolled: the header has shrunk and stayed pinned at the top
+  // instead of leaving the screen.
+  testWidgets('golden: the centre home scrolled, Arabic', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'مركز إتقان لطب الأسنان',
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _precacheCategories(tester);
+    await _settle(tester);
+    // The page's own list, not the tab pager behind it: the first Scrollable
+    // on this screen is the one that turns the tabs.
+    final Finder vertical = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    tester.state<ScrollableState>(vertical.first).position.jumpTo(140);
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/69_center_home_scrolled_ar.png'),
     );
   });
 

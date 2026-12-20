@@ -231,7 +231,7 @@ void main() {
     expect(find.text('حاول مرة أخرى'), findsOneWidget);
   });
 
-  testWidgets('the departments tab reads the same route the home does', (
+  testWidgets('the specialties tab reads the specialties route', (
     tester,
   ) async {
     final backend = FakeBackend();
@@ -248,21 +248,28 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('تقويم'), findsOneWidget);
-    expect(find.text('لا توجد أقسام بعد'), findsNothing);
+    // «كشف» has a doctor reachable, so it is a row. «تقويم» has none, so the
+    // tab leaves it out instead of opening a page with nobody on it.
+    expect(find.text('كشف'), findsOneWidget);
+    expect(find.text('تقويم'), findsNothing);
+    expect(find.text('لا توجد تخصصات بعد'), findsNothing);
     expect(
       backend.requestedPaths.any(
-        (String path) => path.endsWith('/categories'),
+        (String path) => path.endsWith('/specialties'),
       ),
       isTrue,
-      reason: 'the tab asks the departments route, like the home',
+      reason: 'the tab asks the specialties route',
     );
   });
 
-  testWidgets('a departments request that failed says so, and offers a retry', (
+  testWidgets('a specialties request that failed says so, and offers a retry', (
     tester,
   ) async {
-    final backend = FakeBackend()..failCategories = true;
+    // Both routes down: the tab keeps the departments the catalogue names and
+    // says the refresh failed, instead of claiming the centre has none.
+    final backend = FakeBackend()
+      ..failSpecialties = true
+      ..failCategories = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
 
@@ -278,9 +285,9 @@ void main() {
 
     // Not "no departments yet": the request failed, the screen says so, and
     // the departments the catalogue still knows are shown under it.
-    expect(find.text('لا توجد أقسام بعد'), findsNothing);
+    expect(find.text('لا توجد تخصصات بعد'), findsNothing);
     expect(
-      find.text('تعذّر تحديث الأقسام الآن. هذه آخر أقسام معروفة.'),
+      find.text('تعذّر تحديث التخصصات الآن. هذه آخر تخصصات معروفة.'),
       findsOneWidget,
     );
     expect(find.text('كشف'), findsOneWidget);

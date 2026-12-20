@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../doctors/ui/doctors_page.dart';
 import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/data/provider_specialty.dart';
 import '../../marketplace/data/service_category.dart';
 import '../../marketplace/models/marketplace.dart';
 
@@ -62,8 +63,17 @@ List<CenterDoctor> doctorsInCategory(
           offering.doctorProfileId.isNotEmpty)
         offering.doctorProfileId,
   };
+  // A specialty row names the doctor's own specialty rather than one of their
+  // services, so a doctor whose specialty the API sends is reachable from that
+  // specialty even when none of their services carry its name.
+  final String wanted = category.trim().toLowerCase();
   return groupDoctors(catalogue, locale)
-      .where((CenterDoctor doctor) => ids.contains(doctor.id))
+      .where(
+        (CenterDoctor doctor) =>
+            ids.contains(doctor.id) ||
+            (wanted.isNotEmpty &&
+                (doctor.specialty ?? '').trim().toLowerCase() == wanted),
+      )
       .toList(growable: false);
 }
 
@@ -112,6 +122,10 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
   /// the very same centre, showed seven departments.
   List<ServiceCategory> _departments = const <ServiceCategory>[];
 
+  /// The specialties the API names, which is what this tab is now: a row per
+  /// specialty with its own count, and the ones nobody works in left out.
+  List<ProviderSpecialty> _specialties = const <ProviderSpecialty>[];
+
   /// The departments route failed. The tab says so, and falls back to the
   /// departments the catalogue names rather than showing nothing.
   bool _categoriesFailed = false;
@@ -135,21 +149,37 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
       // The departments the centre named, asked strictly: a screen that cannot
       // tell a failed request from an empty centre says "no departments yet"
       // about a centre that has seven.
-      List<ServiceCategory> departments = const <ServiceCategory>[];
-      bool failed = false;
+      // The specialties route is the tab's own data. A backend that does not
+      // answer it yet keeps the departments the catalogue names, so the tab is
+      // never empty on a centre that has doctors.
+      List<ProviderSpecialty> specialties = const <ProviderSpecialty>[];
+      bool specialtiesMissing = false;
       try {
-        departments = await repository.categories(
+        specialties = await repository.specialties(
           widget.providerId,
           strict: true,
         );
       } on ApiException {
-        failed = true;
+        specialtiesMissing = true;
+      }
+      List<ServiceCategory> departments = const <ServiceCategory>[];
+      bool failed = false;
+      if (specialtiesMissing) {
+        try {
+          departments = await repository.categories(
+            widget.providerId,
+            strict: true,
+          );
+        } on ApiException {
+          failed = true;
+        }
       }
       final catalogue = await repository.catalogue(widget.providerId);
       if (!mounted) {
         return;
       }
       setState(() {
+        _specialties = specialties;
         _departments = departments;
         _categoriesFailed = failed;
         _catalogue = catalogue;
@@ -189,7 +219,15 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     // The API's own departments; a centre whose categories route answers
     // nothing falls back to the departments its offerings name, so the tab
     // still shows what the home shows.
-    final List<_Department> departments = _departments.isNotEmpty
+    final List<ProviderSpecialty> specialties = _specialties
+        .where((ProviderSpecialty row) => row.hasDoctors)
+        .toList(growable: false);
+    final List<_Department> departments = specialties.isNotEmpty
+        ? <_Department>[
+            for (final ProviderSpecialty row in specialties)
+              _Department(name: row.name, doctors: row.doctorsCount, services: 0),
+          ]
+        : _departments.isNotEmpty
         ? <_Department>[
             for (final ServiceCategory department in _departments)
               _Department(
