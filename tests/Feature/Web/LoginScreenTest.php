@@ -8,7 +8,7 @@ use App\Livewire\ClinicAdmin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -31,7 +31,7 @@ final class LoginScreenTest extends TestCase
         $provider = $this->makeProvider();
 
         DB::table('provider_logos')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'provider_id' => $provider,
             'mime_type' => 'image/png',
             'byte_size' => 68,
@@ -126,7 +126,7 @@ final class LoginScreenTest extends TestCase
         $membershipId = $this->makeMembership($providerId, $userId);
 
         DB::table('provider_role_assignments')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'provider_id' => $providerId,
             'membership_id' => $membershipId,
             'role' => 'provider_supervisor',
