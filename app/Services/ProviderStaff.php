@@ -102,8 +102,14 @@ final class ProviderStaff
     {
         $branchId = $this->resolveBranch($providerId, $attributes['branch_id'] ?? null);
         $role = $attributes['role'];
+        // The role's defaults are the supervisor's to hand out: a delegate holding only
+        // the `staff` capability hires the person, and the supervisor who delegated adds
+        // the grants. Applying the defaults for the delegate too would hand them
+        // authority the delegation never gave.
+        $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
+
         $capabilities = array_values(array_unique(
-            $attributes['capabilities'] ?? self::DEFAULT_CAPABILITIES[$role] ?? []
+            $attributes['capabilities'] ?? ($isSupervisor ? self::DEFAULT_CAPABILITIES[$role] ?? [] : [])
         ));
 
         // What the caller may grant is decided before anything is written, and the
@@ -414,11 +420,13 @@ final class ProviderStaff
                 ->value('id');
 
             if ($doctorProfileId !== null) {
+                // `paused` is the schema's word for an offering that is not on sale but
+                // still holds its history; `retired` would read as deleted.
                 DB::table('doctor_service_branches')
                     ->where('provider_id', $providerId)
                     ->where('doctor_profile_id', (string) $doctorProfileId)
                     ->where('status', 'active')
-                    ->update(['status' => 'inactive', 'updated_at' => now()]);
+                    ->update(['status' => 'paused', 'updated_at' => now()]);
             }
         });
 

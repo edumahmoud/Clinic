@@ -422,7 +422,7 @@ final class ClinicAdminTest extends TestCase
             ->assertSee(__('app.admin.member_suspended_with_visits', ['count' => 1]));
 
         $this->assertSame('suspended', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
-        $this->assertSame('inactive', (string) DB::table('doctor_service_branches')->where('id', $offering)->value('status'));
+        $this->assertSame('paused', (string) DB::table('doctor_service_branches')->where('id', $offering)->value('status'));
 
         // The visit stays confirmed: it is the clinic's to move, not to erase.
         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
