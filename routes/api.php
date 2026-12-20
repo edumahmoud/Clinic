@@ -235,6 +235,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])
                 ->middleware('provider.capability:operations')
                 ->name('providers.appointments.index');
+            // One visit, for the screen behind a row on the desk's list.
+            Route::get('providers/{provider}/appointments/{appointment}', [ProviderAppointmentController::class, 'show'])
+                ->middleware('provider.capability:operations')
+                ->name('providers.appointments.show');
             // What the desk owes the visit, read before it collects: the amount, what is
             // already paid, and what is left. Additive; the patient's own read is separate.
             Route::get('providers/{provider}/appointments/{appointment}/obligation', [PaymentController::class, 'showForStaff'])
