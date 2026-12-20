@@ -152,7 +152,8 @@ final class ShellContext
             // under anything else, and no URL carries the clinic's id.
             $admin[] = [
                 'label' => __('app.nav.settings_clinic'),
-                'icon' => 'clinic',
+                // Sliders: the clinic's settings, drawn the way a setting is drawn.
+                'icon' => 'settings',
                 'route' => route('settings'),
                 'active' => request()->routeIs('settings'),
             ];

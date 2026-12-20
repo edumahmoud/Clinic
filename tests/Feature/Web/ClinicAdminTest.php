@@ -228,6 +228,24 @@ final class ClinicAdminTest extends TestCase
         $this->assertSame(0, DB::table('users')->where('email', 'nobody@example.test')->count());
     }
 
+    public function test_the_licence_field_is_a_doctors_field_and_empties_when_the_role_changes(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+            // A doctor is asked for the licence the clinic registers them under.
+            ->set('memberRole', 'doctor')
+            ->assertSee('id="memberLicense"', false)
+            ->set('memberLicense', '123456')
+            ->assertSet('memberLicense', '123456')
+            // A receptionist is not: the field goes, and the number typed for the
+            // doctor does not travel with the role.
+            ->set('memberRole', 'booking_employee')
+            ->assertDontSee('id="memberLicense"', false)
+            ->assertSet('memberLicense', '');
+    }
+
     private function supervisorFor(string $providerId): string
     {
         $userId = $this->makeUser();
