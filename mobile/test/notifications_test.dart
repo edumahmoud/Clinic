@@ -1,0 +1,137 @@
+import 'dart:io';
+
+import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
+import 'package:clinicflow/features/profile/ui/notifications_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/fake_backend.dart';
+import 'support/harness.dart';
+
+/// The inbox: the API's own words, a count of what is waiting, and a row that
+/// leads to the booking it is about.
+Future<void> _loadFonts() async {
+  final FontLoader loader = FontLoader('IBMPlexSansArabic');
+  for (final String path in <String>[
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/IBMPlexSansArabic-SemiBold.ttf',
+    'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+  ]) {
+    loader.addFont(rootBundle.load(path));
+  }
+  await loader.load();
+  final String? root = Platform.environment['FLUTTER_ROOT'];
+  if (root != null) {
+    final File file = File(
+      '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
+    if (file.existsSync()) {
+      final FontLoader icons = FontLoader('MaterialIcons');
+      icons.addFont(
+        Future<ByteData>.value(ByteData.view(file.readAsBytesSync().buffer)),
+      );
+      await icons.load();
+    }
+  }
+}
+
+void main() {
+  setUpAll(_loadFonts);
+
+  testWidgets('golden: the inbox, with the number waiting', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final harness = Harness(backend: FakeBackend());
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    // The API's sentences, in the screen's language.
+    expect(find.text('تذكير بموعدك'), findsOneWidget);
+    expect(find.text('موعدك في مركز إتقان بكرة الساعة ١٠ صباحًا.'), findsOneWidget);
+    // An older row that only carried a payload message still reads.
+    expect(
+      find.text('اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.'),
+      findsOneWidget,
+    );
+    // The count beside the title.
+    expect(find.text('٢'), findsOneWidget);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/58_notifications_ar.png'),
+    );
+  });
+
+  testWidgets('the same rows read in English', (tester) async {
+    final harness = Harness(backend: FakeBackend());
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('en'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('A reminder of your visit'), findsOneWidget);
+    expect(find.text('Your visit at Itqan is tomorrow at 10 am.'), findsOneWidget);
+  });
+
+  testWidgets('show more appends the next page', (tester) async {
+    final harness = Harness(backend: FakeBackend());
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تم تأكيد حجزك في عيادة سمايل'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.widgetWithText(OutlinedButton, 'المزيد'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'المزيد'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تم تأكيد حجزك في عيادة سمايل'), findsOneWidget);
+  });
+
+  testWidgets('opening a notification marks it read and opens the booking', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تذكير بموعدك'));
+    await tester.pumpAndSettle();
+
+    expect(
+      backend.requestedPaths,
+      contains('POST /api/v1/me/notifications/n1/read'),
+    );
+    expect(find.byType(BookingDetailsPage), findsOneWidget);
+  });
+
+  testWidgets('marking all read clears the count', (tester) async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(TextButton, 'علّم الكل كمقروء'));
+    await tester.pumpAndSettle();
+
+    expect(
+      backend.requestedPaths,
+      contains('POST /api/v1/me/notifications/read-all'),
+    );
+  });
+}

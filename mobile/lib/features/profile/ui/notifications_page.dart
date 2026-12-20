@@ -6,8 +6,13 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/notifications_repository.dart';
+import '../../appointments/ui/booking_details_page.dart';
 
-/// The patient's inbox: what the platform told them, newest first.
+/// The patient's inbox: what the centre told them, newest first.
+///
+/// Every line here is the API's own sentence, in the language the screen is in.
+/// The app never writes a notification: a reminder, an apology and a
+/// cancellation are all the same row, and the words come with them.
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
 
@@ -18,7 +23,10 @@ class NotificationsPage extends StatefulWidget {
 class _NotificationsPageState extends State<NotificationsPage> {
   bool _started = false;
   bool _loading = true;
+  bool _more = false;
   Object? _error;
+  int _page = 1;
+  bool _hasMore = false;
   List<AppNotification> _items = const <AppNotification>[];
 
   @override
@@ -30,18 +38,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool keepList = false}) async {
     setState(() {
-      _loading = true;
+      _loading = !keepList;
       _error = null;
     });
     try {
-      final items = await AppScope.of(context).notifications.list();
+      final result = await AppScope.of(context).notifications.list();
       if (!mounted) {
         return;
       }
       setState(() {
-        _items = items;
+        _items = result.items;
+        _hasMore = result.hasMore;
+        _page = 1;
         _loading = false;
       });
     } catch (error) {
@@ -55,21 +65,105 @@ class _NotificationsPageState extends State<NotificationsPage> {
     }
   }
 
+  /// The next page, appended: the list a patient already read stays put.
+  Future<void> _loadMore() async {
+    if (_more) {
+      return;
+    }
+    setState(() => _more = true);
+    try {
+      final result = await AppScope.of(context).notifications.list(
+        page: _page + 1,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _items = <AppNotification>[..._items, ...result.items];
+        _hasMore = result.hasMore;
+        _page += 1;
+        _more = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _more = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(L10n.of(context).t('common.genericError'))),
+      );
+    }
+  }
+
+  Future<void> _open(AppNotification item) async {
+    final scope = AppScope.of(context);
+    // Reading it is what "read" means: the row changes as soon as it is opened,
+    // whether or not it leads anywhere.
+    if (!item.isRead) {
+      setState(() {
+        _items = <AppNotification>[
+          for (final AppNotification other in _items)
+            other.id == item.id
+                ? AppNotification(
+                    id: other.id,
+                    eventType: other.eventType,
+                    createdAt: other.createdAt,
+                    readAt: DateTime.now().toIso8601String(),
+                    titleAr: other.titleAr,
+                    titleEn: other.titleEn,
+                    bodyAr: other.bodyAr,
+                    bodyEn: other.bodyEn,
+                    appointmentId: other.appointmentId,
+                    payload: other.payload,
+                  )
+                : other,
+        ];
+      });
+      try {
+        await scope.notifications.markRead(item.id);
+      } catch (_) {
+        // A read receipt that does not land is not worth a message: the screen
+        // already shows the row as read, and the next load corrects it.
+      }
+    }
+    final appointmentId = item.appointmentId;
+    if (appointmentId == null || appointmentId.isEmpty || !mounted) {
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BookingDetailsPage(appointmentId: appointmentId),
+      ),
+    );
+    if (mounted) {
+      await _load(keepList: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    final locale = Localizations.localeOf(context).languageCode;
-    final unread = _items.where((item) => !item.isRead).length;
+    final locale = Localizations.localeOf(context).toString();
+    final language = Localizations.localeOf(context).languageCode;
+    final unread = _items.where((AppNotification item) => !item.isRead).length;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.t('notifications.title')),
+        title: Row(
+          children: <Widget>[
+            Text(l10n.t('notifications.title')),
+            if (unread > 0) ...<Widget>[
+              const SizedBox(width: AppSpacing.sm),
+              _UnreadBadge(count: unread, l10n: l10n),
+            ],
+          ],
+        ),
         actions: <Widget>[
           if (unread > 0)
             TextButton(
               onPressed: () async {
                 await AppScope.of(context).notifications.markAllRead();
-                await _load();
+                await _load(keepList: true);
               },
               child: Text(l10n.t('notifications.markAll')),
             ),
@@ -90,47 +184,128 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 onRefresh: _load,
                 child: ListView.separated(
                   padding: const EdgeInsets.all(AppSpacing.lg),
-                  itemCount: _items.length,
+                  itemCount: _items.length + (_hasMore ? 1 : 0),
                   separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.md),
                   itemBuilder: (BuildContext context, int index) {
+                    if (index == _items.length) {
+                      return OutlinedButton(
+                        onPressed: _more ? null : _loadMore,
+                        child: _more
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Text(l10n.t('notifications.more')),
+                      );
+                    }
                     final item = _items[index];
-                    return Container(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      decoration: BoxDecoration(
-                        color: item.isRead
-                            ? AppColors.background
-                            : AppColors.primarySoft,
+                    final title = item.title(language);
+                    final body = item.body(language);
+                    return Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => _open(item),
                         borderRadius: BorderRadius.circular(AppRadius.card),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            item.message ?? item.eventType,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              height: 1.5,
-                            ),
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          decoration: BoxDecoration(
+                            color: item.isRead
+                                ? AppColors.background
+                                : AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(AppRadius.card),
+                            border: Border.all(color: AppColors.border),
                           ),
-                          if (item.createdAt != null) ...<Widget>[
-                            const SizedBox(height: AppSpacing.xs),
-                            Text(
-                              formatDayTime(item.createdAt!, locale),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.muted,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Row(
+                                children: <Widget>[
+                                  if (!item.isRead) ...<Widget>[
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: const BoxDecoration(
+                                        color: AppColors.primary,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.sm),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      title.isEmpty
+                                          ? l10n.t('notifications.title')
+                                          : title,
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ],
+                              if (body != null) ...<Widget>[
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  body,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    height: 1.6,
+                                    color: AppColors.text,
+                                  ),
+                                ),
+                              ],
+                              if (item.createdAt != null) ...<Widget>[
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  formatDayTime(item.createdAt!, locale),
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.muted,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },
                 ),
               ),
+      ),
+    );
+  }
+}
+
+/// The number waiting, beside the screen's own title.
+class _UnreadBadge extends StatelessWidget {
+  const _UnreadBadge({required this.count, required this.l10n});
+
+  final int count;
+  final L10n l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+      ),
+      child: Text(
+        // One kind of digit on screen: the app's own rule for Arabic.
+        l10n.t('notifications.badge', <String, Object?>{'value': '$count'}),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: Colors.white,
+        ),
       ),
     );
   }

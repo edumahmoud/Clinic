@@ -815,18 +815,56 @@ class FakeBackend {
       return _json(<String, dynamic>{'status': 'cancelled'});
     }
     if (path == '/me/notifications') {
-      return _json(<String, dynamic>{
-        'data': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'id': 'n1',
-            'event_type': 'appointment.confirmed',
-            'payload': <String, dynamic>{'message': 'تم تأكيد حجزك في عيادة سمايل'},
-            'read_at': null,
-            'created_at': '2026-12-18T18:00:00+00:00',
+      final page = int.tryParse(request.url.queryParameters['page'] ?? '1') ?? 1;
+      final first = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'n1',
+          'event_type': 'appointment.reminder_24h',
+          'title_ar': 'تذكير بموعدك',
+          'title_en': 'A reminder of your visit',
+          'body_ar': 'موعدك في مركز إتقان بكرة الساعة ١٠ صباحًا.',
+          'body_en': 'Your visit at Itqan is tomorrow at 10 am.',
+          'appointment_id': 'appt1',
+          'read_at': null,
+          'created_at': '2026-12-18T18:00:00+00:00',
+        },
+        <String, dynamic>{
+          'id': 'n2',
+          'event_type': 'appointment.doctor_apology',
+          'payload': <String, dynamic>{
+            'message': 'اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.',
+            'appointment_id': 'appt1',
           },
-        ],
-        'meta': <String, dynamic>{'total': 1, 'unread': 1},
+          'read_at': null,
+          'created_at': '2026-12-18T16:00:00+00:00',
+        },
+      ];
+      final second = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 'n3',
+          'event_type': 'appointment.confirmed',
+          'payload': <String, dynamic>{'message': 'تم تأكيد حجزك في عيادة سمايل'},
+          'read_at': '2026-12-17T09:00:00+00:00',
+          'created_at': '2026-12-17T08:00:00+00:00',
+        },
+      ];
+      return _json(<String, dynamic>{
+        'data': page == 1 ? first : second,
+        'meta': <String, dynamic>{
+          'total': 3,
+          'current_page': page,
+          'last_page': 2,
+          'unread_count': 2,
+        },
       });
+    }
+    if (path == '/me/notifications/read-all' && request.method == 'POST') {
+      return _json(<String, dynamic>{'marked': true});
+    }
+    if (path.startsWith('/me/notifications/') &&
+        path.endsWith('/read') &&
+        request.method == 'POST') {
+      return _json(<String, dynamic>{'read': true});
     }
 
     return _json(<String, dynamic>{'message': 'Not found'}, 404);

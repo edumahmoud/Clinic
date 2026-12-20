@@ -202,15 +202,7 @@ class AccountPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.xl),
-            _ActionRow(
-              icon: Icons.notifications_none_rounded,
-              label: l10n.t('notifications.title'),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const NotificationsPage(),
-                ),
-              ),
-            ),
+            const _NotificationsRow(),
             const SizedBox(height: AppSpacing.xxl),
             OutlinedButton(
               onPressed: () => _confirmSignOut(context, l10n),
@@ -337,11 +329,15 @@ class _ActionRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.badge = 0,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+
+  /// A number that is waiting behind this row, such as unread notifications.
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -369,6 +365,29 @@ class _ActionRow extends StatelessWidget {
                   ),
                 ),
               ),
+              if (badge > 0) ...<Widget>[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Text(
+                    L10n.of(context).t('notifications.badge', <String, Object?>{
+                      'value': '$badge',
+                    }),
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+              ],
               const Icon(Icons.chevron_right_rounded, color: AppColors.subtle),
             ],
           ),
@@ -757,6 +776,56 @@ class _NoteRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The way into the inbox, with the number waiting on it.
+///
+/// The count is read from the API rather than kept from an earlier visit: a
+/// reminder that arrived an hour ago is waiting on this row.
+class _NotificationsRow extends StatefulWidget {
+  const _NotificationsRow();
+
+  @override
+  State<_NotificationsRow> createState() => _NotificationsRowState();
+}
+
+class _NotificationsRowState extends State<_NotificationsRow> {
+  int _unread = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final int count = await AppScope.of(context).notifications.unreadCount();
+      if (mounted) {
+        setState(() => _unread = count);
+      }
+    } catch (_) {
+      // The inbox itself will say what went wrong; the row stays quiet.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return _ActionRow(
+      icon: Icons.notifications_none_rounded,
+      label: l10n.t('notifications.title'),
+      badge: _unread,
+      onTap: () async {
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const NotificationsPage(),
+          ),
+        );
+        await _refresh();
+      },
     );
   }
 }
