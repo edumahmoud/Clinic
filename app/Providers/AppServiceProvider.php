@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Authorization\AccessCache;
 use App\Authorization\ProviderAccess;
 use App\Membership\Workspace;
 use App\Models\User;
@@ -26,7 +25,6 @@ class AppServiceProvider extends ServiceProvider
         // What a request learns about who may do what, and where they work, is asked
         // once and kept for that request only: the gates, the middleware, the shell and
         // the component all read the same answers instead of running the same queries.
-        $this->app->scoped(AccessCache::class, static fn (): AccessCache => new AccessCache);
         $this->app->scoped(Workspace::class, static fn (): Workspace => new Workspace);
     }
 

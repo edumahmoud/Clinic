@@ -29,7 +29,7 @@ final class ProviderAccess
 
     public function __construct(private readonly string $userId)
     {
-        $this->cache = app(AccessCache::class);
+        $this->cache = AccessCache::for(request());
     }
 
     /**

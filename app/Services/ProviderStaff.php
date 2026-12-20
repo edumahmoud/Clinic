@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Audit\AuditLog;
+use App\Authorization\AccessCache;
 use App\Authorization\ProviderAccess;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
@@ -851,7 +852,7 @@ final class ProviderStaff
             return;
         }
 
-        app(\App\Authorization\AccessCache::class)->flush();
+        app(AccessCache::class)->flush();
 
         DB::table('provider_role_assignments')->insert([
             'id' => (string) Str::uuid(),
@@ -899,7 +900,7 @@ final class ProviderStaff
                 continue;
             }
 
-            app(\App\Authorization\AccessCache::class)->flush();
+            app(AccessCache::class)->flush();
 
             DB::table('provider_capability_assignments')->insert([
                 'id' => (string) Str::uuid(),
