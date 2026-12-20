@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix262.patch",
- "commit_message": "Prove a permission change lands on the very next request",
+ "patch_file": "fix263.patch",
+ "commit_message": "Each part of the setup is its own section in the sidebar",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 262
+ "attempt": 263
 }
