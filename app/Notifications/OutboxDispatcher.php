@@ -146,6 +146,30 @@ final class OutboxDispatcher
     }
 
     /**
+     * Deliver one event now, and never throw.
+     *
+     * This is what a deployment without a scheduler needs: the request that wrote the
+     * event drains it as soon as its transaction commits, so an in-app notification
+     * appears in the same breath as the change that caused it. A failure here is not
+     * the caller's failure - the row stays unprocessed and the scheduled sweep, when
+     * one exists, tries again.
+     */
+    public function dispatchOne(string $eventId): string
+    {
+        try {
+            $outcome = $this->deliver($eventId);
+        } catch (Throwable $failure) {
+            return $this->recordFailure($eventId, $failure);
+        }
+
+        if ($outcome === 'delivered') {
+            $this->flushChannels($eventId);
+        }
+
+        return $outcome;
+    }
+
+    /**
      * Send the queued email and SMS for one event, recording each outcome.
      *
      * Safe to run twice: only `pending` rows are attempted, so a retry after a crash

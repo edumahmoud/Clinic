@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Records what happened, inside the transaction that made it happen.
@@ -68,9 +69,10 @@ final class Outbox
         }
 
         $now = now();
+        $id = (string) Str::uuid();
 
         DB::table('outbox_events')->insert([
-            'id' => (string) Str::uuid(),
+            'id' => $id,
             'provider_id' => $providerId,
             'event_type' => $eventType,
             'aggregate_type' => $aggregateType,
@@ -84,6 +86,20 @@ final class Outbox
             'attempts' => 0,
             'created_at' => $now,
         ]);
+
+        // A serverless deployment has no scheduler to run `outbox:dispatch`, so the
+        // row would sit unprocessed and the person would never see the notification
+        // the screen said it sent. Draining it after the commit keeps the promise the
+        // write just made; the scheduled command, where it exists, only sweeps up what
+        // a crash left behind. A failure here is swallowed on purpose: the row is
+        // still unprocessed, so nothing is lost and nothing is delivered twice.
+        DB::afterCommit(static function () use ($id): void {
+            try {
+                app(OutboxDispatcher::class)->dispatchOne($id);
+            } catch (Throwable) {
+                // Left for the sweep.
+            }
+        });
     }
 
     /**
@@ -170,6 +186,10 @@ final class Outbox
             return self::CANCELLED;
         }
 
+        // A new booking raises no notification at all: the visit is already on the
+        // day it was booked for, in the diary of the doctor it was booked with, and a
+        // bell entry for it is noise the clinic has to clear. Only a change to a visit
+        // that already existed is news.
         return match ($toStatus) {
             'rescheduled' => self::RESCHEDULED,
             'rejected' => self::REJECTED,
@@ -177,16 +197,7 @@ final class Outbox
             'in_progress' => self::STARTED,
             'completed' => self::COMPLETED,
             'no_show' => self::NO_SHOW,
-            // A booking lands in one of three states depending on the offering's
-            // rules, and `confirmed` is also where an approval ends up.
-            'confirmed' => match ($fromStatus) {
-                'pending_approval' => self::APPROVED,
-                // A booking that waited for its money is news when the money lands.
-                'awaiting_payment' => self::BOOKED,
-                null => self::BOOKED,
-                default => null,
-            },
-            'pending_approval', 'awaiting_payment' => $fromStatus === null ? self::BOOKED : null,
+            'confirmed' => $fromStatus === 'pending_approval' ? self::APPROVED : null,
             default => null,
         };
     }
