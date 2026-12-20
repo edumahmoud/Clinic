@@ -9,6 +9,7 @@ use App\Support\OfferingAddress;
 use App\Support\ProviderSlug;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 

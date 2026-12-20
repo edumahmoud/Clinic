@@ -19,6 +19,7 @@ use App\Support\FeatureGate;
 use App\Support\Money;
 use App\Support\ShellContext;
 use App\Support\StaffPresence;
+use App\Support\ProviderSlug;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,13 @@ final class ReceptionDesk extends Component
     /** Staff actions the desk may offer. `approve`, `reject` and `payment_confirmed` are not staff actions. */
     private const DESK_ACTIONS = ['check-in', 'start', 'complete', 'no-show'];
 
-    public string $provider = '';
+    /**
+     * The centre's address, which is what the page and the Livewire snapshot say. The id
+     * behind it is resolved on every request and never serialised.
+     */
+    public string $centre = '';
+
+    private string $provider = '';
 
     public ?string $branch = null;
 
@@ -73,8 +80,22 @@ final class ReceptionDesk extends Component
     /** The name or role the manager typed to narrow who is on the system. */
     public string $presenceSearch = '';
 
+    /** The id the page works in, for the view: the snapshot only ever carries the address. */
+    public function providerId(): string
+    {
+        return $this->provider;
+    }
+
+    public function hydrate(): void
+    {
+        $resolved = ProviderSlug::resolve($this->centre);
+
+        $this->provider = $resolved === null ? '' : (string) $resolved['id'];
+    }
+
     public function mount(string $provider, ?string $branch = null): void
     {
+        $this->centre = ProviderSlug::of($provider);
         $this->provider = $provider;
         $this->branch = $branch === '' ? null : $branch;
 
