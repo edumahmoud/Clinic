@@ -34,8 +34,9 @@
         .signin .field label { display: block; font-size: 13px; font-weight: 500; color: #6c6a70; margin-bottom: 8px; }
         .signin .field input { width: 100%; height: 48px; border: 1px solid #e3e0dd; border-radius: 10px; padding: 0 14px;
                               font: inherit; font-size: 15px; background: #fcfbfa; }
-        .signin .field input:focus { outline: none; border-color: var(--brand); background: #fff; box-shadow: 0 0 0 3px rgba(201,69,47,.12); }
-        .signin .field.has-error input { border-color: #b3261e; }
+        .signin .field input:focus { outline: none; border-color: #1b1b1f; background: #fff; box-shadow: 0 0 0 3px rgba(27,27,31,.10); }
+        .signin .field.has-error input { border-color: #b3261e; background: #fdf4f3; }
+        .signin .field.has-error input:focus { border-color: #b3261e; box-shadow: 0 0 0 3px rgba(179,38,30,.14); }
         .signin .error { display: block; color: #b3261e; font-size: 12.5px; margin-top: 6px; }
         .signin-submit { width: 100%; height: 48px; border: 0; border-radius: 10px; background: var(--brand); color: #fff;
                          font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
@@ -78,13 +79,15 @@
 
         <div class="field @error('email') has-error @enderror">
             <label for="email">{{ __('app.email') }}</label>
-            <input id="email" type="email" dir="ltr" wire:model="email" autocomplete="username" autofocus>
+            <input id="email" type="email" dir="ltr" wire:model="email" autocomplete="username" autofocus
+                   @error('email') aria-invalid="true" @enderror>
             @error('email') <span class="error">{{ $message }}</span> @enderror
         </div>
 
         <div class="field @error('password') has-error @enderror">
             <label for="password">{{ __('app.password') }}</label>
-            <input id="password" type="password" dir="ltr" wire:model="password" autocomplete="current-password">
+            <input id="password" type="password" dir="ltr" wire:model="password" autocomplete="current-password"
+                   @error('password') aria-invalid="true" @enderror>
             @error('password') <span class="error">{{ $message }}</span> @enderror
         </div>
 

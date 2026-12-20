@@ -109,6 +109,14 @@ final class LoginScreenTest extends TestCase
         $this->get('/login')->assertOk()->assertSee('logo-sm', false)->assertSee('is-right', false);
     }
 
+    public function test_the_sign_in_form_opens_without_an_error_state(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertDontSee('has-error', false)
+            ->assertDontSee('aria-invalid', false);
+    }
+
     public function test_a_centre_without_a_logo_is_not_offered_the_settings(): void
     {
         $provider = $this->makeProvider();

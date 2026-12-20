@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Livewire\OffersScreen;
+use Carbon\CarbonImmutable;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +87,46 @@ final class OffersScreenTest extends TestCase
         Livewire::test(OffersScreen::class)->call('toggle', (string) $offer->id);
 
         $this->assertSame('paused', (string) DB::table('price_offers')->where('id', $offer->id)->value('status'));
+    }
+
+    public function test_the_dates_are_typed_day_first_and_stored_as_dates(): void
+    {
+        $provider = $this->makeProvider();
+        $userId = $this->supervisor($provider);
+
+        $this->actingAs(User::query()->findOrFail($userId));
+
+        Livewire::test(OffersScreen::class)
+            ->set('name', 'عرض اليوم الأول')
+            ->set('kind', 'percent')
+            ->set('percent', '15')
+            ->set('scope', 'all')
+            ->set('startsOn', '15/03/2027')
+            ->set('endsOn', '31/03/2027')
+            ->call('create')
+            ->assertHasNoErrors();
+
+        $offer = DB::table('price_offers')->where('provider_id', $provider)->first();
+
+        $this->assertNotNull($offer);
+        $this->assertSame('2027-03-15', CarbonImmutable::parse((string) $offer->starts_at, 'UTC')->setTimezone('Africa/Cairo')->toDateString());
+        $this->assertSame('2027-03-31', CarbonImmutable::parse((string) $offer->ends_at, 'UTC')->setTimezone('Africa/Cairo')->toDateString());
+    }
+
+    public function test_a_date_that_is_not_a_date_is_refused_where_it_is_typed(): void
+    {
+        $provider = $this->makeProvider();
+        $userId = $this->supervisor($provider);
+
+        $this->actingAs(User::query()->findOrFail($userId));
+
+        Livewire::test(OffersScreen::class)
+            ->set('name', 'عرض')
+            ->set('kind', 'percent')
+            ->set('percent', '10')
+            ->set('scope', 'all')
+            ->set('startsOn', '32/13/2027')
+            ->assertHasErrors('startsOn');
     }
 
     public function test_a_member_without_the_role_is_refused(): void
