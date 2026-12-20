@@ -128,6 +128,9 @@ final class StaffPresence
             ->leftJoin('specialties as sp', 'sp.id', '=', 'a.specialty_id')
             ->where('m.provider_id', '=', $providerId)
             ->where('m.status', '=', 'active')
+            // A suspended account is not on the team, whatever its membership still says:
+            // the desk must never offer a name nobody can reach.
+            ->where('u.account_status', '=', 'active')
             ->groupBy('m.user_id', 'u.name', 'r.role', 'd.id', 'sp.name', 'm.job_title')
             ->orderBy('u.name')
             ->get([
@@ -140,10 +143,22 @@ final class StaffPresence
             ]);
 
         $team = [];
+        $seen = [];
 
         foreach ($rows as $row) {
             /** @var array<string, mixed> $data */
             $data = (array) $row;
+            $userId = (string) $data['user_id'];
+
+            // One person, one line. Somebody who both consults and books is a doctor
+            // here: that is the state the desk needs, and the role it sorts by.
+            if (isset($seen[$userId]) && $data['role'] !== 'doctor') {
+                continue;
+            }
+
+            $seen[$userId] = true;
+
+            $team = array_values(array_filter($team, static fn (array $person): bool => $person['id'] !== $userId));
 
             $team[] = [
                 'id' => (string) $data['user_id'],

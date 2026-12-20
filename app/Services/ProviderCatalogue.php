@@ -220,6 +220,20 @@ final class ProviderCatalogue
             ->value('id');
 
         if (is_string($existing)) {
+            // The link is already there. Ticking it again with new numbers is how a
+            // manager brings a service back after switching it off, so the row takes
+            // the numbers it was just given and returns to active instead of staying
+            // dormant and answering with an id nothing visible changed.
+            DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $existing)->update([
+                'booking_mode' => (string) ($attributes['booking_mode'] ?? 'instant'),
+                'duration_minutes' => (int) $attributes['duration_minutes'],
+                'price_minor' => (int) $attributes['price_minor'],
+                'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
+                'collection_policy' => (string) ($attributes['collection_policy'] ?? 'pay_at_clinic'),
+                'status' => 'active',
+                'updated_at' => now(),
+            ]);
+
             return $existing;
         }
 

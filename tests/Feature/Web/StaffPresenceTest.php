@@ -6,6 +6,7 @@ namespace Tests\Feature\Web;
 
 use App\Livewire\ReceptionDesk;
 use App\Models\User;
+use App\Support\StaffPresence;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -138,6 +139,50 @@ final class StaffPresenceTest extends TestCase
             ->assertOk()
             ->assertSee('Dr Nour')
             ->assertSee(__('app.desk.presence_status.off_duty'));
+    }
+
+    public function test_a_suspended_account_is_not_on_the_list(): void
+    {
+        $clinic = $this->clinic();
+        $desk = $this->member($clinic['provider'], 'booking_employee');
+
+        DB::table('users')->where('id', $desk)->update(['name' => 'Sara Reception', 'account_status' => 'suspended']);
+        $this->signedIn($desk);
+
+        $this->actingAs(User::query()->findOrFail($clinic['manager']));
+
+        // The membership still says active; the account does not. Nobody the desk cannot
+        // reach is offered to it, and no state is drawn for them either.
+        Livewire::test(ReceptionDesk::class, ['provider' => $clinic['provider'], 'branch' => $clinic['branch']])
+            ->assertOk()
+            ->assertDontSee('Sara Reception');
+    }
+
+    public function test_a_person_who_holds_two_team_roles_is_one_line(): void
+    {
+        $clinic = $this->clinic();
+        $doctor = $this->doctor($clinic['provider'], $clinic['branch'], 'Dr Nour', null);
+        $this->signedIn($doctor['user']);
+
+        $membership = (string) DB::table('provider_memberships')
+            ->where('provider_id', $clinic['provider'])
+            ->where('user_id', $doctor['user'])
+            ->value('id');
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $clinic['provider'],
+            'membership_id' => $membership,
+            'role' => 'booking_employee',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $rows = StaffPresence::available($clinic['provider']);
+
+        $this->assertCount(1, array_filter($rows, static fn (array $row): bool => $row['name'] === 'Dr Nour'));
     }
 
     public function test_the_manager_narrows_the_list_by_name_and_by_role(): void

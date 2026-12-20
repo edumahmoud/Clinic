@@ -239,3 +239,67 @@ export async function createOffering(provider: string, form: FormData): Promise<
 
   return { ok: true };
 }
+
+/** One change the linkage screen stages: a new link, a switched-off one, or new numbers. */
+export type LinkChange =
+  | {
+      op: "create";
+      doctor_profile_id: string;
+      provider_service_id: string;
+      branch_id: string | null;
+      duration_minutes: number;
+      price_minor: number;
+      booking_mode: string;
+      collection_policy: string;
+    }
+  | {
+      op: "update";
+      offering: string;
+      duration_minutes?: number;
+      price_minor?: number;
+      status?: "active" | "inactive";
+    };
+
+/** The whole diff of one visit to the linkage screen, written link by link. */
+export async function saveOfferingLinks(provider: string, changes: LinkChange[]): Promise<ActionState> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  for (const change of changes) {
+    const result =
+      change.op === "create"
+        ? await apiFetch(`/api/v1/providers/${provider}/offerings`, {
+            method: "POST",
+            token,
+            body: {
+              doctor_profile_id: change.doctor_profile_id,
+              provider_service_id: change.provider_service_id,
+              branch_id: change.branch_id,
+              duration_minutes: change.duration_minutes,
+              price_minor: change.price_minor,
+              booking_mode: change.booking_mode,
+              collection_policy: change.collection_policy,
+            },
+          })
+        : await apiFetch(`/api/v1/providers/${provider}/offerings/${change.offering}`, {
+            method: "PATCH",
+            token,
+            body: {
+              ...(change.duration_minutes === undefined ? {} : { duration_minutes: change.duration_minutes }),
+              ...(change.price_minor === undefined ? {} : { price_minor: change.price_minor }),
+              ...(change.status === undefined ? {} : { status: change.status }),
+            },
+          });
+
+    if (!result.ok) {
+      return failure(result.status, result.errors, result.reason);
+    }
+  }
+
+  revalidatePath("/app/offerings");
+
+  return { ok: true };
+}
