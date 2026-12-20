@@ -92,7 +92,12 @@
                      badge is the count the inbox itself would show, read live. --}}
                 @if ($userId !== null)
                     <a class="bell" href="{{ route('notifications') }}" aria-label="{{ __('app.notifications.title') }}">
-                        <span class="bell-icon">◔</span>
+                        <span class="bell-icon" aria-hidden="true">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8" />
+                                <path d="M13.7 21a2 2 0 0 1-3.4 0" />
+                            </svg>
+                        </span>
                         @if ($unreadCount > 0)
                             <span class="bell-count">{{ $unreadCount > 99 ? '99+' : \App\Support\Display::number($unreadCount) }}</span>
                         @endif
