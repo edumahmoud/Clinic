@@ -213,8 +213,8 @@ class _CenterHomeState extends State<CenterHome> {
                 child: _Header(name: _patientName()),
               ),
               const SizedBox(height: AppSpacing.md),
-              Text(l10n.t('home.nextAppointment'), style: _sectionTitle),
-              const SizedBox(height: AppSpacing.sm),
+              // No heading over the card: it says «موعدك القادم» in its own
+              // header line, and a title above it said it twice.
               if (_next == null)
                 NextAppointmentCard(view: null, onOpen: widget.onOpenDoctors)
               else
@@ -271,31 +271,32 @@ class _CenterHomeState extends State<CenterHome> {
                     ],
                   )
                 else
-                  SizedBox(
-                    // The card is its own picture (a square) plus the name and
-                    // the work under it; the row is that tall, so nothing is
-                    // clipped.
-                    height: 172 + 78,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: doctors.length,
-                      separatorBuilder: (_, __) =>
-                          const SizedBox(width: AppSpacing.sm),
-                      itemBuilder: (BuildContext context, int index) {
-                        final doctor = doctors[index];
-                        return _DoctorChip(
-                          doctor: doctor,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => DoctorPage(
-                                doctor: doctor,
-                                providerName: provider.displayName,
-                                catalogue: catalogue!,
+                  // The row takes the height of its tallest card instead of a
+                  // number: the card is its picture plus its own two lines, and
+                  // a fixed height left an empty band under the shorter names.
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (int i = 0; i < doctors.length; i++) ...<Widget>[
+                            if (i > 0) const SizedBox(width: AppSpacing.sm),
+                            _DoctorChip(
+                              doctor: doctors[i],
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DoctorPage(
+                                    doctor: doctors[i],
+                                    providerName: provider.displayName,
+                                    catalogue: catalogue!,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        );
-                      },
+                          ],
+                        ],
+                      ),
                     ),
                   ),
               ],

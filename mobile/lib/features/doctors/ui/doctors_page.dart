@@ -320,6 +320,11 @@ Color doctorTintBorder(String? chosen, String id) =>
 ///
 /// Nothing else. The work is the same work on every card here, and the details
 /// a patient needs before booking are one tap away on the doctor's own page.
+/// The face on a doctor's card. A fixed height rather than a ratio: the card
+/// is measured by its content in every list it appears in, and a ratio cannot
+/// answer that question.
+const double kDoctorCardFaceHeight = 130;
+
 class DoctorCard extends StatefulWidget {
   const DoctorCard({
     required this.doctor,
@@ -359,24 +364,26 @@ class _DoctorCardState extends State<DoctorCard> {
     // card in a two-column grid and the same card on a row are one widget: the
     // grid measures the cards for equal heights, and a box that asks for the
     // width it will be given cannot answer that question.
-    final Widget face = AspectRatio(
-      // Four by three rather than a square: the card keeps the face large and
-      // still leaves the page room for the row under it.
-      aspectRatio: 4 / 3,
-      child: FittedBox(
-        fit: BoxFit.cover,
-        // Cover on a box that is wider than it is tall makes the square face
-        // taller than the box; without this it paints over the name below it.
-        clipBehavior: Clip.hardEdge,
-        child: DoctorAvatar(
-          name: doctor.name,
-          id: doctor.id,
-          gender: doctor.gender,
-          photoUrl: doctor.photoUrl,
-          size: 200,
-          circle: false,
-          // A tall photograph keeps the head instead of losing it.
-          alignment: Alignment.topCenter,
+    final Widget face = SizedBox(
+      // One height for the face on every card, a little shorter than the card
+      // is wide: the card is its own content, so a face that sized itself from
+      // the width left an empty band under the name wherever the row was
+      // measured taller than the picture.
+      height: kDoctorCardFaceHeight,
+      width: double.infinity,
+      child: ClipRect(
+        child: FittedBox(
+          fit: BoxFit.cover,
+          child: DoctorAvatar(
+            name: doctor.name,
+            id: doctor.id,
+            gender: doctor.gender,
+            photoUrl: doctor.photoUrl,
+            size: 200,
+            circle: false,
+            // A tall photograph keeps the head instead of losing it.
+            alignment: Alignment.topCenter,
+          ),
         ),
       ),
     );
