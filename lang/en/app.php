@@ -199,6 +199,7 @@ return [
         'workspace' => 'Workspace',
         'desk' => 'Front desk',
         'doctor' => 'My appointments',
+        'availability' => 'My availability',
         'admin' => 'Centre settings',
         'finance' => 'Finance',
         'team' => 'Doctors and staff',
@@ -640,6 +641,25 @@ return [
             'phone_invalid' => 'That mobile number is not valid. Use the form 01xxxxxxxxx.',
         ],
     ],
+    // The doctor's own diary: the hours they work, and the days they cannot.
+    'availability' => [
+        'title' => 'My availability',
+        'hint' => 'The days and hours you work, and the days you cannot.',
+        'empty' => 'No service is registered under your name at this centre',
+        'empty_hint' => 'The centre links a doctor to their services and branches. Ask the clinic manager.',
+        'days_off' => 'Days off recorded: :count',
+        'daily_limit' => 'Daily limit: :count (the centre sets it)',
+        'edit_hours' => 'Edit the days and hours',
+        'apology' => 'Apologise for a working day',
+        'apology_hint' => 'If you cannot work a day that already holds bookings, record the apology here: the visits inside the window are cancelled on the clinic account, and the desk is told which ones need a refund.',
+        'apology_for' => 'Apologise: :service',
+        'apology_confirm' => 'Sure? This window will close and the visits inside it will be cancelled.',
+        'apology_recorded' => 'The apology is recorded. :cancelled visits were cancelled, :refunds of them need a refund from the desk.',
+        'apology_window_invalid' => 'The end date must come after the start.',
+        'from' => 'From',
+        'to' => 'To',
+    ],
+
     'schedule' => [
         'visit_minutes' => 'Visit length: :minutes minutes',
         'visit_source' => [

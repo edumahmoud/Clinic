@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Authorization\ProviderAccess;
 use App\Booking\BranchTime;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
@@ -15,7 +16,6 @@ use App\Services\ProviderCatalogue;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -67,7 +67,7 @@ final class ScheduleEditor extends Component
         $this->provider = $provider;
         $this->offering = $offering;
 
-        Gate::authorize('provider_staff', [$provider]);
+        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
 
         $branchId = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
@@ -91,6 +91,8 @@ final class ScheduleEditor extends Component
      */
     public function askPublish(ProviderCatalogue $catalogue): void
     {
+        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+
         $this->notice = null;
         $this->refusal = null;
         $this->preview = [];
@@ -218,6 +220,8 @@ final class ScheduleEditor extends Component
 
     public function publish(ProviderCatalogue $catalogue): void
     {
+        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+
         if (! $this->claimOnce('publish-schedule')) {
             return;
         }
@@ -255,6 +259,12 @@ final class ScheduleEditor extends Component
             'rules.*.end' => ['required', 'date_format:H:i'],
         ]);
 
+        // The branch's clock belongs to the clinic: a doctor publishing their own week
+        // writes it in the zone the branch already runs on.
+        if (! $this->isClinicStaff()) {
+            $this->timezone = $this->branchTimezone();
+        }
+
         try {
             $catalogue->publishSchedule($this->provider, $this->offering, $this->actorId(), $this->timezone, $rules);
         } catch (\InvalidArgumentException $refused) {
@@ -275,6 +285,8 @@ final class ScheduleEditor extends Component
 
     public function addLeave(ScheduleLeaves $leaves): void
     {
+        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+
         if (! $this->claimOnce('add-leave')) {
             return;
         }
@@ -310,6 +322,8 @@ final class ScheduleEditor extends Component
 
     public function deleteLeave(ScheduleLeaves $leaves, string $leaveId): void
     {
+        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+
         if (! $this->claimOnce('delete-leave')) {
             return;
         }
@@ -388,6 +402,62 @@ final class ScheduleEditor extends Component
         }
 
         return $week;
+    }
+
+    /**
+     * Whether this person may write this offering's week.
+     *
+     * The clinic's door is the one it always was: a supervisor, or a member holding the
+     * `staff` grant. A doctor adds one way in, and only one: their own offering. The
+     * offering row names the doctor profile, so the answer is the row, never a claim the
+     * browser made - which is why every write asks again instead of trusting the mount.
+     */
+    private function mayEdit(): bool
+    {
+        if ($this->isClinicStaff()) {
+            return true;
+        }
+
+        $doctorId = $this->doctorId();
+
+        return $doctorId !== '' && $doctorId === $this->ownDoctorProfileId();
+    }
+
+    private function isClinicStaff(): bool
+    {
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        $access = new ProviderAccess((string) $user->id);
+
+        return $access->hasRole($this->provider, 'provider_supervisor')
+            || $access->hasCapability($this->provider, 'staff');
+    }
+
+    private function ownDoctorProfileId(): ?string
+    {
+        $user = Auth::guard('web')->user();
+
+        if (! $user instanceof User) {
+            return null;
+        }
+
+        $id = DB::table('doctor_profiles')->where('user_id', (string) $user->id)->value('id');
+
+        return is_string($id) ? $id : null;
+    }
+
+    private function branchTimezone(): string
+    {
+        $branchId = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->where('id', $this->offering)
+            ->value('branch_id');
+
+        return is_string($branchId) ? BranchTime::timezone($this->provider, $branchId) : 'Africa/Cairo';
     }
 
     private function actorId(): string

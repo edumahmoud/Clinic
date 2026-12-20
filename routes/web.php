@@ -11,6 +11,7 @@ use App\Livewire\BookingPage;
 use App\Livewire\BroadcastComposer;
 use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
+use App\Livewire\DoctorAvailability;
 use App\Livewire\DoctorPanel;
 use App\Livewire\DoctorStatistics;
 use App\Livewire\FinanceScreen;
@@ -146,6 +147,10 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
 
     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
+
+    // A doctor's own diary: the services they work, their hours, and the days they
+    // cannot work. The clinic's branch and daily limit stay the clinic's.
+    Route::get('app/doctor/{provider}/availability', DoctorAvailability::class)->name('doctor.availability');
 
     // The plan a doctor opens after the examination, for one patient.
     Route::get('app/doctor/{provider}/patients/{patient}/plan', TreatmentPlanScreen::class)->name('doctor.plan');

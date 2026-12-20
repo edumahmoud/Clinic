@@ -135,7 +135,13 @@ final class ShellContext
                 'label' => __('app.nav.doctor'),
                 'icon' => 'doctor',
                 'route' => route('doctor.panel', ['provider' => $provider]),
-                'active' => request()->routeIs('doctor.*'),
+                'active' => request()->routeIs('doctor.panel', 'doctor.record', 'doctor.plan'),
+            ];
+            $daily[] = [
+                'label' => __('app.nav.availability'),
+                'icon' => 'calendar',
+                'route' => route('doctor.availability', ['provider' => $provider]),
+                'active' => request()->routeIs('doctor.availability'),
             ];
         }
 

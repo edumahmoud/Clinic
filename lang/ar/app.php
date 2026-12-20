@@ -199,6 +199,7 @@ return [
         'workspace' => 'مساحة العمل',
         'desk' => 'الاستقبال',
         'doctor' => 'مواعيدي',
+        'availability' => 'إتاحتي',
         'admin' => 'إعدادات المركز',
         'finance' => 'المالية',
         'team' => 'الأطباء والموظفون',
@@ -644,6 +645,25 @@ return [
             'phone_invalid' => 'رقم الموبايل غير صحيح. اكتبه بالصيغة 01xxxxxxxxx.',
         ],
     ],
+    // The doctor's own diary: the hours they work, and the days they cannot.
+    'availability' => [
+        'title' => 'إتاحتي',
+        'hint' => 'أيام وساعات شغلك، والأيام اللي مش هتقدر تشتغل فيها.',
+        'empty' => 'مفيش خدمة متسجلة باسمك في المركز ده',
+        'empty_hint' => 'المركز هو اللي بيربط الطبيب بخدماته وفروعه. كلم مدير المركز.',
+        'days_off' => 'أيام إجازة مسجّلة: :count',
+        'daily_limit' => 'الحد الأقصى في اليوم: :count (بيحدده المركز)',
+        'edit_hours' => 'عدّل أيام وساعات الشغل',
+        'apology' => 'اعتذار عن يوم شغل',
+        'apology_hint' => 'لو مش هتقدر تشتغل في يوم فيه مواعيد محجوزة، سجّل اعتذارك هنا: المواعيد اللي في الفترة دي بتتلغي من حساب المركز، وبيتبعت للاستقبال اللي محتاج استرداد.',
+        'apology_for' => 'اعتذار: :service',
+        'apology_confirm' => 'متأكد؟ الفترة دي هتقفل، والمواعيد اللي جواها هتتلغي.',
+        'apology_recorded' => 'اتسجل الاعتذار. اتلغى :cancelled ميعاد، ومنهم :refunds محتاجين استرداد من الاستقبال.',
+        'apology_window_invalid' => 'تاريخ النهاية لازم يكون بعد البداية.',
+        'from' => 'من يوم',
+        'to' => 'ليوم',
+    ],
+
     'schedule' => [
         // The visit length the week is generated at, and which setting decides it.
         'visit_minutes' => 'مدة الزيارة: :minutes دقيقة',
