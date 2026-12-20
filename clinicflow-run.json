@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix240.patch",
- "commit_message": "The settings open on the clinic's own details",
+ "patch_file": "fix241.patch",
+ "commit_message": "The settings twisty reads as a chevron",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 240
+ "attempt": 241
 }
