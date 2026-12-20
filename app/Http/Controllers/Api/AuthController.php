@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -261,6 +262,9 @@ final class AuthController extends Controller
             'account_status' => $user->account_status,
             'password_change_required' => (bool) $user->password_change_required,
             'last_authenticated_at' => $user->last_authenticated_at?->toIso8601String(),
+            // An account-level grant, not a membership: the platform screens are the only
+            // ones that open without a clinic behind them.
+            'platform_admin' => Gate::forUser($user)->allows('platform_admin'),
         ];
     }
 }

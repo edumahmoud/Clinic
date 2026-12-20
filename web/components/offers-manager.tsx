@@ -261,6 +261,9 @@ export function OffersManager({
             />
           </label>
 
+        </div>
+
+        <div className="flex justify-end border-t border-line-soft pt-3">
           <button
             type="button"
             onClick={submit}

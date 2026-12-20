@@ -28,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       memberships={memberships}
       unread={unread}
       prefs={prefs}
-      nav={navFor(memberships)}
+      nav={navFor(memberships, session.user.platform_admin === true)}
     >
       {children}
     </AppShell>

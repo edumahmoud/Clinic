@@ -148,6 +148,9 @@ export function BroadcastComposer({
             </label>
           ) : null}
 
+        </div>
+
+        <div className="flex justify-end border-t border-line-soft pt-3">
           <button
             type="button"
             onClick={preview}

@@ -11,6 +11,8 @@ export type SessionUser = {
   phone: string | null;
   phone_verified?: boolean;
   password_change_required?: boolean;
+  /** An account-level grant: the platform screens open without a clinic. */
+  platform_admin?: boolean;
 };
 
 export type Membership = {

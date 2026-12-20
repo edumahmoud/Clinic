@@ -26,7 +26,7 @@ export type NavGroup = { title: MessageKey | null; items: NavItem[] };
  *
  * A section joins the sidebar the day its page exists: the chrome never carries a link
  * to a page that is not there. Each phase appends its prefixes here as it lands. */
-const BUILT_PREFIXES: string[] = ["/app/account", "/app/appointments", "/app/doctor", "/app/availability", "/app/finance", "/app/notifications", "/app/settings", "/app/offers", "/app/services", "/app/specialties", "/app/offerings", "/app/branches", "/app/team", "/app/schedule"];
+const BUILT_PREFIXES: string[] = ["/app/platform", "/app/account", "/app/appointments", "/app/doctor", "/app/availability", "/app/finance", "/app/notifications", "/app/settings", "/app/offers", "/app/services", "/app/specialties", "/app/offerings", "/app/branches", "/app/team", "/app/schedule"];
 
 function isBuilt(href: string): boolean {
   if (href === "/app") {
@@ -37,7 +37,7 @@ function isBuilt(href: string): boolean {
 }
 
 /** What this person may open, from the grants the API already answers with. */
-export function navFor(memberships: Membership[]): NavGroup[] {
+export function navFor(memberships: Membership[], platformAdmin = false): NavGroup[] {
   const items: NavItem[] = [
     { href: "/app", label: "shell.nav.workspace", icon: "workspace" },
     { href: "/app/account", label: "shell.nav.account", icon: "settings" },
@@ -100,6 +100,10 @@ export function navFor(memberships: Membership[]): NavGroup[] {
       { href: "/app/settings", label: "shell.nav.settings", icon: "settings" },
       { href: "/app/offers", label: "shell.nav.offers", icon: "offers" },
     );
+  }
+
+  if (platformAdmin) {
+    items.push({ href: "/app/platform", label: "shell.nav.platform", icon: "settings" });
   }
 
   const groups: NavGroup[] = [

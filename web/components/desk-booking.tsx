@@ -238,10 +238,18 @@ export function DeskBooking({
               dir="ltr"
             />
           </label>
-          <button type="submit" className={buttonClass("primary", "sm")} disabled={pending || newName.trim() === ""}>
+        </form>
+
+        <div className="flex justify-end border-t border-line-soft pt-3">
+          <button
+            type="button"
+            onClick={register}
+            className={buttonClass("primary", "sm")}
+            disabled={pending || newName.trim() === ""}
+          >
             {t("desk.createPatient")}
           </button>
-        </form>
+        </div>
       </Card>
     </div>
   );
