@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleEditController;
 use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\TreatmentPlanController;
+use App\Http\Middleware\ResolveCentreSlug;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -102,8 +103,10 @@ Route::prefix('v1')->group(function (): void {
 
     // A signed link is the whole authorisation for this one route: it is minted for a
     // reader who may already see the record, and it expires in minutes.
+    // The link names the centre by its slug; the controller reads the id, so the slug
+    // is resolved on this route alone rather than across the whole API.
     Route::get('providers/{provider}/medical-records/{record}/attachments/{attachment}/download', [MedicalRecordAttachmentController::class, 'download'])
-        ->middleware('signed')
+        ->middleware(['signed', ResolveCentreSlug::class])
         ->name('medical-records.attachments.download');
 
     // Redeeming a QR pass. The pass is the credential: it belongs to one appointment,
