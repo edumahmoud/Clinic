@@ -34,16 +34,21 @@ final class PatientCancellationApiTest extends TestCase
         $this->assertSame('cancelled_by_patient', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
     }
 
-    public function test_a_visit_inside_two_hours_is_refused(): void
+    public function test_a_visit_inside_the_window_is_cancelled_and_marked_late(): void
     {
-        [$user, $appointment] = $this->visit(1);
+        [$user, $appointment] = $this->visit(3);
 
+        // Refusing this would leave the patient walking away silently and the slot lost,
+        // so it goes through and is recorded as late instead.
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
-            ->assertStatus(422)
-            ->assertJsonPath('reason', 'cancellation_window_closed');
+            ->assertOk()
+            ->assertJsonPath('status', 'cancelled');
 
-        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+        $row = DB::table('appointments')->where('id', $appointment)->first(['status', 'late_cancelled_at']);
+
+        $this->assertSame('cancelled_by_patient', (string) $row->status);
+        $this->assertNotNull($row->late_cancelled_at);
     }
 
     public function test_another_patients_visit_is_not_found(): void
