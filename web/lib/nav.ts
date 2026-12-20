@@ -26,7 +26,7 @@ export type NavGroup = { title: MessageKey | null; items: NavItem[] };
  *
  * A section joins the sidebar the day its page exists: the chrome never carries a link
  * to a page that is not there. Each phase appends its prefixes here as it lands. */
-const BUILT_PREFIXES: string[] = ["/app/services", "/app/specialties", "/app/offerings", "/app/branches"];
+const BUILT_PREFIXES: string[] = ["/app/services", "/app/specialties", "/app/offerings", "/app/branches", "/app/team"];
 
 function isBuilt(href: string): boolean {
   if (href === "/app") {
