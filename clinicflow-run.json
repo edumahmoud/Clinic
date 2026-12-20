@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "bootstrap-fix.patch",
-  "commit_message": "Sign the new administrator in through the facade",
+  "patch_file": "appointment-fields.patch",
+  "commit_message": "Give the patient's appointment card the fields it needs",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 142
+  "attempt": 143
 }
