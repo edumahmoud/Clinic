@@ -102,7 +102,10 @@ final class LoginScreenTest extends TestCase
         $this->assertSame('small', $row['logo_size']);
         $this->assertSame('top_right', $row['logo_position']);
 
-        // The sign-in page reads the choice, not a constant.
+        // The sign-in page reads the choice, not a constant. A signed-in session is sent
+        // away from the guest page, so the check runs signed out.
+        $this->app['auth']->guard('web')->logout();
+
         $this->get('/login')->assertOk()->assertSee('logo-sm', false)->assertSee('is-right', false);
     }
 

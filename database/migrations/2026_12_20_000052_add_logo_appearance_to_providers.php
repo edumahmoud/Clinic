@@ -20,7 +20,7 @@ return new class extends Migration
     {
         Schema::table('providers', function (Blueprint $table): void {
             $table->string('logo_size', 10)->default('medium')->after('display_name');
-            $table->string('logo_position', 20)->default('inside_card')->after('logo_size');
+            $table->string('logo_position', 20)->default('top_center')->after('logo_size');
         });
     }
 

@@ -79,7 +79,7 @@ final class Branding
         $providerId = $providerId ?? CurrentClinic::providerId();
 
         if ($providerId === null) {
-            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'inside_card'];
+            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'top_center'];
         }
 
         $row = DB::table('providers')
@@ -87,7 +87,7 @@ final class Branding
             ->first(['display_name', 'logo_size', 'logo_position']);
 
         if ($row === null) {
-            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'inside_card'];
+            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'top_center'];
         }
 
         /** @var array<string, mixed> $data */
@@ -96,7 +96,7 @@ final class Branding
         $size = in_array($data['logo_size'] ?? null, self::LOGO_SIZES, true) ? (string) $data['logo_size'] : 'medium';
         $position = in_array($data['logo_position'] ?? null, self::LOGO_POSITIONS, true)
             ? (string) $data['logo_position']
-            : 'inside_card';
+            : 'top_center';
 
         $hasLogo = DB::table('provider_logos')->where('provider_id', $providerId)->exists();
 

@@ -171,6 +171,7 @@ return [
         'forgot' => 'Forgot your password?',
         'password_hint' => 'Passwords are at least 12 characters.',
         'first_sign_in_hint' => 'The clinic manager creates the account. Your first sign-in asks you to confirm your mobile number and set a new password.',
+        'system_kind' => 'Clinic management system',
     ],
     'nav' => [
         'workspace' => 'Workspace',
