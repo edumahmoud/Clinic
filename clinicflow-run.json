@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix251.patch",
- "commit_message": "The sidebar folds to its icons and stays folded",
+ "patch_file": "fix252.patch",
+ "commit_message": "The centre names itself and the buttons sit in the row",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 251
+ "attempt": 252
 }
