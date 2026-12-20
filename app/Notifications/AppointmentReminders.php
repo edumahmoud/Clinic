@@ -64,6 +64,10 @@ final class AppointmentReminders
                     'a.id',
                     'a.booking_reference',
                     'a.starts_at',
+                    'a.ends_at',
+                    'a.branch_id',
+                    'a.doctor_profile_id',
+                    'a.status',
                     'a.patient_id',
                     'b.name as branch_name',
                     'b.timezone as branch_timezone',
@@ -130,11 +134,19 @@ final class AppointmentReminders
                     'appointment',
                     $appointmentId,
                     [
-                        'hours_before' => $due,
+                        // The same shape every appointment event carries, so the app
+                        // opens the visit from a reminder the way it does from a
+                        // cancellation, plus what this event adds.
+                        'appointment_id' => $appointmentId,
                         'booking_reference' => (string) $visit['booking_reference'],
+                        'status' => (string) $visit['status'],
+                        'starts_at' => $startsAtUtc->setTimezone($timezone)->toIso8601String(),
+                        'ends_at' => CarbonImmutable::parse((string) $visit['ends_at'], 'UTC')->setTimezone($timezone)->toIso8601String(),
+                        'branch_id' => (string) $visit['branch_id'],
+                        'doctor_profile_id' => (string) $visit['doctor_profile_id'],
+                        'hours_before' => $due,
                         'branch_name' => $visit['branch_name'] === null ? '' : (string) $visit['branch_name'],
                         'doctor_name' => $visit['doctor_name'] === null ? '' : (string) $visit['doctor_name'],
-                        'starts_at' => $startsAtUtc->setTimezone($timezone)->toIso8601String(),
                     ],
                     [$userId],
                     $providerId,
