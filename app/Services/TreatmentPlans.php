@@ -38,6 +38,11 @@ final class TreatmentPlans
             throw new InvalidArgumentException('patient_not_found');
         }
 
+        // A plan is a decision about a patient this centre is treating. Without a visit
+        // here it is a plan for a stranger, and the obligation it carries would show as
+        // debt in an app for someone who never walked in.
+        $this->assertPatientIsTreatedHere($providerId, $patientId);
+
         if ($branchId !== null) {
             $branchExists = DB::table('branches')
                 ->where('provider_id', $providerId)
@@ -89,6 +94,17 @@ final class TreatmentPlans
 
         if (in_array((string) $plan['status'], ['completed', 'cancelled'], true)) {
             throw new InvalidArgumentException('plan_closed');
+        }
+
+        // Every item is a charge, so the same rule applies to the item as to the plan:
+        // the patient has to be one this centre is treating.
+        $planPatient = DB::table('treatment_plans')
+            ->where('provider_id', $providerId)
+            ->where('id', $planId)
+            ->value('patient_id');
+
+        if (is_string($planPatient)) {
+            $this->assertPatientIsTreatedHere($providerId, $planPatient);
         }
 
         $serviceRow = DB::table('provider_services')
@@ -147,6 +163,25 @@ final class TreatmentPlans
         }
 
         return $id;
+    }
+
+    /**
+     * A patient this centre is treating: at least one visit that was not cancelled.
+     *
+     * A cancelled visit is not a relationship — the patient never came — so it does not
+     * open a plan and it does not carry a charge.
+     */
+    private function assertPatientIsTreatedHere(string $providerId, string $patientId): void
+    {
+        $treated = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('patient_id', $patientId)
+            ->where('status', 'not like', 'cancelled_by_%')
+            ->exists();
+
+        if (! $treated) {
+            throw new InvalidArgumentException('patient_not_treated_here');
+        }
     }
 
     public function setItemStatus(string $providerId, string $itemId, string $status): void
