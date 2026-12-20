@@ -23,11 +23,11 @@ final class ActionFeedbackTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_the_sign_in_page_carries_the_toast_host_and_the_slow_message(): void
+    public function test_the_sign_in_page_carries_the_dialog_host_and_the_slow_message(): void
     {
         $this->get('/login')
             ->assertOk()
-            ->assertSee('id="toasts"', false)
+            ->assertSee('id="dialog"', false)
             ->assertSee('data-slow-message', false);
     }
 
