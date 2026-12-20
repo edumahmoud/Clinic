@@ -1,0 +1,331 @@
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -16,6 +16,7 @@
+ use App\Support\Display;
+ use App\Support\FeatureGate;
+ use App\Support\ShellContext;
++use App\Support\StaffPresence;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Support\Facades\Auth;
+ use Illuminate\Support\Facades\DB;
+@@ -518,6 +519,16 @@
+         $names = ShellContext::names($this->provider, $this->branch);
+         $user = Auth::guard('web')->user();
+ 
++        // Who of the booking team is on the system now. The clinic manager asked for it,
++        // so it is theirs; the desk keeps working whether or not anyone is listed.
++        $presence = null;
++
++        if ($user instanceof User
++            && (new ProviderAccess((string) $user->id))->hasRole($this->provider, 'provider_supervisor')
++        ) {
++            $presence = StaffPresence::available($this->provider, $timezone);
++        }
++
+         return view('livewire.reception-desk', [
+             'appointments' => $appointments,
+             'day' => Display::date($dayStart->toDateTimeString(), $timezone),
+@@ -528,6 +539,7 @@
+             'clinic' => $names['clinic'],
+             'branchName' => $names['branch'],
+             'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
++            'presence' => $presence,
+         ]);
+     }
+ 
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -227,6 +227,28 @@
+                         @endif
+                     </div>
+                 </div>
++                @if ($presence !== null)
++                    <div class="card">
++                        <div class="card-head"><h2>{{ __('app.desk.presence') }}</h2></div>
++                        <div class="card-body">
++                            @if ($presence === [])
++                                <p class="muted">{{ __('app.desk.presence_empty') }}</p>
++                            @else
++                                <div class="list">
++                                    @foreach ($presence as $person)
++                                        <div class="list-item" wire:key="present-{{ $person['id'] }}">
++                                            <span class="n">•</span>
++                                            <div>
++                                                <p>{{ $person['name'] }}</p>
++                                                <small>{{ __('app.roles.'.$person['role']) }} · {{ __('app.desk.presence_last_seen', ['time' => $person['last_seen']]) }}</small>
++                                            </div>
++                                        </div>
++                                    @endforeach
++                                </div>
++                            @endif
++                        </div>
++                    </div>
++                @endif
+             </aside>
+         </div>
+     </x-shell>
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -198,6 +198,9 @@
+         'reference' => 'رقم الحجز',
+         'empty' => 'لا توجد مواعيد اليوم في هذا الفرع.',
+         'empty_hint' => 'تظهر المواعيد هنا فور تأكيد الحجز. راجع الفرع الآخر أو جدول الأسبوع.',
++        'presence' => 'الموظفين المتاحين دلوقتي',
++        'presence_empty' => 'مفيش حد متاح دلوقتي.',
++        'presence_last_seen' => 'آخر نشاط {time}',
+         'gate_closed' => 'تحويلات المواعيد مقفولة في هذه البيئة (G-06).',
+         'collect' => 'تحصيل الدفع',
+         'collected' => 'تم تسجيل الدفع. الزيارة جاهزة للبدء.',
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -198,6 +198,9 @@
+         'reference' => 'رقم الحجز',
+         'empty' => 'لا توجد مواعيد اليوم في هذا الفرع.',
+         'empty_hint' => 'المواعيد بتظهر هنا أول ما الحجز يتأكد. راجع الفرع التاني أو جدول الأسبوع.',
++        'presence' => 'الموظفين المتاحين دلوقتي',
++        'presence_empty' => 'مفيش حد متاح دلوقتي.',
++        'presence_last_seen' => 'آخر نشاط {time}',
+         'gate_closed' => 'تحويلات المواعيد مقفولة في هذه البيئة (G-06).',
+         'collect' => 'تحصيل الدفع',
+         'collected' => 'الدفع اتسجل. الزيارة جاهزة تبدأ.',
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -198,6 +198,9 @@
+         'reference' => 'Reference',
+         'empty' => 'No appointments today in this branch.',
+         'empty_hint' => 'Appointments appear here as soon as they are confirmed. Check the other branch or the week schedule.',
++        'presence' => 'Available staff now',
++        'presence_empty' => 'Nobody is available right now.',
++        'presence_last_seen' => 'Last active {time}',
+         'gate_closed' => 'Appointment transitions are closed in this environment (G-06).',
+         'collect' => 'Collect payment',
+         'collected' => 'The payment is recorded. The visit can start.',
+--- /dev/null
++++ b/app/Support/StaffPresence.php
+@@ -0,0 +1,73 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Support;
++
++use Carbon\CarbonImmutable;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * Who of the booking team is on the system right now.
++ *
++ * There is no shift roster, so presence is what the system already knows: Laravel keeps
++ * a row in `sessions` for every signed-in person and moves its `last_activity` on each
++ * request. A booking employee counts as available while that stamp is inside the window,
++ * which is the only signal the code holds. Nothing here decides who may look.
++ */
++final class StaffPresence
++{
++    /** The roles that answer the phone and the desk. */
++    private const BOOKING_ROLES = ['booking_employee'];
++
++    /**
++     * @return list<array{id: string, name: string, role: string, last_seen: string}>
++     */
++    public static function available(
++        string $providerId,
++        string $timezone = 'Africa/Cairo',
++        int $minutes = 15,
++    ): array {
++        $since = CarbonImmutable::now()->subMinutes($minutes)->getTimestamp();
++
++        $rows = DB::table('provider_memberships as m')
++            ->join('users as u', 'u.id', '=', 'm.user_id')
++            ->join('provider_role_assignments as r', function ($join) use ($providerId): void {
++                $join->on('r.membership_id', '=', 'm.id')
++                    ->where('r.provider_id', '=', $providerId)
++                    ->whereIn('r.role', self::BOOKING_ROLES)
++                    ->where('r.status', '=', 'active');
++            })
++            ->join('sessions as s', 's.user_id', '=', 'm.user_id')
++            ->where('m.provider_id', '=', $providerId)
++            ->where('m.status', '=', 'active')
++            ->where('s.last_activity', '>=', $since)
++            ->groupBy('m.user_id', 'u.name', 'r.role')
++            ->orderByRaw('max(s.last_activity) desc')
++            ->get([
++                'm.user_id as user_id',
++                'u.name as name',
++                'r.role as role',
++                DB::raw('max(s.last_activity) as last_activity'),
++            ]);
++
++        $present = [];
++
++        foreach ($rows as $row) {
++            /** @var array<string, mixed> $data */
++            $data = (array) $row;
++
++            $present[] = [
++                'id' => (string) $data['user_id'],
++                'name' => (string) $data['name'],
++                'role' => (string) $data['role'],
++                'last_seen' => Display::time(
++                    CarbonImmutable::createFromTimestamp((int) $data['last_activity'])->toDateTimeString(),
++                    $timezone,
++                ),
++            ];
++        }
++
++        return $present;
++    }
++}
+--- /dev/null
++++ b/tests/Feature/Web/StaffPresenceTest.php
+@@ -0,0 +1,150 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Web;
++
++use App\Livewire\ReceptionDesk;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * Who is on the system now: the booking team's live sessions, read for the manager.
++ *
++ * Presence is the session row Laravel already writes, so the window is the only rule:
++ * inside it the person is available, outside it they are not.
++ */
++final class StaffPresenceTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_manager_sees_the_booking_employee_who_is_on_the_system(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $manager = $this->member($provider, 'provider_supervisor');
++        $desk = $this->member($provider, 'booking_employee');
++
++        DB::table('users')->where('id', $desk)->update(['name' => 'Sara Reception']);
++        $this->signedIn($desk);
++
++        $this->actingAs(User::query()->findOrFail($manager));
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $provider, 'branch' => $branch])
++            ->assertOk()
++            ->assertSee(__('app.desk.presence'))
++            ->assertSee('Sara Reception')
++            ->assertSee(__('app.roles.booking_employee'));
++    }
++
++    public function test_a_session_older_than_the_window_is_not_available(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $manager = $this->member($provider, 'provider_supervisor');
++        $desk = $this->member($provider, 'booking_employee');
++
++        DB::table('users')->where('id', $desk)->update(['name' => 'Sara Reception']);
++        $this->signedIn($desk, 40);
++
++        $this->actingAs(User::query()->findOrFail($manager));
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $provider, 'branch' => $branch])
++            ->assertOk()
++            ->assertSee(__('app.desk.presence'))
++            ->assertSee(__('app.desk.presence_empty'))
++            ->assertDontSee('Sara Reception');
++    }
++
++    public function test_a_doctor_on_the_system_is_not_part_of_the_booking_team(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $manager = $this->member($provider, 'provider_supervisor');
++        $doctor = $this->member($provider, 'doctor');
++
++        DB::table('users')->where('id', $doctor)->update(['name' => 'Dr Present']);
++        $this->signedIn($doctor);
++
++        $this->actingAs(User::query()->findOrFail($manager));
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $provider, 'branch' => $branch])
++            ->assertOk()
++            ->assertDontSee('Dr Present');
++    }
++
++    public function test_the_desk_employee_does_not_get_the_list(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $manager = $this->member($provider, 'provider_supervisor');
++        $desk = $this->member($provider, 'booking_employee');
++
++        DB::table('users')->where('id', $manager)->update(['name' => 'Mona Manager']);
++        $this->signedIn($manager);
++        $this->signedIn($desk);
++
++        $this->actingAs(User::query()->findOrFail($desk));
++        $this->grantOperations($provider, $branch, $desk);
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $provider, 'branch' => $branch])
++            ->assertOk()
++            ->assertDontSee(__('app.desk.presence'))
++            ->assertDontSee('Mona Manager');
++    }
++
++    private function member(string $providerId, string $role): string
++    {
++        $userId = $this->makeUser();
++        $membershipId = $this->makeMembership($providerId, $userId);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membershipId,
++            'role' => $role,
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $userId;
++    }
++
++    private function signedIn(string $userId, int $minutesAgo = 0): void
++    {
++        DB::table('sessions')->insert([
++            'id' => Str::random(40),
++            'user_id' => $userId,
++            'payload' => '',
++            'last_activity' => now()->subMinutes($minutesAgo)->getTimestamp(),
++        ]);
++    }
++
++    private function grantOperations(string $providerId, string $branchId, string $userId): void
++    {
++        $membershipId = (string) DB::table('provider_memberships')
++            ->where('provider_id', $providerId)
++            ->where('user_id', $userId)
++            ->value('id');
++
++        DB::table('provider_capability_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membershipId,
++            'capability' => 'operations',
++            'branch_id' => $branchId,
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++    }
++}
