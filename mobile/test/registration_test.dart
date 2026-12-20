@@ -15,6 +15,18 @@ Future<void> settle(WidgetTester tester, {int steps = 8}) async {
   }
 }
 
+/// The birth date is part of the form, so every walk through it picks one. The
+/// calendar opens on a date that already passes, and its own confirm button
+/// takes it.
+Future<void> pickBirthDate(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('تاريخ الميلاد'));
+  await tester.pump();
+  await tester.tap(find.text('اختر التاريخ'));
+  await settle(tester, steps: 4);
+  await tester.tap(find.byType(TextButton).last);
+  await settle(tester, steps: 4);
+}
+
 void main() {
   setUpAll(() async {
     await initializeDateFormatting();
@@ -57,6 +69,7 @@ void main() {
         find.byType(TextFormField).at(2), 'a long enough password');
     await tester.enterText(
         find.byType(TextFormField).at(3), 'a different password');
+    await pickBirthDate(tester);
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
@@ -81,6 +94,7 @@ void main() {
         find.byType(TextFormField).at(2), 'a long enough password');
     await tester.enterText(
         find.byType(TextFormField).at(3), 'a long enough password');
+    await pickBirthDate(tester);
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
@@ -105,6 +119,7 @@ void main() {
         find.byType(TextFormField).at(2), 'a long enough password');
     await tester.enterText(
         find.byType(TextFormField).at(3), 'a long enough password');
+    await pickBirthDate(tester);
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
@@ -127,6 +142,7 @@ void main() {
         find.byType(TextFormField).at(2), 'a long enough password');
     await tester.enterText(
         find.byType(TextFormField).at(3), 'a long enough password');
+    await pickBirthDate(tester);
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
@@ -148,6 +164,7 @@ void main() {
         find.byType(TextFormField).at(2), 'a long enough password');
     await tester.enterText(
         find.byType(TextFormField).at(3), 'a long enough password');
+    await pickBirthDate(tester);
     await tester.ensureVisible(find.widgetWithText(FilledButton, 'إنشاء الحساب'));
     await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'إنشاء الحساب'));

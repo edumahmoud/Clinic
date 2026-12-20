@@ -10,7 +10,7 @@ import '../../booking/ui/slot_picker_page.dart';
 import '../../marketplace/models/marketplace.dart';
 import '../data/appointment_view.dart';
 import 'appointment_card.dart';
-import 'medical_record_page.dart';
+import 'medical_record_section.dart';
 
 /// One booking, with the two things a patient can do to a live one.
 class BookingDetailsPage extends StatefulWidget {
@@ -122,6 +122,48 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       padding: const EdgeInsets.all(AppSpacing.lg),
       children: <Widget>[
         AppointmentCard(view: view),
+        // A booking the reception moved, and what happens if nobody turns up:
+        // the patient reads the rule here, not on the phone at the door.
+        if (appointment.status == 'rescheduled') ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          _Notice(
+            icon: Icons.update_rounded,
+            title: l10n.t('appointments.movedTo', <String, Object?>{
+              'time': formatTime(
+                appointment.rescheduledTo ?? appointment.startsAt,
+                locale,
+              ),
+            }),
+            body: (appointment.reason ?? '').trim().isEmpty
+                ? null
+                : l10n.t('appointments.movedReason', <String, Object?>{
+                    'reason': appointment.reason!.trim(),
+                  }),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _Notice(
+            icon: Icons.timer_outlined,
+            title: l10n.t('appointments.graceNote', <String, Object?>{
+              'minutes': appointment.graceMinutes ?? 15,
+            }),
+            tone: AppColors.caution,
+            background: AppColors.cautionSoft,
+            border: AppColors.cautionBorder,
+          ),
+        ],
+        if (appointment.status == 'no_show') ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          _Notice(
+            icon: Icons.event_busy_outlined,
+            title: l10n.t('appointments.noShowTitle'),
+            body: l10n.t('appointments.noShowBody', <String, Object?>{
+              'minutes': appointment.graceMinutes ?? 15,
+            }),
+            tone: AppColors.danger,
+            background: AppColors.dangerSoft,
+            border: AppColors.danger,
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         Container(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -166,6 +208,12 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             ],
           ),
         ),
+        // The visit happened, so the doctor's note belongs here: what he
+        // found, what he wrote, and the files he attached.
+        if (appointment.isFinished) ...<Widget>[
+          const SizedBox(height: AppSpacing.lg),
+          MedicalRecordSection(view: view),
+        ],
         const SizedBox(height: AppSpacing.lg),
         // A booking that was moved points at the one it moved to.
         if ((appointment.replacedById ?? '').isNotEmpty) ...<Widget>[
@@ -181,15 +229,6 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           ),
           const SizedBox(height: AppSpacing.sm),
         ],
-        if (appointment.status == 'completed')
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => MedicalRecordPage(view: view),
-              ),
-            ),
-            child: Text(l10n.t('appointments.viewRecord')),
-          ),
         if (appointment.isLive) ...<Widget>[
           if (_offering != null)
             OutlinedButton(
@@ -306,6 +345,71 @@ class _Row extends StatelessWidget {
             child: Text(
               value,
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One statement of a rule, on a soft ground: the reason, and what follows it.
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.icon,
+    required this.title,
+    this.body,
+    this.tone = AppColors.text,
+    this.background = AppColors.surfaceAlt,
+    this.border = AppColors.border,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? body;
+  final Color tone;
+  final Color background;
+  final Color border;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        border: Border.all(color: border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(icon, size: 18, color: tone),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.5,
+                    fontWeight: FontWeight.w600,
+                    color: tone,
+                  ),
+                ),
+                if (body != null) ...<Widget>[
+                  const SizedBox(height: 2),
+                  Text(
+                    body!,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.5,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

@@ -6,12 +6,15 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/appointment_view.dart';
+import '../models/appointment.dart';
 import 'medical_record_page.dart';
 
 /// The record tab: the visits that produced a clinical note, newest first.
 ///
 /// The API keeps records per appointment, so this is a list of visits rather
-/// than one document — which is also how a patient remembers them.
+/// than one document — which is also how a patient remembers them. A visit the
+/// doctor has not written up yet is not listed here; it is still in the
+/// appointments tab, where it belongs.
 class MedicalRecordTab extends StatefulWidget {
   const MedicalRecordTab({super.key});
 
@@ -24,6 +27,7 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
   bool _loading = true;
   Object? _error;
   List<AppointmentView> _views = const <AppointmentView>[];
+  final Map<String, MedicalRecord> _records = <String, MedicalRecord>{};
 
   @override
   void didChangeDependencies() {
@@ -46,11 +50,42 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
         scope.marketplace,
         Localizations.localeOf(context).languageCode,
       ).resolveAll(page.value);
+      // One request per past visit, a few at a time: a note is what makes a
+      // visit belong here, and the API only tells us per appointment.
+      final records = <String, MedicalRecord>{};
+      const int batch = 4;
+      for (int i = 0; i < views.length; i += batch) {
+        final slice = views.skip(i).take(batch);
+        final found = await Future.wait(
+          slice.map(
+            (AppointmentView view) => scope.appointments
+                .record(view.appointment.id)
+                .then(
+                  (MedicalRecord? record) =>
+                      MapEntry<String, MedicalRecord?>(view.appointment.id, record),
+                ),
+          ),
+        );
+        for (final entry in found) {
+          final record = entry.value;
+          if (record != null) {
+            records[entry.key] = record;
+          }
+        }
+      }
       if (!mounted) {
         return;
       }
       setState(() {
-        _views = views;
+        _records
+          ..clear()
+          ..addAll(records);
+        _views = views
+            .where(
+              (AppointmentView view) =>
+                  records.containsKey(view.appointment.id),
+            )
+            .toList(growable: false);
         _loading = false;
       });
     } catch (error) {
@@ -120,7 +155,10 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
                               ),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (_) => MedicalRecordPage(view: view),
+                                  builder: (_) => MedicalRecordPage(
+                                    view: view,
+                                    initial: _records[view.appointment.id],
+                                  ),
                                 ),
                               ),
                               child: Container(

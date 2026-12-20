@@ -3,17 +3,31 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/appointment_view.dart';
 import '../models/appointment.dart';
 
-/// One visit's clinical note. The API returns the original plus every
-/// correction, so the page shows the current text and says when it was amended.
+/// One visit's clinical note, on a page of its own.
+///
+/// The API returns the original plus every correction, so the page shows the
+/// current text and says when it was amended. The files the doctor attached
+/// sit under the note, each one a tap away from the phone's own viewer.
 class MedicalRecordPage extends StatefulWidget {
-  const MedicalRecordPage({required this.view, super.key});
+  const MedicalRecordPage({
+    required this.view,
+    this.initial,
+    this.initialAttachments,
+    super.key,
+  });
 
   final AppointmentView view;
+
+  /// What the appointment screen already read, so opening the full note does
+  /// not ask the API for the same thing twice.
+  final MedicalRecord? initial;
+  final List<MedicalRecordAttachment>? initialAttachments;
 
   @override
   State<MedicalRecordPage> createState() => _MedicalRecordPageState();
@@ -24,13 +38,26 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
   bool _loading = true;
   Object? _error;
   MedicalRecord? _record;
+  List<MedicalRecordAttachment> _attachments =
+      const <MedicalRecordAttachment>[];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_started) {
       _started = true;
-      _load();
+      if (widget.initial == null) {
+        _load();
+      } else {
+        _record = widget.initial;
+        if (widget.initialAttachments == null) {
+          // The note came with the caller; the files did not.
+          _loadAttachments();
+        } else {
+          _attachments = widget.initialAttachments!;
+          _loading = false;
+        }
+      }
     }
   }
 
@@ -39,14 +66,22 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
       _loading = true;
       _error = null;
     });
+    final scope = AppScope.of(context);
     try {
-      final record = await AppScope.of(context).appointments
-          .record(widget.view.appointment.id);
+      final record = await scope.appointments.record(
+        widget.view.appointment.id,
+      );
+      final attachments = record == null
+          ? const <MedicalRecordAttachment>[]
+          : await scope.appointments.attachments(
+              widget.view.appointment.id,
+            );
       if (!mounted) {
         return;
       }
       setState(() {
         _record = record;
+        _attachments = attachments;
         _loading = false;
       });
     } catch (error) {
@@ -58,6 +93,45 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
         _loading = false;
       });
     }
+  }
+
+  Future<void> _loadAttachments() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final attachments = await AppScope.of(context).appointments.attachments(
+        widget.view.appointment.id,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _attachments = attachments;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _open(MedicalRecordAttachment attachment) async {
+    final l10n = L10n.of(context);
+    final url = attachment.downloadUrl;
+    final opened = url == null ? false : await openExternal(url);
+    if (opened || !mounted) {
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(l10n.t('record.openFailed'))),
+    );
   }
 
   @override
@@ -125,6 +199,24 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
                       ),
                     ),
                   ],
+                  if (_attachments.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      l10n.t('record.attachments'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    for (final attachment in _attachments)
+                      _AttachmentTile(
+                        attachment: attachment,
+                        locale: Localizations.localeOf(context).toString(),
+                        onTap: () => _open(attachment),
+                      ),
+                  ],
                 ],
               ),
       ),
@@ -163,5 +255,91 @@ class _Block extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// One attached file, on the record's own page: a card the whole width, so the
+/// file's name has room and the tap target is a comfortable one.
+class _AttachmentTile extends StatelessWidget {
+  const _AttachmentTile({
+    required this.attachment,
+    required this.locale,
+    required this.onTap,
+  });
+
+  final MedicalRecordAttachment attachment;
+  final String locale;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final icon = attachment.isImage
+        ? Icons.image_outlined
+        : attachment.isPdf
+        ? Icons.picture_as_pdf_outlined
+        : Icons.insert_drive_file_outlined;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(icon, size: 20, color: AppColors.primary),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        attachment.filename,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _size(l10n),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                const Icon(
+                  Icons.download_rounded,
+                  size: 20,
+                  color: AppColors.subtle,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _size(L10n l10n) {
+    if (attachment.byteSize <= 0) {
+      return '';
+    }
+    final key = attachment.byteSize < 1024 * 1024
+        ? 'record.sizeKb'
+        : 'record.sizeMb';
+    return l10n.t(key, <String, Object?>{
+      'value': formatSize(attachment.byteSize, locale),
+    });
   }
 }

@@ -80,6 +80,7 @@ class Patient {
     this.dateOfBirth,
     this.photoUrl,
     this.phoneVerified,
+    this.ageFromApi,
   });
 
   final String id;
@@ -92,6 +93,29 @@ class Patient {
   final String? photoUrl;
   final bool? phoneVerified;
 
+  /// The age the API sent, when it sends one. The screen uses it as it is.
+  final int? ageFromApi;
+
+  /// The patient's age: the API's own number first, and otherwise counted from
+  /// the birth date, which is what the app collected at registration.
+  int? get age {
+    final int? fromApi = ageFromApi;
+    if (fromApi != null && fromApi > 0) {
+      return fromApi;
+    }
+    final DateTime? born = dateOfBirth;
+    if (born == null) {
+      return null;
+    }
+    final DateTime now = DateTime.now();
+    int years = now.year - born.year;
+    if (now.month < born.month ||
+        (now.month == born.month && now.day < born.day)) {
+      years -= 1;
+    }
+    return years < 0 ? null : years;
+  }
+
   factory Patient.fromJson(Map<String, dynamic> json) {
     return Patient(
       id: '${json['id']}',
@@ -103,6 +127,7 @@ class Patient {
       dateOfBirth: DateTime.tryParse('${json['date_of_birth'] ?? ''}'),
       photoUrl: _photoUrl(json),
       phoneVerified: phoneVerifiedOf(json),
+      ageFromApi: int.tryParse('${json['age'] ?? ''}'),
     );
   }
 

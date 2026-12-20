@@ -69,7 +69,7 @@ class FakeBackend {
     'locale': 'ar',
     'status': 'active',
     'email': 'mahmoud@example.com',
-    'date_of_birth': null,
+    'date_of_birth': '1996-07-28',
     'phone_verified_at': '2026-12-18T20:00:00+00:00',
   };
 
@@ -214,10 +214,20 @@ class FakeBackend {
   /// was moved to this id.
   String? replacedById;
 
-  Map<String, dynamic> appointment({String status = 'confirmed', bool past = false}) {
+  /// When set, the appointment comes back as one cancelled for not turning up.
+  bool noShow = false;
+
+  /// When set, the appointment comes back as a visit the doctor has written up.
+  bool completed = false;
+
+  Map<String, dynamic> appointment({
+    String status = 'confirmed',
+    bool past = false,
+    String? id,
+  }) {
     final start = past ? DateTime(2026, 12, 11, 10) : slotDay;
     return <String, dynamic>{
-      'id': past ? 'appt-past' : 'appt1',
+      'id': id ?? (past ? 'appt-past' : 'appt1'),
       'provider_id': 'prov1',
       'branch_id': 'br1',
       'doctor_profile_id': 'doc1',
@@ -231,6 +241,9 @@ class FakeBackend {
       'booking_reference': past ? 'BK-PAST' : 'BK-1001',
       'rescheduled_from_id': null,
       if (replacedById != null) 'replaced_by_id': replacedById,
+      if (replacedById != null) 'rescheduled_to_at': '2027-03-12T08:00:00Z',
+      if (replacedById != null) 'reschedule_reason': 'الطبيب عنده حالة طارئة',
+      if (replacedById != null) 'grace_minutes': 15,
     };
   }
 
@@ -565,12 +578,51 @@ class FakeBackend {
         },
       });
     }
-    if (path == '/me/appointments/appt-past/medical-record') {
+    if (path.startsWith('/me/appointments/') &&
+        path.endsWith('/medical-record/attachments')) {
+      final id = path.split('/')[3];
+      if (id != 'appt-past' && id != 'appt-done') {
+        return _json(<String, dynamic>{
+          'reason': 'medical_record_not_found',
+        }, 404);
+      }
       return _json(<String, dynamic>{
-        'appointment_id': 'appt-past',
+        'data': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'att1',
+            'filename': 'أشعة بانوراما.pdf',
+            'mime_type': 'application/pdf',
+            'byte_size': 248000,
+            'checksum_sha256': 'abc',
+            'uploaded_by_user_id': 'u2',
+            'created_at': '2026-12-11T10:35:00+00:00',
+            'download_url': 'https://files.example.test/att1?signature=xyz',
+          },
+          <String, dynamic>{
+            'id': 'att2',
+            'filename': 'الضرس-بعد-الحشو.jpg',
+            'mime_type': 'image/jpeg',
+            'byte_size': 1342177,
+            'checksum_sha256': 'def',
+            'uploaded_by_user_id': 'u2',
+            'created_at': '2026-12-11T10:36:00+00:00',
+            'download_url': 'https://files.example.test/att2?signature=xyz',
+          },
+        ],
+      });
+    }
+    if (path.endsWith('/medical-record')) {
+      final id = path.split('/')[3];
+      if (id != 'appt-past' && !(completed && id == 'appt-done')) {
+        return _json(<String, dynamic>{
+          'reason': 'medical_record_not_found',
+        }, 404);
+      }
+      return _json(<String, dynamic>{
+        'appointment_id': id,
         'current': <String, dynamic>{
           'id': 'rec2',
-          'appointment_id': 'appt-past',
+          'appointment_id': id,
           'diagnosis': 'تسوس بسيط في الضرس السفلي',
           'notes': 'تنظيف وحشوة، ومتابعة بعد أسبوعين.',
           'created_at': '2026-12-11T10:30:00+00:00',
@@ -579,7 +631,7 @@ class FakeBackend {
         'records': <Map<String, dynamic>>[
           <String, dynamic>{
             'id': 'rec1',
-            'appointment_id': 'appt-past',
+            'appointment_id': id,
             'diagnosis': 'تسوس',
             'notes': 'تنظيف.',
             'created_at': '2026-12-11T10:00:00+00:00',
@@ -587,7 +639,7 @@ class FakeBackend {
           },
           <String, dynamic>{
             'id': 'rec2',
-            'appointment_id': 'appt-past',
+            'appointment_id': id,
             'diagnosis': 'تسوس بسيط في الضرس السفلي',
             'notes': 'تنظيف وحشوة، ومتابعة بعد أسبوعين.',
             'created_at': '2026-12-11T10:30:00+00:00',
@@ -600,9 +652,18 @@ class FakeBackend {
       return _json(<String, dynamic>{'reason': 'medical_record_not_found'}, 404);
     }
     if (path.startsWith('/me/appointments/')) {
+      final id = path.split('/').last;
       return _json(<String, dynamic>{
         'appointment': appointment(
-          status: replacedById == null ? 'confirmed' : 'rescheduled',
+          id: id,
+          past: id == 'appt-past' || id == 'appt-done',
+          status: completed
+              ? 'completed'
+              : noShow
+              ? 'no_show'
+              : replacedById == null
+              ? 'confirmed'
+              : 'rescheduled',
         ),
       });
     }

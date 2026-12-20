@@ -100,6 +100,29 @@ class AppointmentsRepository {
     }
   }
 
+  /// The files attached to a visit's note. An appointment with no note yet
+  /// answers 404 rather than an empty list, and that is not an error.
+  Future<List<MedicalRecordAttachment>> attachments(String appointmentId) async {
+    try {
+      final json = await _api.get(
+        '/me/appointments/$appointmentId/medical-record/attachments',
+      );
+      final raw = json['data'];
+      if (raw is! List) {
+        return const <MedicalRecordAttachment>[];
+      }
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(MedicalRecordAttachment.fromJson)
+          .toList(growable: false);
+    } on ApiException catch (error) {
+      if (error.isNotFound) {
+        return const <MedicalRecordAttachment>[];
+      }
+      rethrow;
+    }
+  }
+
   List<Map<String, dynamic>> _mapList(Object? value) {
     if (value is! List) {
       return const <Map<String, dynamic>>[];

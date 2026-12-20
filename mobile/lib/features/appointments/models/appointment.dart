@@ -15,6 +15,9 @@ class Appointment {
     this.bookingReference,
     this.rescheduledFromId,
     this.replacedById,
+    this.rescheduledTo,
+    this.reason,
+    this.graceMinutes,
   });
 
   final String id;
@@ -34,6 +37,18 @@ class Appointment {
   /// The appointment this one was moved to, when the API says. The details of a
   /// moved booking point at the new one.
   final String? replacedById;
+
+  /// The moment the reception moved this booking to, and why. Null when the
+  /// booking was never moved.
+  final DateTime? rescheduledTo;
+
+  /// What the centre wrote about the move or the cancellation.
+  final String? reason;
+
+  /// How long after the new time the booking survives before it is dropped.
+  /// Null when the API does not say, and the screen says fifteen minutes, which
+  /// is the centre's rule.
+  final int? graceMinutes;
 
   bool get isLive => const <String>{
     'pending_approval',
@@ -63,6 +78,16 @@ class Appointment {
     replacedById:
         (json['replaced_by_id'] as String?) ??
         (json['rescheduled_to_id'] as String?),
+    rescheduledTo: DateTime.tryParse(
+      '${json['rescheduled_to_at'] ?? json['rescheduled_at'] ?? json['moved_to_at'] ?? ''}',
+    )?.toLocal(),
+    reason:
+        (json['reschedule_reason'] as String?) ??
+        (json['cancellation_reason'] as String?) ??
+        (json['reason'] as String?),
+    graceMinutes: int.tryParse(
+      '${json['grace_minutes'] ?? json['no_show_grace_minutes'] ?? ''}',
+    ),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -80,6 +105,10 @@ class Appointment {
     'booking_reference': bookingReference,
     'rescheduled_from_id': rescheduledFromId,
     if (replacedById != null) 'replaced_by_id': replacedById,
+    if (rescheduledTo != null)
+      'rescheduled_to_at': rescheduledTo!.toIso8601String(),
+    if (reason != null) 'reason': reason,
+    if (graceMinutes != null) 'grace_minutes': graceMinutes,
   };
 }
 
@@ -180,5 +209,53 @@ class MedicalRecordEntry {
     'notes': notes,
     'created_at': createdAt?.toIso8601String(),
     'corrects_record_id': correctsRecordId,
+  };
+}
+
+/// One file the doctor attached to a visit's note.
+///
+/// The API mints a short-lived signed link per attachment rather than handing
+/// out the bytes, so the app only has to open it.
+class MedicalRecordAttachment {
+  const MedicalRecordAttachment({
+    required this.id,
+    required this.filename,
+    required this.mimeType,
+    required this.byteSize,
+    this.createdAt,
+    this.downloadUrl,
+  });
+
+  final String id;
+  final String filename;
+  final String mimeType;
+  final int byteSize;
+  final DateTime? createdAt;
+  final String? downloadUrl;
+
+  bool get isImage => mimeType.startsWith('image/');
+  bool get isPdf => mimeType == 'application/pdf';
+
+  factory MedicalRecordAttachment.fromJson(Map<String, dynamic> json) =>
+      MedicalRecordAttachment(
+        id: '${json['id']}',
+        filename: '${json['filename'] ?? ''}',
+        mimeType: '${json['mime_type'] ?? ''}',
+        byteSize: json['byte_size'] is int
+            ? json['byte_size'] as int
+            : int.tryParse('${json['byte_size'] ?? ''}') ?? 0,
+        createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
+        downloadUrl: json['download_url'] == null
+            ? null
+            : '${json['download_url']}',
+      );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'filename': filename,
+    'mime_type': mimeType,
+    'byte_size': byteSize,
+    'created_at': createdAt?.toIso8601String(),
+    'download_url': downloadUrl,
   };
 }

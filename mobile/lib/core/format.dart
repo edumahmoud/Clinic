@@ -66,6 +66,19 @@ String formatMoney(int minorUnits, String currency, String locale) {
   return '$code $formatted';
 }
 
+/// A file size a person can picture: kilobytes under a megabyte, one decimal
+/// above it.
+String formatSize(int bytes, String locale) {
+  if (bytes <= 0) {
+    return '';
+  }
+  const int kb = 1024;
+  if (bytes < kb * kb) {
+    return NumberFormat('#,##0', locale).format((bytes / kb).ceil());
+  }
+  return NumberFormat('0.0', locale).format(bytes / (kb * kb));
+}
+
 /// "Wed, Dec 24" — the weekday matters because a patient books by the day.
 String formatDay(DateTime value, String locale) =>
     DateFormat('EEE, d MMM', locale).format(value);

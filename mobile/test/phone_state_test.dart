@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:clinicflow/core/errors.dart';
 import 'package:clinicflow/core/net/api_exception.dart';
 import 'package:clinicflow/features/booking/ui/confirm_booking_page.dart';
@@ -6,6 +8,7 @@ import 'package:clinicflow/features/departments/ui/departments_page.dart';
 import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:clinicflow/features/profile/ui/account_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_backend.dart';
@@ -24,7 +27,36 @@ Slot _slot() => Slot.fromJson(<String, dynamic>{
   'ends_at': '2027-03-10T08:30:00Z',
 });
 
+/// The app's own fonts, so the goldens read like the app.
+Future<void> _loadFonts() async {
+  final FontLoader loader = FontLoader('IBMPlexSansArabic');
+  for (final String path in <String>[
+    'assets/fonts/IBMPlexSansArabic-Regular.ttf',
+    'assets/fonts/IBMPlexSansArabic-Medium.ttf',
+    'assets/fonts/IBMPlexSansArabic-SemiBold.ttf',
+    'assets/fonts/IBMPlexSansArabic-Bold.ttf',
+  ]) {
+    loader.addFont(rootBundle.load(path));
+  }
+  await loader.load();
+  final String? root = Platform.environment['FLUTTER_ROOT'];
+  if (root != null) {
+    final File file = File(
+      '$root/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
+    if (file.existsSync()) {
+      final FontLoader icons = FontLoader('MaterialIcons');
+      icons.addFont(
+        Future<ByteData>.value(ByteData.view(file.readAsBytesSync().buffer)),
+      );
+      await icons.load();
+    }
+  }
+}
+
 void main() {
+  setUpAll(_loadFonts);
+
   group('a refusal the API explains', () {
     test('a 403 with the phone reason is a phone problem, not a closed door', () {
       final error = ApiException(
@@ -68,7 +100,8 @@ void main() {
     await tester.pumpWidget(harness.screen(const AccountPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('الرقم مؤكد'), findsOneWidget);
+    // A small tick beside the number, not a line of its own.
+    expect(find.byIcon(Icons.check_circle_rounded), findsWidgets);
     expect(find.text('الرقم غير مؤكد'), findsNothing);
   });
 
@@ -86,6 +119,28 @@ void main() {
 
     expect(find.text('الرقم غير مؤكد'), findsOneWidget);
     expect(find.text('تأكيد الرقم'), findsOneWidget);
+  });
+
+  testWidgets('golden: an unconfirmed number, inline with the number', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeBackend();
+    backend.patient['phone_verified_at'] = null;
+    backend.user['phone_verified_at'] = null;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await tester.pumpAndSettle();
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/55_account_phone_unconfirmed_ar.png'),
+    );
   });
 
   testWidgets('the account shows the number of the account it is showing', (

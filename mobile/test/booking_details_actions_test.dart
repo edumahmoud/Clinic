@@ -78,10 +78,32 @@ void main() {
 
     expect(find.text('تم إعادة الجدولة'), findsWidgets);
     expect(find.text('روح للموعد الجديد'), findsOneWidget);
+    // The rule the patient needs before he travels: when it was moved to, why,
+    // and what happens if he is late.
+    expect(find.textContaining('تم تأجيل موعدك إلى الساعة'), findsOneWidget);
+    expect(find.textContaining('ملاحظة المركز'), findsOneWidget);
+    expect(find.textContaining('يُلغى الحجز تلقائيًا'), findsOneWidget);
 
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/54_booking_details_moved_ar.png'),
     );
+  });
+
+  testWidgets('a no-show says why the booking is gone', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeBackend()..noShow = true;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('أُلغي لعدم الحضور'), findsOneWidget);
+    expect(find.textContaining('لم يحضر خلال'), findsOneWidget);
   });
 }

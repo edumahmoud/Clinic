@@ -73,7 +73,45 @@ class AccountPage extends StatelessWidget {
               // app just got for it. Nothing here is kept from an earlier
               // account: signing out clears the lot.
               value: user?.phone ?? patient?.phone ?? '—',
+              // The state rides on the number's own line: a small tick when it
+              // is confirmed, and the warning beside it when it is not.
+              trailing: _PhoneState(
+                verified: scope.session.phoneVerified,
+                onVerify: () => openPhoneVerification(context),
+              ),
             ),
+            // The age, right under the number: the API's own number when it
+            // sends one, otherwise counted from the birth date the patient
+            // gave at registration.
+            if (patient?.age != null)
+              _InfoRow(
+                icon: Icons.cake_outlined,
+                label: l10n.t('account.age'),
+                value: l10n.t('account.years', <String, Object?>{
+                  'count': patient!.age,
+                }),
+              ),
+            // The way to fix an unconfirmed number sits right under it, small
+            // and out of the way of the facts above.
+            if (scope.session.phoneVerified == false)
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: () => openPhoneVerification(context),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: const TextStyle(
+                      fontFamily: kFontFamily,
+                      fontFamilyFallback: kFontFallback,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Text(l10n.t('phone.verifyCta')),
+                ),
+              ),
             // When the medical record carries a different number, saying so is
             // better than showing one of the two and letting the other stand
             // unexplained.
@@ -86,10 +124,6 @@ class AccountPage extends StatelessWidget {
                   'phone': patient.phone ?? '',
                 }),
               ),
-            _PhoneStateRow(
-              verified: scope.session.phoneVerified,
-              onVerify: () => openPhoneVerification(context),
-            ),
             if (patient?.dateOfBirth != null)
               _InfoRow(
                 icon: Icons.cake_outlined,
@@ -202,12 +236,16 @@ class _InfoRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
+    this.trailing,
     this.last = false,
   });
 
   final IconData icon;
   final String label;
   final String value;
+
+  /// What belongs to this row's fact: the state of the number, for instance.
+  final Widget? trailing;
   final bool last;
 
   /// The three columns are fixed, so the phone row and the email row line up
@@ -265,6 +303,10 @@ class _InfoRow extends StatelessWidget {
               ),
             ),
           ),
+          if (trailing != null) ...<Widget>[
+            const SizedBox(width: AppSpacing.sm),
+            trailing!,
+          ],
         ],
       ),
     );
@@ -618,13 +660,14 @@ class _LanguagePill extends StatelessWidget {
   }
 }
 
-/// The phone's own line: confirmed, or not yet, with the button that fixes it.
+/// The state of the number, beside the number itself: a small tick when the API
+/// says it is confirmed, and the warning with the way to fix it when it is not.
 ///
 /// The state is the API's answer when it sends one; when it sends none the line
 /// stays quiet rather than claiming either way, and the booking screen says the
 /// truth the moment the API refuses.
-class _PhoneStateRow extends StatelessWidget {
-  const _PhoneStateRow({required this.verified, required this.onVerify});
+class _PhoneState extends StatelessWidget {
+  const _PhoneState({required this.verified, required this.onVerify});
 
   final bool? verified;
   final Future<bool> Function() onVerify;
@@ -632,43 +675,38 @@ class _PhoneStateRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context);
-    if (verified == null) {
+    final bool? state = verified;
+    if (state == null) {
       return const SizedBox.shrink();
     }
-    final bool done = verified!;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: 26 + AppSpacing.sm,
-        top: AppSpacing.xs,
-        bottom: AppSpacing.xs,
-      ),
-      child: Row(
-        children: <Widget>[
-          Icon(
-            done ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-            size: 16,
-            color: done ? AppColors.teal : AppColors.caution,
+    if (state) {
+      return Semantics(
+        label: l10n.t('phone.statusVerified'),
+        child: const Icon(
+          Icons.check_circle_rounded,
+          size: 16,
+          color: AppColors.teal,
+        ),
+      );
+    }
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        const Icon(
+          Icons.error_outline_rounded,
+          size: 15,
+          color: AppColors.caution,
+        ),
+        const SizedBox(width: 3),
+        Text(
+          l10n.t('phone.statusUnverified'),
+          style: const TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.caution,
           ),
-          const SizedBox(width: AppSpacing.xs),
-          Expanded(
-            child: Text(
-              done
-                  ? l10n.t('phone.statusVerified')
-                  : l10n.t('phone.statusUnverified'),
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: done ? AppColors.muted : AppColors.caution,
-              ),
-            ),
-          ),
-          if (!done)
-            TextButton(
-              onPressed: () => onVerify(),
-              child: Text(l10n.t('phone.verifyCta')),
-            ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

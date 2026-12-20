@@ -29,6 +29,11 @@ class _RegisterPageState extends State<RegisterPage> {
   String? _error;
   Map<String, String> _fieldErrors = const <String, String>{};
   bool _obscure = true;
+
+  /// The patient's birth date: the centre needs it, and the app asks for it
+  /// once, here, so the record is right from the first day.
+  DateTime? _birthDate;
+  String? _birthDateError;
   final GlobalKey _errorKey = GlobalKey();
 
   @override
@@ -40,8 +45,31 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
+  /// The birth date, picked on the platform's own calendar.
+  Future<void> _pickBirthDate() async {
+    final DateTime now = DateTime.now();
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(now.year - 25, now.month, now.day),
+      firstDate: DateTime(now.year - 120),
+      lastDate: now,
+      helpText: L10n.of(context).t('auth.birthDate'),
+    );
+    if (picked == null || !mounted) {
+      return;
+    }
+    setState(() {
+      _birthDate = picked;
+      _birthDateError = null;
+    });
+  }
+
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) {
+    final bool formOk = _formKey.currentState?.validate() ?? false;
+    if (_birthDate == null) {
+      setState(() => _birthDateError = L10n.of(context).t('common.required'));
+    }
+    if (!formOk || _birthDate == null) {
       return;
     }
     setState(() {
@@ -88,6 +116,16 @@ class _RegisterPageState extends State<RegisterPage> {
           ),
         ),
       );
+      // The registration route does not carry the birth date, so it is written
+      // to the record the moment the account exists. A failure here is not a
+      // failed registration: the patient can add it from the profile.
+      if (mounted && _birthDate != null) {
+        try {
+          await scope.session.updateProfile(dateOfBirth: _birthDate);
+        } on ApiException {
+          // Left for the profile screen.
+        }
+      }
     } on ApiException catch (error) {
       if (!mounted) {
         return;
@@ -135,10 +173,10 @@ class _RegisterPageState extends State<RegisterPage> {
     return AuthScaffold(
       title: l10n.t('auth.registerTitle'),
       subtitle: l10n.t('auth.registerSubtitle'),
-      // Four fields, their labels and the air the button needs are taller than
+      // Five fields, their labels and the air the button needs are taller than
       // the other forms, so the coral gives up more height here and the page
       // still ends on the phone without squeezing anything.
-      headerRatio: 0.32,
+      headerRatio: 0.24,
       children: <Widget>[
         Form(
           key: _formKey,
@@ -156,7 +194,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     ? l10n.t('common.required')
                     : null,
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               AuthField(
                 label: l10n.t('auth.phone'),
                 icon: Icons.smartphone_rounded,
@@ -181,7 +219,7 @@ class _RegisterPageState extends State<RegisterPage> {
                   return null;
                 },
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               AuthField(
                 label: l10n.t('auth.password'),
                 icon: Icons.lock_outline_rounded,
@@ -206,7 +244,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     ? l10n.t('common.shortPassword')
                     : null,
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: AppSpacing.sm),
               AuthField(
                 label: l10n.t('auth.confirmPassword'),
                 icon: Icons.lock_reset_rounded,
@@ -221,6 +259,14 @@ class _RegisterPageState extends State<RegisterPage> {
                 validator: (value) => value != _password.text
                     ? l10n.t('auth.passwordMismatch')
                     : null,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _BirthDateField(
+                label: l10n.t('auth.birthDate'),
+                hint: l10n.t('auth.pickBirthDate'),
+                date: _birthDate,
+                errorText: _birthDateError,
+                onTap: _pickBirthDate,
               ),
               if (_error != null) ...<Widget>[
                 const SizedBox(height: AppSpacing.md),
@@ -241,6 +287,97 @@ class _RegisterPageState extends State<RegisterPage> {
         action: l10n.t('auth.signIn'),
         onTap: () => Navigator.of(context).maybePop(),
       ),
+    );
+  }
+}
+
+/// The birth date, in the shape of the fields above it: a label, a bordered
+/// row, and the platform's calendar behind a tap.
+class _BirthDateField extends StatelessWidget {
+  const _BirthDateField({
+    required this.label,
+    required this.hint,
+    required this.date,
+    required this.errorText,
+    required this.onTap,
+  });
+
+  final String label;
+  final String hint;
+  final DateTime? date;
+  final String? errorText;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final String? chosen = date == null
+        ? null
+        : '${date!.year}-${date!.month.toString().padLeft(2, '0')}-${date!.day.toString().padLeft(2, '0')}';
+    final bool bad = (errorText ?? '').isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: AppColors.muted,
+          ),
+        ),
+        const SizedBox(height: 2),
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(AppRadius.field),
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(AppRadius.field),
+              border: Border.all(
+                color: bad ? AppColors.danger : AppColors.border,
+              ),
+            ),
+            child: Row(
+              children: <Widget>[
+                Icon(
+                  Icons.cake_outlined,
+                  size: 18,
+                  color: bad ? AppColors.danger : AppColors.muted,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      chosen ?? hint,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: chosen == null
+                            ? AppColors.subtle
+                            : AppColors.text,
+                      ),
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.calendar_month_outlined,
+                  size: 18,
+                  color: AppColors.subtle,
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (bad) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            errorText!,
+            style: const TextStyle(fontSize: 11.5, color: AppColors.danger),
+          ),
+        ],
+      ],
     );
   }
 }
