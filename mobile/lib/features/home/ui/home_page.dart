@@ -274,8 +274,9 @@ const double kNextAppointmentFace = 96;
 const double kNextAppointmentFaceOverhang = 62;
 
 /// The drop the card's own header line takes when a face hangs on the edge, so
-/// «موعدك القادم» clears the picture instead of touching it.
-const double kNextAppointmentHeaderDrop = 14;
+/// «موعدك القادم» clears the picture instead of touching it. The face hangs
+/// mostly outside the card now, so the line needs no drop of its own.
+const double kNextAppointmentHeaderDrop = 0;
 
 class NextAppointmentCard extends StatelessWidget {
   const NextAppointmentCard({

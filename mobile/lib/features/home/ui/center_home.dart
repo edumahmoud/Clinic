@@ -212,9 +212,9 @@ class _CenterHomeState extends State<CenterHome> {
                 ),
                 child: _Header(name: _patientName()),
               ),
-              const SizedBox(height: AppSpacing.md),
-              // No heading over the card: it says «موعدك القادم» in its own
-              // header line, and a title above it said it twice.
+              // No heading over the card, and no gap of its own either: it
+              // says «موعدك القادم» in its own header line, and the header's
+              // own margin is the only space between the two.
               if (_next == null)
                 NextAppointmentCard(view: null, onOpen: widget.onOpenDoctors)
               else
