@@ -95,7 +95,7 @@ final class ProviderStaff
     }
 
     /**
-     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
      * @return array<string, mixed>
      */
     public function add(string $providerId, string $actorId, array $attributes): array
@@ -580,7 +580,7 @@ final class ProviderStaff
      * knowing it. Nothing here can grant platform authority - only a membership and
      * its role are written.
      *
-     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null}  $attributes
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null}  $attributes
      */
     private function resolveOrCreateUser(array $attributes): string
     {

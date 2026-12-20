@@ -139,4 +139,64 @@ final class CashBookingTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.doctor_photo_url', 'doctors/photo-1.jpg');
     }
+
+    public function test_a_machine_reference_never_reaches_the_patient_as_a_reason(): void
+    {
+        $context = $this->context();
+        $this->actingAsPatient($context);
+
+        $appointmentId = (string) $this->postJson(
+            '/api/v1/appointments',
+            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
+            ['Idempotency-Key' => 'reason-1'],
+        )->assertCreated()->json('appointment_id');
+
+        // A row written the old way: the identifier of the visit that replaced this one,
+        // inside the sentence the patient reads.
+        DB::table('appointment_status_history')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'provider_id' => $context['provider'],
+            'appointment_id' => $appointmentId,
+            'from_status' => 'confirmed',
+            'to_status' => 'rescheduled',
+            'reason' => 'rescheduled_to:'.(string) \Illuminate\Support\Str::uuid(),
+            'actor_role' => 'provider',
+            'occurred_at' => now(),
+            'created_at' => now(),
+        ]);
+
+        $reason = $this->getJson('/api/v1/me/appointments/'.$appointmentId)
+            ->assertOk()
+            ->json('appointment.reschedule_reason');
+
+        $this->assertNull($reason, 'A patient must never be shown an identifier as a reason.');
+    }
+
+    public function test_a_reason_a_person_wrote_is_returned_as_written(): void
+    {
+        $context = $this->context();
+        $this->actingAsPatient($context);
+
+        $appointmentId = (string) $this->postJson(
+            '/api/v1/appointments',
+            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
+            ['Idempotency-Key' => 'reason-2'],
+        )->assertCreated()->json('appointment_id');
+
+        DB::table('appointment_status_history')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'provider_id' => $context['provider'],
+            'appointment_id' => $appointmentId,
+            'from_status' => 'confirmed',
+            'to_status' => 'rescheduled',
+            'reason' => 'الدكتور عنده عملية',
+            'actor_role' => 'provider',
+            'occurred_at' => now(),
+            'created_at' => now(),
+        ]);
+
+        $this->getJson('/api/v1/me/appointments/'.$appointmentId)
+            ->assertOk()
+            ->assertJsonPath('appointment.reschedule_reason', 'الدكتور عنده عملية');
+    }
 }

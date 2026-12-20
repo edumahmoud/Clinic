@@ -243,6 +243,31 @@ final class PatientAppointmentController extends Controller
     }
 
     /**
+     * The reason for a move, as a person would say it.
+     *
+     * Rows written before this was fixed carry a machine reference -
+     * `rescheduled_to:<uuid>` or `rescheduled_from:<uuid>` - and a patient reading the
+     * card must not be shown an identifier. Which visit replaced which is a field of its
+     * own (`replaced_by_id`), so the sentence is the person's words or nothing.
+     */
+    private function humanReason(mixed $reason): ?string
+    {
+        if (! is_string($reason)) {
+            return null;
+        }
+
+        $text = (string) preg_replace(
+            '/\brescheduled_(?:to|from):[0-9a-fA-F-]{8,}\b/u',
+            '',
+            $reason,
+        );
+
+        $text = trim($text, " \t\n\r\0\x0B:");
+
+        return $text === '' ? null : $text;
+    }
+
+    /**
      * When each of these visits was moved, and why.
      *
      * @param  array<int, string>  $appointmentIds
@@ -266,7 +291,7 @@ final class PatientAppointmentController extends Controller
             // The last move wins: a visit that was moved twice reads as its latest move.
             $map[(string) $row->appointment_id] = [
                 'at' => (string) $row->occurred_at,
-                'reason' => $row->reason === null ? null : (string) $row->reason,
+                'reason' => $this->humanReason($row->reason),
             ];
         }
 

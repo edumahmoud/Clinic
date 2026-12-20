@@ -792,7 +792,11 @@ final class BookingService
                     'rescheduled',
                     $actorUserId,
                     $actorRole,
-                    'rescheduled_to:'.$newAppointmentId,
+                    // No machine text here: this row is read back to the patient as the
+                    // reason for the move. Which visit took this one's place is a fact
+                    // the row already carries - `appointments.rescheduled_from_id` on the
+                    // new visit - so the sentence stays empty unless a person writes one.
+                    null,
                     $correlationId,
                 );
 
@@ -803,7 +807,7 @@ final class BookingService
                     $status,
                     $actorUserId,
                     $actorRole,
-                    'rescheduled_from:'.$appointmentId,
+                    null,
                     $correlationId,
                 );
 
