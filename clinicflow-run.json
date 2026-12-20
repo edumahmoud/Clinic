@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "areg210.patch",
- "commit_message": "Run the booking wording patch",
+ "patch_file": "areg211.patch",
+ "commit_message": "Run the schedule wording patch",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 210
+ "attempt": 211
 }
