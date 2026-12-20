@@ -1,0 +1,240 @@
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -73,6 +73,31 @@
+ .nav a:hover { background: var(--line-2); text-decoration: none; }
+ .nav a.is-active { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+ .nav a .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
++/* The sidebar folds to its icons, and remembers it. The drawer below 961px is an
++   overlay that always shows its labels, so folding is a desktop state only. */
++.sidebar-collapse {
++  display: none; align-items: center; justify-content: center;
++  width: 28px; height: 28px; margin-inline-start: auto; padding: 0;
++  border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface);
++  color: var(--ink-2); cursor: pointer;
++}
++.sidebar-collapse:hover { background: var(--line-2); color: var(--ink); }
++@media (min-width: 961px) {
++  .sidebar-collapse { display: inline-flex; }
++  html[data-nav="collapsed"] .shell { grid-template-columns: 84px 1fr; }
++  html[data-nav="collapsed"] .sidebar { padding-inline: var(--s2); }
++  html[data-nav="collapsed"] .brand { flex-direction: column; gap: 6px; padding: 0; }
++  html[data-nav="collapsed"] .brand-name,
++  html[data-nav="collapsed"] .nav-label,
++  html[data-nav="collapsed"] .nav-title,
++  html[data-nav="collapsed"] .sidebar-foot { display: none; }
++  html[data-nav="collapsed"] .nav a,
++  html[data-nav="collapsed"] .nav-group > summary { justify-content: center; padding: 10px 0; }
++  html[data-nav="collapsed"] .nav-group > summary::after { display: none; }
++  html[data-nav="collapsed"] .nav a.nav-child { padding-inline-start: 0; }
++  html[data-nav="collapsed"] .sidebar-collapse { margin-inline-start: 0; }
++  html[data-nav="collapsed"] .sidebar-collapse svg { transform: rotate(180deg); }
++}
+ /* One section that opens to its own pages. Same row as a link, plus the twisty. */
+ .nav-group > summary {
+   display: flex; align-items: center; gap: var(--s2); padding: 10px var(--s3); border-radius: var(--r1);
+--- a/public/js/clinicflow.js
++++ b/public/js/clinicflow.js
+@@ -126,6 +126,51 @@
+     }
+   });
+ 
++  // The folded sidebar. The choice is the browser's to keep, so every page and every
++  // reload opens the way the person left it; the head script applies it before paint.
++  const NAV_KEY = 'clinicflow-nav';
++
++  function applyCollapsed(collapsed) {
++    document.documentElement.setAttribute('data-nav', collapsed ? 'collapsed' : 'expanded');
++
++    const button = document.querySelector('[data-nav-collapse]');
++
++    if (!button) {
++      return;
++    }
++
++    button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
++    button.setAttribute('aria-label', collapsed
++      ? (button.dataset.labelExpand || '')
++      : (button.dataset.labelCollapse || ''));
++  }
++
++  document.addEventListener('click', (event) => {
++    const button = event.target.closest('[data-nav-collapse]');
++
++    if (!button) {
++      return;
++    }
++
++    event.preventDefault();
++
++    const collapsed = document.documentElement.getAttribute('data-nav') !== 'collapsed';
++
++    try {
++      window.localStorage.setItem(NAV_KEY, collapsed ? 'collapsed' : 'expanded');
++    } catch (error) {
++      // A browser that refuses storage still folds for this page.
++    }
++
++    applyCollapsed(collapsed);
++  });
++
++  // A Livewire navigation replaces the body, not the document, so the state holds and
++  // only the button's own labels need saying again.
++  document.addEventListener('livewire:navigated', () => {
++    applyCollapsed(document.documentElement.getAttribute('data-nav') === 'collapsed');
++  });
++
+   document.addEventListener('keydown', (event) => {
+     if (event.key !== 'Escape') {
+       return;
+--- a/resources/views/components/shell.blade.php
++++ b/resources/views/components/shell.blade.php
+@@ -46,6 +46,15 @@
+             <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl($providerId) }}"
+                  alt="{{ __('app.name') }}">
+             <span class="brand-name">{{ __('app.name') }}</span>
++            <button type="button" class="sidebar-collapse" data-nav-collapse
++                    data-label-collapse="{{ __('app.nav.collapse') }}"
++                    data-label-expand="{{ __('app.nav.expand') }}"
++                    aria-label="{{ __('app.nav.collapse') }}" aria-expanded="true" aria-controls="app-nav">
++                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
++                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
++                    <path d="M15 18l-6-6 6-6" />
++                </svg>
++            </button>
+         </div>
+         <nav class="nav">
+             @foreach ($groups as $key => $label)
+@@ -54,17 +63,19 @@
+                     <span class="nav-title">{{ $label }}</span>
+                     @foreach ($groupItems as $item)
+                         @if (($item['children'] ?? []) === [])
+-                            <a href="{{ $item['route'] }}" @class(['is-active' => $item['active']])>
+-                                <span class="dot"></span> {{ $item['label'] }}
++                            <a href="{{ $item['route'] }}" title="{{ $item['label'] }}"
++                               @class(['is-active' => $item['active']])>
++                                <span class="dot"></span><span class="nav-label">{{ $item['label'] }}</span>
+                             </a>
+                         @else
+                             <details class="nav-group" @if ($item['active']) open @endif>
+-                                <summary @class(['is-active' => $item['active']])>
+-                                    <span class="dot"></span> {{ $item['label'] }}
++                                <summary title="{{ $item['label'] }}" @class(['is-active' => $item['active']])>
++                                    <span class="dot"></span><span class="nav-label">{{ $item['label'] }}</span>
+                                 </summary>
+                                 @foreach ($item['children'] as $child)
+-                                    <a href="{{ $child['route'] }}" @class(['nav-child', 'is-active' => $child['active']])>
+-                                        <span class="dot"></span> {{ $child['label'] }}
++                                    <a href="{{ $child['route'] }}" title="{{ $child['label'] }}"
++                                       @class(['nav-child', 'is-active' => $child['active']])>
++                                        <span class="dot"></span><span class="nav-label">{{ $child['label'] }}</span>
+                                     </a>
+                                 @endforeach
+                             </details>
+--- a/resources/views/components/layouts/app.blade.php
++++ b/resources/views/components/layouts/app.blade.php
+@@ -17,6 +17,17 @@
+     {{-- The icon is the same file the screens show, so a centre that uploads a logo
+          changes its favicon and its launcher icon with it. --}}
+     @php($brandIcon = \App\Support\Branding::iconUrl())
++    {{-- The folded sidebar is applied before the first paint, so a page the person
++         left folded does not flash open on the way in. --}}
++    <script>
++        try {
++            if (window.localStorage.getItem('clinicflow-nav') === 'collapsed') {
++                document.documentElement.setAttribute('data-nav', 'collapsed');
++            }
++        } catch (error) {
++            // No storage: the sidebar simply opens expanded.
++        }
++    </script>
+     <link rel="icon" href="{{ $brandIcon }}">
+     <link rel="apple-touch-icon" href="{{ $brandIcon }}">
+     <link rel="manifest" href="{{ asset('manifest.json') }}">
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -168,6 +168,8 @@
+         'settings_notifications' => 'الإشعارات',
+         'group_daily' => 'العمل اليومي',
+         'group_admin' => 'الإدارة',
++        'collapse' => 'اطوي القائمة',
++        'expand' => 'افرد القائمة',
+     ],
+     'roles' => [
+         'patient' => 'مريض',
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -168,6 +168,8 @@
+         'settings_notifications' => 'الإشعارات',
+         'group_daily' => 'العمل اليومي',
+         'group_admin' => 'الإدارة',
++        'collapse' => 'اطوي القائمة',
++        'expand' => 'افرد القائمة',
+     ],
+     'roles' => [
+         'patient' => 'مريض',
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -168,6 +168,8 @@
+         'settings_notifications' => 'Notifications',
+         'group_daily' => 'Daily work',
+         'group_admin' => 'Administration',
++        'collapse' => 'Collapse the menu',
++        'expand' => 'Expand the menu',
+     ],
+     'roles' => [
+         'patient' => 'Patient',
+--- /dev/null
++++ b/tests/Feature/Web/SidebarCollapseTest.php
+@@ -0,0 +1,52 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Web;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The sidebar folds to its icons.
++ *
++ * The button and the state it keeps are in the shell on every screen the app draws; the
++ * folding itself is CSS, so what a test can hold is that the control and the stored
++ * preference are always there to be used.
++ */
++final class SidebarCollapseTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_every_screen_carries_the_fold_button_and_the_state_it_keeps(): void
++    {
++        $provider = $this->makeProvider();
++        $user = $this->makeUser();
++        $membershipId = $this->makeMembership($provider, $user);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'membership_id' => $membershipId,
++            'role' => 'provider_supervisor',
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        $this->actingAs(User::query()->findOrFail($user));
++
++        $this->get('/app')
++            ->assertOk()
++            ->assertSee('data-nav-collapse', false)
++            ->assertSee('clinicflow-nav', false)
++            ->assertSee(__('app.nav.collapse'))
++            ->assertSee('nav-label', false);
++    }
++}
