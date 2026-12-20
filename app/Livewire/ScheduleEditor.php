@@ -86,7 +86,9 @@ final class ScheduleEditor extends Component
             ? BranchTime::timezone($provider, $branchId)
             : 'Africa/Cairo';
 
-        $this->rules = $this->blankWeek();
+        // The form opens on the week that is selling now, so an edit is an edit: a week
+        // somebody published is not thrown away by a screen that starts blank.
+        $this->rules = $this->publishedWeek() ?? $this->blankWeek();
         $this->leaveDate = CarbonImmutable::now($this->timezone)->addDay()->toDateString();
     }
 
@@ -503,7 +505,93 @@ final class ScheduleEditor extends Component
             'leaves' => (new ScheduleLeaves)->list($this->provider, $this->offering),
             'weekdays' => __('app.schedule.weekdays'),
             'siblings' => $this->siblingOfferings(),
+            'hasPublished' => $schedule !== null,
+            'changedDays' => $this->changedDays(),
         ]);
+    }
+
+    /**
+     * The week that is published now, held the way the form holds a week.
+     *
+     * Null when this offering has never been published: the form then starts blank, which
+     * is the truth for an offering nobody has given hours to yet.
+     *
+     * @return array<int, array{open: bool, start: string, end: string, break_start: string, break_end: string}>|null
+     */
+    private function publishedWeek(): ?array
+    {
+        $scheduleId = DB::table('doctor_schedules')
+            ->where('provider_id', $this->provider)
+            ->where('offering_id', $this->offering)
+            ->where('status', 'published')
+            ->orderByDesc('schedule_version')
+            ->value('id');
+
+        if (! is_string($scheduleId)) {
+            return null;
+        }
+
+        $week = $this->blankWeek();
+
+        $rules = DB::table('doctor_schedule_rules')
+            ->where('provider_id', $this->provider)
+            ->where('schedule_id', $scheduleId)
+            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end']);
+
+        foreach ($rules as $rule) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $rule;
+            $day = (int) $data['weekday'];
+
+            $week[$day] = [
+                'open' => true,
+                'start' => substr((string) $data['local_start'], 0, 5),
+                'end' => substr((string) $data['local_end'], 0, 5),
+                'break_start' => $data['break_start'] === null ? '' : substr((string) $data['break_start'], 0, 5),
+                'break_end' => $data['break_end'] === null ? '' : substr((string) $data['break_end'], 0, 5),
+            ];
+        }
+
+        return $week;
+    }
+
+    /**
+     * The days the form disagrees with the published week on.
+     *
+     * Publishing is a replacement, not a patch, so the screen says which days the person
+     * has actually touched before they replace a week the clinic is selling.
+     *
+     * @return array<int, string>
+     */
+    private function changedDays(): array
+    {
+        $published = $this->publishedWeek();
+        $changed = [];
+
+        for ($day = 0; $day <= 6; $day++) {
+            $now = $this->rules[$day] ?? null;
+
+            if ($now === null) {
+                continue;
+            }
+
+            $then = $published[$day] ?? null;
+
+            $same = $then !== null
+                && $now['open'] === $then['open']
+                && ($now['open'] === false || (
+                    $now['start'] === $then['start']
+                    && $now['end'] === $then['end']
+                    && $now['break_start'] === $then['break_start']
+                    && $now['break_end'] === $then['break_end']
+                ));
+
+            if (! $same) {
+                $changed[] = __('app.schedule.weekdays.'.$day);
+            }
+        }
+
+        return $changed;
     }
 
     /**

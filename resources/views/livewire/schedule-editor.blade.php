@@ -68,6 +68,19 @@
             <form class="card-body" wire:submit="publish" novalidate>
                 <p class="muted small">{{ __('app.schedule.publish_hint') }}</p>
 
+                <p class="small" data-week-state>
+                    @if ($hasPublished)
+                        {{ __('app.schedule.edit_note') }}
+                        @if ($changedDays === [])
+                            <strong class="muted">{{ __('app.schedule.no_changes') }}</strong>
+                        @else
+                            <strong>{{ __('app.schedule.changed_days', ['days' => implode('، ', $changedDays)]) }}</strong>
+                        @endif
+                    @else
+                        {{ __('app.schedule.first_week') }}
+                    @endif
+                </p>
+
                 <div class="field" style="margin-top: var(--s4);">
                     <label for="timezone">{{ __('app.admin.timezone') }}</label>
                     <input id="timezone" type="text" dir="ltr" wire:model="timezone">
@@ -130,6 +143,11 @@
                         @endif
                     </div>
                 @endif
+
+                @php($openDays = count(array_filter($rules, static fn (array $rule): bool => $rule['open'] === true)))
+                <p class="muted small" data-week-result>
+                    {{ __('app.schedule.replace_note', ['open' => $openDays, 'closed' => 7 - $openDays]) }}
+                </p>
 
                 <div class="form-actions">
                     @if ($confirmingPublish)
