@@ -122,6 +122,24 @@ final class ProviderSlug
         $id = DB::table('providers')->where('slug', $value)->value('id');
 
         if (! is_string($id)) {
+            // The address was written before the slug column was filled: the centre's
+            // name still spells it, so the first visit to that address mints it.
+            foreach (DB::table('providers')->get(['id', 'display_name']) as $row) {
+                /** @var array<string, mixed> $provider */
+                $provider = (array) $row;
+
+                if (self::latin((string) ($provider['display_name'] ?? '')) !== $value) {
+                    continue;
+                }
+
+                self::mint((string) $provider['id'], (string) ($provider['display_name'] ?? ''));
+
+                $id = (string) $provider['id'];
+                break;
+            }
+        }
+
+        if (! is_string($id)) {
             return null;
         }
 

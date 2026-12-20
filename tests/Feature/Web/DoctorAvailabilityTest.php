@@ -34,7 +34,7 @@ final class DoctorAvailabilityTest extends TestCase
         $context = $this->doctorContext();
 
         // The page opens for the doctor, says who sets the hours, and offers no pen.
-        $this->get(route('schedule', ['provider' => $context['provider'], 'offering' => $context['offering']]))
+        $this->followingRedirects()->get(route('schedule.legacy', ['provider' => $context['provider'], 'offering' => $context['offering']]))
             ->assertOk()
             ->assertSee(__('app.schedule.managed_by_admin'))
             ->assertDontSee(__('app.schedule.publish_hint'))
@@ -64,7 +64,7 @@ final class DoctorAvailabilityTest extends TestCase
         $context = $this->doctorContext();
         $this->actingAsGranted($context['provider'], 'operations');
 
-        $this->get(route('schedule', ['provider' => $context['provider'], 'offering' => $context['offering']]))
+        $this->followingRedirects()->get(route('schedule.legacy', ['provider' => $context['provider'], 'offering' => $context['offering']]))
             ->assertForbidden();
     }
 
@@ -91,7 +91,7 @@ final class DoctorAvailabilityTest extends TestCase
     {
         $context = $this->doctorContext();
 
-        $this->get(route('schedule', ['provider' => $context['provider'], 'offering' => $context['other_offering']]))
+        $this->followingRedirects()->get(route('schedule.legacy', ['provider' => $context['provider'], 'offering' => $context['other_offering']]))
             ->assertForbidden();
     }
 
