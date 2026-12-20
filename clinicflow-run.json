@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "money3.patch",
-  "commit_message": "Run the desk money patch",
+  "patch_file": "receipt4.patch",
+  "commit_message": "Run the receipt patch",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 158
+  "attempt": 159
 }
