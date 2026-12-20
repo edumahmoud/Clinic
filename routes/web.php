@@ -16,6 +16,7 @@ use App\Livewire\FirstSignIn;
 use App\Livewire\Login;
 use App\Livewire\MedicalRecordScreen;
 use App\Livewire\NotificationsScreen;
+use App\Livewire\OffersScreen;
 use App\Livewire\PlatformBootstrap;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
@@ -125,6 +126,7 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     Route::get('app/stats/{provider}/{doctor?}', DoctorStatistics::class)->name('stats');
 
     // Everything the centre has told this person. The same inbox for every role.
+    Route::get('app/offers', OffersScreen::class)->name('offers');
     Route::get('app/notifications', NotificationsScreen::class)->name('notifications');
     Route::get('app/notifications/compose', BroadcastComposer::class)->name('notifications.compose');
     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');

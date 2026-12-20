@@ -136,6 +136,11 @@ final class ReceiptController extends Controller
             'receiptNumber' => 'R-'.strtoupper(substr((string) $row['id'], 0, 8)),
             'currency' => (string) ($obligationRow['currency'] ?? $row['currency']),
             'amount' => $amount,
+            // What the visit would have cost and what the offer took off it, so the
+            // receipt shows the same numbers the patient was quoted.
+            'originalAmount' => (int) ($row['original_price_minor'] ?? $amount),
+            'discount' => (int) ($row['discount_minor'] ?? 0),
+            'offerLabel' => is_string($row['offer_label'] ?? null) ? (string) $row['offer_label'] : null,
             'paid' => $paid,
             'refunded' => $refunded,
             'remaining' => max(0, $amount - ($paid - $refunded)),

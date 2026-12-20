@@ -58,6 +58,10 @@
     </table>
 
     <table class="totals">
+        @if ($discount > 0)
+            <tr><td class="label">{{ __('app.receipt.before_discount') }}</td><td class="num">{{ number_format($originalAmount / 100, 2) }} {{ $currency }}</td></tr>
+            <tr><td class="label">{{ __('app.receipt.discount') }}{{ $offerLabel === null ? '' : ' — '.$offerLabel }}</td><td class="num">-{{ number_format($discount / 100, 2) }} {{ $currency }}</td></tr>
+        @endif
         <tr><td class="label">{{ __('app.receipt.amount') }}</td><td class="num">{{ number_format($amount / 100, 2) }} {{ $currency }}</td></tr>
         <tr><td class="label">{{ __('app.receipt.paid') }}</td><td class="num paid">{{ number_format($paid / 100, 2) }} {{ $currency }}</td></tr>
         @if ($refunded > 0)
