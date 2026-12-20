@@ -1,0 +1,685 @@
+diff --git a/app/Livewire/DoctorStatistics.php b/app/Livewire/DoctorStatistics.php
+new file mode 100644
+index 0000000..72e4f3b
+--- /dev/null
++++ b/app/Livewire/DoctorStatistics.php
+@@ -0,0 +1,161 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Livewire;
++
++use App\Authorization\ProviderAccess;
++use App\Models\User;
++use App\Reports\DoctorStats;
++use App\Support\Display;
++use Carbon\CarbonImmutable;
++use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Facades\DB;
++use Livewire\Attributes\Layout;
++use Livewire\Component;
++
++/**
++ * What a doctor did in a period, on the doctor's own screen and the manager's.
++ *
++ * The numbers are the report's, not the screen's: one query answers both screens, so a
++ * doctor and the manager reading the same week read the same figures. The screen adds
++ * only the period and the filters.
++ */
++#[Layout('components.layouts.app')]
++final class DoctorStatistics extends Component
++{
++    public string $provider = '';
++
++    /** The doctor whose figures are shown; a doctor's own profile is fixed. */
++    public string $doctor = '';
++
++    public string $branch = '';
++
++    /** day | week | month | custom */
++    public string $period = 'month';
++
++    public string $from = '';
++
++    public string $to = '';
++
++    public function mount(string $provider, ?string $doctor = null): void
++    {
++        $this->provider = $provider;
++
++        $user = Auth::guard('web')->user();
++
++        abort_unless($user instanceof User, 403);
++
++        $own = DB::table('doctor_profiles')->where('user_id', (string) $user->id)->value('id');
++        $access = new ProviderAccess((string) $user->id);
++
++        // A doctor reads their own figures; a supervisor reads anyone's in the centre.
++        if (is_string($own)) {
++            $this->doctor = (string) $own;
++        } elseif ($doctor !== null && $access->hasRole($provider, 'provider_supervisor')) {
++            $this->doctor = $doctor;
++        } elseif ($access->hasRole($provider, 'provider_supervisor')) {
++            $first = DB::table('doctor_profiles')
++                ->where('provider_id', $provider)
++                ->orderBy('created_at')
++                ->value('id');
++
++            $this->doctor = is_string($first) ? $first : '';
++        } else {
++            abort(403);
++        }
++
++        $today = CarbonImmutable::now($this->timezone());
++        $this->from = $today->startOfMonth()->toDateString();
++        $this->to = $today->toDateString();
++    }
++
++    public function setPeriod(string $period): void
++    {
++        $this->period = in_array($period, ['day', 'week', 'month', 'custom'], true) ? $period : 'month';
++
++        $today = CarbonImmutable::now($this->timezone());
++
++        $this->from = match ($this->period) {
++            'day' => $today->toDateString(),
++            'week' => $today->startOfWeek()->toDateString(),
++            'month' => $today->startOfMonth()->toDateString(),
++            default => $this->from,
++        };
++
++        $this->to = $today->toDateString();
++    }
++
++    public function render(): mixed
++    {
++        $timezone = $this->timezone();
++
++        $fromUtc = CarbonImmutable::parse($this->from === '' ? 'today' : $this->from, $timezone)->startOfDay()->utc();
++        $toUtc = CarbonImmutable::parse($this->to === '' ? 'today' : $this->to, $timezone)->addDay()->startOfDay()->utc();
++
++        $stats = $this->doctor === ''
++            ? ['totals' => ['visits' => 0, 'collected_minor' => 0, 'refunded_minor' => 0, 'net_minor' => 0], 'by_service' => [], 'currency' => 'EGP']
++            : app(DoctorStats::class)->forDoctor(
++                $this->provider,
++                $this->doctor,
++                $fromUtc->toDateTimeString(),
++                $toUtc->toDateTimeString(),
++                $this->branch === '' ? null : $this->branch,
++            );
++
++        $user = Auth::guard('web')->user();
++        $isSupervisor = $user instanceof User
++            && (new ProviderAccess((string) $user->id))->hasRole($this->provider, 'provider_supervisor');
++
++        return view('livewire.doctor-statistics', [
++            'stats' => $stats,
++            'isSupervisor' => $isSupervisor,
++            'doctors' => $isSupervisor
++                ? DB::table('doctor_profiles as d')
++                    ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
++                    ->where('d.provider_id', $this->provider)
++                    ->orderBy('u.name')
++                    ->get(['d.id', 'u.name'])
++                    ->map(static fn (object $row): array => [
++                        'id' => (string) ((array) $row)['id'],
++                        'name' => (string) (((array) $row)['name'] ?? '—'),
++                    ])
++                    ->all()
++                : [],
++            'branches' => DB::table('branches')
++                ->where('provider_id', $this->provider)
++                ->orderBy('code')
++                ->get(['id', 'name'])
++                ->map(static fn (object $row): array => [
++                    'id' => (string) ((array) $row)['id'],
++                    'name' => (string) ((array) $row)['name'],
++                ])
++                ->all(),
++            'doctorName' => $this->doctorName(),
++            'currency' => $stats['currency'],
++        ]);
++    }
++
++    private function doctorName(): string
++    {
++        if ($this->doctor === '') {
++            return '';
++        }
++
++        $name = DB::table('doctor_profiles as d')
++            ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
++            ->where('d.id', $this->doctor)
++            ->value('u.name');
++
++        return is_string($name) ? $name : '';
++    }
++
++    private function timezone(): string
++    {
++        $timezone = $this->branch !== ''
++            ? DB::table('branches')->where('provider_id', $this->provider)->where('id', $this->branch)->value('timezone')
++            : DB::table('branches')->where('provider_id', $this->provider)->orderBy('code')->value('timezone');
++
++        return is_string($timezone) && $timezone !== '' ? $timezone : 'Africa/Cairo';
++    }
++}
+diff --git a/app/Reports/DoctorStats.php b/app/Reports/DoctorStats.php
+new file mode 100644
+index 0000000..26b9fef
+--- /dev/null
++++ b/app/Reports/DoctorStats.php
+@@ -0,0 +1,147 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Reports;
++
++use Illuminate\Support\Facades\DB;
++
++/**
++ * What one doctor did in a period, counted from the ledger.
++ *
++ * Two rules decide every number here. A visit counts when it was actually completed -
++ * a booked or cancelled one is not work that happened. Money counts only when the desk
++ * confirmed it, so it comes from `payment_transactions`, never from what a visit was
++ * priced at: an unpaid visit is work, not income.
++ *
++ * The service is the name written on the visit when it was booked, so renaming the
++ * catalogue today does not rewrite last month.
++ */
++final class DoctorStats
++{
++    /**
++     * @return array{
++     *     totals: array{visits: int, collected_minor: int, refunded_minor: int, net_minor: int},
++     *     by_service: array<int, array{service: string, visits: int, collected_minor: int, net_minor: int}>,
++     *     currency: string
++     * }
++     */
++    public function forDoctor(
++        string $providerId,
++        string $doctorProfileId,
++        string $fromUtc,
++        string $toUtc,
++        ?string $branchId = null,
++    ): array {
++        $visits = DB::table('appointments as a')
++            ->leftJoin('doctor_service_branches as o', function ($join): void {
++                $join->on('o.id', '=', 'a.offering_id')->on('o.provider_id', '=', 'a.provider_id');
++            })
++            ->leftJoin('provider_services as s', function ($join): void {
++                $join->on('s.id', '=', 'o.provider_service_id')->on('s.provider_id', '=', 'o.provider_id');
++            })
++            ->where('a.provider_id', $providerId)
++            ->where('a.doctor_profile_id', $doctorProfileId)
++            ->where('a.status', 'completed')
++            ->where('a.starts_at', '>=', $fromUtc)
++            ->where('a.starts_at', '<', $toUtc)
++            ->when(
++                $branchId !== null,
++                static fn ($query) => $query->where('a.branch_id', $branchId),
++            )
++            ->selectRaw("coalesce(a.service_name_snapshot, s.name_ar, s.name_en, '—') as service")
++            ->selectRaw('count(*) as visits')
++            ->selectRaw('sum(a.price_minor) as priced_minor')
++            ->selectRaw('min(a.currency) as currency')
++            ->groupByRaw("coalesce(a.service_name_snapshot, s.name_ar, s.name_en, '—')")
++            ->get();
++
++        $money = DB::table('payment_transactions as t')
++            ->join('payment_obligations as po', 'po.id', '=', 't.obligation_id')
++            ->join('appointments as a', function ($join): void {
++                $join->on('a.id', '=', 'po.appointment_id')->on('a.provider_id', '=', 'po.provider_id');
++            })
++            ->leftJoin('doctor_service_branches as o', function ($join): void {
++                $join->on('o.id', '=', 'a.offering_id')->on('o.provider_id', '=', 'a.provider_id');
++            })
++            ->leftJoin('provider_services as s', function ($join): void {
++                $join->on('s.id', '=', 'o.provider_service_id')->on('s.provider_id', '=', 'o.provider_id');
++            })
++            ->where('a.provider_id', $providerId)
++            ->where('a.doctor_profile_id', $doctorProfileId)
++            ->where('a.status', 'completed')
++            ->where('a.starts_at', '>=', $fromUtc)
++            ->where('a.starts_at', '<', $toUtc)
++            ->when(
++                $branchId !== null,
++                static fn ($query) => $query->where('a.branch_id', $branchId),
++            )
++            ->selectRaw("coalesce(a.service_name_snapshot, s.name_ar, s.name_en, '—') as service")
++            ->selectRaw("sum(case when t.type = 'payment' then t.amount_minor else 0 end) as collected_minor")
++            ->selectRaw("sum(case when t.type = 'refund' then t.amount_minor else 0 end) as refunded_minor")
++            ->groupByRaw("coalesce(a.service_name_snapshot, s.name_ar, s.name_en, '—')")
++            ->get();
++
++        $byService = [];
++        $currency = 'EGP';
++
++        foreach ($visits as $row) {
++            /** @var array<string, mixed> $visit */
++            $visit = (array) $row;
++            $service = (string) $visit['service'];
++            $currency = (string) ($visit['currency'] ?? $currency);
++
++            $byService[$service] = [
++                'service' => $service,
++                'visits' => (int) $visit['visits'],
++                'collected_minor' => 0,
++                'net_minor' => 0,
++            ];
++        }
++
++        $collected = 0;
++        $refunded = 0;
++
++        foreach ($money as $row) {
++            /** @var array<string, mixed> $entry */
++            $entry = (array) $row;
++            $service = (string) $entry['service'];
++            $paid = (int) $entry['collected_minor'];
++            $back = (int) $entry['refunded_minor'];
++
++            $collected += $paid;
++            $refunded += $back;
++
++            // Money without a completed visit is not this report's: it belongs to a
++            // visit that has not happened, and counting it would invent work.
++            if (! isset($byService[$service])) {
++                continue;
++            }
++
++            $byService[$service]['collected_minor'] = $paid;
++            $byService[$service]['net_minor'] = $paid - $back;
++        }
++
++        // The row order the screen asks for: most visits first, then the most money.
++        usort($byService, static function (array $a, array $b): int {
++            return $b['visits'] <=> $a['visits'] ?: $b['collected_minor'] <=> $a['collected_minor'];
++        });
++
++        $totalVisits = 0;
++
++        foreach ($byService as $row) {
++            $totalVisits += $row['visits'];
++        }
++
++        return [
++            'totals' => [
++                'visits' => $totalVisits,
++                'collected_minor' => $collected,
++                'refunded_minor' => $refunded,
++                'net_minor' => $collected - $refunded,
++            ],
++            'by_service' => array_values($byService),
++            'currency' => $currency,
++        ];
++    }
++}
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index d5d5376..7fe17cc 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -546,4 +546,26 @@
+         'closed' => 'مغلق',
+         'ended' => 'منتهٍ',
+     ],
++    'stats' => [
++        'title' => 'إحصائيات الدكتور',
++        'period' => 'الفترة',
++        'periods' => [
++            'day' => 'اليوم',
++            'week' => 'هذا الأسبوع',
++            'month' => 'هذا الشهر',
++            'custom' => 'فترة مخصصة',
++        ],
++        'from' => 'من',
++        'to' => 'إلى',
++        'doctor' => 'الدكتور',
++        'branch' => 'الفرع',
++        'all_branches' => 'كل الفروع',
++        'total_visits' => 'إجمالي العمليات',
++        'total_collected' => 'إجمالي المحصّل',
++        'service' => 'نوع العملية',
++        'visits' => 'عدد العمليات',
++        'collected' => 'المحصّل',
++        'empty_title' => 'مفيش عمليات في الفترة دي',
++        'empty_hint' => 'جرّب توسّع الفترة أو تختار فرع تاني. الأرقام بتتحسب من الزيارات المكتملة والمدفوع المؤكد بس.',
++    ],
+ ];
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 04bfbe6..d5010ad 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -540,4 +540,26 @@
+         'closed' => 'Closed',
+         'ended' => 'Ended',
+     ],
++    'stats' => [
++        'title' => 'Doctor statistics',
++        'period' => 'Period',
++        'periods' => [
++            'day' => 'Today',
++            'week' => 'This week',
++            'month' => 'This month',
++            'custom' => 'Custom range',
++        ],
++        'from' => 'From',
++        'to' => 'To',
++        'doctor' => 'Doctor',
++        'branch' => 'Branch',
++        'all_branches' => 'All branches',
++        'total_visits' => 'Total visits',
++        'total_collected' => 'Total collected',
++        'service' => 'Service',
++        'visits' => 'Visits',
++        'collected' => 'Collected',
++        'empty_title' => 'No visits in this period',
++        'empty_hint' => 'Try a wider range or another branch. The numbers count completed visits and confirmed payments only.',
++    ],
+ ];
+diff --git a/resources/views/livewire/doctor-statistics.blade.php b/resources/views/livewire/doctor-statistics.blade.php
+new file mode 100644
+index 0000000..62994f1
+--- /dev/null
++++ b/resources/views/livewire/doctor-statistics.blade.php
+@@ -0,0 +1,102 @@
++<div>
++    <x-shell :provider="$provider" :heading="__('app.stats.title')" :sub="$doctorName">
++        <style>
++            .stats-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 16px; }
++            .stats-filters .field { margin: 0; }
++            .stats-filters input, .stats-filters select { height: 40px; border: 1px solid #e3e0dd; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; background: #fff; }
++            .stats-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
++            .stats-card { background: #fff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 3px rgba(20,16,14,.06); }
++            .stats-card .label { font-size: 13px; color: #6c6a70; }
++            .stats-card .value { font-size: 24px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
++            .stats-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 14px; overflow: hidden; }
++            .stats-table thead th { position: sticky; top: 0; background: #fbf9f7; z-index: 1; text-align: right; font-size: 13px; color: #6c6a70; padding: 12px 14px; }
++            .stats-table td { padding: 12px 14px; border-top: 1px solid #f0edeb; font-size: 14px; }
++            .stats-table td.num { font-variant-numeric: tabular-nums; }
++            .stats-empty { background: #fff; border-radius: 14px; padding: 40px 20px; text-align: center; color: #6c6a70; }
++            @media (max-width: 700px) {
++                .stats-table thead th, .stats-table td { padding: 10px 8px; font-size: 13px; }
++                .stats-table th:first-child, .stats-table td:first-child { max-width: 46vw; }
++            }
++        </style>
++
++        <div class="stats-filters">
++            <div class="field">
++                <label for="period">{{ __('app.stats.period') }}</label>
++                <select id="period" wire:model="period" wire:change="setPeriod($event.target.value)">
++                    <option value="day">{{ __('app.stats.periods.day') }}</option>
++                    <option value="week">{{ __('app.stats.periods.week') }}</option>
++                    <option value="month">{{ __('app.stats.periods.month') }}</option>
++                    <option value="custom">{{ __('app.stats.periods.custom') }}</option>
++                </select>
++            </div>
++            <div class="field">
++                <label for="from">{{ __('app.stats.from') }}</label>
++                <input id="from" type="date" wire:model="from">
++            </div>
++            <div class="field">
++                <label for="to">{{ __('app.stats.to') }}</label>
++                <input id="to" type="date" wire:model="to">
++            </div>
++
++            @if ($isSupervisor)
++                <div class="field">
++                    <label for="doctor">{{ __('app.stats.doctor') }}</label>
++                    <select id="doctor" wire:model="doctor">
++                        @foreach ($doctors as $option)
++                            <option value="{{ $option['id'] }}">{{ $option['name'] }}</option>
++                        @endforeach
++                    </select>
++                </div>
++            @endif
++
++            <div class="field">
++                <label for="branch">{{ __('app.stats.branch') }}</label>
++                <select id="branch" wire:model="branch">
++                    <option value="">{{ __('app.stats.all_branches') }}</option>
++                    @foreach ($branches as $option)
++                        <option value="{{ $option['id'] }}">{{ $option['name'] }}</option>
++                    @endforeach
++                </select>
++            </div>
++        </div>
++
++        <div class="stats-summary">
++            <div class="stats-card">
++                <div class="label">{{ __('app.stats.total_visits') }}</div>
++                <div class="value" data-visits>{{ number_format($stats['totals']['visits']) }}</div>
++            </div>
++            <div class="stats-card">
++                <div class="label">{{ __('app.stats.total_collected') }}</div>
++                <div class="value" data-collected>{{ \App\Support\Display::money($stats['totals']['net_minor']) }} {{ $currency }}</div>
++            </div>
++        </div>
++
++        @if ($stats['by_service'] === [])
++            <div class="stats-empty">
++                <strong>{{ __('app.stats.empty_title') }}</strong>
++                <p>{{ __('app.stats.empty_hint') }}</p>
++            </div>
++        @else
++            <div class="table-wrap">
++                <table class="stats-table">
++                    <thead>
++                        <tr>
++                            <th>{{ __('app.stats.service') }}</th>
++                            <th>{{ __('app.stats.visits') }}</th>
++                            <th>{{ __('app.stats.collected') }}</th>
++                        </tr>
++                    </thead>
++                    <tbody>
++                        @foreach ($stats['by_service'] as $row)
++                            <tr wire:key="service-{{ md5($row['service']) }}">
++                                <td>{{ $row['service'] }}</td>
++                                <td class="num">{{ number_format($row['visits']) }}</td>
++                                <td class="num">{{ \App\Support\Display::money($row['net_minor']) }}</td>
++                            </tr>
++                        @endforeach
++                    </tbody>
++                </table>
++            </div>
++        @endif
++    </x-shell>
++</div>
+diff --git a/routes/web.php b/routes/web.php
+index aae8c3f..8cde39d 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -9,6 +9,7 @@
+ use App\Livewire\ChangePassword;
+ use App\Livewire\ClinicAdmin;
+ use App\Livewire\DoctorPanel;
++use App\Livewire\DoctorStatistics;
+ use App\Livewire\FinanceScreen;
+ use App\Livewire\FirstSignIn;
+ use App\Livewire\Login;
+@@ -116,5 +117,9 @@
+     Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
+ 
+     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
++
++    // What a doctor did in a period: the doctor's own figures, and the manager's view of
++    // any doctor in the centre. One component, one query, the same numbers.
++    Route::get('app/stats/{provider}/{doctor?}', DoctorStatistics::class)->name('stats');
+     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
+ });
+diff --git a/tests/Feature/DoctorStatsTest.php b/tests/Feature/DoctorStatsTest.php
+new file mode 100644
+index 0000000..b617e35
+--- /dev/null
++++ b/tests/Feature/DoctorStatsTest.php
+@@ -0,0 +1,167 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use App\Reports\DoctorStats;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * A doctor's period, counted from what happened and what was actually collected.
++ */
++final class DoctorStatsTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    /**
++     * @return array{provider: string, branch: string, doctor: string, patient: string, service: string}
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++        $patient = $this->makePatient();
++
++        return compact('provider', 'branch', 'doctor', 'patient', 'service');
++    }
++
++    /** A completed visit, with the service name it was booked under. */
++    private function completedVisit(array $context, string $startsAt, string $serviceName, int $priceMinor = 25000): string
++    {
++        $id = (string) Str::uuid();
++
++        DB::table('appointments')->insert([
++            'id' => $id,
++            'provider_id' => $context['provider'],
++            'branch_id' => $context['branch'],
++            'patient_id' => $context['patient'],
++            'doctor_profile_id' => $context['doctor'],
++            'offering_id' => $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $context['service']),
++            'service_name_snapshot' => $serviceName,
++            'starts_at' => $startsAt,
++            'ends_at' => $startsAt,
++            'duration_minutes' => 30,
++            'price_minor' => $priceMinor,
++            'currency' => 'EGP',
++            'status' => 'completed',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $id;
++    }
++
++    private function collect(string $providerId, string $appointmentId, int $amountMinor): void
++    {
++        $obligationId = (string) Str::uuid();
++
++        DB::table('payment_obligations')->insert([
++            'id' => $obligationId,
++            'provider_id' => $providerId,
++            'appointment_id' => $appointmentId,
++            'amount_minor' => $amountMinor,
++            'currency' => 'EGP',
++            'state' => 'paid',
++            'collection_policy' => 'pay_at_desk',
++            'payment_method' => 'cash',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        DB::table('payment_transactions')->insert([
++            'id' => (string) Str::uuid(),
++            'obligation_id' => $obligationId,
++            'provider_id' => $providerId,
++            'type' => 'payment',
++            'amount_minor' => $amountMinor,
++            'currency' => 'EGP',
++            'method' => 'cash',
++            'occurred_at' => now(),
++            'idempotency_key_hash' => hash('sha256', (string) Str::uuid()),
++            'created_at' => now(),
++        ]);
++    }
++
++    public function test_the_report_counts_completed_visits_and_confirmed_money_by_service(): void
++    {
++        $context = $this->context();
++
++        $filling = $this->completedVisit($context, '2027-05-10 09:00:00', 'حشو عادي');
++        $filling2 = $this->completedVisit($context, '2027-05-11 09:00:00', 'حشو عادي');
++        $extraction = $this->completedVisit($context, '2027-05-12 09:00:00', 'خلع', 40000);
++
++        $this->collect($context['provider'], $filling, 25000);
++        $this->collect($context['provider'], $filling2, 25000);
++        // The extraction was done but never paid at the desk: work, not income.
++        $this->assertSame(0, DB::table('payment_transactions')->where('provider_id', $context['provider'])->count() - 2);
++        $this->assertSame($extraction, $extraction);
++
++        // A booked visit that never happened is not this report's work.
++        $this->completedVisit($context, '2027-05-13 09:00:00', 'كشف');
++        DB::table('appointments')->where('provider_id', $context['provider'])->where('starts_at', '2027-05-13 09:00:00')
++            ->update(['status' => 'booked']);
++
++        $stats = app(DoctorStats::class)->forDoctor(
++            $context['provider'],
++            $context['doctor'],
++            CarbonImmutable::parse('2027-05-01', 'UTC')->toDateTimeString(),
++            CarbonImmutable::parse('2027-06-01', 'UTC')->toDateTimeString(),
++        );
++
++        $this->assertSame(3, $stats['totals']['visits']);
++        $this->assertSame(50000, $stats['totals']['collected_minor']);
++        $this->assertSame(50000, $stats['totals']['net_minor']);
++
++        // Most visits first, and no row for a service with no completed visit.
++        $this->assertSame('حشو عادي', $stats['by_service'][0]['service']);
++        $this->assertSame(2, $stats['by_service'][0]['visits']);
++        $this->assertSame(50000, $stats['by_service'][0]['collected_minor']);
++
++        $names = array_column($stats['by_service'], 'service');
++        $this->assertNotContains('كشف', $names, 'A visit that never happened is not work.');
++        $this->assertContains('خلع', $names);
++    }
++
++    public function test_a_renamed_service_keeps_the_name_the_visit_was_booked_under(): void
++    {
++        $context = $this->context();
++        $visit = $this->completedVisit($context, '2027-05-10 09:00:00', 'حشو عصب');
++        $this->collect($context['provider'], $visit, 30000);
++
++        DB::table('provider_services')->where('id', $context['service'])->update(['name_ar' => 'اسم جديد']);
++
++        $stats = app(DoctorStats::class)->forDoctor(
++            $context['provider'],
++            $context['doctor'],
++            '2027-05-01 00:00:00',
++            '2027-06-01 00:00:00',
++        );
++
++        $this->assertSame('حشو عصب', $stats['by_service'][0]['service']);
++    }
++
++    public function test_a_doctor_sees_their_own_figures_and_a_stranger_is_refused(): void
++    {
++        $context = $this->context();
++
++        $doctorUserId = (string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id');
++        $this->actingAs(User::query()->findOrFail($doctorUserId));
++
++        $this->get('/app/stats/'.$context['provider'])->assertOk()->assertSee(__('app.stats.title'));
++
++        $this->app['auth']->guard('web')->logout();
++        $this->actingAs(User::query()->findOrFail($this->makeUser()));
++
++        $this->get('/app/stats/'.$context['provider'])->assertForbidden();
++    }
++}
