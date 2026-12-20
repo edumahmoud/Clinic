@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix257.patch",
- "commit_message": "The setup screen is called centre settings everywhere",
+ "patch_file": "fix258.patch",
+ "commit_message": "Every sidebar row draws its own icon, and the fold button is visible",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 257
+ "attempt": 258
 }
