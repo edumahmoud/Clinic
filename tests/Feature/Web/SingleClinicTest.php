@@ -47,11 +47,11 @@ final class SingleClinicTest extends TestCase
 
         $this->actingAs(User::query()->findOrFail($user));
 
-        // No list to choose from: the desk of the configured centre is the dashboard.
-        $this->get('/app')->assertRedirect(route('desk', ['provider' => $provider, 'branch' => $branch]));
+        // The workspace is the dashboard: a member of staff stays here and reads it.
+        $this->get('/app')->assertOk();
     }
 
-    public function test_a_manager_lands_on_the_clinic_screen_of_that_centre(): void
+    public function test_a_manager_reads_the_dashboard_of_that_centre(): void
     {
         $provider = $this->makeProvider();
         $user = $this->makeUser();
@@ -73,7 +73,7 @@ final class SingleClinicTest extends TestCase
 
         $this->actingAs(User::query()->findOrFail($user));
 
-        $this->get('/app')->assertRedirect(route('admin', ['provider' => $provider]));
+        $this->get('/app')->assertOk();
     }
 
     public function test_a_patient_lands_on_their_own_visits(): void

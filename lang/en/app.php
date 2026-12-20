@@ -171,6 +171,12 @@ return [
         'collapse' => 'Collapse the menu',
         'expand' => 'Expand the menu',
     ],
+    'team_stats' => [
+        'doctors' => 'Doctors',
+        'doctors_foot' => ':active active',
+        'staff' => 'Staff',
+        'staff_foot' => ':active active',
+    ],
     'roles' => [
         'patient' => 'Patient',
         'provider_supervisor' => 'Clinic manager',

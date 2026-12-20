@@ -171,6 +171,12 @@ return [
         'collapse' => 'اطوي القائمة',
         'expand' => 'افرد القائمة',
     ],
+    'team_stats' => [
+        'doctors' => 'الأطباء',
+        'doctors_foot' => 'منهم :active نشط',
+        'staff' => 'الموظفون',
+        'staff_foot' => 'منهم :active نشط',
+    ],
     'roles' => [
         'patient' => 'مريض',
         'provider_supervisor' => 'مدير عيادة',

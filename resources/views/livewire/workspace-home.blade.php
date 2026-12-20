@@ -25,6 +25,12 @@
                 <x-ui.stat :label="__('app.today.done')" :value="\App\Support\Display::number($stats['done'])" :foot="__('app.today.done_foot')" />
             </div>
 
+            {{-- The team at a glance: how many, and how many are working. --}}
+            <div class="stats">
+                <x-ui.stat :label="__('app.team_stats.doctors')" :value="\App\Support\Display::number($team['doctors']['total'])" :foot="__('app.team_stats.doctors_foot', ['active' => \App\Support\Display::number($team['doctors']['active'])])" />
+                <x-ui.stat :label="__('app.team_stats.staff')" :value="\App\Support\Display::number($team['staff']['total'])" :foot="__('app.team_stats.staff_foot', ['active' => \App\Support\Display::number($team['staff']['active'])])" />
+            </div>
+
             <div class="split">
                 <div class="stack">
                     @foreach ($cards as $card)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Authorization\ProviderAccess;
 use App\Membership\Workspace;
 use App\Models\User;
 use App\Support\CurrentClinic;
@@ -45,7 +46,11 @@ final class WorkspaceHome extends Component
             return;
         }
 
-        $this->redirect(CurrentClinic::homeFor((string) $user->id, $providerId));
+        // A member of staff lands here: this is their dashboard. A patient has no
+        // workspace, and their own visits are where they belong.
+        if (! (new ProviderAccess((string) $user->id))->isMember($providerId)) {
+            $this->redirect(route('patient.app'));
+        }
     }
 
     public function render(): mixed
@@ -116,7 +121,39 @@ final class WorkspaceHome extends Component
             ])
             ->all();
 
+        // Who works here, and how much of the team is actually on: the same rows the
+        // people screen reads, counted once for the dashboard.
+        $team = ['doctors' => ['total' => 0, 'active' => 0], 'staff' => ['total' => 0, 'active' => 0]];
+
+        if ($providerIds !== []) {
+            $rows = DB::table('provider_memberships as m')
+                ->join('provider_role_assignments as r', function ($join): void {
+                    $join->on('r.membership_id', '=', 'm.id')->on('r.provider_id', '=', 'm.provider_id');
+                })
+                ->whereIn('m.provider_id', $providerIds)
+                ->whereIn('r.role', ['doctor', 'booking_employee'])
+                ->where('r.status', 'active')
+                ->whereNull('r.revoked_at')
+                ->selectRaw('r.role as role, m.status as membership_status, count(distinct m.id) as people')
+                ->groupBy('r.role', 'm.status')
+                ->get();
+
+            foreach ($rows as $row) {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+                $key = (string) $data['role'] === 'doctor' ? 'doctors' : 'staff';
+                $count = (int) $data['people'];
+
+                $team[$key]['total'] += $count;
+
+                if ((string) $data['membership_status'] === 'active') {
+                    $team[$key]['active'] += $count;
+                }
+            }
+        }
+
         return view('livewire.workspace-home', [
+            'team' => $team,
             'cards' => $cards,
             'stats' => $stats,
             'latest' => $latest,
