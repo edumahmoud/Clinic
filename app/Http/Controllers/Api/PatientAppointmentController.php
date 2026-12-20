@@ -7,10 +7,10 @@ namespace App\Http\Controllers\Api;
 use App\Booking\PatientCancellation;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use DateTimeImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 

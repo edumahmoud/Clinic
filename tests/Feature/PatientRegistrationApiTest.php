@@ -125,16 +125,15 @@ final class PatientRegistrationApiTest extends TestCase
 
     public function test_a_birthdate_in_the_future_is_refused(): void
     {
-        $this->register(['birthdate' => now()->addDay()->format('Y-m-d')])
+        $this->start(['birthdate' => now()->addDay()->format('Y-m-d')])
             ->assertStatus(422)
             ->assertJsonValidationErrors('birthdate');
     }
 
     public function test_a_birthdate_older_than_a_hundred_and_twenty_years_is_refused(): void
     {
-        $this->register(['birthdate' => now()->subYears(121)->format('Y-m-d')])
+        $this->start(['birthdate' => now()->subYears(121)->format('Y-m-d')])
             ->assertStatus(422)
             ->assertJsonValidationErrors('birthdate');
     }
-
 }

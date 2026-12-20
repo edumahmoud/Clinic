@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Audit\AuditLog;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,7 @@ final class ProfileController extends Controller
             return null;
         }
 
-        return (int) \Carbon\Carbon::parse($value)->age;
+        return (int) Carbon::parse($value)->age;
     }
 
     /** The stored path as a URL the app can load, or null when there is no picture. */
