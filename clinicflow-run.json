@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix316.patch",
- "commit_message": "A service carries its own picture, in the dashboard and in the app",
+ "patch_file": "fix317.patch",
+ "commit_message": "The picture properties say what they hold",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 316
+ "attempt": 317
 }
