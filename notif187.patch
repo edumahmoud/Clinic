@@ -1,0 +1,435 @@
+diff --git a/app/Console/Commands/SendAppointmentReminders.php b/app/Console/Commands/SendAppointmentReminders.php
+new file mode 100644
+index 0000000..56edd1c
+--- /dev/null
++++ b/app/Console/Commands/SendAppointmentReminders.php
+@@ -0,0 +1,27 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Console\Commands;
++
++use App\Notifications\AppointmentReminders;
++use Illuminate\Console\Command;
++
++/**
++ * The clock behind the reminders. It queues; the outbox delivers.
++ */
++final class SendAppointmentReminders extends Command
++{
++    protected $signature = 'appointments:send-reminders';
++
++    protected $description = 'Queue the reminders that have come due for upcoming visits.';
++
++    public function handle(AppointmentReminders $reminders): int
++    {
++        $sent = $reminders->sendDue();
++
++        $this->info(count($sent).' reminder(s) queued.');
++
++        return self::SUCCESS;
++    }
++}
+diff --git a/app/Notifications/AppointmentReminders.php b/app/Notifications/AppointmentReminders.php
+new file mode 100644
+index 0000000..1cc0a24
+--- /dev/null
++++ b/app/Notifications/AppointmentReminders.php
+@@ -0,0 +1,156 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Notifications;
++
++use Carbon\CarbonImmutable;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++
++/**
++ * The reminder before a visit, sent once per visit and per interval.
++ *
++ * The interval comes from the centre's own settings, because a clinic that runs on
++ * walk-ins and a clinic that books a month ahead do not want the same rhythm. Whatever
++ * the rhythm, a patient hears each reminder once: the row in `appointment_reminders` is
++ * written before the event is queued, and the unique key on it refuses the second
++ * attempt even when the scheduler runs twice.
++ */
++final class AppointmentReminders
++{
++    /** What a centre gets before it has said otherwise: a day and two hours. */
++    public const DEFAULT_HOURS = [24, 2];
++
++    /**
++     * Queue every reminder that has come due, and return what was sent.
++     *
++     * @return array<int, array{appointment: string, hours: int}>
++     */
++    public function sendDue(?CarbonImmutable $now = null): array
++    {
++        $now = ($now ?? CarbonImmutable::now('UTC'))->utc();
++        $sent = [];
++
++        $providers = DB::table('providers')
++            ->whereIn('status', ['active', 'pending'])
++            ->get(['id', 'reminder_hours'])
++            ->all();
++
++        foreach ($providers as $provider) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $provider;
++            $providerId = (string) $row['id'];
++
++            foreach ($this->hoursFor($row['reminder_hours'] ?? null) as $hours) {
++                $windowEnd = $now->addHours($hours);
++
++                $appointments = DB::table('appointments as a')
++                    ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
++                    ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
++                    ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
++                    ->leftJoin('patients as p', 'p.id', '=', 'a.patient_id')
++                    ->where('a.provider_id', $providerId)
++                    ->whereIn('a.status', ['confirmed', 'awaiting_payment', 'pending_approval'])
++                    ->where('a.starts_at', '>', $now->toDateTimeString())
++                    ->where('a.starts_at', '<=', $windowEnd->toDateTimeString())
++                    // Each interval is claimed on its own: the day-before reminder
++                    // being sent says nothing about the two-hour one.
++                    ->whereNotExists(function ($query) use ($providerId, $hours): void {
++                        $query->select(DB::raw('1'))
++                            ->from('appointment_reminders as r')
++                            ->whereColumn('r.appointment_id', 'a.id')
++                            ->where('r.provider_id', $providerId)
++                            ->where('r.hours_before', $hours);
++                    })
++                    ->orderBy('a.starts_at')
++                    ->get([
++                        'a.id',
++                        'a.booking_reference',
++                        'a.starts_at',
++                        'a.branch_id',
++                        'a.patient_id',
++                        'b.name as branch_name',
++                        'b.timezone as branch_timezone',
++                        'u.name as doctor_name',
++                        'p.user_id as patient_user_id',
++                    ])
++                    ->all();
++
++                foreach ($appointments as $appointment) {
++                    /** @var array<string, mixed> $visit */
++                    $visit = (array) $appointment;
++                    $appointmentId = (string) $visit['id'];
++                    $userId = $visit['patient_user_id'] === null ? null : (string) $visit['patient_user_id'];
++
++                    if ($userId === null || $userId === '') {
++                        continue;
++                    }
++
++                    // Claim the interval first: the unique key is the promise that a
++                    // second run finds the row and stops.
++                    $claimed = DB::table('appointment_reminders')->insertOrIgnore([
++                        'id' => (string) Str::uuid(),
++                        'provider_id' => $providerId,
++                        'appointment_id' => $appointmentId,
++                        'hours_before' => $hours,
++                        'sent_at' => $now->toDateTimeString(),
++                        'created_at' => $now->toDateTimeString(),
++                    ]);
++
++                    if ($claimed === 0) {
++                        continue;
++                    }
++
++                    $timezone = is_string($visit['branch_timezone'] ?? null) ? (string) $visit['branch_timezone'] : 'Africa/Cairo';
++                    $startsAt = CarbonImmutable::parse((string) $visit['starts_at'], 'UTC')->setTimezone($timezone);
++
++                    Outbox::record(
++                        'appointment.reminder',
++                        'appointment',
++                        $appointmentId,
++                        [
++                            'hours_before' => $hours,
++                            'booking_reference' => (string) $visit['booking_reference'],
++                            'branch_name' => $visit['branch_name'] === null ? '' : (string) $visit['branch_name'],
++                            'doctor_name' => $visit['doctor_name'] === null ? '' : (string) $visit['doctor_name'],
++                            'starts_at' => $startsAt->toIso8601String(),
++                        ],
++                        [$userId],
++                        $providerId,
++                    );
++
++                    $sent[] = ['appointment' => $appointmentId, 'hours' => $hours];
++                }
++            }
++        }
++
++        return $sent;
++    }
++
++    /**
++     * @return array<int, int>
++     */
++    private function hoursFor(mixed $stored): array
++    {
++        if ($stored === null || $stored === '') {
++            return self::DEFAULT_HOURS;
++        }
++
++        $decoded = is_string($stored) ? json_decode($stored, true) : $stored;
++
++        if (! is_array($decoded)) {
++            return self::DEFAULT_HOURS;
++        }
++
++        $hours = [];
++
++        foreach ($decoded as $value) {
++            if (is_numeric($value) && (int) $value > 0) {
++                $hours[] = (int) $value;
++            }
++        }
++
++        return $hours === [] ? [] : array_values(array_unique($hours));
++    }
++}
+diff --git a/database/migrations/2026_12_20_000054_create_reminders_and_broadcasts.php b/database/migrations/2026_12_20_000054_create_reminders_and_broadcasts.php
+new file mode 100644
+index 0000000..25fb50e
+--- /dev/null
++++ b/database/migrations/2026_12_20_000054_create_reminders_and_broadcasts.php
+@@ -0,0 +1,109 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * Reminders and broadcasts: the two ways the centre speaks without being asked.
++ *
++ * A reminder is sent once per visit and per interval, and the row here is what makes
++ * that true: the scheduler may run every minute, and the unique key is the promise that
++ * the patient does not hear the same reminder twice.
++ *
++ * A broadcast is the manager's own message. The row records who wrote it, for whom, and
++ * how many people it reached, so the log is a fact and not a reconstruction.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('appointment_reminders', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->char('appointment_id', 36);
++            $table->unsignedSmallInteger('hours_before');
++            $table->dateTime('sent_at', 6);
++            $table->dateTime('created_at', 6)->nullable();
++
++            $table->unique(['appointment_id', 'hours_before'], 'appointment_reminders_once');
++
++            $table->foreign('provider_id', 'appointment_reminders_provider_foreign')
++                ->references('id')
++                ->on('providers')
++                ->cascadeOnDelete();
++            $table->foreign('appointment_id', 'appointment_reminders_appointment_foreign')
++                ->references('id')
++                ->on('appointments')
++                ->cascadeOnDelete();
++        });
++
++        Schema::create('notification_broadcasts', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->char('actor_user_id', 36)->nullable();
++            $table->string('title', 160);
++            $table->text('body');
++            // all | patients | doctors | staff | appointments
++            $table->string('audience', 30);
++            $table->json('filters')->nullable();
++            $table->unsignedInteger('recipient_count');
++            $table->char('outbox_event_id', 36)->nullable();
++            $table->dateTime('created_at', 6)->nullable();
++
++            $table->index(['provider_id', 'created_at'], 'notification_broadcasts_index');
++
++            $table->foreign('provider_id', 'notification_broadcasts_provider_foreign')
++                ->references('id')
++                ->on('providers')
++                ->cascadeOnDelete();
++        });
++
++        // The outbox carries the reminder and the broadcast, so the check learns them.
++        DB::statement('ALTER TABLE `outbox_events` DROP CONSTRAINT `outbox_event_type_chk`');
++        DB::statement(
++            "ALTER TABLE `outbox_events` ADD CONSTRAINT `outbox_event_type_chk`
++             CHECK (`event_type` IN (
++                 'appointment.booked', 'appointment.cancelled', 'appointment.rescheduled',
++                 'appointment.approved', 'appointment.rejected', 'appointment.checked_in',
++                 'appointment.started', 'appointment.completed', 'appointment.no_show',
++                 'appointment.needs_reschedule', 'appointment.reminder',
++                 'message.broadcast',
++                 'payment.recorded', 'payment.refunded', 'obligation.voided',
++                 'medical_record.written'
++             ))"
++        );
++
++        Schema::table('providers', function (Blueprint $table): void {
++            // Which reminders a centre sends, in hours before the visit. A centre that
++            // wants one hour and a half-day says so here; an empty list sends none.
++            $table->json('reminder_hours')->nullable()->after('logo_position');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('providers', function (Blueprint $table): void {
++            $table->dropColumn('reminder_hours');
++        });
++
++        DB::statement('ALTER TABLE `outbox_events` DROP CONSTRAINT `outbox_event_type_chk`');
++        DB::statement(
++            "ALTER TABLE `outbox_events` ADD CONSTRAINT `outbox_event_type_chk`
++             CHECK (`event_type` IN (
++                 'appointment.booked', 'appointment.cancelled', 'appointment.rescheduled',
++                 'appointment.approved', 'appointment.rejected', 'appointment.checked_in',
++                 'appointment.started', 'appointment.completed', 'appointment.no_show',
++                 'appointment.needs_reschedule',
++                 'payment.recorded', 'payment.refunded', 'obligation.voided',
++                 'medical_record.written'
++             ))"
++        );
++
++        Schema::dropIfExists('notification_broadcasts');
++        Schema::dropIfExists('appointment_reminders');
++    }
++};
+diff --git a/routes/console.php b/routes/console.php
+index dedf80c..b3652dd 100644
+--- a/routes/console.php
++++ b/routes/console.php
+@@ -34,3 +34,10 @@
+ Schedule::command('idempotency:prune')
+     ->daily()
+     ->withoutOverlapping();
++
++// A patient hears about their visit before it happens: once a day before and once two
++// hours before, unless the centre chose another rhythm. The rows the command writes are
++// what keep it to once.
++Schedule::command('appointments:send-reminders')
++    ->everyMinute()
++    ->withoutOverlapping();
+diff --git a/tests/Feature/AppointmentRemindersTest.php b/tests/Feature/AppointmentRemindersTest.php
+new file mode 100644
+index 0000000..fef0624
+--- /dev/null
++++ b/tests/Feature/AppointmentRemindersTest.php
+@@ -0,0 +1,104 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Notifications\AppointmentReminders;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * A reminder is sent once per visit and per interval, whatever the scheduler does.
++ */
++final class AppointmentRemindersTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    /**
++     * @return array{provider: string, appointment: string, patient_user: string}
++     */
++    private function visit(int $hoursAhead, ?string $hours = null): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile($this->makeUser());
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++        $patientUser = $this->makeUser();
++        $patient = $this->makePatient($patientUser);
++
++        if ($hours !== null) {
++            DB::table('providers')->where('id', $provider)->update(['reminder_hours' => $hours]);
++        }
++
++        $starts = CarbonImmutable::now('UTC')->addHours($hoursAhead);
++
++        $appointment = $this->makeAppointment(
++            $provider,
++            $branch,
++            $offering,
++            $doctor,
++            $patient,
++            null,
++            $starts->format('Y-m-d H:i:s'),
++            $starts->addMinutes(30)->format('Y-m-d H:i:s'),
++        );
++
++        return compact('provider', 'appointment', 'patientUser');
++    }
++
++    public function test_the_day_before_reminder_is_sent_once(): void
++    {
++        $context = $this->visit(20);
++        $reminders = app(AppointmentReminders::class);
++
++        $first = $reminders->sendDue();
++        $second = $reminders->sendDue();
++
++        $this->assertCount(1, $first);
++        $this->assertSame(24, $first[0]['hours']);
++        $this->assertSame([], $second, 'A reminder is never sent twice.');
++
++        $this->assertSame(1, DB::table('outbox_events')
++            ->where('event_type', 'appointment.reminder')
++            ->where('aggregate_id', $context['appointment'])
++            ->count());
++    }
++
++    public function test_a_visit_inside_two_hours_gets_the_two_hour_reminder(): void
++    {
++        $context = $this->visit(1);
++
++        $sent = app(AppointmentReminders::class)->sendDue();
++
++        $this->assertCount(1, $sent);
++        $this->assertSame(2, $sent[0]['hours']);
++
++        /** @var object{payload: string, recipients: string} $event */
++        $event = DB::table('outbox_events')
++            ->where('event_type', 'appointment.reminder')
++            ->where('aggregate_id', $context['appointment'])
++            ->first(['payload', 'recipients']);
++
++        $payload = json_decode((string) $event->payload, true);
++        $recipients = json_decode((string) $event->recipients, true);
++
++        // The reminder says which visit it is about, so the app can open it.
++        $this->assertArrayHasKey('booking_reference', $payload);
++        $this->assertArrayHasKey('branch_name', $payload);
++        $this->assertArrayHasKey('doctor_name', $payload);
++        $this->assertSame([$context['patientUser']], $recipients);
++    }
++
++    public function test_a_centre_that_turned_reminders_off_sends_none(): void
++    {
++        $this->visit(1, '[]');
++
++        $this->assertSame([], app(AppointmentReminders::class)->sendDue());
++    }
++}
