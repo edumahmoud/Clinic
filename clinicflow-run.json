@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix230.patch",
- "commit_message": "Open a treatment plan, price its items once, and point visits at them",
+ "patch_file": "fix231.patch",
+ "commit_message": "Put the money on the plan item and read it in the reports",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 230
+ "attempt": 231
 }
