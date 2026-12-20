@@ -467,6 +467,7 @@ return [
         'no_times' => 'No open times in the coming days.',
         'booked' => 'Booked. Reference:',
         'no_patient_profile' => 'You need a patient profile first.',
+        'treatment_only' => 'A doctor decides this treatment after an examination, so it is not booked here.',
         'refusals' => [
             'slot_unavailable' => 'That time is not available.',
             'slot_already_reserved' => 'That time is taken.',

@@ -67,12 +67,12 @@ final class ClinicSeeder extends Seeder
         $paediatrics = $this->serviceCategory('أسنان أطفال', 7);
 
         $consult = $this->service('CONSULT', 'كشف', 'Consultation', 30, $checkup);
-        $followUp = $this->service('FOLLOWUP', 'متابعة', 'Follow-up visit', 20, $checkup);
-        $fillingService = $this->service('FILLING', 'حشو', 'Filling', 45, $filling);
-        $extraction = $this->service('EXTRACT', 'خلع جراحي', 'Surgical extraction', 40, $surgery);
+        $followUp = $this->service('FOLLOWUP', 'متابعة', 'Follow-up visit', 20, $checkup, 'followup');
+        $fillingService = $this->service('FILLING', 'حشو', 'Filling', 45, $filling, 'treatment');
+        $extraction = $this->service('EXTRACT', 'خلع جراحي', 'Surgical extraction', 40, $surgery, 'treatment');
         $braces = $this->service('ORTHO', 'تقويم', 'Orthodontics', 45, $orthodontics);
-        $crown = $this->service('CROWN', 'تركيب تاج', 'Crown fitting', 60, $prosthetics);
-        $rootCanal = $this->service('ENDO', 'علاج جذور', 'Root canal treatment', 60, $endodontics);
+        $crown = $this->service('CROWN', 'تركيب تاج', 'Crown fitting', 60, $prosthetics, 'treatment');
+        $rootCanal = $this->service('ENDO', 'علاج جذور', 'Root canal treatment', 60, $endodontics, 'treatment');
         $childVisit = $this->service('CHILD', 'كشف أطفال', 'Child visit', 30, $paediatrics);
 
         $doctors = [
@@ -458,7 +458,7 @@ final class ClinicSeeder extends Seeder
     /**
      * @return array{id: string, minutes: int}
      */
-    private function service(string $code, string $nameAr, string $nameEn, int $minutes, ?string $categoryId = null): array
+    private function service(string $code, string $nameAr, string $nameEn, int $minutes, ?string $categoryId = null, string $kind = 'direct'): array
     {
         $existing = DB::table('provider_services')
             ->where('provider_id', $this->providerId)
@@ -484,6 +484,7 @@ final class ClinicSeeder extends Seeder
             'name_ar' => $nameAr,
             'name_en' => $nameEn,
             'default_duration_minutes' => $minutes,
+            'kind' => $kind,
             'status' => 'active',
         ]);
 

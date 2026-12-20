@@ -8,6 +8,7 @@ use App\Livewire\ClinicAdmin;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -23,6 +24,25 @@ final class ServiceKindTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
+
+    private function supervisorFor(string $providerId): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $userId;
+    }
 
     public function test_a_service_carries_its_kind_price_visits_and_description(): void
     {

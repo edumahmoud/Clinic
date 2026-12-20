@@ -52,10 +52,26 @@ final class BookingPage extends Component
 
     public function selectOffering(string $offeringId): void
     {
-        $this->offeringId = $offeringId;
         $this->notice = null;
         $this->refusal = null;
         $this->reference = null;
+
+        // A treatment item is decided by a doctor after an examination, so the public
+        // page cannot sell it: an old link to one gets a sentence, not a booking.
+        $kind = DB::table('doctor_service_branches as o')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->where('o.provider_id', $this->provider)
+            ->where('o.id', $offeringId)
+            ->value('s.kind');
+
+        if (! is_string($kind) || $kind !== 'direct') {
+            $this->offeringId = null;
+            $this->refusal = __('app.booking.treatment_only');
+
+            return;
+        }
+
+        $this->offeringId = $offeringId;
     }
 
     public function book(string $slotId, BookingService $bookings): void
@@ -107,6 +123,9 @@ final class BookingPage extends Component
             ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
             ->where('o.provider_id', $this->provider)
             ->where('o.status', 'active')
+            // Only what a patient may ask for directly. A treatment item lives on the
+            // doctor's plan, so it is not on this page at all.
+            ->where('s.kind', 'direct')
             ->orderBy('o.created_at')
             ->get([
                 'o.id',
