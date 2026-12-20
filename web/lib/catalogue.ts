@@ -118,3 +118,64 @@ export async function loadOfferings(token: string, providerId: string): Promise<
 
   return result.ok ? (result.data.offerings ?? []) : [];
 }
+
+export type ScheduleRule = {
+  weekday: number;
+  local_start: string;
+  local_end: string;
+  break_start: string | null;
+  break_end: string | null;
+};
+
+export type PublishedSchedule = {
+  offering_id: string;
+  schedule_version: number;
+  timezone: string;
+  rules: ScheduleRule[];
+};
+
+/** The published week of one doctor's offerings, keyed by offering. Only published
+ * versions answer: a draft is an internal working copy. */
+export async function loadSchedules(
+  token: string,
+  providerId: string,
+  doctorId: string,
+): Promise<Map<string, PublishedSchedule>> {
+  const result = await apiFetch<{
+    schedules?: Array<{
+      offering_id: string;
+      schedule_version: number;
+      timezone: string;
+      rules?: Array<{
+        weekday: number;
+        local_start: string;
+        local_end: string;
+        break_start: string | null;
+        break_end: string | null;
+      }>;
+    }>;
+  }>(`/api/v1/providers/${providerId}/doctors/${doctorId}/schedule`, { token });
+
+  const map = new Map<string, PublishedSchedule>();
+
+  if (!result.ok) {
+    return map;
+  }
+
+  for (const schedule of result.data.schedules ?? []) {
+    map.set(schedule.offering_id, {
+      offering_id: schedule.offering_id,
+      schedule_version: schedule.schedule_version,
+      timezone: schedule.timezone,
+      rules: (schedule.rules ?? []).map((rule) => ({
+        weekday: rule.weekday,
+        local_start: rule.local_start,
+        local_end: rule.local_end,
+        break_start: rule.break_start,
+        break_end: rule.break_end,
+      })),
+    });
+  }
+
+  return map;
+}

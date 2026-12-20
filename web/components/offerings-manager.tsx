@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -194,6 +195,7 @@ export function OfferingsManager({
                   <th className="p-3 text-start font-semibold">{t("services.price")}</th>
                   <th className="p-3 text-start font-semibold">{t("offerings.bookingMode")}</th>
                   <th className="p-3 text-start font-semibold">{t("offerings.collection")}</th>
+                  <th className="p-3 text-end font-semibold" />
                 </tr>
               </thead>
 
@@ -216,6 +218,14 @@ export function OfferingsManager({
                       </td>
                       <td className="p-3">{t(`offerings.${offering.booking_mode}` as MessageKey)}</td>
                       <td className="p-3">{t(POLICY_KEY[offering.collection_policy] ?? "offerings.payAtClinic")}</td>
+                      <td className="p-3 text-end">
+                        <Link
+                          href={`/app/schedule/${offering.id}`}
+                          className={buttonClass("secondary", "sm")}
+                        >
+                          {t("schedule.openLink")}
+                        </Link>
+                      </td>
                     </tr>
                   );
                 })}
