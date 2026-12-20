@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "areg206c.patch",
- "commit_message": "Run the corrected patient wording patch",
+ "patch_file": "areg208.patch",
+ "commit_message": "Run the desk wording patch",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 207
+ "attempt": 208
 }
