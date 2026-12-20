@@ -343,6 +343,10 @@ Route::prefix('v1')->group(function (): void {
                 ->name('marketplace.offerings');
             Route::get('providers/{provider}/categories', [MarketplaceController::class, 'categories'])
                 ->name('marketplace.categories');
+            // The centre's specialities, with the doctors behind each one: a patient picks
+            // a speciality before a doctor, and the count is what makes a list a choice.
+            Route::get('providers/{provider}/specialties', [MarketplaceController::class, 'specialties'])
+                ->name('marketplace.specialties');
             // The branches a patient picks between before booking. The catalogue's own
             // branches route needs a membership in the centre, which a patient has not
             // got: this is the same shape for the person booking.
