@@ -52,23 +52,44 @@ class AccountPage extends StatelessWidget {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: AppSpacing.xl),
-            Row(
+            // The face in the middle with the name under it, and the pencil
+            // beside the name: the photo is the one thing on this page the
+            // patient changes about themselves, so it leads.
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
                 _ProfilePhoto(
                   name: user?.name ?? '',
                   photoUrl: user?.photoUrl ?? patient?.photoUrl,
+                  size: 96,
                 ),
-                const SizedBox(width: AppSpacing.lg),
-                // The name alone: the email has its own row below, and a
-                // second copy here made the page look like it repeated itself.
-                Expanded(
-                  child: Text(
-                    user?.name ?? '',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Flexible(
+                      child: Text(
+                        user?.name ?? '',
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: AppSpacing.xs),
+                    _EditChip(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const ProfileEditPage(),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -409,10 +430,14 @@ class _ActionRow extends StatelessWidget {
 /// The patient's picture: tap it to take one, choose one, or go back to the
 /// letters. The circle never changes size, so the header never moves.
 class _ProfilePhoto extends StatefulWidget {
-  const _ProfilePhoto({required this.name, this.photoUrl});
+  const _ProfilePhoto({required this.name, this.photoUrl, this.size = 56});
 
   final String name;
   final String? photoUrl;
+
+  /// The circle's diameter. The header of the account page asks for a big one;
+  /// anywhere else keeps the small default.
+  final double size;
 
   @override
   State<_ProfilePhoto> createState() => _ProfilePhotoState();
@@ -598,14 +623,14 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
             PhotoAvatar(
               initials: widget.name.isEmpty ? '?' : initialsOf(widget.name),
               photoUrl: photo,
-              size: 56,
+              size: widget.size,
             ),
             PositionedDirectional(
               bottom: -2,
               end: -2,
               child: Container(
-                width: 22,
-                height: 22,
+                width: widget.size >= 80 ? 28 : 22,
+                height: widget.size >= 80 ? 28 : 22,
                 decoration: BoxDecoration(
                   color: AppColors.primary,
                   shape: BoxShape.circle,
@@ -619,9 +644,9 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
                           color: Colors.white,
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.photo_camera_rounded,
-                        size: 11,
+                        size: widget.size >= 80 ? 14 : 11,
                         color: Colors.white,
                       ),
               ),
@@ -835,6 +860,41 @@ class _NotificationsRowState extends State<_NotificationsRow> {
         );
         await _refresh();
       },
+    );
+  }
+}
+
+/// The small pencil beside the name: the way into the profile form without a
+/// second full row saying the same thing.
+class _EditChip extends StatelessWidget {
+  const _EditChip({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return Semantics(
+      button: true,
+      label: l10n.t('profile.editTitle'),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.pill),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: AppColors.background,
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Icon(
+            Icons.edit_outlined,
+            size: 15,
+            color: AppColors.text,
+          ),
+        ),
+      ),
     );
   }
 }
