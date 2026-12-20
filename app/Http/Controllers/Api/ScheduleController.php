@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Scheduling\VisitDuration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -48,17 +49,33 @@ final class ScheduleController extends Controller
                 ->orderBy('local_start')
                 ->get();
 
+        // The length each day is cut at, and which setting decided it. The rule's own
+        // number comes first, then the doctor's consultation length, then the service's,
+        // then the deployment's default: the screen shows the number and its source so
+        // nobody has to guess which one to change.
+        $offeringDurations = $schedules->isEmpty()
+            ? []
+            : DB::table('doctor_service_branches')
+                ->where('provider_id', $provider)
+                ->whereIn('id', $schedules->map(static fn (object $row): string => (string) ((array) $row)['offering_id'])->all())
+                ->pluck('duration_minutes', 'id')
+                ->all();
+
         return response()->json([
             'doctor_profile_id' => $doctor,
-            'schedules' => $schedules->map(static function (object $row) use ($rules): array {
+            'schedules' => $schedules->map(static function (object $row) use ($rules, $doctor, $offeringDurations): array {
                 /** @var array<string, mixed> $schedule */
                 $schedule = (array) $row;
 
                 $own = $rules
                     ->filter(static fn (object $rule): bool => ((array) $rule)['schedule_id'] === $schedule['id'])
-                    ->map(static function (object $rule): array {
+                    ->map(static function (object $rule) use ($doctor, $offeringDurations, $schedule): array {
                         /** @var array<string, mixed> $row */
                         $row = (array) $rule;
+
+                        $offeringDuration = $offeringDurations[(string) $schedule['offering_id']] ?? null;
+                        $ruleDuration = $row['duration_minutes'] === null ? null : (int) $row['duration_minutes'];
+                        $resolved = app(VisitDuration::class)->resolve($doctor, $offeringDuration, $ruleDuration);
 
                         return [
                             'weekday' => (int) $row['weekday'],
@@ -66,6 +83,9 @@ final class ScheduleController extends Controller
                             'local_end' => (string) $row['local_end'],
                             'break_start' => $row['break_start'] === null ? null : (string) $row['break_start'],
                             'break_end' => $row['break_end'] === null ? null : (string) $row['break_end'],
+                            'duration_minutes' => $ruleDuration,
+                            'visit_minutes' => $resolved['minutes'],
+                            'visit_source' => $resolved['source'],
                         ];
                     })
                     ->values()
