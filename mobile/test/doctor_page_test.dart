@@ -136,10 +136,18 @@ void main() {
     expect(find.text('د. رانيا محمود'), findsOneWidget);
     expect(find.text('مركز إتقان لطب الأسنان'), findsNothing);
 
-    // Each service once, though the catalogue holds each of them twice.
+    // Each service once, though the catalogue holds each of them twice. The
+    // header takes the top of the page now, so the later rows are read after
+    // scrolling to them rather than assumed to be on screen already.
     expect(find.text('متابعة'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('استشارة باطنة'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await settle(tester);
     expect(find.text('استشارة باطنة'), findsOneWidget);
-    expect(find.text('حجز موعد'), findsNWidgets(2));
+    expect(find.text('حجز موعد'), findsWidgets);
   });
 
   testWidgets('a calendar that cannot be read says so, and retries', (

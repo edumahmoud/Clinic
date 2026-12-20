@@ -48,11 +48,44 @@ class _AppShellState extends State<AppShell> {
   /// When the last back press on home happened, for the two-press exit.
   DateTime? _lastBack;
 
+  /// The pages move under the finger: a sideways drag anywhere the page itself
+  /// owns turns to the next tab, and a tap on the bar animates the same way.
+  late final PageController _pageController =
+      PageController(initialPage: _index);
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
   static const Duration _motion = Duration(milliseconds: 260);
 
   void _select(int index) {
     if (index == _index) {
       // A tap on the tab you are already on is not a movement.
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() {
+      _previous = _index;
+      _index = index;
+    });
+    if (_pageController.hasClients) {
+      _pageController.animateToPage(
+        index,
+        duration: MediaQuery.maybeDisableAnimationsOf(context) ?? false
+            ? Duration.zero
+            : _motion,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  /// A swipe landed on another tab. The bar follows it, without a second tap
+  /// sound: the drag already ended under the finger.
+  void _onPageChanged(int index) {
+    if (index == _index) {
       return;
     }
     HapticFeedback.selectionClick();
@@ -148,7 +181,6 @@ class _AppShellState extends State<AppShell> {
 
     final index = _index.clamp(0, pages.length - 1);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final forward = index >= _previous ? 1.0 : -1.0;
 
     final homeIndex = single ? 2 : 0;
 
@@ -182,21 +214,16 @@ class _AppShellState extends State<AppShell> {
           );
       },
       child: Scaffold(
-        body: TweenAnimationBuilder<double>(
-          key: ValueKey<int>(index),
-          tween: Tween<double>(begin: reduceMotion ? 1 : 0, end: 1),
-          duration: reduceMotion ? Duration.zero : _motion,
-          curve: Curves.easeOutCubic,
-          builder: (BuildContext context, double t, Widget? child) {
-            return Opacity(
-              opacity: 0.35 + 0.65 * t,
-              child: FractionalTranslation(
-                translation: Offset(forward * 0.04 * (1 - t), 0),
-                child: child,
-              ),
-            );
-          },
-          child: IndexedStack(index: index, children: pages),
+        // The tabs sit side by side, so a sideways drag turns the page. The
+        // gesture arena sorts the rest: a drag that starts on a horizontal row
+        // belongs to that row, and a vertical drag belongs to the page's own
+        // list, so neither is stolen by the page turn.
+        body: PageView(
+          controller: _pageController,
+          onPageChanged: _onPageChanged,
+          children: <Widget>[
+            for (final Widget page in pages) _KeepAlive(child: page),
+          ],
         ),
         bottomNavigationBar: _BottomBar(
           key: const Key('bottom-bar'),
@@ -399,5 +426,28 @@ class _TabButton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Keeps a tab's state while another tab is on screen: a half-typed form, a
+/// scroll position, a loaded list all survive the page being out of view.
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }

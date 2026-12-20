@@ -1,9 +1,12 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
+import '../../../core/media.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/doctor_avatar.dart';
 import '../../../core/widgets/service_thumb.dart';
@@ -320,10 +323,10 @@ Color doctorTintBorder(String? chosen, String id) =>
 ///
 /// Nothing else. The work is the same work on every card here, and the details
 /// a patient needs before booking are one tap away on the doctor's own page.
-/// The face on a doctor's card. A fixed height rather than a ratio: the card
-/// is measured by its content in every list it appears in, and a ratio cannot
-/// answer that question.
-const double kDoctorCardFaceHeight = 130;
+/// The face on a doctor's card: a square as wide as the card. A fixed height
+/// rather than a ratio, because the card is measured by its content in every
+/// list it appears in and a ratio cannot answer that question.
+const double kDoctorCardFaceHeight = 172;
 
 class DoctorCard extends StatefulWidget {
   const DoctorCard({
@@ -364,17 +367,36 @@ class _DoctorCardState extends State<DoctorCard> {
     // card in a two-column grid and the same card on a row are one widget: the
     // grid measures the cards for equal heights, and a box that asks for the
     // width it will be given cannot answer that question.
-    final Widget face = SizedBox(
-      // One height for the face on every card, a little shorter than the card
-      // is wide: the card is its own content, so a face that sized itself from
-      // the width left an empty band under the name wherever the row was
-      // measured taller than the picture.
-      height: kDoctorCardFaceHeight,
-      width: double.infinity,
-      child: ClipRect(
-        child: FittedBox(
-          fit: BoxFit.cover,
-          child: DoctorAvatar(
+    // The API's own photograph wins; with none, the card wears the doctor's
+    // initials on the palette's colour for them, which reads as a person
+    // rather than as a block of colour.
+    final Color tint = DoctorAvatar.tintFor(doctor.id);
+    final Widget faceChild = mediaUrl(doctor.photoUrl) == null
+        ? SizedBox(
+            width: 200,
+            height: 200,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: <Color>[tint, tint.withValues(alpha: 0.62)],
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  initialsOf(doctor.name),
+                  style: const TextStyle(
+                    fontSize: 46,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.5,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          )
+        : DoctorAvatar(
             name: doctor.name,
             id: doctor.id,
             gender: doctor.gender,
@@ -383,8 +405,16 @@ class _DoctorCardState extends State<DoctorCard> {
             circle: false,
             // A tall photograph keeps the head instead of losing it.
             alignment: Alignment.topCenter,
-          ),
-        ),
+          );
+
+    final Widget face = SizedBox(
+      // One height for the face on every card: the card is its own content, so
+      // a face that sized itself from the width left an empty band under the
+      // name wherever the row was measured taller than the picture.
+      height: kDoctorCardFaceHeight,
+      width: double.infinity,
+      child: ClipRect(
+        child: FittedBox(fit: BoxFit.cover, child: faceChild),
       ),
     );
 
@@ -453,10 +483,10 @@ class _DoctorCardState extends State<DoctorCard> {
                             color: AppColors.text,
                           ),
                         ),
-                        if (_workLine(doctor).isNotEmpty) ...<Widget>[
+                        if (_specialtyLine(doctor).isNotEmpty) ...<Widget>[
                           const SizedBox(height: 2),
                           Text(
-                            _workLine(doctor),
+                            _specialtyLine(doctor),
                             textAlign: TextAlign.center,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -483,7 +513,10 @@ class _DoctorCardState extends State<DoctorCard> {
 /// The line under the name: the work the doctor gives, and the speciality only
 /// when there is no work to name. A centre's every doctor is a dentist, so the
 /// word "أسنان" on each card says nothing the page has not said already.
-String _workLine(CenterDoctor doctor) {
+String _specialtyLine(CenterDoctor doctor) {
+  // One word, the doctor's own general specialty: the services they give are
+  // on their page, where there is room to read them.
+  final String specialty = (doctor.specialty ?? '').trim();
   // Every doctor in a centre is a dentist: the word on its own is not work, so
   // it never takes the line under the name.
   const Set<String> generic = <String>{
@@ -496,15 +529,18 @@ String _workLine(CenterDoctor doctor) {
     'dentistry',
     'dental',
   };
-  final List<String> work = doctor.serviceNames
-      .map((String name) => name.trim())
-      .where((String name) => name.isNotEmpty && !generic.contains(name.toLowerCase()))
-      .toList(growable: false);
-  if (work.isNotEmpty) {
-    return work.join(' · ');
+  if (specialty.isNotEmpty && !generic.contains(specialty.toLowerCase())) {
+    return specialty;
   }
-  final String specialty = (doctor.specialty ?? '').trim();
-  return generic.contains(specialty.toLowerCase()) ? '' : specialty;
+  // A centre whose API does not name the specialty yet: the first thing the
+  // doctor does says it, and only one of them, so the line never wraps.
+  for (final String name in doctor.serviceNames) {
+    final String service = name.trim();
+    if (service.isNotEmpty && !generic.contains(service.toLowerCase())) {
+      return service;
+    }
+  }
+  return '';
 }
 
 /// The doctor cards in two columns, so a card keeps the shape of a tile
@@ -532,7 +568,10 @@ class DoctorGrid extends StatelessWidget {
           // band reads as a different kind of thing.
           return Align(
             alignment: AlignmentDirectional.centerStart,
-            child: SizedBox(width: half, child: cards.first),
+            child: SizedBox(
+              width: half,
+              child: DoctorCardEntrance(index: 0, child: cards.first),
+            ),
           );
         },
       );
@@ -548,10 +587,12 @@ class DoctorGrid extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(child: cards[i]),
+              Expanded(child: DoctorCardEntrance(index: i, child: cards[i])),
               SizedBox(width: spacing),
               Expanded(
-                child: hasSecond ? cards[i + 1] : const SizedBox.shrink(),
+                child: hasSecond
+                    ? DoctorCardEntrance(index: i + 1, child: cards[i + 1])
+                    : const SizedBox.shrink(),
               ),
             ],
           ),
@@ -562,6 +603,175 @@ class DoctorGrid extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: rows,
+    );
+  }
+}
+
+/// A card's first appearance: it rises the last few points and fades in, a
+/// little after the card before it, so a list of doctors arrives as a list
+/// instead of all at once.
+///
+/// One animation per card, and none after it: the card never moves again on
+/// its own, only under the finger.
+class DoctorCardEntrance extends StatelessWidget {
+  const DoctorCardEntrance({required this.index, required this.child, super.key});
+
+  final int index;
+  final Widget child;
+
+  static const Duration _fade = Duration(milliseconds: 220);
+  static const int _stepMs = 45;
+
+  @override
+  Widget build(BuildContext context) {
+    final int delay = _stepMs * (index.clamp(0, 8));
+    final int total = _fade.inMilliseconds + delay;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: Duration(milliseconds: total),
+      // The card holds still for its turn, then arrives: the curve carries the
+      // delay instead of a timer, so nothing is left running behind it.
+      curve: Interval(delay / total, 1, curve: Curves.easeOutCubic),
+      builder: (BuildContext context, double t, Widget? child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// The doctor's page header: the face large in the middle of the page with the
+/// name under it, shrinking into a small circle at the header's leading edge
+/// with the name beside it as the page scrolls, and pinned once it is there.
+///
+/// The leading edge is the right in Arabic and the left in English, so the face
+/// moves to the side the eye starts from without a second layout.
+class DoctorPageHeader extends StatelessWidget {
+  const DoctorPageHeader({required this.doctor, super.key});
+
+  final CenterDoctor doctor;
+
+  /// How tall the header is at rest, under the status bar.
+  static const double expandedHeight = 212;
+
+  static const double _faceBig = 116;
+  static const double _faceSmall = 40;
+  static const double _nameBig = 20;
+  static const double _nameSmall = 15.5;
+
+  /// The column the back button keeps at the leading edge.
+  static const double _lead = 56;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool rtl = Directionality.of(context) == TextDirection.rtl;
+    final double status = MediaQuery.paddingOf(context).top;
+
+    return SliverAppBar(
+      pinned: true,
+      primary: true,
+      expandedHeight: expandedHeight,
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      flexibleSpace: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double total = constraints.maxHeight;
+          final double rest = expandedHeight + status;
+          final double shrunk = status + kToolbarHeight;
+          final double span = rest - shrunk;
+          // Nothing to animate over on a screen too short to shrink: the header
+          // starts where it would have ended.
+          final double t = span <= 0
+              ? 1
+              : ((rest - total) / span).clamp(0.0, 1.0);
+
+          final double face = lerpDouble(_faceBig, _faceSmall, t)!;
+          final double width = constraints.maxWidth;
+
+          // The face's centre, measured from the leading edge: the page's
+          // middle at rest, the small circle beside the back button once the
+          // header is pinned.
+          final double faceLead = lerpDouble(
+            width / 2,
+            _lead + _faceSmall / 2,
+            t,
+          )!;
+          final double faceTop = lerpDouble(
+            status + 18,
+            status + (kToolbarHeight - _faceSmall) / 2,
+            t,
+          )!;
+
+          // The name: centred under the face at rest, beside it once pinned.
+          final double nameLead = lerpDouble(0, _lead + _faceSmall + 10, t)!;
+          final double nameWidth = lerpDouble(
+            width,
+            width - (_lead + _faceSmall + 10) - AppSpacing.lg,
+            t,
+          )!;
+          final double nameTop = lerpDouble(
+            status + 18 + _faceBig + 10,
+            status + (kToolbarHeight - 30) / 2,
+            t,
+          )!;
+
+          return Stack(
+            children: <Widget>[
+              if ((doctor.photoUrl ?? '').isNotEmpty)
+                Positioned(
+                  left: rtl ? width - faceLead - face / 2 : faceLead - face / 2,
+                  top: faceTop,
+                  width: face,
+                  height: face,
+                  child: DoctorAvatar(
+                    name: doctor.name,
+                    id: doctor.id,
+                    gender: doctor.gender,
+                    photoUrl: doctor.photoUrl,
+                    size: face,
+                  ),
+                ),
+              Positioned(
+                left: rtl ? width - nameLead - nameWidth : nameLead,
+                top: nameTop,
+                width: nameWidth,
+                height: 30,
+                child: Align(
+                  alignment: Alignment.lerp(
+                    Alignment.center,
+                    AlignmentDirectional.centerStart.resolve(
+                      Directionality.of(context),
+                    ),
+                    t,
+                  )!,
+                  child: Text(
+                    doctor.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: lerpDouble(_nameBig, _nameSmall, t),
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: rtl ? width - _lead : 0,
+                top: status + (kToolbarHeight - 48) / 2,
+                width: _lead,
+                height: 48,
+                child: const BackButton(color: AppColors.text),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -701,33 +911,22 @@ class _DoctorPageState extends State<DoctorPage> {
     final openDays = daysWithSlots(grouped);
 
     return Scaffold(
-      appBar: AppBar(title: Text(doctor.name)),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.xxxl,
-          ),
-          children: <Widget>[
-            // No name and no centre's name above the calendar: the name is in
-            // the app bar, and the centre is on the logo the patient came
-            // through. The face stays, because it is the one thing the bar
-            // cannot carry.
-            if ((doctor.photoUrl ?? '').isNotEmpty) ...<Widget>[
-              Center(
-                child: DoctorAvatar(
-                  name: doctor.name,
-                  id: doctor.id,
-                  gender: doctor.gender,
-                  photoUrl: doctor.photoUrl,
-                  size: 72,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
-            Text(l10n.t('booking.freeDays'), style: _sectionTitle),
+      body: CustomScrollView(
+        slivers: <Widget>[
+          // The face and the name ride the header: large in the middle of the
+          // page at rest, small at the leading edge once the page is scrolled,
+          // so the patient keeps the doctor in front of them the whole way.
+          DoctorPageHeader(doctor: doctor),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.xxxl,
+            ),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate(<Widget>[
+                Text(l10n.t('booking.freeDays'), style: _sectionTitle),
             const SizedBox(height: AppSpacing.sm),
             if (_loading)
               const SizedBox(height: 66, child: LoadingView(rows: 1))
@@ -855,8 +1054,10 @@ class _DoctorPageState extends State<DoctorPage> {
                 ),
               );
             }),
-          ],
-        ),
+              ]),
+            ),
+          ),
+        ],
       ),
     );
   }

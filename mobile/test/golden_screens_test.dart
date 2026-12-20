@@ -1056,6 +1056,11 @@ void main() {
     imageCache.clearLiveImages();
 
     final harness = await harnessFor(tester, locale: 'ar');
+    // Short viewport: the fixture's page is taller than this, so the scroll
+    // happens and the collapsed header is what the shot shows.
+    tester.view.physicalSize = const Size(390, 620);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final catalogue = ClinicCatalogue.fromJson(_doctorCatalogue(arabic: true));
     await tester.pumpWidget(
       harness.screen(
@@ -1084,6 +1089,9 @@ void main() {
     imageCache.clearLiveImages();
 
     final harness = await harnessFor(tester, locale: 'en');
+    tester.view.physicalSize = const Size(390, 620);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final catalogue = ClinicCatalogue.fromJson(_doctorCatalogue(arabic: false));
     await tester.pumpWidget(
       harness.screen(
@@ -1098,6 +1106,75 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/44_doctor_page_en.png'),
+    );
+  });
+
+  // The same page scrolled: the face has moved to the leading edge and shrunk,
+  // the name sits beside it, and the header keeps the back arrow. This is the
+  // shot that proves the collapse, which a still-at-rest golden cannot.
+  testWidgets('golden: doctor page scrolled, Arabic', (tester) async {
+    final Uint8List face =
+        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+            .buffer
+            .asUint8List();
+    HttpOverrides.global = ImageHttpOverrides(face);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
+    final harness = await harnessFor(tester, locale: 'ar');
+    final catalogue = ClinicCatalogue.fromJson(_doctorCatalogue(arabic: true));
+    await tester.pumpWidget(
+      harness.screen(
+        DoctorPage(
+          doctor: groupDoctors(catalogue, 'ar').single,
+          providerName: 'مركز إتقان لطب الأسنان',
+          catalogue: catalogue,
+        ),
+      ),
+    );
+    await _settle(tester);
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(170);
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/67_doctor_page_scrolled_ar.png'),
+    );
+  });
+
+  testWidgets('golden: doctor page scrolled, English', (tester) async {
+    final Uint8List face =
+        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+            .buffer
+            .asUint8List();
+    HttpOverrides.global = ImageHttpOverrides(face);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
+    final harness = await harnessFor(tester, locale: 'en');
+    final catalogue = ClinicCatalogue.fromJson(_doctorCatalogue(arabic: false));
+    await tester.pumpWidget(
+      harness.screen(
+        DoctorPage(
+          doctor: groupDoctors(catalogue, 'en').single,
+          providerName: 'Itqan Dental Center',
+          catalogue: catalogue,
+        ),
+      ),
+    );
+    await _settle(tester);
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(170);
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/68_doctor_page_scrolled_en.png'),
     );
   });
 

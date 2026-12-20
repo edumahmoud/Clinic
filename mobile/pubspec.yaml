@@ -1,7 +1,7 @@
 name: clinicflow
 description: "ClinicFlow patient app: Flutter client for the Clinic Laravel API."
 publish_to: 'none'
-version: 1.0.10+11
+version: 1.0.11+12
 
 environment:
   sdk: ^3.14.3

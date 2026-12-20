@@ -160,7 +160,11 @@ void main() {
 
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.byType(CenterHome), findsNothing);
-    expect(find.byType(SearchPage, skipOffstage: false), findsOneWidget);
+    // The tabs are pages now, built as they come into view: the search tab is
+    // the one the bar names, and opening it shows the marketplace search.
+    await tester.tap(find.text('بحث'));
+    await settle(tester);
+    expect(find.byType(SearchPage), findsOneWidget);
   });
 
   testWidgets('a provider id that is not on the server says so', (

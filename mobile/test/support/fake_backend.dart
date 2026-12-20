@@ -136,6 +136,7 @@ class FakeBackend {
             'collection_policy': 'at_clinic',
             'doctor_name': 'د. هالة منصور',
             'doctor_gender': 'female',
+            'doctor_specialty': 'كشف',
             'category': 'كشف',
             'photo_url': 'https://example.test/hala.jpg',
             if (!servicesWithoutPhoto)
@@ -177,6 +178,14 @@ class FakeBackend {
       'doc3': 'female',
       'doc4': 'female',
     };
+    // The doctor's own general specialty, which is the one line the card
+    // carries: not the services they give.
+    const Map<String, String> specialties = <String, String>{
+      'doc1': 'كشف',
+      'doc2': 'علاج جذور',
+      'doc3': 'جراحة فم',
+      'doc4': 'أسنان أطفال',
+    };
     final offerings = <Map<String, dynamic>>[];
     int n = 0;
     for (final MapEntry<String, List<String>> entry in work.entries) {
@@ -195,6 +204,7 @@ class FakeBackend {
           'collection_policy': 'at_clinic',
           'doctor_name': names[entry.key],
           'doctor_gender': genders[entry.key],
+          'doctor_specialty': specialties[entry.key],
           'category': service[3],
           'photo_url': 'https://example.test/${entry.key}.jpg',
           'branch_name': 'فرع مدينة نصر',
