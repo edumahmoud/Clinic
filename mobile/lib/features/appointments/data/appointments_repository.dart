@@ -153,6 +153,27 @@ class AppointmentsRepository {
     return AppointmentAlternatives.fromJson(json);
   }
 
+  /// What this visit costs, as the centre recorded it. A visit with no
+  /// obligation answers 404, which is not a failure: the price on the booking
+  /// is all there is to say.
+  Future<PaymentObligation?> obligation(String appointmentId) async {
+    try {
+      final json = await _api.get(
+        '/me/appointments/$appointmentId/obligation',
+      );
+      final raw = json['obligation'];
+      if (raw is! Map<String, dynamic>) {
+        return null;
+      }
+      return PaymentObligation.fromJson(raw);
+    } on ApiException catch (error) {
+      if (error.isNotFound) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
   List<Map<String, dynamic>> _mapList(Object? value) {
     if (value is! List) {
       return const <Map<String, dynamic>>[];

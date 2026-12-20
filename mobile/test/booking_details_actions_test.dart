@@ -126,4 +126,45 @@ void main() {
     // The move itself is still stated, in the patient's words.
     expect(find.textContaining('اتأجل للساعة'), findsOneWidget);
   });
+
+  testWidgets('the money the centre recorded is on the booking', (
+    tester,
+  ) async {
+    final harness = Harness(backend: FakeBackend()..obligationState = 'partially_paid');
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('المبلغ المطلوب'), findsOneWidget);
+    expect(find.text('مدفوع جزء منه'), findsOneWidget);
+    expect(find.text('مدفوع بالكامل'), findsNothing);
+  });
+
+  testWidgets('a visit paid in full says so', (tester) async {
+    final harness = Harness(backend: FakeBackend()..obligationState = 'paid');
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('مدفوع بالكامل'), findsOneWidget);
+  });
+
+  testWidgets('a visit with no obligation keeps its own price', (tester) async {
+    final harness = Harness(backend: FakeBackend());
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('المبلغ المطلوب'), findsNothing);
+    expect(find.text('السعر'), findsOneWidget);
+  });
 }

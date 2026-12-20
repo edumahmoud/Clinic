@@ -500,3 +500,41 @@ PaymentTone paymentToneOf(String? status) {
       return PaymentTone.amount;
   }
 }
+
+/// What a visit costs, as the centre recorded it.
+///
+/// The API sends the amount owed and the state the money is in. It does not
+/// send how much has been taken so far, so the app shows what it was given and
+/// never works a remainder out for itself.
+class PaymentObligation {
+  const PaymentObligation({
+    required this.id,
+    required this.amountMinor,
+    required this.currency,
+    required this.state,
+    this.collectionPolicy,
+  });
+
+  final String id;
+  final int amountMinor;
+  final String currency;
+
+  /// `unpaid`, `partially_paid`, `paid`, `refunded` or `void`.
+  final String state;
+  final String? collectionPolicy;
+
+  bool get isPaid => state == 'paid';
+  bool get isVoid => state == 'void';
+  bool get isRefunded => state == 'refunded';
+
+  factory PaymentObligation.fromJson(Map<String, dynamic> json) =>
+      PaymentObligation(
+        id: '${json['id']}',
+        amountMinor: json['amount_minor'] is int
+            ? json['amount_minor'] as int
+            : int.tryParse('${json['amount_minor'] ?? ''}') ?? 0,
+        currency: (json['currency'] as String?)?.trim() ?? 'EGP',
+        state: (json['state'] as String?)?.trim() ?? 'unpaid',
+        collectionPolicy: (json['collection_policy'] as String?)?.trim(),
+      );
+}

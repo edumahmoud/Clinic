@@ -31,6 +31,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
   Object? _error;
   AppointmentView? _view;
   Offering? _offering;
+  PaymentObligation? _obligation;
 
   @override
   void didChangeDependencies() {
@@ -67,12 +68,22 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       } catch (_) {
         // The reschedule button stays hidden when the offering cannot be read.
       }
+      // What the centre recorded about the money, when it recorded anything.
+      PaymentObligation? obligation;
+      try {
+        obligation = await scope.appointments.obligation(
+          widget.appointmentId,
+        );
+      } catch (_) {
+        // The booking's own price still stands; the money block stays off.
+      }
       if (!mounted) {
         return;
       }
       setState(() {
         _view = view;
         _offering = offering;
+        _obligation = obligation;
         _loading = false;
       });
     } catch (error) {
@@ -197,19 +208,42 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                   'count': appointment.durationMinutes,
                 }),
               ),
-              _Row(
-                label: l10n.t('appointments.price'),
-                value: switch (paymentToneOf(appointment.paymentStatus)) {
-                  PaymentTone.voided => l10n.t('payment.void'),
-                  PaymentTone.paid => l10n.t('payment.paid'),
-                  PaymentTone.refunded => l10n.t('payment.refunded'),
-                  PaymentTone.amount => formatMoney(
-                    appointment.priceMinor,
-                    appointment.currency,
+              // The money the centre recorded wins over the booking's own
+              // price: it is the one that knows what was asked for and what
+              // was taken.
+              if (_obligation != null) ...<Widget>[
+                _Row(
+                  label: l10n.t('payment.required'),
+                  value: formatMoney(
+                    _obligation!.amountMinor,
+                    _obligation!.currency,
                     locale,
                   ),
-                },
-              ),
+                ),
+                _Row(
+                  label: l10n.t('payment.state'),
+                  value: _obligation!.isPaid
+                      ? l10n.t('payment.paid')
+                      : _obligation!.isVoid
+                      ? l10n.t('payment.void')
+                      : _obligation!.isRefunded
+                      ? l10n.t('payment.refunded')
+                      : l10n.t('payment.state.${_obligation!.state}'),
+                ),
+              ] else
+                _Row(
+                  label: l10n.t('appointments.price'),
+                  value: switch (paymentToneOf(appointment.paymentStatus)) {
+                    PaymentTone.voided => l10n.t('payment.void'),
+                    PaymentTone.paid => l10n.t('payment.paid'),
+                    PaymentTone.refunded => l10n.t('payment.refunded'),
+                    PaymentTone.amount => formatMoney(
+                      appointment.priceMinor,
+                      appointment.currency,
+                      locale,
+                    ),
+                  },
+                ),
               if (appointment.bookingReference != null)
                 _Row(
                   label: l10n.t('booking.reference'),
@@ -258,6 +292,16 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
         if (appointment.isFinished) ...<Widget>[
           const SizedBox(height: AppSpacing.lg),
           MedicalRecordSection(view: view),
+        ],
+        if (_obligation?.isPaid ?? false) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          _Notice(
+            icon: Icons.verified_outlined,
+            title: l10n.t('payment.settled'),
+            tone: AppColors.tealDark,
+            background: AppColors.primarySoft,
+            border: AppColors.border,
+          ),
         ],
         const SizedBox(height: AppSpacing.lg),
         // The actions, in the order a patient reads them: the way home is the

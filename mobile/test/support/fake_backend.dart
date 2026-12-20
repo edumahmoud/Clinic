@@ -244,6 +244,9 @@ class FakeBackend {
   /// When set, the inbox carries a message the manager wrote by hand.
   bool manualNotice = false;
 
+  /// When set, the visit has a payment obligation in this state.
+  String? obligationState;
+
   Map<String, dynamic> appointment({
     String status = 'confirmed',
     bool past = false,
@@ -624,6 +627,22 @@ class FakeBackend {
           'per_page': 50,
           'current_page': 1,
           'last_page': 1,
+        },
+      });
+    }
+    if (path.startsWith('/me/appointments/') &&
+        path.endsWith('/obligation')) {
+      if (obligationState == null) {
+        return _json(<String, dynamic>{'message': 'Not found'}, 404);
+      }
+      return _json(<String, dynamic>{
+        'obligation': <String, dynamic>{
+          'id': 'obl1',
+          'appointment_id': path.split('/')[3],
+          'amount_minor': 35000,
+          'currency': 'EGP',
+          'collection_policy': 'at_clinic',
+          'state': obligationState,
         },
       });
     }
