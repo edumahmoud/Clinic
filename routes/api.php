@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
+use App\Http\Controllers\Api\DoctorPhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalOrderController;
@@ -119,6 +120,13 @@ Route::prefix('v1')->group(function (): void {
     // draws the logo draws the current one.
     Route::get('providers/{provider}/logo', [ProviderLogoController::class, 'show'])
         ->name('providers.logo.show');
+
+    // A doctor's face, for the patient choosing them: public and versioned by the bytes,
+    // the same shape as the centre's logo, because the marketplace draws it before a
+    // patient signs in.
+    Route::get('doctors/{doctor}/photo', [DoctorPhotoController::class, 'show'])
+        ->middleware('throttle:120,1')
+        ->name('doctors.photo.show');
 
     Route::get('patients/{patient}/photo', [PatientProfileController::class, 'showPhoto'])
         ->middleware('throttle:120,1')

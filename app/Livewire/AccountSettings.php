@@ -15,6 +15,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
  * The account's own screen: the person's name and picture, the password only they know,
@@ -122,6 +123,7 @@ final class AccountSettings extends Component
         // The bytes go in the row, not on the disk: the disk keeps neither the file nor
         // a public path to it, and the picture has to survive a deploy.
         $bytes = (string) file_get_contents($this->photo->getRealPath());
+        $checksum = hash('sha256', $bytes);
         $now = now();
 
         DB::table('user_avatars')->updateOrInsert(
@@ -131,11 +133,15 @@ final class AccountSettings extends Component
                 'mime_type' => (string) $this->photo->getMimeType(),
                 'byte_size' => strlen($bytes),
                 'bytes_base64' => base64_encode($bytes),
-                'checksum' => hash('sha256', $bytes),
+                'checksum' => $checksum,
                 'updated_at' => $now,
                 'created_at' => $now,
             ],
         );
+
+        // A doctor's face is the same picture: the profile the marketplace reads gets
+        // its address, so a patient choosing a doctor sees the face that was just saved.
+        $this->publishToDoctorProfile($checksum);
 
         $this->photo = null;
         $this->notice = __('app.account.photo_saved');
@@ -151,6 +157,7 @@ final class AccountSettings extends Component
         $this->refusal = null;
 
         DB::table('user_avatars')->where('user_id', (string) $this->user()->id)->delete();
+        $this->publishToDoctorProfile(null);
 
         $this->notice = __('app.account.photo_removed');
     }
@@ -260,11 +267,39 @@ final class AccountSettings extends Component
         $this->redirect(route('account'));
     }
 
+    /**
+     * The doctor's own profile carries the picture's address, and only that.
+     *
+     * The row is one picture; this is the copy of its URL that the patient's app reads,
+     * so a picture saved on the account is the picture the marketplace draws.
+     */
+    private function publishToDoctorProfile(?string $checksum): void
+    {
+        $profileId = DB::table('doctor_profiles')
+            ->where('user_id', (string) $this->user()->id)
+            ->value('id');
+
+        if ($profileId === null) {
+            return;
+        }
+
+        DB::table('doctor_profiles')->where('id', (string) $profileId)->update([
+            'photo_url' => $checksum === null
+                ? null
+                : route('doctors.photo.show', ['doctor' => (string) $profileId, 'v' => substr($checksum, 0, 12)]),
+            'updated_at' => now(),
+        ]);
+    }
+
     private function user(): User
     {
         $user = Auth::guard('web')->user();
 
-        abort_unless($user instanceof User, 403);
+        if (! $user instanceof User) {
+            // A thrown refusal, not abort(): the analyser reads a throw as the end of the
+            // path, so the answer below is a User and not the contract's nullable one.
+            throw new AccessDeniedHttpException();
+        }
 
         return $user;
     }

@@ -10,6 +10,7 @@ use App\Http\Requests\MarketplaceAvailabilityRequest;
 use App\Scheduling\Availability;
 use App\Support\BranchProfile;
 use Carbon\CarbonImmutable;
+use App\Support\Branding;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,6 +77,9 @@ final class MarketplaceController extends Controller
                     'address' => $nearest['address'] ?? null,
                     'phone' => $nearest['phone'] ?? null,
                     'opening_hours' => $nearest['opening_hours'] ?? null,
+                    // The centre's own logo, versioned by its bytes, so the app draws the
+                    // clinic's mark without a second request to find out where it is.
+                    'logo_url' => Branding::logoUrl((string) $provider['id']),
                     'branches' => $branches,
                 ];
             }, $page->items()),
