@@ -130,22 +130,80 @@ final class DoctorAvailabilityTest extends TestCase
         $provider = $this->makeProvider();
         $branch = $this->makeBranch($provider);
         $service = $this->makeService($provider);
-        $doctor = $this->makeDoctorProfile();
+        $doctorUser = $this->makeUser();
+        $this->makeMembership($provider, $doctorUser);
+        $doctor = $this->makeDoctorProfile($doctorUser);
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
 
+        // The clinic writes the week: a member holding the `staff` grant, which is the
+        // door the publish route keeps.
         $member = $this->makeUser();
         $membership = $this->makeMembership($provider, $member);
-        $this->makeCapabilityGrant($provider, $membership, 'operations');
+        $this->makeCapabilityGrant($provider, $membership, 'staff');
+
+        // The desk holds `operations`, which is booking work, not the doctor's hours.
+        $desk = $this->makeUser();
+        $deskMembership = $this->makeMembership($provider, $desk);
+        $this->makeCapabilityGrant($provider, $deskMembership, 'operations');
 
         return [
             'provider' => $provider,
             'branch' => $branch,
             'service' => $service,
             'doctor' => $doctor,
+            'doctor_user' => $doctorUser,
             'offering' => $offering,
             'patient' => $this->makePatient(),
             'member' => $member,
+            'desk' => $desk,
         ];
+    }
+
+    public function test_the_doctor_cannot_write_their_own_week(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+
+        $this->putJson("/api/v1/providers/{$context['provider']}/doctors/{$context['doctor']}/availability", [
+            'branch_id' => $context['branch'],
+            'days' => [
+                ['weekday' => 1, 'from' => '09:00', 'to' => '11:00'],
+            ],
+        ])->assertForbidden();
+
+        $this->assertSame(0, DB::table('doctor_schedules')->count());
+    }
+
+    public function test_the_desk_cannot_write_a_doctors_week(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['desk']);
+
+        $this->putJson("/api/v1/providers/{$context['provider']}/doctors/{$context['doctor']}/availability", [
+            'branch_id' => $context['branch'],
+            'days' => [
+                ['weekday' => 1, 'from' => '09:00', 'to' => '11:00'],
+            ],
+        ])->assertForbidden();
+    }
+
+    public function test_the_doctor_can_still_read_their_week(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['member']);
+
+        $this->putJson("/api/v1/providers/{$context['provider']}/doctors/{$context['doctor']}/availability", [
+            'branch_id' => $context['branch'],
+            'days' => [
+                ['weekday' => 2, 'from' => '09:00', 'to' => '11:00'],
+            ],
+        ])->assertOk();
+
+        $this->authenticate($context['doctor_user']);
+
+        $this->getJson("/api/v1/providers/{$context['provider']}/doctors/{$context['doctor']}/availability")
+            ->assertOk()
+            ->assertJsonPath('branches.0.days.0.from', '09:00');
     }
 
     private function authenticate(string $userId): void

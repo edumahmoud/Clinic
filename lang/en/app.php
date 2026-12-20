@@ -688,6 +688,7 @@ return [
         'empty_hint' => 'The centre links a doctor to their services and branches. Ask the clinic manager.',
         'days_off' => 'Days off recorded: :count',
         'daily_limit' => 'Daily limit: :count (the centre sets it)',
+        'view_hours' => 'See the whole week',
         'edit_hours' => 'Edit the days and hours',
         'apology' => 'Apologise for a working day',
         'apology_hint' => 'If you cannot work a day that already holds bookings, record the apology here: the visits inside the window are cancelled on the clinic account, and the desk is told which ones need a refund.',
@@ -724,6 +725,7 @@ return [
         'publish_hint' => 'A new version replaces the old one and opens slots for four weeks.',
         'published' => 'The schedule is published and the slots are open.',
         'apply_to_all' => 'Apply to every offering this doctor works at this branch',
+        'managed_by_admin' => 'The clinic sets these hours. This screen is for reading only.',
         'edit_note' => 'This is an edit of the week that is published now, not a new one from scratch. A day that is not ticked is closed in the new version.',
         'no_changes' => 'No changes - the form matches what is published.',
         'changed_days' => 'Not published yet: :days.',
@@ -752,6 +754,7 @@ return [
         'reason' => 'Reason',
         'refusals' => [
             'not_yours' => 'This week is not yours to change.',
+            'managed_by_admin' => 'The centre sets these hours, not the doctor.',
             'leave_window_invalid' => 'That leave window is not valid.',
             'published_schedule_not_found' => 'This offering has no published schedule.',
             'leave_overlaps_existing' => 'A leave overlaps this window.',

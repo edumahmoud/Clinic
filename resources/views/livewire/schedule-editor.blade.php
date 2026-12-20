@@ -65,6 +65,11 @@
 
         <div class="card">
             <div class="card-head"><h2>{{ __('app.schedule.publish') }}</h2></div>
+            @if (! $canEdit)
+                <div class="card-body">
+                    <p class="muted small">{{ __('app.schedule.managed_by_admin') }}</p>
+                </div>
+            @else
             <form class="card-body" wire:submit="publish" novalidate>
                 <p class="muted small">{{ __('app.schedule.publish_hint') }}</p>
 
@@ -184,6 +189,7 @@
                     @endif
                 </div>
             </form>
+            @endif
         </div>
 
         <div class="card">
@@ -208,12 +214,14 @@
                                 <td class="num nowrap">{{ $leave['to'] }}</td>
                                 <td>{{ $leave['reason'] ?? '—' }}</td>
                                 <td class="cell-actions">
-                                    <button data-guard wire:target="publish"
-                                        type="button"
-                                        class="btn btn-danger btn-sm"
-                                        wire:click="deleteLeave('{{ $leave['id'] }}')"
-                                        wire:loading.attr="disabled"
-                                    >{{ __('app.schedule.delete_leave') }}</button>
+                                    @if ($canEdit)
+                                        <button data-guard wire:target="publish"
+                                            type="button"
+                                            class="btn btn-danger btn-sm"
+                                            wire:click="deleteLeave('{{ $leave['id'] }}')"
+                                            wire:loading.attr="disabled"
+                                        >{{ __('app.schedule.delete_leave') }}</button>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -221,6 +229,11 @@
                 </table></div>
             @endif
 
+            @if (! $canEdit)
+                <div class="card-body">
+                    <p class="muted small">{{ __('app.schedule.managed_by_admin') }}</p>
+                </div>
+            @else
             <form class="card-body" wire:submit="addLeave" novalidate>
                 <div class="inline-form">
                     <div class="field @error('leaveDate') has-error @enderror">
@@ -236,6 +249,7 @@
                     <button data-guard wire:target="addLeave" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.add_leave') }}</button>
                 </div>
             </form>
+            @endif
         </div>
     </x-shell>
 </div>

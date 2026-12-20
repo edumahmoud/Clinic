@@ -75,7 +75,7 @@ final class ScheduleEditor extends Component
         $this->provider = $provider;
         $this->offering = $offering;
 
-        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+        abort_unless($this->canView(), 403, 'schedule_not_yours');
 
         $branchId = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
@@ -102,7 +102,7 @@ final class ScheduleEditor extends Component
     public function askPublish(ProviderCatalogue $catalogue): void
     {
         if (! $this->mayEdit()) {
-            $this->refusal = __('app.schedule.refusals.not_yours');
+            $this->refusal = $this->writeRefusal();
 
             return;
         }
@@ -235,7 +235,7 @@ final class ScheduleEditor extends Component
     public function publish(ProviderCatalogue $catalogue): void
     {
         if (! $this->mayEdit()) {
-            $this->refusal = __('app.schedule.refusals.not_yours');
+            $this->refusal = $this->writeRefusal();
 
             return;
         }
@@ -401,7 +401,7 @@ final class ScheduleEditor extends Component
     public function addLeave(ScheduleLeaves $leaves): void
     {
         if (! $this->mayEdit()) {
-            $this->refusal = __('app.schedule.refusals.not_yours');
+            $this->refusal = $this->writeRefusal();
 
             return;
         }
@@ -442,7 +442,7 @@ final class ScheduleEditor extends Component
     public function deleteLeave(ScheduleLeaves $leaves, string $leaveId): void
     {
         if (! $this->mayEdit()) {
-            $this->refusal = __('app.schedule.refusals.not_yours');
+            $this->refusal = $this->writeRefusal();
 
             return;
         }
@@ -507,6 +507,7 @@ final class ScheduleEditor extends Component
             'siblings' => $this->siblingOfferings(),
             'hasPublished' => $schedule !== null,
             'changedDays' => $this->changedDays(),
+            'canEdit' => $this->mayEdit(),
         ]);
     }
 
@@ -617,12 +618,31 @@ final class ScheduleEditor extends Component
     /**
      * Whether this person may write this offering's week.
      *
-     * The clinic's door is the one it always was: a supervisor, or a member holding the
-     * `staff` grant. A doctor adds one way in, and only one: their own offering. The
-     * offering row names the doctor profile, so the answer is the row, never a claim the
-     * browser made - which is why every write asks again instead of trusting the mount.
+     * The clinic decides when a doctor works: a supervisor, or a member holding the
+     * `staff` grant - the same door the API's publish route keeps with `provider.staff`.
+     * A doctor reads their week; the pen is the clinic's.
      */
     private function mayEdit(): bool
+    {
+        return $this->isClinicStaff();
+    }
+
+    /**
+     * What a write that got past the mount is told: a doctor who may read this week is
+     * told the clinic sets it, and anyone else is told the week is not theirs.
+     */
+    private function writeRefusal(): string
+    {
+        return $this->canView()
+            ? __('app.schedule.refusals.managed_by_admin')
+            : __('app.schedule.refusals.not_yours');
+    }
+
+    /**
+     * Whether this person may open the screen at all: the clinic's staff, or the doctor
+     * whose week it is. The doctor's door is a window, not a pen.
+     */
+    private function canView(): bool
     {
         if ($this->isClinicStaff()) {
             return true;

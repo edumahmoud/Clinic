@@ -73,9 +73,10 @@
                     </p>
 
                     <div class="form-actions">
-                        <a class="btn btn-primary" href="{{ route('schedule', ['provider' => $provider, 'offering' => $offering['id']]) }}">
-                            {{ __('app.availability.edit_hours') }}
+                        <a class="btn btn-secondary" href="{{ route('schedule', ['provider' => $provider, 'offering' => $offering['id']]) }}">
+                            {{ __('app.availability.view_hours') }}
                         </a>
+                        <span class="muted small">{{ __('app.schedule.managed_by_admin') }}</span>
                     </div>
                 </div>
             </div>
