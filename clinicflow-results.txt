@@ -55,7 +55,7 @@
       17  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       18  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       19  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      20  patient-app  409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      20  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       callers that got an appointment: 1
       rows: {"appointments_for_slot":1,"live_reservations":1,"occupancy_blocks":1,"slot_status":"held"}
 
@@ -63,4 +63,4 @@
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            5e07535e-8c55-4058-aca0-da827b48ea0a
+   provider_id            2cb33080-c63b-4423-a45c-34f083edf9ab

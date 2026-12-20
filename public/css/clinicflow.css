@@ -93,6 +93,8 @@ html[dir="rtl"] .sidebar-collapse svg { transform: scaleX(-1); }
   html[data-nav="collapsed"] .shell { grid-template-columns: 84px 1fr; }
   html[data-nav="collapsed"] .sidebar { padding-inline: var(--s2); }
   html[data-nav="collapsed"] .brand { flex-direction: column; gap: 6px; padding: 0; }
+  /* Folded, the logo is the only thing that names the centre: it keeps its size. */
+  html[data-nav="collapsed"] .brand-logo { height: 44px; }
   html[data-nav="collapsed"] .brand-name,
   html[data-nav="collapsed"] .nav-label,
   html[data-nav="collapsed"] .nav-title,
@@ -337,7 +339,7 @@ body.app { background: var(--bg); }
 
 /* The centre's logo, from the one place that answers which logo it is. */
 .brand-logo {
-    height: 32px;
+    height: 40px;
     width: auto;
     display: block;
 }
