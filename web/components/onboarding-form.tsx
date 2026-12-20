@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { translator, type Locale } from "@/lib/i18n";
 
+import { PasswordInput } from "./password-input";
 import { Alert, Field, buttonClass, inputClass } from "./ui";
 
 type Step = "phone" | "code" | "password";
@@ -241,30 +242,28 @@ export function OnboardingForm({ locale, startAt }: { locale: Locale; startAt: S
       {step === "password" ? (
         <form onSubmit={savePassword} className="flex flex-col gap-4" noValidate>
           <Field label={t("onboarding.newPassword")} htmlFor="new-password" hint={t("onboarding.errorPassword")}>
-            <input
+            <PasswordInput
               id="new-password"
-              type="password"
-              dir="ltr"
               autoComplete="new-password"
               minLength={12}
               required
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className={inputClass}
+              onChange={setPassword}
+              showLabel={t("password.show")}
+              hideLabel={t("password.hide")}
             />
           </Field>
 
           <Field label={t("onboarding.confirmPassword")} htmlFor="confirm-password">
-            <input
+            <PasswordInput
               id="confirm-password"
-              type="password"
-              dir="ltr"
               autoComplete="new-password"
               minLength={12}
               required
               value={confirmation}
-              onChange={(event) => setConfirmation(event.target.value)}
-              className={inputClass}
+              onChange={setConfirmation}
+              showLabel={t("password.show")}
+              hideLabel={t("password.hide")}
             />
           </Field>
 

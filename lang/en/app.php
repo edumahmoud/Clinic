@@ -70,7 +70,7 @@ return [
     ],
     'next_steps' => [
         'title' => 'What is the next step?',
-        'offerings' => 'Set the services a doctor offers',
+        'offerings' => 'Doctor\'s services',
         'offerings_note' => 'Without a linked service no times can be opened for booking.',
         'schedule' => 'Publish the week schedule',
         'schedule_note' => 'Publishing opens times for four weeks.',

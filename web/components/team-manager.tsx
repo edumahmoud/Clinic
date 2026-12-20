@@ -13,6 +13,7 @@ import {
 import type { CatalogueBranch, CatalogueSpecialty } from "@/lib/catalogue";
 import { translator, type Locale, type MessageKey } from "@/lib/i18n";
 
+import { PasswordInput } from "./password-input";
 import { Alert, Badge, Card, buttonClass, inputClass } from "./ui";
 
 export type Member = {
@@ -110,7 +111,14 @@ export function TeamManager({
 
             <label className="flex flex-col gap-1.5 text-sm">
               <span className="font-semibold text-ink-soft">{t("team.temporaryPassword")}</span>
-              <input name="password" type="text" dir="ltr" minLength={12} required className={inputClass} />
+              <PasswordInput
+                id="member-password"
+                name="password"
+                minLength={12}
+                required
+                showLabel={t("password.show")}
+                hideLabel={t("password.hide")}
+              />
             </label>
 
             <label className="flex flex-col gap-1.5 text-sm">

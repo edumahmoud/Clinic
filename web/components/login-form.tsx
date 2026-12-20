@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { translator, type Locale } from "@/lib/i18n";
 
+import { PasswordInput } from "./password-input";
 import { Alert, Field, buttonClass, inputClass } from "./ui";
 
 export function LoginForm({ locale }: { locale: Locale }) {
@@ -76,16 +77,15 @@ export function LoginForm({ locale }: { locale: Locale }) {
       </Field>
 
       <Field label={t("password")} htmlFor="password">
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
-          dir="ltr"
           autoComplete="current-password"
           required
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className={inputClass}
+          onChange={setPassword}
+          showLabel={t("password.show")}
+          hideLabel={t("password.hide")}
         />
       </Field>
 

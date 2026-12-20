@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { translator, type Locale } from "@/lib/i18n";
 
+import { PasswordInput } from "./password-input";
 import { Alert, Field, buttonClass, inputClass } from "./ui";
 
 export function PasswordForm({ locale }: { locale: Locale }) {
@@ -75,43 +76,40 @@ export function PasswordForm({ locale }: { locale: Locale }) {
       {error !== null ? <Alert tone="danger">{error}</Alert> : null}
 
       <Field label={t("password.current")} htmlFor="current-password">
-        <input
+        <PasswordInput
           id="current-password"
-          type="password"
-          dir="ltr"
           autoComplete="current-password"
           required
           value={current}
-          onChange={(event) => setCurrent(event.target.value)}
-          className={inputClass}
+          onChange={setCurrent}
+          showLabel={t("password.show")}
+          hideLabel={t("password.hide")}
         />
       </Field>
 
       <Field label={t("password.new")} htmlFor="new-password" hint={t("onboarding.errorPassword")}>
-        <input
+        <PasswordInput
           id="new-password"
-          type="password"
-          dir="ltr"
           autoComplete="new-password"
           minLength={12}
           required
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className={inputClass}
+          onChange={setPassword}
+          showLabel={t("password.show")}
+          hideLabel={t("password.hide")}
         />
       </Field>
 
       <Field label={t("password.confirm")} htmlFor="confirm-password">
-        <input
+        <PasswordInput
           id="confirm-password"
-          type="password"
-          dir="ltr"
           autoComplete="new-password"
           minLength={12}
           required
           value={confirmation}
-          onChange={(event) => setConfirmation(event.target.value)}
-          className={inputClass}
+          onChange={setConfirmation}
+          showLabel={t("password.show")}
+          hideLabel={t("password.hide")}
         />
       </Field>
 
