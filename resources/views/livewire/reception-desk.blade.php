@@ -243,8 +243,14 @@
                                         <div class="list-item" wire:key="present-{{ $person['id'] }}">
                                             <span class="n">•</span>
                                             <div>
-                                                <p>{{ $person['name'] }}</p>
-                                                <small>{{ __('app.roles.'.$person['role']) }} · {{ __('app.desk.presence_last_seen', ['time' => $person['last_seen']]) }}</small>
+                                                <p>
+                                                    {{ $person['name'] }}
+                                                    <span class="badge {{ $person['badge'] }}">{{ __('app.desk.presence_status.'.$person['status']) }}</span>
+                                                </p>
+                                                <small>
+                                                    {{ __('app.roles.'.$person['role']) }}@if ($person['specialty'] !== null) · {{ $person['specialty'] }}@endif
+                                                    @if ($person['last_seen'] !== null) · {{ __('app.desk.presence_last_seen', ['time' => $person['last_seen']]) }}@endif
+                                                </small>
                                             </div>
                                         </div>
                                     @endforeach

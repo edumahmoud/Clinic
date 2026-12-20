@@ -203,6 +203,13 @@ return [
         'presence_last_seen' => 'آخر نشاط {time}',
         'presence_search' => 'ابحث بالاسم أو الدور',
         'presence_no_match' => 'مفيش حد بالاسم أو الدور ده.',
+        'presence_status' => [
+            'active' => 'نشط',
+            'apology' => 'اعتذار',
+            'absent' => 'غياب',
+            'off_duty' => 'خارج الدوام',
+            'unavailable' => 'غير متاح',
+        ],
         'gate_closed' => 'تحويلات المواعيد مقفولة في هذه البيئة (G-06).',
         'collect' => 'تحصيل الدفع',
         'collected' => 'تم تسجيل الدفع. الزيارة جاهزة للبدء.',

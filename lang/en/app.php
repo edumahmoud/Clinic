@@ -203,6 +203,13 @@ return [
         'presence_last_seen' => 'Last active {time}',
         'presence_search' => 'Search by name or role',
         'presence_no_match' => 'Nobody matches that name or role.',
+        'presence_status' => [
+            'active' => 'Active',
+            'apology' => 'Apology',
+            'absent' => 'Absent',
+            'off_duty' => 'Off duty',
+            'unavailable' => 'Unavailable',
+        ],
         'gate_closed' => 'Appointment transitions are closed in this environment (G-06).',
         'collect' => 'Collect payment',
         'collected' => 'The payment is recorded. The visit can start.',
