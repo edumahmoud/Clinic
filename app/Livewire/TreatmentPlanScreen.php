@@ -55,10 +55,61 @@ final class TreatmentPlanScreen extends Component
         if ($this->doctorProfileId() === null) {
             abort(403, 'doctor_profile_required');
         }
+
+        // A doctor profile is not a key to every centre. The doctor has to be a member
+        // of this provider, hold an active affiliation here, and the patient has to be
+        // someone this centre has actually seen.
+        $this->assertMayOpen();
+    }
+
+    /**
+     * The three facts that make this screen this doctor's to open.
+     *
+     * Called from mount and from every action, because a Livewire action can be invoked
+     * on a component that was mounted for someone else.
+     */
+    private function assertMayOpen(): void
+    {
+        $user = Auth::guard('web')->user();
+        $doctorId = $this->doctorProfileId();
+
+        if (! $user instanceof User || $doctorId === null) {
+            abort(403);
+        }
+
+        $isMember = DB::table('provider_memberships')
+            ->where('provider_id', $this->provider)
+            ->where('user_id', (string) $user->id)
+            ->where('status', 'active')
+            ->exists();
+
+        if (! $isMember) {
+            abort(403, 'membership_required');
+        }
+
+        $isAffiliated = DB::table('doctor_affiliations')
+            ->where('provider_id', $this->provider)
+            ->where('doctor_profile_id', $doctorId)
+            ->where('status', 'active')
+            ->exists();
+
+        if (! $isAffiliated) {
+            abort(403, 'affiliation_required');
+        }
+
+        $hasVisited = DB::table('appointments')
+            ->where('provider_id', $this->provider)
+            ->where('patient_id', $this->patient)
+            ->exists();
+
+        if (! $hasVisited) {
+            abort(404, 'patient_not_here');
+        }
     }
 
     public function openPlan(TreatmentPlans $plans): void
     {
+        $this->assertMayOpen();
         $this->notice = null;
         $this->refusal = null;
 
@@ -82,6 +133,7 @@ final class TreatmentPlanScreen extends Component
 
     public function addItem(TreatmentPlans $plans): void
     {
+        $this->assertMayOpen();
         $this->notice = null;
         $this->refusal = null;
 
@@ -122,8 +174,24 @@ final class TreatmentPlanScreen extends Component
 
     public function setItemStatus(string $itemId, string $status, TreatmentPlans $plans): void
     {
+        $this->assertMayOpen();
         $this->notice = null;
         $this->refusal = null;
+
+        // The item has to belong to a plan this doctor wrote at this centre: an id in
+        // hand is not permission to flip another clinic's item.
+        $owned = DB::table('treatment_plan_items as i')
+            ->join('treatment_plans as p', 'p.id', '=', 'i.plan_id')
+            ->where('i.provider_id', $this->provider)
+            ->where('p.provider_id', $this->provider)
+            ->where('p.doctor_profile_id', (string) $this->doctorProfileId())
+            ->where('p.patient_id', $this->patient)
+            ->where('i.id', $itemId)
+            ->exists();
+
+        if (! $owned) {
+            abort(404, 'item_not_here');
+        }
 
         try {
             $plans->setItemStatus($this->provider, $itemId, $status);
@@ -142,6 +210,7 @@ final class TreatmentPlanScreen extends Component
      */
     public function linkAppointment(string $appointmentId, TreatmentPlans $plans): void
     {
+        $this->assertMayOpen();
         $this->notice = null;
         $this->refusal = null;
 
@@ -169,7 +238,13 @@ final class TreatmentPlanScreen extends Component
         $doctorId = $this->doctorProfileId();
         $timezone = $this->branchTimezone();
 
-        $patientRow = DB::table('patients')->where('id', $this->patient)->first(['display_name', 'phone']);
+        // Read through a visit at this centre, so the name and number on the screen are
+        // of a patient this clinic has actually seen.
+        $patientRow = DB::table('patients as pt')
+            ->join('appointments as a', 'a.patient_id', '=', 'pt.id')
+            ->where('a.provider_id', $this->provider)
+            ->where('pt.id', $this->patient)
+            ->first(['pt.display_name', 'pt.phone']);
         /** @var array<string, mixed> $patient */
         $patient = $patientRow === null ? [] : (array) $patientRow;
 
