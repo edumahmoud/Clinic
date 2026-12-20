@@ -1,0 +1,383 @@
+--- a/app/Services/ProviderStaff.php
++++ b/app/Services/ProviderStaff.php
+@@ -61,6 +61,7 @@
+                 'u.name',
+                 'u.email',
+                 'd.license_number',
++                'm.job_title',
+             ]);
+ 
+         $ids = $memberships->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
+@@ -85,6 +86,7 @@
+                     'email' => (string) $member['email'],
+                 ],
+                 'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
++                'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
+                 'status' => (string) $member['status'],
+                 'roles' => $roles[$id] ?? [],
+                 'capabilities' => $capabilities[$id] ?? [],
+@@ -102,6 +104,17 @@
+     {
+         $branchId = $this->resolveBranch($providerId, $attributes['branch_id'] ?? null);
+         $role = $attributes['role'];
++
++        // The job title is what the clinic calls the post - reception, call centre, or a
++        // name of its own. The role stays one: what a person may do is the role's, and
++        // the title only says what they are called.
++        $jobTitle = $role === 'booking_employee'
++            ? trim((string) ($attributes['job_title'] ?? ''))
++            : '';
++
++        if ($role === 'booking_employee' && $jobTitle === '') {
++            $jobTitle = 'استقبال';
++        }
+         // The role's defaults are the supervisor's to hand out: a delegate holding only
+         // the `staff` capability hires the person, and the supervisor who delegated adds
+         // the grants. Applying the defaults for the delegate too would hand them
+@@ -145,7 +158,7 @@
+             }
+         }
+ 
+-        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly): string {
++        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly, $jobTitle): string {
+             $userId = $this->resolveOrCreateUser($attributes);
+ 
+             // Nobody grants themselves anything, including by pointing a grant at the
+@@ -179,6 +192,7 @@
+                 'provider_id' => $providerId,
+                 'user_id' => $userId,
+                 'status' => 'active',
++                'job_title' => $jobTitle === '' ? null : $jobTitle,
+                 'starts_at' => $now,
+                 'invited_by_user_id' => $actorId,
+                 'created_at' => $now,
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -116,6 +116,9 @@
+     #[Validate('required|string|in:provider_supervisor,doctor,booking_employee')]
+     public string $memberRole = 'booking_employee';
+ 
++    /** What the clinic calls the post: reception, call centre, or a name of its own. */
++    public string $memberJobTitle = 'استقبال';
++
+     /** How the logo appears on the sign-in page: the centre's choice, not the screen's. */
+     public string $logoSize = 'medium';
+ 
+@@ -487,6 +490,9 @@
+             'memberPassword' => ['required', 'string', 'min:12'],
+             'memberRole' => ['required', 'string', 'in:provider_supervisor,doctor,booking_employee'],
+             'memberLicense' => ['nullable', 'string', 'digits_between:4,60', 'required_if:memberRole,doctor'],
++            // Blank is not an error: a booking employee without a title is on the desk,
++            // which is the same default the form opens with.
++            'memberJobTitle' => ['nullable', 'string', 'max:40'],
+             'memberSpecialtyId' => ['nullable', 'string', 'uuid'],
+             'memberNewSpecialty' => ['nullable', 'string', 'max:120'],
+         ]);
+@@ -521,6 +527,7 @@
+                 'name' => $this->memberName,
+                 'password' => $this->memberPassword,
+                 'role' => $this->memberRole,
++                'job_title' => $this->memberRole === 'booking_employee' ? trim($this->memberJobTitle) : null,
+             ]);
+         } catch (StaffRefused $refused) {
+             $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
+@@ -594,6 +601,7 @@
+         $this->memberName = '';
+         $this->memberEmail = '';
+         $this->memberPassword = '';
++        $this->memberJobTitle = 'استقبال';
+         $this->memberLicense = '';
+         $this->memberSpecialtyId = '';
+         $this->memberNewSpecialty = '';
+--- a/resources/views/livewire/clinic-admin.blade.php
++++ b/resources/views/livewire/clinic-admin.blade.php
+@@ -341,7 +341,7 @@
+                                 <td>
+                                     <span class="row wrap">
+                                         @foreach (($member['roles'] ?? []) as $role)
+-                                            <span class="chip">{{ __('app.roles.'.$role) }}</span>
++                                            <span class="chip">{{ $role === 'booking_employee' && ($member['job_title'] ?? null) !== null ? $member['job_title'] : __('app.roles.'.$role) }}</span>
+                                         @endforeach
+                                         @foreach (($member['capabilities'] ?? []) as $capability)
+                                             <span class="chip">{{ __('app.capabilities.'.$capability) }}</span>
+@@ -485,6 +485,18 @@
+                         </select>
+                         @error('memberRole') <span class="error">{{ $message }}</span> @enderror
+                     </div>
++                    @if ($memberRole === 'booking_employee')
++                        <div class="field @error('memberJobTitle') has-error @enderror">
++                            <label for="memberJobTitle">{{ __('app.admin.job_title') }}</label>
++                            <input id="memberJobTitle" type="text" list="jobTitles" wire:model="memberJobTitle"
++                                   placeholder="{{ __('app.admin.job_title_hint') }}">
++                            <datalist id="jobTitles">
++                                <option value="{{ __('app.admin.job_titles.reception') }}"></option>
++                                <option value="{{ __('app.admin.job_titles.call_center') }}"></option>
++                            </datalist>
++                            @error('memberJobTitle') <span class="error">{{ $message }}</span> @enderror
++                        </div>
++                    @endif
+                     <div class="field @error('memberLicense') has-error @enderror">
+                         <label for="memberLicense">{{ __('app.admin.license_number') }}</label>
+                         <input id="memberLicense" type="text" dir="ltr" inputmode="numeric"
+--- a/app/Support/StaffPresence.php
++++ b/app/Support/StaffPresence.php
+@@ -79,6 +79,7 @@
+                 'id' => $person['id'],
+                 'name' => $person['name'],
+                 'role' => $person['role'],
++                'job_title' => $person['job_title'],
+                 'specialty' => $person['specialty'],
+                 'status' => $status,
+                 'badge' => $badge,
+@@ -121,7 +122,7 @@
+             ->leftJoin('specialties as sp', 'sp.id', '=', 'a.specialty_id')
+             ->where('m.provider_id', '=', $providerId)
+             ->where('m.status', '=', 'active')
+-            ->groupBy('m.user_id', 'u.name', 'r.role', 'd.id', 'sp.name')
++            ->groupBy('m.user_id', 'u.name', 'r.role', 'd.id', 'sp.name', 'm.job_title')
+             ->orderBy('u.name')
+             ->get([
+                 'm.user_id as user_id',
+@@ -129,6 +130,7 @@
+                 'r.role as role',
+                 'd.id as profile_id',
+                 'sp.name as specialty',
++                'm.job_title as job_title',
+             ]);
+ 
+         $team = [];
+@@ -142,6 +144,7 @@
+                 'name' => (string) $data['name'],
+                 'role' => (string) $data['role'],
+                 'profile' => $data['profile_id'] === null ? null : (string) $data['profile_id'],
++                'job_title' => $data['job_title'] === null ? null : (string) $data['job_title'],
+                 'specialty' => $data['specialty'] === null ? null : (string) $data['specialty'],
+             ];
+         }
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -248,7 +248,7 @@
+                                                     <span class="badge {{ $person['badge'] }}">{{ __('app.desk.presence_status.'.$person['status']) }}</span>
+                                                 </p>
+                                                 <small>
+-                                                    {{ __('app.roles.'.$person['role']) }}@if ($person['specialty'] !== null) · {{ $person['specialty'] }}@endif
++                                                    {{ $person['job_title'] ?? __('app.roles.'.$person['role']) }}@if ($person['specialty'] !== null) · {{ $person['specialty'] }}@endif
+                                                     @if ($person['last_seen'] !== null) · {{ __('app.desk.presence_last_seen', ['time' => $person['last_seen']]) }}@endif
+                                                 </small>
+                                             </div>
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -319,6 +319,12 @@
+         'staff' => 'الفريق',
+         'no_staff' => 'لا يوجد أعضاء غيرك.',
+         'add_member' => 'إضافة عضو',
++        'job_title' => 'المسمى الوظيفي',
++        'job_title_hint' => 'استقبال أو كول سنتر أو أي مسمى تاني',
++        'job_titles' => [
++            'reception' => 'استقبال',
++            'call_center' => 'كول سنتر',
++        ],
+         'member' => 'العضو',
+         'email' => 'البريد الإلكتروني',
+         'name' => 'الاسم',
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -319,6 +319,12 @@
+         'staff' => 'الفريق',
+         'no_staff' => 'مفيش أعضاء غيرك.',
+         'add_member' => 'ضيف عضو',
++        'job_title' => 'المسمى الوظيفي',
++        'job_title_hint' => 'استقبال أو كول سنتر أو أي مسمى تاني',
++        'job_titles' => [
++            'reception' => 'استقبال',
++            'call_center' => 'كول سنتر',
++        ],
+         'member' => 'العضو',
+         'email' => 'البريد الإلكتروني',
+         'name' => 'الاسم',
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -319,6 +319,12 @@
+         'staff' => 'Team',
+         'no_staff' => 'No members besides you.',
+         'add_member' => 'Add a member',
++        'job_title' => 'Job title',
++        'job_title_hint' => 'Reception, call centre, or any title of your own',
++        'job_titles' => [
++            'reception' => 'Reception',
++            'call_center' => 'Call centre',
++        ],
+         'member' => 'Member',
+         'email' => 'Email',
+         'name' => 'Name',
+--- /dev/null
++++ b/database/migrations/2026_12_20_000063_add_job_title_to_memberships.php
+@@ -0,0 +1,40 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * What the clinic calls a post, next to the role that decides what it may do.
++ *
++ * The role stays one for everyone who books - booking_employee - and the title is the
++ * name the clinic uses for the desk or the phone line. Everyone already booking is on
++ * the desk until the clinic says otherwise.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('provider_memberships', function (Blueprint $table): void {
++            $table->string('job_title', 40)->nullable()->after('status');
++        });
++
++        DB::table('provider_memberships')
++            ->whereIn('id', function ($query): void {
++                $query->select('membership_id')
++                    ->from('provider_role_assignments')
++                    ->where('role', 'booking_employee');
++            })
++            ->update(['job_title' => 'استقبال']);
++    }
++
++    public function down(): void
++    {
++        Schema::table('provider_memberships', function (Blueprint $table): void {
++            $table->dropColumn('job_title');
++        });
++    }
++};
+--- /dev/null
++++ b/tests/Feature/Web/JobTitleTest.php
+@@ -0,0 +1,125 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Web;
++
++use App\Livewire\ClinicAdmin;
++use App\Models\User;
++use App\Support\StaffPresence;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The job title names the post; the role still decides what the post may do.
++ *
++ * A booking employee is one role with two names the clinic uses - reception and the call
++ * centre - and a clinic may add a third of its own.
++ */
++final class JobTitleTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_manager_names_the_post_when_adding_a_booking_employee(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('memberName', 'Nada Lines')
++            ->set('memberEmail', 'nada@example.test')
++            ->set('memberPassword', 'a-long-enough-password')
++            ->set('memberRole', 'booking_employee')
++            ->set('memberJobTitle', 'كول سنتر')
++            ->call('addMember')
++            ->assertSee(__('app.admin.member_added'));
++
++        $this->assertSame(
++            'كول سنتر',
++            (string) DB::table('provider_memberships')
++                ->where('provider_id', $provider)
++                ->value('job_title')
++        );
++
++        $this->assertSame(
++            'booking_employee',
++            (string) DB::table('provider_role_assignments')
++                ->where('provider_id', $provider)
++                ->value('role')
++        );
++    }
++
++    public function test_a_booking_employee_without_a_title_is_on_the_desk(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('memberName', 'Sara Desk')
++            ->set('memberEmail', 'sara@example.test')
++            ->set('memberPassword', 'a-long-enough-password')
++            ->set('memberRole', 'booking_employee')
++            ->set('memberJobTitle', '')
++            ->call('addMember');
++
++        $this->assertSame(
++            'استقبال',
++            (string) DB::table('provider_memberships')
++                ->where('provider_id', $provider)
++                ->value('job_title')
++        );
++    }
++
++    public function test_the_presence_list_carries_the_title(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $userId = $this->makeUser();
++        $membershipId = $this->makeMembership($provider, $userId);
++
++        DB::table('provider_memberships')
++            ->where('id', $membershipId)
++            ->update(['job_title' => 'كول سنتر']);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'membership_id' => $membershipId,
++            'role' => 'booking_employee',
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        $rows = StaffPresence::available($provider, 'Africa/Cairo');
++
++        $this->assertCount(1, $rows);
++        $this->assertSame('كول سنتر', $rows[0]['job_title']);
++        $this->assertSame('unavailable', $rows[0]['status']);
++    }
++
++    private function supervisor(string $providerId): string
++    {
++        $userId = $this->makeUser();
++        $membershipId = $this->makeMembership($providerId, $userId);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membershipId,
++            'role' => 'provider_supervisor',
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $userId;
++    }
++}
