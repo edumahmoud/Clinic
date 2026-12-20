@@ -676,7 +676,6 @@ return [
         'no_patient_profile' => 'محتاج ملف مريض الأول.',
         'treatment_only' => 'الخدمة دي الدكتور هو اللي بيحددها بعد الكشف، مش بتتحجز من هنا.',
         'refusals' => [
-        'service_requires_doctor' => 'الخدمة دي بيفتحها الدكتور بعد الكشف.',
             'slot_unavailable' => 'الموعد ده مش متاح.',
             'slot_already_reserved' => 'الموعد ده محجوز.',
             'slot_not_open' => 'الموعد ده مش متاح للحجز.',
