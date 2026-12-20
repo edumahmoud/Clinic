@@ -248,17 +248,28 @@ final class SurfaceScopingTest extends TestCase
         /** @var array<int, array<string, mixed>> $offerings */
         $offerings = $body['offerings'];
 
-        // The message carries what the listing actually returned, so a failure says why.
-        $this->assertCount(1, $offerings, 'listed: '.json_encode(array_map(
-            static fn (array $offering): array => [
-                $offering['id'] ?? null,
-                $offering['service_id'] ?? null,
-                $offering['kind'] ?? null,
-                $offering['doctor_profile_id'] ?? null,
-                $offering['branch_id'] ?? null,
-            ],
+        // A treatment is never sold from the list, and a bookable option appears once:
+        // this centre sells the same service through one doctor at two branches, so the
+        // list is two options, not two copies of one.
+        $this->assertNotContains($treatment, array_column($offerings, 'service_id'));
+
+        $options = array_map(
+            static fn (array $offering): string => implode('|', [
+                (string) ($offering['service_id'] ?? ''),
+                (string) ($offering['doctor_profile_id'] ?? ''),
+                (string) ($offering['branch_id'] ?? ''),
+            ]),
             $offerings,
-        )));
+        );
+
+        $this->assertSame(
+            count($options),
+            count(array_unique($options)),
+            'the same bookable option is listed twice: '.json_encode($options),
+        );
+
+        $this->assertCount(2, $offerings, 'listed: '.json_encode($options));
+
         $this->assertSame('direct', $offerings[0]['kind']);
     }
 
