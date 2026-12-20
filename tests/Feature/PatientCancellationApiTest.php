@@ -8,6 +8,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -53,6 +54,66 @@ final class PatientCancellationApiTest extends TestCase
         $this->actingAs($stranger, 'sanctum')
             ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
             ->assertStatus(404);
+    }
+
+    public function test_cancelling_voids_what_the_patient_still_owes(): void
+    {
+        [$user, $appointment] = $this->visit(20);
+        $provider = (string) DB::table('appointments')->where('id', $appointment)->value('provider_id');
+        $obligation = $this->obligation($provider, $appointment, 'unpaid');
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
+            ->assertOk();
+
+        $this->assertSame('void', (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'));
+    }
+
+    public function test_money_already_paid_is_left_on_the_obligation_for_the_refund_desk(): void
+    {
+        [$user, $appointment] = $this->visit(20);
+        $provider = (string) DB::table('appointments')->where('id', $appointment)->value('provider_id');
+        $obligation = $this->obligation($provider, $appointment, 'paid');
+
+        DB::table('payment_transactions')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'obligation_id' => $obligation,
+            'type' => 'payment',
+            'amount_minor' => 25000,
+            'currency' => 'EGP',
+            'method' => 'cash',
+            'occurred_at' => now(),
+            'idempotency_key_hash' => hash('sha256', (string) Str::uuid()),
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
+            ->assertOk();
+
+        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'));
+    }
+
+    private function obligation(string $providerId, string $appointmentId, string $state): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('payment_obligations')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'appointment_id' => $appointmentId,
+            'amount_minor' => 25000,
+            'price_minor' => 25000,
+            'currency' => 'EGP',
+            'state' => $state,
+            'collection_policy' => 'pay_at_desk',
+            'payment_method' => 'cash',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $id;
     }
 
     /** @return array{0: User, 1: string} */
