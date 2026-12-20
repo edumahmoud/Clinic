@@ -644,6 +644,7 @@ return [
         'refusals' => [
             'doctor_not_affiliated' => 'هذا الطبيب غير تابع للمركز.',
             'patient_not_found' => 'المريض غير موجود.',
+            'patient_not_treated_here' => 'المريض ده لسه معملش زيارة في المركز، فمفيش خطة ولا مستحقات عليه.',
             'branch_not_found' => 'الفرع غير موجود.',
             'plan_not_found' => 'الخطة غير موجودة.',
             'plan_closed' => 'الخطة مغلقة، ولا يمكن إضافة بنود عليها.',
