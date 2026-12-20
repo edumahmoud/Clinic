@@ -719,6 +719,7 @@ return [
         'no_patient_profile' => 'You need a patient profile first.',
         'treatment_only' => 'A doctor decides this treatment after an examination, so it is not booked here.',
         'refusals' => [
+        'service_requires_doctor' => 'A doctor opens this service after an examination.',
             'slot_unavailable' => 'That time is not available.',
             'lock_wait_timeout' => 'That time was taken in the same instant. Try again.',
             'deadlock' => 'That time was taken in the same instant. Try again.',

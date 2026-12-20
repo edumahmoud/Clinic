@@ -133,7 +133,13 @@ final class BookingService
                     ->value('kind');
 
                 if (is_string($serviceKind) && $serviceKind !== 'direct') {
-                    return new BookingResult('conflict', null, 'offering_not_bookable');
+                    // A treatment is opened by the doctor after the examination, so the
+                    // app sends the patient to the doctor instead of a checkout.
+                    return new BookingResult(
+                        'conflict',
+                        null,
+                        $serviceKind === 'treatment' ? 'service_requires_doctor' : 'offering_not_bookable',
+                    );
                 }
 
                 // A suspended provider, a closed branch or a withdrawn offering is a

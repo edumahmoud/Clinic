@@ -45,6 +45,7 @@ final readonly class BookingResult
         'daily_limit_reached',
         'offering_not_found',
         'offering_not_bookable',
+        'service_requires_doctor',
     ];
 
     public function __construct(
