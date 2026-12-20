@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix258.patch",
- "commit_message": "Every sidebar row draws its own icon, and the fold button is visible",
+ "patch_file": "fix259.patch",
+ "commit_message": "A press shows it is working, and the screen says what happened",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 258
+ "attempt": 259
 }
