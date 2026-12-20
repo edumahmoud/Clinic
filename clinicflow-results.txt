@@ -37,17 +37,17 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [90mTests:[39m    [32;1m682 passed[39;22m[90m (2894 assertions)[39m
+  [90mTests:[39m    [32;1m682 passed[39;22m[90m (2896 assertions)[39m
 --- smoke ---
-      4   patient-app  409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       6   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      7   front-desk   201    -                          -                                        58a4e5f3-8c4d-4c5b-b2d1-12d58c6038ff
+      7   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       9   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      11  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      12  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      10  patient-app  409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      11  front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      12  patient-app  409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
       13  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       14  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       15  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
@@ -63,4 +63,4 @@
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            edc5775f-31bd-4c37-a4e8-6fe51f8cd9cb
+   provider_id            c9d16f4b-97b9-4ed7-a80c-ef0855d33d49

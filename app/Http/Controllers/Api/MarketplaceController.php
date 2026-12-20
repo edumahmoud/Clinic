@@ -237,6 +237,9 @@ final class MarketplaceController extends Controller
                         'avatar_url' => $doctor['avatar_url'] ?? null,
                         'card_color' => $doctor['card_color'] ?? null,
                     ],
+                    // The picture the clinic gave the service, on the offering itself:
+                    // the card a patient taps is a service, and it should look like one.
+                    'service_photo_url' => ServicePhoto::urlFor($serviceId),
                     'branch_name' => $branchId === null ? null : ($branches[$branchId]['name'] ?? null),
                     'branch' => $branchId === null ? null : ($branches[$branchId] ?? null),
                 ];

@@ -116,6 +116,12 @@ final class ServicePhotoTest extends TestCase
 
         $this->assertIsString($photo);
         $this->assertStringContainsString($context['service'], (string) $photo);
+
+        // The card a patient taps is the offering, so the offering carries it too.
+        /** @var array<int, array<string, mixed>> $offerings */
+        $offerings = (array) $response->json('offerings');
+        $this->assertNotSame([], $offerings);
+        $this->assertSame($photo, $offerings[0]['service_photo_url'] ?? null);
     }
 
     /**
@@ -128,6 +134,10 @@ final class ServicePhotoTest extends TestCase
         $provider = $this->makeProvider();
         $branch = $this->makeBranch($provider);
         $service = $this->makeService($provider);
+
+        // One offering, so the marketplace has a card to carry the picture.
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $this->makeOffering($provider, $branch, $doctor, $service);
 
         $manager = $this->makeUser();
         $membership = $this->makeMembership($provider, $manager);
