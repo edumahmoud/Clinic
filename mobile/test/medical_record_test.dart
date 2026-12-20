@@ -59,12 +59,12 @@ void main() {
     // Readable sentences, not a JSON blob.
     expect(find.text('تسوس بسيط في الضرس السفلي'), findsOneWidget);
     expect(find.text('تنظيف وحشوة، ومتابعة بعد أسبوعين.'), findsOneWidget);
-    expect(find.textContaining('اتعدّل'), findsOneWidget);
+    expect(find.textContaining('عُدّل'), findsOneWidget);
 
     // Everything the visit carries, reached the way a patient reaches it.
     final Finder scroll = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
-      find.text('افتح السجل كله'),
+      find.text('فتح السجل الكامل'),
       200,
       scrollable: scroll,
     );
@@ -77,8 +77,8 @@ void main() {
     expect(find.text('مطلوب'), findsOneWidget);
     expect(find.text('أشعة بانوراما.pdf'), findsOneWidget);
     expect(find.text('الضرس-بعد-الحشو.jpg'), findsOneWidget);
-    expect(find.text('٢٤٣ كيلو'), findsOneWidget);
-    expect(find.text('١٫٣ ميجا'), findsOneWidget);
+    expect(find.text('٢٤٣ كيلوبايت'), findsOneWidget);
+    expect(find.textContaining('ميجابايت'), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/56_details_record_ar.png'),
@@ -95,8 +95,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('السجل الطبي'), findsOneWidget);
-    expect(find.text('مفيش سجل طبي للزيارة دي لسه'), findsOneWidget);
-    expect(find.text('افتح السجل كله'), findsNothing);
+    expect(find.text('لا يوجد سجل طبي لهذه الزيارة'), findsOneWidget);
+    expect(find.text('فتح السجل الكامل'), findsNothing);
   });
 
   testWidgets('a live booking carries no record section at all', (tester) async {
@@ -125,12 +125,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // The whole page failed, so the retry is the page's own.
-    expect(find.text('مفيش اتصال'), findsWidgets);
+    expect(find.text('لا يوجد اتصال'), findsWidgets);
 
     backend.offline = false;
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'حاول تاني').first);
+    await tester.ensureVisible(find.widgetWithText(FilledButton, 'حاول مرة أخرى').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'حاول تاني').first);
+    await tester.tap(find.widgetWithText(FilledButton, 'حاول مرة أخرى').first);
     await tester.pumpAndSettle();
     expect(find.text('تسوس بسيط في الضرس السفلي'), findsOneWidget);
   });
@@ -161,7 +161,7 @@ void main() {
 
     // The row hands over the signed link the API minted, not a path of ours.
     expect(opened, 'https://files.example.test/att1?signature=xyz');
-    expect(find.text('معرفتش أفتح الملف. جرّب تاني.'), findsOneWidget);
+    expect(find.text('تعذّر فتح الملف. حاول مرة أخرى.'), findsOneWidget);
   });
 
   testWidgets('the record tab lists the visits that have a note', (

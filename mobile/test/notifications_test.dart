@@ -53,10 +53,10 @@ void main() {
 
     // The API's sentences, in the screen's language.
     expect(find.text('تذكير بموعدك'), findsOneWidget);
-    expect(find.text('موعدك في مركز إتقان بكرة الساعة ١٠ صباحًا.'), findsOneWidget);
+    expect(find.text('موعدك في مركز إتقان غدًا الساعة ١٠ صباحًا.'), findsOneWidget);
     // An older row that only carried a payload message still reads.
     expect(
-      find.text('اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.'),
+      find.text('اعتذر الطبيب عن باقي اليوم من الساعة ٥ مساءً.'),
       findsOneWidget,
     );
     // The count beside the title.
@@ -98,7 +98,7 @@ void main() {
     expect(find.text('تم تأكيد حجزك في عيادة سمايل'), findsOneWidget);
     // An event with no sentence from the API reads in the app's own words, and
     // its code never shows on screen.
-    expect(find.text('موعدك اتأجل'), findsOneWidget);
+    expect(find.text('تم تأجيل موعدك'), findsOneWidget);
     expect(find.textContaining('appointment.rescheduled'), findsNothing);
   });
 
@@ -130,7 +130,7 @@ void main() {
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(TextButton, 'علّم الكل كمقروء'));
+    await tester.tap(find.widgetWithText(TextButton, 'تحديد الكل كمقروء'));
     await tester.pumpAndSettle();
 
     expect(
@@ -148,8 +148,8 @@ void main() {
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('الدكتور اعتذر عن اليوم'), findsOneWidget);
-    expect(find.text('موعدك اتلغى'), findsNothing);
+    expect(find.text('اعتذر الطبيب عن هذا اليوم'), findsOneWidget);
+    expect(find.text('تم إلغاء موعدك'), findsNothing);
     expect(find.textContaining('appointment.cancelled'), findsNothing);
   });
 
@@ -184,7 +184,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('موعدك بعد ٢٤ ساعة'), findsOneWidget);
-    expect(find.text('الدكتور اعتذر عن اليوم'), findsOneWidget);
+    expect(find.text('اعتذر الطبيب عن هذا اليوم'), findsOneWidget);
     expect(find.text('المركز هيكون مقفول يوم ٦ يناير'), findsOneWidget);
 
     await expectLater(

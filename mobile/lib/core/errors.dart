@@ -89,6 +89,8 @@ bool isPhoneUnverified(Object error) {
   final String text = error.message;
   if (text.contains('تأكد رقم الموبايل') ||
       text.contains('تأكيد رقم الموبايل') ||
+      text.contains('تأكد رقم الهاتف') ||
+      text.contains('تأكيد رقم الهاتف') ||
       text.contains('رقم الموبايل مش متأكد') ||
       text.contains('الرقم غير مؤكد')) {
     return true;

@@ -61,7 +61,7 @@ void main() {
     test('a 403 with the phone reason is a phone problem, not a closed door', () {
       final error = ApiException(
         statusCode: 403,
-        message: 'تأكد رقم الموبايل الأول قبل الحجز',
+        message: 'تأكد رقم الهاتف الأول قبل الحجز',
         reason: 'phone_unverified',
       );
       expect(isPhoneUnverified(error), isTrue);
@@ -70,7 +70,7 @@ void main() {
     test('the same refusal with no reason is read from its sentence', () {
       final error = ApiException(
         statusCode: 403,
-        message: 'تأكد رقم الموبايل الأول قبل الحجز',
+        message: 'تأكد رقم الهاتف الأول قبل الحجز',
       );
       expect(isPhoneUnverified(error), isTrue);
     });

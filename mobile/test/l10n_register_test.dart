@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// patient would read in an app that is meant to be standard Arabic.
 void main() {
   const List<String> egyptian = <String>[
+    'مفيش',
+    'شغال',
     'مش ',
     'دلوقتي',
     'تقدر',

@@ -124,7 +124,7 @@ void main() {
     expect(find.textContaining('ملاحظة المركز'), findsNothing);
     expect(find.textContaining('rescheduled_to'), findsNothing);
     // The move itself is still stated, in the patient's words.
-    expect(find.textContaining('اتأجل للساعة'), findsOneWidget);
+    expect(find.textContaining('تم تأجيل موعدك'), findsOneWidget);
   });
 
   testWidgets('the money the centre recorded is on the booking', (
@@ -141,7 +141,7 @@ void main() {
     // The ledger's three figures, in the order a patient reads a bill.
     expect(find.text('المبلغ المطلوب'), findsOneWidget);
     expect(find.text('مدفوع'), findsOneWidget);
-    expect(find.text('المتبقي'), findsOneWidget);
+    expect(find.text('المستحق'), findsOneWidget);
     expect(find.text('مدفوع بالكامل'), findsNothing);
   });
 

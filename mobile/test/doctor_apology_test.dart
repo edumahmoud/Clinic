@@ -55,16 +55,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('الدكتور اعتذر عن اليوم'), findsWidgets);
+    expect(find.text('اعتذر الطبيب عن هذا اليوم'), findsWidgets);
     expect(
-      find.text('اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.'),
+      find.text('اعتذر الطبيب عن باقي اليوم من الساعة ٥ مساءً.'),
       findsOneWidget,
     );
-    expect(find.text('مفيش أي مبلغ عليك عن الزيارة دي.'), findsOneWidget);
+    expect(find.text('لا يوجد مبلغ مستحق على هذه الزيارة.'), findsOneWidget);
     // No amount anywhere on the page.
     expect(find.textContaining('٣٥٠'), findsNothing);
-    expect(find.text('أقرب موعد عند نفس الدكتور'), findsOneWidget);
-    expect(find.text('أقرب ميعاد عند دكتور تاني'), findsOneWidget);
+    expect(find.text('أقرب موعد عند نفس الطبيب'), findsOneWidget);
+    expect(find.text('أقرب موعد عند طبيب آخر'), findsOneWidget);
 
     await expectLater(
       find.byType(MaterialApp),
@@ -85,20 +85,20 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
-      find.text('أقرب ميعاد عند دكتور تاني'),
+      find.text('أقرب موعد عند طبيب آخر'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('أقرب ميعاد عند دكتور تاني'));
+    await tester.tap(find.text('أقرب موعد عند طبيب آخر'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlternativesPage), findsOneWidget);
     // Both lists, the one asked for first.
     expect(find.text('د. يوسف فتحي'), findsOneWidget);
     expect(find.text('د. منى فؤاد'), findsOneWidget);
-    expect(find.text('أقرب ميعاد عند دكتور تاني'), findsOneWidget);
-    expect(find.text('أقرب موعد عند نفس الدكتور'), findsOneWidget);
+    expect(find.text('أقرب موعد عند طبيب آخر'), findsOneWidget);
+    expect(find.text('أقرب موعد عند نفس الطبيب'), findsOneWidget);
   });
 
   testWidgets('a booked alternative is handed to the API and confirmed', (
@@ -115,7 +115,7 @@ void main() {
 
     await tester.tap(find.text('د. منى فؤاد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'احجز ده'));
+    await tester.tap(find.widgetWithText(TextButton, 'احجز هذا الموعد'));
     await tester.pumpAndSettle();
 
     // The booking went through the API's own route, with the slot it offered.
@@ -135,8 +135,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('الدكتور اعتذر عن اليوم'), findsNothing);
-    expect(find.text('أقرب موعد عند نفس الدكتور'), findsNothing);
+    expect(find.text('اعتذر الطبيب عن هذا اليوم'), findsNothing);
+    expect(find.text('أقرب موعد عند نفس الطبيب'), findsNothing);
   });
 
   testWidgets('a time taken between the list and the tap is said, then asked '
@@ -158,10 +158,10 @@ void main() {
 
     await tester.tap(find.text('د. منى فؤاد'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'احجز ده'));
+    await tester.tap(find.widgetWithText(TextButton, 'احجز هذا الموعد'));
     await tester.pumpAndSettle();
 
-    expect(find.text('الموعد ده اتحجز قبلك. دي أقرب مواعيد تانية.'), findsOneWidget);
+    expect(find.text('تم حجز هذا الموعد قبلك. هذه أقرب المواعيد المتاحة.'), findsOneWidget);
     // The list was asked for again, not left stale on screen.
     expect(
       backend.requestedPaths

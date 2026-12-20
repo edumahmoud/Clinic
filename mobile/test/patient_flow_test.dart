@@ -135,7 +135,7 @@ void main() {
     await settle(tester);
     // A sentence on the page, in the patient's own Arabic, not a spinner and
     // not the server's English.
-    expect(find.text('حصلت مشكلة، جرّب تاني.'), findsOneWidget);
+    expect(find.text('حدث خطأ. حاول مرة أخرى.'), findsOneWidget);
   });
 
   testWidgets('the birth date is saved and read back under the agreed name', (

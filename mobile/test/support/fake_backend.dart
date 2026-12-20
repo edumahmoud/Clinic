@@ -395,8 +395,8 @@ class FakeBackend {
         'cancel_reason': 'doctor_apology',
         // The centre's own sentence, as the doctor wrote it — the app shows it
         // exactly as it arrives and invents nothing.
-        'cancel_reason_note': 'اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.',
-        'cancel_reason_note_ar': 'اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.',
+        'cancel_reason_note': 'اعتذر الطبيب عن باقي اليوم من الساعة ٥ مساءً.',
+        'cancel_reason_note_ar': 'اعتذر الطبيب عن باقي اليوم من الساعة ٥ مساءً.',
         'cancel_reason_note_en':
             'The doctor apologised for the rest of the day from 5 pm.',
         'cancelled_at': '2026-12-20T09:00:00Z',
@@ -743,7 +743,7 @@ class FakeBackend {
     if (path.startsWith('/marketplace/offerings/') && path.endsWith('/availability')) {
       if (refuseAvailabilityForPhone) {
         return _json(<String, dynamic>{
-          'message': 'تأكد رقم الموبايل الأول قبل الحجز',
+          'message': 'تأكد رقم الهاتف الأول قبل الحجز',
           'reason': 'phone_unverified',
         }, 403);
       }
@@ -1051,7 +1051,7 @@ class FakeBackend {
       }
       if (refuseBookingForPhone) {
         return _json(<String, dynamic>{
-          'message': 'تأكد رقم الموبايل الأول قبل الحجز',
+          'message': 'تأكد رقم الهاتف الأول قبل الحجز',
           'reason': 'phone_unverified',
         }, 403);
       }
@@ -1125,7 +1125,7 @@ class FakeBackend {
           'event_type': 'appointment.reminder_24h',
           'title_ar': 'تذكير بموعدك',
           'title_en': 'A reminder of your visit',
-          'body_ar': 'موعدك في مركز إتقان بكرة الساعة ١٠ صباحًا.',
+          'body_ar': 'موعدك في مركز إتقان غدًا الساعة ١٠ صباحًا.',
           'body_en': 'Your visit at Itqan is tomorrow at 10 am.',
           'appointment_id': 'appt1',
           'read_at': null,
@@ -1135,7 +1135,7 @@ class FakeBackend {
           'id': 'n2',
           'event_type': 'appointment.doctor_apology',
           'payload': <String, dynamic>{
-            'message': 'اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.',
+            'message': 'اعتذر الطبيب عن باقي اليوم من الساعة ٥ مساءً.',
             'appointment_id': 'appt1',
           },
           'read_at': null,

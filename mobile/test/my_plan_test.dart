@@ -110,7 +110,7 @@ void main() {
     await tester.pumpWidget(harness.screen(const MyPlanPage()));
     await tester.pumpAndSettle();
 
-    expect(find.text('مفيش خطة علاج لسه'), findsOneWidget);
+    expect(find.text('لا توجد خطة علاج بعد'), findsOneWidget);
   });
 
   testWidgets('the account carries the way to the plan', (tester) async {
