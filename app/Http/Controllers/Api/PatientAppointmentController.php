@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -40,8 +41,20 @@ final class PatientAppointmentController extends Controller
         $page = DB::table('appointments')
             // The visit and what it costs travel together: the app shows "pay at the
             // centre" on the appointment card, so the answer comes in the same call.
+            // The service and its category come with it for the same reason: a card that
+            // says only "appointment" is not worth showing.
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'appointments.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
-            ->select('appointments.*', 'po.payment_method as payment_method', 'po.state as payment_state')
+            ->select(
+                'appointments.*',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+                'c.name as category_name',
+                'po.payment_method as payment_method',
+                'po.state as payment_state',
+            )
             ->whereIn('patient_id', $patientIds)
             // The history is everything the patient is not going to attend: visits
             // whose time has passed, and visits that were moved or cancelled - a moved
@@ -62,8 +75,17 @@ final class PatientAppointmentController extends Controller
             ->orderBy('starts_at', $past ? 'desc' : 'asc')
             ->paginate($perPage);
 
+        $rows = array_map(static fn (object $row): array => (array) $row, $page->items());
+        $ids = array_map(static fn (array $row): string => (string) $row['id'], $rows);
+
+        $withRecord = $this->appointmentsWithRecord($ids);
+        $history = $this->rescheduleHistory($ids);
+
         return response()->json([
-            'data' => array_map(fn (object $row): array => $this->present((array) $row), $page->items()),
+            'data' => array_map(
+                fn (array $row): array => $this->present($row, $withRecord, $history),
+                $rows,
+            ),
             'meta' => [
                 'total' => $page->total(),
                 'per_page' => $page->perPage(),
@@ -116,15 +138,24 @@ final class PatientAppointmentController extends Controller
             throw new NotFoundHttpException('Appointment not found.');
         }
 
-        return response()->json(['appointment' => $this->present((array) $record)]);
+        $row = (array) $record;
+
+        return response()->json(['appointment' => $this->present(
+            $row,
+            $this->appointmentsWithRecord([(string) $row['id']]),
+            $this->rescheduleHistory([(string) $row['id']]),
+        )]);
     }
 
     /**
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function present(array $row): array
+    private function present(array $row, array $withRecord = [], array $history = []): array
     {
+        $id = (string) $row['id'];
+        $grace = (int) config('clinic.no_show_grace_minutes', 15);
+
         return [
             'id' => (string) $row['id'],
             'provider_id' => (string) $row['provider_id'],
@@ -149,8 +180,80 @@ final class PatientAppointmentController extends Controller
             // A visit that was moved is still the patient's record of it, so the history
             // says what became of it and which visit took its place.
             'status_note' => __('app.appointment_status.'.(string) $row['status']),
-            'replaced_by_id' => $this->replacedBy((string) $row['status'], (string) $row['id']),
+            'replaced_by_id' => $this->replacedBy((string) $row['status'], $id),
+            // A visit that was moved says when, and why, in the patient's own words: the
+            // app shows it on the card instead of leaving an unexplained new time.
+            'rescheduled_at' => $history[$id]['at'] ?? null,
+            'reschedule_reason' => $history[$id]['reason'] ?? null,
+            // The last moment the patient can still arrive before the visit is a no-show:
+            // the visit's own end plus the grace the deployment is configured with.
+            'reschedule_deadline_at' => $this->deadline((string) $row['ends_at'], $grace),
+            'grace_minutes' => $grace,
+            'has_medical_record' => isset($withRecord[$id]),
         ];
+    }
+
+    /**
+     * Which of these visits already have a clinical note, so a card can offer the record
+     * instead of opening an empty screen.
+     *
+     * @param  array<int, string>  $appointmentIds
+     * @return array<string, true>
+     */
+    private function appointmentsWithRecord(array $appointmentIds): array
+    {
+        if ($appointmentIds === []) {
+            return [];
+        }
+
+        $ids = DB::table('medical_records')
+            ->whereIn('appointment_id', $appointmentIds)
+            ->pluck('appointment_id')
+            ->all();
+
+        $map = [];
+
+        foreach ($ids as $id) {
+            $map[(string) $id] = true;
+        }
+
+        return $map;
+    }
+
+    /**
+     * When each of these visits was moved, and why.
+     *
+     * @param  array<int, string>  $appointmentIds
+     * @return array<string, array{at: string, reason: string|null}>
+     */
+    private function rescheduleHistory(array $appointmentIds): array
+    {
+        if ($appointmentIds === []) {
+            return [];
+        }
+
+        $rows = DB::table('appointment_status_history')
+            ->whereIn('appointment_id', $appointmentIds)
+            ->where('to_status', 'rescheduled')
+            ->orderBy('occurred_at')
+            ->get(['appointment_id', 'occurred_at', 'reason']);
+
+        $map = [];
+
+        foreach ($rows as $row) {
+            // The last move wins: a visit that was moved twice reads as its latest move.
+            $map[(string) $row->appointment_id] = [
+                'at' => (string) $row->occurred_at,
+                'reason' => $row->reason === null ? null : (string) $row->reason,
+            ];
+        }
+
+        return $map;
+    }
+
+    private function deadline(string $endsAt, int $graceMinutes): string
+    {
+        return (new DateTimeImmutable($endsAt))->modify('+'.$graceMinutes.' minutes')->format('Y-m-d H:i:s');
     }
 
     /**
