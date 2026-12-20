@@ -341,6 +341,13 @@ const ar = {
   "desk.bookFailed": "تعذّر الحجز. قد يكون الموعد محجوزًا.",
   "desk.changePatient": "تغيير المريض",
   "desk.searchPatients": "بحث عن مريض",
+  "desk.newPatient": "مريض جديد",
+  "desk.newPatientHint": "سجّل اسم المريض ورقم هاتفه، ثم احجز له في الخطوة نفسها.",
+  "desk.patientName": "اسم المريض",
+  "desk.patientPhone": "رقم الهاتف",
+  "desk.createPatient": "تسجيل المريض",
+  "desk.patientFailed": "تعذّر تسجيل المريض.",
+  "desk.existingPatient": "هذا الرقم مسجّل بالفعل، وتم اختيار صاحبه.",
 } as const;
 
 export type MessageKey = keyof typeof ar;
@@ -666,6 +673,13 @@ const en: Record<MessageKey, string> = {
   "desk.bookFailed": "The booking did not go through. The time may already be taken.",
   "desk.changePatient": "Change the patient",
   "desk.searchPatients": "Find a patient",
+  "desk.newPatient": "New patient",
+  "desk.newPatientHint": "Register the patient by name and phone, then book in the same step.",
+  "desk.patientName": "Patient name",
+  "desk.patientPhone": "Phone number",
+  "desk.createPatient": "Register the patient",
+  "desk.patientFailed": "The patient could not be registered.",
+  "desk.existingPatient": "That number is already registered; its patient is selected.",
 };
 
 const dictionaries: Record<Locale, Record<MessageKey, string>> = {

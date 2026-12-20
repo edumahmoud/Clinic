@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * The provider's own patients, searchable by name or phone.
@@ -80,5 +81,78 @@ final class ProviderPatientController extends Controller
                 'last_page' => $page->lastPage(),
             ],
         ]);
+    }
+
+    /**
+     * A patient record the front desk creates for a walk-in.
+     *
+     * Additive to the booking path and separate from the patient's own signup: this row
+     * carries no login (user_id stays null), and the staff member who created it is the
+     * actor. A phone the centre already knows is not duplicated; the existing record is
+     * returned instead, so the desk books the visit against one patient, not two.
+     */
+    public function store(Request $request, string $provider): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $access = new ProviderAccess((string) $user->id);
+        abort_unless(
+            $access->hasRole($provider, 'provider_supervisor') || $access->hasCapability($provider, 'operations'),
+            403,
+            'operations_capability_required',
+        );
+
+        $data = $request->validate([
+            'display_name' => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'date_of_birth' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'email' => ['nullable', 'email', 'max:254'],
+        ]);
+
+        $phone = isset($data['phone']) ? trim((string) $data['phone']) : '';
+
+        if ($phone !== '') {
+            $existing = DB::table('patients')->where('phone', $phone)->whereNull('user_id')->first();
+
+            if ($existing !== null) {
+                /** @var array<string, mixed> $row */
+                $row = (array) $existing;
+
+                return response()->json([
+                    'patient' => [
+                        'id' => (string) $row['id'],
+                        'display_name' => (string) $row['display_name'],
+                        'phone' => $row['phone'] === null ? null : (string) $row['phone'],
+                    ],
+                    'existing' => true,
+                ]);
+            }
+        }
+
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('patients')->insert([
+            'id' => $id,
+            'user_id' => null,
+            'display_name' => (string) $data['display_name'],
+            'date_of_birth' => $data['date_of_birth'] ?? null,
+            'phone' => $phone === '' ? null : $phone,
+            'email' => $data['email'] ?? null,
+            'locale' => 'ar',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return response()->json([
+            'patient' => [
+                'id' => $id,
+                'display_name' => (string) $data['display_name'],
+                'phone' => $phone === '' ? null : $phone,
+            ],
+            'existing' => false,
+        ], 201);
     }
 }

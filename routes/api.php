@@ -329,6 +329,13 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('provider.capability:operations')
                 ->name('providers.patients.index');
 
+            // A walk-in the centre has never seen: the desk registers the record, then
+            // books the visit on it. The record carries no login, so the patient can
+            // claim it later from the app; the staff member is the recorded actor.
+            Route::post('providers/{provider}/patients', [ProviderPatientController::class, 'store'])
+                ->middleware(['provider.capability:operations', 'throttle:30,1'])
+                ->name('providers.patients.store');
+
             // Staff management: supervisor only, on top of active membership, and rate
             // limited because adding a member answers whether an address has an account
             // (P23-08): a throttle is the interim bound until invitations exist.

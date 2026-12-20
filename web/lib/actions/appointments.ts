@@ -179,6 +179,48 @@ export async function searchPatients(provider: string, term: string): Promise<De
   return result.ok ? (result.data.data ?? []) : [];
 }
 
+/** A patient record for a walk-in the centre has never seen.
+ *
+ * The record carries no login; the API returns the existing patient instead of a
+ * duplicate when the phone is already known. */
+export async function createPatient(
+  provider: string,
+  input: { name: string; phone?: string },
+): Promise<{ ok: boolean; patient?: DeskPatient; existing?: boolean; message?: string }> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{
+    patient?: { id: string; display_name: string; phone: string | null };
+    existing?: boolean;
+    reason?: string;
+  }>(`/api/v1/providers/${provider}/patients`, {
+    method: "POST",
+    token,
+    body: {
+      display_name: input.name,
+      phone: input.phone === undefined || input.phone.trim() === "" ? null : input.phone.trim(),
+    },
+  });
+
+  if (!result.ok || result.data.patient === undefined) {
+    return { ok: false, message: failure(result.ok ? 500 : result.status, result.ok ? undefined : result.reason) };
+  }
+
+  return {
+    ok: true,
+    existing: result.data.existing === true,
+    patient: {
+      id: result.data.patient.id,
+      name: result.data.patient.display_name,
+      phone: result.data.patient.phone,
+    },
+  };
+}
+
 /** A visit booked by the desk for a patient.
  *
  * The API authorises this for a member with the operations capability and records the

@@ -47,11 +47,14 @@ export function BookingPicker({
   locale,
   initial,
   initialSelected,
+  onBook,
 }: {
   offerings: OfferingChoice[];
   locale: Locale;
   initial?: { offering: string; timezone: string; slots: Slot[]; taken: Slot[] };
   initialSelected?: string | null;
+  /** Who books. The desk books for a chosen patient; the picker does not care which. */
+  onBook?: (slotId: string) => Promise<{ ok: boolean; reference?: string; message?: string }>;
 }) {
   const t = translator(locale);
   const [pending, start] = useTransition();
@@ -280,7 +283,10 @@ export function BookingPicker({
                 }
 
                 start(async () => {
-                  const result = await bookSlot(offering, selected);
+                  const result =
+                    onBook !== undefined
+                      ? await onBook(selected)
+                      : await bookSlot(offering, selected);
 
                   if (!result.ok) {
                     setError(

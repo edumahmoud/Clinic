@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AppointmentsBoard } from "@/components/appointments-board";
 import { loadAppointments } from "@/lib/actions/appointments";
 import { loadCatalogue, primaryProvider } from "@/lib/catalogue";
+import { buttonClass } from "@/components/ui";
 import { translator } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
@@ -48,9 +50,14 @@ export default async function AppointmentsPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("desk.title")}</h1>
-        <p className="text-sm text-ink-soft">{t("desk.hint")}</p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("desk.title")}</h1>
+          <p className="text-sm text-ink-soft">{t("desk.hint")}</p>
+        </div>
+        <Link href="/app/appointments/book" className={buttonClass("primary", "sm")}>
+          {t("desk.book")}
+        </Link>
       </header>
 
       <AppointmentsBoard
