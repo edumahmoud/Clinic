@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix322.patch",
- "commit_message": "fix322: the clinic sets a doctor's week; the doctor reads it",
+ "patch_file": "fix323.patch",
+ "commit_message": "fix323: the doctor card reads the speciality the centre chose",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 322
+ "attempt": 323
 }
