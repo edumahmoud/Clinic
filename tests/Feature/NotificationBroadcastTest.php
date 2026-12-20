@@ -60,7 +60,13 @@ final class NotificationBroadcastTest extends TestCase
             $starts->addMinutes(30)->format('Y-m-d H:i:s'),
         );
 
-        return compact('provider', 'branch', 'patient_user', 'doctor_user', 'staff_user');
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'patient_user' => $patientUser,
+            'doctor_user' => $doctorUser,
+            'staff_user' => $staffUser,
+        ];
     }
 
     public function test_the_staff_audience_reaches_the_desk_and_not_the_patients(): void
