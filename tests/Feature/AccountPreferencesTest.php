@@ -137,21 +137,21 @@ final class AccountPreferencesTest extends TestCase
         $firstToken = $this->tokenForUser($first);
         $secondToken = $this->tokenForUser($second);
 
-        $this->withHeader('Authorization', 'Bearer '.$firstToken)
+        $this->asAccount($firstToken)
             ->patchJson('/api/v1/auth/me/preferences', ['locale' => 'en', 'accent' => 'ink'])
             ->assertOk();
 
-        $this->withHeader('Authorization', 'Bearer '.$secondToken)
+        $this->asAccount($secondToken)
             ->getJson('/api/v1/auth/me')
             ->assertOk()
             ->assertJsonPath('user.preferences.locale', 'ar')
             ->assertJsonPath('user.preferences.accent', 'brand');
 
-        $this->withHeader('Authorization', 'Bearer '.$secondToken)
+        $this->asAccount($secondToken)
             ->patchJson('/api/v1/auth/me/preferences', ['theme' => 'dark'])
             ->assertOk();
 
-        $this->withHeader('Authorization', 'Bearer '.$firstToken)
+        $this->asAccount($firstToken)
             ->getJson('/api/v1/auth/me')
             ->assertOk()
             ->assertJsonPath('user.preferences.locale', 'en')
@@ -207,6 +207,18 @@ final class AccountPreferencesTest extends TestCase
             ->assertStatus(401);
 
         $this->assertNull(DB::table('users')->where('id', $userId)->value('locale'));
+    }
+
+    /**
+     * Speak as one account. The resolved guard is dropped first: this test client keeps
+     * one application across requests, so a guard would otherwise answer for the
+     * account it already resolved.
+     */
+    private function asAccount(string $token): self
+    {
+        $this->app['auth']->forgetGuards();
+
+        return $this->withHeader('Authorization', 'Bearer '.$token);
     }
 
     private function tokenForUser(string $userId): string
