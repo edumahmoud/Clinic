@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix223.patch",
- "commit_message": "Run the shared date field patch",
+ "patch_file": "fix224.patch",
+ "commit_message": "Run the date field trait patch",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 223
+ "attempt": 224
 }
