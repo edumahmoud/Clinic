@@ -9,7 +9,9 @@ use App\Livewire\BookingPage;
 use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
+use App\Livewire\BroadcastComposer;
 use App\Livewire\DoctorStatistics;
+use App\Livewire\NotificationsScreen;
 use App\Livewire\FinanceScreen;
 use App\Livewire\FirstSignIn;
 use App\Livewire\Login;
@@ -121,5 +123,9 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     // What a doctor did in a period: the doctor's own figures, and the manager's view of
     // any doctor in the centre. One component, one query, the same numbers.
     Route::get('app/stats/{provider}/{doctor?}', DoctorStatistics::class)->name('stats');
+
+    // Everything the centre has told this person. The same inbox for every role.
+    Route::get('app/notifications', NotificationsScreen::class)->name('notifications');
+    Route::get('app/notifications/compose', BroadcastComposer::class)->name('notifications.compose');
     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
 });
