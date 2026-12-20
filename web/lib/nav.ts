@@ -70,7 +70,6 @@ export function navFor(memberships: Membership[], platformAdmin = false): NavGro
         label: "shell.nav.appointments",
         icon: "calendar",
       });
-      items.push({ href: "/app/patients", label: "shell.nav.patients", icon: "patients" });
     }
 
     if (doctor) {
@@ -79,7 +78,6 @@ export function navFor(memberships: Membership[], platformAdmin = false): NavGro
     }
 
     if (money) {
-      items.push({ href: "/app/reports", label: "shell.nav.reports", icon: "reports" });
       items.push({
         href: `/app/finance/${first.provider_id}${branch}`,
         label: "shell.nav.finance",

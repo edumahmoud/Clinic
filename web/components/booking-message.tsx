@@ -21,9 +21,11 @@ function confirmationText(visit: DeskAppointment): string | null {
   const instant = new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(timestamp) ? timestamp : `${timestamp}Z`);
   if (!Number.isFinite(instant.getTime())) return null;
   try {
-    const day = new Intl.DateTimeFormat("ar-EG", { weekday: "long", dateStyle: undefined, year: "numeric", month: "long", day: "numeric", timeZone: branch_timezone }).format(instant);
-    const time = new Intl.DateTimeFormat("ar-EG", { hour: "numeric", minute: "2-digit", timeZone: branch_timezone }).format(instant);
-    const price = new Intl.NumberFormat("ar-EG", { style: "currency", currency: visit.currency }).format(visit.price_minor / 100);
+    // The patient reads Arabic, and the digits are Latin: the same rule the screens
+    // follow, so the message and the desk never disagree about how a number is written.
+    const day = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: branch_timezone }).format(instant);
+    const time = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit", hour12: false, timeZone: branch_timezone }).format(instant);
+    const price = new Intl.NumberFormat("ar-EG-u-nu-latn", { style: "currency", currency: visit.currency }).format(visit.price_minor / 100);
     const field = (value: string) => value.replace(/[\r\n]+/g, " ");
     return ["تم تأكيد حجزك.", `الاسم: ${field(patient_name)}`, `الطبيب: ${field(doctor_name)}`, `اليوم: ${day}`, `الوقت: ${time}`, `السعر: ${price}`, `رقم الحجز: ${field(booking_reference)}`, `الفرع: ${field(branch_name)}`].join("\n");
   } catch {

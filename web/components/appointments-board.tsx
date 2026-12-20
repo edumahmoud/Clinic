@@ -1,5 +1,8 @@
 "use client";
 
+/** How often the board asks again. Named once, so the sentence and the timer agree. */
+const REFRESH_SECONDS = 30;
+
 import clsx from "clsx";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -139,7 +142,7 @@ export function AppointmentsBoard({
       }
     };
 
-    const timer = window.setInterval(tick, 30_000);
+    const timer = window.setInterval(tick, REFRESH_SECONDS * 1000);
     document.addEventListener("visibilitychange", tick);
     window.addEventListener("focus", tick);
 
@@ -362,7 +365,7 @@ export function AppointmentsBoard({
             </button>
           ))}
           <span className="ms-auto self-center text-xs text-ink-muted">
-            {t("desk.count", { count: total })} · {t("desk.autoRefresh")}
+            {t("desk.count", { count: total })} · {t("desk.autoRefresh", { seconds: REFRESH_SECONDS })}
           </span>
         </div>
       </Card>
