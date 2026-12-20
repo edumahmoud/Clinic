@@ -76,13 +76,39 @@ final class ProviderReports
         ksort($byDay);
         ksort($byDoctor);
 
+        // How many visits were paid for and how many are still owed, counted from the
+        // obligation each visit carries: a report never treats an unpaid visit as money,
+        // and a visit with no obligation at all is `unbilled` rather than owing.
+        $byPaymentState = [];
+        $paymentRows = $this->appointmentRows($providerId, $filters)
+            ->leftJoin('payment_obligations as po', function ($join): void {
+                $join->on('po.appointment_id', '=', 'appointments.id')
+                    ->on('po.provider_id', '=', 'appointments.provider_id');
+            })
+            ->selectRaw("coalesce(po.state, 'unbilled') as payment_state")
+            ->selectRaw('count(distinct appointments.id) as appointments')
+            ->groupByRaw("coalesce(po.state, 'unbilled')")
+            ->get();
+
+        foreach ($paymentRows as $paymentRow) {
+            /** @var array<string, mixed> $paymentCell */
+            $paymentCell = (array) $paymentRow;
+            $byPaymentState[(string) $paymentCell['payment_state']] = (int) $paymentCell['appointments'];
+        }
+
+        ksort($byPaymentState);
+
         return [
             'range' => $this->range($filters, $timezones),
             'filters' => [
                 'branch_id' => $filters['branch_id'] ?? null,
                 'doctor_profile_id' => $filters['doctor_profile_id'] ?? null,
             ],
-            'totals' => ['appointments' => $total, 'by_status' => $byStatus],
+            'totals' => [
+                'appointments' => $total,
+                'by_status' => $byStatus,
+                'by_payment_state' => $byPaymentState,
+            ],
             'by_day' => $byDay,
             'by_doctor' => $byDoctor,
             'rows' => array_values($cells),

@@ -238,7 +238,9 @@ final class ReceptionDesk extends Component
         // What the desk typed, never more than is still owed: a collection larger than
         // the debt is a typo, not a payment, and it would leave the ledger claiming the
         // clinic owes the patient money it never agreed to.
-        $amount = $this->amountMinor($this->collectAmount);
+        $amount = trim($this->collectAmount) === ''
+            ? $outstanding
+            : $this->amountMinor($this->collectAmount);
 
         if ($amount === null || $amount <= 0 || $amount > $outstanding) {
             $this->refusal = __('app.desk.amount_invalid');

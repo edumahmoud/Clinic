@@ -9,6 +9,7 @@ use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
 use App\Livewire\FinanceScreen;
+use App\Http\Controllers\ReceiptController;
 use App\Livewire\FirstSignIn;
 use App\Livewire\Login;
 use App\Livewire\MedicalRecordScreen;
@@ -92,6 +93,11 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     // The desk: one branch's day. Which branch a person may open is decided by
     // ProviderAccess inside the component, from the grant, not from the URL.
     Route::get('app/desk/{provider}/{branch?}', ReceptionDesk::class)->name('desk');
+
+    // The receipt for one visit: read from the ledger, print-ready, so the desk can hand
+    // the patient what they paid for.
+    Route::get('app/{provider}/appointments/{appointment}/receipt', [ReceiptController::class, 'show'])
+        ->name('receipt.show');
 
     // The doctor's own list and one visit's note. The list is the caller's own profile;
     // the note's read and write rules are the medical record service's.

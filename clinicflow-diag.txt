@@ -4,136 +4,34 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  ................................................
+  .................................................
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 352 files  
+    PASS   ......................................................... 353 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
+::error file=app/Http/Controllers/ReceiptController.php,line=67,col=0::Access to an undefined property Illuminate\Contracts\Auth\Authenticatable::$id.%0A🪪  property.notFound: https://phpstan.org/error-identifiers/property.notFound%0A💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property
+::error file=app/Http/Controllers/ReceiptController.php,line=137,col=0::Access to an undefined property Illuminate\Contracts\Auth\Authenticatable::$name.%0A🪪  property.notFound: https://phpstan.org/error-identifiers/property.notFound%0A💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property
+ ------ ----------------------------------------------------------------------- 
+  Line   app/Http/Controllers/ReceiptController.php                             
+ ------ ----------------------------------------------------------------------- 
+  67     Access to an undefined property                                        
+         Illuminate\Contracts\Auth\Authenticatable::$id.                        
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+  137    Access to an undefined property                                        
+         Illuminate\Contracts\Auth\Authenticatable::$name.                      
+         🪪  property.notFound                                                  
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
+         efined-property                                                        
+ ------ ----------------------------------------------------------------------- 
 
- [OK] No errors                                                                 
+
+ [ERROR] Found 2 errors                                                         
 
 === tests log (tail) ===
-  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
-  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
-  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
-  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
-  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.02s[39m  
-
-  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m the desk collects the paym…   
-[39;1m  Failed asserting that null is identical to 'تم تسجيل الدفع. الزيارة جاهزة للبدء.'.[39;22m
-
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m176[39m
-    172▕         // the money, and the transition it unlocks is the lifecycle's.
-    173▕         $desk = $this->desk($context);
-    174▕         $desk->collect($appointment, app(ObligationService::class));
-    175▕ 
-  ➜ 176▕         $this->assertSame(__('app.desk.collected'), $desk->notice);
-    177▕         $this->assertNull($desk->refusal);
-    178▕         $this->assertSame(
-    179▕             'paid',
-    180▕             (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
-
-  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m176[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a second collection after…    
-[39;1m  Failed asserting that 0 is identical to 1.[39;22m
-
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
-    212▕         $obligations = app(ObligationService::class);
-    213▕ 
-    214▕         $desk = $this->desk($context);
-    215▕         $desk->collect($appointment, $obligations);
-  ➜ 216▕         $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
-    217▕ 
-    218▕         // The clinic gives the money back and takes it again. The second collection is a
-    219▕         // new ledger entry: the idempotency key moved with the collection, so it is not
-    220▕         // swallowed as a replay of the first.
-
-  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m th… [41;1m BadMethodCallException [49;22m  
-[39;1m  Method App\Livewire\ReceptionDesk::call does not exist.[39;22m
-
-  at [32mvendor/livewire/livewire/src/Component.php[39m:[32m138[39m
-    134▕         if (static::hasMacro($method)) {
-    135▕             return $this->macroCall($method, $params);
-    136▕         }
-    137▕ 
-  ➜ 138▕         throw new BadMethodCallException(sprintf(
-    139▕             'Method %s::%s does not exist.', static::class, $method
-    140▕         ));
-    141▕     }
-    142▕
-
-      [2m+1 vendor frames [22m
-  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m394[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m an… [41;1m BadMethodCallException [49;22m  
-[39;1m  Method App\Livewire\ReceptionDesk::call does not exist.[39;22m
-
-  at [32mvendor/livewire/livewire/src/Component.php[39m:[32m138[39m
-    134▕         if (static::hasMacro($method)) {
-    135▕             return $this->macroCall($method, $params);
-    136▕         }
-    137▕ 
-  ➜ 138▕         throw new BadMethodCallException(sprintf(
-    139▕             'Method %s::%s does not exist.', static::class, $method
-    140▕         ));
-    141▕     }
-    142▕
-
-      [2m+1 vendor frames [22m
-  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m435[39;22m
-
-
-  [90mTests:[39m    [31;1m4 failed[39;22m[90m,[39m[39m [39m[32;1m530 passed[39;22m[90m (2282 assertions)[39m
-  [90mDuration:[39m [39m22.94s[39m
-
+no tests log
 === smoke log (tail) ===
 no smoke log

@@ -116,6 +116,10 @@
                                         @endif
 
                                         <span class="row" style="justify-content: flex-end;">
+                                            <a class="btn btn-secondary btn-sm"
+                                               href="{{ route('receipt.show', ['provider' => $provider, 'appointment' => $appointment['id']]) }}"
+                                               target="_blank" rel="noopener">{{ __('app.receipt.title') }}</a>
+
                                             @if ($appointment['can_collect'])
                                                 @if ($collecting === $appointment['id'])
                                                     <span class="row" style="gap:8px;align-items:center;">

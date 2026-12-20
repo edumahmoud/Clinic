@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers;
+
+use App\Authorization\ProviderAccess;
+use App\Models\User;
+use App\Support\Branding;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * The receipt for one visit, as the clinic hands it over.
+ *
+ * It is read from the ledger - `payment_transactions` - and never from a computed
+ * column: the receipt says what was actually collected, by whom and how, so a figure
+ * that was never confirmed at the desk cannot appear on a piece of paper the patient
+ * keeps. A visit still owing money prints with the amount due, which is the point of
+ * printing it at the counter.
+ *
+ * Served as a print-ready page: the browser's own "print to PDF" makes the file, so the
+ * deployment needs no PDF engine. The numbers, not the format, are what the patient
+ * takes away.
+ */
+final class ReceiptController extends Controller
+{
+    public function show(Request $request, string $provider, string $appointment): Response
+    {
+        $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        $record = DB::table('appointments as a')
+            ->join('providers as p', 'p.id', '=', 'a.provider_id')
+            ->join('branches as b', function ($join): void {
+                $join->on('b.id', '=', 'a.branch_id')->on('b.provider_id', '=', 'a.provider_id');
+            })
+            ->leftJoin('patients as pa', 'pa.id', '=', 'a.patient_id')
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.id', $appointment)
+            ->first([
+                'a.*',
+                'p.name as provider_name',
+                'b.name as branch_name',
+                'b.city as branch_city',
+                'pa.display_name as patient_name',
+                'du.name as doctor_name',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+            ]);
+
+        if ($record === null) {
+            throw new NotFoundHttpException('Appointment not found.');
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $record;
+
+        $access = new ProviderAccess((string) $user->id);
+
+        if (
+            ! $access->hasCapability($provider, 'finance')
+            && ! $access->mayActOnBranch($provider, 'operations', (string) $row['branch_id'])
+        ) {
+            abort(403);
+        }
+
+        $obligation = DB::table('payment_obligations')
+            ->where('provider_id', $provider)
+            ->where('appointment_id', $appointment)
+            ->orderByDesc('created_at')
+            ->first();
+
+        /** @var array<string, mixed> $obligationRow */
+        $obligationRow = $obligation === null ? [] : (array) $obligation;
+
+        $entries = [];
+
+        if ($obligation !== null) {
+            $entries = DB::table('payment_transactions as t')
+                ->leftJoin('users as u', 'u.id', '=', 't.actor_user_id')
+                ->where('t.obligation_id', (string) $obligationRow['id'])
+                ->orderBy('t.occurred_at')
+                ->get(['t.type', 't.amount_minor', 't.method', 't.occurred_at', 'u.name as actor_name'])
+                ->map(static fn (object $entry): array => [
+                    'type' => (string) ((array) $entry)['type'],
+                    'amount_minor' => (int) ((array) $entry)['amount_minor'],
+                    'method' => (string) ((array) $entry)['method'],
+                    'occurred_at' => (string) ((array) $entry)['occurred_at'],
+                    'actor_name' => ((array) $entry)['actor_name'] === null ? null : (string) ((array) $entry)['actor_name'],
+                ])
+                ->all();
+        }
+
+        $paid = 0;
+        $refunded = 0;
+
+        foreach ($entries as $entry) {
+            if ($entry['type'] === 'refund') {
+                $refunded += $entry['amount_minor'];
+            } else {
+                $paid += $entry['amount_minor'];
+            }
+        }
+
+        $amount = (int) ($obligationRow['amount_minor'] ?? (int) $row['price_minor']);
+
+        return response()->view('receipt', [
+            'providerId' => $provider,
+            'logoUrl' => Branding::logoUrl($provider),
+            'providerName' => (string) $row['provider_name'],
+            'branchName' => (string) $row['branch_name'],
+            'branchCity' => $row['branch_city'] === null ? null : (string) $row['branch_city'],
+            'patientName' => $row['patient_name'] === null ? null : (string) $row['patient_name'],
+            'doctorName' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
+            'serviceName' => $row['service_name_ar'] === null
+                ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
+                : (string) $row['service_name_ar'],
+            'startsAt' => (string) $row['starts_at'],
+            'bookingReference' => $row['booking_reference'] === null ? (string) $row['id'] : (string) $row['booking_reference'],
+            'receiptNumber' => 'R-'.strtoupper(substr((string) $row['id'], 0, 8)),
+            'currency' => (string) ($obligationRow['currency'] ?? $row['currency']),
+            'amount' => $amount,
+            'paid' => $paid,
+            'refunded' => $refunded,
+            'remaining' => max(0, $amount - ($paid - $refunded)),
+            'method' => (string) ($obligationRow['payment_method'] ?? 'cash'),
+            'entries' => $entries,
+            'printedBy' => (string) $user->name,
+            'printedAt' => now(),
+        ]);
+    }
+}

@@ -390,14 +390,19 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->actingAsMember($context, ['operations', 'finance']);
 
         // A part of what is owed, on a card, with a note the desk typed.
-        $this->desk($context)
-            ->call('startCollect', $appointment)
-            ->assertSet('collecting', $appointment)
-            ->set('collectAmount', '100.00')
-            ->set('collectMethod', 'visa')
-            ->set('collectNote', 'دفع جزء بالكارد')
-            ->call('collect', $appointment)
-            ->assertSet('collecting', null);
+        $desk = $this->desk($context);
+        $desk->startCollect($appointment, app(ObligationService::class));
+
+        $this->assertSame($appointment, $desk->collecting);
+        $this->assertSame('250.00', $desk->collectAmount, 'The field opens at what is still owed.');
+
+        $desk->collectAmount = '100.00';
+        $desk->collectMethod = 'visa';
+        $desk->collectNote = 'دفع جزء بالكارد';
+        $desk->collect($appointment, app(ObligationService::class));
+
+        $this->assertNull($desk->refusal);
+        $this->assertNull($desk->collecting, 'The panel closes once the money is recorded.');
 
         $transaction = DB::table('payment_transactions')
             ->where('obligation_id', $obligation)
@@ -431,11 +436,12 @@ final class PaymentBeforeVisitTest extends TestCase
 
         $this->actingAsMember($context, ['operations', 'finance']);
 
-        $this->desk($context)
-            ->call('startCollect', $appointment)
-            ->set('collectAmount', '9999')
-            ->call('collect', $appointment);
+        $desk = $this->desk($context);
+        $desk->startCollect($appointment, app(ObligationService::class));
+        $desk->collectAmount = '9999';
+        $desk->collect($appointment, app(ObligationService::class));
 
+        $this->assertSame(__('app.desk.amount_invalid'), $desk->refusal);
         $this->assertSame(
             0,
             DB::table('payment_transactions')->where('obligation_id', $obligation)->count(),
@@ -444,5 +450,44 @@ final class PaymentBeforeVisitTest extends TestCase
             'unpaid',
             (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'),
         );
+    }
+
+    public function test_the_receipt_is_read_from_the_ledger_and_prints_what_was_collected(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        // Part of the money at the desk, on a card.
+        $desk = $this->desk($context);
+        $desk->startCollect($appointment, app(ObligationService::class));
+        $desk->collectAmount = '100.00';
+        $desk->collectMethod = 'visa';
+        $desk->collect($appointment, app(ObligationService::class));
+
+        $response = $this->get('/app/'.$context['provider'].'/appointments/'.$appointment.'/receipt');
+
+        $response->assertOk();
+        $response->assertSee(__('app.receipt.title'));
+        // The amount taken, as the ledger has it - and never a figure nobody collected.
+        $response->assertSee('100.00');
+        $response->assertSee(__('app.receipt.types.payment'));
+
+        $this->assertSame(
+            10000,
+            (int) DB::table('payment_transactions')->where('obligation_id', $obligation)->sum('amount_minor'),
+        );
+    }
+
+    public function test_a_member_without_the_money_grants_cannot_open_the_receipt(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+
+        $this->actingAsMember($context, ['operations']);
+
+        $this->get('/app/'.$context['provider'].'/appointments/'.$appointment.'/receipt')->assertForbidden();
     }
 }
