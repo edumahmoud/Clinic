@@ -8,6 +8,7 @@ use App\Livewire\PlatformBootstrap;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -51,7 +52,7 @@ final class PlatformBootstrapTest extends TestCase
 
     private function makePlatformAdmin(): string
     {
-        $id = (string) \Illuminate\Support\Str::uuid();
+        $id = (string) Str::uuid();
 
         DB::table('users')->insert([
             'id' => $id,
@@ -61,7 +62,7 @@ final class PlatformBootstrapTest extends TestCase
         ]);
 
         DB::table('platform_role_assignments')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'user_id' => $id,
             'role' => 'platform_admin',
             'status' => 'active',

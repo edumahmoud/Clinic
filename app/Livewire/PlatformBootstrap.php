@@ -94,7 +94,7 @@ final class PlatformBootstrap extends Component
 
         $user = User::query()->findOrFail($userId);
 
-        Auth::guard('web')->login($user);
+        Auth::login($user);
 
         $this->redirectRoute('password.change');
     }
