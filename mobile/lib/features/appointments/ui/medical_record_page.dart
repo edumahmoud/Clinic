@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/appointment_view.dart';
 import '../models/appointment.dart';
+import 'medical_orders_list.dart';
 
 /// One visit's clinical note, on a page of its own.
 ///
@@ -19,6 +20,7 @@ class MedicalRecordPage extends StatefulWidget {
     required this.view,
     this.initial,
     this.initialAttachments,
+    this.initialOrders,
     super.key,
   });
 
@@ -28,6 +30,7 @@ class MedicalRecordPage extends StatefulWidget {
   /// not ask the API for the same thing twice.
   final MedicalRecord? initial;
   final List<MedicalRecordAttachment>? initialAttachments;
+  final List<MedicalOrder>? initialOrders;
 
   @override
   State<MedicalRecordPage> createState() => _MedicalRecordPageState();
@@ -40,6 +43,7 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
   MedicalRecord? _record;
   List<MedicalRecordAttachment> _attachments =
       const <MedicalRecordAttachment>[];
+  List<MedicalOrder> _orders = const <MedicalOrder>[];
 
   @override
   void didChangeDependencies() {
@@ -50,8 +54,9 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
         _load();
       } else {
         _record = widget.initial;
-        if (widget.initialAttachments == null) {
-          // The note came with the caller; the files did not.
+        _orders = widget.initialOrders ?? const <MedicalOrder>[];
+        if (widget.initialAttachments == null || widget.initialOrders == null) {
+          // The note came with the caller; the files and the orders may not.
           _loadAttachments();
         } else {
           _attachments = widget.initialAttachments!;
@@ -76,12 +81,16 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
           : await scope.appointments.attachments(
               widget.view.appointment.id,
             );
+      final orders = await scope.appointments.orders(
+        widget.view.appointment.id,
+      );
       if (!mounted) {
         return;
       }
       setState(() {
         _record = record;
         _attachments = attachments;
+        _orders = orders;
         _loading = false;
       });
     } catch (error) {
@@ -101,7 +110,11 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
       _error = null;
     });
     try {
-      final attachments = await AppScope.of(context).appointments.attachments(
+      final scope = AppScope.of(context);
+      final attachments = await scope.appointments.attachments(
+        widget.view.appointment.id,
+      );
+      final orders = await scope.appointments.orders(
         widget.view.appointment.id,
       );
       if (!mounted) {
@@ -109,6 +122,7 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
       }
       setState(() {
         _attachments = attachments;
+        _orders = orders;
         _loading = false;
       });
     } catch (error) {
@@ -199,6 +213,17 @@ class _MedicalRecordPageState extends State<MedicalRecordPage> {
                       ),
                     ),
                   ],
+                  const SizedBox(height: AppSpacing.xl),
+                  Text(
+                    l10n.t('record.orders'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  MedicalOrdersList(orders: _orders),
                   if (_attachments.isNotEmpty) ...<Widget>[
                     const SizedBox(height: AppSpacing.xl),
                     Text(

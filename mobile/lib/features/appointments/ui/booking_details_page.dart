@@ -147,7 +147,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           _Notice(
             icon: Icons.timer_outlined,
             title: l10n.t('appointments.graceNote', <String, Object?>{
-              'minutes': appointment.graceMinutes ?? 15,
+              'minutes': appointment.graceMinutes!,
             }),
             tone: AppColors.caution,
             background: AppColors.cautionSoft,
@@ -160,7 +160,7 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             icon: Icons.event_busy_outlined,
             title: l10n.t('appointments.noShowTitle'),
             body: l10n.t('appointments.noShowBody', <String, Object?>{
-              'minutes': appointment.graceMinutes ?? 15,
+              'minutes': appointment.graceMinutes ?? 0,
             }),
             tone: AppColors.danger,
             background: AppColors.dangerSoft,
@@ -323,9 +323,14 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
       final l10n = L10n.of(context);
       // The API refuses a cancellation inside its window with a 422 and a reason;
       // the patient is told the rule, not the reason code.
-      final message = error.isValidation
+      // The deadline is the API's, not the app's: it is shown when it was
+      // sent, and the rule without a time when it was not.
+      final deadline = _view?.appointment.cancelDeadline;
+      final message = !error.isValidation
+          ? error.message
+          : deadline == null
           ? '${l10n.t('appointments.cancelRefused')} ${l10n.t('appointments.cancelWindow')}'
-          : error.message;
+          : '${l10n.t('appointments.cancelRefused')} ${l10n.t('appointments.cancelWindowAt', <String, Object?>{'time': formatDayTime(deadline, Localizations.localeOf(context).languageCode)})}';
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
     }

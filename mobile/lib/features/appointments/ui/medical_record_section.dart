@@ -9,6 +9,7 @@ import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/appointment_view.dart';
 import '../models/appointment.dart';
+import 'medical_orders_list.dart';
 import 'medical_record_page.dart';
 
 /// One visit's clinical note, inside the appointment it belongs to.
@@ -32,6 +33,7 @@ class _MedicalRecordSectionState extends State<MedicalRecordSection> {
   MedicalRecord? _record;
   List<MedicalRecordAttachment> _attachments =
       const <MedicalRecordAttachment>[];
+  List<MedicalOrder> _orders = const <MedicalOrder>[];
 
   @override
   void didChangeDependencies() {
@@ -59,12 +61,18 @@ class _MedicalRecordSectionState extends State<MedicalRecordSection> {
           : await scope.appointments.attachments(
               widget.view.appointment.id,
             );
+      // What the doctor ordered belongs to the visit, not to the note, so it
+      // is asked for whether the note is written yet or not.
+      final orders = await scope.appointments.orders(
+        widget.view.appointment.id,
+      );
       if (!mounted) {
         return;
       }
       setState(() {
         _record = record;
         _attachments = attachments;
+        _orders = orders;
         _loading = false;
       });
     } catch (error) {
@@ -166,6 +174,19 @@ class _MedicalRecordSectionState extends State<MedicalRecordSection> {
                 style: const TextStyle(fontSize: 12, color: AppColors.muted),
               ),
             ],
+            if (_orders.isNotEmpty) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                l10n.t('record.orders'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.muted,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              MedicalOrdersList(orders: _orders, dense: true),
+            ],
             if (_attachments.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppSpacing.md),
               Text(
@@ -194,6 +215,7 @@ class _MedicalRecordSectionState extends State<MedicalRecordSection> {
                       view: widget.view,
                       initial: _record,
                       initialAttachments: _attachments,
+                      initialOrders: _orders,
                     ),
                   ),
                 ),

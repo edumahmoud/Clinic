@@ -245,6 +245,9 @@ class FakeBackend {
       'price_minor': 35000,
       'currency': 'EGP',
       'booking_reference': past ? 'BK-PAST' : 'BK-1001',
+      'has_medical_record': past,
+      if (replacedById != null)
+        'reschedule_deadline_at': '2027-03-11T06:00:00Z',
       'doctor_name': 'د. منى فؤاد',
       'doctor_specialty': 'تقويم أسنان',
       'doctor_photo_url': 'doctors/photo-1.jpg',
@@ -592,6 +595,41 @@ class FakeBackend {
           'current_page': 1,
           'last_page': 1,
         },
+      });
+    }
+    if (path.startsWith('/me/appointments/') &&
+        path.endsWith('/orders')) {
+      final id = path.split('/')[3];
+      if (id != 'appt-past' && !(completed && id == 'appt-done')) {
+        return _json(<String, dynamic>{'data': <Map<String, dynamic>>[]});
+      }
+      return _json(<String, dynamic>{
+        'data': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'ord1',
+            'appointment_id': id,
+            'type': 'imaging',
+            'title': 'أشعة بانوراما',
+            'notes': 'قبل تركيب الحشوة الدائمة.',
+            'status': 'completed',
+            'visible_to_patient': true,
+            'ordered_by': 'u2',
+            'created_at': '2026-12-11T10:20:00+00:00',
+            'completed_at': '2026-12-11T11:40:00+00:00',
+          },
+          <String, dynamic>{
+            'id': 'ord2',
+            'appointment_id': id,
+            'type': 'lab',
+            'title': 'تحليل سكر صائم',
+            'notes': null,
+            'status': 'requested',
+            'visible_to_patient': true,
+            'ordered_by': 'u2',
+            'created_at': '2026-12-11T10:25:00+00:00',
+            'completed_at': null,
+          },
+        ],
       });
     }
     if (path.startsWith('/me/appointments/') &&

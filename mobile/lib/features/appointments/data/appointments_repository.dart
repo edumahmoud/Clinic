@@ -123,6 +123,27 @@ class AppointmentsRepository {
     }
   }
 
+  /// What the doctor ordered for a visit: tests, imaging, procedures. The API
+  /// answers with the visit's own list, and a visit with none is an empty one.
+  Future<List<MedicalOrder>> orders(String appointmentId) async {
+    try {
+      final json = await _api.get('/me/appointments/$appointmentId/orders');
+      final raw = json['data'] ?? json['orders'] ?? json;
+      if (raw is! List) {
+        return const <MedicalOrder>[];
+      }
+      return raw
+          .whereType<Map<String, dynamic>>()
+          .map(MedicalOrder.fromJson)
+          .toList(growable: false);
+    } on ApiException catch (error) {
+      if (error.isNotFound) {
+        return const <MedicalOrder>[];
+      }
+      rethrow;
+    }
+  }
+
   List<Map<String, dynamic>> _mapList(Object? value) {
     if (value is! List) {
       return const <Map<String, dynamic>>[];

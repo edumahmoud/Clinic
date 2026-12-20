@@ -21,6 +21,8 @@ class Appointment {
     this.doctorName,
     this.doctorSpecialty,
     this.doctorPhotoUrl,
+    this.cancelDeadline,
+    this.hasMedicalRecord,
   });
 
   final String id;
@@ -60,6 +62,16 @@ class Appointment {
   final String? doctorSpecialty;
   final String? doctorPhotoUrl;
 
+  /// The last moment the API says this booking can be cancelled. Null when it
+  /// does not say, and the screen then states the rule without a time of its
+  /// own: the app never works the deadline out for itself.
+  final DateTime? cancelDeadline;
+
+  /// Whether this visit already has a clinical note, as the API reports it. Null
+  /// on a deployment that does not send the flag, and then the note is asked
+  /// for once instead.
+  final bool? hasMedicalRecord;
+
   bool get isLive => const <String>{
     'pending_approval',
     'awaiting_payment',
@@ -89,8 +101,14 @@ class Appointment {
         (json['replaced_by_id'] as String?) ??
         (json['rescheduled_to_id'] as String?),
     rescheduledTo: DateTime.tryParse(
-      '${json['rescheduled_to_at'] ?? json['rescheduled_at'] ?? json['moved_to_at'] ?? ''}',
+      '${json['rescheduled_at'] ?? json['rescheduled_to_at'] ?? json['moved_to_at'] ?? ''}',
     )?.toLocal(),
+    cancelDeadline: DateTime.tryParse(
+      '${json['reschedule_deadline_at'] ?? json['cancellation_deadline_at'] ?? ''}',
+    )?.toLocal(),
+    hasMedicalRecord: json['has_medical_record'] is bool
+        ? json['has_medical_record'] as bool
+        : null,
     reason:
         (json['reschedule_reason'] as String?) ??
         (json['cancellation_reason'] as String?) ??
@@ -285,4 +303,54 @@ String? _firstText(Map<String, dynamic> json, List<String> keys) {
     }
   }
   return null;
+}
+
+/// One thing the doctor ordered for a visit: a lab test, imaging, or a
+/// procedure. The centre records it, and the patient reads it with the note.
+class MedicalOrder {
+  const MedicalOrder({
+    required this.id,
+    required this.appointmentId,
+    required this.type,
+    required this.title,
+    this.notes,
+    this.status = 'requested',
+    this.createdAt,
+    this.completedAt,
+  });
+
+  final String id;
+  final String appointmentId;
+
+  /// `lab`, `imaging` or `procedure`.
+  final String type;
+  final String title;
+  final String? notes;
+
+  /// `requested`, `completed` or `cancelled`.
+  final String status;
+  final DateTime? createdAt;
+  final DateTime? completedAt;
+
+  factory MedicalOrder.fromJson(Map<String, dynamic> json) => MedicalOrder(
+    id: '${json['id']}',
+    appointmentId: '${json['appointment_id'] ?? ''}',
+    type: '${json['type'] ?? ''}',
+    title: (json['title'] as String?)?.trim() ?? '',
+    notes: (json['notes'] as String?)?.trim(),
+    status: '${json['status'] ?? 'requested'}',
+    createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
+    completedAt: DateTime.tryParse('${json['completed_at'] ?? ''}'),
+  );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'id': id,
+    'appointment_id': appointmentId,
+    'type': type,
+    'title': title,
+    'notes': notes,
+    'status': status,
+    'created_at': createdAt?.toIso8601String(),
+    'completed_at': completedAt?.toIso8601String(),
+  };
 }

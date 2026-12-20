@@ -27,7 +27,6 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
   bool _loading = true;
   Object? _error;
   List<AppointmentView> _views = const <AppointmentView>[];
-  final Map<String, MedicalRecord> _records = <String, MedicalRecord>{};
 
   @override
   void didChangeDependencies() {
@@ -50,42 +49,53 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
         scope.marketplace,
         Localizations.localeOf(context).languageCode,
       ).resolveAll(page.value);
-      // One request per past visit, a few at a time: a note is what makes a
-      // visit belong here, and the API only tells us per appointment.
-      final records = <String, MedicalRecord>{};
-      const int batch = 4;
-      for (int i = 0; i < views.length; i += batch) {
-        final slice = views.skip(i).take(batch);
-        final found = await Future.wait(
-          slice.map(
-            (AppointmentView view) => scope.appointments
-                .record(view.appointment.id)
-                .then(
-                  (MedicalRecord? record) =>
-                      MapEntry<String, MedicalRecord?>(view.appointment.id, record),
-                ),
-          ),
-        );
-        for (final entry in found) {
-          final record = entry.value;
-          if (record != null) {
-            records[entry.key] = record;
+      // The API says which visits have a note, so the list is built from that
+      // flag: no request per visit, and a visit the doctor has not written up
+      // yet simply is not here.
+      final known = views
+          .where(
+            (AppointmentView view) =>
+                view.appointment.hasMedicalRecord == true,
+          )
+          .toList(growable: false);
+      final unknown = views
+          .where(
+            (AppointmentView view) => view.appointment.hasMedicalRecord == null,
+          )
+          .toList(growable: false);
+      final withNote = <AppointmentView>[...known];
+      if (unknown.isNotEmpty) {
+        // A deployment that does not send the flag still gets an honest list:
+        // one ask per visit, a few at a time.
+        const int batch = 4;
+        for (int i = 0; i < unknown.length; i += batch) {
+          final slice = unknown.skip(i).take(batch);
+          final found = await Future.wait(
+            slice.map(
+              (AppointmentView view) => scope.appointments
+                  .record(view.appointment.id)
+                  .then(
+                    (MedicalRecord? record) =>
+                        MapEntry<AppointmentView, bool>(view, record != null),
+                  ),
+            ),
+          );
+          for (final entry in found) {
+            if (entry.value) {
+              withNote.add(entry.key);
+            }
           }
         }
+        withNote.sort(
+          (AppointmentView a, AppointmentView b) =>
+              b.appointment.startsAt.compareTo(a.appointment.startsAt),
+        );
       }
       if (!mounted) {
         return;
       }
       setState(() {
-        _records
-          ..clear()
-          ..addAll(records);
-        _views = views
-            .where(
-              (AppointmentView view) =>
-                  records.containsKey(view.appointment.id),
-            )
-            .toList(growable: false);
+        _views = withNote;
         _loading = false;
       });
     } catch (error) {
@@ -157,7 +167,7 @@ class _MedicalRecordTabState extends State<MedicalRecordTab> {
                                 MaterialPageRoute<void>(
                                   builder: (_) => MedicalRecordPage(
                                     view: view,
-                                    initial: _records[view.appointment.id],
+                                    initial: null,
                                   ),
                                 ),
                               ),

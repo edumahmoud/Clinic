@@ -60,16 +60,25 @@ void main() {
     expect(find.text('تسوس بسيط في الضرس السفلي'), findsOneWidget);
     expect(find.text('تنظيف وحشوة، ومتابعة بعد أسبوعين.'), findsOneWidget);
     expect(find.textContaining('اتعدّل'), findsOneWidget);
-    // The files, by name and size.
+
+    // Everything the visit carries, reached the way a patient reaches it.
+    final Finder scroll = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('افتح السجل كله'),
+      200,
+      scrollable: scroll,
+    );
+    await tester.pumpAndSettle();
+    // What the doctor ordered, and the files he attached.
+    expect(find.text('الفحوصات والتحاليل'), findsOneWidget);
+    expect(find.text('أشعة بانوراما'), findsOneWidget);
+    expect(find.text('تحليل سكر صائم'), findsOneWidget);
+    expect(find.text('تم'), findsOneWidget);
+    expect(find.text('مطلوب'), findsOneWidget);
     expect(find.text('أشعة بانوراما.pdf'), findsOneWidget);
     expect(find.text('الضرس-بعد-الحشو.jpg'), findsOneWidget);
     expect(find.text('٢٤٣ كيلو'), findsOneWidget);
     expect(find.text('١٫٣ ميجا'), findsOneWidget);
-    expect(find.text('افتح السجل كله'), findsOneWidget);
-
-    // The section is what the patient came for, so the shot is of it.
-    await tester.drag(find.byType(ListView), const Offset(0, -300));
-    await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/56_details_record_ar.png'),
@@ -171,8 +180,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MedicalRecordPage), findsOneWidget);
-    // The note the list already read is shown without asking again.
     expect(find.text('تسوس بسيط في الضرس السفلي'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('أشعة بانوراما.pdf'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('أشعة بانوراما.pdf'), findsOneWidget);
   });
 
