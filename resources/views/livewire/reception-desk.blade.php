@@ -68,18 +68,18 @@
                         <tbody>
                             @foreach ($appointments as $appointment)
                                 <tr wire:key="appointment-{{ $appointment['id'] }}">
-                                    <td class="num nowrap">{{ $appointment['time'] }}</td>
+                                    <td class="num nowrap" data-label="{{ __('app.time') }}">{{ $appointment['time'] }}</td>
                                     <td>
                                         {{ $appointment['patient_name'] }}
                                         @if (($appointment['service_name'] ?? null) !== null)
                                             <small class="muted">{{ $appointment['service_name'] }}@if (($appointment['category_name'] ?? null) !== null) · {{ $appointment['category_name'] }}@endif</small>
                                         @endif
                                     </td>
-                                    <td>{{ $appointment['doctor_name'] }}</td>
+                                    <td data-label="{{ __('app.doctor') }}">{{ $appointment['doctor_name'] }}</td>
                                     @if ($branch === null)
-                                        <td>{{ $appointment['branch_name'] }}</td>
+                                        <td data-label="{{ __('app.branch') }}">{{ $appointment['branch_name'] }}</td>
                                     @endif
-                                    <td class="num nowrap"><span class="code">{{ $appointment['reference'] }}</span></td>
+                                    <td class="num nowrap" data-label="{{ __('app.desk.reference') }}"><span class="code">{{ $appointment['reference'] }}</span></td>
                                     <td>
                                         <x-ui.badge :variant="match ($appointment['status']) {
                                             'confirmed' => 'info',
@@ -90,7 +90,7 @@
                                             {{ __('app.appointment_status.'.$appointment['status']) }}
                                         </x-ui.badge>
                                     </td>
-                                    <td class="cell-actions">
+                                    <td class="cell-actions" data-label="{{ __('app.next_step') }}">
                                         @if ($appointment['payment_state'] !== null && ! in_array($appointment['payment_state'], ['paid', 'void'], true))
                                             <span class="who" style="text-align: end; margin-bottom: 6px;">
                                                 <strong>{{ __('app.desk.due') }} <span class="num">{{ $appointment['amount_due'] }}</span></strong>

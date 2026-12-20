@@ -69,10 +69,10 @@
                     <tbody>
                         @foreach ($branches as $branch)
                             <tr wire:key="branch-{{ $branch['id'] }}">
-                                <td>{{ $branch['code'] }}</td>
-                                <td>{{ $branch['name'] }}</td>
-                                <td>{{ $branch['city'] ?? '—' }}</td>
-                                <td>{{ $branch['timezone'] }}</td>
+                                <td data-label="{{ __('app.admin.code') }}">{{ $branch['code'] }}</td>
+                                <td data-label="{{ __('app.branch') }}">{{ $branch['name'] }}</td>
+                                <td data-label="{{ __('app.admin.city') }}">{{ $branch['city'] ?? '—' }}</td>
+                                <td data-label="{{ __('app.admin.timezone') }}">{{ $branch['timezone'] }}</td>
                                 <td>
                                     <x-ui.badge :variant="$branch['status'] === 'active' ? 'ok' : 'neutral'">
                                         {{ __('app.statuses.'.$branch['status']) }}
@@ -132,10 +132,10 @@
                     <tbody>
                         @foreach ($services as $service)
                             <tr wire:key="service-{{ $service['id'] }}">
-                                <td>{{ $service['code'] }}</td>
-                                <td>{{ $service['name_ar'] }}</td>
-                                <td>{{ $service['name_en'] }}</td>
-                                <td class="num">{{ $service['duration'] }}</td>
+                                <td data-label="{{ __('app.admin.code') }}">{{ $service['code'] }}</td>
+                                <td data-label="{{ __('app.admin.name_ar') }}">{{ $service['name_ar'] }}</td>
+                                <td data-label="{{ __('app.admin.name_en') }}">{{ $service['name_en'] }}</td>
+                                <td class="num" data-label="{{ __('app.admin.duration') }}">{{ $service['duration'] }}</td>
                                 <td>
                                     <x-ui.badge :variant="$service['status'] === 'active' ? 'ok' : 'neutral'">
                                         {{ __('app.statuses.'.$service['status']) }}

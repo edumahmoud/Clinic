@@ -53,11 +53,11 @@
                     <tbody>
                         @foreach ($totals as $total)
                             <tr wire:key="total-{{ $total['currency'] }}">
-                                <td>{{ $total['currency'] }}</td>
-                                <td class="money">{{ \App\Support\Display::money($total['collected_minor']) }}</td>
-                                <td class="money">{{ \App\Support\Display::money($total['refunded_minor']) }}</td>
-                                <td class="money"><strong>{{ \App\Support\Display::money($total['net_minor']) }}</strong></td>
-                                <td class="num">{{ \App\Support\Display::number($total['entries']) }}</td>
+                                <td data-label="{{ __('app.finance.currency') }}">{{ $total['currency'] }}</td>
+                                <td class="money" data-label="{{ __('app.finance.collected') }}">{{ \App\Support\Display::money($total['collected_minor']) }}</td>
+                                <td class="money" data-label="{{ __('app.finance.refunded') }}">{{ \App\Support\Display::money($total['refunded_minor']) }}</td>
+                                <td class="money" data-label="{{ __('app.finance.net') }}"><strong>{{ \App\Support\Display::money($total['net_minor']) }}</strong></td>
+                                <td class="num" data-label="{{ __('app.finance.entries') }}">{{ \App\Support\Display::number($total['entries']) }}</td>
                             </tr>
                         @endforeach
                     </tbody>

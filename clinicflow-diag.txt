@@ -16,204 +16,125 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-  [32;1m✓[39;22m[90m [39m[90mthe same press is claimed once[39m[90m                                      [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma released claim may be claimed again[39m[90m                               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second press from the same page adds no second branch[39m[90m             [39m [90m0.10s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe next deliberate press after an answer still writes[39m[90m              [39m [90m0.11s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo different actions from the same page are two presses[39m[90m            [39m [90m0.14s[39m  
+  at [32mvendor/laravel/framework/src/Illuminate/Support/EncodedHtmlString.php[39m:[32m47[39m
+     43▕     public static function convert($value, bool $withQuote = true, bool $doubleEncode = true)
+     44▕     {
+     45▕         $flag = $withQuote ? ENT_QUOTES : ENT_NOQUOTES;
+     46▕ 
+  ➜  47▕         return htmlspecialchars($value ?? '', $flag | ENT_SUBSTITUTE, 'UTF-8', $doubleEncode);
+     48▕     }
+     49▕ 
+     50▕     /**
+     51▕      * Get the HTML string.
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
-  [32;1m✓[39;22m[90m [39m[90mpublishing a week opens the slots it describes[39m[90m                      [39m [90m0.10s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma day off over a booked patient is refused[39m[90m                          [39m [90m0.05s[39m  
+      [2m+11 vendor frames [22m
+  [33m12  [39m[39;1mstorage/framework/views/fc15813b485a4a2e38c9d1eb1645ae47.php[39;22m:[39;1m170[39;22m
+      [2m+12 vendor frames [22m
+  [33m25  [39m[39;1mstorage/framework/views/445adc1070cefecfc68857ecf781ce8b.php[39;22m:[39;1m11[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SignInTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma valid password starts the session and opens the workspace[39m[90m         [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma wrong password is refused without saying whether the account exis[39m[90m…[39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man inactive account cannot sign in[39m[90m                                  [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe sign in screen is where a guest is sent[39m[90m                         [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe language switch is remembered[39m[90m                                   [39m [90m0.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\ReceptionDeskTest[22m [90m>[39m the desk no…  [41;1m ViewException [49;22m  
+[39;1m  htmlspecialchars(): Argument #1 ($string) must be of type string, array given (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php) (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php)[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SingleClinicTest[39m
-  [32;1m✓[39;22m[90m [39m[90mthe dashboard opens on the configured centre for its staff[39m[90m          [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma manager lands on the clinic screen of that centre[39m[90m                 [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma patient lands on their own visits[39m[90m                                 [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma deployment that names no centre keeps the workspace list[39m[90m          [39m [90m0.02s[39m  
+  at [32mvendor/laravel/framework/src/Illuminate/Support/EncodedHtmlString.php[39m:[32m47[39m
+     43▕     public static function convert($value, bool $withQuote = true, bool $doubleEncode = true)
+     44▕     {
+     45▕         $flag = $withQuote ? ENT_QUOTES : ENT_NOQUOTES;
+     46▕ 
+  ➜  47▕         return htmlspecialchars($value ?? '', $flag | ENT_SUBSTITUTE, 'UTF-8', $doubleEncode);
+     48▕     }
+     49▕ 
+     50▕     /**
+     51▕      * Get the HTML string.
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
-  [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.07s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.02s[39m  
+      [2m+11 vendor frames [22m
+  [33m12  [39m[39;1mstorage/framework/views/fc15813b485a4a2e38c9d1eb1645ae47.php[39;22m:[39;1m170[39;22m
+      [2m+12 vendor frames [22m
+  [33m25  [39m[39;1mstorage/framework/views/445adc1070cefecfc68857ecf781ce8b.php[39;22m:[39;1m11[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
-  [32;1m✓[39;22m[90m [39m[90mit lists the clinics and branches the caller belongs to[39m[90m             [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma person with no membership is told so[39m[90m                              [39m [90m0.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\ReceptionDeskTest[22m [90m>[39m an action on… [41;1m ViewException [49;22m  
+[39;1m  htmlspecialchars(): Argument #1 ($string) must be of type string, array given (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php) (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php)[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma slot cannot hold two live reservations[39m[90m                            [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma released reservation does not block the slot[39m[90m                      [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man appointment cannot use another tenants branch[39m[90m                    [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man unknown appointment status is refused[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man appointment cannot have two occupancy blocks[39m[90m                     [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma patient row can exist without a login[39m[90m                             [39m [90m0.01s[39m  
+  at [32mvendor/laravel/framework/src/Illuminate/Support/EncodedHtmlString.php[39m:[32m47[39m
+     43▕     public static function convert($value, bool $withQuote = true, bool $doubleEncode = true)
+     44▕     {
+     45▕         $flag = $withQuote ? ENT_QUOTES : ENT_NOQUOTES;
+     46▕ 
+  ➜  47▕         return htmlspecialchars($value ?? '', $flag | ENT_SUBSTITUTE, 'UTF-8', $doubleEncode);
+     48▕     }
+     49▕ 
+     50▕     /**
+     51▕      * Get the HTML string.
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
-  [32;1m✓[39;22m[90m [39m[90mregistration activates the doctor immediately[39m[90m                       [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma non numeric licence number is refused[39m[90m                             [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same licence number cannot be registered twice[39m[90m                  [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mone user cannot hold two doctor profiles[39m[90m                            [39m [90m0.01s[39m  
+      [2m+11 vendor frames [22m
+  [33m12  [39m[39;1mstorage/framework/views/fc15813b485a4a2e38c9d1eb1645ae47.php[39;22m:[39;1m170[39;22m
+      [2m+12 vendor frames [22m
+  [33m25  [39m[39;1mstorage/framework/views/445adc1070cefecfc68857ecf781ce8b.php[39;22m:[39;1m11[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma token can be issued and resolved for a uuid user[39m[90m                  [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe token table uses innodb[39m[90m                                         [39m [90m0.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\ReceptionDeskTest[22m [90m>[39m the gate clo… [41;1m ViewException [49;22m  
+[39;1m  htmlspecialchars(): Argument #1 ($string) must be of type string, array given (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php) (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php)[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
-  [32;1m✓[39;22m[90m [39m[90man active membership with a supervisor grant resolves[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma membership in one provider grants nothing in another[39m[90m              [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man expired grant does not resolve[39m[90m                                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma revoked capability does not resolve[39m[90m                               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma suspended membership grants nothing[39m[90m                               [39m [90m0.01s[39m  
+  at [32mvendor/laravel/framework/src/Illuminate/Support/EncodedHtmlString.php[39m:[32m47[39m
+     43▕     public static function convert($value, bool $withQuote = true, bool $doubleEncode = true)
+     44▕     {
+     45▕         $flag = $withQuote ? ENT_QUOTES : ENT_NOQUOTES;
+     46▕ 
+  ➜  47▕         return htmlspecialchars($value ?? '', $flag | ENT_SUBSTITUTE, 'UTF-8', $doubleEncode);
+     48▕     }
+     49▕ 
+     50▕     /**
+     51▕      * Get the HTML string.
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
-  [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma failed insert leaves no partial provider[39m[90m                          [39m [90m0.01s[39m  
+      [2m+11 vendor frames [22m
+  [33m12  [39m[39;1mstorage/framework/views/fc15813b485a4a2e38c9d1eb1645ae47.php[39;22m:[39;1m170[39;22m
+      [2m+12 vendor frames [22m
+  [33m25  [39m[39;1mstorage/framework/views/445adc1070cefecfc68857ecf781ce8b.php[39;22m:[39;1m11[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
-  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\ReceptionDeskTest[22m [90m>[39m a visit whos… [41;1m ViewException [49;22m  
+[39;1m  htmlspecialchars(): Argument #1 ($string) must be of type string, array given (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php) (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php)[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.04s[39m  
+  at [32mvendor/laravel/framework/src/Illuminate/Support/EncodedHtmlString.php[39m:[32m47[39m
+     43▕     public static function convert($value, bool $withQuote = true, bool $doubleEncode = true)
+     44▕     {
+     45▕         $flag = $withQuote ? ENT_QUOTES : ENT_NOQUOTES;
+     46▕ 
+  ➜  47▕         return htmlspecialchars($value ?? '', $flag | ENT_SUBSTITUTE, 'UTF-8', $doubleEncode);
+     48▕     }
+     49▕ 
+     50▕     /**
+     51▕      * Get the HTML string.
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
-  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
+      [2m+11 vendor frames [22m
+  [33m12  [39m[39;1mstorage/framework/views/fc15813b485a4a2e38c9d1eb1645ae47.php[39;22m:[39;1m170[39;22m
+      [2m+12 vendor frames [22m
+  [33m25  [39m[39;1mstorage/framework/views/445adc1070cefecfc68857ecf781ce8b.php[39;22m:[39;1m11[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
-  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\ReceptionDeskTest[22m [90m>[39m the day boun… [41;1m ViewException [49;22m  
+[39;1m  htmlspecialchars(): Argument #1 ($string) must be of type string, array given (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php) (View: /home/runner/work/Clinic/Clinic/resources/views/livewire/reception-desk.blade.php)[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
-  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
+  at [32mvendor/laravel/framework/src/Illuminate/Support/EncodedHtmlString.php[39m:[32m47[39m
+     43▕     public static function convert($value, bool $withQuote = true, bool $doubleEncode = true)
+     44▕     {
+     45▕         $flag = $withQuote ? ENT_QUOTES : ENT_NOQUOTES;
+     46▕ 
+  ➜  47▕         return htmlspecialchars($value ?? '', $flag | ENT_SUBSTITUTE, 'UTF-8', $doubleEncode);
+     48▕     }
+     49▕ 
+     50▕     /**
+     51▕      * Get the HTML string.
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
-  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.03s[39m  
+      [2m+11 vendor frames [22m
+  [33m12  [39m[39;1mstorage/framework/views/fc15813b485a4a2e38c9d1eb1645ae47.php[39;22m:[39;1m170[39;22m
+      [2m+12 vendor frames [22m
+  [33m25  [39m[39;1mstorage/framework/views/445adc1070cefecfc68857ecf781ce8b.php[39;22m:[39;1m11[39;22m
 
-  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
 
-  [90mTests:[39m    [32;1m577 passed[39;22m[90m (2495 assertions)[39m
-  [90mDuration:[39m [39m30.47s[39m
+  [90mTests:[39m    [31;1m9 failed[39;22m[90m,[39m[39m [39m[32;1m568 passed[39;22m[90m (2471 assertions)[39m
+  [90mDuration:[39m [39m32.35s[39m
 
 === smoke log (tail) ===
-   replayed               null
-
-== STEP 13: the clinic reads the appointment and checks the patient in
-   status 200 (as expected)
-   appointments           0
-   first status           null
-   reference in list      null
-   status 404 — expected 200 (check-in)
-   body: {
-    "message": "The route api/v1/providers/a9b7824b-6c8d-4a48-a8fb-4b41e729d09c/appointments//check-in could not be found.",
-    "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
-    "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
-    "line": 47,
-    "trace": [
-        {
-            "file": "/ho
-   status                 null
-   booking_reference      null
-
-== STEP 14: the outbox is drained (in production the scheduler runs this every minute)
-   Examined 0 events, delivered 0, skipped 0, failed 0, quarantined 0.
-
-== STEP 15: both inboxes
-   status 200 (as expected)
-   unread                 0
-   types                  
-   status 200 (as expected)
-   appointments           0
-   status                 null
-   reference in list      null
-   status 200 (as expected)
-   booking_reference      null
-   status 200 (as expected)
-   unread                 0
-   types                  
-
-== STEP 16: the clinic reads its reports
-   status 200 (as expected)
-   appointments           0
-   by_status              []
-   day_basis              branch local day
-   status 200 (as expected)
-   totals                 []
-   status 200 (as expected)
-   counts                 {"total":0,"completed":0,"no_show":0,"cancelled":0,"other":0}
-   no_show_rate           null
-   cancellation_rate      null
-
-== STEP 17: twenty callers race for one slot (patient app, front desk, same phone twice)
-      provider 81a4cd6d-7fda-4921-a00c-27952f6c0f26
-      slot     3b5d985c-57a1-4349-820b-326b56cfb38b
-      #   source       http   reason                     message (the sentence the API returns)   appointment
-      1   same-phone   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      2   same-phone   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      3   front-desk   201    -                          -                                        f76added-9fc9-4df3-a731-a4fb968bcbe2
-      4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      6   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      7   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      9   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      11  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      12  patient-app  409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
-      13  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      14  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      15  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      16  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      17  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      18  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      19  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      20  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      callers that got an appointment: 1
-      rows: {"appointments_for_slot":1,"live_reservations":1,"occupancy_blocks":1,"slot_status":"held"}
-
-== SUMMARY
-   steps                  17
-   unexpected statuses    12
-   booking_reference      
-   provider_id            a9b7824b-6c8d-4a48-a8fb-4b41e729d09c
+no smoke log

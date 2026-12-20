@@ -371,6 +371,10 @@ body.app { background: var(--bg); }
   }
 
   .topbar { padding: 0 var(--s4); gap: var(--s3); }
+  /* The crumbs were squeezing the actions into two lines on a phone. The current
+     screen is what the person needs to read; the trail above it can wait. */
+  .crumbs .sep, .crumbs .crumb-muted { display: none; }
+  .topbar-right { gap: var(--s2); }
   .content { padding: var(--s4); gap: var(--s4); }
   .split, .grid-2, .stats, .form-grid, .auth { grid-template-columns: 1fr; }
   .form-grid .span-2, .modal-body .span-2 { grid-column: span 1; }
@@ -405,4 +409,25 @@ body.app { background: var(--bg); }
 @media (pointer: coarse) {
   .btn, .btn-sm { height: var(--tap); }
   .nav a { padding: 12px var(--s3); }
+}
+
+/* A phone gets a card per row, not a table that scrolls sideways.
+   The column that matters is the one that ends up off-screen, so at 640 the row itself
+   becomes the card and each cell carries its own heading. */
+@media (max-width: 640px) {
+  .table-wrap { overflow-x: visible; }
+  .table-wrap .table { min-width: 0; }
+  .table thead { display: none; }
+  .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
+  .table tbody tr { padding: 12px 0; border-bottom: 1px solid var(--line-2); }
+  .table tbody tr:last-child { border-bottom: 0; }
+  .table td { border: 0; padding: 3px var(--s4); text-align: start; }
+  .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: var(--t-xs);
+    margin-bottom: 2px;
+  }
+  .table .cell-actions { text-align: start; padding-top: 8px; }
 }
