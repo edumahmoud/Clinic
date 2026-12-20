@@ -258,7 +258,12 @@ class FakeBackend {
       if (doctorApology) ...<String, Object?>{
         'status': 'cancelled',
         'cancel_reason': 'doctor_apology',
-        'cancel_reason_note': 'الدكتور عنده حالة طارئة واعتذر عن اليوم.',
+        // The centre's own sentence, as the doctor wrote it — the app shows it
+        // exactly as it arrives and invents nothing.
+        'cancel_reason_note': 'اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.',
+        'cancel_reason_note_ar': 'اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.',
+        'cancel_reason_note_en':
+            'The doctor apologised for the rest of the day from 5 pm.',
         'cancelled_at': '2026-12-20T09:00:00Z',
         'payment_status': 'void',
       },

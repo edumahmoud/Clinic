@@ -56,7 +56,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('الدكتور اعتذر عن اليوم'), findsWidgets);
-    expect(find.text('الدكتور عنده حالة طارئة واعتذر عن اليوم.'), findsOneWidget);
+    expect(
+      find.text('اعتذر الدكتور عن باقي اليوم من الساعة ٥ مساءً.'),
+      findsOneWidget,
+    );
     expect(find.text('مفيش أي مبلغ عليك عن الزيارة دي.'), findsOneWidget);
     // No amount anywhere on the page.
     expect(find.textContaining('٣٥٠'), findsNothing);
