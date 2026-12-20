@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
 use App\Livewire\BookingPage;
@@ -9,7 +10,6 @@ use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
 use App\Livewire\FinanceScreen;
-use App\Http\Controllers\ReceiptController;
 use App\Livewire\FirstSignIn;
 use App\Livewire\Login;
 use App\Livewire\MedicalRecordScreen;

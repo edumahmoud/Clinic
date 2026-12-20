@@ -421,7 +421,7 @@ final class PaymentBeforeVisitTest extends TestCase
         );
 
         // And the trail says who took it, how much and how.
-        $this->assertNotNull(DB::table('audit_logs')
+        $this->assertNotNull(DB::table('provider_audit_log')
             ->where('provider_id', $context['provider'])
             ->where('action', 'payment.collected')
             ->where('entity_id', $obligation)

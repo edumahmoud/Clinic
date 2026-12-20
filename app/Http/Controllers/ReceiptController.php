@@ -42,10 +42,9 @@ final class ReceiptController extends Controller
             ->where('id', $appointment)
             ->value('branch_id');
 
-        if (
-            ! $access->hasCapability($provider, 'finance')
-            && (! is_string($branchId) || ! $access->mayActOnBranch($provider, 'operations', $branchId))
-        ) {
+        // A receipt is a money document: only the grant that may handle money opens it,
+        // on the branch the visit belongs to.
+        if (! is_string($branchId) || ! $access->mayActOnBranch($provider, 'finance', $branchId)) {
             abort(403);
         }
 

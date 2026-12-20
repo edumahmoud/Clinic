@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
 use App\Booking\AppointmentTransitions;
 use App\Booking\BranchTime;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
-use App\Audit\AuditLog;
 use App\Models\User;
 use App\Payments\ObligationService;
 use App\Support\Display;
