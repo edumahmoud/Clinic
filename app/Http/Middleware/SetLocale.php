@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class SetLocale
 {
     /** @var array<int, string> */
-    public const SUPPORTED = ['ar', 'en'];
+    public const SUPPORTED = ['ar', 'ar-EG', 'en'];
 
     public function handle(Request $request, Closure $next): Response
     {

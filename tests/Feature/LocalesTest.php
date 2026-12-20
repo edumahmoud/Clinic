@@ -11,12 +11,11 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Two languages, one screen: standard Arabic and English.
+ * Three languages, one switch: standard Arabic, Egyptian Arabic and English.
  *
- * Arabic is written once, in فصحى, and read the same way on the web and in the app. The
- * Egyptian dialect is not a third product: a second Arabic set drifts, and two Arabic
- * products would be worse than either. `ArabicIsStandardTest` keeps the Arabic set
- * written.
+ * The dialect is its own set, chosen by the person reading, never a second wording of
+ * the standard one: `ArabicIsStandardTest` keeps the standard set written, and this file
+ * keeps the three of them offered wherever the language is chosen.
  */
 final class LocalesTest extends TestCase
 {
@@ -26,7 +25,7 @@ final class LocalesTest extends TestCase
     {
         $keys = ['app.name', 'app.sign_in', 'app.email', 'app.password', 'app.notifications.title', 'app.offers.title'];
 
-        foreach (['ar', 'en'] as $locale) {
+        foreach (['ar', 'ar-EG', 'en'] as $locale) {
             app()->setLocale($locale);
 
             foreach ($keys as $key) {
@@ -35,11 +34,21 @@ final class LocalesTest extends TestCase
         }
     }
 
-    public function test_the_two_languages_are_the_ones_the_switch_offers(): void
+    public function test_the_three_languages_are_the_ones_the_switch_offers(): void
     {
-        $this->assertSame(['ar', 'en'], SetLocale::SUPPORTED);
-        $this->assertSame(['ar', 'en'], LocaleController::SUPPORTED);
-        $this->assertSame(['ar', 'en'], AccountSettings::LOCALES);
+        $this->assertSame(['ar', 'ar-EG', 'en'], SetLocale::SUPPORTED);
+        $this->assertSame(['ar', 'ar-EG', 'en'], LocaleController::SUPPORTED);
+        $this->assertSame(['ar', 'ar-EG', 'en'], AccountSettings::LOCALES);
+    }
+
+    public function test_the_dialect_is_offered_and_reads_right_to_left(): void
+    {
+        app()->setLocale('ar-EG');
+
+        $html = view('components.layouts.guest', ['slot' => ''])->render();
+
+        $this->assertStringContainsString('dir="rtl"', $html);
+        $this->assertNotSame('app.sign_in', __('app.sign_in'));
     }
 
     public function test_the_arabic_screens_read_right_to_left(): void
