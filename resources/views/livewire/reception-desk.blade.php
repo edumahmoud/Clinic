@@ -5,14 +5,14 @@
         :heading="__('app.desk.title')"
         :sub="__('app.desk.sub')"
         :role="$roleLabel"
-        :provider="$providerId()"
+        :provider="$provider"
         :branch="$branch"
     >
         {{-- The only place on the web a visit is booked: the patient is at the counter,
              and the app is where patients book for themselves. --}}
         @if ($canBook)
             <div class="form-actions" style="margin-bottom:14px;">
-                <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => $centre, 'branch' => $branch]) }}">
+                <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => \App\Support\ProviderSlug::of($provider), 'branch' => $branch]) }}">
                     {{ __('app.desk_booking.title') }}
                 </a>
             </div>
@@ -137,7 +137,7 @@
                                                  for the check-in. --}}
                                             @if ($appointment['arrived'])
                                                 <a class="btn btn-secondary btn-sm"
-                                                   href="{{ route('receipt.show', ['provider' => $centre, 'appointment' => $appointment['reference']]) }}"
+                                                   href="{{ route('receipt.show', ['provider' => \App\Support\ProviderSlug::of($provider), 'appointment' => $appointment['reference']]) }}"
                                                    target="_blank" rel="noopener">{{ __('app.receipt.title') }}</a>
                                             @endif
 
