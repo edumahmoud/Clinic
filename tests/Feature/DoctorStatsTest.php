@@ -42,6 +42,7 @@ final class DoctorStatsTest extends TestCase
 
         DB::table('appointments')->insert([
             'id' => $id,
+            'booking_reference' => 'CF'.strtoupper(Str::random(10)),
             'provider_id' => $context['provider'],
             'branch_id' => $context['branch'],
             'patient_id' => $context['patient'],

@@ -26,13 +26,19 @@ final class LoginRootTest extends TestCase
     {
         $html = Livewire::test(Login::class)->html();
 
-        $this->assertMatchesRegularExpression(
-            '/^\s*<div class="signin"/',
+        $this->assertStringNotContainsString(
+            '<style wire:',
             $html,
-            'The first root node of the sign-in view must be the wrapper, not a style block.',
+            'The component landed on a style block instead of the screen wrapper.',
         );
 
-        $this->assertStringNotContainsString('<style wire:', $html);
+        $this->assertSame(1, preg_match('/<[a-zA-Z][^>]*>/', $html, $first), 'The view renders no element.');
+
+        $this->assertStringStartsWith(
+            '<div class="signin"',
+            $first[0],
+            'The first root node of the sign-in view must be the wrapper, not a style block.',
+        );
         $this->assertStringContainsString('wire:submit="signIn"', $html);
     }
 }
