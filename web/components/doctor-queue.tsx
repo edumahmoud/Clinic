@@ -92,7 +92,7 @@ export function DoctorQueue({
       ) : (
         <div className="flex flex-col gap-2">
           {visits.map((visit) => (
-            <Card key={visit.id} className="flex flex-col gap-2 p-3">
+            <Card key={visit.id} className="relative flex flex-col gap-2 p-3 transition-colors hover:border-brand/40 hover:bg-brand-tint/30">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-14 shrink-0 text-base font-bold num">{visit.starts_at.slice(11, 16)}</span>
                 <span className="min-w-0 flex-1">
@@ -102,9 +102,11 @@ export function DoctorQueue({
                     {visit.branch_name !== undefined && visit.branch_name !== null ? ` · ${visit.branch_name}` : ""}
                   </span>
                 </span>
+                {/* The whole row opens the visit: the link stretches over the card, and
+                    the actions below stay above it so a tap still hits the button. */}
                 <Link
                   href={`/app/doctor/visit/${visit.id}?date=${day}`}
-                  className="text-xs font-semibold text-brand hover:underline"
+                  className="text-xs font-semibold text-brand after:absolute after:inset-0 after:rounded-field after:content-[''] hover:underline"
                 >
                   {t("visit.title")}
                 </Link>
@@ -116,7 +118,7 @@ export function DoctorQueue({
               </div>
 
               {visit.status === "confirmed" ? (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="relative z-10 flex flex-wrap gap-1.5">
                   <button
                     type="button"
                     disabled={pending}
