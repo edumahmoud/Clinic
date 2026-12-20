@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix218.patch",
- "commit_message": "Run the asset hash patch",
+ "patch_file": "fix219.patch",
+ "commit_message": "Run the doctor statistics fix",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 218
+ "attempt": 219
 }
