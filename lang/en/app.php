@@ -6,6 +6,7 @@ return [
     'name' => 'Itqan',
     'sign_in' => 'Sign in',
     'sign_in_hint' => 'One account for the clinic, the doctor and the front desk. Use the email the clinic manager added.',
+    'password_confirmation' => 'Confirm the password',
     'email' => 'Email',
     'password' => 'Password',
     'menu' => 'Menu',
@@ -46,6 +47,13 @@ return [
         'event' => 'Event',
         'by' => 'By',
         'patient' => 'Patient',
+    ],
+    'platform_bootstrap' => [
+        'title' => 'The first platform account',
+        'hint' => 'The first platform administrator. This page closes itself as soon as one exists.',
+        'create' => 'Create the administrator',
+        'once' => 'You will be asked to change the password at first sign-in.',
+        'email_taken' => 'That address already has an account.',
     ],
     'patient_app' => [
         'title' => 'The app is where patients go',

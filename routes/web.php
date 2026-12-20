@@ -10,6 +10,7 @@ use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
 use App\Livewire\FinanceScreen;
 use App\Livewire\Login;
+use App\Livewire\PlatformBootstrap;
 use App\Livewire\MedicalRecordScreen;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
@@ -58,6 +59,10 @@ Route::redirect('patient/book', '/patient/app');
 
 Route::middleware('guest')->group(function (): void {
     Route::get('login', Login::class)->name('login');
+
+    // The first platform administrator, made in the browser because a deployment with no
+    // shell has nobody to run the command. It answers 404 once an administrator exists.
+    Route::get('platform/bootstrap', PlatformBootstrap::class)->name('platform.bootstrap');
 
 });
 
