@@ -30,6 +30,9 @@
                     @if ($patientLabel !== null)
                         <p class="small" style="margin-top:12px;">
                             <strong>{{ $patientLabel }}</strong>
+                            @if ($patientNoShows > 0)
+                                <span class="chip">{{ __('app.patient.no_shows', ['count' => $patientNoShows]) }}</span>
+                            @endif
                             <span class="muted">— {{ __('app.desk_booking.chosen') }}</span>
                         </p>
                     @endif

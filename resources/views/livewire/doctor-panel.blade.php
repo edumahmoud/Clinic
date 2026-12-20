@@ -55,6 +55,9 @@
                                 <td class="num nowrap">{{ $appointment['time'] }}</td>
                                 <td>
                                     {{ $appointment['patient_name'] }}
+                                    @if (($appointment['no_shows'] ?? 0) > 0)
+                                        <span class="chip">{{ __('app.patient.no_shows', ['count' => $appointment['no_shows']]) }}</span>
+                                    @endif
                                     @if (($appointment['service_name'] ?? null) !== null)
                                         <small class="muted">{{ $appointment['service_name'] }}@if (($appointment['category_name'] ?? null) !== null) · {{ $appointment['category_name'] }}@endif</small>
                                     @endif
