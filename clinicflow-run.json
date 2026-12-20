@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "member-capabilities.patch",
-  "commit_message": "Show and set what each member may open",
+  "patch_file": "schedule-preview.patch",
+  "commit_message": "Say how many visits a week holds before saving it",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 148
+  "attempt": 149
 }
