@@ -431,3 +431,11 @@ body.app { background: var(--bg); }
   }
   .table .cell-actions { text-align: start; padding-top: 8px; }
 }
+
+/* The inbox bell: a quiet count, not a second navigation. */
+.bell { position: relative; display: inline-flex; align-items: center; justify-content: center;
+        width: 34px; height: 34px; border-radius: 10px; color: var(--ink); text-decoration: none; }
+.bell:hover { background: var(--bg); }
+.bell-icon { font-size: 18px; line-height: 1; }
+.bell-count { position: absolute; top: 2px; inset-inline-end: 2px; min-width: 16px; height: 16px; padding: 0 4px;
+              border-radius: 999px; background: var(--brand); color: #fff; font-size: 10.5px; line-height: 16px; text-align: center; }

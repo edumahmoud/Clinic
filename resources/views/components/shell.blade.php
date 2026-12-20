@@ -33,6 +33,11 @@
         ? ['daily' => __('app.patient.group')]
         : ['daily' => __('app.nav.group_daily'), 'admin' => __('app.nav.group_admin')];
     $crumbs = array_values(array_filter([$clinic, $branchName, $heading]));
+
+    // The badge is the same query the inbox runs, so the number and the screen agree.
+    $unreadCount = $userId === null
+        ? 0
+        : \Illuminate\Support\Facades\DB::table('notifications')->where('user_id', $userId)->whereNull('read_at')->count();
 @endphp
 
 <div class="shell">
@@ -83,11 +88,22 @@
                 @endforeach
             </div>
             <div class="topbar-right">
+                {{-- What the centre has told this person, and how much of it is new. The
+                     badge is the count the inbox itself would show, read live. --}}
+                @if ($userId !== null)
+                    <a class="bell" href="{{ route('notifications') }}" aria-label="{{ __('app.notifications.title') }}">
+                        <span class="bell-icon">◔</span>
+                        @if ($unreadCount > 0)
+                            <span class="bell-count">{{ $unreadCount > 99 ? '99+' : \App\Support\Display::number($unreadCount) }}</span>
+                        @endif
+                    </a>
+                @endif
                 @if ($clinic !== null && ! $patient)
                     <span class="context-chip">{{ $clinic }}@if ($branchName !== null) — {{ $branchName }}@endif</span>
                 @endif
                 <div class="lang">
                     <a href="{{ route('locale.switch', 'ar') }}" @class(['is-on' => $locale === 'ar'])>العربية</a>
+                    <a href="{{ route('locale.switch', 'ar-EG') }}" @class(['is-on' => $locale === 'ar-EG'])>مصري</a>
                     <a href="{{ route('locale.switch', 'en') }}" @class(['is-on' => $locale === 'en'])>English</a>
                 </div>
                 @if ($user !== null)
