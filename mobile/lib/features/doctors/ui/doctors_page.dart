@@ -47,10 +47,10 @@ class CenterDoctor {
 
   String get initials => initialsOf(name);
 
-  /// What sits under the name: the speciality when there is one, otherwise the
-  /// services they give.
-  String get subtitle =>
-      (specialty ?? '').isNotEmpty ? specialty! : serviceNames.join(' · ');
+  /// What sits under the name: the doctor's own specialty, and nothing when the
+  /// API has not sent one. The services they give are not a specialty, and the
+  /// card no longer borrows one of them.
+  String get subtitle => (specialty ?? '').trim();
 
   int get lowestPrice => offerings.isEmpty
       ? 0
@@ -529,18 +529,14 @@ String _specialtyLine(CenterDoctor doctor) {
     'dentistry',
     'dental',
   };
-  if (specialty.isNotEmpty && !generic.contains(specialty.toLowerCase())) {
-    return specialty;
+  if (specialty.isEmpty || generic.contains(specialty.toLowerCase())) {
+    // No specialty on the doctor's record, or nothing but the word every
+    // dentist shares: the line stays empty rather than borrowing the name of
+    // an offering. «ابتسامة» and «كشف» are things the centre sells, not what
+    // the doctor is.
+    return '';
   }
-  // A centre whose API does not name the specialty yet: the first thing the
-  // doctor does says it, and only one of them, so the line never wraps.
-  for (final String name in doctor.serviceNames) {
-    final String service = name.trim();
-    if (service.isNotEmpty && !generic.contains(service.toLowerCase())) {
-      return service;
-    }
-  }
-  return '';
+  return specialty;
 }
 
 /// The doctor cards in two columns, so a card keeps the shape of a tile

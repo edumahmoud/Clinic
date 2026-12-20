@@ -1,4 +1,5 @@
 import 'package:clinicflow/features/departments/ui/departments_page.dart';
+import 'package:clinicflow/features/doctors/ui/doctors_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -33,12 +34,37 @@ void main() {
     expect(find.text('التخصصات'), findsOneWidget);
     // Four specialties have a doctor; «تقويم» has none, so it is not a place
     // to send a patient and the tab does not show it.
-    expect(find.text('كشف'), findsOneWidget);
+    expect(find.text('تقويم أسنان'), findsOneWidget);
     expect(find.text('علاج جذور'), findsOneWidget);
     expect(find.text('جراحة فم'), findsOneWidget);
     expect(find.text('أسنان أطفال'), findsOneWidget);
     expect(find.text('تقويم'), findsNothing);
     expect(find.text('لا توجد تخصصات بعد'), findsNothing);
+  });
+
+  testWidgets('a doctor without a specialty shows no second line', (
+    tester,
+  ) async {
+    // The shape a centre has before its doctors carry a specialty: the card
+    // must not borrow the name of an offering to fill the line.
+    final backend = FakeBackend()..withoutDoctorSpecialty = true;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await tester.pumpWidget(
+      harness.screen(
+        const DoctorsPage(
+          providerId: FakeBackend.departmentProviderId,
+          providerName: 'مركز إتقان لطب الأسنان',
+        ),
+      ),
+    );
+    await settle(tester);
+
+    expect(find.text('د. يارا عادل'), findsWidgets);
+    // None of the services the doctor gives takes the line under the name.
+    expect(find.text('خلع جراحي'), findsNothing);
+    expect(find.text('تقويم أسنان'), findsNothing);
+    expect(find.text('جراحة فم'), findsNothing);
   });
 
   testWidgets('a specialty opens the doctors who work in it', (tester) async {

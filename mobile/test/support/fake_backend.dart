@@ -136,7 +136,7 @@ class FakeBackend {
             'collection_policy': 'at_clinic',
             'doctor_name': 'د. هالة منصور',
             'doctor_gender': 'female',
-            'doctor_specialty': 'كشف',
+            'doctor_specialty': 'تقويم أسنان',
             'category': 'كشف',
             'photo_url': 'https://example.test/hala.jpg',
             if (!servicesWithoutPhoto)
@@ -181,7 +181,7 @@ class FakeBackend {
     // The doctor's own general specialty, which is the one line the card
     // carries: not the services they give.
     const Map<String, String> specialties = <String, String>{
-      'doc1': 'كشف',
+      'doc1': 'تقويم أسنان',
       'doc2': 'علاج جذور',
       'doc3': 'جراحة فم',
       'doc4': 'أسنان أطفال',
@@ -204,7 +204,8 @@ class FakeBackend {
           'collection_policy': 'at_clinic',
           'doctor_name': names[entry.key],
           'doctor_gender': genders[entry.key],
-          'doctor_specialty': specialties[entry.key],
+          if (!withoutDoctorSpecialty)
+            'doctor_specialty': specialties[entry.key],
           'category': service[3],
           'photo_url': 'https://example.test/${entry.key}.jpg',
           'branch_name': 'فرع مدينة نصر',
@@ -229,6 +230,10 @@ class FakeBackend {
 
   /// A fixed future day: goldens must not change when the clock does.
   DateTime get slotDay => DateTime(2027, 3, 10, 10);
+
+  /// When set, the offerings carry no doctor_specialty: the shape a centre has
+  /// before its doctors have a specialty on their record.
+  bool withoutDoctorSpecialty = false;
 
   /// When set, the specialties route answers 500 and the tab falls back to the
   /// departments the catalogue names.
@@ -664,8 +669,8 @@ class FakeBackend {
       return _json(<String, dynamic>{
         'data': <Map<String, dynamic>>[
           <String, dynamic>{
-            'id': 'spec-exam',
-            'name': 'كشف',
+            'id': 'spec-ortho-doc',
+            'name': 'تقويم أسنان',
             'sort_order': 1,
             'doctors_count': 1,
           },

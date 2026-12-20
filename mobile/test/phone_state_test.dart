@@ -250,7 +250,7 @@ void main() {
 
     // «كشف» has a doctor reachable, so it is a row. «تقويم» has none, so the
     // tab leaves it out instead of opening a page with nobody on it.
-    expect(find.text('كشف'), findsOneWidget);
+    expect(find.text('تقويم أسنان'), findsOneWidget);
     expect(find.text('تقويم'), findsNothing);
     expect(find.text('لا توجد تخصصات بعد'), findsNothing);
     expect(
