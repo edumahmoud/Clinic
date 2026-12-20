@@ -222,6 +222,16 @@ return [
             'complete' => 'The visit is closed.',
             'no-show' => 'The patient was marked as a no-show.',
         ],
+        'amount' => 'Amount',
+        'method' => 'Payment method',
+        'note' => 'Note (optional)',
+        'confirm_collect' => 'Confirm the collection',
+        'amount_invalid' => 'The amount must be more than zero and no more than what is still owed.',
+        'methods' => [
+            'visa' => 'Visa',
+            'wallet' => 'Mobile wallet',
+            'instapay' => 'InstaPay',
+        ],
     ],
     'refusals' => [
         'transition_not_allowed' => 'That action is not allowed from the appointment\'s current state.',

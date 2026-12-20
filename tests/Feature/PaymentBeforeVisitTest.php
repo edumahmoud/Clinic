@@ -380,4 +380,69 @@ final class PaymentBeforeVisitTest extends TestCase
 
         $this->withToken((string) $user->createToken('payment-before-visit-test')->plainTextToken);
     }
+
+    public function test_the_desk_takes_part_of_the_amount_with_its_own_method_and_audits_it(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        // A part of what is owed, on a card, with a note the desk typed.
+        $this->desk($context)
+            ->call('startCollect', $appointment)
+            ->assertSet('collecting', $appointment)
+            ->set('collectAmount', '100.00')
+            ->set('collectMethod', 'visa')
+            ->set('collectNote', 'دفع جزء بالكارد')
+            ->call('collect', $appointment)
+            ->assertSet('collecting', null);
+
+        $transaction = DB::table('payment_transactions')
+            ->where('obligation_id', $obligation)
+            ->where('type', 'payment')
+            ->first();
+
+        $this->assertNotNull($transaction);
+        $this->assertSame(10000, (int) $transaction->amount_minor);
+        $this->assertSame('visa', (string) $transaction->method);
+        $this->assertNotNull($transaction->actor_user_id);
+
+        // Partly paid, still owing the rest: the state is the ledger's, not the screen's.
+        $this->assertSame(
+            'partially_paid',
+            (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'),
+        );
+
+        // And the trail says who took it, how much and how.
+        $this->assertNotNull(DB::table('audit_logs')
+            ->where('provider_id', $context['provider'])
+            ->where('action', 'payment.collected')
+            ->where('entity_id', $obligation)
+            ->first());
+    }
+
+    public function test_an_amount_over_what_is_owed_is_refused_and_records_nothing(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        $this->desk($context)
+            ->call('startCollect', $appointment)
+            ->set('collectAmount', '9999')
+            ->call('collect', $appointment);
+
+        $this->assertSame(
+            0,
+            DB::table('payment_transactions')->where('obligation_id', $obligation)->count(),
+        );
+        $this->assertSame(
+            'unpaid',
+            (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'),
+        );
+    }
 }

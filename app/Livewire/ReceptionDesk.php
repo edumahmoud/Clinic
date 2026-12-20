@@ -10,6 +10,7 @@ use App\Booking\AppointmentLifecycle;
 use App\Booking\AppointmentTransitions;
 use App\Booking\BranchTime;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
+use App\Audit\AuditLog;
 use App\Models\User;
 use App\Payments\ObligationService;
 use App\Support\Display;
@@ -33,6 +34,18 @@ use Livewire\Component;
 final class ReceptionDesk extends Component
 {
     use GuardsRepeatedSubmission;
+
+    /** The ways a visit is paid for at the counter. */
+    private const PAYMENT_METHODS = ['cash', 'visa', 'wallet', 'instapay'];
+
+    /** The visit whose collect panel is open, and what the desk typed into it. */
+    public ?string $collecting = null;
+
+    public string $collectAmount = '';
+
+    public string $collectMethod = 'cash';
+
+    public string $collectNote = '';
 
     /** Staff actions the desk may offer. `approve`, `reject` and `payment_confirmed` are not staff actions. */
     private const DESK_ACTIONS = ['check-in', 'start', 'complete', 'no-show'];
@@ -127,6 +140,48 @@ final class ReceptionDesk extends Component
      * built from the obligation and that amount, so a double click is one entry rather
      * than two payments.
      */
+    /**
+     * Open the collect panel for one visit: the amount defaults to what is still owed,
+     * and the desk may take less than that.
+     */
+    public function startCollect(string $appointmentId, ObligationService $obligations): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+
+        $obligationId = DB::table('payment_obligations')
+            ->where('provider_id', $this->provider)
+            ->where('appointment_id', $appointmentId)
+            ->orderByDesc('created_at')
+            ->value('id');
+
+        if (! is_string($obligationId)) {
+            $this->refusal = __('app.refusals.nothing_to_collect');
+
+            return;
+        }
+
+        $outstanding = $obligations->outstanding($this->provider, $obligationId);
+
+        if ($outstanding <= 0) {
+            $this->notice = __('app.desk.already_paid');
+
+            return;
+        }
+
+        $this->collecting = $appointmentId;
+        $this->collectAmount = number_format($outstanding / 100, 2, '.', '');
+        $this->collectMethod = 'cash';
+        $this->collectNote = '';
+    }
+
+    public function cancelCollect(): void
+    {
+        $this->collecting = null;
+        $this->collectAmount = '';
+        $this->collectNote = '';
+    }
+
     public function collect(string $appointmentId, ObligationService $obligations): void
     {
         if (! $this->claimOnce('desk-collect')) {
@@ -180,15 +235,28 @@ final class ReceptionDesk extends Component
             return;
         }
 
+        // What the desk typed, never more than is still owed: a collection larger than
+        // the debt is a typo, not a payment, and it would leave the ledger claiming the
+        // clinic owes the patient money it never agreed to.
+        $amount = $this->amountMinor($this->collectAmount);
+
+        if ($amount === null || $amount <= 0 || $amount > $outstanding) {
+            $this->refusal = __('app.desk.amount_invalid');
+
+            return;
+        }
+
+        $method = in_array($this->collectMethod, self::PAYMENT_METHODS, true) ? $this->collectMethod : 'cash';
+
         $outcome = $obligations->record(
             $this->provider,
             $obligationId,
             ObligationService::PAYMENT,
-            $outstanding,
-            'cash',
+            $amount,
+            $method,
             $this->actorId(),
-            'desk:'.$obligationId.':'.$outstanding.':'.$this->collectNonce,
-            'collected_at_desk',
+            'desk:'.$obligationId.':'.$amount.':'.$this->collectNonce,
+            $this->collectNote === '' ? 'collected_at_desk' : $this->collectNote,
         );
 
         if (! $outcome->isSuccess()) {
@@ -205,8 +273,43 @@ final class ReceptionDesk extends Component
             return;
         }
 
+        // Who took what, when, and how: the ledger says the money moved, this says the
+        // person who moved it.
+        (new AuditLog)->record(
+            $this->provider,
+            $this->actorId(),
+            null,
+            'payment.collected',
+            'payment_obligation',
+            $obligationId,
+            [],
+            [
+                'appointment_id' => $appointmentId,
+                'amount_minor' => $amount,
+                'currency' => (string) DB::table('payment_obligations')->where('id', $obligationId)->value('currency'),
+                'method' => $method,
+                'note' => $this->collectNote === '' ? null : $this->collectNote,
+                'outstanding_before' => $outstanding,
+            ],
+        );
+
         $this->collectNonce++;
+        $this->collecting = null;
+        $this->collectAmount = '';
+        $this->collectNote = '';
         $this->notice = __('app.desk.collected');
+    }
+
+    /** A typed amount, as minor units, or null when it is not a number. */
+    private function amountMinor(string $typed): ?int
+    {
+        $clean = str_replace([',', ' '], '', trim($typed));
+
+        if ($clean === '' || ! is_numeric($clean)) {
+            return null;
+        }
+
+        return (int) round(((float) $clean) * 100);
     }
 
     public function render(): mixed

@@ -117,13 +117,34 @@
 
                                         <span class="row" style="justify-content: flex-end;">
                                             @if ($appointment['can_collect'])
-                                                <button data-guard
-                                                    type="button"
-                                                    class="btn btn-secondary btn-sm"
-                                                    wire:click="collect('{{ $appointment['id'] }}')"
-                                                    wire:loading.attr="disabled"
-                                                    wire:target="collect"
-                                                >{{ __('app.desk.collect') }}</button>
+                                                @if ($collecting === $appointment['id'])
+                                                    <span class="row" style="gap:8px;align-items:center;">
+                                                        <input type="text" dir="ltr" inputmode="decimal" style="width:110px;"
+                                                               wire:model="collectAmount" aria-label="{{ __('app.desk.amount') }}">
+                                                        <select wire:model="collectMethod" aria-label="{{ __('app.desk.method') }}">
+                                                            <option value="cash">{{ __('app.payment_method.cash') }}</option>
+                                                            <option value="visa">{{ __('app.desk.methods.visa') }}</option>
+                                                            <option value="wallet">{{ __('app.desk.methods.wallet') }}</option>
+                                                            <option value="instapay">{{ __('app.desk.methods.instapay') }}</option>
+                                                        </select>
+                                                        <input type="text" maxlength="120" style="width:160px;"
+                                                               wire:model="collectNote" placeholder="{{ __('app.desk.note') }}"
+                                                               aria-label="{{ __('app.desk.note') }}">
+                                                        <button data-guard type="button" class="btn btn-primary btn-sm"
+                                                                wire:click="collect('{{ $appointment['id'] }}')"
+                                                                wire:loading.attr="disabled" wire:target="collect"
+                                                        >{{ __('app.desk.confirm_collect') }}</button>
+                                                        <button type="button" class="btn btn-secondary btn-sm" wire:click="cancelCollect">{{ __('app.admin.cancel') }}</button>
+                                                    </span>
+                                                @else
+                                                    <button data-guard
+                                                        type="button"
+                                                        class="btn btn-secondary btn-sm"
+                                                        wire:click="startCollect('{{ $appointment['id'] }}')"
+                                                        wire:loading.attr="disabled"
+                                                        wire:target="startCollect"
+                                                    >{{ __('app.desk.collect') }}</button>
+                                                @endif
                                             @endif
 
                                             @foreach ($appointment['actions'] as $action)
