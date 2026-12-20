@@ -136,6 +136,18 @@ final class BookingService
                     return new BookingResult('conflict', null, 'offering_not_bookable');
                 }
 
+                // What the service is decides whether it can be asked for at all: a
+                // treatment is opened by a doctor on a plan after an examination, so it
+                // is refused here rather than sold as a visit.
+                $kind = DB::table('provider_services')
+                    ->where('provider_id', $providerId)
+                    ->where('id', (string) $offeringRow['provider_service_id'])
+                    ->value('kind');
+
+                if (is_string($kind) && $kind !== 'direct') {
+                    return new BookingResult('conflict', null, 'service_requires_doctor');
+                }
+
                 // A suspended provider, a closed branch or a withdrawn offering is a
                 // conflict a patient can read, not a slot that happens to be taken.
                 $blocked = $this->tenantBlockReason($providerId, $branchId, $offeringId);
