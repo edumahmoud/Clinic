@@ -1,0 +1,25 @@
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -83,10 +83,10 @@
+   color: var(--brand); cursor: pointer;
+ }
+ .sidebar-collapse:hover { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+-/* The chevron follows the language, not the file: expanded it points at the screen
+-   edge, folded at the content, so the same gesture reads right in Arabic and English. */
++/* The chevron follows the language and the state: expanded it points at the content,
++   folded at the screen edge, so the same gesture reads right in Arabic and English. */
+ .sidebar-collapse svg { transition: transform .15s ease; }
+-html[dir="rtl"] .sidebar-collapse svg { transform: scaleX(-1); }
++html[dir="ltr"] .sidebar-collapse svg { transform: scaleX(-1); }
+ .sidebar-collapse:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+ @media (min-width: 961px) {
+   .sidebar-collapse { display: inline-flex; }
+@@ -106,7 +106,7 @@
+   html[data-nav="collapsed"] .nav a.nav-child { padding-inline-start: 0; }
+   html[data-nav="collapsed"] .sidebar-collapse { margin-inline-start: 0; }
+   html[data-nav="collapsed"] .sidebar-collapse svg { transform: rotate(180deg); }
+-  html[dir="rtl"][data-nav="collapsed"] .sidebar-collapse svg { transform: scaleX(-1) rotate(180deg); }
++  html[dir="ltr"][data-nav="collapsed"] .sidebar-collapse svg { transform: scaleX(-1) rotate(180deg); }
+ }
+ /* One section that opens to its own pages. Same row as a link, plus the twisty. */
+ .nav-group > summary {
