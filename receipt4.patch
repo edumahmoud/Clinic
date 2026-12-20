@@ -1,0 +1,521 @@
+diff --git a/app/Http/Controllers/ReceiptController.php b/app/Http/Controllers/ReceiptController.php
+new file mode 100644
+index 0000000..8087c4c
+--- /dev/null
++++ b/app/Http/Controllers/ReceiptController.php
+@@ -0,0 +1,141 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Http\Controllers;
++
++use App\Authorization\ProviderAccess;
++use App\Models\User;
++use App\Support\Branding;
++use Illuminate\Http\Request;
++use Illuminate\Http\Response;
++use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Facades\DB;
++use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
++
++/**
++ * The receipt for one visit, as the clinic hands it over.
++ *
++ * It is read from the ledger - `payment_transactions` - and never from a computed
++ * column: the receipt says what was actually collected, by whom and how, so a figure
++ * that was never confirmed at the desk cannot appear on a piece of paper the patient
++ * keeps. A visit still owing money prints with the amount due, which is the point of
++ * printing it at the counter.
++ *
++ * Served as a print-ready page: the browser's own "print to PDF" makes the file, so the
++ * deployment needs no PDF engine. The numbers, not the format, are what the patient
++ * takes away.
++ */
++final class ReceiptController extends Controller
++{
++    public function show(Request $request, string $provider, string $appointment): Response
++    {
++        $user = Auth::user();
++
++        abort_unless($user instanceof User, 403);
++
++        $record = DB::table('appointments as a')
++            ->join('providers as p', 'p.id', '=', 'a.provider_id')
++            ->join('branches as b', function ($join): void {
++                $join->on('b.id', '=', 'a.branch_id')->on('b.provider_id', '=', 'a.provider_id');
++            })
++            ->leftJoin('patients as pa', 'pa.id', '=', 'a.patient_id')
++            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
++            ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
++            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
++            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
++            ->where('a.provider_id', $provider)
++            ->where('a.id', $appointment)
++            ->first([
++                'a.*',
++                'p.name as provider_name',
++                'b.name as branch_name',
++                'b.city as branch_city',
++                'pa.display_name as patient_name',
++                'du.name as doctor_name',
++                's.name_ar as service_name_ar',
++                's.name_en as service_name_en',
++            ]);
++
++        if ($record === null) {
++            throw new NotFoundHttpException('Appointment not found.');
++        }
++
++        /** @var array<string, mixed> $row */
++        $row = (array) $record;
++
++        $access = new ProviderAccess((string) $user->id);
++
++        if (
++            ! $access->hasCapability($provider, 'finance')
++            && ! $access->mayActOnBranch($provider, 'operations', (string) $row['branch_id'])
++        ) {
++            abort(403);
++        }
++
++        $obligation = DB::table('payment_obligations')
++            ->where('provider_id', $provider)
++            ->where('appointment_id', $appointment)
++            ->orderByDesc('created_at')
++            ->first();
++
++        /** @var array<string, mixed> $obligationRow */
++        $obligationRow = $obligation === null ? [] : (array) $obligation;
++
++        $entries = [];
++
++        if ($obligation !== null) {
++            $entries = DB::table('payment_transactions as t')
++                ->leftJoin('users as u', 'u.id', '=', 't.actor_user_id')
++                ->where('t.obligation_id', (string) $obligationRow['id'])
++                ->orderBy('t.occurred_at')
++                ->get(['t.type', 't.amount_minor', 't.method', 't.occurred_at', 'u.name as actor_name'])
++                ->map(static fn (object $entry): array => [
++                    'type' => (string) ((array) $entry)['type'],
++                    'amount_minor' => (int) ((array) $entry)['amount_minor'],
++                    'method' => (string) ((array) $entry)['method'],
++                    'occurred_at' => (string) ((array) $entry)['occurred_at'],
++                    'actor_name' => ((array) $entry)['actor_name'] === null ? null : (string) ((array) $entry)['actor_name'],
++                ])
++                ->all();
++        }
++
++        $paid = 0;
++        $refunded = 0;
++
++        foreach ($entries as $entry) {
++            if ($entry['type'] === 'refund') {
++                $refunded += $entry['amount_minor'];
++            } else {
++                $paid += $entry['amount_minor'];
++            }
++        }
++
++        $amount = (int) ($obligationRow['amount_minor'] ?? (int) $row['price_minor']);
++
++        return response()->view('receipt', [
++            'providerId' => $provider,
++            'logoUrl' => Branding::logoUrl($provider),
++            'providerName' => (string) $row['provider_name'],
++            'branchName' => (string) $row['branch_name'],
++            'branchCity' => $row['branch_city'] === null ? null : (string) $row['branch_city'],
++            'patientName' => $row['patient_name'] === null ? null : (string) $row['patient_name'],
++            'doctorName' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
++            'serviceName' => $row['service_name_ar'] === null
++                ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
++                : (string) $row['service_name_ar'],
++            'startsAt' => (string) $row['starts_at'],
++            'bookingReference' => $row['booking_reference'] === null ? (string) $row['id'] : (string) $row['booking_reference'],
++            'receiptNumber' => 'R-'.strtoupper(substr((string) $row['id'], 0, 8)),
++            'currency' => (string) ($obligationRow['currency'] ?? $row['currency']),
++            'amount' => $amount,
++            'paid' => $paid,
++            'refunded' => $refunded,
++            'remaining' => max(0, $amount - ($paid - $refunded)),
++            'method' => (string) ($obligationRow['payment_method'] ?? 'cash'),
++            'entries' => $entries,
++            'printedBy' => (string) $user->name,
++            'printedAt' => now(),
++        ]);
++    }
++}
+diff --git a/app/Livewire/ReceptionDesk.php b/app/Livewire/ReceptionDesk.php
+index ba4960c..f325230 100644
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -238,7 +238,9 @@ public function collect(string $appointmentId, ObligationService $obligations):
+         // What the desk typed, never more than is still owed: a collection larger than
+         // the debt is a typo, not a payment, and it would leave the ledger claiming the
+         // clinic owes the patient money it never agreed to.
+-        $amount = $this->amountMinor($this->collectAmount);
++        $amount = trim($this->collectAmount) === ''
++            ? $outstanding
++            : $this->amountMinor($this->collectAmount);
+ 
+         if ($amount === null || $amount <= 0 || $amount > $outstanding) {
+             $this->refusal = __('app.desk.amount_invalid');
+diff --git a/app/Reports/ProviderReports.php b/app/Reports/ProviderReports.php
+index a933c60..fd1b029 100644
+--- a/app/Reports/ProviderReports.php
++++ b/app/Reports/ProviderReports.php
+@@ -76,13 +76,39 @@ public function appointments(string $providerId, array $filters): array
+         ksort($byDay);
+         ksort($byDoctor);
+ 
++        // How many visits were paid for and how many are still owed, counted from the
++        // obligation each visit carries: a report never treats an unpaid visit as money,
++        // and a visit with no obligation at all is `unbilled` rather than owing.
++        $byPaymentState = [];
++        $paymentRows = $this->appointmentRows($providerId, $filters)
++            ->leftJoin('payment_obligations as po', function ($join): void {
++                $join->on('po.appointment_id', '=', 'appointments.id')
++                    ->on('po.provider_id', '=', 'appointments.provider_id');
++            })
++            ->selectRaw("coalesce(po.state, 'unbilled') as payment_state")
++            ->selectRaw('count(distinct appointments.id) as appointments')
++            ->groupByRaw("coalesce(po.state, 'unbilled')")
++            ->get();
++
++        foreach ($paymentRows as $paymentRow) {
++            /** @var array<string, mixed> $paymentCell */
++            $paymentCell = (array) $paymentRow;
++            $byPaymentState[(string) $paymentCell['payment_state']] = (int) $paymentCell['appointments'];
++        }
++
++        ksort($byPaymentState);
++
+         return [
+             'range' => $this->range($filters, $timezones),
+             'filters' => [
+                 'branch_id' => $filters['branch_id'] ?? null,
+                 'doctor_profile_id' => $filters['doctor_profile_id'] ?? null,
+             ],
+-            'totals' => ['appointments' => $total, 'by_status' => $byStatus],
++            'totals' => [
++                'appointments' => $total,
++                'by_status' => $byStatus,
++                'by_payment_state' => $byPaymentState,
++            ],
+             'by_day' => $byDay,
+             'by_doctor' => $byDoctor,
+             'rows' => array_values($cells),
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 5638d9a..8958841 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -128,7 +128,31 @@
+         'cancel_hint' => 'الإلغاء متاح حتى ست ساعات قبل الموعد. بعدها يُرجى الاتصال بالعيادة.',
+         'cancelled' => 'أُلغي الموعد.',
+         'profile_hint' => 'يمكنك تعديل الاسم والرقم عند الحجز.',
+-        'refusals' => [
++        'receipt' => [
++        'title' => 'إيصال',
++        'number' => 'رقم الإيصال',
++        'booking' => 'رقم الحجز',
++        'patient' => 'المريض',
++        'doctor' => 'الطبيب',
++        'service' => 'الخدمة',
++        'visit_time' => 'وقت الزيارة',
++        'method' => 'طريقة الدفع',
++        'amount' => 'المبلغ',
++        'paid' => 'المدفوع',
++        'refunded' => 'المرتجع',
++        'remaining' => 'المتبقي',
++        'entry_time' => 'الوقت',
++        'entry_type' => 'القيد',
++        'collected_by' => 'حصّلها',
++        'types' => [
++            'payment' => 'تحصيل',
++            'refund' => 'مرتجع',
++        ],
++        'printed_by' => 'طُبع بواسطة',
++        'print' => 'طباعة / حفظ PDF',
++        'back' => 'رجوع',
++    ],
++    'refusals' => [
+             'cancellation_window_closed' => 'لا يمكن الإلغاء قبل أقل من ست ساعات من الموعد. يُرجى الاتصال بالعيادة.',
+             'appointment_not_found' => 'الموعد غير موجود.',
+             'code_recently_sent' => 'أرسلنا رمزًا قبل قليل. انتظر دقيقة قبل طلب رمز جديد.',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index b289dbe..69efba9 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -128,7 +128,31 @@
+         'cancel_hint' => 'Cancelling is open until six hours before the visit. After that, call the clinic.',
+         'cancelled' => 'The visit is cancelled.',
+         'profile_hint' => 'You can change your name and number when you book.',
+-        'refusals' => [
++        'receipt' => [
++        'title' => 'Receipt',
++        'number' => 'Receipt number',
++        'booking' => 'Booking reference',
++        'patient' => 'Patient',
++        'doctor' => 'Doctor',
++        'service' => 'Service',
++        'visit_time' => 'Visit time',
++        'method' => 'Payment method',
++        'amount' => 'Amount',
++        'paid' => 'Paid',
++        'refunded' => 'Refunded',
++        'remaining' => 'Remaining',
++        'entry_time' => 'Time',
++        'entry_type' => 'Entry',
++        'collected_by' => 'Collected by',
++        'types' => [
++            'payment' => 'Collected',
++            'refund' => 'Refund',
++        ],
++        'printed_by' => 'Printed by',
++        'print' => 'Print / save as PDF',
++        'back' => 'Back',
++    ],
++    'refusals' => [
+             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
+             'appointment_not_found' => 'That visit does not exist.',
+             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
+diff --git a/resources/views/livewire/reception-desk.blade.php b/resources/views/livewire/reception-desk.blade.php
+index f14b821..84157a8 100644
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -116,6 +116,10 @@
+                                         @endif
+ 
+                                         <span class="row" style="justify-content: flex-end;">
++                                            <a class="btn btn-secondary btn-sm"
++                                               href="{{ route('receipt.show', ['provider' => $provider, 'appointment' => $appointment['id']]) }}"
++                                               target="_blank" rel="noopener">{{ __('app.receipt.title') }}</a>
++
+                                             @if ($appointment['can_collect'])
+                                                 @if ($collecting === $appointment['id'])
+                                                     <span class="row" style="gap:8px;align-items:center;">
+diff --git a/resources/views/receipt.blade.php b/resources/views/receipt.blade.php
+new file mode 100644
+index 0000000..9123269
+--- /dev/null
++++ b/resources/views/receipt.blade.php
+@@ -0,0 +1,102 @@
++<!DOCTYPE html>
++<html lang="ar" dir="rtl">
++<head>
++    <meta charset="utf-8">
++    <meta name="viewport" content="width=device-width, initial-scale=1">
++    <title>{{ __('app.receipt.title') }} {{ $receiptNumber }}</title>
++    <style>
++        * { box-sizing: border-box; }
++        body { font-family: "Segoe UI", Tahoma, sans-serif; margin: 0; padding: 24px; color: #1d1d1f; background: #f6f6f4; }
++        .sheet { max-width: 720px; margin: 0 auto; background: #fff; padding: 28px; border-radius: 12px; }
++        header { display: flex; gap: 16px; align-items: center; border-bottom: 2px solid #C9452F; padding-bottom: 14px; margin-bottom: 18px; }
++        header img { height: 56px; width: auto; }
++        h1 { font-size: 18px; margin: 0; }
++        .muted { color: #6b6b70; font-size: 13px; }
++        table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
++        th, td { text-align: right; padding: 7px 6px; border-bottom: 1px solid #eee; }
++        th { color: #6b6b70; font-weight: 600; font-size: 13px; }
++        .num { font-variant-numeric: tabular-nums; direction: ltr; text-align: left; }
++        .totals td { border: none; padding: 4px 6px; }
++        .totals .label { color: #6b6b70; }
++        .due { font-size: 18px; font-weight: 700; }
++        .paid { color: #1d7a3c; }
++        .owing { color: #b3261e; }
++        footer { margin-top: 18px; border-top: 1px solid #eee; padding-top: 10px; font-size: 12px; color: #6b6b70; }
++        .actions { max-width: 720px; margin: 0 auto 14px; display: flex; gap: 10px; justify-content: flex-end; }
++        .btn { padding: 8px 14px; border-radius: 8px; border: 1px solid #C9452F; background: #C9452F; color: #fff; cursor: pointer; font: inherit; text-decoration: none; }
++        .btn.secondary { background: #fff; color: #C9452F; }
++        @media print {
++            body { background: #fff; padding: 0; }
++            .sheet { box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
++            .actions { display: none; }
++        }
++    </style>
++</head>
++<body>
++<div class="actions">
++    <button class="btn" type="button" onclick="window.print()">{{ __('app.receipt.print') }}</button>
++    <a class="btn secondary" href="{{ url()->previous() }}">{{ __('app.receipt.back') }}</a>
++</div>
++
++<div class="sheet">
++    <header>
++        <img src="{{ $logoUrl }}" alt="">
++        <div>
++            <h1>{{ $providerName }}</h1>
++            <div class="muted">{{ $branchName }}@if ($branchCity !== null) — {{ $branchCity }}@endif</div>
++        </div>
++    </header>
++
++    <table>
++        <tr><th>{{ __('app.receipt.number') }}</th><td class="num">{{ $receiptNumber }}</td></tr>
++        <tr><th>{{ __('app.receipt.booking') }}</th><td class="num">{{ $bookingReference }}</td></tr>
++        <tr><th>{{ __('app.receipt.patient') }}</th><td>{{ $patientName ?? '—' }}</td></tr>
++        <tr><th>{{ __('app.receipt.doctor') }}</th><td>{{ $doctorName ?? '—' }}</td></tr>
++        <tr><th>{{ __('app.receipt.service') }}</th><td>{{ $serviceName ?? '—' }}</td></tr>
++        <tr><th>{{ __('app.receipt.visit_time') }}</th><td class="num">{{ $startsAt }}</td></tr>
++        <tr><th>{{ __('app.receipt.method') }}</th><td>{{ __('app.payment_method.'.$method) }}</td></tr>
++    </table>
++
++    <table class="totals">
++        <tr><td class="label">{{ __('app.receipt.amount') }}</td><td class="num">{{ number_format($amount / 100, 2) }} {{ $currency }}</td></tr>
++        <tr><td class="label">{{ __('app.receipt.paid') }}</td><td class="num paid">{{ number_format($paid / 100, 2) }} {{ $currency }}</td></tr>
++        @if ($refunded > 0)
++            <tr><td class="label">{{ __('app.receipt.refunded') }}</td><td class="num">{{ number_format($refunded / 100, 2) }} {{ $currency }}</td></tr>
++        @endif
++        <tr>
++            <td class="label">{{ __('app.receipt.remaining') }}</td>
++            <td class="num due {{ $remaining > 0 ? 'owing' : 'paid' }}">{{ number_format($remaining / 100, 2) }} {{ $currency }}</td>
++        </tr>
++    </table>
++
++    @if ($entries !== [])
++        <table>
++            <thead>
++                <tr>
++                    <th>{{ __('app.receipt.entry_time') }}</th>
++                    <th>{{ __('app.receipt.entry_type') }}</th>
++                    <th>{{ __('app.receipt.method') }}</th>
++                    <th>{{ __('app.receipt.collected_by') }}</th>
++                    <th>{{ __('app.receipt.amount') }}</th>
++                </tr>
++            </thead>
++            <tbody>
++                @foreach ($entries as $entry)
++                    <tr>
++                        <td class="num">{{ $entry['occurred_at'] }}</td>
++                        <td>{{ __('app.receipt.types.'.$entry['type']) }}</td>
++                        <td>{{ __('app.payment_method.'.$entry['method']) }}</td>
++                        <td>{{ $entry['actor_name'] ?? '—' }}</td>
++                        <td class="num">{{ number_format($entry['amount_minor'] / 100, 2) }}</td>
++                    </tr>
++                @endforeach
++            </tbody>
++        </table>
++    @endif
++
++    <footer>
++        {{ __('app.receipt.printed_by') }}: {{ $printedBy }} — {{ $printedAt->format('Y-m-d H:i') }}
++    </footer>
++</div>
++</body>
++</html>
+diff --git a/routes/web.php b/routes/web.php
+index ac91ac4..2b6de24 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -9,6 +9,7 @@
+ use App\Livewire\ClinicAdmin;
+ use App\Livewire\DoctorPanel;
+ use App\Livewire\FinanceScreen;
++use App\Http\Controllers\ReceiptController;
+ use App\Livewire\FirstSignIn;
+ use App\Livewire\Login;
+ use App\Livewire\MedicalRecordScreen;
+@@ -93,6 +94,11 @@
+     // ProviderAccess inside the component, from the grant, not from the URL.
+     Route::get('app/desk/{provider}/{branch?}', ReceptionDesk::class)->name('desk');
+ 
++    // The receipt for one visit: read from the ledger, print-ready, so the desk can hand
++    // the patient what they paid for.
++    Route::get('app/{provider}/appointments/{appointment}/receipt', [ReceiptController::class, 'show'])
++        ->name('receipt.show');
++
+     // The doctor's own list and one visit's note. The list is the caller's own profile;
+     // the note's read and write rules are the medical record service's.
+     // The clinic's setup. Opening it is the `provider_staff` gate's decision, the same
+diff --git a/tests/Feature/PaymentBeforeVisitTest.php b/tests/Feature/PaymentBeforeVisitTest.php
+index d477999..b8b3fc5 100644
+--- a/tests/Feature/PaymentBeforeVisitTest.php
++++ b/tests/Feature/PaymentBeforeVisitTest.php
+@@ -390,14 +390,19 @@ public function test_the_desk_takes_part_of_the_amount_with_its_own_method_and_a
+         $this->actingAsMember($context, ['operations', 'finance']);
+ 
+         // A part of what is owed, on a card, with a note the desk typed.
+-        $this->desk($context)
+-            ->call('startCollect', $appointment)
+-            ->assertSet('collecting', $appointment)
+-            ->set('collectAmount', '100.00')
+-            ->set('collectMethod', 'visa')
+-            ->set('collectNote', 'دفع جزء بالكارد')
+-            ->call('collect', $appointment)
+-            ->assertSet('collecting', null);
++        $desk = $this->desk($context);
++        $desk->startCollect($appointment, app(ObligationService::class));
++
++        $this->assertSame($appointment, $desk->collecting);
++        $this->assertSame('250.00', $desk->collectAmount, 'The field opens at what is still owed.');
++
++        $desk->collectAmount = '100.00';
++        $desk->collectMethod = 'visa';
++        $desk->collectNote = 'دفع جزء بالكارد';
++        $desk->collect($appointment, app(ObligationService::class));
++
++        $this->assertNull($desk->refusal);
++        $this->assertNull($desk->collecting, 'The panel closes once the money is recorded.');
+ 
+         $transaction = DB::table('payment_transactions')
+             ->where('obligation_id', $obligation)
+@@ -431,11 +436,12 @@ public function test_an_amount_over_what_is_owed_is_refused_and_records_nothing(
+ 
+         $this->actingAsMember($context, ['operations', 'finance']);
+ 
+-        $this->desk($context)
+-            ->call('startCollect', $appointment)
+-            ->set('collectAmount', '9999')
+-            ->call('collect', $appointment);
++        $desk = $this->desk($context);
++        $desk->startCollect($appointment, app(ObligationService::class));
++        $desk->collectAmount = '9999';
++        $desk->collect($appointment, app(ObligationService::class));
+ 
++        $this->assertSame(__('app.desk.amount_invalid'), $desk->refusal);
+         $this->assertSame(
+             0,
+             DB::table('payment_transactions')->where('obligation_id', $obligation)->count(),
+@@ -445,4 +451,43 @@ public function test_an_amount_over_what_is_owed_is_refused_and_records_nothing(
+             (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'),
+         );
+     }
++
++    public function test_the_receipt_is_read_from_the_ledger_and_prints_what_was_collected(): void
++    {
++        $context = $this->context();
++        $appointment = $this->book($context);
++        $obligation = $this->obligationFor($appointment);
++
++        $this->actingAsMember($context, ['operations', 'finance']);
++
++        // Part of the money at the desk, on a card.
++        $desk = $this->desk($context);
++        $desk->startCollect($appointment, app(ObligationService::class));
++        $desk->collectAmount = '100.00';
++        $desk->collectMethod = 'visa';
++        $desk->collect($appointment, app(ObligationService::class));
++
++        $response = $this->get('/app/'.$context['provider'].'/appointments/'.$appointment.'/receipt');
++
++        $response->assertOk();
++        $response->assertSee(__('app.receipt.title'));
++        // The amount taken, as the ledger has it - and never a figure nobody collected.
++        $response->assertSee('100.00');
++        $response->assertSee(__('app.receipt.types.payment'));
++
++        $this->assertSame(
++            10000,
++            (int) DB::table('payment_transactions')->where('obligation_id', $obligation)->sum('amount_minor'),
++        );
++    }
++
++    public function test_a_member_without_the_money_grants_cannot_open_the_receipt(): void
++    {
++        $context = $this->context();
++        $appointment = $this->book($context);
++
++        $this->actingAsMember($context, ['operations']);
++
++        $this->get('/app/'.$context['provider'].'/appointments/'.$appointment.'/receipt')->assertForbidden();
++    }
+ }
