@@ -237,10 +237,6 @@ final class SurfaceScopingTest extends TestCase
         DB::table('provider_services')->where('id', $treatment)->update(['kind' => 'treatment']);
         $this->makeOffering($mine['provider'], $mine['branch'], $mine['doctor'], $treatment);
 
-        // TEMPORARY diagnostic: what the rows actually carry.
-        fwrite(STDERR, "\nDIAG services=".json_encode(DB::table('provider_services')->where('provider_id', $mine['provider'])->get(['id', 'kind'])->toArray())."\n");
-        fwrite(STDERR, "DIAG offerings=".json_encode(DB::table('doctor_service_branches')->where('provider_id', $mine['provider'])->get(['id', 'provider_service_id', 'status'])->toArray())."\n");
-
         /** @var array<string, mixed> $body */
         $body = json_decode(
             (string) app(MarketplaceController::class)->offerings($mine['provider'])->getContent(),
