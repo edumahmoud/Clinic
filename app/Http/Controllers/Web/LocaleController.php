@@ -9,13 +9,13 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Three languages, one switch: the choice is remembered in the session and the page the
+ * Two languages, one switch: the choice is remembered in the session and the page the
  * person was on is where they stay.
  */
 final class LocaleController extends Controller
 {
     /** @var array<int, string> */
-    public const SUPPORTED = ['ar', 'ar-EG', 'en'];
+    public const SUPPORTED = ['ar', 'en'];
 
     public function __invoke(Request $request, string $locale): RedirectResponse
     {

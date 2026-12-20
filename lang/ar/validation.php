@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
-| رسايل التحقق بالعربي الفصيح.
+| رسائل التحقق بالعربي الفصيح.
 |
 | كل رسالة هنا هي نص المستخدم بيقراه. أي قاعدة في التطبيق بتقرا
 | من الملف هذا بدل ما تكتب النص في الكود.
@@ -126,7 +126,7 @@ return [
         'mixed' => ':attribute يجب أن يحتوي على حرف كبير وحرف صغير.',
         'numbers' => ':attribute يجب أن يحتوي على رقم واحد على الأقل.',
         'symbols' => ':attribute يجب أن يحتوي على رمز واحد على الأقل.',
-        'uncompromised' => ':attribute ظهر في تسريب بيانات. اختر :attribute تاني.',
+        'uncompromised' => ':attribute ظهر في تسريب بيانات. اختر :attribute آخر.',
     ],
     'present' => ':attribute يجب أن يكون موجود.',
     'present_if' => ':attribute يجب أن يكون موجود لما :other يكون :value.',
@@ -149,7 +149,7 @@ return [
     'required_with' => ':attribute مطلوب لما :values موجود.',
     'required_with_all' => ':attribute مطلوب لما :values موجوهذهن.',
     'required_without' => ':attribute مطلوب لما :values غير موجود.',
-    'required_without_all' => ':attribute مطلوب لما مفيش أي من :values.',
+    'required_without_all' => ':attribute مطلوب عند غياب أي من :values.',
     'same' => ':attribute يجب أن يطابق :other.',
     'size' => [
         'array' => ':attribute يجب أن يحتوي على :size عنصر.',

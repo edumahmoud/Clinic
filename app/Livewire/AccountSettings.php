@@ -38,13 +38,13 @@ final class AccountSettings extends Component
     /** The colours the account may pick. `brand` is the centre's own coral. */
     public const ACCENTS = ['brand', 'teal', 'lime', 'peach', 'ink'];
 
-    /** The three languages the screens are written in. */
-    public const LOCALES = ['ar', 'ar-EG', 'en'];
+    /** The two languages the screens are written in: standard Arabic, and English. */
+    public const LOCALES = ['ar', 'en'];
 
     #[Validate('required|string|min:2|max:255')]
     public string $name = '';
 
-    public string $locale = 'ar-EG';
+    public string $locale = 'ar';
 
     public string $theme = 'light';
 
@@ -72,7 +72,10 @@ final class AccountSettings extends Component
         $user = $this->user();
 
         $this->name = (string) $user->name;
-        $this->locale = (string) ($user->locale ?? session('locale') ?? app()->getLocale());
+        // A language the screens no longer carry falls back to the standard Arabic
+        // rather than leaving the person on a set that has no words.
+        $saved = (string) ($user->locale ?? session('locale') ?? app()->getLocale());
+        $this->locale = in_array($saved, self::LOCALES, true) ? $saved : 'ar';
         $this->theme = (string) ($user->theme ?? 'light');
         $this->accent = (string) ($user->accent ?? 'brand');
 

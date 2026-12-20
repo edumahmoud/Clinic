@@ -14,13 +14,13 @@ use Symfony\Component\HttpFoundation\Response;
  * The language the person picked, applied to the request that follows.
  *
  * The switch stores the choice in the session; without this the choice is remembered and
- * never used, which is a switch that does nothing. Three locales exist, so anything else in
+ * never used, which is a switch that does nothing. Two locales exist, so anything else in
  * the session is ignored rather than trusted.
  */
 final class SetLocale
 {
     /** @var array<int, string> */
-    public const SUPPORTED = ['ar', 'ar-EG', 'en'];
+    public const SUPPORTED = ['ar', 'en'];
 
     public function handle(Request $request, Closure $next): Response
     {

@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Web\LocaleController;
 use App\Http\Middleware\SetLocale;
+use App\Livewire\AccountSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Three languages, one screen: the standard Arabic, the Egyptian Arabic the centre
- * actually speaks, and English. Every one of them has to resolve the words it is shown.
+ * Two languages, one screen: standard Arabic and English.
+ *
+ * Arabic is written once, in فصحى, and read the same way on the web and in the app. The
+ * Egyptian dialect is not a third product: a second Arabic set drifts, and two Arabic
+ * products would be worse than either. `ArabicIsStandardTest` keeps the Arabic set
+ * written.
  */
 final class LocalesTest extends TestCase
 {
@@ -20,7 +26,7 @@ final class LocalesTest extends TestCase
     {
         $keys = ['app.name', 'app.sign_in', 'app.email', 'app.password', 'app.notifications.title', 'app.offers.title'];
 
-        foreach (['ar', 'ar-EG', 'en'] as $locale) {
+        foreach (['ar', 'en'] as $locale) {
             app()->setLocale($locale);
 
             foreach ($keys as $key) {
@@ -29,37 +35,38 @@ final class LocalesTest extends TestCase
         }
     }
 
-    public function test_the_egyptian_locale_is_supported_and_renders_right_to_left(): void
+    public function test_the_two_languages_are_the_ones_the_switch_offers(): void
     {
-        $this->assertContains('ar-EG', SetLocale::SUPPORTED);
+        $this->assertSame(['ar', 'en'], SetLocale::SUPPORTED);
+        $this->assertSame(['ar', 'en'], LocaleController::SUPPORTED);
+        $this->assertSame(['ar', 'en'], AccountSettings::LOCALES);
+    }
 
-        app()->setLocale('ar-EG');
+    public function test_the_arabic_screens_read_right_to_left(): void
+    {
+        app()->setLocale('ar');
 
         $html = view('components.layouts.guest', ['slot' => ''])->render();
 
         $this->assertStringContainsString('dir="rtl"', $html);
     }
 
-    public function test_the_switch_remembers_the_egyptian_choice(): void
+    public function test_the_english_screens_read_left_to_right(): void
     {
-        $this->get('/locale/ar-EG')->assertRedirect();
+        app()->setLocale('en');
 
-        $this->assertSame('ar-EG', session('locale'));
+        $html = view('components.layouts.guest', ['slot' => ''])->render();
+
+        $this->assertStringContainsString('dir="ltr"', $html);
     }
 
-    public function test_the_egyptian_locale_speaks_differently_on_the_sign_in_screen(): void
+    public function test_the_switch_remembers_the_choice_and_refuses_a_language_that_is_gone(): void
     {
-        $keys = ['app.auth.pitch', 'app.auth.forgot', 'app.auth.need_account', 'app.sign_in'];
+        $this->get('/locale/en')->assertRedirect();
 
-        foreach ($keys as $key) {
-            app()->setLocale('ar');
-            $standard = __($key);
+        $this->assertSame('en', session('locale'));
 
-            app()->setLocale('ar-EG');
-            $egyptian = __($key);
-
-            $this->assertNotSame($standard, $egyptian, "{$key} is still the standard Arabic wording.");
-        }
+        $this->get('/locale/ar-EG')->assertNotFound();
     }
 
     public function test_every_locale_carries_the_same_keys(): void
@@ -91,7 +98,7 @@ final class LocalesTest extends TestCase
         $base = $flatten($arabic);
         sort($base);
 
-        foreach (['ar-EG', 'en'] as $locale) {
+        foreach (['en'] as $locale) {
             /** @var array<string, mixed> $items */
             $items = require lang_path($locale.'/app.php');
             $keys = $flatten($items);

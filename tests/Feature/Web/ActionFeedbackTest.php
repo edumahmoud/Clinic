@@ -52,7 +52,7 @@ final class ActionFeedbackTest extends TestCase
 
     public function test_the_dialog_close_word_exists_in_every_language(): void
     {
-        foreach (['ar', 'ar-EG', 'en'] as $locale) {
+        foreach (['ar', 'en'] as $locale) {
             app()->setLocale($locale);
 
             $this->assertNotSame('app.close', __('app.close'), "Missing app.close in {$locale}.");

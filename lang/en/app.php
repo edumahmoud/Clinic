@@ -25,7 +25,6 @@ return [
     'save' => 'Save',
     'languages' => [
         'ar' => 'العربية',
-        'ar-EG' => 'مصري',
         'en' => 'English',
     ],
     'account' => [
