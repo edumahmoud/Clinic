@@ -791,7 +791,39 @@ class FakeBackend {
                     .add(Duration(days: day.key, minutes: minute + 30))
                     .toUtc()
                     .toIso8601String(),
+                'status': 'available',
               },
+        ],
+        // The rest of the day, with its own state: a booked time is drawn grey
+        // and cannot be taken, and a time the doctor is not working is not
+        // drawn at all.
+        'unavailable_slots': <Map<String, dynamic>>[
+          <String, dynamic>{
+            'id': 'slot-0-180',
+            'starts_at': start
+                .add(const Duration(days: 0, minutes: 180))
+                .toUtc()
+                .toIso8601String(),
+            'ends_at': start
+                .add(const Duration(days: 0, minutes: 210))
+                .toUtc()
+                .toIso8601String(),
+            'state': 'booked',
+            'reason': 'held',
+          },
+          <String, dynamic>{
+            'id': 'slot-0-45',
+            'starts_at': start
+                .add(const Duration(days: 0, minutes: 45))
+                .toUtc()
+                .toIso8601String(),
+            'ends_at': start
+                .add(const Duration(days: 0, minutes: 75))
+                .toUtc()
+                .toIso8601String(),
+            'state': 'unavailable',
+            'reason': 'outside_schedule',
+          },
         ],
       });
     }

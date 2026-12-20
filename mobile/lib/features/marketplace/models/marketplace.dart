@@ -383,23 +383,79 @@ String? _firstUrl(Map<String, dynamic> json, List<String> keys) {
 
 /// A bookable slot. The API sends UTC instants with the branch timezone beside
 /// them, so the app converts once, here.
+/// What the API says a slot is. The server decides: a slot the doctor is not
+/// working, a slot already taken, and a slot the patient can have are three
+/// different things, and the app shows the state it is given rather than
+/// guessing from a time's absence.
+abstract final class SlotStatus {
+  /// The patient can book it.
+  static const String available = 'available';
+
+  /// An appointment (or a hold) is on it.
+  static const String booked = 'booked';
+
+  /// It exists but cannot be taken: outside the doctor's hours, a day off, a
+  /// time that has passed, or the day's cap reached.
+  static const String unavailable = 'unavailable';
+
+  static const List<String> all = <String>[available, booked, unavailable];
+
+  static String parse(Object? value) {
+    final String text = '${value ?? ''}'.trim().toLowerCase();
+    return all.contains(text) ? text : available;
+  }
+}
+
+/// Why a slot is not available, as the API names it.
+abstract final class SlotReason {
+  static const String outsideSchedule = 'outside_schedule';
+  static const String dayOff = 'day_off';
+  static const String past = 'past';
+  static const String dailyCap = 'daily_cap';
+
+  static String? parse(Object? value) {
+    final String text = '${value ?? ''}'.trim().toLowerCase();
+    return text.isEmpty ? null : text;
+  }
+}
+
 class Slot {
-  const Slot({required this.id, required this.startsAt, required this.endsAt});
+  const Slot({
+    required this.id,
+    required this.startsAt,
+    required this.endsAt,
+    this.status = SlotStatus.available,
+    this.reason,
+  });
 
   final String id;
   final DateTime startsAt;
   final DateTime endsAt;
 
+  /// The state the API gave this slot. A slot that arrives without one is a
+  /// slot the API offered, so it is free.
+  final String status;
+
+  /// Why it is not available, when the API says why.
+  final String? reason;
+
+  bool get isAvailable => status == SlotStatus.available;
+  bool get isBooked => status == SlotStatus.booked;
+
   factory Slot.fromJson(Map<String, dynamic> json) => Slot(
     id: '${json['id']}',
     startsAt: parseApiInstant('${json['starts_at']}'),
     endsAt: parseApiInstant('${json['ends_at']}'),
+    status: SlotStatus.parse(json['status'] ?? json['state']),
+    reason: SlotReason.parse(json['reason'] ?? json['unavailable_reason']),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'id': id,
     'starts_at': startsAt.toUtc().toIso8601String(),
     'ends_at': endsAt.toUtc().toIso8601String(),
+    if (status != SlotStatus.available) 'status': status,
+    if (reason != null) 'reason': reason,
   };
 }
 
@@ -426,6 +482,11 @@ class Availability {
   final String? from;
   final String? to;
 
+  /// The slots the patient can take. The API may list the day's taken and
+  /// blocked slots beside them, each with its own state.
+  List<Slot> get availableSlots =>
+      slots.where((Slot slot) => slot.isAvailable).toList(growable: false);
+
   factory Availability.fromJson(Map<String, dynamic> json) => Availability(
     offeringId: '${json['offering_id']}',
     timezone: (json['timezone'] as String?) ?? 'Africa/Cairo',
@@ -433,7 +494,20 @@ class Availability {
     branchName: json['branch_name'] as String?,
     from: json['from'] as String?,
     to: json['to'] as String?,
-    slots: _list(json['slots']).map(Slot.fromJson).toList(growable: false),
+    // The API sends the times a patient can take in `slots`, and the rest of
+    // the day in `unavailable_slots`, each with its own state: a booked time
+    // and a time the doctor is not working are different things. Both are read
+    // here; the screen decides which of them it draws.
+    slots: <Slot>[
+      ..._list(json['slots']).map(Slot.fromJson),
+      ..._list(json['unavailable_slots']).map(
+        (Map<String, dynamic> row) => Slot.fromJson(<String, dynamic>{
+          ...row,
+          if (!row.containsKey('status') && row.containsKey('state'))
+            'status': row['state'],
+        }),
+      ),
+    ],
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{

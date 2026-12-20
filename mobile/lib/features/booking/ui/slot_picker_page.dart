@@ -186,11 +186,22 @@ class _SlotPickerPageState extends State<SlotPickerPage> {
       );
     }
 
-    final grouped = _groupByDay(availability.slots);
+    final grouped = _groupByDay(availability.availableSlots);
     // Only the days that actually have a free time: an empty day is a card
     // with nothing behind it, so it is not shown at all.
     final days = grouped.keys.toList()..sort();
-    final daySlots = grouped[_selectedDay] ?? const <Slot>[];
+    // The day's own times, taken and blocked ones included: the API gives each
+    // of them a state, and the screen says which is which.
+    // The times the API lists for the day, and only those it lists: a slot it
+    // calls unavailable is not on the screen at all.
+    final Map<String, List<Slot>> everySlot = <String, List<Slot>>{};
+    for (final Slot slot in availability.slots) {
+      if (slot.status == SlotStatus.unavailable) {
+        continue;
+      }
+      everySlot.putIfAbsent(_dayKey(slot.startsAt), () => <Slot>[]).add(slot);
+    }
+    final daySlots = everySlot[_selectedDay] ?? const <Slot>[];
     final locale = Localizations.localeOf(context).languageCode;
     final today = DateTime.now();
 
@@ -394,10 +405,16 @@ class _TimeGrid extends StatelessWidget {
     );
   }
 
+  /// A time in one of three states: free is white with the app's own outline,
+  /// a taken time keeps the grey tile it has always had, and the time the
+  /// patient chose is ink with a check. The brand colour belongs to the page's
+  /// button, so a chosen time is never the same red as the button that takes
+  /// them on.
   Widget _cell(BuildContext context, _TimeCell cell, double tileHeight) {
     final Slot? slot = cell.slot;
-    final bool selected = slot != null && slot.id == selectedId;
-    final bool open = slot != null;
+    final bool open = slot?.isAvailable ?? false;
+    final bool selected = open && slot!.id == selectedId;
+    final double timeSize = (tileHeight * 0.28).clamp(11.0, 13.5);
 
     final Widget face = Container(
       alignment: Alignment.center,
@@ -405,22 +422,44 @@ class _TimeGrid extends StatelessWidget {
         color: !open
             ? AppColors.surfaceAlt
             : selected
-            ? AppColors.primaryDark
-            : AppColors.primary,
+            ? AppColors.text
+            : AppColors.background,
         borderRadius: BorderRadius.circular(AppRadius.field),
-        border: Border.all(color: open ? Colors.transparent : AppColors.border),
+        border: Border.all(
+          color: !open
+              ? AppColors.border
+              : selected
+              ? AppColors.text
+              : AppColors.border,
+          width: selected ? 1.6 : 1,
+        ),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Text(
-            formatTime(cell.time, locale),
-            style: TextStyle(
-              fontSize: (tileHeight * 0.28).clamp(11.0, 13.5),
-              fontWeight: open ? FontWeight.w600 : FontWeight.w500,
-              color: open ? Colors.white : AppColors.subtle,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (selected) ...<Widget>[
+                const Icon(
+                  Icons.check_rounded,
+                  size: 13,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 2),
+              ],
+              Text(
+                formatTime(cell.time, locale),
+                style: TextStyle(
+                  fontSize: timeSize,
+                  fontWeight: open ? FontWeight.w600 : FontWeight.w500,
+                  color: open
+                      ? (selected ? Colors.white : AppColors.text)
+                      : AppColors.subtle,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -433,7 +472,7 @@ class _TimeGrid extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      child: GestureDetector(onTap: () => onPick(slot), child: face),
+      child: GestureDetector(onTap: () => onPick(slot!), child: face),
     );
   }
 }

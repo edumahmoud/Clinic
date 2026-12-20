@@ -395,6 +395,39 @@ void main() {
     );
   });
 
+  // The three states of a time in one picture: free, taken, and the one the
+  // patient chose. Each has to be told apart at a glance, and none of them is
+  // the brand red the button carries.
+  testWidgets('golden: a free, a taken and a chosen time, Arabic', (
+    tester,
+  ) async {
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(
+      harness.screen(
+        SlotPickerPage(
+          offering: _offering(),
+          providerName: 'عيادة سمايل',
+          serviceName: 'Dental checkup',
+        ),
+      ),
+    );
+    await _settle(tester);
+    // The first free time below the day cards is the one the patient taps.
+    final Finder tiles = find.byType(GestureDetector);
+    for (int i = 0; i < tiles.evaluate().length; i++) {
+      final Rect rect = tester.getRect(tiles.at(i));
+      if (rect.top > 330 && rect.height < 90) {
+        await tester.tap(tiles.at(i));
+        break;
+      }
+    }
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/79_slot_states_ar.png'),
+    );
+  });
+
   // The keyboard states are goldens too: the coral gives height back to the
   // form, so the fields and the primary button sit above the keyboard instead
   // of under it.
