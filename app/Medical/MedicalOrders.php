@@ -30,13 +30,13 @@ final class MedicalOrders
 
         $this->assertMayOrder($providerId, $appointmentId, $actorId);
 
-        $type = (string) ($attributes['type'] ?? '');
+        $type = $attributes['type'];
 
         if (! in_array($type, self::TYPES, true)) {
             throw new MedicalRefused('order_type_invalid', 422);
         }
 
-        $title = trim((string) ($attributes['title'] ?? ''));
+        $title = trim($attributes['title']);
 
         if ($title === '') {
             throw new MedicalRefused('order_title_required', 422);
@@ -53,9 +53,7 @@ final class MedicalOrders
             'ordered_by_user_id' => $actorId,
             'type' => $type,
             'title' => $title,
-            'notes' => isset($attributes['notes']) && $attributes['notes'] !== null && trim((string) $attributes['notes']) !== ''
-                ? trim((string) $attributes['notes'])
-                : null,
+            'notes' => $this->notes($attributes['notes'] ?? null),
             'status' => 'requested',
             'visible_to_patient' => $attributes['visible_to_patient'] ?? true,
             'created_at' => $now,
@@ -63,6 +61,17 @@ final class MedicalOrders
         ]);
 
         return $this->present($this->row($providerId, $id));
+    }
+
+    private function notes(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed === '' ? null : $trimmed;
     }
 
     /**
