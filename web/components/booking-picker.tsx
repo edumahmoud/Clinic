@@ -229,16 +229,16 @@ export function BookingPicker({
                       aria-pressed={selected === slot.id}
                       className={
                         selected === slot.id
-                          ? "flex min-h-9 flex-col items-center justify-center gap-0 rounded-field border border-select bg-select px-2 pb-2 pt-0.5 font-semibold text-on-select"
+                          ? "flex min-h-9 flex-col items-center justify-center gap-0.5 rounded-field border border-select bg-select px-2 pb-1 pt-0 font-semibold text-on-select"
                           : "rounded-field border border-line bg-surface px-2 py-2 text-sm hover:border-select hover:text-select"
                       }
                     >
                       {selected === slot.id ? (
                         <>
-                          <Check size={12} aria-hidden="true" strokeWidth={3} />
                           <span className="num ltr-island text-xs leading-none">
                             {timeOf(slot.starts_at, timezone)}
                           </span>
+                          <Check size={12} aria-hidden="true" strokeWidth={3} />
                         </>
                       ) : (
                         <span className="num ltr-island">{timeOf(slot.starts_at, timezone)}</span>

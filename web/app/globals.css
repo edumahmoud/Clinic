@@ -77,24 +77,32 @@
 
 :root[data-accent="teal"] {
   --cf-brand: #0e7c70;
+  --cf-select: #b4651b;
+  --cf-on-select: #ffffff;
   --cf-brand-strong: #0a5f56;
   --cf-brand-tint: #e3f4f1;
 }
 
 :root[data-accent="lime"] {
   --cf-brand: #5c7a16;
+  --cf-select: #0e7c70;
+  --cf-on-select: #ffffff;
   --cf-brand-strong: #486010;
   --cf-brand-tint: #f1f7dd;
 }
 
 :root[data-accent="peach"] {
   --cf-brand: #b4651b;
+  --cf-select: #5c7a16;
+  --cf-on-select: #ffffff;
   --cf-brand-strong: #92500d;
   --cf-brand-tint: #fceddd;
 }
 
 :root[data-accent="ink"] {
   --cf-brand: #26333c;
+  --cf-select: #0e7c70;
+  --cf-on-select: #ffffff;
   --cf-brand-strong: #16202a;
   --cf-brand-tint: #e9eff3;
 }
@@ -128,10 +136,10 @@
   --cf-info-tint: #122b30;
 }
 
-:root[data-theme="dark"][data-accent="teal"] { --cf-brand: #4fc3b4; --cf-brand-strong: #6ad3c5; --cf-brand-tint: #12312e; --cf-on-brand: #06211d; }
-:root[data-theme="dark"][data-accent="lime"] { --cf-brand: #b6d264; --cf-brand-strong: #c8e07f; --cf-brand-tint: #262f14; --cf-on-brand: #17200a; }
-:root[data-theme="dark"][data-accent="peach"] { --cf-brand: #e9a75f; --cf-brand-strong: #f2bb7f; --cf-brand-tint: #332415; --cf-on-brand: #221407; }
-:root[data-theme="dark"][data-accent="ink"] { --cf-brand: #a9bcc7; --cf-brand-strong: #c2d2db; --cf-brand-tint: #1d2a33; --cf-on-brand: #101a21; }
+:root[data-theme="dark"][data-accent="teal"] { --cf-select: #e9a75f; --cf-on-select: #221407; --cf-brand: #4fc3b4; --cf-brand-strong: #6ad3c5; --cf-brand-tint: #12312e; --cf-on-brand: #06211d; }
+:root[data-theme="dark"][data-accent="lime"] { --cf-select: #4fc3b4; --cf-on-select: #06211d; --cf-brand: #b6d264; --cf-brand-strong: #c8e07f; --cf-brand-tint: #262f14; --cf-on-brand: #17200a; }
+:root[data-theme="dark"][data-accent="peach"] { --cf-select: #b6d264; --cf-on-select: #17200a; --cf-brand: #e9a75f; --cf-brand-strong: #f2bb7f; --cf-brand-tint: #332415; --cf-on-brand: #221407; }
+:root[data-theme="dark"][data-accent="ink"] { --cf-select: #4fc3b4; --cf-on-select: #06211d; --cf-brand: #a9bcc7; --cf-brand-strong: #c2d2db; --cf-brand-tint: #1d2a33; --cf-on-brand: #101a21; }
 
 html,
 body {

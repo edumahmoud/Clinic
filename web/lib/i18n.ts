@@ -348,6 +348,17 @@ const ar = {
   "desk.createPatient": "تسجيل المريض",
   "desk.patientFailed": "تعذّر تسجيل المريض.",
   "desk.existingPatient": "هذا الرقم مسجّل بالفعل، وتم اختيار صاحبه.",
+  "doctor.title": "مواعيدي",
+  "doctor.hint": "زياراتك في يوم واحد: من وصل، ومن ينتظر. تسجيل الوصول وتسجيل عدم الحضور قراراك وحدك.",
+  "doctor.empty": "لا توجد زيارات في هذا اليوم.",
+  "doctor.checkIn": "تسجيل الوصول",
+  "doctor.noShow": "لم يحضر",
+  "doctor.updated": "تم تحديث الزيارة.",
+  "doctor.failed": "تعذّر تنفيذ الإجراء.",
+  "doctor.count": "{count} زيارة",
+  "doctor.apology": "اعتذار",
+  "doctor.apologyHint": "يُغلق هذا اليوم أمام الحجز، وتُلغى الزيارات التي داخله.",
+  "doctor.apologyUnavailable": "الاعتذار غير متاح من الويب بعد.",
 } as const;
 
 export type MessageKey = keyof typeof ar;
@@ -680,6 +691,17 @@ const en: Record<MessageKey, string> = {
   "desk.createPatient": "Register the patient",
   "desk.patientFailed": "The patient could not be registered.",
   "desk.existingPatient": "That number is already registered; its patient is selected.",
+  "doctor.title": "My visits",
+  "doctor.hint": "Your visits for one day: who arrived and who waits. Marking arrival and no-show are your decisions alone.",
+  "doctor.empty": "No visits on this day.",
+  "doctor.checkIn": "Mark arrival",
+  "doctor.noShow": "No-show",
+  "doctor.updated": "The visit is updated.",
+  "doctor.failed": "The action did not go through.",
+  "doctor.count": "{count} visits",
+  "doctor.apology": "Apology",
+  "doctor.apologyHint": "This closes the day to booking and cancels the visits inside it.",
+  "doctor.apologyUnavailable": "The apology is not available from the web yet.",
 };
 
 const dictionaries: Record<Locale, Record<MessageKey, string>> = {
