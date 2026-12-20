@@ -12,7 +12,6 @@ use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
-use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
 use App\Http\Controllers\Api\MedicalOrderController;
@@ -37,6 +36,7 @@ use App\Http\Controllers\Api\ProviderStaffController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleEditController;
+use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\TreatmentPlanController;
 use Illuminate\Support\Facades\Route;
 

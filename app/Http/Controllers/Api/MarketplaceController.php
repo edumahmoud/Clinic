@@ -10,10 +10,10 @@ use App\Http\Requests\MarketplaceAvailabilityRequest;
 use App\Scheduling\Availability;
 use App\Support\BranchProfile;
 use App\Support\Branding;
+use App\Support\ServicePhoto;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Support\ServicePhoto;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
