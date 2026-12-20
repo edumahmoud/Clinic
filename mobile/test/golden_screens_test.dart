@@ -806,6 +806,42 @@ void main() {
     );
   });
 
+  // The face in flight: tapping a doctor's card sends that same face up to
+  // their page instead of a new screen covering it. Captured mid-flight, so
+  // the shot shows the face between the card and the header.
+  testWidgets('golden: the doctor face in flight, Arabic', (tester) async {
+    final Uint8List face =
+        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
+            .buffer
+            .asUint8List();
+    HttpOverrides.global = ImageHttpOverrides(face);
+    addTearDown(() => HttpOverrides.global = null);
+    imageCache.clear();
+    imageCache.clearLiveImages();
+
+    final harness = await harnessFor(tester, locale: 'ar');
+    await tester.pumpWidget(
+      harness.screen(
+        DoctorsPage(
+          providerId: FakeBackend.previewProviderId,
+          providerName: 'مركز إتقان لطب الأسنان',
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byType(DoctorCard).first);
+    // A third of the way through the flight.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/76_doctor_face_flight_ar.png'),
+    );
+    // And it lands: the doctor's page is the screen at the end of it.
+    await _settle(tester);
+    expect(find.byType(DoctorPage), findsOneWidget);
+  });
+
   // The marketplace home at the two ends of the phone widths the app ships on:
   // the appointment card has a floor rather than a height, so the name takes
   // the room it needs instead of pushing the date out.
