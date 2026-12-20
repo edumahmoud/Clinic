@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 
 import '../../../app_scope.dart';
 import '../../../core/format.dart';
@@ -303,7 +300,6 @@ class NextAppointmentCard extends StatefulWidget {
 
 class _NextAppointmentCardState extends State<NextAppointmentCard> {
   final GlobalKey _cardKey = GlobalKey();
-  final GlobalKey _actionKey = GlobalKey();
 
   /// The picture itself: a test holds it to the header's line and to the
   /// button's, at every scroll position.
@@ -311,14 +307,17 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
 
   ScrollPosition? _position;
 
-  /// The card's distance from the top of the scroll view's content, and where
-  /// its button starts inside the card. Both are fixed once the page is laid
-  /// out, so the face's place is worked out from the scroll offset itself, in
-  /// the same frame the page moves. Measuring the card after the frame left it
-  /// one frame behind, and one frame was enough for the picture to be drawn
-  /// over the pinned header while the page scrolled quickly.
+  /// The card's distance from the top of the scroll view's content. It does not
+  /// change as the page moves, so it is read once and the face's size is
+  /// worked out from the scroll offset itself, in the same frame the page
+  /// moves. Measuring the card after the frame left it one frame behind, and a
+  /// frame was enough for the picture to jump while the page scrolled quickly.
   double? _contentTop;
-  double _actionTop = double.infinity;
+
+  /// How far the card sits below the pinned header when the page is at its
+  /// top. The picture's shrink is spread over exactly that distance, so it is
+  /// at its full size until the card starts coming up to the header.
+  double? _restGap;
 
   @override
   void didChangeDependencies() {
@@ -356,8 +355,8 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
   }
 
   /// Where the card sits in the scroll view's content, read once the page has
-  /// been laid out. Only the offsets are kept, so nothing here is ever one
-  /// frame behind the scroll.
+  /// been laid out. Only the offset is kept, so nothing here is ever a frame
+  /// behind the scroll.
   void _measure() {
     if (_measuring) {
       return;
@@ -369,34 +368,20 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
         return;
       }
       final RenderObject? card = _cardKey.currentContext?.findRenderObject();
-      if (card == null || !card.attached) {
-        return;
-      }
-      final RenderBox? box = card as RenderBox?;
       final ScrollPosition? position = _position;
-      if (box == null || !box.hasSize || position == null) {
+      if (card is! RenderBox || !card.hasSize || position == null) {
         return;
       }
-      // The card's place in the scroll view's content: where it is on screen
-      // now, plus how far the page has scrolled. It does not change as the
-      // page moves, so it is read once and the face's place is worked out from
-      // the offset afterwards.
-      final double cardTop = box.localToGlobal(Offset.zero).dy;
+      final double cardTop = card.localToGlobal(Offset.zero).dy;
       final double contentTop = cardTop + position.pixels;
-      final RenderBox? action =
-          _actionKey.currentContext?.findRenderObject() as RenderBox?;
-      double actionTop = double.infinity;
-      if (action != null && action.hasSize) {
-        actionTop = action.localToGlobal(Offset.zero).dy - cardTop;
-      }
-      if (!mounted) {
-        return;
-      }
+      final double headerBottom =
+          MediaQuery.paddingOf(context).top + kToolbarHeight;
+      final double restGap = (contentTop - headerBottom).clamp(1.0, 400.0);
       if ((contentTop - (_contentTop ?? -1e9)).abs() > 0.01 ||
-          (actionTop - _actionTop).abs() > 0.01) {
+          (restGap - (_restGap ?? -1e9)).abs() > 0.01) {
         setState(() {
           _contentTop = contentTop;
-          _actionTop = actionTop;
+          _restGap = restGap;
         });
       }
     });
@@ -590,7 +575,6 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               // The action shares the date's row, at the card's own end:
               // the left in Arabic, the right in English.
               TextButton(
-                key: _actionKey,
                 onPressed: onOpen,
                 style: TextButton.styleFrom(
                   backgroundColor: Colors.white,
@@ -623,47 +607,32 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     // the scroll position itself, so the change is continuous, not a step.
     final double? contentTop = _contentTop;
     final ScrollPosition? position = _position;
-    // Where the pinned header's bottom edge falls on the card: the card's own
-    // place in the content, less how far the page has scrolled, is where the
-    // card is now, and the header keeps the same strip on screen above it.
     final double headerBottom =
         MediaQuery.paddingOf(context).top + kToolbarHeight;
+    // Where the pinned header's bottom edge falls on the card: the card's own
+    // place in the content, less how far the page has scrolled, is where the
+    // card is now.
     final double line = (contentTop == null || position == null)
         ? double.negativeInfinity
         : headerBottom - (contentTop - position.pixels);
-    // The stack starts where the card's own top edge does, so the header's line
-    // and the card's button are both read in the stack's own coordinates.
-    const double overhang = kNextAppointmentFaceOverhang;
-    final double faceTop = math.max(-overhang, line - overhang);
-    // How much of the face the header would hide if the face stayed put.
-    final double cut = math.max(0.0, line);
-    final double t = (cut / kNextAppointmentFace).clamp(0.0, 1.0);
-    double face = kNextAppointmentFace * (1 - 0.4 * t);
-    // The ring the picture sits in adds a few pixels on every side, and the
-    // face keeps a small gap above the card's button: a face that lands on the
-    // button is two white shapes on top of each other.
-    const double ring = 4;
-    const double gap = 6;
-    final double room = (_actionTop - overhang) - gap - ring * 2 - faceTop;
-    if (room < face) {
-      face = room > 0 ? room : 0;
-    }
-    // A picture the header has left no room for is not drawn as a speck: by the
-    // time the card is that far under the header, the photo has left the page.
-    if (face < 14) {
-      return KeyedSubtree(key: _cardKey, child: card);
-    }
+    // The picture starts closing in when the card is one face away from the
+    // header, and is at six tenths of its size by the time the card is under
+    // it. From there it travels with the card and goes under the header with
+    // the rest of the page, like any other content.
+    final double reach = _restGap ?? kNextAppointmentFace;
+    final double close = line.isFinite
+        ? ((line + reach) / reach).clamp(0.0, 1.0)
+        : 0.0;
+    final double face = kNextAppointmentFace * (1 - 0.4 * close);
+    // At the end of the shrink the picture is the size the card carries it at,
+    // and it sits inside the card's own edge, not over it: from there it is
+    // part of the card and goes under the header with the rest of the page.
+    final double faceTop = -kNextAppointmentFaceOverhang * (1 - close);
 
     return Padding(
       key: _cardKey,
       padding: const EdgeInsets.only(top: kNextAppointmentFaceOverhang),
-      // Nothing on this card is drawn above the header's line, whatever the
-      // scroll does: the header stays the top layer, and its logo is never
-      // covered by the picture. At rest the line is far above the card, so the
-      // clip does nothing at all.
-      child: ClipRect(
-        clipper: _AboveLineClipper(math.min(0, line)),
-        child: Stack(
+      child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
           card,
@@ -687,24 +656,9 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
             ),
           ),
         ],
-        ),
       ),
     );
   }
-}
-
-/// Keeps everything on the card at or below a line: the pinned header's bottom
-/// edge, in the card's own coordinates.
-class _AboveLineClipper extends CustomClipper<Rect> {
-  const _AboveLineClipper(this.line);
-
-  final double line;
-
-  @override
-  Rect getClip(Size size) => Rect.fromLTRB(0, line, size.width, size.height);
-
-  @override
-  bool shouldReclip(_AboveLineClipper oldClipper) => oldClipper.line != line;
 }
 
 class _SectionHeader extends StatelessWidget {

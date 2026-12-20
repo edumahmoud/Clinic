@@ -13,10 +13,9 @@ Future<void> settle(WidgetTester tester, {int steps = 12}) async {
   }
 }
 
-/// The face on «موعدك الحي» is tied to the scroll: it comes down and shrinks
-/// as the card goes under the pinned header. Two rules hold at every scroll
-/// position, and this holds them: no part of the picture is ever behind the
-/// header, and no part of it ever lands on the card's own button.
+/// The face on «موعدك الحي» is tied to the scroll: it shrinks as the card comes
+/// up to the pinned header, down to the size the card carries it at, and from
+/// there it travels under the header with the rest of the page.
 void main() {
   setUpAll(() async {
     await initializeDateFormatting();
@@ -24,10 +23,12 @@ void main() {
 
   for (final String locale in <String>['ar', 'en']) {
     for (final double width in <double>[360, 390]) {
-      testWidgets('the face stays whole above the button, $locale $width', (
+      testWidgets('the face shrinks into the card, $locale $width', (
         tester,
       ) async {
-        tester.view.physicalSize = Size(width, 844);
+        // A short phone: the page has room to scroll, which is what the face
+        // has to follow.
+        tester.view.physicalSize = Size(width, 560);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
 
@@ -51,8 +52,8 @@ void main() {
           of: card,
           matching: find.byType(DoctorAvatar),
         );
-        // The white ring the picture sits in: its box is what has to clear the
-        // header and the button, not the picture inside it.
+        // The white ring the picture sits in: its box is what has to stay off
+        // the card's button.
         final Finder ring = find
             .ancestor(of: face, matching: find.byType(Container))
             .first;
@@ -69,68 +70,90 @@ void main() {
         );
         final ScrollPosition position =
             tester.state<ScrollableState>(vertical.first).position;
-        final double headerBottom =
-            tester.view.padding.top / tester.view.devicePixelRatio +
-                kToolbarHeight;
 
+        // At the top of the page: the size the design draws, over the card's
+        // own edge.
+        expect(_avatarHeight(tester, face), closeTo(kNextAppointmentFace, 0.01));
+        expect(
+          tester.getRect(ring).top,
+          lessThan(tester.getRect(card).top + kNextAppointmentFaceOverhang),
+        );
+
+        final double smallest = kNextAppointmentFace * 0.6;
+        expect(position.maxScrollExtent, greaterThan(200));
         double previous = double.infinity;
-        for (final double offset in <double>[0, 20, 40, 60, 80, 100, 120, 160]) {
+        for (final double offset in <double>[0, 30, 60, 90, 120, 160, 220]) {
           position.jumpTo(offset);
           await settle(tester, steps: 4);
+          final double height = _avatarHeight(tester, face);
           final Rect ringRect = tester.getRect(ring);
-          final Rect buttonRect = tester.getRect(button);
+          final Rect cardRect = tester.getRect(card);
+          // Only ever smaller, and never below the size the card carries.
           expect(
-            ringRect.top,
-            greaterThanOrEqualTo(headerBottom - 0.5),
-            reason: 'the face is under the header at $offset',
-          );
-          expect(
-            ringRect.bottom,
-            lessThanOrEqualTo(buttonRect.top - 0.5),
-            reason: 'the face lands on the button at $offset',
-          );
-          final Rect avatarRect = tester.getRect(face);
-          // It only ever gets smaller as the page goes up.
-          expect(
-            avatarRect.height,
+            height,
             lessThanOrEqualTo(previous + 0.01),
             reason: 'the face grew while scrolling up, at $offset',
           );
-          previous = avatarRect.height;
+          expect(
+            height,
+            greaterThanOrEqualTo(smallest - 0.01),
+            reason: 'the face shrank past the card\'s own size at $offset',
+          );
+          previous = height;
+          // The picture never lands on the card's button.
+          expect(
+            ringRect.bottom,
+            lessThanOrEqualTo(tester.getRect(button).top - 0.5),
+            reason: 'the face lands on the button at $offset',
+          );
+          // Once it is at its smallest it sits inside the card, not over its
+          // edge.
+          if (height <= smallest + 0.01) {
+            expect(
+              ringRect.top,
+              greaterThanOrEqualTo(
+                cardRect.top + kNextAppointmentFaceOverhang - 0.5,
+              ),
+              reason: 'the shrunk face is still over the card edge at $offset',
+            );
+          }
         }
-        // A quick flick moves the page a long way between two frames: the very
-        // frame that shows the jump has to show the face in its new place, not
-        // where it was a frame earlier, or the picture is drawn over the header.
+        expect(_avatarHeight(tester, face), closeTo(smallest, 0.01));
+
+        // A quick flick moves the page a long way between two frames: the frame
+        // that shows the jump has to show the face at its new size, not where
+        // it was a frame earlier.
         for (final double offset in <double>[0, 40, 90, 140, 200]) {
           position.jumpTo(offset);
-          await tester.pump();
+          await settle(tester, steps: 4);
           if (ring.evaluate().isEmpty) {
             continue; // the card has scrolled off the page entirely
           }
-          final Rect ringRect = tester.getRect(ring);
-          final Rect buttonRect = tester.getRect(button);
+          final double settled = _avatarHeight(tester, face);
+          final double settledTop = tester.getRect(ring).top;
+          position.jumpTo(0);
+          await tester.pump();
+          position.jumpTo(offset);
+          await tester.pump();
           expect(
-            ringRect.top,
-            greaterThanOrEqualTo(headerBottom - 0.5),
-            reason: 'a fast scroll drew the face over the header at $offset',
+            _avatarHeight(tester, face),
+            closeTo(settled, 0.01),
+            reason: 'a fast scroll left the face a frame behind at $offset',
           );
           expect(
-            ringRect.bottom,
-            lessThanOrEqualTo(buttonRect.top - 0.5),
-            reason: 'a fast scroll put the face on the button at $offset',
+            tester.getRect(ring).top,
+            closeTo(settledTop, 0.01),
+            reason: 'a fast scroll left the face in the wrong place at $offset',
           );
         }
+
         // To the very bottom and straight back up.
         position.jumpTo(position.maxScrollExtent);
         await tester.pump();
         position.jumpTo(0);
         await tester.pump();
         await settle(tester, steps: 4);
-        expect(
-          _avatarHeight(tester, face),
-          closeTo(kNextAppointmentFace, 0.01),
-        );
-        expect(tester.getRect(ring).top, greaterThan(headerBottom));
+        expect(_avatarHeight(tester, face), closeTo(kNextAppointmentFace, 0.01));
       });
     }
   }
