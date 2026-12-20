@@ -1,0 +1,32 @@
+diff --git a/tests/Feature/DoctorPhotoTest.php b/tests/Feature/DoctorPhotoTest.php
+index 592cd56..af75fa6 100644
+--- a/tests/Feature/DoctorPhotoTest.php
++++ b/tests/Feature/DoctorPhotoTest.php
+@@ -95,7 +95,7 @@ public function test_the_marketplace_carries_the_centres_logo(): void
+             'updated_at' => now(),
+         ]);
+ 
+-        $response = $this->getJson('/api/v1/providers')->assertOk();
++        $response = $this->getJson('/api/v1/marketplace/providers')->assertOk();
+ 
+         $row = collect($response->json('data'))->firstWhere('id', $provider);
+ 
+diff --git a/tests/Feature/Web/AccountSettingsTest.php b/tests/Feature/Web/AccountSettingsTest.php
+index 3480b4e..02c8a9c 100644
+--- a/tests/Feature/Web/AccountSettingsTest.php
++++ b/tests/Feature/Web/AccountSettingsTest.php
+@@ -71,12 +71,13 @@ public function test_the_right_current_password_changes_it_and_drops_the_old_tok
+         $this->actingAs($user);
+ 
+         DB::table('personal_access_tokens')->insert([
+-            'id' => (string) Str::uuid(),
+             'tokenable_type' => User::class,
+             'tokenable_id' => (string) $user->id,
+             'name' => 'app',
+             'token' => hash('sha256', 'old-token'),
+             'abilities' => '["*"]',
++            'created_at' => now(),
++            'updated_at' => now(),
+         ]);
+ 
+         Livewire::test(AccountSettings::class)
