@@ -54,7 +54,7 @@ final class SignInTest extends TestCase
             ->set('email', 'nobody@example.test')
             ->set('password', 'not-the-password')
             ->call('signIn')
-            ->assertHasErrors(['email' => 'The provided credentials are incorrect.']);
+            ->assertHasErrors(['email' => __('auth.failed')]);
 
         $this->assertFalse(Auth::guard('web')->check());
     }
@@ -68,7 +68,7 @@ final class SignInTest extends TestCase
             ->set('email', 'desk@example.test')
             ->set('password', 'correct-horse-battery')
             ->call('signIn')
-            ->assertHasErrors(['email' => 'This account is not active.']);
+            ->assertHasErrors(['email' => __('auth.inactive')]);
 
         $this->assertFalse(Auth::guard('web')->check());
     }

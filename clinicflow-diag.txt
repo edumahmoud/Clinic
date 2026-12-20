@@ -16,6 +16,57 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot hold two live reservations[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma released reservation does not block the slot[39m[90m                      [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot use another tenants branch[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown appointment status is refused[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot have two occupancy blocks[39m[90m                     [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma patient row can exist without a login[39m[90m                             [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistration activates the doctor immediately[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma non numeric licence number is refused[39m[90m                             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same licence number cannot be registered twice[39m[90m                  [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mone user cannot hold two doctor profiles[39m[90m                            [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma token can be issued and resolved for a uuid user[39m[90m                  [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token table uses innodb[39m[90m                                         [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
+  [32;1m✓[39;22m[90m [39m[90man active membership with a supervisor grant resolves[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma membership in one provider grants nothing in another[39m[90m              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired grant does not resolve[39m[90m                                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma revoked capability does not resolve[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended membership grants nothing[39m[90m                               [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma failed insert leaves no partial provider[39m[90m                          [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
   [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
@@ -37,8 +88,8 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.06s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
 
@@ -51,90 +102,39 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
   [41;1m FAILED [49;22m [1mTests\Feature\BookingApiTest[22m [90m>[39m a hour the doctor is already booke…   
-[39;1m  Failed asserting that null is identical to 'unavailable'.[39;22m
+[39;1m  Expected response status code [409] but received 403.
+Failed asserting that 403 is identical to 409.[39;22m
 
-  at [32mtests/Feature/BookingApiTest.php[39m:[32m137[39m
-    133▕         ]));
-    134▕ 
-    135▕         $response->assertOk();
-    136▕         $response->assertJsonCount(0, 'slots');
-  ➜ 137▕         $response->assertJsonPath('unavailable_slots.0.state', 'unavailable');
-    138▕         $response->assertJsonPath('unavailable_slots.0.reason', 'doctor_busy');
-    139▕ 
-    140▕         // The same hour on the service nobody booked is still gone, not merely hidden
-    141▕         // from a page: booking it is refused too.
+  at [32mtests/Feature/BookingApiTest.php[39m:[32m146[39m
+    142▕         $this->actingAsPatient($context);
+    143▕         $this->postJson('/api/v1/appointments', [
+    144▕             'slot_id' => $otherSlot,
+    145▕             'patient_id' => $context['patient'],
+  ➜ 146▕         ], ['Idempotency-Key' => 'busy-doctor-1'])->assertStatus(409);
+    147▕     }
+    148▕ 
+    149▕     public function test_a_day_the_doctor_capped_is_not_offered_once_the_cap_is_reached(): void
+    150▕     {
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
   [41;1m FAILED [49;22m [1mTests\Feature\BookingApiTest[22m [90m>[39m every slot answers with its state…    
-[39;1m  Failed asserting that null is identical to 'available'.[39;22m
+[39;1m  Failed to assert that the response count matched the expected 2
+Failed asserting that actual size 1 matches expected size 2.[39;22m
 
-  at [32mtests/Feature/BookingApiTest.php[39m:[32m204[39m
-    200▕ 
-    201▕         // The bookable answer keeps its shape, and now says so in words.
-    202▕         $response->assertJsonCount(1, 'slots');
-    203▕         $response->assertJsonPath('slots.0.id', $context['slot']);
-  ➜ 204▕         $response->assertJsonPath('slots.0.state', 'available');
+  at [32mtests/Feature/BookingApiTest.php[39m:[32m209[39m
     205▕         $response->assertJsonPath('slots.0.reason', null);
     206▕ 
     207▕         // The rest are answered, not hidden: a booked hour and an hour the doctor does
     208▕         // not work are different states with different reasons.
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\BookingApiTest[22m [90m>[39m the doctor schedule lists publishe…   
-[39;1m  Failed asserting that 2 is identical to 1.[39;22m
-
-  at [32mtests/Feature/BookingApiTest.php[39m:[32m365[39m
-    361▕         $response->assertOk();
-    362▕         $response->assertJsonCount(1, 'schedules');
-    363▕         $response->assertJsonPath('schedules.0.id', $context['schedule']);
-    364▕         $response->assertJsonCount(1, 'schedules.0.rules');
-  ➜ 365▕         $response->assertJsonPath('schedules.0.rules.0.weekday', 1);
-    366▕     }
-    367▕ 
-    368▕     /**
-    369▕      * @return array{provider: string, branch: string, doctor: string, offering: string, slot: string, patient: string, schedule: string, member: string}
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Web\SignInTest[22m [90m>[39m a wrong password is refused withou…   
-[39;1m  Component has no matching failed rule or error message [The provided credentials are incorrect.] for [email] attribute.
-Failed asserting that an array contains 'The provided credentials are incorrect.'.[39;22m
-
-  at [32mvendor/livewire/livewire/src/Features/SupportValidation/TestsValidation.php[39m:[32m100[39m
-     96▕             return;
-     97▕         }
-     98▕ 
-     99▕         // If the provided rule/message isn't a failed rule, let's check to see if it's a message...
-  ➜ 100▕         PHPUnit::assertContains($ruleOrMessage, $messages, "Component has no matching failed rule or error message [{$ruleOrMessage}] for [{$key}] attribute.");
-    101▕     }
-    102▕ 
-    103▕ 
-    104▕     public function assertHasNoErrors($keys = [])
-
-      [2m+3 vendor frames [22m
-  [33m4   [39m[39;1mtests/Feature/Web/SignInTest.php[39;22m:[39;1m57[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Web\SignInTest[22m [90m>[39m an inactive account cannot sign in    
-[39;1m  Component has no matching failed rule or error message [This account is not active.] for [email] attribute.
-Failed asserting that an array contains 'This account is not active.'.[39;22m
-
-  at [32mvendor/livewire/livewire/src/Features/SupportValidation/TestsValidation.php[39m:[32m100[39m
-     96▕             return;
-     97▕         }
-     98▕ 
-     99▕         // If the provided rule/message isn't a failed rule, let's check to see if it's a message...
-  ➜ 100▕         PHPUnit::assertContains($ruleOrMessage, $messages, "Component has no matching failed rule or error message [{$ruleOrMessage}] for [{$key}] attribute.");
-    101▕     }
-    102▕ 
-    103▕ 
-    104▕     public function assertHasNoErrors($keys = [])
-
-      [2m+3 vendor frames [22m
-  [33m4   [39m[39;1mtests/Feature/Web/SignInTest.php[39;22m:[39;1m71[39;22m
+  ➜ 209▕         $response->assertJsonCount(2, 'unavailable_slots');
+    210▕ 
+    211▕         $states = collect((array) $response->json('unavailable_slots'))->keyBy('id');
+    212▕ 
+    213▕         $this->assertSame('booked', $states[$bookedSlot]['state']);
 
 
-  [90mTests:[39m    [31;1m5 failed[39;22m[90m,[39m[39m [39m[32;1m698 passed[39;22m[90m (2973 assertions)[39m
-  [90mDuration:[39m [39m31.03s[39m
+  [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m701 passed[39;22m[90m (2979 assertions)[39m
+  [90mDuration:[39m [39m30.25s[39m
 
 === smoke log (tail) ===
 no smoke log

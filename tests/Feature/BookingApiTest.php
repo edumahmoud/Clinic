@@ -362,7 +362,7 @@ final class BookingApiTest extends TestCase
         $response->assertJsonCount(1, 'schedules');
         $response->assertJsonPath('schedules.0.id', $context['schedule']);
         $response->assertJsonCount(1, 'schedules.0.rules');
-        $response->assertJsonPath('schedules.0.rules.0.weekday', 1);
+        $response->assertJsonPath('schedules.0.rules.0.weekday', $context['weekday']);
     }
 
     /**
@@ -397,6 +397,7 @@ final class BookingApiTest extends TestCase
             'slot' => $slot,
             'patient' => $this->makePatient(),
             'schedule' => $schedule,
+            'weekday' => CarbonImmutable::parse('2027-06-01', 'Africa/Cairo')->dayOfWeek,
             'member' => $this->makeUser(),
         ];
     }
