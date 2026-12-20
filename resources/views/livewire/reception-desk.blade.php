@@ -227,6 +227,32 @@
                         @endif
                     </div>
                 </div>
+                @if ($presence !== null)
+                    <div class="card">
+                        <div class="card-head"><h2>{{ __('app.desk.presence') }}</h2></div>
+                        <div class="card-body">
+                            <div class="field">
+                                <input id="presenceSearch" type="text" wire:model.live.debounce.400ms="presenceSearch"
+                                       placeholder="{{ __('app.desk.presence_search') }}">
+                            </div>
+                            @if ($presence === [])
+                                <p class="muted">{{ $presenceSearch === '' ? __('app.desk.presence_empty') : __('app.desk.presence_no_match') }}</p>
+                            @else
+                                <div class="list">
+                                    @foreach ($presence as $person)
+                                        <div class="list-item" wire:key="present-{{ $person['id'] }}">
+                                            <span class="n">•</span>
+                                            <div>
+                                                <p>{{ $person['name'] }}</p>
+                                                <small>{{ __('app.roles.'.$person['role']) }} · {{ __('app.desk.presence_last_seen', ['time' => $person['last_seen']]) }}</small>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                @endif
             </aside>
         </div>
     </x-shell>

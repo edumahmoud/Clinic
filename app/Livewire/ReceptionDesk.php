@@ -16,6 +16,7 @@ use App\Payments\ObligationService;
 use App\Support\Display;
 use App\Support\FeatureGate;
 use App\Support\ShellContext;
+use App\Support\StaffPresence;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -66,6 +67,9 @@ final class ReceptionDesk extends Component
      * replay the ledger silently swallows.
      */
     public int $collectNonce = 0;
+
+    /** The name or role the manager typed to narrow who is on the system. */
+    public string $presenceSearch = '';
 
     public function mount(string $provider, ?string $branch = null): void
     {
@@ -518,6 +522,31 @@ final class ReceptionDesk extends Component
         $names = ShellContext::names($this->provider, $this->branch);
         $user = Auth::guard('web')->user();
 
+        // Who of the booking team is on the system now. The clinic manager asked for it,
+        // so it is theirs; the desk keeps working whether or not anyone is listed.
+        $presence = null;
+
+        if ($user instanceof User
+            && (new ProviderAccess((string) $user->id))->hasRole($this->provider, 'provider_supervisor')
+        ) {
+            $presence = StaffPresence::available($this->provider, $timezone);
+
+            $term = trim($this->presenceSearch);
+
+            if ($term !== '') {
+                $presence = array_values(array_filter(
+                    $presence,
+                    static function (array $person) use ($term): bool {
+                        $role = (string) __('app.roles.'.$person['role']);
+
+                        return mb_stripos($person['name'], $term) !== false
+                            || mb_stripos($role, $term) !== false
+                            || mb_stripos($person['role'], $term) !== false;
+                    },
+                ));
+            }
+        }
+
         return view('livewire.reception-desk', [
             'appointments' => $appointments,
             'day' => Display::date($dayStart->toDateTimeString(), $timezone),
@@ -528,6 +557,7 @@ final class ReceptionDesk extends Component
             'clinic' => $names['clinic'],
             'branchName' => $names['branch'],
             'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
+            'presence' => $presence,
         ]);
     }
 
