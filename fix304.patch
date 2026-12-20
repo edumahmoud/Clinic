@@ -1,0 +1,28 @@
+diff --git a/.github/workflows/apply-clinicflow-patch.yml b/.github/workflows/apply-clinicflow-patch.yml
+index d96d972..49f37cb 100644
+--- a/.github/workflows/apply-clinicflow-patch.yml
++++ b/.github/workflows/apply-clinicflow-patch.yml
+@@ -214,7 +214,9 @@ jobs:
+           flutter test
+ 
+       - name: Commit and push
+-        if: ${{ steps.params.outputs.cleanup != 'true' }}
++        # A red run publishes nothing: a patch that failed its checks never reaches the
++        # branch, because the branch is what deploys.
++        if: ${{ success() && steps.params.outputs.cleanup != 'true' }}
+         run: |
+           set -euo pipefail
+           git config user.name "ClinicFlow agent"
+diff --git a/app/Support/Avatars.php b/app/Support/Avatars.php
+index 4c76488..acc476a 100644
+--- a/app/Support/Avatars.php
++++ b/app/Support/Avatars.php
+@@ -5,6 +5,8 @@
+ namespace App\Support;
+ 
+ use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Log;
++use Throwable;
+ 
+ /**
+  * The person's own picture, answered from one place.
