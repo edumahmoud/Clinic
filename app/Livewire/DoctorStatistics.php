@@ -7,7 +7,6 @@ namespace App\Livewire;
 use App\Authorization\ProviderAccess;
 use App\Models\User;
 use App\Reports\DoctorStats;
-use App\Support\Display;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\BookingReference;
 use App\Models\User;
 use App\Reports\DoctorStats;
 use Carbon\CarbonImmutable;
@@ -45,7 +46,7 @@ final class DoctorStatsTest extends TestCase
 
         DB::table('appointments')->insert([
             'id' => $id,
-            'booking_reference' => \App\Booking\BookingReference::generate(),
+            'booking_reference' => BookingReference::generate(),
             'booking_mode' => 'instant',
             'booking_channel' => 'web',
             'provider_id' => $context['provider'],
@@ -55,7 +56,7 @@ final class DoctorStatsTest extends TestCase
             'offering_id' => $context['offering'],
             'service_name_snapshot' => $serviceName,
             'starts_at' => $startsAt,
-            'ends_at' => \Carbon\CarbonImmutable::parse($startsAt)->addMinutes(30)->toDateTimeString(),
+            'ends_at' => CarbonImmutable::parse($startsAt)->addMinutes(30)->toDateTimeString(),
             'duration_minutes' => 30,
             'price_minor' => $priceMinor,
             'currency' => 'EGP',
@@ -116,7 +117,7 @@ final class DoctorStatsTest extends TestCase
         // A booked visit that never happened is not this report's work.
         $this->completedVisit($context, '2027-05-20 15:00:00', 'كشف');
         DB::table('appointments')->where('provider_id', $context['provider'])->where('starts_at', '2027-05-20 15:00:00')
-            ->update(['status' => 'booked']);
+            ->update(['status' => 'confirmed']);
 
         $stats = app(DoctorStats::class)->forDoctor(
             $context['provider'],
