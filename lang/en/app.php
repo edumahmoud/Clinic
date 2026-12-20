@@ -159,7 +159,7 @@ return [
         'doctor' => 'My appointments',
         'admin' => 'Centre settings',
         'finance' => 'Finance',
-        'team' => 'Team',
+        'team' => 'Doctors and staff',
         'settings' => 'Settings',
         'settings_clinic' => 'Centre settings',
         'settings_branches' => 'Branches',

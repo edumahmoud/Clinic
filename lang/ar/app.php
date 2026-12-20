@@ -159,7 +159,7 @@ return [
         'doctor' => 'مواعيدي',
         'admin' => 'إعدادات المركز',
         'finance' => 'المالية',
-        'team' => 'الفريق',
+        'team' => 'الأطباء والموظفون',
         'settings' => 'الإعدادات',
         'settings_clinic' => 'إعدادات المركز',
         'settings_branches' => 'الفروع',

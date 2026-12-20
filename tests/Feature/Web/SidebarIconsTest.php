@@ -28,13 +28,12 @@ final class SidebarIconsTest extends TestCase
 
         $labels = [
             __('app.nav.workspace'),
-            __('app.nav.settings'),
             __('app.nav.settings_clinic'),
             __('app.nav.settings_branches'),
+            __('app.nav.team'),
             __('app.nav.settings_specialties'),
             __('app.nav.settings_services'),
             __('app.nav.settings_notifications'),
-            __('app.nav.team'),
             __('app.nav.finance'),
         ];
 
