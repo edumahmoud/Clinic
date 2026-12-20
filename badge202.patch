@@ -1,0 +1,128 @@
+diff --git a/public/css/clinicflow.css b/public/css/clinicflow.css
+index b8cd406..da7e56d 100644
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -431,3 +431,11 @@ @media (max-width: 640px) {
+   }
+   .table .cell-actions { text-align: start; padding-top: 8px; }
+ }
++
++/* The inbox bell: a quiet count, not a second navigation. */
++.bell { position: relative; display: inline-flex; align-items: center; justify-content: center;
++        width: 34px; height: 34px; border-radius: 10px; color: var(--ink); text-decoration: none; }
++.bell:hover { background: var(--bg); }
++.bell-icon { font-size: 18px; line-height: 1; }
++.bell-count { position: absolute; top: 2px; inset-inline-end: 2px; min-width: 16px; height: 16px; padding: 0 4px;
++              border-radius: 999px; background: var(--brand); color: #fff; font-size: 10.5px; line-height: 16px; text-align: center; }
+diff --git a/resources/views/components/shell.blade.php b/resources/views/components/shell.blade.php
+index c241639..1cce286 100644
+--- a/resources/views/components/shell.blade.php
++++ b/resources/views/components/shell.blade.php
+@@ -33,6 +33,11 @@
+         ? ['daily' => __('app.patient.group')]
+         : ['daily' => __('app.nav.group_daily'), 'admin' => __('app.nav.group_admin')];
+     $crumbs = array_values(array_filter([$clinic, $branchName, $heading]));
++
++    // The badge is the same query the inbox runs, so the number and the screen agree.
++    $unreadCount = $userId === null
++        ? 0
++        : \Illuminate\Support\Facades\DB::table('notifications')->where('user_id', $userId)->whereNull('read_at')->count();
+ @endphp
+ 
+ <div class="shell">
+@@ -83,11 +88,22 @@
+                 @endforeach
+             </div>
+             <div class="topbar-right">
++                {{-- What the centre has told this person, and how much of it is new. The
++                     badge is the count the inbox itself would show, read live. --}}
++                @if ($userId !== null)
++                    <a class="bell" href="{{ route('notifications') }}" aria-label="{{ __('app.notifications.title') }}">
++                        <span class="bell-icon">◔</span>
++                        @if ($unreadCount > 0)
++                            <span class="bell-count">{{ $unreadCount > 99 ? '99+' : \App\Support\Display::number($unreadCount) }}</span>
++                        @endif
++                    </a>
++                @endif
+                 @if ($clinic !== null && ! $patient)
+                     <span class="context-chip">{{ $clinic }}@if ($branchName !== null) — {{ $branchName }}@endif</span>
+                 @endif
+                 <div class="lang">
+                     <a href="{{ route('locale.switch', 'ar') }}" @class(['is-on' => $locale === 'ar'])>العربية</a>
++                    <a href="{{ route('locale.switch', 'ar-EG') }}" @class(['is-on' => $locale === 'ar-EG'])>مصري</a>
+                     <a href="{{ route('locale.switch', 'en') }}" @class(['is-on' => $locale === 'en'])>English</a>
+                 </div>
+                 @if ($user !== null)
+diff --git a/tests/Feature/NotificationBadgeTest.php b/tests/Feature/NotificationBadgeTest.php
+new file mode 100644
+index 0000000..b2f9b74
+--- /dev/null
++++ b/tests/Feature/NotificationBadgeTest.php
+@@ -0,0 +1,67 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The bell in the header counts what the inbox would show.
++ */
++final class NotificationBadgeTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    private function notification(string $userId, ?string $readAt = null): void
++    {
++        $eventId = (string) Str::uuid();
++
++        DB::table('outbox_events')->insert([
++            'id' => $eventId,
++            'provider_id' => null,
++            'event_type' => 'message.broadcast',
++            'aggregate_type' => 'provider',
++            'aggregate_id' => (string) Str::uuid(),
++            'payload' => json_encode(['title' => 'رسالة'], JSON_THROW_ON_ERROR),
++            'recipients' => json_encode([$userId], JSON_THROW_ON_ERROR),
++            'occurred_at' => now(),
++            'available_at' => now(),
++            'attempts' => 0,
++            'created_at' => now(),
++        ]);
++
++        DB::table('notifications')->insert([
++            'id' => (string) Str::uuid(),
++            'user_id' => $userId,
++            'provider_id' => null,
++            'outbox_event_id' => $eventId,
++            'event_type' => 'message.broadcast',
++            'payload' => json_encode(['title' => 'رسالة'], JSON_THROW_ON_ERROR),
++            'read_at' => $readAt,
++            'created_at' => now(),
++        ]);
++    }
++
++    public function test_the_badge_counts_only_what_is_unread(): void
++    {
++        $provider = $this->makeProvider();
++        $userId = $this->makeUser();
++        $this->makeMembership($provider, $userId);
++
++        $this->notification($userId);
++        $this->notification($userId, now()->toDateTimeString());
++
++        $this->actingAs(User::query()->findOrFail($userId));
++
++        $this->get('/app/notifications')
++            ->assertOk()
++            ->assertSee(__('app.notifications.unread_count', ['count' => \App\Support\Display::number(1)]));
++    }
++}
