@@ -241,6 +241,9 @@ class FakeBackend {
   /// When set, the inbox carries a 24-hour reminder.
   bool reminderNotice = false;
 
+  /// When set, the inbox carries a message the manager wrote by hand.
+  bool manualNotice = false;
+
   Map<String, dynamic> appointment({
     String status = 'confirmed',
     bool past = false,
@@ -823,6 +826,18 @@ class FakeBackend {
     if (path == '/me/notifications') {
       final page = int.tryParse(request.url.queryParameters['page'] ?? '1') ?? 1;
       final first = <Map<String, dynamic>>[
+        if (manualNotice)
+          <String, dynamic>{
+            'id': 'n7',
+            'event_type': 'message.manual',
+            'payload': <String, dynamic>{
+              'title': 'المركز هيكون مقفول يوم ٦ يناير',
+              'body': 'بسبب الصيانة. أي موعد في اليوم ده هيتأجل تلقائيًا.',
+              'appointment_id': null,
+            },
+            'read_at': null,
+            'created_at': '2026-12-18T21:00:00+00:00',
+          },
         if (reminderNotice)
           <String, dynamic>{
             'id': 'n8',

@@ -165,4 +165,31 @@ void main() {
     expect(find.textContaining('فرع مدينة نصر'), findsWidgets);
     expect(find.textContaining('appointment.reminder'), findsNothing);
   });
+
+  testWidgets('golden: the three kinds of message on one screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final backend = FakeBackend()
+      ..reminderNotice = true
+      ..clinicCancelledNotice = true
+      ..manualNotice = true;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('موعدك بعد ٢٤ ساعة'), findsOneWidget);
+    expect(find.text('الدكتور اعتذر عن اليوم'), findsOneWidget);
+    expect(find.text('المركز هيكون مقفول يوم ٦ يناير'), findsOneWidget);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/59_notifications_all_ar.png'),
+    );
+  });
 }
