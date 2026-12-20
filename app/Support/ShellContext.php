@@ -96,7 +96,7 @@ final class ShellContext
      * `operations` on the branch, the doctor's list needs the doctor role, setup needs
      * `provider_supervisor`, and finance needs `reports`, `finance` or the supervisor role.
      *
-     * @return array<string, array<int, array{label: string, route: string, active: bool}>>
+     * @return array<string, array<int, array{label: string, route: string, active: bool, icon: string}>>
      */
     public static function nav(string $userId, ?string $providerId, ?string $branchId): array
     {
@@ -104,6 +104,7 @@ final class ShellContext
 
         $daily = [[
             'label' => __('app.nav.workspace'),
+            'icon' => 'workspace',
             'route' => route('app.home'),
             'active' => request()->routeIs('app.home'),
         ]];
@@ -123,6 +124,7 @@ final class ShellContext
         if (in_array('operations', $capabilities, true) || $supervisor) {
             $daily[] = [
                 'label' => __('app.nav.desk'),
+                'icon' => 'desk',
                 'route' => route('desk', ['provider' => $provider, 'branch' => $branch]),
                 'active' => request()->routeIs('desk'),
             ];
@@ -131,6 +133,7 @@ final class ShellContext
         if (in_array('doctor', $roles, true)) {
             $daily[] = [
                 'label' => __('app.nav.doctor'),
+                'icon' => 'doctor',
                 'route' => route('doctor.panel', ['provider' => $provider]),
                 'active' => request()->routeIs('doctor.*'),
             ];
@@ -144,31 +147,37 @@ final class ShellContext
 
             $admin[] = [
                 'label' => __('app.nav.settings'),
+                'icon' => 'settings',
                 'route' => route('settings'),
                 'active' => $onSettings,
                 'children' => [
                     [
                         'label' => __('app.nav.settings_clinic'),
+                        'icon' => 'clinic',
                         'route' => route('settings', ['section' => 'clinic']),
                         'active' => $section === 'clinic',
                     ],
                     [
                         'label' => __('app.nav.settings_branches'),
+                        'icon' => 'branches',
                         'route' => route('settings', ['section' => 'branches']),
                         'active' => $section === 'branches',
                     ],
                     [
                         'label' => __('app.nav.settings_specialties'),
+                        'icon' => 'specialties',
                         'route' => route('settings', ['section' => 'specialties']),
                         'active' => $section === 'specialties',
                     ],
                     [
                         'label' => __('app.nav.settings_services'),
+                        'icon' => 'services',
                         'route' => route('settings', ['section' => 'services']),
                         'active' => $section === 'services',
                     ],
                     [
                         'label' => __('app.nav.settings_notifications'),
+                        'icon' => 'notifications',
                         'route' => route('settings', ['section' => 'notifications']),
                         'active' => $section === 'notifications',
                     ],
@@ -176,6 +185,7 @@ final class ShellContext
             ];
             $admin[] = [
                 'label' => __('app.nav.team'),
+                'icon' => 'team',
                 'route' => route('admin', ['provider' => $provider, 'view' => 'team']).'#team',
                 'active' => request()->routeIs('admin') && request()->query('view') === 'team',
             ];
@@ -184,6 +194,7 @@ final class ShellContext
         if ($supervisor || in_array('reports', $capabilities, true) || in_array('finance', $capabilities, true)) {
             $admin[] = [
                 'label' => __('app.nav.finance'),
+                'icon' => 'finance',
                 'route' => route('finance', ['provider' => $provider, 'branch' => $branch]),
                 'active' => request()->routeIs('finance'),
             ];
@@ -195,23 +206,26 @@ final class ShellContext
     /**
      * The three sections a patient's own shell carries.
      *
-     * @return array<string, array<int, array{label: string, route: string, active: bool}>>
+     * @return array<string, array<int, array{label: string, route: string, active: bool, icon: string}>>
      */
     public static function patientNav(): array
     {
         return ['daily' => [
             [
                 'label' => __('app.patient.nav_appointments'),
+                'icon' => 'calendar',
                 'route' => route('patient.app'),
                 'active' => request()->routeIs('patient.app'),
             ],
             [
                 'label' => __('app.patient.nav_book'),
+                'icon' => 'plus',
                 'route' => route('patient.app'),
                 'active' => request()->routeIs('patient.app'),
             ],
             [
                 'label' => __('app.patient.nav_profile'),
+                'icon' => 'profile',
                 'route' => route('patient.app'),
                 'active' => false,
             ],

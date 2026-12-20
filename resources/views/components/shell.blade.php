@@ -68,17 +68,17 @@
                         @if (($item['children'] ?? []) === [])
                             <a href="{{ $item['route'] }}" title="{{ $item['label'] }}"
                                @class(['is-active' => $item['active']])>
-                                <span class="dot"></span><span class="nav-label">{{ $item['label'] }}</span>
+                                <x-nav-icon :name="$item['icon']" /><span class="nav-label">{{ $item['label'] }}</span>
                             </a>
                         @else
                             <details class="nav-group" @if ($item['active']) open @endif>
                                 <summary title="{{ $item['label'] }}" @class(['is-active' => $item['active']])>
-                                    <span class="dot"></span><span class="nav-label">{{ $item['label'] }}</span>
+                                    <x-nav-icon :name="$item['icon']" /><span class="nav-label">{{ $item['label'] }}</span>
                                 </summary>
                                 @foreach ($item['children'] as $child)
                                     <a href="{{ $child['route'] }}" title="{{ $child['label'] }}"
                                        @class(['nav-child', 'is-active' => $child['active']])>
-                                        <span class="dot"></span><span class="nav-label">{{ $child['label'] }}</span>
+                                        <x-nav-icon :name="$child['icon']" /><span class="nav-label">{{ $child['label'] }}</span>
                                     </a>
                                 @endforeach
                             </details>
@@ -87,13 +87,13 @@
                 @endif
             @endforeach
         </nav>
+        {{-- The logo at the top is what names the centre; the footer carries the
+             branch the person is working in, and nothing else. --}}
         <div class="sidebar-foot">
             @if ($patient && $user !== null)
                 {{ $user->name }}
-            @else
-                @if ($clinic !== null && $clinic !== '')
-                    {{ $clinic }}@if ($branchName !== null) · {{ $branchName }}@endif
-                @endif
+            @elseif ($branchName !== null && $branchName !== '')
+                {{ $branchName }}
             @endif
         </div>
     </aside>

@@ -72,16 +72,18 @@ p { margin: 0; }
 }
 .nav a:hover { background: var(--line-2); text-decoration: none; }
 .nav a.is-active { background: var(--brand-tint); color: var(--brand); font-weight: 600; }
-.nav a .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
+.nav-icon { width: 20px; height: 20px; flex: 0 0 20px; }
+.nav a.is-active .nav-icon { stroke-width: 2.1; }
 /* The sidebar folds to its icons, and remembers it. The drawer below 961px is an
    overlay that always shows its labels, so folding is a desktop state only. */
 .sidebar-collapse {
   display: none; align-items: center; justify-content: center;
-  width: 28px; height: 28px; margin-inline-start: auto; padding: 0;
-  border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface);
-  color: var(--ink-2); cursor: pointer;
+  width: 32px; height: 32px; margin-inline-start: auto; padding: 0;
+  border: 1px solid var(--brand); border-radius: var(--r1); background: var(--brand-tint);
+  color: var(--brand); cursor: pointer;
 }
-.sidebar-collapse:hover { background: var(--line-2); color: var(--ink); }
+.sidebar-collapse:hover { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+.sidebar-collapse:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 @media (min-width: 961px) {
   .sidebar-collapse { display: inline-flex; }
   html[data-nav="collapsed"] .shell { grid-template-columns: 84px 1fr; }
@@ -93,6 +95,7 @@ p { margin: 0; }
   html[data-nav="collapsed"] .sidebar-foot { display: none; }
   html[data-nav="collapsed"] .nav a,
   html[data-nav="collapsed"] .nav-group > summary { justify-content: center; padding: 10px 0; }
+  html[data-nav="collapsed"] .nav-icon { width: 22px; height: 22px; flex-basis: 22px; }
   html[data-nav="collapsed"] .nav-group > summary::after { display: none; }
   html[data-nav="collapsed"] .nav a.nav-child { padding-inline-start: 0; }
   html[data-nav="collapsed"] .sidebar-collapse { margin-inline-start: 0; }
@@ -112,7 +115,7 @@ p { margin: 0; }
 .nav-group[open] > summary::after { transform: rotate(180deg); }
 .nav-group > summary:hover { background: var(--line-2); }
 .nav-group > summary.is-active { color: var(--brand); font-weight: 600; }
-.nav-group > summary .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
+
 .nav a.nav-child { padding-inline-start: calc(var(--s3) + var(--s4)); font-size: var(--t-sm); }
 .sidebar-foot { margin-top: auto; padding: var(--s3) var(--s2) 0; border-top: 1px solid var(--line-2); color: var(--muted); font-size: var(--t-xs); }
 
