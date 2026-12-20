@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleEditController;
 use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\TreatmentPlanController;
+use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Middleware\ResolveCentreSlug;
 use Illuminate\Support\Facades\Route;
 
@@ -291,7 +292,7 @@ Route::prefix('v1')->group(function (): void {
 
             // The receipt for one visit: the same numbers the counter prints, for the
             // app that draws its own. Money is the gate, on the visit's branch.
-            Route::get('providers/{provider}/appointments/{appointment}/receipt', [\App\Http\Controllers\Api\ReceiptController::class, 'show'])
+            Route::get('providers/{provider}/appointments/{appointment}/receipt', [ReceiptController::class, 'show'])
                 ->name('providers.receipt.show');
 
             // Attachments: the author uploads and deletes, readers read, and the bytes
