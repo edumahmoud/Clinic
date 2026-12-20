@@ -1,0 +1,78 @@
+diff --git a/app/Services/ProviderStaff.php b/app/Services/ProviderStaff.php
+index 086154f..0af865f 100644
+--- a/app/Services/ProviderStaff.php
++++ b/app/Services/ProviderStaff.php
+@@ -25,6 +25,23 @@ final class ProviderStaff
+     /** The branch key MySQL cannot express as a partial index. */
+     private const PROVIDER_WIDE = '00000000-0000-0000-0000-000000000000';
+ 
++    /**
++     * What each role can actually open, when the caller names no grants of its own.
++     *
++     * A membership alone opens nothing: the desk asks for `operations` on the branch and
++     * the money inside it asks for `finance`, so a receptionist created without those
++     * grants holds an account that cannot sign in to any screen. The screen that hires
++     * somebody is about the person, not about a list of strings, so the defaults live
++     * here, where both doors (the screen and the API) meet.
++     *
++     * @var array<string, array<int, string>>
++     */
++    private const DEFAULT_CAPABILITIES = [
++        'provider_supervisor' => [],
++        'booking_employee' => ['operations', 'finance'],
++        'doctor' => ['clinical'],
++    ];
++
+     /**
+      * @return array<int, array<string, mixed>>
+      */
+@@ -85,7 +102,9 @@ public function add(string $providerId, string $actorId, array $attributes): arr
+     {
+         $branchId = $this->resolveBranch($providerId, $attributes['branch_id'] ?? null);
+         $role = $attributes['role'];
+-        $capabilities = array_values(array_unique($attributes['capabilities'] ?? []));
++        $capabilities = array_values(array_unique(
++            $attributes['capabilities'] ?? self::DEFAULT_CAPABILITIES[$role] ?? []
++        ));
+ 
+         // What the caller may grant is decided before anything is written, and the
+         // account the grant would land on is created inside the same transaction: a
+diff --git a/tests/Feature/Web/ClinicAdminTest.php b/tests/Feature/Web/ClinicAdminTest.php
+index f576605..f0f14f8 100644
+--- a/tests/Feature/Web/ClinicAdminTest.php
++++ b/tests/Feature/Web/ClinicAdminTest.php
+@@ -368,4 +368,34 @@ public function test_the_manager_cannot_suspend_themselves(): void
+ 
+         $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $ownMembership)->value('status'));
+     }
++
++    public function test_a_receptionist_created_from_the_screen_can_open_the_desk(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->set('memberName', 'Reception Two')
++            ->set('memberEmail', 'reception.two@clinic.test')
++            ->set('memberPassword', 'Temporary!Pass123')
++            ->set('memberRole', 'booking_employee')
++            ->call('addMember')
++            ->assertSee(__('app.admin.member_added'));
++
++        $userId = (string) DB::table('users')->where('email', 'reception.two@clinic.test')->value('id');
++        $membershipId = (string) DB::table('provider_memberships')->where('user_id', $userId)->value('id');
++
++        $capabilities = DB::table('provider_capability_assignments')
++            ->where('membership_id', $membershipId)
++            ->where('status', 'active')
++            ->pluck('capability')
++            ->all();
++
++        sort($capabilities);
++
++        // The desk asks for `operations` and the money inside it for `finance`: without
++        // them the new account exists and can open nothing.
++        $this->assertSame(['finance', 'operations'], $capabilities);
++    }
++
+ }
