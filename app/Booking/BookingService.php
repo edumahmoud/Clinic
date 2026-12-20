@@ -217,6 +217,20 @@ final class BookingService
                 $reference = BookingReference::generate();
                 $now = now();
 
+                // What this visit costs, decided here and never again: the catalogue
+                // price, and the one offer that applies to it. The visit carries both
+                // numbers so a receipt can say what came off and why.
+                $originalPrice = (int) $offeringRow['price_minor'];
+                $offer = app(\App\Pricing\Offers::class)->best(
+                    $providerId,
+                    $originalPrice,
+                    isset($offeringRow['provider_service_id']) ? (string) $offeringRow['provider_service_id'] : null,
+                    $doctorId,
+                    $branchId,
+                    $now instanceof \Carbon\Carbon ? $now->toImmutable()->utc() : \Carbon\CarbonImmutable::now('UTC'),
+                );
+                $price = $offer === null ? $originalPrice : (int) $offer['final_minor'];
+
                 DB::table('appointments')->insert([
                     'id' => $appointmentId,
                     'booking_reference' => $reference,
@@ -241,7 +255,11 @@ final class BookingService
                     // changes the catalogue, not the history.
                     'service_name_snapshot' => $this->serviceSnapshot($providerId, $offeringId),
                     'service_category_snapshot' => $this->categorySnapshot($providerId, $offeringId),
-                    'price_minor' => (int) $offeringRow['price_minor'],
+                    'price_minor' => $price,
+                    'original_price_minor' => $originalPrice,
+                    'discount_minor' => $offer === null ? 0 : (int) $offer['discount_minor'],
+                    'offer_id' => $offer === null ? null : $offer['id'],
+                    'offer_label' => $offer === null ? null : $offer['label'],
                     'currency' => (string) $offeringRow['currency'],
                     'status' => $status,
                     'actor_user_id' => $actorUserId,
@@ -298,13 +316,17 @@ final class BookingService
                 ObligationService::createForAppointment(
                     $providerId,
                     $appointmentId,
-                    (int) $offeringRow['price_minor'],
+                    $price,
                     (string) $offeringRow['currency'],
                     $collectionPolicy,
                     $collectionPolicy === 'online_required' ? 'online' : 'cash',
                     $actorUserId,
                     $keyHash,
                 );
+
+                if ($offer !== null) {
+                    app(\App\Pricing\Offers::class)->markUsed($offer['id']);
+                }
 
                 // An expired record for this key would block the insert on the unique
                 // key, so it goes first.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Pricing\Offers;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -94,5 +95,54 @@ final class PriceOffersTest extends TestCase
 
         $this->assertSame(24999, $best['discount_minor']);
         $this->assertSame(1, $best['final_minor']);
+    }
+
+    public function test_a_booking_locks_the_discounted_price_and_keeps_the_original(): void
+    {
+        $context = $this->bookingContext();
+        $this->offer($context['provider'], ['name' => 'خصم ٢٠٪', 'percent_off' => 20]);
+
+        $this->actingAs(User::query()->findOrFail($context['patient_user']));
+
+        $response = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'offer-key-1']);
+
+        $response->assertCreated();
+
+        $appointment = DB::table('appointments')->where('id', $response->json('appointment_id'))->first();
+
+        $this->assertSame(25000, (int) $appointment->original_price_minor);
+        $this->assertSame(5000, (int) $appointment->discount_minor);
+        $this->assertSame(20000, (int) $appointment->price_minor);
+        $this->assertNotNull($appointment->offer_id);
+        $this->assertSame('خصم ٢٠٪', (string) $appointment->offer_label);
+
+        // The obligation is what the patient owes, not the catalogue price.
+        $this->assertSame(20000, (int) DB::table('payment_obligations')
+            ->where('appointment_id', $appointment->id)
+            ->value('amount_minor'));
+
+        $this->assertSame(1, (int) DB::table('price_offers')->where('id', $appointment->offer_id)->value('used_count'));
+    }
+
+    /**
+     * @return array{provider: string, branch: string, patient: string, patient_user: string, slot: string}
+     */
+    private function bookingContext(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile($this->makeUser());
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $this->makeSchedule($provider, $offering);
+
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-07-01 09:00:00');
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+
+        return compact('provider', 'branch', 'patient', 'patientUser', 'slot');
     }
 }
