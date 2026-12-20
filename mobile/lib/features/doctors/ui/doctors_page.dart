@@ -130,12 +130,6 @@ class DoctorsPage extends StatefulWidget {
 }
 
 class _DoctorsPageState extends State<DoctorsPage> {
-  /// This page's own salt for the face tags: the same doctor on another open
-  /// tab is a different card, and two heroes may not share a tag.
-  final String _salt = 'doc-${DateTime.now().microsecondsSinceEpoch}';
-
-  String _heroTag(CenterDoctor doctor) => doctorFaceTag(_salt, doctor.id);
-
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -261,12 +255,10 @@ class _DoctorsPageState extends State<DoctorsPage> {
                                 DoctorCard(
                                   doctor: doctor,
                                   cardColor: doctor.cardColor,
-                                  heroTag: _heroTag(doctor),
                                   onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
                                       builder: (_) => DoctorPage(
                                         doctor: doctor,
-                                        heroTag: _heroTag(doctor),
                                         providerName:
                                             widget.providerName ??
                                             AppConfig.brandName,
@@ -336,11 +328,6 @@ Color doctorTintBorder(String? chosen, String id) =>
 /// list it appears in and a ratio cannot answer that question.
 const double kDoctorCardFaceHeight = 172;
 
-/// The hero tag a doctor's face travels under, from their card to their page.
-/// One tag per doctor, so two cards of the same person on one screen would be
-/// a duplicate: the app never shows one doctor twice in a grid.
-String doctorFaceTag(String pageSalt, String doctorId) =>
-    'doctor-face-$pageSalt-$doctorId';
 
 class DoctorCard extends StatefulWidget {
   const DoctorCard({
@@ -348,7 +335,6 @@ class DoctorCard extends StatefulWidget {
     required this.onTap,
     this.cardColor,
     this.width,
-    this.heroTag,
     super.key,
   });
 
@@ -359,9 +345,6 @@ class DoctorCard extends StatefulWidget {
   /// colour for this id.
   final String? cardColor;
 
-  /// The hero tag the card's face carries to the doctor's page. Null on a
-  /// screen that does not fly the face anywhere.
-  final String? heroTag;
 
   /// A fixed width for the card in a row; the lists let it fill the row.
   final double? width;
@@ -432,19 +415,9 @@ class _DoctorCardState extends State<DoctorCard> {
       // name wherever the row was measured taller than the picture.
       height: kDoctorCardFaceHeight,
       width: double.infinity,
-      child: widget.heroTag == null
-          // No tag: the card is on a screen that may show the same doctor as
-          // another open tab, and two heroes with one tag throw.
-          ? ClipRect(child: FittedBox(fit: BoxFit.cover, child: faceChild))
-          // The face itself travels to the doctor's page: the patient taps a
-          // person, and the same face arrives at the top of their page
-          // instead of a new screen appearing over it.
-          : Hero(
-              tag: widget.heroTag!,
-              child: ClipRect(
-                child: FittedBox(fit: BoxFit.cover, child: faceChild),
-              ),
-            ),
+      child: ClipRect(
+        child: FittedBox(fit: BoxFit.cover, child: faceChild),
+      ),
     );
 
     return AnimatedScale(
@@ -673,13 +646,9 @@ class DoctorCardEntrance extends StatelessWidget {
 /// The leading edge is the right in Arabic and the left in English, so the face
 /// moves to the side the eye starts from without a second layout.
 class DoctorPageHeader extends StatelessWidget {
-  const DoctorPageHeader({required this.doctor, this.heroTag, super.key});
+  const DoctorPageHeader({required this.doctor, super.key});
 
   final CenterDoctor doctor;
-
-  /// Set when the face arrived from a card: the header's face is the hero that
-  /// lands.
-  final String? heroTag;
 
   /// How tall the header is at rest, under the status bar.
   static const double expandedHeight = 212;
@@ -750,23 +719,18 @@ class DoctorPageHeader extends StatelessWidget {
 
           return Stack(
             children: <Widget>[
-              if ((doctor.photoUrl ?? '').isNotEmpty && heroTag != null)
+              if ((doctor.photoUrl ?? '').isNotEmpty)
                 Positioned(
                   left: rtl ? width - faceLead - face / 2 : faceLead - face / 2,
                   top: faceTop,
                   width: face,
                   height: face,
-                  child: Hero(
-                    // The same tag the card carries: the face the patient
-                    // tapped is the face that lands here.
-                    tag: heroTag!,
-                    child: DoctorAvatar(
-                      name: doctor.name,
-                      id: doctor.id,
-                      gender: doctor.gender,
-                      photoUrl: doctor.photoUrl,
-                      size: face,
-                    ),
+                  child: DoctorAvatar(
+                    name: doctor.name,
+                    id: doctor.id,
+                    gender: doctor.gender,
+                    photoUrl: doctor.photoUrl,
+                    size: face,
                   ),
                 ),
               Positioned(
@@ -820,7 +784,6 @@ class DoctorPage extends StatefulWidget {
     required this.doctor,
     required this.providerName,
     required this.catalogue,
-    this.heroTag,
     super.key,
   });
 
@@ -828,8 +791,6 @@ class DoctorPage extends StatefulWidget {
   final String providerName;
   final ClinicCatalogue catalogue;
 
-  /// The tag the card's face carried, so the same face lands in the header.
-  final String? heroTag;
 
   @override
   State<DoctorPage> createState() => _DoctorPageState();
@@ -954,7 +915,7 @@ class _DoctorPageState extends State<DoctorPage> {
           // The face and the name ride the header: large in the middle of the
           // page at rest, small at the leading edge once the page is scrolled,
           // so the patient keeps the doctor in front of them the whole way.
-          DoctorPageHeader(doctor: doctor, heroTag: widget.heroTag),
+          DoctorPageHeader(doctor: doctor),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,

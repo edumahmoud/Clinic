@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
@@ -279,7 +281,7 @@ const double kNextAppointmentFaceOverhang = 28;
 /// mostly outside the card now, so the line needs no drop of its own.
 const double kNextAppointmentHeaderDrop = 0;
 
-class NextAppointmentCard extends StatelessWidget {
+class NextAppointmentCard extends StatefulWidget {
   const NextAppointmentCard({
     required this.view,
     this.onOpen,
@@ -295,7 +297,95 @@ class NextAppointmentCard extends StatelessWidget {
   final String? actionLabel;
 
   @override
+  State<NextAppointmentCard> createState() => _NextAppointmentCardState();
+}
+
+class _NextAppointmentCardState extends State<NextAppointmentCard> {
+  final GlobalKey _cardKey = GlobalKey();
+  final GlobalKey _actionKey = GlobalKey();
+
+  /// The picture itself: a test holds it to the header's line and to the
+  /// button's, at every scroll position.
+  final GlobalKey _faceKey = GlobalKey();
+
+  ScrollPosition? _position;
+
+  /// Where the pinned header's bottom edge sits, measured from the card's own
+  /// top. Negative while the card is still below the header.
+  double _headerLine = double.negativeInfinity;
+
+  /// Where the card's own action button starts, from the same origin. The face
+  /// comes down as the card goes under the header, and never onto the button.
+  double _actionTop = double.infinity;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ScrollPosition? position = Scrollable.maybeOf(context)?.position;
+    if (!identical(position, _position)) {
+      _position?.removeListener(_onScroll);
+      _position = position?..addListener(_onScroll);
+      _onScroll();
+    }
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  /// The face has to stay whole above the header, and the header is pinned
+  /// over the page: as the card goes under it, the face shrinks and slips
+  /// down until it is clear of the header's line.
+  void _onScroll() {
+    // The scroll notification lands before this frame's layout, so the card's
+    // position is read once the frame it belongs to has been laid out.
+    if (_measuring) {
+      return;
+    }
+    _measuring = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measuring = false;
+      _measure();
+    });
+  }
+
+  bool _measuring = false;
+
+  void _measure() {
+    final BuildContext? card = _cardKey.currentContext;
+    if (card == null || !mounted) {
+      return;
+    }
+    final RenderBox? box = card.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) {
+      return;
+    }
+    final double cardTop = box.localToGlobal(Offset.zero).dy;
+    final double headerBottom =
+        MediaQuery.paddingOf(context).top + kToolbarHeight;
+    final double headerLine = headerBottom - cardTop;
+    double actionTop = double.infinity;
+    final RenderBox? action =
+        _actionKey.currentContext?.findRenderObject() as RenderBox?;
+    if (action != null && action.hasSize) {
+      actionTop = action.localToGlobal(Offset.zero).dy - cardTop;
+    }
+    if ((headerLine - _headerLine).abs() > 0.5 ||
+        (actionTop - _actionTop).abs() > 0.5) {
+      setState(() {
+        _headerLine = headerLine;
+        _actionTop = actionTop;
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final AppointmentView? view = widget.view;
+    final VoidCallback? onOpen = widget.onOpen;
+    final String? actionLabel = widget.actionLabel;
     final l10n = L10n.of(context);
     final locale = Localizations.localeOf(context).languageCode;
 
@@ -368,10 +458,10 @@ class NextAppointmentCard extends StatelessWidget {
       );
     }
 
-    final appointment = view!.appointment;
+    final appointment = view.appointment;
     // The card carries the doctor's own photo when there is one, and nothing
     // drawn when there is not: a placeholder at this size crowds the time.
-    final hasFace = (view!.doctorPhotoUrl ?? '').isNotEmpty;
+    final hasFace = (view.doctorPhotoUrl ?? '').isNotEmpty;
     final Widget card = Container(
       // A floor, not a height. The slot keeps its size so the page does not
       // jump when a booking appears, but a long doctor's name on a narrow
@@ -422,8 +512,8 @@ class NextAppointmentCard extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            view!.doctorName ??
-                view!.serviceName ??
+            view.doctorName ??
+                view.serviceName ??
                 l10n.t('appointments.details'),
             // A name wraps to a second line and then stops: the card grows by
             // that line, and a name longer than two lines is shortened rather
@@ -439,10 +529,10 @@ class NextAppointmentCard extends StatelessWidget {
           // The doctor's own specialty under the doctor's name. The centre's
           // name is not a line about a person, and the patient is already in
           // that centre: it stays in the page's header.
-          if ((view!.doctorSpecialty ?? '').trim().isNotEmpty) ...<Widget>[
+          if ((view.doctorSpecialty ?? '').trim().isNotEmpty) ...<Widget>[
             const SizedBox(height: 2),
             Text(
-              view!.doctorSpecialty!.trim(),
+              view.doctorSpecialty!.trim(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -477,6 +567,7 @@ class NextAppointmentCard extends StatelessWidget {
               // The action shares the date's row, at the card's own end:
               // the left in Arabic, the right in English.
               TextButton(
+                key: _actionKey,
                 onPressed: onOpen,
                 style: TextButton.styleFrom(
                   backgroundColor: Colors.white,
@@ -497,33 +588,59 @@ class NextAppointmentCard extends StatelessWidget {
     );
 
     if (!hasFace) {
-      return card;
+      return KeyedSubtree(key: _cardKey, child: card);
     }
 
     // The face hangs on the card's top edge, half outside it: the patient
     // meets the doctor's face at the size a face is read at, and the words
     // stay inside the card where the coral carries them.
+    // The face keeps its full size while the card is clear of the header, and
+    // comes down to six tenths as the card goes under it, sliding with it so
+    // no part of the picture is ever hidden behind the header. Both move with
+    // the scroll position itself, so the change is continuous, not a step.
+    final double line =
+        _headerLine.isFinite ? _headerLine : -kNextAppointmentFaceOverhang;
+    // The stack starts where the card's own top edge does, so the header's line
+    // and the card's button are both read in the stack's own coordinates.
+    const double overhang = kNextAppointmentFaceOverhang;
+    final double faceTop = math.max(-overhang, line - overhang);
+    // How much of the face the header would hide if the face stayed put.
+    final double cut = math.max(0.0, line);
+    final double t = (cut / kNextAppointmentFace).clamp(0.0, 1.0);
+    double face = kNextAppointmentFace * (1 - 0.4 * t);
+    // The ring the picture sits in adds a few pixels on every side, and the
+    // face keeps a small gap above the card's button: a face that lands on the
+    // button is two white shapes on top of each other.
+    const double ring = 4;
+    const double gap = 6;
+    final double room = (_actionTop - overhang) - gap - ring * 2 - faceTop;
+    if (room < face) {
+      face = room > 0 ? room : 0;
+    }
+
     return Padding(
+      key: _cardKey,
       padding: const EdgeInsets.only(top: kNextAppointmentFaceOverhang),
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
           card,
           PositionedDirectional(
-            top: -kNextAppointmentFaceOverhang,
+            top: faceTop,
             end: AppSpacing.lg,
             child: Container(
+              key: _faceKey,
               padding: const EdgeInsets.all(2),
               decoration: const BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
               ),
               child: DoctorAvatar(
-                name: view!.doctorName ?? '',
-                id: view!.doctorId,
-                gender: view!.doctorGender,
-                photoUrl: view!.doctorPhotoUrl,
-                size: kNextAppointmentFace,
+                name: view.doctorName ?? '',
+                id: view.doctorId,
+                gender: view.doctorGender,
+                photoUrl: view.doctorPhotoUrl,
+                size: face,
               ),
             ),
           ),

@@ -806,40 +806,44 @@ void main() {
     );
   });
 
-  // The face in flight: tapping a doctor's card sends that same face up to
-  // their page instead of a new screen covering it. Captured mid-flight, so
-  // the shot shows the face between the card and the header.
-  testWidgets('golden: the doctor face in flight, Arabic', (tester) async {
-    final Uint8List face =
-        (await rootBundle.load('assets/doctors/doc-female-1-cut.png'))
-            .buffer
-            .asUint8List();
-    HttpOverrides.global = ImageHttpOverrides(face);
-    addTearDown(() => HttpOverrides.global = null);
-    imageCache.clear();
-    imageCache.clearLiveImages();
-
-    final harness = await harnessFor(tester, locale: 'ar');
-    await tester.pumpWidget(
-      harness.screen(
-        DoctorsPage(
-          providerId: FakeBackend.previewProviderId,
-          providerName: 'مركز إتقان لطب الأسنان',
-        ),
-      ),
+  // The home card's face under the pinned header: the card has slid up, and
+  // the face has come down to six tenths and slipped with it, so the picture
+  // is whole and clear of the header's line.
+  testWidgets('golden: the home card face under the header, Arabic', (
+    tester,
+  ) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+      name: 'مركز إتقان لطب الأسنان',
     );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _precacheCategories(tester);
     await _settle(tester);
-    await tester.tap(find.byType(DoctorCard).first);
-    // A third of the way through the flight.
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 90));
+    final Finder vertical = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    );
+    tester.state<ScrollableState>(vertical.first).position.jumpTo(120);
+    await _settle(tester);
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('goldens/76_doctor_face_flight_ar.png'),
+      matchesGoldenFile('goldens/77_home_face_under_header_ar.png'),
     );
-    // And it lands: the doctor's page is the screen at the end of it.
-    await _settle(tester);
-    expect(find.byType(DoctorPage), findsOneWidget);
   });
 
   // The marketplace home at the two ends of the phone widths the app ships on:
