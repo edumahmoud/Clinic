@@ -130,9 +130,12 @@ final class MarketplaceController extends Controller
             ->where('provider_id', $provider)
             ->pluck('category_id', 'id');
 
+        // Only a direct service is bookable from the marketplace: a treatment is reached
+        // through the doctor's plan, and a follow-up hangs off a visit that already exists.
         $services = DB::table('provider_services')
             ->where('provider_id', $provider)
             ->where('status', 'active')
+            ->where('kind', 'direct')
             ->orderBy('name_en')
             ->get()
             ->map(static function (object $row) use ($categoryNames): array {
@@ -147,6 +150,9 @@ final class MarketplaceController extends Controller
                     'default_duration_minutes' => (int) $service['default_duration_minutes'],
                     'category_id' => $categoryId,
                     'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
+                    // Said out loud, so a client never has to infer it from the list it
+                    // happens to receive.
+                    'kind' => (string) $service['kind'],
                     // The clinic's own picture for the service, or null when it has not
                     // given one: the app draws its own shape then.
                     'photo_url' => ServicePhoto::urlFor((string) $service['id']),

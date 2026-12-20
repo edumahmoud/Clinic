@@ -41,6 +41,7 @@ final readonly class BookingResult
         'deadlock' => 'الموعد اتاخد في نفس اللحظة، جرّب تاني.',
         'daily_limit_reached' => 'الدكتور وصل للحد الأقصى من الحجوزات في اليوم ده.',
         'offering_not_found' => 'الخدمة دي مش متاحة للحجز.',
+        'offering_not_bookable' => 'الخدمة دي بتتحجز من خطة العلاج عند الطبيب، مش من هنا.',
     ];
 
     public function __construct(

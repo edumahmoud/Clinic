@@ -85,6 +85,71 @@ final class PaymentController extends Controller
         ]);
     }
 
+    /**
+     * The obligation of one appointment, as the desk reads it before it collects.
+     *
+     * The patient's own read answers only for their visit; this one answers for the
+     * clinic's staff, and only inside the branch their finance grant covers. Additive:
+     * the patient's route is untouched.
+     */
+    public function showForStaff(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $visit = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first(['branch_id', 'plan_item_id']);
+
+        if ($visit === null) {
+            throw new NotFoundHttpException('Obligation not found.');
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $visit;
+        $branchId = $row['branch_id'] === null ? null : (string) $row['branch_id'];
+        $planItemId = $row['plan_item_id'] === null ? null : (string) $row['plan_item_id'];
+
+        abort_unless(
+            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'finance', $branchId),
+            403,
+            'branch_scope_forbidden',
+        );
+
+        $record = DB::table('payment_obligations')
+            ->where('provider_id', $provider)
+            ->where('appointment_id', $appointment)
+            ->first();
+
+        if ($record === null && $planItemId !== null) {
+            $record = DB::table('payment_obligations')
+                ->where('provider_id', $provider)
+                ->where('plan_item_id', $planItemId)
+                ->first();
+        }
+
+        if ($record === null) {
+            return response()->json(['obligation' => null]);
+        }
+
+        /** @var array<string, mixed> $obligation */
+        $obligation = (array) $record;
+        $id = (string) $obligation['id'];
+
+        return response()->json([
+            'obligation' => [
+                'id' => $id,
+                'appointment_id' => $appointment,
+                'amount_minor' => (int) $obligation['amount_minor'],
+                'paid_minor' => $this->obligations->netPaidFor($id),
+                'remaining_minor' => $this->obligations->outstanding($provider, $id),
+                'currency' => (string) $obligation['currency'],
+                'collection_policy' => (string) $obligation['collection_policy'],
+                'state' => (string) $obligation['state'],
+            ],
+        ]);
+    }
+
     public function pay(RecordPaymentRequest $request, string $provider, string $obligation): JsonResponse
     {
         $user = $this->user($request);

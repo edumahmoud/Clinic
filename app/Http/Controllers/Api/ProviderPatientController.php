@@ -118,10 +118,24 @@ final class ProviderPatientController extends Controller
             if ($existing !== null) {
                 /** @var array<string, mixed> $row */
                 $row = (array) $existing;
+                $patientId = (string) $row['id'];
+
+                // A phone number is not proof of a relationship with this clinic. Only a
+                // patient who already has a visit here is answered with; anybody else is
+                // answered as not found, so a walk-in search cannot read another clinic's
+                // patient by guessing a number.
+                $related = DB::table('appointments')
+                    ->where('provider_id', $provider)
+                    ->where('patient_id', $patientId)
+                    ->exists();
+
+                if (! $related) {
+                    return response()->json(['reason' => 'patient_not_found'], 404);
+                }
 
                 return response()->json([
                     'patient' => [
-                        'id' => (string) $row['id'],
+                        'id' => $patientId,
                         'display_name' => (string) $row['display_name'],
                         'phone' => $row['phone'] === null ? null : (string) $row['phone'],
                     ],

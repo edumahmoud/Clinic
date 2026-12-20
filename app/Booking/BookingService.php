@@ -124,6 +124,18 @@ final class BookingService
                 $offeringRow = (array) $offering;
                 $doctorId = (string) $offeringRow['doctor_profile_id'];
 
+                // A treatment is reached through the doctor's plan, never through the
+                // booking page: a slot on a treatment service is not a visit a patient
+                // can buy here, so it is refused with a reason the app can say.
+                $serviceKind = DB::table('provider_services')
+                    ->where('provider_id', $providerId)
+                    ->where('id', (string) $offeringRow['provider_service_id'])
+                    ->value('kind');
+
+                if (is_string($serviceKind) && $serviceKind !== 'direct') {
+                    return new BookingResult('conflict', null, 'offering_not_bookable');
+                }
+
                 // A suspended provider, a closed branch or a withdrawn offering is a
                 // conflict a patient can read, not a slot that happens to be taken.
                 $blocked = $this->tenantBlockReason($providerId, $branchId, $offeringId);

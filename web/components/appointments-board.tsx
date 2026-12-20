@@ -6,10 +6,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 
 import {
   cancelAppointment,
+  collectPayment,
   issuePass,
   loadAppointments,
+  loadObligation,
   transitionAppointment,
   type DeskAppointment,
+  type Obligation,
 } from "@/lib/actions/appointments";
 import { translator, type Locale, type MessageKey } from "@/lib/i18n";
 
@@ -85,6 +88,10 @@ export function AppointmentsBoard({
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pass, setPass] = useState<{ id: string; code: string } | null>(null);
+  const [collecting, setCollecting] = useState<string | null>(null);
+  const [obligation, setObligation] = useState<Obligation | null>(null);
+  const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<"cash" | "card" | "transfer">("cash");
 
   function refresh(next?: { day?: string; status?: string; branch?: string; doctor?: string; term?: string }) {
     const query = {
@@ -175,6 +182,63 @@ export function AppointmentsBoard({
 
       setError(null);
       setMessage(t("desk.updated"));
+      refresh();
+    });
+  }
+
+  function openCollect(appointment: DeskAppointment) {
+    setCollecting(appointment.id);
+    setObligation(null);
+    setAmount("");
+
+    start(async () => {
+      const result = await loadObligation(provider, appointment.id);
+
+      if (!result.ok) {
+        setError(result.message === "failed" ? t("desk.noFinance") : t("error.failed"));
+
+        return;
+      }
+
+      if (result.obligation === null || result.obligation === undefined) {
+        setError(t("desk.noObligation"));
+        setCollecting(null);
+
+        return;
+      }
+
+      setError(null);
+      setObligation(result.obligation);
+      setAmount((result.obligation.remaining_minor / 100).toFixed(2));
+    });
+  }
+
+  function collect(appointment: DeskAppointment) {
+    if (obligation === null) {
+      return;
+    }
+
+    const minor = Math.round(Number(amount.replace(",", ".")) * 100);
+
+    if (!Number.isFinite(minor) || minor <= 0) {
+      setError(t("desk.collectFailed"));
+
+      return;
+    }
+
+    start(async () => {
+      const result = await collectPayment(provider, obligation.id, { amountMinor: minor, method });
+
+      if (!result.ok) {
+        setError(result.message === "failed" ? t("desk.noFinance") : t("desk.collectFailed"));
+
+        return;
+      }
+
+      setError(null);
+      setMessage(t("desk.collected"));
+      setCollecting(null);
+      setObligation(null);
       refresh();
     });
   }
@@ -384,6 +448,17 @@ export function AppointmentsBoard({
                       </button>
                     ) : null}
 
+                    {appointment.payment_state !== "paid" ? (
+                      <button
+                        type="button"
+                        disabled={pending}
+                        onClick={() => openCollect(appointment)}
+                        className={buttonClass("secondary", "sm")}
+                      >
+                        {t("desk.collect")}
+                      </button>
+                    ) : null}
+
                     <button
                       type="button"
                       disabled={pending}
@@ -399,6 +474,58 @@ export function AppointmentsBoard({
                   <p className="rounded-field bg-line-soft px-2 py-1.5 text-sm">
                     {t("desk.passIssued", { code: pass.code })}
                   </p>
+                ) : null}
+
+                {collecting === appointment.id && obligation !== null ? (
+                  <div className="flex flex-wrap items-end gap-2 rounded-field border border-line p-2.5">
+                    <span className="text-xs text-ink-muted">
+                      {t("desk.remaining")}:{" "}
+                      <strong className="num ltr-island">
+                        {(obligation.remaining_minor / 100).toFixed(2)} {obligation.currency}
+                      </strong>
+                    </span>
+                    <label className="flex flex-col gap-1 text-xs text-ink-muted">
+                      {t("desk.amount")}
+                      <input
+                        value={amount}
+                        onChange={(event) => setAmount(event.target.value)}
+                        inputMode="decimal"
+                        dir="ltr"
+                        className={clsx(inputClass, "w-28")}
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-xs text-ink-muted">
+                      {t("desk.method")}
+                      <select
+                        value={method}
+                        onChange={(event) => setMethod(event.target.value as "cash" | "card" | "transfer")}
+                        className={inputClass}
+                      >
+                        <option value="cash">{t("desk.methods.cash")}</option>
+                        <option value="card">{t("desk.methods.card")}</option>
+                        <option value="transfer">{t("desk.methods.transfer")}</option>
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => collect(appointment)}
+                      className={buttonClass("primary", "sm")}
+                    >
+                      {t("desk.collected")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={pending}
+                      onClick={() => {
+                        setCollecting(null);
+                        setObligation(null);
+                      }}
+                      className={buttonClass("ghost", "sm")}
+                    >
+                      {t("common.cancel")}
+                    </button>
+                  </div>
                 ) : null}
               </Card>
             );

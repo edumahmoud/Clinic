@@ -248,3 +248,65 @@ export async function bookForPatient(
 
   return { ok: true, reference: result.data.booking_reference };
 }
+
+export type Obligation = {
+  id: string;
+  amount_minor: number;
+  paid_minor: number;
+  remaining_minor: number;
+  currency: string;
+  collection_policy: string;
+  state: string;
+};
+
+/** What the visit still owes, before the desk collects. */
+export async function loadObligation(
+  provider: string,
+  appointment: string,
+): Promise<{ ok: boolean; obligation?: Obligation | null; message?: string }> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{ obligation?: Obligation | null }>(
+    `/api/v1/providers/${provider}/appointments/${appointment}/obligation`,
+    { token },
+  );
+
+  if (!result.ok) {
+    return { ok: false, message: failure(result.status, result.reason) };
+  }
+
+  return { ok: true, obligation: result.data.obligation ?? null };
+}
+
+/** A collection at the counter: the amount in piastres, and how it was handed over. */
+export async function collectPayment(
+  provider: string,
+  obligation: string,
+  input: { amountMinor: number; method: "cash" | "card" | "transfer" },
+): Promise<{ ok: boolean; state?: string; message?: string }> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{ state?: string; reason?: string }>(
+    `/api/v1/providers/${provider}/obligations/${obligation}/payments`,
+    {
+      method: "POST",
+      token,
+      body: { amount_minor: input.amountMinor, method: input.method },
+      headers: { "Idempotency-Key": `${obligation}:${input.amountMinor}:${Date.now()}` },
+    },
+  );
+
+  if (!result.ok) {
+    return { ok: false, message: failure(result.status, result.reason) };
+  }
+
+  return { ok: true, state: result.data.state };
+}

@@ -194,6 +194,11 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])
                 ->middleware('provider.capability:operations')
                 ->name('providers.appointments.index');
+            // What the desk owes the visit, read before it collects: the amount, what is
+            // already paid, and what is left. Additive; the patient's own read is separate.
+            Route::get('providers/{provider}/appointments/{appointment}/obligation', [PaymentController::class, 'showForStaff'])
+                ->middleware('provider.capability:finance')
+                ->name('providers.appointments.obligation');
             Route::post('providers/{provider}/obligations/{obligation}/payments', [PaymentController::class, 'pay'])
                 ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.payments');
