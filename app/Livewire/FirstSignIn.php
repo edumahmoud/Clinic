@@ -11,7 +11,6 @@ use App\Auth\PatientLoginRefused;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Throwable;
@@ -192,10 +191,10 @@ final class FirstSignIn extends Component
     /**
      * Whether this screen owes the number before the code.
      *
-     * The clinic makes the account, so a member may arrive with no number at all: on the
-     * web the first sign-in asks for it, because a number that answers a code is what
-     * proves the person holding the account is the person who was hired. The app's own
-     * contract is unchanged: this is the web's step, not a new rule on the account.
+     * The clinic makes the account, so it can arrive with no number at all. On the web
+     * the first sign-in asks for it every time: a number that answers a code is what
+     * proves the person holding the account is the person who was hired. A patient never
+     * signs in here - the app is their door - so this can never hold a patient back.
      */
     private function owesNumber(User $user, AccountOnboarding $onboarding): bool
     {
@@ -203,20 +202,7 @@ final class FirstSignIn extends Component
             return true;
         }
 
-        if ((string) $user->phone !== '') {
-            return false;
-        }
-
-        $userId = (string) $user->id;
-
-        return DB::table('provider_memberships')
-            ->where('user_id', $userId)
-            ->where('status', 'active')
-            ->exists()
-            || DB::table('platform_role_assignments')
-                ->where('user_id', $userId)
-                ->where('status', 'active')
-                ->exists();
+        return (string) $user->phone === '';
     }
 
     private function user(): User

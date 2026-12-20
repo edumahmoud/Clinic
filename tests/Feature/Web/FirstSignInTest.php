@@ -103,13 +103,15 @@ final class FirstSignInTest extends TestCase
         $this->assertTrue(Hash::check(self::TEMPORARY, (string) $fresh->password));
     }
 
-    public function test_an_account_with_no_number_opens_on_the_password_step(): void
+    public function test_an_account_with_no_number_opens_on_the_number_step(): void
     {
         $user = $this->heldAccount(null);
 
         $this->actingAs($user);
 
-        Livewire::test(FirstSignIn::class)->assertSet('step', 'password');
+        // The number is the first step on the web even when the account carries none:
+        // the clinic made the account, so the number is the person's to give.
+        Livewire::test(FirstSignIn::class)->assertSet('step', 'phone');
     }
 
     public function test_a_member_with_no_number_is_asked_for_one_and_it_is_kept(): void
