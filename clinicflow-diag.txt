@@ -12,21 +12,40 @@
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Livewire/ClinicAdmin.php,line=148,col=0::Property App\Livewire\ClinicAdmin::$servicePhoto has no type specified.%0A🪪  missingType.property: https://phpstan.org/error-identifiers/missingType.property
-::error file=app/Livewire/ClinicAdmin.php,line=153,col=0::Property App\Livewire\ClinicAdmin::$newServicePhoto has no type specified.%0A🪪  missingType.property: https://phpstan.org/error-identifiers/missingType.property
- ------ ----------------------------------------------------------------- 
-  Line   app/Livewire/ClinicAdmin.php                                     
- ------ ----------------------------------------------------------------- 
-  148    Property App\Livewire\ClinicAdmin::$servicePhoto has no type     
-         specified.                                                       
-         🪪  missingType.property                                         
-  153    Property App\Livewire\ClinicAdmin::$newServicePhoto has no type  
-         specified.                                                       
-         🪪  missingType.property                                         
- ------ ----------------------------------------------------------------- 
+::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=239,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::doctorSpecialty() has parameter $row with no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
+::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=252,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::appointmentsWithRecord() has parameter $appointmentIds with no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
+::error file=app/Http/Controllers/Api/PatientAppointmentController.php,line=252,col=0::Method App\Http\Controllers\Api\PatientAppointmentController::appointmentsWithRecord() return type has no value type specified in iterable type array.%0A🪪  missingType.iterableValue: https://phpstan.org/error-identifiers/missingType.iterableValue%0A💡  See: https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-iterable-type
+ ------ ----------------------------------------------------------------------- 
+  Line   app/Http/Controllers/Api/PatientAppointmentController.php              
+ ------ ----------------------------------------------------------------------- 
+  239    Method                                                                 
+         App\Http\Controllers\Api\PatientAppointmentController::doctorSpecialt  
+         y() has parameter $row with no value type specified in iterable type   
+         array.                                                                 
+         🪪  missingType.iterableValue                                          
+         💡  See:                                                               
+         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
+         terable-type                                                           
+  252    Method                                                                 
+         App\Http\Controllers\Api\PatientAppointmentController::appointmentsWi  
+         thRecord() has parameter $appointmentIds with no value type specified  
+         in iterable type array.                                                
+         🪪  missingType.iterableValue                                          
+         💡  See:                                                               
+         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
+         terable-type                                                           
+  252    Method                                                                 
+         App\Http\Controllers\Api\PatientAppointmentController::appointmentsWi  
+         thRecord() return type has no value type specified in iterable type    
+         array.                                                                 
+         🪪  missingType.iterableValue                                          
+         💡  See:                                                               
+         https://phpstan.org/blog/solving-phpstan-no-value-type-specified-in-i  
+         terable-type                                                           
+ ------ ----------------------------------------------------------------------- 
 
 
- [ERROR] Found 2 errors                                                         
+ [ERROR] Found 3 errors                                                         
 
 === tests log (tail) ===
 no tests log

@@ -55,6 +55,9 @@ final class PatientAppointmentController extends Controller
                 'appointments.*',
                 'dp.photo_url as doctor_photo_url',
                 'dp.specialty as doctor_specialty',
+                // The speciality the centre gave this doctor, from its own list; the
+                // doctor's profile column is the fallback for a profile with none.
+                DB::raw('(SELECT sp.name FROM doctor_affiliations a JOIN specialties sp ON sp.id = a.specialty_id WHERE a.doctor_profile_id = appointments.doctor_profile_id AND a.provider_id = o.provider_id ORDER BY a.created_at LIMIT 1) as clinic_specialty'),
                 'du.name as doctor_name',
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
@@ -138,6 +141,9 @@ final class PatientAppointmentController extends Controller
                 'appointments.*',
                 'dp.photo_url as doctor_photo_url',
                 'dp.specialty as doctor_specialty',
+                // The speciality the centre gave this doctor, from its own list; the
+                // doctor's profile column is the fallback for a profile with none.
+                DB::raw('(SELECT sp.name FROM doctor_affiliations a JOIN specialties sp ON sp.id = a.specialty_id WHERE a.doctor_profile_id = appointments.doctor_profile_id AND a.provider_id = o.provider_id ORDER BY a.created_at LIMIT 1) as clinic_specialty'),
                 'du.name as doctor_name',
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
@@ -213,7 +219,7 @@ final class PatientAppointmentController extends Controller
             // one shape from whichever screen it opened - and null only when the doctor
             // has no picture at all.
             'doctor_name' => ($row['doctor_name'] ?? null) === null ? null : (string) $row['doctor_name'],
-            'doctor_specialty' => ($row['doctor_specialty'] ?? null) === null ? null : (string) $row['doctor_specialty'],
+            'doctor_specialty' => $this->doctorSpecialty($row),
             'doctor_photo_url' => ($row['doctor_photo_url'] ?? null) === null ? null : (string) $row['doctor_photo_url'],
             'doctor_avatar_url' => ($row['doctor_photo_url'] ?? null) === null ? null : (string) $row['doctor_photo_url'],
         ];
@@ -226,6 +232,23 @@ final class PatientAppointmentController extends Controller
      * @param  array<int, string>  $appointmentIds
      * @return array<string, true>
      */
+    /**
+     * The doctor's speciality on a visit: the centre's own word for it when the visit's
+     * centre named one, and the doctor's profile column when it did not.
+     */
+    private function doctorSpecialty(array $row): ?string
+    {
+        foreach (['clinic_specialty', 'doctor_specialty'] as $key) {
+            $value = $row[$key] ?? null;
+
+            if ($value !== null && (string) $value !== '') {
+                return (string) $value;
+            }
+        }
+
+        return null;
+    }
+
     private function appointmentsWithRecord(array $appointmentIds): array
     {
         if ($appointmentIds === []) {

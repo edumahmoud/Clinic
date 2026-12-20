@@ -153,6 +153,21 @@ final class MarketplaceController extends Controller
                 ];
             });
 
+        // The speciality the centre gave a doctor when it added them, from its own list:
+        // the affiliation holds it, and it is what the card's line reads. A doctor's own
+        // profile column is the fallback for a profile that arrived without one.
+        $clinicSpecialties = DB::table('doctor_affiliations as a')
+            ->join('specialties as sp', 'sp.id', '=', 'a.specialty_id')
+            ->where('a.provider_id', $provider)
+            ->get(['a.doctor_profile_id', 'sp.name'])
+            ->mapWithKeys(static function (object $row): array {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+
+                return [(string) $data['doctor_profile_id'] => (string) $data['name']];
+            })
+            ->all();
+
         // Names, not just ids: a patient chooses a doctor by name and by face, and the
         // branch is where they will go. None of it is clinical.
         $doctors = DB::table('doctor_profiles as d')
@@ -162,12 +177,15 @@ final class MarketplaceController extends Controller
                 ->where('status', 'active')
                 ->pluck('doctor_profile_id'))
             ->get(['d.id', 'u.name', 'd.specialty', 'd.gender', 'd.bio', 'd.photo_url', 'd.card_color'])
-            ->map(static function (object $row): array {
+            ->map(static function (object $row) use ($clinicSpecialties): array {
                 /** @var array<string, mixed> $doctor */
                 $doctor = (array) $row;
                 // One picture, two names: the app reads avatar_url, the web reads
                 // photo_url, and neither should have to know about the other.
                 $doctor['avatar_url'] = $doctor['photo_url'] ?? null;
+                // The centre's word for the speciality wins over the profile column,
+                // because the centre is the one that chose it for this doctor here.
+                $doctor['specialty'] = $clinicSpecialties[(string) $doctor['id']] ?? ($doctor['specialty'] ?? null);
 
                 return $doctor;
             })
