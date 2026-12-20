@@ -143,7 +143,7 @@ final class PatientAppointments extends Component
                     'price' => number_format(((int) $data['price_minor']) / 100, 2).' '.((string) $data['currency']),
                     'starts_at' => $starts,
                     'cancellable' => in_array((string) $data['status'], ['pending_approval', 'awaiting_payment', 'confirmed'], true)
-                        && $starts->subHours(PatientCancellation::WINDOW_HOURS)->isFuture(),
+                        && $starts->subHours(PatientCancellation::windowHours())->isFuture(),
                 ];
             })
             ->all();

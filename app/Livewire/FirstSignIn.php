@@ -133,6 +133,10 @@ final class FirstSignIn extends Component
 
         $user = $this->user();
 
+        // The guard hands back the instance this session loaded, which still holds the
+        // number as unproved even after the code step wrote the proof. Read the row.
+        $user->refresh();
+
         // The step this screen may not skip, enforced here rather than in the markup.
         if ($onboarding->owesPhone($user)) {
             $this->step = AccountOnboarding::PHONE;

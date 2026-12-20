@@ -17,7 +17,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class PatientCancellation
 {
-    public const WINDOW_HOURS = 6;
+    /** The configured window, so a clinic can move it without a deploy. */
+    public static function windowHours(): int
+    {
+        return max(0, (int) config('clinic.cancellation_window_hours', 6));
+    }
 
     public function __construct(private readonly BookingService $bookings) {}
 
@@ -35,7 +39,7 @@ final class PatientCancellation
 
         $startsAt = CarbonImmutable::parse((string) $row->starts_at, 'UTC');
 
-        if ($startsAt->subHours(self::WINDOW_HOURS)->isPast()) {
+        if ($startsAt->subHours(self::windowHours())->isPast()) {
             return new BookingResult('conflict', null, 'cancellation_window_closed');
         }
 

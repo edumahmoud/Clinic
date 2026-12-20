@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -185,7 +186,8 @@ final class AccountOnboardingApiTest extends TestCase
     public function test_a_member_hired_with_a_number_is_created_unverified(): void
     {
         $provider = $this->makeProvider();
-        $this->authenticate($this->supervisorFor($provider));
+        $supervisor = User::query()->findOrFail($this->supervisorFor($provider));
+        $this->withToken((string) $supervisor->createToken('onboarding-test')->plainTextToken);
 
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
             'name' => 'Reception Two',
@@ -200,5 +202,25 @@ final class AccountOnboardingApiTest extends TestCase
         $this->assertNotNull($row);
         $this->assertSame('+201112223344', $row->phone);
         $this->assertNull($row->phone_verified_at);
+    }
+
+    /** The supervisor whose token may hire a member. */
+    private function supervisorFor(string $providerId): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $userId;
     }
 }

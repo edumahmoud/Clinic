@@ -20,6 +20,15 @@ return [
     // it a no-show. One number, read by the appointment payload and by the sweep.
     'no_show_grace_minutes' => (int) env('CLINIC_NO_SHOW_GRACE_MINUTES', 15),
 
+    // How long a visit is when neither the doctor nor the service says. The doctor's own
+    // `consultation_duration_minutes` is the source everywhere; this is only the floor a
+    // deployment without one falls back to, and it lives here rather than in the code so
+    // the clinic can change it without a deploy.
+    'default_visit_minutes' => (int) env('CLINIC_DEFAULT_VISIT_MINUTES', 30),
+
+    // How late a patient may cancel their own visit. The clinic's rule, not the code's.
+    'cancellation_window_hours' => (int) env('CLINIC_CANCELLATION_WINDOW_HOURS', 6),
+
     // What the sign-in screen calls the centre before anybody has signed in. The
     // centre's own row is the authority everywhere behind the door; this is the one
     // name a guest page can read without a session, so it is configuration, not code.

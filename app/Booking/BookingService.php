@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Booking;
 
 use App\Payments\ObligationService;
+use App\Scheduling\VisitDuration;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -229,7 +230,13 @@ final class BookingService
                     'booking_channel' => $channel,
                     'starts_at' => $startsAt->toDateTimeString(),
                     'ends_at' => $endsAt->toDateTimeString(),
-                    'duration_minutes' => (int) $offeringRow['duration_minutes'],
+                    // The same length the slot was cut to: the doctor's own consultation
+                    // time, then the service's, then the deployment's default. A visit
+                    // that says 30 while its slot was 20 is a lie the desk has to explain.
+                    'duration_minutes' => app(VisitDuration::class)->forOffering(
+                        (string) ($offeringRow['doctor_profile_id'] ?? ''),
+                        $offeringRow['duration_minutes'] ?? null,
+                    ),
                     'price_minor' => (int) $offeringRow['price_minor'],
                     'currency' => (string) $offeringRow['currency'],
                     'status' => $status,

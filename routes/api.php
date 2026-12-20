@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\AccountOnboardingController;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
-use App\Http\Controllers\Api\AccountOnboardingController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
@@ -20,7 +20,6 @@ use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
-use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\PatientAuthController;
 use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
@@ -29,6 +28,7 @@ use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
+use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
 use App\Http\Controllers\Api\ProviderStaffController;

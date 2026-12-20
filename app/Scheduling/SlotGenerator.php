@@ -121,7 +121,7 @@ final class SlotGenerator
             ? null
             : DB::table('doctor_profiles')->where('id', $doctorId)->value('consultation_duration_minutes');
 
-        $duration = max(5, (int) ($doctorDuration ?? $offeringRow['duration_minutes'] ?? 30));
+        $duration = max(5, (int) ($doctorDuration ?? $offeringRow['duration_minutes'] ?? config('clinic.default_visit_minutes', 30)));
 
         $rules = DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)

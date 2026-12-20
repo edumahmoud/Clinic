@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -154,12 +155,12 @@ final class CashBookingTest extends TestCase
         // A row written the old way: the identifier of the visit that replaced this one,
         // inside the sentence the patient reads.
         DB::table('appointment_status_history')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'provider_id' => $context['provider'],
             'appointment_id' => $appointmentId,
             'from_status' => 'confirmed',
             'to_status' => 'rescheduled',
-            'reason' => 'rescheduled_to:'.(string) \Illuminate\Support\Str::uuid(),
+            'reason' => 'rescheduled_to:'.(string) Str::uuid(),
             'actor_role' => 'provider',
             'occurred_at' => now(),
             'created_at' => now(),
@@ -184,7 +185,7 @@ final class CashBookingTest extends TestCase
         )->assertCreated()->json('appointment_id');
 
         DB::table('appointment_status_history')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'provider_id' => $context['provider'],
             'appointment_id' => $appointmentId,
             'from_status' => 'confirmed',
@@ -198,5 +199,39 @@ final class CashBookingTest extends TestCase
         $this->getJson('/api/v1/me/appointments/'.$appointmentId)
             ->assertOk()
             ->assertJsonPath('appointment.reschedule_reason', 'الدكتور عنده عملية');
+    }
+
+    public function test_the_visit_records_the_length_its_slot_was_cut_to(): void
+    {
+        $context = $this->context();
+
+        // The doctor's own consultation time is the source: 20 minutes, while the
+        // service still says 30. The slot the patient picks is 20 minutes long.
+        DB::table('doctor_profiles')->where('id', $context['doctor'])->update(['consultation_duration_minutes' => 20]);
+        DB::table('appointment_slots')->where('id', $context['slot'])->update([
+            'ends_at' => date('Y-m-d H:i:s', strtotime('2027-06-01 09:00:00') + 1200),
+        ]);
+
+        $this->actingAsPatient($context);
+
+        $appointmentId = (string) $this->postJson(
+            '/api/v1/appointments',
+            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
+            ['Idempotency-Key' => 'duration-1'],
+        )->assertCreated()->json('appointment_id');
+
+        $slotMinutes = (int) DB::table('appointment_slots')
+            ->where('id', $context['slot'])
+            ->selectRaw('TIMESTAMPDIFF(MINUTE, starts_at, ends_at) AS minutes')
+            ->value('minutes');
+
+        $recorded = (int) DB::table('appointments')->where('id', $appointmentId)->value('duration_minutes');
+
+        $this->assertSame($slotMinutes, $recorded, 'A visit must be as long as the slot it was booked on.');
+
+        // And the card the patient reads says the same length.
+        $this->getJson('/api/v1/me/appointments/'.$appointmentId)
+            ->assertOk()
+            ->assertJsonPath('appointment.duration_minutes', $recorded);
     }
 }
