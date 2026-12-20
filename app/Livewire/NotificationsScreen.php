@@ -78,7 +78,7 @@ final class NotificationsScreen extends Component
                 'body' => $this->body($notification['event_type'], $payload),
                 'unread' => $notification['read_at'] === null,
                 'at' => $notification['created_at'],
-                'link' => $this->link($notification['provider_id'], $payload),
+                'link' => $this->link($notification['provider_id'], $notification['event_type'], $payload),
             ];
         }
 
@@ -124,12 +124,55 @@ final class NotificationsScreen extends Component
     }
 
     /**
+     * Where «فتح» goes: the reader's own side of the clinic, not the patient's.
+     *
+     * A clinic manager who is told a visit was rescheduled wants the visit, and the
+     * patient app page is a dead end for them. So the link follows the reader's role at
+     * this provider: a doctor opens the record, the desk opens the day the visit is on,
+     * the money screens open the receipt, and only a patient is sent to the patient app.
+     * A broadcast opens nowhere: the inbox is the message.
+     *
      * @param  array<string, mixed>  $payload
      */
-    private function link(mixed $providerId, array $payload): ?string
+    private function link(mixed $providerId, mixed $eventType, array $payload): ?string
     {
         if (! is_string($providerId) || $providerId === '') {
             return null;
+        }
+
+        $type = (string) $eventType;
+
+        if ($type === 'message.broadcast') {
+            return null;
+        }
+
+        $appointmentId = isset($payload['appointment_id']) && is_string($payload['appointment_id'])
+            ? $payload['appointment_id']
+            : null;
+
+        $branchId = isset($payload['branch_id']) && is_string($payload['branch_id'])
+            ? $payload['branch_id']
+            : null;
+
+        $access = new ProviderAccess($this->userId());
+
+        // The doctor reads the visit in the room it happened in: the record screen.
+        if ($appointmentId !== null && $access->hasRole($providerId, 'doctor')) {
+            return route('doctor.record', ['provider' => $providerId, 'appointment' => $appointmentId]);
+        }
+
+        $staff = $access->hasRole($providerId, 'provider_supervisor')
+            || $access->hasRole($providerId, 'booking_employee')
+            || $access->hasRole($providerId, 'accountant');
+
+        if ($staff) {
+            if ($appointmentId !== null && in_array($type, ['payment.recorded', 'payment.refunded'], true)) {
+                return url('/app/'.$providerId.'/appointments/'.$appointmentId.'/receipt');
+            }
+
+            return $branchId === null
+                ? route('desk', ['provider' => $providerId])
+                : route('desk', ['provider' => $providerId, 'branch' => $branchId]);
         }
 
         return route('patient.app', ['provider' => $providerId]);
