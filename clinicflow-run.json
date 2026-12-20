@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix291.patch",
- "commit_message": "The account has a settings screen of its own",
+ "patch_file": "fix295.patch",
+ "commit_message": "The dashboard keeps its own content, and the URLs lose the clinic id",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 291
+ "attempt": 295
 }
