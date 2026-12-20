@@ -142,7 +142,7 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     // The patient never uses the web: a visit is booked in the app, or at the desk on
     // the patient's behalf (app/desk/{provider}/booking). The old public booking page
     // is gone rather than hidden, so nobody can reach a patient surface by URL.
-    Route::get('app/desk/{provider}/booking', ReceptionBooking::class)->name('desk.booking');
+    Route::get('app/desk/{provider}/booking/{branch?}', ReceptionBooking::class)->name('desk.booking');
 
     // One offering's working week and its days off.
     Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
