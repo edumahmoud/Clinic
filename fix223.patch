@@ -1,0 +1,397 @@
+--- /dev/null
++++ b/app/Support/DateField.php
+@@ -0,0 +59 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Support;
++
++use DateTimeImmutable;
++
++/**
++ * A date the screen shows as day/month/year and the row stores as a date.
++ *
++ * A native date control is drawn in the browser's own language, which put MM/DD/YYYY
++ * in front of an Arabic centre. Every screen that takes a date reads the same way here,
++ * so the order the centre reads is the order it sees, and the stored value stays ISO.
++ */
++trait DateField
++{
++    /** A date as the screen shows it: day, month, year. */
++    public static function shownDate(string $iso): string
++    {
++        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $iso);
++
++        return $date === false ? '' : $date->format('d/m/Y');
++    }
++
++    /** Day/month/year as typed, an ISO date accepted too, or null when it is not a date. */
++    public static function readDate(string $text): ?string
++    {
++        $text = trim($text);
++
++        if ($text === '') {
++            return null;
++        }
++
++        foreach (['!d/m/Y', '!d-m-Y', '!Y-m-d'] as $format) {
++            $date = DateTimeImmutable::createFromFormat($format, $text);
++
++            if ($date === false) {
++                continue;
++            }
++
++            $problems = DateTimeImmutable::getLastErrors();
++
++            if (is_array($problems) && ($problems['warning_count'] > 0 || $problems['error_count'] > 0)) {
++                continue;
++            }
++
++            return $date->format('Y-m-d');
++        }
++
++        return null;
++    }
++
++    /** What to say about a typed date: null when it is fine or still empty. */
++    public static function dateFieldMessage(string $value): ?string
++    {
++        return trim($value) === '' || self::readDate($value) !== null ? null : __('app.dates.invalid');
++    }
++}
+--- a/app/Livewire/OffersScreen.php
++++ b/app/Livewire/OffersScreen.php
+@@ -7,9 +7,9 @@
+ use App\Audit\AuditLog;
+ use App\Authorization\ProviderAccess;
+ use App\Models\User;
++use App\Support\DateField;
+ use App\Support\ShellContext;
+ use Carbon\CarbonImmutable;
+-use DateTimeImmutable;
+ use Illuminate\Support\Facades\Auth;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;
+@@ -26,6 +26,8 @@
+ #[Layout('components.layouts.app')]
+ final class OffersScreen extends Component
+ {
++    use DateField;
++
+     public string $name = '';
+ 
+     /** percent | amount */
+@@ -69,71 +71,32 @@
+         $this->endsOn = self::shownDate($this->endsAt);
+     }
+ 
+-    /**
+-     * A date as the screen shows it: day, month, year.
+-     *
+-     * A native date control is drawn in the browser's own language, which put
+-     * MM/DD/YYYY in front of an Arabic centre. The field is text, so the order the
+-     * centre reads is the order it sees.
+-     */
+-    public static function shownDate(string $iso): string
+-    {
+-        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $iso);
+-
+-        return $date === false ? '' : $date->format('d/m/Y');
+-    }
+-
+-    /** Day/month/year as typed, an ISO date accepted too, or null when it is not a date. */
+-    public static function readDate(string $text): ?string
+-    {
+-        $text = trim($text);
+-
+-        if ($text === '') {
+-            return null;
+-        }
+-
+-        foreach (['!d/m/Y', '!d-m-Y', '!Y-m-d'] as $format) {
+-            $date = DateTimeImmutable::createFromFormat($format, $text);
+-
+-            if ($date === false) {
+-                continue;
+-            }
+-
+-            $problems = DateTimeImmutable::getLastErrors();
+-
+-            if (is_array($problems) && ($problems['warning_count'] > 0 || $problems['error_count'] > 0)) {
+-                continue;
+-            }
+-
+-            return $date->format('Y-m-d');
+-        }
+-
+-        return null;
+-    }
+-
+     public function updatedStartsOn(string $value): void
+     {
+         $this->startsAt = self::readDate($value) ?? '';
+ 
+-        $this->noteUnreadableDate('startsOn', $value);
++        $this->reportDate('startsOn', $value);
+     }
+ 
+     public function updatedEndsOn(string $value): void
+     {
+         $this->endsAt = self::readDate($value) ?? '';
+ 
+-        $this->noteUnreadableDate('endsOn', $value);
++        $this->reportDate('endsOn', $value);
+     }
+ 
+-    private function noteUnreadableDate(string $field, string $value): void
++    /** Say, on the field itself, that what was typed is not a date. */
++    private function reportDate(string $field, string $value): void
+     {
+-        if (trim($value) === '' || self::readDate($value) !== null) {
++        $message = self::dateFieldMessage($value);
++
++        if ($message === null) {
+             $this->resetErrorBag($field);
+ 
+             return;
+         }
+ 
+-        $this->addError($field, __('app.offers.date_invalid'));
++        $this->addError($field, $message);
+     }
+ 
+     public function create(): void
+--- a/app/Livewire/DoctorStatistics.php
++++ b/app/Livewire/DoctorStatistics.php
+@@ -7,6 +7,7 @@
+ use App\Authorization\ProviderAccess;
+ use App\Models\User;
+ use App\Reports\DoctorStats;
++use App\Support\DateField;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Support\Facades\Auth;
+ use Illuminate\Support\Facades\DB;
+@@ -23,6 +24,8 @@
+ #[Layout('components.layouts.app')]
+ final class DoctorStatistics extends Component
+ {
++    use DateField;
++
+     public string $provider = '';
+ 
+     /** The doctor whose figures are shown; a doctor's own profile is fixed. */
+@@ -37,6 +40,11 @@
+ 
+     public string $to = '';
+ 
++    /** The same two dates as the screen shows them: day/month/year. */
++    public string $fromOn = '';
++
++    public string $toOn = '';
++
+     public function mount(string $provider, ?string $doctor = null): void
+     {
+         $this->provider = $provider;
+@@ -70,6 +78,22 @@
+         $today = CarbonImmutable::now($this->timezone());
+         $this->from = $today->startOfMonth()->toDateString();
+         $this->to = $today->toDateString();
++        $this->fromOn = self::shownDate($this->from);
++        $this->toOn = self::shownDate($this->to);
++    }
++
++    public function updatedFromOn(string $value): void
++    {
++        $this->from = self::readDate($value) ?? '';
++
++        $this->reportDate('fromOn', $value);
++    }
++
++    public function updatedToOn(string $value): void
++    {
++        $this->to = self::readDate($value) ?? '';
++
++        $this->reportDate('toOn', $value);
+     }
+ 
+     public function setPeriod(string $period): void
+@@ -86,6 +110,23 @@
+         };
+ 
+         $this->to = $today->toDateString();
++
++        $this->fromOn = self::shownDate($this->from);
++        $this->toOn = self::shownDate($this->to);
++    }
++
++    /** Say, on the field itself, that what was typed is not a date. */
++    private function reportDate(string $field, string $value): void
++    {
++        $message = self::dateFieldMessage($value);
++
++        if ($message === null) {
++            $this->resetErrorBag($field);
++
++            return;
++        }
++
++        $this->addError($field, $message);
+     }
+ 
+     public function render(): mixed
+--- a/resources/views/livewire/offers-screen.blade.php
++++ b/resources/views/livewire/offers-screen.blade.php
+@@ -83,13 +83,13 @@
+                     </div>
+                 @endif
+                 <div class="field @if ($errors->has('startsOn') || $errors->has('startsAt')) has-error @endif">
+-                    <label for="starts">{{ __('app.offers.field_from') }} <span class="hint">{{ __('app.offers.date_hint') }}</span></label>
++                    <label for="starts">{{ __('app.offers.field_from') }} <span class="hint">{{ __('app.dates.hint') }}</span></label>
+                     <input id="starts" type="text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="31/12/2026" wire:model="startsOn">
+                     @error('startsOn') <span class="error">{{ $message }}</span> @enderror
+                     @error('startsAt') <span class="error">{{ $message }}</span> @enderror
+                 </div>
+                 <div class="field @if ($errors->has('endsOn') || $errors->has('endsAt')) has-error @endif">
+-                    <label for="ends">{{ __('app.offers.field_to') }} <span class="hint">{{ __('app.offers.date_hint') }}</span></label>
++                    <label for="ends">{{ __('app.offers.field_to') }} <span class="hint">{{ __('app.dates.hint') }}</span></label>
+                     <input id="ends" type="text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="31/01/2027" wire:model="endsOn">
+                     @error('endsOn') <span class="error">{{ $message }}</span> @enderror
+                     @error('endsAt') <span class="error">{{ $message }}</span> @enderror
+--- a/resources/views/livewire/doctor-statistics.blade.php
++++ b/resources/views/livewire/doctor-statistics.blade.php
+@@ -29,13 +29,17 @@
+                     <option value="custom">{{ __('app.stats.periods.custom') }}</option>
+                 </select>
+             </div>
+-            <div class="field">
+-                <label for="from">{{ __('app.stats.from') }}</label>
+-                <input id="from" type="date" wire:model="from">
++            <div class="field @if ($errors->has('fromOn') || $errors->has('from')) has-error @endif">
++                <label for="from">{{ __('app.stats.from') }} <span class="hint">{{ __('app.dates.hint') }}</span></label>
++                <input id="from" type="text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="31/12/2026" wire:model="fromOn">
++                @error('fromOn') <span class="error">{{ $message }}</span> @enderror
++                @error('from') <span class="error">{{ $message }}</span> @enderror
+             </div>
+-            <div class="field">
+-                <label for="to">{{ __('app.stats.to') }}</label>
+-                <input id="to" type="date" wire:model="to">
++            <div class="field @if ($errors->has('toOn') || $errors->has('to')) has-error @endif">
++                <label for="to">{{ __('app.stats.to') }} <span class="hint">{{ __('app.dates.hint') }}</span></label>
++                <input id="to" type="text" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="31/12/2026" wire:model="toOn">
++                @error('toOn') <span class="error">{{ $message }}</span> @enderror
++                @error('to') <span class="error">{{ $message }}</span> @enderror
+             </div>
+ 
+             @if ($isSupervisor)
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -652,8 +652,6 @@
+         'field_branch' => 'الفرع',
+         'field_from' => 'من',
+         'field_to' => 'إلى',
+-        'date_hint' => '(يوم/شهر/سنة)',
+-        'date_invalid' => 'اكتب التاريخ بصيغة يوم/شهر/سنة، مثال 31/12/2026.',
+         'field_max' => 'أقصى عدد استخدامات (اختياري)',
+         'create' => 'إضافة العرض',
+         'empty' => 'مفيش عروض لسه',
+@@ -668,4 +666,8 @@
+         'percent_value' => 'خصم :value٪',
+         'amount_value' => 'خصم :value ج.م',
+     ],
++    'dates' => [
++        'hint' => '(يوم/شهر/سنة)',
++        'invalid' => 'اكتب التاريخ بصيغة يوم/شهر/سنة، مثال 31/12/2026.',
++    ],
+ ];
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -652,8 +652,6 @@
+         'field_branch' => 'الفرع',
+         'field_from' => 'من',
+         'field_to' => 'إلى',
+-        'date_hint' => '(يوم/شهر/سنة)',
+-        'date_invalid' => 'اكتب التاريخ بصيغة يوم/شهر/سنة، مثال 31/12/2026.',
+         'field_max' => 'أقصى عدد استخدامات (اختياري)',
+         'create' => 'إضافة العرض',
+         'empty' => 'مفيش عروض لسه',
+@@ -668,4 +666,8 @@
+         'percent_value' => 'خصم :value٪',
+         'amount_value' => 'خصم :value ج.م',
+     ],
++    'dates' => [
++        'hint' => '(يوم/شهر/سنة)',
++        'invalid' => 'اكتب التاريخ بصيغة يوم/شهر/سنة، مثال 31/12/2026.',
++    ],
+ ];
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -647,8 +647,6 @@
+         'field_branch' => 'Branch',
+         'field_from' => 'From',
+         'field_to' => 'To',
+-        'date_hint' => '(day/month/year)',
+-        'date_invalid' => 'Write the date as day/month/year, for example 31/12/2026.',
+         'field_max' => 'Maximum uses (optional)',
+         'create' => 'Add the offer',
+         'empty' => 'No offers yet',
+@@ -663,4 +661,8 @@
+         'percent_value' => ':value% off',
+         'amount_value' => ':value off',
+     ],
++    'dates' => [
++        'hint' => '(day/month/year)',
++        'invalid' => 'Write the date as day/month/year, for example 31/12/2026.',
++    ],
+ ];
+--- a/tests/Feature/DoctorStatsTest.php
++++ b/tests/Feature/DoctorStatsTest.php
+@@ -5,12 +5,14 @@
+ namespace Tests\Feature;
+ 
+ use App\Booking\BookingReference;
++use App\Livewire\DoctorStatistics;
+ use App\Models\User;
+ use App\Reports\DoctorStats;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;
++use Livewire\Livewire;
+ use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+ 
+@@ -180,6 +182,33 @@
+         $this->get('/app/stats/'.$context['provider'])->assertOk()->assertSee(__('app.stats.title'));
+     }
+ 
++    public function test_the_period_is_typed_day_first_and_read_as_a_date(): void
++    {
++        $context = $this->context();
++        $this->makeAffiliation($context['provider'], $context['doctor'], $context['branch']);
++
++        $userId = $this->makeUser();
++        $membership = $this->makeMembership($context['provider'], $userId);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $context['provider'],
++            'membership_id' => $membership,
++            'role' => 'provider_supervisor',
++            'status' => 'active',
++            'starts_at' => now(),
++        ]);
++
++        $this->actingAs(User::query()->findOrFail($userId));
++
++        Livewire::test(DoctorStatistics::class, ['provider' => $context['provider']])
++            ->set('fromOn', '01/12/2026')
++            ->set('toOn', '15/12/2026')
++            ->assertSet('from', '2026-12-01')
++            ->assertSet('to', '2026-12-15')
++            ->assertHasNoErrors();
++    }
++
+     public function test_a_doctor_sees_their_own_figures_and_a_stranger_is_refused(): void
+     {
+         $context = $this->context();
