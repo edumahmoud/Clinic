@@ -298,7 +298,7 @@ final class AccountSettings extends Component
         if (! $user instanceof User) {
             // A thrown refusal, not abort(): the analyser reads a throw as the end of the
             // path, so the answer below is a User and not the contract's nullable one.
-            throw new AccessDeniedHttpException();
+            throw new AccessDeniedHttpException;
         }
 
         return $user;
