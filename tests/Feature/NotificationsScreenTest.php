@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Livewire\BroadcastComposer;
+use App\Livewire\NotificationsScreen;
 use App\Models\User;
-use App\Notifications\Broadcast;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -69,7 +72,7 @@ final class NotificationsScreenTest extends TestCase
             ->assertSee('CF-ABC123')
             ->assertSee(__('app.notifications.types.appointment.reminder'));
 
-        \Livewire\Livewire::test(\App\Livewire\NotificationsScreen::class)
+        Livewire::test(NotificationsScreen::class)
             ->call('markAllRead')
             ->assertOk();
 
@@ -110,7 +113,7 @@ final class NotificationsScreenTest extends TestCase
         $patientUser = $this->makeUser();
         $patient = $this->makePatient($patientUser);
 
-        $starts = \Carbon\CarbonImmutable::now('UTC')->addDays(3);
+        $starts = CarbonImmutable::now('UTC')->addDays(3);
         $this->makeAppointment(
             $provider,
             $branch,
@@ -136,7 +139,7 @@ final class NotificationsScreenTest extends TestCase
 
         $this->actingAs(User::query()->findOrFail($supervisor));
 
-        \Livewire\Livewire::test(\App\Livewire\BroadcastComposer::class)
+        Livewire::test(BroadcastComposer::class)
             ->set('title', 'إغلاق الجمعة')
             ->set('body', 'المركز مغلق يوم الجمعة القادم.')
             ->set('audience', 'patients')

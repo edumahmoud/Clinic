@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Authorization\ProviderAccess;
 use App\Models\User;
-use App\Notifications\Broadcast;
+use App\Support\ShellContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -142,10 +143,10 @@ final class NotificationsScreen extends Component
             return false;
         }
 
-        $providerId = \App\Support\ShellContext::defaultProvider((string) $user->id);
+        $providerId = ShellContext::defaultProvider((string) $user->id);
 
         return $providerId !== null
-            && (new \App\Authorization\ProviderAccess((string) $user->id))->hasRole($providerId, 'provider_supervisor');
+            && (new ProviderAccess((string) $user->id))->hasRole($providerId, 'provider_supervisor');
     }
 
     private function userId(): string

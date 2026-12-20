@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Authorization\ProviderAccess;
 use App\Models\User;
 use App\Notifications\Broadcast;
+use App\Support\Display;
 use App\Support\ShellContext;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -76,7 +77,7 @@ final class BroadcastComposer extends Component
         );
 
         $this->preview = $result['recipients'];
-        $this->notice = __('app.notifications.sent', ['count' => \App\Support\Display::number($result['recipients'])]);
+        $this->notice = __('app.notifications.sent', ['count' => Display::number($result['recipients'])]);
         $this->title = '';
         $this->body = '';
     }
