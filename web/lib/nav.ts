@@ -14,6 +14,7 @@ export type NavIcon =
   | "reports"
   | "notifications"
   | "offers"
+  | "specialties"
   | "patients"
   | "records";
 
@@ -25,7 +26,7 @@ export type NavGroup = { title: MessageKey | null; items: NavItem[] };
  *
  * A section joins the sidebar the day its page exists: the chrome never carries a link
  * to a page that is not there. Each phase appends its prefixes here as it lands. */
-const BUILT_PREFIXES: string[] = ["/app"];
+const BUILT_PREFIXES: string[] = ["/app/services", "/app/specialties"];
 
 function isBuilt(href: string): boolean {
   if (href === "/app") {
@@ -90,6 +91,7 @@ export function navFor(memberships: Membership[]): NavGroup[] {
     admin.push(
       { href: "/app/team", label: "shell.nav.team", icon: "team" },
       { href: "/app/services", label: "shell.nav.services", icon: "services" },
+      { href: "/app/specialties", label: "shell.nav.specialties", icon: "specialties" },
       { href: "/app/branches", label: "shell.nav.branches", icon: "branches" },
       { href: "/app/settings", label: "shell.nav.settings", icon: "settings" },
       { href: "/app/offers", label: "shell.nav.offers", icon: "offers" },

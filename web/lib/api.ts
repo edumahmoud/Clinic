@@ -23,6 +23,7 @@ export type ApiRequest = {
   body?: unknown;
   token?: string | null;
   query?: Record<string, string | number | boolean | undefined>;
+  form?: FormData;
 };
 
 function withQuery(path: string, query?: ApiRequest["query"]): string {
@@ -47,7 +48,10 @@ export async function apiFetch<T>(path: string, request: ApiRequest = {}): Promi
   const headers: Record<string, string> = { Accept: "application/json" };
   const init: RequestInit = { method: request.method ?? "GET", cache: "no-store", headers };
 
-  if (request.body !== undefined) {
+  if (request.form !== undefined) {
+    // A browser sets the multipart boundary itself; naming the type here would break it.
+    init.body = request.form;
+  } else if (request.body !== undefined) {
     headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(request.body);
   }

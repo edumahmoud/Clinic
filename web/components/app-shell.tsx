@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronRight,
   ClipboardList,
+  Layers,
   LayoutGrid,
   ListChecks,
   LogOut,
@@ -49,6 +50,7 @@ const icons: Record<NavIcon, typeof LayoutGrid> = {
   offers: Tag,
   patients: UserRound,
   records: ClipboardList,
+  specialties: Layers,
 };
 
 const ACCENTS: Accent[] = ["brand", "teal", "lime", "peach", "ink"];
