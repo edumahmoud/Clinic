@@ -1,0 +1,67 @@
+--- a/tests/Feature/Web/JobTitleTest.php
++++ b/tests/Feature/Web/JobTitleTest.php
+@@ -39,19 +39,11 @@
+             ->call('addMember')
+             ->assertSee(__('app.admin.member_added'));
+ 
+-        $this->assertSame(
+-            'كول سنتر',
+-            (string) DB::table('provider_memberships')
+-                ->where('provider_id', $provider)
+-                ->value('job_title')
+-        );
+-
+-        $this->assertSame(
+-            'booking_employee',
+-            (string) DB::table('provider_role_assignments')
+-                ->where('provider_id', $provider)
+-                ->value('role')
+-        );
++        // The clinic has two memberships by now - the manager and the person just
++        // hired - so the row is read through the account it belongs to.
++        $this->assertSame('كول سنتر', $this->jobTitleOf($provider, 'nada@example.test'));
++
++        $this->assertSame('booking_employee', $this->roleOf($provider, 'nada@example.test'));
+     }
+ 
+     public function test_a_booking_employee_without_a_title_is_on_the_desk(): void
+@@ -67,12 +59,7 @@
+             ->set('memberJobTitle', '')
+             ->call('addMember');
+ 
+-        $this->assertSame(
+-            'استقبال',
+-            (string) DB::table('provider_memberships')
+-                ->where('provider_id', $provider)
+-                ->value('job_title')
+-        );
++        $this->assertSame('استقبال', $this->jobTitleOf($provider, 'sara@example.test'));
+     }
+ 
+     public function test_the_presence_list_carries_the_title(): void
+@@ -104,6 +91,25 @@
+         $this->assertSame('unavailable', $rows[0]['status']);
+     }
+ 
++    private function jobTitleOf(string $providerId, string $email): string
++    {
++        return (string) DB::table('provider_memberships as m')
++            ->join('users as u', 'u.id', '=', 'm.user_id')
++            ->where('m.provider_id', $providerId)
++            ->where('u.email', $email)
++            ->value('m.job_title');
++    }
++
++    private function roleOf(string $providerId, string $email): string
++    {
++        return (string) DB::table('provider_role_assignments as r')
++            ->join('provider_memberships as m', 'm.id', '=', 'r.membership_id')
++            ->join('users as u', 'u.id', '=', 'm.user_id')
++            ->where('r.provider_id', $providerId)
++            ->where('u.email', $email)
++            ->value('r.role');
++    }
++
+     private function supervisor(string $providerId): string
+     {
+         $userId = $this->makeUser();
