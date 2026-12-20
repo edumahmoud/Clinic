@@ -16,11 +16,29 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-  [32;1m✓[39;22m[90m [39m[90ma released reservation does not block the slot[39m[90m                      [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man appointment cannot use another tenants branch[39m[90m                    [39m [90m0.02s[39m  
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\TreatmentPlanTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma doctor opens a plan and adds a priced item[39m[90m                        [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit is pointed at an item and carries no new charge[39m[90m             [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma visit that is not this patients is refused[39m[90m                        [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90monly a doctor opens the plan screen[39m[90m                                 [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
+  [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
+  [32;1m✓[39;22m[90m [39m[90mit lists the clinics and branches the caller belongs to[39m[90m             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma person with no membership is told so[39m[90m                              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe dashboard carries the numbers and not the desks own steps[39m[90m       [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot hold two live reservations[39m[90m                            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma released reservation does not block the slot[39m[90m                      [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot use another tenants branch[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man unknown appointment status is refused[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man appointment cannot have two occupancy blocks[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot have two occupancy blocks[39m[90m                     [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma patient row can exist without a login[39m[90m                             [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
@@ -30,7 +48,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90mone user cannot hold two doctor profiles[39m[90m                            [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma token can be issued and resolved for a uuid user[39m[90m                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma token can be issued and resolved for a uuid user[39m[90m                  [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe token table uses innodb[39m[90m                                         [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
@@ -38,103 +56,85 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma membership in one provider grants nothing in another[39m[90m              [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man expired grant does not resolve[39m[90m                                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma revoked capability does not resolve[39m[90m                               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma suspended membership grants nothing[39m[90m                               [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
-  [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma failed insert leaves no partial provider[39m[90m                          [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
-  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
   [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
-  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
-  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
-  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
-  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
   [41;1m FAILED [49;22m [1mTests\Feature\DoctorPhotoTest[22m [90m>[39m the marketplace carries the centr…   
-[39;1m  Expected response status code [200] but received 405.
-Failed asserting that 405 is identical to 200.[39;22m
+[39;1m  Expected response status code [200] but received 401.
+Failed asserting that 401 is identical to 200.[39;22m
 
   at [32mtests/Feature/DoctorPhotoTest.php[39m:[32m98[39m
      94▕             'created_at' => now(),
      95▕             'updated_at' => now(),
      96▕         ]);
      97▕ 
-  ➜  98▕         $response = $this->getJson('/api/v1/providers')->assertOk();
+  ➜  98▕         $response = $this->getJson('/api/v1/marketplace/providers')->assertOk();
      99▕ 
     100▕         $row = collect($response->json('data'))->firstWhere('id', $provider);
     101▕ 
     102▕         $this->assertNotNull($row);
 
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Web\AccountSettingsTest[22m [90m>[39m the right… [41;1m QueryException [49;22m  
-[39;1m  SQLSTATE[01000]: Warning: 1265 Data truncated for column 'id' at row 1 (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: clinicflow_test, SQL: insert into `personal_access_tokens` (`id`, `tokenable_type`, `tokenable_id`, `name`, `token`, `abilities`) values (5a1de7ab-4bda-4df6-9d80-10f2f7c73346, App\Models\User, d6d511b6-e872-4157-9bbf-ec6b3e5b6ccc, app, 9bdf10a691a1cfda89d9ff66629d1609ab176cec9b6a3146a8929f28937a9fce, ["*"]))[39;22m
 
-  at [32mvendor/laravel/framework/src/Illuminate/Database/Connection.php[39m:[32m866[39m
-    862▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
-    863▕                 ? UniqueConstraintViolationException::class
-    864▕                 : QueryException::class;
-    865▕ 
-  ➜ 866▕             $exception = new $exceptionType(
-    867▕                 $this->getNameWithReadWriteType(),
-    868▕                 $query,
-    869▕                 $this->prepareBindings($bindings),
-    870▕                 $e,
-
-      [2m+7 vendor frames [22m
-  [33m8   [39m[39;1mtests/Feature/Web/AccountSettingsTest.php[39;22m:[39;1m73[39;22m
-
-
-  [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m653 passed[39;22m[90m (2807 assertions)[39m
-  [90mDuration:[39m [39m38.53s[39m
+  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m654 passed[39;22m[90m (2809 assertions)[39m
+  [90mDuration:[39m [39m24.29s[39m
 
 === smoke log (tail) ===
 no smoke log

@@ -71,12 +71,13 @@ final class AccountSettingsTest extends TestCase
         $this->actingAs($user);
 
         DB::table('personal_access_tokens')->insert([
-            'id' => (string) Str::uuid(),
             'tokenable_type' => User::class,
             'tokenable_id' => (string) $user->id,
             'name' => 'app',
             'token' => hash('sha256', 'old-token'),
             'abilities' => '["*"]',
+            'created_at' => now(),
+            'updated_at' => now(),
         ]);
 
         Livewire::test(AccountSettings::class)

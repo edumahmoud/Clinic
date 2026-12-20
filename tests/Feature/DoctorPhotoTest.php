@@ -95,7 +95,7 @@ final class DoctorPhotoTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $response = $this->getJson('/api/v1/providers')->assertOk();
+        $response = $this->getJson('/api/v1/marketplace/providers')->assertOk();
 
         $row = collect($response->json('data'))->firstWhere('id', $provider);
 
