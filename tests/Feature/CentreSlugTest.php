@@ -73,7 +73,12 @@ final class CentreSlugTest extends TestCase
     public function test_a_visit_in_an_address_is_its_reference_and_an_old_uuid_still_lands(): void
     {
         $context = $this->context();
-        $this->actingAs(User::query()->findOrFail($context['desk_user']));
+
+        // The record is clinical: the screen gives it to the visit's doctor and to a member
+        // holding the clinical capability, and answers everyone else with a 404. This test
+        // is about the two shapes of the address, so it reads as the doctor on the visit.
+        $doctorUser = (string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id');
+        $this->actingAs(User::query()->findOrFail($doctorUser));
 
         $appointment = $this->makeAppointment(
             $context['provider'],
