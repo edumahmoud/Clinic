@@ -266,7 +266,7 @@ return [
         'presence_search' => 'Search by name or role',
         'presence_no_match' => 'Nobody matches that name or role.',
         'presence_status' => [
-            'active' => 'Active',
+            'active' => 'Online now',
             'apology' => 'Apology',
             'absent' => 'Absent',
             'off_duty' => 'Off duty',
