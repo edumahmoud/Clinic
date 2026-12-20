@@ -126,6 +126,51 @@
     }
   });
 
+  // The folded sidebar. The choice is the browser's to keep, so every page and every
+  // reload opens the way the person left it; the head script applies it before paint.
+  const NAV_KEY = 'clinicflow-nav';
+
+  function applyCollapsed(collapsed) {
+    document.documentElement.setAttribute('data-nav', collapsed ? 'collapsed' : 'expanded');
+
+    const button = document.querySelector('[data-nav-collapse]');
+
+    if (!button) {
+      return;
+    }
+
+    button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    button.setAttribute('aria-label', collapsed
+      ? (button.dataset.labelExpand || '')
+      : (button.dataset.labelCollapse || ''));
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-nav-collapse]');
+
+    if (!button) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const collapsed = document.documentElement.getAttribute('data-nav') !== 'collapsed';
+
+    try {
+      window.localStorage.setItem(NAV_KEY, collapsed ? 'collapsed' : 'expanded');
+    } catch (error) {
+      // A browser that refuses storage still folds for this page.
+    }
+
+    applyCollapsed(collapsed);
+  });
+
+  // A Livewire navigation replaces the body, not the document, so the state holds and
+  // only the button's own labels need saying again.
+  document.addEventListener('livewire:navigated', () => {
+    applyCollapsed(document.documentElement.getAttribute('data-nav') === 'collapsed');
+  });
+
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') {
       return;

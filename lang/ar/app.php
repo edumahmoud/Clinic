@@ -168,6 +168,8 @@ return [
         'settings_notifications' => 'الإشعارات',
         'group_daily' => 'العمل اليومي',
         'group_admin' => 'الإدارة',
+        'collapse' => 'اطوي القائمة',
+        'expand' => 'افرد القائمة',
     ],
     'roles' => [
         'patient' => 'مريض',

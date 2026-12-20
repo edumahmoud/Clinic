@@ -17,6 +17,17 @@
     {{-- The icon is the same file the screens show, so a centre that uploads a logo
          changes its favicon and its launcher icon with it. --}}
     @php($brandIcon = \App\Support\Branding::iconUrl())
+    {{-- The folded sidebar is applied before the first paint, so a page the person
+         left folded does not flash open on the way in. --}}
+    <script>
+        try {
+            if (window.localStorage.getItem('clinicflow-nav') === 'collapsed') {
+                document.documentElement.setAttribute('data-nav', 'collapsed');
+            }
+        } catch (error) {
+            // No storage: the sidebar simply opens expanded.
+        }
+    </script>
     <link rel="icon" href="{{ $brandIcon }}">
     <link rel="apple-touch-icon" href="{{ $brandIcon }}">
     <link rel="manifest" href="{{ asset('manifest.json') }}">

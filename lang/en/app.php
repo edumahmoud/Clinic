@@ -168,6 +168,8 @@ return [
         'settings_notifications' => 'Notifications',
         'group_daily' => 'Daily work',
         'group_admin' => 'Administration',
+        'collapse' => 'Collapse the menu',
+        'expand' => 'Expand the menu',
     ],
     'roles' => [
         'patient' => 'Patient',

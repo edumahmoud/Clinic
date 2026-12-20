@@ -46,6 +46,15 @@
             <img class="brand-logo" src="{{ \App\Support\Branding::logoUrl($providerId) }}"
                  alt="{{ __('app.name') }}">
             <span class="brand-name">{{ __('app.name') }}</span>
+            <button type="button" class="sidebar-collapse" data-nav-collapse
+                    data-label-collapse="{{ __('app.nav.collapse') }}"
+                    data-label-expand="{{ __('app.nav.expand') }}"
+                    aria-label="{{ __('app.nav.collapse') }}" aria-expanded="true" aria-controls="app-nav">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 18l-6-6 6-6" />
+                </svg>
+            </button>
         </div>
         <nav class="nav">
             @foreach ($groups as $key => $label)
@@ -54,17 +63,19 @@
                     <span class="nav-title">{{ $label }}</span>
                     @foreach ($groupItems as $item)
                         @if (($item['children'] ?? []) === [])
-                            <a href="{{ $item['route'] }}" @class(['is-active' => $item['active']])>
-                                <span class="dot"></span> {{ $item['label'] }}
+                            <a href="{{ $item['route'] }}" title="{{ $item['label'] }}"
+                               @class(['is-active' => $item['active']])>
+                                <span class="dot"></span><span class="nav-label">{{ $item['label'] }}</span>
                             </a>
                         @else
                             <details class="nav-group" @if ($item['active']) open @endif>
-                                <summary @class(['is-active' => $item['active']])>
-                                    <span class="dot"></span> {{ $item['label'] }}
+                                <summary title="{{ $item['label'] }}" @class(['is-active' => $item['active']])>
+                                    <span class="dot"></span><span class="nav-label">{{ $item['label'] }}</span>
                                 </summary>
                                 @foreach ($item['children'] as $child)
-                                    <a href="{{ $child['route'] }}" @class(['nav-child', 'is-active' => $child['active']])>
-                                        <span class="dot"></span> {{ $child['label'] }}
+                                    <a href="{{ $child['route'] }}" title="{{ $child['label'] }}"
+                                       @class(['nav-child', 'is-active' => $child['active']])>
+                                        <span class="dot"></span><span class="nav-label">{{ $child['label'] }}</span>
                                     </a>
                                 @endforeach
                             </details>
