@@ -305,7 +305,7 @@ class NextAppointmentCard extends StatelessWidget {
       // coral: this is an invitation, not an appointment.
       return Container(
         width: double.infinity,
-        height: kNextAppointmentCardHeight,
+        constraints: const BoxConstraints(minHeight: kNextAppointmentCardHeight),
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
           color: AppColors.primarySoft,
@@ -373,10 +373,14 @@ class NextAppointmentCard extends StatelessWidget {
     // drawn when there is not: a placeholder at this size crowds the time.
     final hasFace = (view!.doctorPhotoUrl ?? '').isNotEmpty;
     final Widget card = Container(
-      // The face pushes the header down, so the card grows by that much and
-      // its own words keep the room they had.
-      height: kNextAppointmentCardHeight +
-          (hasFace ? kNextAppointmentHeaderDrop : 0),
+      // A floor, not a height. The slot keeps its size so the page does not
+      // jump when a booking appears, but a long doctor's name on a narrow
+      // phone makes the card taller instead of pushing its own last line out:
+      // a fixed height here overflowed by six pixels at 390 wide.
+      constraints: BoxConstraints(
+        minHeight:
+            kNextAppointmentCardHeight + (hasFace ? kNextAppointmentHeaderDrop : 0),
+      ),
       padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
         AppSpacing.lg + (hasFace ? kNextAppointmentHeaderDrop : 0),
@@ -421,6 +425,11 @@ class NextAppointmentCard extends StatelessWidget {
             view!.doctorName ??
                 view!.serviceName ??
                 l10n.t('appointments.details'),
+            // A name wraps to a second line and then stops: the card grows by
+            // that line, and a name longer than two lines is shortened rather
+            // than allowed to push the date off the card.
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,

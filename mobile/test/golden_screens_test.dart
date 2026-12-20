@@ -794,6 +794,30 @@ void main() {
     );
   });
 
+  // The marketplace home at the two ends of the phone widths the app ships on:
+  // the appointment card has a floor rather than a height, so the name takes
+  // the room it needs instead of pushing the date out.
+  for (final double width in <double>[360, 430]) {
+    testWidgets('golden: the home card at ${width.toInt()} wide', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(width, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final harness = Harness(backend: FakeBackend());
+      await harness.locale.setLocale(const Locale('en'));
+      await harness.signIn();
+      await tester.pumpWidget(await harness.readyApp());
+      await _settle(tester);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile(
+          'goldens/73_home_card_${width.toInt()}.png',
+        ),
+      );
+    });
+  }
+
   // The bar with its longest label chosen: the English "My appointments" is
   // wider than its tab, and the chosen weight is the widest it gets, so this
   // is the shot that proves the word is not cut when it is the open tab.
