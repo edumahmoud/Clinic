@@ -123,7 +123,14 @@ final class ReceptionBooking extends Component
 
     public function choosePatient(string $patientId): void
     {
-        $patient = DB::table('patients')->where('id', $patientId)->first(['id', 'display_name', 'phone']);
+        // A patient id from the street is not a patient of this centre. The id is read
+        // through this provider's own visits, exactly as the search reads it, so the
+        // screen cannot name someone another clinic has seen.
+        $patient = DB::table('patients as pt')
+            ->join('appointments as a', 'a.patient_id', '=', 'pt.id')
+            ->where('a.provider_id', $this->provider)
+            ->where('pt.id', $patientId)
+            ->first(['pt.id', 'pt.display_name', 'pt.phone']);
 
         if ($patient === null) {
             $this->refusal = __('errors.not_found.patient');
