@@ -152,4 +152,17 @@ void main() {
     expect(find.text('موعدك اتلغى'), findsNothing);
     expect(find.textContaining('appointment.cancelled'), findsNothing);
   });
+
+  testWidgets('a reminder reads from the hours the centre chose', (tester) async {
+    final harness = Harness(backend: FakeBackend()..reminderNotice = true);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(harness.screen(const NotificationsPage()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('موعدك بعد ٢٤ ساعة'), findsOneWidget);
+    expect(find.textContaining('د. منى فؤاد'), findsWidgets);
+    expect(find.textContaining('فرع مدينة نصر'), findsWidgets);
+    expect(find.textContaining('appointment.reminder'), findsNothing);
+  });
 }

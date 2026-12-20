@@ -64,11 +64,45 @@ class NotificationText {
       _ => 'notifications.generic',
     };
 
+    // A reminder is one event type with the hours inside it: the sentence
+    // follows the number the centre chose, not a name of ours.
+    if (item.eventType == 'appointment.reminder') {
+      final int? hours = _hours(item);
+      final String title = hours == 2
+          ? l10n.t('notifications.reminderTwoHours')
+          : hours == null
+          ? l10n.t('notifications.reminder')
+          : l10n.t('notifications.reminderHours', <String, Object?>{
+              'hours': '$hours',
+            });
+      final String line = <String>[
+        if (when != null) when,
+        if (_payloadText(item, 'doctor_name') != null)
+          _payloadText(item, 'doctor_name')!,
+        if (_payloadText(item, 'branch_name') != null)
+          _payloadText(item, 'branch_name')!,
+      ].join(' · ');
+      return NotificationText(title: title, body: line.isEmpty ? null : line);
+    }
+
     final String line = body();
     return NotificationText(
       title: l10n.t(key),
       body: line.isEmpty ? null : line,
     );
+  }
+
+  static int? _hours(AppNotification item) {
+    final Object? raw = item.payload['hours_before'];
+    if (raw is int) {
+      return raw;
+    }
+    return int.tryParse('${raw ?? ''}');
+  }
+
+  static String? _payloadText(AppNotification item, String key) {
+    final Object? raw = item.payload[key];
+    return raw is String && raw.trim().isNotEmpty ? raw.trim() : null;
   }
 
   /// The visit's own time, when the event carries one.

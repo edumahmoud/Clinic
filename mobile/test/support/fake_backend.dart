@@ -238,6 +238,9 @@ class FakeBackend {
   /// When set, the inbox carries a visit the centre cancelled.
   bool clinicCancelledNotice = false;
 
+  /// When set, the inbox carries a 24-hour reminder.
+  bool reminderNotice = false;
+
   Map<String, dynamic> appointment({
     String status = 'confirmed',
     bool past = false,
@@ -820,6 +823,23 @@ class FakeBackend {
     if (path == '/me/notifications') {
       final page = int.tryParse(request.url.queryParameters['page'] ?? '1') ?? 1;
       final first = <Map<String, dynamic>>[
+        if (reminderNotice)
+          <String, dynamic>{
+            'id': 'n8',
+            'event_type': 'appointment.reminder',
+            'payload': <String, dynamic>{
+              'appointment_id': 'appt1',
+              'booking_reference': 'BK-1001',
+              'status': 'confirmed',
+              'starts_at': '2027-03-10T08:00:00Z',
+              'ends_at': '2027-03-10T08:30:00Z',
+              'hours_before': 24,
+              'branch_name': 'فرع مدينة نصر',
+              'doctor_name': 'د. منى فؤاد',
+            },
+            'read_at': null,
+            'created_at': '2026-12-18T20:00:00+00:00',
+          },
         if (clinicCancelledNotice)
           <String, dynamic>{
             'id': 'n9',
