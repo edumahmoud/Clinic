@@ -97,8 +97,8 @@ final class SettingsScreenTest extends TestCase
             ->assertSet('reminderHours', '2, 24');
 
         $this->assertSame(
-            '[2,24]',
-            (string) DB::table('providers')->where('id', $provider)->value('reminder_hours')
+            [2, 24],
+            json_decode((string) DB::table('providers')->where('id', $provider)->value('reminder_hours'), true)
         );
 
         Livewire::test(ClinicAdmin::class, ['provider' => $provider, 'section' => 'notifications'])
@@ -107,8 +107,8 @@ final class SettingsScreenTest extends TestCase
             ->assertSee(__('app.admin.reminder_hours_invalid'));
 
         $this->assertSame(
-            '[2,24]',
-            (string) DB::table('providers')->where('id', $provider)->value('reminder_hours')
+            [2, 24],
+            json_decode((string) DB::table('providers')->where('id', $provider)->value('reminder_hours'), true)
         );
     }
 

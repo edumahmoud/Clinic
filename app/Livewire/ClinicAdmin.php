@@ -168,9 +168,13 @@ final class ClinicAdmin extends Component
 
     public function mount(?string $provider = null, ?string $section = null): void
     {
-        $this->section = $section === null || $section === '' ? 'all' : $section;
+        // The settings URL names no clinic, so it opens on the clinic's own details; the
+        // old admin URL names one and keeps showing the whole screen.
+        $onSettings = $provider === null || $provider === '';
 
-        $resolved = $provider === null || $provider === '' ? $this->ownProvider() : $provider;
+        $this->section = $section === null || $section === '' ? ($onSettings ? 'clinic' : 'all') : $section;
+
+        $resolved = $onSettings ? $this->ownProvider() : $provider;
 
         if ($resolved === null) {
             abort(403);
