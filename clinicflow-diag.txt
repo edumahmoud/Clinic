@@ -16,125 +16,125 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-#84 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(1354): Tests\Feature\Web\WorkspaceTest->test_the_dashboard_carries_the_numbers_and_not_the_desks_own_steps()
-#85 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(1391): PHPUnit\Framework\TestCase->invokeTestMethod()
-#86 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(522): PHPUnit\Framework\TestCase->runTest()
-#87 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
-#88 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(362): PHPUnit\Framework\TestRunner->run()
-#89 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
-#90 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
-#91 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
-#92 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
-#93 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Application.php(229): PHPUnit\TextUI\TestRunner->run()
-#94 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
-#95 {main}
+  [32;1m✓[39;22m[90m [39m[90ma released reservation does not block the slot[39m[90m                      [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot use another tenants branch[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown appointment status is refused[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man appointment cannot have two occupancy blocks[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma patient row can exist without a login[39m[90m                             [39m [90m0.01s[39m  
 
-Next Illuminate\View\ViewException: syntax error, unexpected token "endif", expecting end of file (View: /home/runner/work/Clinic/Clinic/resources/views/components/layouts/app.blade.php) (View: /home/runner/work/Clinic/Clinic/resources/views/components/layouts/app.blade.php) in /home/runner/work/Clinic/Clinic/storage/framework/views/a703c5490d1d489367f1aeb89601c367.php:8
-Stack trace:
-#0 /home/runner/work/Clinic/Clinic/vendor/livewire/livewire/src/Mechanisms/ExtendBlade/ExtendedCompilerEngine.php(58): Illuminate\View\Engines\CompilerEngine->handleViewException()
-#1 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/View/Engines/PhpEngine.php(56): Livewire\Mechanisms\ExtendBlade\ExtendedCompilerEngine->handleViewException()
-#2 /home/runner/work/Clinic/Clinic/vendor/livewire/livewire/src/Mechanisms/ExtendBlade/ExtendedCompilerEngine.php(22): Illuminate\View\Engines\PhpEngine->evaluatePath()
-#3 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/View/Engines/CompilerEngine.php(72): Livewire\Mechanisms\ExtendBlade\ExtendedCompilerEngine->evaluatePath()
-#4 /home/runner/work/Clinic/Clinic/vendor/livewire/livewire/src/Mechanisms/ExtendBlade/ExtendedCompilerEngine.php(10): Illuminate\View\Engines\CompilerEngine->get()
-#5 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/View/View.php(208): Livewire\Mechanisms\ExtendBlade\ExtendedCompilerEngine->get()
-#6 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/View/View.php(191): Illuminate\View\View->getContents()
-#7 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/View/View.php(160): Illuminate\View\View->renderContents()
-#8 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/View/Compilers/BladeCompiler.php(365): Illuminate\View\View->render()
-#9 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Support/Facades/Facade.php(365): Illuminate\View\Compilers\BladeCompiler::render()
-#10 /home/runner/work/Clinic/Clinic/vendor/livewire/livewire/src/Features/SupportPageComponents/SupportPageComponents.php(153): Illuminate\Support\Facades\Facade::__callStatic()
-#11 /home/runner/work/Clinic/Clinic/vendor/livewire/livewire/src/Features/SupportPageComponents/HandlesPageComponents.php(24): Livewire\Features\SupportPageComponents\SupportPageComponents::renderContentsIntoLayout()
-#12 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): Livewire\Component->__invoke()
-#13 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Route.php(283): Illuminate\Routing\ControllerDispatcher->dispatch()
-#14 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Route.php(223): Illuminate\Routing\Route->runController()
-#15 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(822): Illuminate\Routing\Route->run()
-#16 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(181): Illuminate\Routing\Router->{closure:Illuminate\Routing\Router::runRouteWithinStack():821}()
-#17 /home/runner/work/Clinic/Clinic/app/Http/Middleware/EnsurePasswordIsFresh.php(69): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():179}()
-#18 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\EnsurePasswordIsFresh->handle()
-#19 /home/runner/work/Clinic/Clinic/app/Http/Middleware/EnsureAccountIsActive.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#20 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\EnsureAccountIsActive->handle()
-#21 /home/runner/work/Clinic/Clinic/app/Http/Middleware/ServerTiming.php(31): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#22 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\ServerTiming->handle()
-#23 /home/runner/work/Clinic/Clinic/app/Http/Middleware/SetLocale.php(31): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#24 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\SetLocale->handle()
-#25 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#26 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Routing\Middleware\SubstituteBindings->handle()
-#27 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Auth/Middleware/Authenticate.php(62): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#28 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Auth\Middleware\Authenticate->handle()
-#29 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestForgery.php(103): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#30 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\PreventRequestForgery->handle()
-#31 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/View/Middleware/ShareErrorsFromSession.php(47): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#32 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\View\Middleware\ShareErrorsFromSession->handle()
-#33 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(113): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#34 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Session/Middleware/StartSession.php(62): Illuminate\Session\Middleware\StartSession->handleStatefulRequest()
-#35 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Session\Middleware\StartSession->handle()
-#36 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/AddQueuedCookiesToResponse.php(33): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#37 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse->handle()
-#38 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Cookie/Middleware/EncryptCookies.php(75): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#39 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Cookie\Middleware\EncryptCookies->handle()
-#40 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(140): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#41 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(821): Illuminate\Pipeline\Pipeline->then()
-#42 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(802): Illuminate\Routing\Router->runRouteWithinStack()
-#43 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(768): Illuminate\Routing\Router->runRoute()
-#44 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(758): Illuminate\Routing\Router->dispatchToRoute()
-#45 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(202): Illuminate\Routing\Router->dispatch()
-#46 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(181): Illuminate\Foundation\Http\Kernel->{closure:Illuminate\Foundation\Http\Kernel::dispatchToRouter():199}()
-#47 /home/runner/work/Clinic/Clinic/vendor/livewire/livewire/src/Features/SupportDisablingBackButtonCache/DisableBackButtonCacheMiddleware.php(19): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():179}()
-#48 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Livewire\Features\SupportDisablingBackButtonCache\DisableBackButtonCacheMiddleware->handle()
-#49 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(40): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#50 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(30): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
-#51 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull->handle()
-#52 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(40): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#53 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(52): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
-#54 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\TrimStrings->handle()
-#55 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(28): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#56 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\ValidatePostSize->handle()
-#57 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(109): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#58 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance->handle()
-#59 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(59): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#60 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\HandleCors->handle()
-#61 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(63): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#62 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\TrustProxies->handle()
-#63 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(20): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#64 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
-#65 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#66 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\ValidatePathEncoding->handle()
-#67 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(140): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
-#68 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(177): Illuminate\Pipeline\Pipeline->then()
-#69 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(146): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
-#70 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(594): Illuminate\Foundation\Http\Kernel->handle()
-#71 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(352): Illuminate\Foundation\Testing\TestCase->call()
-#72 /home/runner/work/Clinic/Clinic/tests/Feature/Web/WorkspaceTest.php(58): Illuminate\Foundation\Testing\TestCase->get()
-#73 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(1354): Tests\Feature\Web\WorkspaceTest->test_the_dashboard_carries_the_numbers_and_not_the_desks_own_steps()
-#74 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(1391): PHPUnit\Framework\TestCase->invokeTestMethod()
-#75 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(522): PHPUnit\Framework\TestCase->runTest()
-#76 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
-#77 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(362): PHPUnit\Framework\TestRunner->run()
-#78 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
-#79 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
-#80 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
-#81 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
-#82 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Application.php(229): PHPUnit\TextUI\TestRunner->run()
-#83 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
-#84 {main}
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistration activates the doctor immediately[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma non numeric licence number is refused[39m[90m                             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same licence number cannot be registered twice[39m[90m                  [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mone user cannot hold two doctor profiles[39m[90m                            [39m [90m0.01s[39m  
 
-----------------------------------------------------------------------------------
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma token can be issued and resolved for a uuid user[39m[90m                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token table uses innodb[39m[90m                                         [39m [90m0.01s[39m  
 
-syntax error, unexpected token "endif", expecting end of file (View: /home/runner/work/Clinic/Clinic/resources/views/components/layouts/app.blade.php) (View: /home/runner/work/Clinic/Clinic/resources/views/components/layouts/app.blade.php)[39;22m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
+  [32;1m✓[39;22m[90m [39m[90man active membership with a supervisor grant resolves[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma membership in one provider grants nothing in another[39m[90m              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired grant does not resolve[39m[90m                                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma revoked capability does not resolve[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended membership grants nothing[39m[90m                               [39m [90m0.01s[39m  
 
-  at [32mtests/Feature/Web/WorkspaceTest.php[39m:[32m59[39m
-     55▕ 
-     56▕         // The dashboard shows the day's totals and the team. The desk's own steps belong
-     57▕         // to the desk, and a section is not drawn on top of another section's page.
-     58▕         $this->get('/app')
-  ➜  59▕             ->assertOk()
-     60▕             ->assertSee(__('app.today.appointments'))
-     61▕             ->assertSee(__('app.team_stats.doctors'))
-     62▕             ->assertSee(__('app.team_stats.staff'))
-     63▕             ->assertDontSee(__('app.desk.progress'));
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma failed insert leaves no partial provider[39m[90m                          [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
+  [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.02s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\DoctorPhotoTest[22m [90m>[39m the marketplace carries the centr…   
+[39;1m  Expected response status code [200] but received 405.
+Failed asserting that 405 is identical to 200.[39;22m
+
+  at [32mtests/Feature/DoctorPhotoTest.php[39m:[32m98[39m
+     94▕             'created_at' => now(),
+     95▕             'updated_at' => now(),
+     96▕         ]);
+     97▕ 
+  ➜  98▕         $response = $this->getJson('/api/v1/providers')->assertOk();
+     99▕ 
+    100▕         $row = collect($response->json('data'))->firstWhere('id', $provider);
+    101▕ 
+    102▕         $this->assertNotNull($row);
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\AccountSettingsTest[22m [90m>[39m the right… [41;1m QueryException [49;22m  
+[39;1m  SQLSTATE[01000]: Warning: 1265 Data truncated for column 'id' at row 1 (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: clinicflow_test, SQL: insert into `personal_access_tokens` (`id`, `tokenable_type`, `tokenable_id`, `name`, `token`, `abilities`) values (5a1de7ab-4bda-4df6-9d80-10f2f7c73346, App\Models\User, d6d511b6-e872-4157-9bbf-ec6b3e5b6ccc, app, 9bdf10a691a1cfda89d9ff66629d1609ab176cec9b6a3146a8929f28937a9fce, ["*"]))[39;22m
+
+  at [32mvendor/laravel/framework/src/Illuminate/Database/Connection.php[39m:[32m866[39m
+    862▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    863▕                 ? UniqueConstraintViolationException::class
+    864▕                 : QueryException::class;
+    865▕ 
+  ➜ 866▕             $exception = new $exceptionType(
+    867▕                 $this->getNameWithReadWriteType(),
+    868▕                 $query,
+    869▕                 $this->prepareBindings($bindings),
+    870▕                 $e,
+
+      [2m+7 vendor frames [22m
+  [33m8   [39m[39;1mtests/Feature/Web/AccountSettingsTest.php[39;22m:[39;1m73[39;22m
 
 
-  [90mTests:[39m    [31;1m28 failed[39;22m[90m,[39m[39m [39m[32;1m627 passed[39;22m[90m (2712 assertions)[39m
-  [90mDuration:[39m [39m37.73s[39m
+  [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m653 passed[39;22m[90m (2807 assertions)[39m
+  [90mDuration:[39m [39m38.53s[39m
 
 === smoke log (tail) ===
 no smoke log

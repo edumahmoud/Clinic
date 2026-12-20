@@ -4,8 +4,13 @@
 {{-- The look the person chose on their account, drawn on the page before it paints. --}}
 @php($theme = $actor instanceof \App\Models\User ? $actor->theme : null)
 @php($accent = $actor instanceof \App\Models\User ? $actor->accent : null)
+{{-- The look is written out here as attributes rather than as directives: a directive
+     butted against a quote is not a directive the compiler reads the way it looks. --}}
+@php($look = '')
+@php($look .= $theme !== null && $theme !== '' ? ' data-theme="'.e($theme).'"' : '')
+@php($look .= $accent !== null && $accent !== '' ? ' data-accent="'.e($accent).'"' : '')
 <!DOCTYPE html>
-<html lang="{{ $locale }}" dir="{{ str_starts_with($locale, 'ar') ? 'rtl' : 'ltr' }}"@if ($theme !== null && $theme !== '') data-theme="{{ $theme }}"@endif@if ($accent !== null && $accent !== '') data-accent="{{ $accent }}"@endif>
+<html lang="{{ $locale }}" dir="{{ str_starts_with($locale, 'ar') ? 'rtl' : 'ltr' }}"{!! $look !!}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
