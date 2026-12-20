@@ -13,6 +13,7 @@ use App\Scheduling\ScheduleRefused;
 use App\Scheduling\SlotGenerator;
 use App\Scheduling\VisitDuration;
 use App\Services\ProviderCatalogue;
+use App\Support\Display;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,9 @@ final class ScheduleEditor extends Component
     public array $preview = [];
 
     public bool $confirmingPublish = false;
+
+    /** Publish this same week to every other offering the same doctor works here. */
+    public bool $applyToAll = false;
 
     public ?string $notice = null;
 
@@ -273,6 +277,11 @@ final class ScheduleEditor extends Component
             $this->timezone = $this->branchTimezone();
         }
 
+        // A published week with no slots is not bookable, so the slots the week describes
+        // are opened in the same action, through the same generator the API uses.
+        $from = CarbonImmutable::now($this->timezone)->toDateString();
+        $to = CarbonImmutable::now($this->timezone)->addDays(28)->toDateString();
+
         try {
             $catalogue->publishSchedule($this->provider, $this->offering, $this->actorId(), $this->timezone, $rules);
         } catch (\InvalidArgumentException $refused) {
@@ -281,14 +290,106 @@ final class ScheduleEditor extends Component
             return;
         }
 
-        // A published week with no slots is not bookable, so the slots the week describes
-        // are opened in the same action, through the same generator the API uses.
-        $from = CarbonImmutable::now($this->timezone)->toDateString();
-        $to = CarbonImmutable::now($this->timezone)->addDays(28)->toDateString();
-
         $catalogue->generateSlots($this->provider, $this->offering, $from, $to);
 
-        $this->notice = __('app.schedule.published');
+        if (! $this->applyToAll) {
+            $this->notice = __('app.schedule.published');
+
+            return;
+        }
+
+        // The same week, for the same doctor, at the same branch: one press instead of
+        // one screen per service. A week that is already published is left alone - it was
+        // a decision somebody made, and overwriting it without a word is not this press.
+        $applied = 0;
+        $skipped = 0;
+        $refusedCount = 0;
+
+        foreach ($this->siblingOfferings() as $sibling) {
+            if ($sibling['published']) {
+                $skipped++;
+
+                continue;
+            }
+
+            try {
+                $catalogue->publishSchedule($this->provider, $sibling['id'], $this->actorId(), $this->timezone, $rules);
+                $catalogue->generateSlots($this->provider, $sibling['id'], $from, $to);
+                $applied++;
+            } catch (\InvalidArgumentException $refused) {
+                $refusedCount++;
+                $this->refusal = __('app.schedule.refusals.'.$refused->getMessage());
+            }
+        }
+
+        if ($applied === 0 && $skipped === 0 && $refusedCount === 0) {
+            $this->notice = __('app.schedule.apply_none');
+
+            return;
+        }
+
+        $this->notice = __('app.schedule.applied_to_others', [
+            'count' => Display::number($applied),
+            'skipped' => Display::number($skipped),
+            'refused' => Display::number($refusedCount),
+        ]);
+    }
+
+    /**
+     * The doctor's other offerings at this branch: what the whole-doctor press reaches.
+     *
+     * Read fresh on every render, so the list the manager confirms is the list the press
+     * writes, and each row says whether it already carries a published week.
+     *
+     * @return array<int, array{id: string, service: string, price: string, published: bool}>
+     */
+    private function siblingOfferings(): array
+    {
+        $doctorId = $this->doctorId();
+
+        if ($doctorId === '') {
+            return [];
+        }
+
+        $branchId = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->where('id', $this->offering)
+            ->value('branch_id');
+
+        if (! is_string($branchId)) {
+            return [];
+        }
+
+        $rows = DB::table('doctor_service_branches as o')
+            ->join('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->where('o.provider_id', $this->provider)
+            ->where('o.doctor_profile_id', $doctorId)
+            ->where('o.branch_id', $branchId)
+            ->where('o.id', '!=', $this->offering)
+            ->where('o.status', 'active')
+            ->orderBy('s.name_ar')
+            ->get(['o.id', 's.name_ar', 'o.price_minor', 'o.currency']);
+
+        $siblings = [];
+
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $row;
+            $id = (string) $data['id'];
+
+            $siblings[] = [
+                'id' => $id,
+                'service' => (string) $data['name_ar'],
+                'price' => number_format(((int) $data['price_minor']) / 100, 2).' '.((string) $data['currency']),
+                'published' => DB::table('doctor_schedules')
+                    ->where('provider_id', $this->provider)
+                    ->where('offering_id', $id)
+                    ->where('status', 'published')
+                    ->exists(),
+            ];
+        }
+
+        return $siblings;
     }
 
     public function addLeave(ScheduleLeaves $leaves): void
@@ -397,6 +498,7 @@ final class ScheduleEditor extends Component
             'version' => $schedule === null ? null : (int) ((array) $schedule)['schedule_version'],
             'leaves' => (new ScheduleLeaves)->list($this->provider, $this->offering),
             'weekdays' => __('app.schedule.weekdays'),
+            'siblings' => $this->siblingOfferings(),
         ]);
     }
 

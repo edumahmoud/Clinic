@@ -108,6 +108,29 @@
                     @endforeach
                 </div>
 
+                @if ($siblings !== [])
+                    <div style="margin-top: var(--s5);">
+                        <label class="row small">
+                            <input type="checkbox" wire:model.live="applyToAll">
+                            {{ __('app.schedule.apply_to_all') }}
+                        </label>
+                        <p class="muted small">{{ __('app.schedule.apply_to_all_hint') }}</p>
+
+                        @if ($applyToAll)
+                            <ul class="small">
+                                @foreach ($siblings as $sibling)
+                                    <li wire:key="sibling-{{ $sibling['id'] }}">
+                                        {{ $sibling['service'] }} — {{ $sibling['price'] }}
+                                        @if ($sibling['published'])
+                                            <span class="muted">({{ __('app.schedule.apply_skipped') }})</span>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </div>
+                @endif
+
                 <div class="form-actions">
                     @if ($confirmingPublish)
                         <div class="gate" role="alertdialog">
@@ -120,6 +143,18 @@
                                         </li>
                                     @endforeach
                                 </ul>
+                                @if ($applyToAll && $siblings !== [])
+                                    <p class="small">{{ __('app.schedule.apply_to_all_confirm') }}</p>
+                                    <ul class="small">
+                                        @foreach ($siblings as $sibling)
+                                            <li>{{ $sibling['service'] }} — {{ $sibling['price'] }}
+                                                @if ($sibling['published'])
+                                                    <span class="muted">({{ __('app.schedule.apply_skipped') }})</span>
+                                                @endif
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                                 <div class="row">
                                     <button type="submit" class="btn btn-primary" data-guard wire:target="publish">{{ __('app.schedule.preview.confirm') }}</button>
                                     <button type="button" class="btn btn-secondary" wire:click="cancelPublish">{{ __('app.admin.cancel') }}</button>

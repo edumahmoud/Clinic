@@ -6,6 +6,7 @@ namespace Tests\Feature\Web;
 
 use App\Livewire\ScheduleEditor;
 use App\Models\User;
+use App\Support\Display;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -91,6 +92,66 @@ final class ScheduleEditorTest extends TestCase
             ->assertSee(__('app.schedule.refusals.leave_would_strand_appointments'));
 
         $this->assertSame(0, DB::table('schedule_exceptions')->count());
+    }
+
+    public function test_the_whole_doctor_press_publishes_the_same_week_to_the_other_offerings(): void
+    {
+        $context = $this->context();
+        $second = $this->makeService($context['provider'], 'FOLLOWUP');
+        $sibling = $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $second);
+
+        Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
+            ->set('rules.1.open', true)
+            ->set('rules.1.start', '09:00')
+            ->set('rules.1.end', '12:00')
+            ->set('applyToAll', true)
+            ->call('publish')
+            ->assertSee(__('app.schedule.applied_to_others', [
+                'count' => Display::number(1),
+                'skipped' => Display::number(0),
+                'refused' => Display::number(0),
+            ]));
+
+        foreach ([$context['offering'], $sibling] as $offeringId) {
+            $this->assertSame(1, DB::table('doctor_schedules')
+                ->where('provider_id', $context['provider'])
+                ->where('offering_id', $offeringId)
+                ->where('status', 'published')
+                ->count(), 'The week was not published for '.$offeringId);
+
+            $this->assertGreaterThan(0, DB::table('appointment_slots')
+                ->where('provider_id', $context['provider'])
+                ->where('offering_id', $offeringId)
+                ->count(), 'No slots were opened for '.$offeringId);
+        }
+    }
+
+    public function test_a_week_that_is_already_published_is_skipped_not_overwritten(): void
+    {
+        $context = $this->context();
+        $second = $this->makeService($context['provider'], 'FOLLOWUP');
+        $sibling = $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $second);
+
+        // The sibling already carries a week somebody decided on.
+        $this->makeSchedule($context['provider'], $sibling);
+
+        Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
+            ->set('rules.1.open', true)
+            ->set('rules.1.start', '09:00')
+            ->set('rules.1.end', '12:00')
+            ->set('applyToAll', true)
+            ->call('publish')
+            ->assertSee(__('app.schedule.applied_to_others', [
+                'count' => Display::number(0),
+                'skipped' => Display::number(1),
+                'refused' => Display::number(0),
+            ]));
+
+        $this->assertSame(1, (int) DB::table('doctor_schedules')
+            ->where('provider_id', $context['provider'])
+            ->where('offering_id', $sibling)
+            ->where('status', 'published')
+            ->max('schedule_version'));
     }
 
     /**
