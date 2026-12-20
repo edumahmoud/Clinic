@@ -5,7 +5,15 @@ import { revalidatePath } from "next/cache";
 import { apiFetch } from "@/lib/api";
 import { getToken } from "@/lib/session";
 
-export type ProviderProfile = { id: string; display_name: string | null; status: string | null; branches: number };
+export type ProviderProfile = {
+  id: string;
+  display_name: string | null;
+  legal_name: string | null;
+  phone: string | null;
+  address: string | null;
+  status: string | null;
+  branches: number;
+};
 
 export async function loadProvider(provider: string): Promise<ProviderProfile | null> {
   const token = await getToken();
@@ -19,7 +27,10 @@ export async function loadProvider(provider: string): Promise<ProviderProfile | 
   return result.ok ? (result.data.provider ?? null) : null;
 }
 
-export async function renameProvider(provider: string, name: string): Promise<{ ok: boolean; message?: string }> {
+export async function saveProvider(
+  provider: string,
+  input: { name: string; phone: string; address: string },
+): Promise<{ ok: boolean; message?: string }> {
   const token = await getToken();
 
   if (token === null) {
@@ -29,7 +40,11 @@ export async function renameProvider(provider: string, name: string): Promise<{ 
   const result = await apiFetch<unknown>(`/api/v1/providers/${provider}`, {
     method: "PATCH",
     token,
-    body: { display_name: name },
+    body: {
+      display_name: input.name,
+      phone: input.phone.trim() === "" ? null : input.phone.trim(),
+      address: input.address.trim() === "" ? null : input.address.trim(),
+    },
   });
 
   if (result.ok) {

@@ -38,15 +38,27 @@ final class ProviderController extends Controller
 
         $data = $request->validate([
             'display_name' => ['required', 'string', 'max:120'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'address' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $change = ['display_name' => trim((string) $data['display_name']), 'updated_at' => now()];
+        $change = [
+            'display_name' => trim((string) $data['display_name']),
+            'phone' => isset($data['phone']) && trim((string) $data['phone']) !== '' ? trim((string) $data['phone']) : null,
+            'address' => isset($data['address']) && trim((string) $data['address']) !== '' ? trim((string) $data['address']) : null,
+            'updated_at' => now(),
+        ];
 
         DB::table('providers')->where('id', $provider)->update($change);
 
         $this->audit($request, $provider, 'provider.updated', 'provider', $provider, [], $change);
 
-        return response()->json(['provider_id' => $provider, 'display_name' => $change['display_name']]);
+        return response()->json([
+            'provider_id' => $provider,
+            'display_name' => $change['display_name'],
+            'phone' => $change['phone'],
+            'address' => $change['address'],
+        ]);
     }
 
     public function show(Request $request, string $provider): JsonResponse
@@ -66,6 +78,9 @@ final class ProviderController extends Controller
             'provider' => [
                 'id' => $row['id'] ?? null,
                 'display_name' => $row['display_name'] ?? null,
+                'legal_name' => $row['legal_name'] ?? null,
+                'phone' => $row['phone'] ?? null,
+                'address' => $row['address'] ?? null,
                 'status' => $row['status'] ?? null,
                 'branches' => $branches,
             ],

@@ -28,9 +28,11 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
+use App\Http\Controllers\Api\ProviderBroadcastController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderLogoController;
+use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
 use App\Http\Controllers\Api\ProviderStaffController;
@@ -131,6 +133,27 @@ Route::prefix('v1')->group(function (): void {
     Route::post('providers/{provider}/logo', [ProviderLogoController::class, 'store'])
         ->middleware(['provider.staff', 'throttle:30,1'])
         ->name('providers.logo.store');
+
+    // The centre's price offers: the same rules the clinic's own screen applies, said once
+    // more for the web. Supervisor only, and every write is audited.
+    Route::get('providers/{provider}/offers', [ProviderOffersController::class, 'index'])
+        ->middleware('provider.staff')
+        ->name('providers.offers.index');
+    Route::post('providers/{provider}/offers', [ProviderOffersController::class, 'store'])
+        ->middleware(['provider.staff', 'throttle:30,1'])
+        ->name('providers.offers.store');
+    Route::patch('providers/{provider}/offers/{offer}', [ProviderOffersController::class, 'update'])
+        ->middleware(['provider.staff', 'throttle:30,1'])
+        ->name('providers.offers.update');
+
+    // A message the centre writes to an audience it chooses. The count is answered first,
+    // so the sender confirms how many people the message reaches before it is sent.
+    Route::get('providers/{provider}/broadcast/audience', [ProviderBroadcastController::class, 'audience'])
+        ->middleware('provider.staff')
+        ->name('providers.broadcast.audience');
+    Route::post('providers/{provider}/broadcast', [ProviderBroadcastController::class, 'store'])
+        ->middleware(['provider.staff', 'throttle:10,1'])
+        ->name('providers.broadcast.store');
 
     // A doctor's face, for the patient choosing them: public and versioned by the bytes,
     // the same shape as the centre's logo, because the marketplace draws it before a

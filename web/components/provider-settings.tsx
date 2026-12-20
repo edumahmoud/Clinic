@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { renameProvider, uploadLogo, type ProviderProfile } from "@/lib/actions/provider";
+import { saveProvider, uploadLogo, type ProviderProfile } from "@/lib/actions/provider";
 import { translator, type Locale } from "@/lib/i18n";
 
 import { Alert, Card, buttonClass, inputClass } from "./ui";
@@ -20,13 +20,15 @@ export function ProviderSettings({
   const t = translator(locale);
   const [pending, start] = useTransition();
   const [name, setName] = useState(profile?.display_name ?? "");
+  const [phone, setPhone] = useState(profile?.phone ?? "");
+  const [address, setAddress] = useState(profile?.address ?? "");
   const [logoVersion, setLogoVersion] = useState<string>(String(Date.now()));
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function saveName() {
     start(async () => {
-      const result = await renameProvider(provider, name);
+      const result = await saveProvider(provider, { name, phone, address });
 
       if (!result.ok) {
         setError(t("settings.failed"));
@@ -65,6 +67,20 @@ export function ProviderSettings({
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           {t("settings.name")}
           <input value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          {t("settings.phone")}
+          <input
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            className={inputClass}
+            inputMode="tel"
+            dir="ltr"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-ink-muted">
+          {t("settings.address")}
+          <input value={address} onChange={(event) => setAddress(event.target.value)} className={inputClass} />
         </label>
         <button
           type="button"
