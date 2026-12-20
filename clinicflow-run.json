@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "visit-duration2.patch",
-  "commit_message": "Run the visit duration patch",
+  "patch_file": "visit-screen2.patch",
+  "commit_message": "Run the visit length screen patch",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 156
+  "attempt": 157
 }
