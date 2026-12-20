@@ -11,27 +11,129 @@
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Http/Controllers/ReceiptController.php,line=67,col=0::Access to an undefined property Illuminate\Contracts\Auth\Authenticatable::$id.%0A🪪  property.notFound: https://phpstan.org/error-identifiers/property.notFound%0A💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property
-::error file=app/Http/Controllers/ReceiptController.php,line=137,col=0::Access to an undefined property Illuminate\Contracts\Auth\Authenticatable::$name.%0A🪪  property.notFound: https://phpstan.org/error-identifiers/property.notFound%0A💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property
- ------ ----------------------------------------------------------------------- 
-  Line   app/Http/Controllers/ReceiptController.php                             
- ------ ----------------------------------------------------------------------- 
-  67     Access to an undefined property                                        
-         Illuminate\Contracts\Auth\Authenticatable::$id.                        
-         🪪  property.notFound                                                  
-         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
-         efined-property                                                        
-  137    Access to an undefined property                                        
-         Illuminate\Contracts\Auth\Authenticatable::$name.                      
-         🪪  property.notFound                                                  
-         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
-         efined-property                                                        
- ------ ----------------------------------------------------------------------- 
 
-
- [ERROR] Found 2 errors                                                         
+ [OK] No errors                                                                 
 
 === tests log (tail) ===
-no tests log
+#55 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(20): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#56 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
+#57 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#58 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\ValidatePathEncoding->handle()
+#59 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(140): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#60 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(177): Illuminate\Pipeline\Pipeline->then()
+#61 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(146): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
+#62 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(594): Illuminate\Foundation\Http\Kernel->handle()
+#63 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(352): Illuminate\Foundation\Testing\TestCase->call()
+#64 /home/runner/work/Clinic/Clinic/tests/Feature/ReportExportApiTest.php(62): Illuminate\Foundation\Testing\TestCase->get()
+#65 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(1354): Tests\Feature\ReportExportApiTest->test_every_report_can_be_exported()
+#66 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(1391): PHPUnit\Framework\TestCase->invokeTestMethod()
+#67 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(522): PHPUnit\Framework\TestCase->runTest()
+#68 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
+#69 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(362): PHPUnit\Framework\TestRunner->run()
+#70 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
+#71 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#72 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#73 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#74 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Application.php(229): PHPUnit\TextUI\TestRunner->run()
+#75 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#76 {main}
+
+Next Illuminate\Database\QueryException: SQLSTATE[23000]: Integrity constraint violation: 1052 Column 'provider_id' in where clause is ambiguous (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: clinicflow_test, SQL: select coalesce(po.state, 'unbilled') as payment_state, count(distinct appointments.id) as appointments from `appointments` left join `payment_obligations` as `po` on `po`.`appointment_id` = `appointments`.`id` and `po`.`provider_id` = `appointments`.`provider_id` where `provider_id` = a8520cb7-2bd3-40d6-9060-2eb366b5957d and `starts_at` >= 2027-04-30 00:00:00 and `starts_at` < 2027-06-02 00:00:00 group by coalesce(po.state, 'unbilled')) in /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Database/Connection.php:866
+Stack trace:
+#0 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Database/Connection.php(823): Illuminate\Database\Connection->runQueryCallback()
+#1 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Database/Connection.php(441): Illuminate\Database\Connection->run()
+#2 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3687): Illuminate\Database\Connection->select()
+#3 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Database/Query/Builder.php(3671): Illuminate\Database\Query\Builder->runSelect()
+#4 /home/runner/work/Clinic/Clinic/app/Reports/ProviderReports.php(91): Illuminate\Database\Query\Builder->get()
+#5 /home/runner/work/Clinic/Clinic/app/Http/Controllers/Api/ReportController.php(68): App\Reports\ProviderReports->appointments()
+#6 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/ControllerDispatcher.php(43): App\Http\Controllers\Api\ReportController->export()
+#7 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Route.php(283): Illuminate\Routing\ControllerDispatcher->dispatch()
+#8 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Route.php(223): Illuminate\Routing\Route->runController()
+#9 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(822): Illuminate\Routing\Route->run()
+#10 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(181): Illuminate\Routing\Router->{closure:Illuminate\Routing\Router::runRouteWithinStack():821}()
+#11 /home/runner/work/Clinic/Clinic/app/Http/Middleware/EnsureProviderReports.php(26): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():179}()
+#12 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\EnsureProviderReports->handle()
+#13 /home/runner/work/Clinic/Clinic/app/Http/Middleware/EnsureProviderAccess.php(27): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#14 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\EnsureProviderAccess->handle()
+#15 /home/runner/work/Clinic/Clinic/app/Http/Middleware/EnsurePasswordIsFresh.php(69): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#16 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\EnsurePasswordIsFresh->handle()
+#17 /home/runner/work/Clinic/Clinic/app/Http/Middleware/EnsureAccountIsActive.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#18 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\EnsureAccountIsActive->handle()
+#19 /home/runner/work/Clinic/Clinic/app/Http/Middleware/FlushPendingDeliveries.php(30): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#20 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): App\Http\Middleware\FlushPendingDeliveries->handle()
+#21 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Middleware/SubstituteBindings.php(49): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#22 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Routing\Middleware\SubstituteBindings->handle()
+#23 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Auth/Middleware/Authenticate.php(62): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#24 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Auth\Middleware\Authenticate->handle()
+#25 /home/runner/work/Clinic/Clinic/vendor/laravel/sanctum/src/Http/Middleware/EnsureFrontendRequestsAreStateful.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#26 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(181): Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful->{closure:Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::handle():25}()
+#27 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(140): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():179}()
+#28 /home/runner/work/Clinic/Clinic/vendor/laravel/sanctum/src/Http/Middleware/EnsureFrontendRequestsAreStateful.php(25): Illuminate\Pipeline\Pipeline->then()
+#29 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful->handle()
+#30 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(140): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#31 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(821): Illuminate\Pipeline\Pipeline->then()
+#32 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(802): Illuminate\Routing\Router->runRouteWithinStack()
+#33 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(768): Illuminate\Routing\Router->runRoute()
+#34 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/Router.php(758): Illuminate\Routing\Router->dispatchToRoute()
+#35 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(202): Illuminate\Routing\Router->dispatch()
+#36 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(181): Illuminate\Foundation\Http\Kernel->{closure:Illuminate\Foundation\Http\Kernel::dispatchToRouter():199}()
+#37 /home/runner/work/Clinic/Clinic/vendor/livewire/livewire/src/Features/SupportDisablingBackButtonCache/DisableBackButtonCacheMiddleware.php(19): Illuminate\Pipeline\Pipeline->{closure:Illuminate\Pipeline\Pipeline::prepareDestination():179}()
+#38 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Livewire\Features\SupportDisablingBackButtonCache\DisableBackButtonCacheMiddleware->handle()
+#39 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(40): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#40 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php(30): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
+#41 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull->handle()
+#42 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php(40): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#43 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php(52): Illuminate\Foundation\Http\Middleware\TransformsRequest->handle()
+#44 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\TrimStrings->handle()
+#45 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php(28): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#46 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\ValidatePostSize->handle()
+#47 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php(109): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#48 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance->handle()
+#49 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php(72): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#50 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\HandleCors->handle()
+#51 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php(63): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#52 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\TrustProxies->handle()
+#53 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php(20): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#54 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Foundation\Http\Middleware\InvokeDeferredCallbacks->handle()
+#55 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php(26): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#56 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(220): Illuminate\Http\Middleware\ValidatePathEncoding->handle()
+#57 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php(140): Illuminate\Pipeline\Pipeline->{closure:{closure:Illuminate\Pipeline\Pipeline::carry():195}:196}()
+#58 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(177): Illuminate\Pipeline\Pipeline->then()
+#59 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php(146): Illuminate\Foundation\Http\Kernel->sendRequestThroughRouter()
+#60 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(594): Illuminate\Foundation\Http\Kernel->handle()
+#61 /home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/MakesHttpRequests.php(352): Illuminate\Foundation\Testing\TestCase->call()
+#62 /home/runner/work/Clinic/Clinic/tests/Feature/ReportExportApiTest.php(62): Illuminate\Foundation\Testing\TestCase->get()
+#63 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(1354): Tests\Feature\ReportExportApiTest->test_every_report_can_be_exported()
+#64 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(1391): PHPUnit\Framework\TestCase->invokeTestMethod()
+#65 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(522): PHPUnit\Framework\TestCase->runTest()
+#66 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestRunner/TestRunner.php(98): PHPUnit\Framework\TestCase->runBare()
+#67 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestCase.php(362): PHPUnit\Framework\TestRunner->run()
+#68 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestCase->run()
+#69 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#70 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/Framework/TestSuite.php(379): PHPUnit\Framework\TestSuite->run()
+#71 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/TestRunner.php(64): PHPUnit\Framework\TestSuite->run()
+#72 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/src/TextUI/Application.php(229): PHPUnit\TextUI\TestRunner->run()
+#73 /home/runner/work/Clinic/Clinic/vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#74 {main}
+
+----------------------------------------------------------------------------------
+
+SQLSTATE[23000]: Integrity constraint violation: 1052 Column 'provider_id' in where clause is ambiguous (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: clinicflow_test, SQL: select coalesce(po.state, 'unbilled') as payment_state, count(distinct appointments.id) as appointments from `appointments` left join `payment_obligations` as `po` on `po`.`appointment_id` = `appointments`.`id` and `po`.`provider_id` = `appointments`.`provider_id` where `provider_id` = a8520cb7-2bd3-40d6-9060-2eb366b5957d and `starts_at` >= 2027-04-30 00:00:00 and `starts_at` < 2027-06-02 00:00:00 group by coalesce(po.state, 'unbilled'))[39;22m
+
+  at [32mtests/Feature/ReportExportApiTest.php[39m:[32m63[39m
+     59▕         $context = $this->context();
+     60▕ 
+     61▕         foreach (['appointments', 'revenue', 'rates'] as $report) {
+     62▕             $this->get($this->path($context, $report).'?format=csv&from=2027-05-01&to=2027-05-31')
+  ➜  63▕                 ->assertOk();
+     64▕         }
+     65▕     }
+     66▕ 
+     67▕     public function test_an_unknown_format_is_refused(): void
+
+
+  [90mTests:[39m    [31;1m9 failed[39;22m[90m,[39m[39m [39m[32;1m527 passed[39;22m[90m (2247 assertions)[39m
+  [90mDuration:[39m [39m23.35s[39m
+
 === smoke log (tail) ===
 no smoke log

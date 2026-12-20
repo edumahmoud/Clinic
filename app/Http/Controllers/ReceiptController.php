@@ -32,7 +32,9 @@ final class ReceiptController extends Controller
     {
         $user = Auth::user();
 
-        abort_unless($user instanceof User, 403);
+        if (! $user instanceof User) {
+            abort(403);
+        }
 
         $record = DB::table('appointments as a')
             ->join('providers as p', 'p.id', '=', 'a.provider_id')
