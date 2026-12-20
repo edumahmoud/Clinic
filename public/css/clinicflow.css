@@ -79,8 +79,12 @@ p { margin: 0; }
   color: var(--ink-2); font-size: var(--t-md); cursor: pointer; list-style: none;
 }
 .nav-group > summary::-webkit-details-marker { display: none; }
-.nav-group > summary::after { content: '‹'; margin-inline-start: auto; font-size: var(--t-sm); color: var(--muted); transform: rotate(90deg); transition: transform .15s ease; }
-.nav-group[open] > summary::after { transform: rotate(-90deg); }
+.nav-group > summary::after {
+  content: ''; margin-inline-start: auto; width: 0; height: 0;
+  border-inline-start: 4px solid transparent; border-inline-end: 4px solid transparent;
+  border-top: 5px solid currentColor; opacity: .55; transition: transform .15s ease;
+}
+.nav-group[open] > summary::after { transform: rotate(180deg); }
 .nav-group > summary:hover { background: var(--line-2); }
 .nav-group > summary.is-active { color: var(--brand); font-weight: 600; }
 .nav-group > summary .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .5; }
