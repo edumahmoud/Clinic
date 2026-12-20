@@ -77,8 +77,7 @@ final class CentreSlugTest extends TestCase
         // The record is clinical: the screen gives it to the visit's doctor and to a member
         // holding the clinical capability, and answers everyone else with a 404. This test
         // is about the two shapes of the address, so it reads as the doctor on the visit.
-        $doctorUser = (string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id');
-        $this->actingAs(User::query()->findOrFail($doctorUser));
+        $this->actingAs(User::query()->findOrFail($context['doctor_user']));
 
         $appointment = $this->makeAppointment(
             $context['provider'],
@@ -144,6 +143,11 @@ final class CentreSlugTest extends TestCase
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $this->makeSchedule($provider, $offering, 1);
 
+        // A doctor who works at the centre is a member of it, and the clinical screens
+        // check that before they check who the visit belongs to.
+        $doctorUser = (string) DB::table('doctor_profiles')->where('id', $doctor)->value('user_id');
+        $this->makeMembership($provider, $doctorUser);
+
         $desk = $this->makeUser();
         $membership = $this->makeMembership($provider, $desk);
         $this->makeCapabilityGrant($provider, $membership, 'operations');
@@ -153,6 +157,7 @@ final class CentreSlugTest extends TestCase
             'branch' => $branch,
             'desk_user' => $desk,
             'doctor' => $doctor,
+            'doctor_user' => $doctorUser,
             'offering' => $offering,
             'service' => $service,
         ];
