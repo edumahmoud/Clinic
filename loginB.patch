@@ -1,0 +1,226 @@
+diff --git a/app/Support/Branding.php b/app/Support/Branding.php
+index 95be33b..6d7af03 100644
+--- a/app/Support/Branding.php
++++ b/app/Support/Branding.php
+@@ -79,7 +79,7 @@ public static function signInIdentity(?string $providerId = null): array
+         $providerId = $providerId ?? CurrentClinic::providerId();
+ 
+         if ($providerId === null) {
+-            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'inside_card'];
++            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'top_center'];
+         }
+ 
+         $row = DB::table('providers')
+@@ -87,7 +87,7 @@ public static function signInIdentity(?string $providerId = null): array
+             ->first(['display_name', 'logo_size', 'logo_position']);
+ 
+         if ($row === null) {
+-            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'inside_card'];
++            return ['url' => null, 'name' => null, 'size' => 'medium', 'position' => 'top_center'];
+         }
+ 
+         /** @var array<string, mixed> $data */
+@@ -96,7 +96,7 @@ public static function signInIdentity(?string $providerId = null): array
+         $size = in_array($data['logo_size'] ?? null, self::LOGO_SIZES, true) ? (string) $data['logo_size'] : 'medium';
+         $position = in_array($data['logo_position'] ?? null, self::LOGO_POSITIONS, true)
+             ? (string) $data['logo_position']
+-            : 'inside_card';
++            : 'top_center';
+ 
+         $hasLogo = DB::table('provider_logos')->where('provider_id', $providerId)->exists();
+ 
+diff --git a/database/migrations/2026_12_20_000052_add_logo_appearance_to_providers.php b/database/migrations/2026_12_20_000052_add_logo_appearance_to_providers.php
+index bf9ed02..e57cb48 100644
+--- a/database/migrations/2026_12_20_000052_add_logo_appearance_to_providers.php
++++ b/database/migrations/2026_12_20_000052_add_logo_appearance_to_providers.php
+@@ -20,7 +20,7 @@ public function up(): void
+     {
+         Schema::table('providers', function (Blueprint $table): void {
+             $table->string('logo_size', 10)->default('medium')->after('display_name');
+-            $table->string('logo_position', 20)->default('inside_card')->after('logo_size');
++            $table->string('logo_position', 20)->default('top_center')->after('logo_size');
+         });
+     }
+ 
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 77ce775..d5d5376 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -171,6 +171,7 @@
+         'forgot' => 'نسيت كلمة المرور؟',
+         'password_hint' => 'كلمة المرور لا تقل عن 12 حرفًا.',
+         'first_sign_in_hint' => 'الحساب ينشئه مدير العيادة. أول دخول بيطلب تأكيد رقم الموبايل وتعيين كلمة مرور جديدة.',
++        'system_kind' => 'نظام إدارة العيادة',
+     ],
+     'nav' => [
+         'workspace' => 'مساحة العمل',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index b166751..04bfbe6 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -171,6 +171,7 @@
+         'forgot' => 'Forgot your password?',
+         'password_hint' => 'Passwords are at least 12 characters.',
+         'first_sign_in_hint' => 'The clinic manager creates the account. Your first sign-in asks you to confirm your mobile number and set a new password.',
++        'system_kind' => 'Clinic management system',
+     ],
+     'nav' => [
+         'workspace' => 'Workspace',
+diff --git a/resources/views/livewire/login.blade.php b/resources/views/livewire/login.blade.php
+index 9643793..cc75178 100644
+--- a/resources/views/livewire/login.blade.php
++++ b/resources/views/livewire/login.blade.php
+@@ -6,40 +6,42 @@
+ @endphp
+ 
+ <style>
++    /* The approved sign-in: the centre's identity above one card, the form inside it.
++       Measured, not guessed: a 420px card, 36px of padding, 48px controls, 16px
++       radius and a shadow soft enough to read as a page rather than a dialog. */
+     .signin { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;
+-              background: #f6f4f2; padding: 24px; }
+-    .signin-above { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 18px; }
+-    .signin-above.is-right { align-self: flex-end; align-items: flex-end; }
+-    .signin-above.is-left { align-self: flex-start; align-items: flex-start; }
+-    .signin-card { width: 100%; max-width: 460px; background: #fff; border-radius: 18px;
+-                   box-shadow: 0 18px 50px rgba(20,16,14,.08), 0 2px 6px rgba(20,16,14,.04); overflow: hidden; }
+-    .signin-top { padding: 26px 30px 0; }
+-    .signin-top .signin-name { margin-top: 12px; font-size: 18px; font-weight: 700; color: #1b1b1f; }
+-    .signin-body { padding: 22px 30px 30px; }
+-    .signin-title { font-size: 20px; font-weight: 700; margin-bottom: 18px; color: #1b1b1f; }
++              background: #faf8f6; padding: 32px 24px; }
++    .signin-above { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 24px; max-width: 420px; }
++    .signin-above.is-right { align-self: center; align-items: flex-end; width: 100%; }
++    .signin-above.is-left { align-self: center; align-items: flex-start; width: 100%; }
++    .signin-name { font-size: 19px; font-weight: 700; letter-spacing: -.2px; color: #1b1b1f; }
++    .signin-kind { font-size: 12.5px; color: #8a8681; margin-top: -6px; }
++    .signin-card { width: 100%; max-width: 420px; background: #fff; border-radius: 16px; padding: 36px;
++                   box-shadow: 0 18px 48px rgba(20,16,14,.08), 0 2px 6px rgba(20,16,14,.04); }
+     .signin-logo { display: block; height: auto; width: auto; }
+-    .logo-sm .signin-logo, .signin-logo.logo-sm { max-height: 34px; max-width: 130px; }
+-    .logo-md .signin-logo, .signin-logo.logo-md { max-height: 46px; max-width: 180px; }
+-    .logo-lg .signin-logo, .signin-logo.logo-lg { max-height: 62px; max-width: 240px; }
++    .logo-sm { max-height: 34px; max-width: 130px; }
++    .logo-md { max-height: 46px; max-width: 180px; }
++    .logo-lg { max-height: 56px; max-width: 240px; }
++    .signin-inside { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 22px; }
++    .signin-title { font-size: 24px; font-weight: 800; letter-spacing: -.4px; color: #1b1b1f; margin-bottom: 24px; }
+     .signin .field { margin-bottom: 16px; }
+-    .signin .field label { display: block; font-size: 13px; color: #6c6a70; margin-bottom: 6px; }
+-    .signin .field input { width: 100%; height: 46px; border: 1px solid #e3e0dd; border-radius: 10px; padding: 0 14px;
++    .signin .field label { display: block; font-size: 13px; font-weight: 500; color: #6c6a70; margin-bottom: 8px; }
++    .signin .field input { width: 100%; height: 48px; border: 1px solid #e3e0dd; border-radius: 10px; padding: 0 14px;
+                           font: inherit; font-size: 15px; background: #fcfbfa; }
+-    .signin .field input:focus { outline: none; border-color: var(--brand); background: #fff; box-shadow: 0 0 0 3px rgba(201,69,47,.10); }
++    .signin .field input:focus { outline: none; border-color: var(--brand); background: #fff; box-shadow: 0 0 0 3px rgba(201,69,47,.12); }
+     .signin .field.has-error input { border-color: #b3261e; }
+     .signin .error { display: block; color: #b3261e; font-size: 12.5px; margin-top: 6px; }
+     .signin-submit { width: 100%; height: 48px; border: 0; border-radius: 10px; background: var(--brand); color: #fff;
+-                     font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
++                     font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+     .signin-submit:hover { background: #b03c29; }
+-    .signin-hint { margin-top: 16px; display: flex; gap: 8px; align-items: flex-start; color: #6c6a70; font-size: 13px; line-height: 1.7; }
+-    .signin-hint .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); margin-top: 8px; flex: 0 0 auto; }
+-    .signin-foot { margin-top: 14px; text-align: center; color: #6c6a70; font-size: 13px; }
++    .signin-forgot { display: block; margin-top: 16px; text-align: center; font-size: 13px; color: #8a8681; text-decoration: none; }
++    .signin-forgot:hover { color: var(--brand); }
++    .signin-hint { margin-top: 20px; padding-top: 16px; border-top: 1px solid #f0edeb; color: #8a8681; font-size: 12.5px; line-height: 1.8; }
+     @media (max-width: 700px) {
+-        .signin { padding: 0; background: #fff; justify-content: flex-start; }
+-        .signin-card { max-width: 100%; border-radius: 0; box-shadow: none; }
+-        .signin-top { padding-top: 34px; }
+-        .signin-body { padding: 20px 20px 28px; }
+-        .signin-above { margin: 24px 20px 4px; }
++        .signin { padding: 24px 20px; justify-content: flex-start; background: #faf8f6; }
++        .signin-card { max-width: 100%; padding: 24px 20px; border-radius: 16px; }
++        .signin-title { font-size: 22px; margin-bottom: 20px; }
++        .signin-above { margin-bottom: 20px; }
+     }
+ </style>
+ 
+@@ -49,45 +51,41 @@
+             <img class="signin-logo logo-{{ $identity['size'] }}" src="{{ $logo }}" alt="{{ $identity['name'] ?? '' }}">
+             @if ($identity['name'] !== null)
+                 <span class="signin-name">{{ $identity['name'] }}</span>
++                <span class="signin-kind">{{ __('app.auth.system_kind') }}</span>
+             @endif
+         </div>
+     @endif
+ 
+     <form class="signin-card" wire:submit="signIn" novalidate>
+-        <div class="signin-top">
+-            @if ($logo !== null && $position === 'inside_card')
++        @if ($logo !== null && $position === 'inside_card')
++            <div class="signin-inside">
+                 <img class="signin-logo logo-{{ $identity['size'] }}" src="{{ $logo }}" alt="{{ $identity['name'] ?? '' }}">
+-            @endif
+-            @if ($identity['name'] !== null)
+-                <div class="signin-name">{{ $identity['name'] }}</div>
+-            @endif
+-        </div>
++                @if ($identity['name'] !== null)
++                    <span class="signin-name">{{ $identity['name'] }}</span>
++                @endif
++            </div>
++        @endif
+ 
+-        <div class="signin-body">
+-            <div class="signin-title">{{ __('app.sign_in') }}</div>
++        <div class="signin-title">{{ __('app.sign_in') }}</div>
+ 
+-            <div class="field @error('email') has-error @enderror">
+-                <label for="email">{{ __('app.email') }}</label>
+-                <input id="email" type="email" dir="ltr" wire:model="email" autocomplete="username" autofocus>
+-                @error('email') <span class="error">{{ $message }}</span> @enderror
+-            </div>
++        <div class="field @error('email') has-error @enderror">
++            <label for="email">{{ __('app.email') }}</label>
++            <input id="email" type="email" dir="ltr" wire:model="email" autocomplete="username" autofocus>
++            @error('email') <span class="error">{{ $message }}</span> @enderror
++        </div>
+ 
+-            <div class="field @error('password') has-error @enderror">
+-                <label for="password">{{ __('app.password') }}</label>
+-                <input id="password" type="password" dir="ltr" wire:model="password" autocomplete="current-password">
+-                @error('password') <span class="error">{{ $message }}</span> @enderror
+-            </div>
++        <div class="field @error('password') has-error @enderror">
++            <label for="password">{{ __('app.password') }}</label>
++            <input id="password" type="password" dir="ltr" wire:model="password" autocomplete="current-password">
++            @error('password') <span class="error">{{ $message }}</span> @enderror
++        </div>
+ 
+-            <button data-guard class="signin-submit" type="submit" wire:loading.attr="disabled" wire:target="signIn">
+-                {{ __('app.sign_in') }}
+-            </button>
++        <button data-guard class="signin-submit" type="submit" wire:loading.attr="disabled" wire:target="signIn">
++            {{ __('app.sign_in') }}
++        </button>
+ 
+-            <div class="signin-hint">
+-                <span class="dot"></span>
+-                <span>{{ __('app.auth.first_sign_in_hint') }}</span>
+-            </div>
++        <a class="signin-forgot" href="#" onclick="return false;">{{ __('app.auth.forgot') }}</a>
+ 
+-            <p class="signin-foot">{{ __('app.auth.need_account') }}</p>
+-        </div>
++        <p class="signin-hint">{{ __('app.auth.first_sign_in_hint') }}</p>
+     </form>
+ </div>
+diff --git a/tests/Feature/Web/LoginScreenTest.php b/tests/Feature/Web/LoginScreenTest.php
+index 627867a..72ffe42 100644
+--- a/tests/Feature/Web/LoginScreenTest.php
++++ b/tests/Feature/Web/LoginScreenTest.php
+@@ -102,7 +102,10 @@ public function test_the_manager_saves_the_size_and_the_place_and_the_page_follo
+         $this->assertSame('small', $row['logo_size']);
+         $this->assertSame('top_right', $row['logo_position']);
+ 
+-        // The sign-in page reads the choice, not a constant.
++        // The sign-in page reads the choice, not a constant. A signed-in session is sent
++        // away from the guest page, so the check runs signed out.
++        $this->app['auth']->guard('web')->logout();
++
+         $this->get('/login')->assertOk()->assertSee('logo-sm', false)->assertSee('is-right', false);
+     }
+ 
