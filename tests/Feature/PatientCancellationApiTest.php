@@ -13,7 +13,7 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * The patient's own cancellation: outside the six-hour window it cancels through the
+ * The patient's own cancellation: outside the two-hour window it cancels through the
  * state machine, inside it the clinic is told instead, and another patient's visit is
  * never theirs to cancel.
  */
@@ -34,9 +34,9 @@ final class PatientCancellationApiTest extends TestCase
         $this->assertSame('cancelled_by_patient', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
     }
 
-    public function test_a_visit_inside_six_hours_is_refused(): void
+    public function test_a_visit_inside_two_hours_is_refused(): void
     {
-        [$user, $appointment] = $this->visit(3);
+        [$user, $appointment] = $this->visit(1);
 
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
