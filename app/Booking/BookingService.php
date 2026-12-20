@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Booking;
 
 use App\Payments\ObligationService;
+use App\Pricing\Offers;
 use App\Scheduling\VisitDuration;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -221,13 +223,13 @@ final class BookingService
                 // price, and the one offer that applies to it. The visit carries both
                 // numbers so a receipt can say what came off and why.
                 $originalPrice = (int) $offeringRow['price_minor'];
-                $offer = app(\App\Pricing\Offers::class)->best(
+                $offer = app(Offers::class)->best(
                     $providerId,
                     $originalPrice,
                     isset($offeringRow['provider_service_id']) ? (string) $offeringRow['provider_service_id'] : null,
                     $doctorId,
                     $branchId,
-                    $now instanceof \Carbon\Carbon ? $now->toImmutable()->utc() : \Carbon\CarbonImmutable::now('UTC'),
+                    $now instanceof Carbon ? $now->toImmutable()->utc() : CarbonImmutable::now('UTC'),
                 );
                 $price = $offer === null ? $originalPrice : (int) $offer['final_minor'];
 
@@ -325,7 +327,7 @@ final class BookingService
                 );
 
                 if ($offer !== null) {
-                    app(\App\Pricing\Offers::class)->markUsed($offer['id']);
+                    app(Offers::class)->markUsed($offer['id']);
                 }
 
                 // An expired record for this key would block the insert on the unique

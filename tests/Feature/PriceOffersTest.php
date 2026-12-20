@@ -143,6 +143,12 @@ final class PriceOffersTest extends TestCase
         $patientUser = $this->makeUser();
         $patient = $this->makePatient($patientUser);
 
-        return compact('provider', 'branch', 'patient', 'patientUser', 'slot');
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'patient' => $patient,
+            'patient_user' => $patientUser,
+            'slot' => $slot,
+        ];
     }
 }
