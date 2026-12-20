@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../auth/data/session_controller.dart';
 import '../../../core/config.dart';
+import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/photo_picker.dart';
@@ -170,8 +171,10 @@ class AccountPage extends StatelessWidget {
                 icon: Icons.cake_outlined,
                 label: l10n.t('profile.dateOfBirth'),
                 last: true,
-                value:
-                    '${patient!.dateOfBirth!.year}-${patient.dateOfBirth!.month.toString().padLeft(2, '0')}-${patient.dateOfBirth!.day.toString().padLeft(2, '0')}',
+                value: formatFullDate(
+                  patient!.dateOfBirth!,
+                  Localizations.localeOf(context).languageCode,
+                ),
               )
             else
               const SizedBox.shrink(),

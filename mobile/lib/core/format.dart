@@ -137,6 +137,11 @@ String formatWeekdayName(
   return DateFormat('EEEE', locale).format(value);
 }
 
+/// A full date: "٢٨ يوليو ١٩٩٦" / "28 July 1996". The birth date is the one
+/// date a patient reads about themselves, so it gets the whole month's name.
+String formatFullDate(DateTime value, String locale) =>
+    DateFormat('d MMMM y', locale).format(value);
+
 /// The day and the month, for a day card: "١٠ مارس" / "10 Mar".
 String formatDayMonth(DateTime value, String locale) =>
     DateFormat('d MMM', locale).format(value);
