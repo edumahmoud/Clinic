@@ -10,11 +10,13 @@
     >
         {{-- The only place on the web a visit is booked: the patient is at the counter,
              and the app is where patients book for themselves. --}}
-        <div class="form-actions" style="margin-bottom:14px;">
-            <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => $provider]) }}">
-                {{ __('app.desk_booking.title') }}
-            </a>
-        </div>
+        @if ($canBook ?? false)
+            <div class="form-actions" style="margin-bottom:14px;">
+                <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => $provider, 'branch' => $branch ?? null]) }}">
+                    {{ __('app.desk_booking.title') }}
+                </a>
+            </div>
+        @endif
 
         <div class="stats">
             <x-ui.stat :label="__('app.appointment_status.confirmed')" :value="\App\Support\Display::number($counts['expected'])" :foot="__('app.desk.step.check-in')" />
