@@ -27,6 +27,10 @@ use Livewire\Component;
  * and closes its future slots; opening the slots is the same generator the API calls; a
  * leave is ScheduleLeaves, which refuses to strand a patient and blocks the slots it
  * covers. The screen owns no rule of its own.
+ *
+ * A doctor who works several services at one branch keeps one week, not several: the
+ * whole-doctor press writes the same rules to every other offering at that branch, and
+ * leaves a week somebody already published exactly as it was.
  */
 #[Layout('components.layouts.app')]
 final class ScheduleEditor extends Component
