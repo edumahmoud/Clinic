@@ -98,11 +98,14 @@ class AppServiceProvider extends ServiceProvider
                 ->exists();
         });
 
-        // Reports: a member holding the `reports` capability, or the supervisor.
+        // Reports: a member holding the `reports` capability, the supervisor, or the
+        // accountant. The accountant is a reading role: it opens the money and never
+        // touches it, so it is named here and nowhere a write is authorised.
         Gate::define('provider_reports', function (User $user, string $providerId): bool {
             $access = new ProviderAccess($user->id);
 
             return $access->hasRole($providerId, 'provider_supervisor')
+                || $access->hasRole($providerId, 'accountant')
                 || $access->hasCapability($providerId, 'reports');
         });
 

@@ -93,6 +93,22 @@ final class ProviderAccess
         return $this->hasCapability($providerId, $capability, $branchId);
     }
 
+    /**
+     * A role that reads the centre and never writes it.
+     *
+     * The accountant opens the money — the ledger, the reports, the receipts — and is
+     * refused every action that moves it. Naming the role here keeps that rule in one
+     * place instead of in each screen that happens to have a button.
+     */
+    public function isReadOnly(string $providerId): bool
+    {
+        if ($this->hasRole($providerId, 'provider_supervisor')) {
+            return false;
+        }
+
+        return $this->hasRole($providerId, 'accountant');
+    }
+
     public function isMember(string $providerId): bool
     {
         return $this->hasActiveMembership($providerId);

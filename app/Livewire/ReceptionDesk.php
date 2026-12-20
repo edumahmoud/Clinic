@@ -90,6 +90,15 @@ final class ReceptionDesk extends Component
             return;
         }
 
+        // The accountant reads the money; moving a visit is not a reading. The refusal
+        // is the same one an unknown action gets, so the role cannot learn the state
+        // machine by watching which attempts answer differently.
+        if ((new ProviderAccess($this->actorId()))->isReadOnly($this->provider)) {
+            $this->refusal = __('app.refusals.read_only_role');
+
+            return;
+        }
+
         if (! FeatureGate::enabled('G-06')) {
             $this->refusal = FeatureGate::message('G-06');
 
