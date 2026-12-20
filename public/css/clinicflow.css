@@ -405,9 +405,9 @@ body.app { background: var(--bg); }
 .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .btn[disabled] { background: var(--line-2); color: var(--muted); border-color: var(--line); }
 
-/* الزر أثناء الطلب: خيط دوّار، لون باهت، ولا يقبل لمسة ثانية */
+/* الزر أثناء الطلب: خيط دوّار ولون باهت. الضغطة بتوصل للزرار دايمًا */
 .btn[data-busy="1"], .btn[aria-busy="true"] {
-  cursor: progress; opacity: .72; pointer-events: none; transform: none;
+  cursor: progress; opacity: .72; transform: none;
 }
 .btn[data-busy="1"]::after, .btn[aria-busy="true"]::after {
   content: ""; width: 14px; height: 14px; flex: 0 0 auto; margin-inline-start: var(--s2);

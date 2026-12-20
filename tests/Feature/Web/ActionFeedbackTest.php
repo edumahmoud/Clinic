@@ -12,33 +12,51 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * A press says it is working, and the screen says what happened.
+ * A press is never swallowed, and the screen says what happened.
  *
- * The lock and the toast are one script on every screen; what a test can hold is that
- * the page carries the host they speak through, and that the server reports its own
- * time so a slow screen can be diagnosed rather than guessed at.
+ * The guard on the press was removed: every attempt to mark a button busy around the
+ * request left screens where nothing answered at all. What a test can hold now is that
+ * the script cancels no press and hides no button, that the page still carries the host
+ * the answer is said in, and that the server reports its own time so a slow screen can
+ * be diagnosed rather than guessed at.
  */
 final class ActionFeedbackTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_the_sign_in_page_carries_the_dialog_host_and_the_slow_message(): void
+    public function test_the_sign_in_page_carries_the_dialog_host_and_its_close_word(): void
     {
         $this->get('/login')
             ->assertOk()
             ->assertSee('id="dialog"', false)
-            ->assertSee('data-slow-message', false);
+            ->assertSee('data-dialog-close', false)
+            ->assertDontSee('app.close', false);
     }
 
-    public function test_the_script_never_disables_the_button_it_is_waiting_on(): void
+    public function test_the_script_never_swallows_a_press(): void
     {
         $script = (string) file_get_contents(public_path('js/clinicflow.js'));
 
-        // A disabled submit button swallows the click that follows the press: the form
-        // never submits and every screen looks dead. The busy state is drawn, not disabled.
+        // A press the script cancels is a screen that looks dead, and a button the
+        // script disables swallows the click that follows the press. Neither is here:
+        // the request runs, and the answer is what the person sees.
+        $this->assertStringNotContainsString('preventDefault', $script);
+        $this->assertStringNotContainsString('stopImmediatePropagation', $script);
         $this->assertStringNotContainsString('.disabled = true', $script);
-        $this->assertStringContainsString('pointer-events: none', (string) file_get_contents(public_path('css/clinicflow.css')));
+
+        // The busy mark used to take the pointer away from the button, so the click that
+        // follows the press never reached it and the screen did nothing at all.
+        $this->assertStringNotContainsString('pointer-events', (string) file_get_contents(public_path('css/clinicflow.css')));
+    }
+
+    public function test_the_dialog_close_word_exists_in_every_language(): void
+    {
+        foreach (['ar', 'ar-EG', 'en'] as $locale) {
+            app()->setLocale($locale);
+
+            $this->assertNotSame('app.close', __('app.close'), "Missing app.close in {$locale}.");
+        }
     }
 
     public function test_every_page_reports_its_own_time_and_query_count(): void

@@ -1,91 +1,6 @@
 (() => {
   'use strict';
 
-  const RELEASE_AFTER = 15000;
-
-  function lock(button) {
-    if (!button || button.dataset.busy === '1') {
-      return;
-    }
-
-    button.dataset.busy = '1';
-    button.setAttribute('aria-busy', 'true');
-    button.dataset.releaseTimer = String(window.setTimeout(() => {
-      // A press that never comes back must not spin for ever in silence: the button
-      // comes back and the screen says the wait was longer than it should be.
-      if (button.dataset.busy === '1') {
-        dialog(document.body.dataset.slowMessage || '', true);
-      }
-
-      unlock(button);
-    }, RELEASE_AFTER));
-
-    // A submit button is never disabled here. A disabled button swallows the click that
-    // follows the press, so the form would never submit and the screen would sit busy
-    // until the timer gave up - which is exactly what a dead button looks like. The
-    // busy state is the mark and the pointer-events rule in the stylesheet: the press
-    // still reaches the form, and the second press is dropped by the guard below.
-  }
-
-  function unlock(button) {
-    if (!button) {
-      return;
-    }
-
-    window.clearTimeout(Number(button.dataset.releaseTimer || 0));
-    delete button.dataset.releaseTimer;
-    delete button.dataset.busy;
-    delete button.dataset.sent;
-    button.removeAttribute('aria-busy');
-  }
-
-  function unlockAll(scope) {
-    (scope || document).querySelectorAll('[data-busy]').forEach(unlock);
-  }
-
-  // A thumb on a slow connection presses before the screen answers. The first press
-  // locks the button; every press after it is dropped here, and the server drops it
-  // again if it ever arrives.
-  // Every button that talks to the server locks the same way: a form's submit, a
-  // wire:click action, a wire:submit. One pattern on every screen, so a press never
-  // looks ignored while the request is in the air.
-  const GUARDED = '[data-guard], button[wire\\:click], button[wire\\:submit]';
-
-  document.addEventListener('pointerdown', (event) => {
-    const button = event.target.closest(GUARDED);
-
-    if (!button || button.disabled) {
-      return;
-    }
-
-    if (button.dataset.busy === '1') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      return;
-    }
-
-    lock(button);
-  }, true);
-
-  document.addEventListener('click', (event) => {
-    const button = event.target.closest(GUARDED);
-
-    // A second press while the first is still in the air is dropped here, whether the
-    // button was disabled or only marked busy.
-    if (button && button.dataset.busy === '1' && button.dataset.sent === '1') {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-
-      return;
-    }
-
-    if (button) {
-      button.dataset.sent = '1';
-    }
-  }, true);
-
-  // Every press ends when the component answers: the button comes back whether the
-  // work succeeded, was refused, or was itself the repeat.
   // What the server said, said once more where the eye is: the component keeps its
   // notice in the page, and the same words are shown once in a dialog.
   const announced = new WeakMap();
@@ -161,12 +76,8 @@
   }
 
   function watchCommits() {
-    window.Livewire.hook('commit', ({ component, succeed, fail }) => {
-      succeed(() => {
-        unlockAll(component.el);
-        announce(component.el);
-      });
-      fail(() => unlockAll(component.el));
+    window.Livewire.hook('commit', ({ component, succeed }) => {
+      succeed(() => announce(component.el));
     });
   }
 
@@ -177,21 +88,6 @@
   } else {
     document.addEventListener('livewire:init', watchCommits);
   }
-
-  // A form that is not Livewire (sign out, language) still ends.
-  document.addEventListener('submit', (event) => {
-    const form = event.target;
-
-    if (!(form instanceof HTMLFormElement) || form.closest('[wire\\:id]')) {
-      return;
-    }
-
-    const button = form.querySelector(GUARDED);
-
-    if (button) {
-      lock(button);
-    }
-  }, true);
 
   // The navigation drawer below 960px.
   function toggleNav() {
@@ -216,7 +112,6 @@
 
   document.addEventListener('click', (event) => {
     if (event.target.closest('[data-nav-toggle]') || event.target.closest('[data-nav-close]')) {
-      event.preventDefault();
       toggleNav();
     }
   });
@@ -246,8 +141,6 @@
     if (!button) {
       return;
     }
-
-    event.preventDefault();
 
     const collapsed = document.documentElement.getAttribute('data-nav') !== 'collapsed';
 

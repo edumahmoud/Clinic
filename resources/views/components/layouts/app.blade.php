@@ -43,8 +43,7 @@
     @endif
     <link rel="manifest" href="{{ asset('manifest.json') }}">
 </head>
-<body class="app" data-slow-message="{{ __('app.slow_action') }}"
-      data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
+<body class="app" data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
     {{ $slot }}
     {{-- What an action did, said once in the middle of the screen. --}}
     <div class="dialog-backdrop" id="dialog" hidden>

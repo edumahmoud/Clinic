@@ -16,8 +16,7 @@
     @endif
     <link rel="manifest" href="{{ asset('manifest.json') }}">
 </head>
-<body data-slow-message="{{ __('app.slow_action') }}"
-      data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
+<body data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
     {{ $slot }}
     <div class="dialog-backdrop" id="dialog" hidden>
         <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
