@@ -118,6 +118,9 @@ p { margin: 0; }
 .btn-ghost { background: transparent; color: var(--brand); padding: 0 var(--s3); }
 .btn-ghost:hover { background: var(--brand-tint); }
 .btn-danger { background: var(--danger-tint); color: var(--danger); border-color: var(--danger-line); }
+.btn-teal { background: #1F8A7E; color: #fff; border-color: #1F8A7E; box-shadow: none; }
+.btn-teal:hover { background: #1A776C; border-color: #1A776C; }
+
 .btn-sm { height: 30px; padding: 0 var(--s3); font-size: var(--t-sm); }
 .btn:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .btn[disabled] { background: var(--line-2); color: var(--muted); border-color: var(--line); cursor: not-allowed; box-shadow: none; }

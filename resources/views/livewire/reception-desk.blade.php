@@ -153,7 +153,7 @@
                                             @foreach ($appointment['actions'] as $action)
                                                 <button data-guard
                                                     type="button"
-                                                    class="btn {{ $action === 'no-show' ? 'btn-secondary' : 'btn-primary' }} btn-sm"
+                                                    class="btn {{ $action === 'no-show' ? 'btn-secondary' : ($action === 'check-in' ? 'btn-teal' : 'btn-primary') }} btn-sm"
                                                     wire:click="act('{{ $appointment['id'] }}', '{{ $action }}')"
                                                     wire:loading.attr="disabled"
                                                     wire:target="act"
