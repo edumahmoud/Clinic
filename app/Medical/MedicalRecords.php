@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Medical;
 
-use App\Authorization\ProviderAccess;
+use App\Authorization\ClinicalAccess;
 use App\Notifications\Outbox;
 use App\Notifications\Recipients;
 use Illuminate\Support\Facades\DB;
@@ -121,8 +121,10 @@ final class MedicalRecords
     {
         $appointment = $this->appointment($providerId, $appointmentId);
 
-        if ((new ProviderAccess($actorId))->hasCapability($providerId, 'clinical') === false) {
-            throw new MedicalRefused('clinical_capability_required', 403);
+        // The visit's doctor, or the patient it belongs to. No capability grants this:
+        // a clinic admin holding every capability in the product is refused here.
+        if (! app(ClinicalAccess::class)->mayRead($providerId, $appointmentId, $actorId)) {
+            throw new MedicalRefused('clinical_access_refused', 403);
         }
 
         $this->logAccess($providerId, (string) $appointment['id'], $actorId, $this->staffRole($appointment, $actorId));
