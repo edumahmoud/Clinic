@@ -39,7 +39,7 @@ final class AccountSettings extends Component
     public const ACCENTS = ['brand', 'teal', 'lime', 'peach', 'ink'];
 
     /** The two languages the screens are written in: standard Arabic, and English. */
-    public const LOCALES = ['ar', 'en'];
+    public const LOCALES = ['ar', 'ar-EG', 'en'];
 
     #[Validate('required|string|min:2|max:255')]
     public string $name = '';

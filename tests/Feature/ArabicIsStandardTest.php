@@ -54,12 +54,33 @@ final class ArabicIsStandardTest extends TestCase
         $this->assertSame([], $offenders, 'The Arabic set must be فصحى: '.implode('، ', $offenders));
     }
 
-    public function test_the_egyptian_locale_is_gone_from_the_code(): void
+    /**
+     * The Egyptian set is a language of its own, chosen in settings, never a second
+     * wording of the standard one: it lives in its own directory and it is offered
+     * beside فصحى and English.
+     */
+    public function test_the_egyptian_locale_is_offered_beside_the_standard_one(): void
     {
-        $this->assertDirectoryDoesNotExist(lang_path('ar-EG'));
+        $this->assertDirectoryExists(lang_path('ar-EG'));
 
-        $this->assertSame(['ar', 'en'], AccountSettings::LOCALES);
+        $this->assertSame(['ar', 'ar-EG', 'en'], AccountSettings::LOCALES);
 
-        $this->assertStringNotContainsString('ar-EG', (string) file_get_contents(base_path('resources/views/components/shell.blade.php')));
+        // Nothing invented: every key the dialect carries is a key the standard set has.
+        $standard = self::keys((string) file_get_contents(lang_path('ar/app.php')));
+        $dialect = self::keys((string) file_get_contents(lang_path('ar-EG/app.php')));
+
+        $this->assertSame([], array_values(array_diff($dialect, $standard)), 'The dialect set carries keys the standard set does not');
+    }
+
+    /**
+     * Every array key in a language file, at any depth.
+     *
+     * @return list<string>
+     */
+    private static function keys(string $source): array
+    {
+        preg_match_all("/'([a-z0-9_]+)'\\s*=>/", $source, $matches);
+
+        return array_values(array_unique($matches[1]));
     }
 }
