@@ -20,17 +20,11 @@
       unlock(button);
     }, RELEASE_AFTER));
 
-    // Only a form's submit button is disabled, and only on the next tick so the press
-    // that locked it still lands. A wire:click button must stay enabled: a disabled
-    // button swallows its own click, so Livewire would never hear the press and the
-    // button would sit busy until the timer gave up.
-    if (button.type === 'submit') {
-      window.setTimeout(() => {
-        if (button.dataset.busy === '1') {
-          button.disabled = true;
-        }
-      }, 0);
-    }
+    // A submit button is never disabled here. A disabled button swallows the click that
+    // follows the press, so the form would never submit and the screen would sit busy
+    // until the timer gave up - which is exactly what a dead button looks like. The
+    // busy state is the mark and the pointer-events rule in the stylesheet: the press
+    // still reaches the form, and the second press is dropped by the guard below.
   }
 
   function unlock(button) {
@@ -43,7 +37,6 @@
     delete button.dataset.busy;
     delete button.dataset.sent;
     button.removeAttribute('aria-busy');
-    button.disabled = false;
   }
 
   function unlockAll(scope) {

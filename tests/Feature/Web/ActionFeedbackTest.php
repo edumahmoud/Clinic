@@ -31,6 +31,16 @@ final class ActionFeedbackTest extends TestCase
             ->assertSee('data-slow-message', false);
     }
 
+    public function test_the_script_never_disables_the_button_it_is_waiting_on(): void
+    {
+        $script = (string) file_get_contents(public_path('js/clinicflow.js'));
+
+        // A disabled submit button swallows the click that follows the press: the form
+        // never submits and every screen looks dead. The busy state is drawn, not disabled.
+        $this->assertStringNotContainsString('.disabled = true', $script);
+        $this->assertStringContainsString('pointer-events: none', (string) file_get_contents(public_path('css/clinicflow.css')));
+    }
+
     public function test_every_page_reports_its_own_time_and_query_count(): void
     {
         $response = $this->get('/login');
