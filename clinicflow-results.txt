@@ -45,16 +45,16 @@
       7   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       9   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
-      10  patient-app  409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       11  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       12  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      13  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      13  front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
       14  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       15  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       16  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       17  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      18  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      19  front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      18  patient-app  409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      19  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       20  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       callers that got an appointment: 1
       rows: {"appointments_for_slot":1,"live_reservations":1,"occupancy_blocks":1,"slot_status":"held"}
@@ -63,4 +63,4 @@
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            1ae2164f-7244-4ff4-b335-c05f6d8f4b53
+   provider_id            78ba3909-1f6d-44d1-b756-c6fa45a0aadc

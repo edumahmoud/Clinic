@@ -15,7 +15,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class Branding
 {
-
     /**
      * The centre's uploaded logo, or null when it has none: the app shows nothing
      * rather than a picture of its own making.
