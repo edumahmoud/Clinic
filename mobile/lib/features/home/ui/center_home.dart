@@ -19,6 +19,11 @@ import '../../marketplace/models/marketplace.dart';
 import '../../marketplace/ui/branch_page.dart';
 import 'home_page.dart';
 
+/// The air around a section's title, the same above it and below it, and the
+/// same for every section: a title that sat closer to the cards under it than
+/// to the card above read as if it belonged to the row below.
+const double _sectionGap = AppSpacing.md;
+
 const TextStyle _sectionTitle = TextStyle(
   fontSize: 14,
   fontWeight: FontWeight.w600,
@@ -216,7 +221,7 @@ class _CenterHomeState extends State<CenterHome> {
                   actionLabel: l10n.t('home.details'),
                 ),
               if (doctors.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: _sectionGap),
                 Row(
                   children: <Widget>[
                     Expanded(
@@ -233,7 +238,10 @@ class _CenterHomeState extends State<CenterHome> {
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.sm,
                         ),
-                        minimumSize: const Size(0, 28),
+                        // The link's box is the title's own line: a taller
+                        // button would push the cards away from the title
+                        // while the card above kept its own gap.
+                        minimumSize: const Size(0, 20),
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         visualDensity: VisualDensity.compact,
                       ),
@@ -241,6 +249,7 @@ class _CenterHomeState extends State<CenterHome> {
                     ),
                   ],
                 ),
+                const SizedBox(height: _sectionGap),
                 // One doctor wears the same tile the lists use, in the first
                 // column of the grid, so the row reads as a grid with one card
                 // in it rather than a card floating in an empty band.
@@ -293,9 +302,9 @@ class _CenterHomeState extends State<CenterHome> {
                   ),
               ],
               if (_departments.isNotEmpty || services.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: _sectionGap),
                 Text(l10n.t('departments.title'), style: _sectionTitle),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: _sectionGap),
                 // The departments the API names, in the centre's own order,
                 // with how many services each holds. A centre whose API does
                 // not answer with them yet falls back to the services the
@@ -347,9 +356,9 @@ class _CenterHomeState extends State<CenterHome> {
                   ),
               ],
               if (branches.isNotEmpty) ...<Widget>[
-                const SizedBox(height: AppSpacing.lg),
+                const SizedBox(height: _sectionGap),
                 Text(l10n.t('home.branch'), style: _sectionTitle),
-                const SizedBox(height: AppSpacing.sm),
+                const SizedBox(height: _sectionGap),
                 for (final _Branch branch in branches.values)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
