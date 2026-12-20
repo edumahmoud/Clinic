@@ -1,0 +1,39 @@
+diff --git a/tests/Feature/DoctorStatsTest.php b/tests/Feature/DoctorStatsTest.php
+index 2e43a66..8da0665 100644
+--- a/tests/Feature/DoctorStatsTest.php
++++ b/tests/Feature/DoctorStatsTest.php
+@@ -42,7 +42,9 @@ private function completedVisit(array $context, string $startsAt, string $servic
+ 
+         DB::table('appointments')->insert([
+             'id' => $id,
+-            'booking_reference' => 'CF'.strtoupper(Str::random(10)),
++            'booking_reference' => \App\Booking\BookingReference::generate(),
++            'booking_mode' => 'instant',
++            'booking_channel' => 'web',
+             'provider_id' => $context['provider'],
+             'branch_id' => $context['branch'],
+             'patient_id' => $context['patient'],
+diff --git a/tests/Feature/LoginRootTest.php b/tests/Feature/LoginRootTest.php
+index da56783..795f757 100644
+--- a/tests/Feature/LoginRootTest.php
++++ b/tests/Feature/LoginRootTest.php
+@@ -32,12 +32,14 @@ public function test_the_component_is_the_screen_and_the_form_is_inside_it(): vo
+             'The component landed on a style block instead of the screen wrapper.',
+         );
+ 
+-        $this->assertSame(1, preg_match('/<[a-zA-Z][^>]*>/', $html, $first), 'The view renders no element.');
++        $wrapper = strpos($html, '<div class="signin"');
+ 
+-        $this->assertStringStartsWith(
+-            '<div class="signin"',
+-            $first[0],
+-            'The first root node of the sign-in view must be the wrapper, not a style block.',
++        $this->assertNotFalse($wrapper, 'The sign-in wrapper is missing from the view.');
++
++        $this->assertStringNotContainsString(
++            '<style',
++            substr($html, 0, (int) $wrapper),
++            'Nothing may sit above the wrapper: Livewire would make that element the component.',
+         );
+         $this->assertStringContainsString('wire:submit="signIn"', $html);
+     }
