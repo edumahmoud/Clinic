@@ -46,6 +46,18 @@ final class ProviderSlug
     ];
 
     /**
+     * Forget what this request learned.
+     *
+     * The maps below are per request, and a test that builds a second centre in the
+     * same process would otherwise read the first one's answers.
+     */
+    public static function flush(): void
+    {
+        self::$slugs = [];
+        self::$ids = [];
+    }
+
+    /**
      * The slug for one provider id, minted and stored the first time it is asked for.
      */
     public static function of(string $providerId): string
