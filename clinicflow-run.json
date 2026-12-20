@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "locale214.patch",
- "commit_message": "Run the locale parity patch",
+ "patch_file": "doc215.patch",
+ "commit_message": "Run the notification doc correction",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 214
+ "attempt": 215
 }
