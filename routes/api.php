@@ -328,6 +328,11 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/branches', [ProviderCatalogueController::class, 'indexBranches'])
                 ->name('providers.branches.index');
 
+            // One answer for the app's screens: services, categories, specialities,
+            // doctors and branches together, so a screen is one request.
+            Route::get('providers/{provider}/catalogue', [ProviderCatalogueController::class, 'catalogue'])
+                ->name('providers.catalogue.show');
+
             // The centre's own categories, with how many services sit in each.
             Route::get('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'indexCategories'])
                 ->name('providers.service-categories.index');
