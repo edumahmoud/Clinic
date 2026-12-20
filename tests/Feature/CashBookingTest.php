@@ -111,4 +111,32 @@ final class CashBookingTest extends TestCase
         $user = User::query()->findOrFail($userId);
         $this->withToken((string) $user->createToken('cash-booking-test')->plainTextToken);
     }
+
+    public function test_the_booking_details_carry_the_doctor_and_the_same_picture_the_card_shows(): void
+    {
+        $context = $this->context();
+
+        // The doctor's face, stored exactly as the doctor card and the profile carry it.
+        DB::table('doctor_profiles')->where('id', $context['doctor'])->update(['photo_url' => 'doctors/photo-1.jpg']);
+
+        $this->actingAsPatient($context);
+
+        $appointmentId = (string) $this->postJson(
+            '/api/v1/appointments',
+            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
+            ['Idempotency-Key' => 'doctor-photo-1'],
+        )->assertCreated()->json('appointment_id');
+
+        // The screen the app opens from "تفاصيل الحجز".
+        $this->getJson('/api/v1/me/appointments/'.$appointmentId)
+            ->assertOk()
+            ->assertJsonPath('appointment.doctor_photo_url', 'doctors/photo-1.jpg')
+            ->assertJsonPath('appointment.doctor_avatar_url', 'doctors/photo-1.jpg')
+            ->assertJsonStructure(['appointment' => ['doctor_name', 'doctor_specialty']]);
+
+        // The card in the list says the same thing, so both screens draw one shape.
+        $this->getJson('/api/v1/me/appointments')
+            ->assertOk()
+            ->assertJsonPath('data.0.doctor_photo_url', 'doctors/photo-1.jpg');
+    }
 }

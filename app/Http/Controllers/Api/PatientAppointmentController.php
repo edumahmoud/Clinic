@@ -47,8 +47,15 @@ final class PatientAppointmentController extends Controller
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
+            // The doctor the patient is coming to see: the card and the booking details
+            // both draw the face, so the name and the picture come with the visit.
+            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'appointments.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
             ->select(
                 'appointments.*',
+                'dp.photo_url as doctor_photo_url',
+                'dp.specialty as doctor_specialty',
+                'du.name as doctor_name',
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
                 'c.name as category_name',
@@ -123,10 +130,15 @@ final class PatientAppointmentController extends Controller
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
             ->leftJoin('payment_obligations as po', 'po.appointment_id', '=', 'appointments.id')
+            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'appointments.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
             ->where('appointments.id', $appointment)
             ->where('patients.user_id', (string) $user->id)
             ->first([
                 'appointments.*',
+                'dp.photo_url as doctor_photo_url',
+                'dp.specialty as doctor_specialty',
+                'du.name as doctor_name',
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
                 'c.name as category_name',
@@ -192,6 +204,14 @@ final class PatientAppointmentController extends Controller
             'reschedule_deadline_at' => $this->deadline((string) $row['ends_at'], $grace),
             'grace_minutes' => $grace,
             'has_medical_record' => isset($withRecord[$id]),
+            // Who the visit is with. The picture is the same relative path the doctor
+            // card and the doctor profile return, under the same name, so the app draws
+            // one shape from whichever screen it opened - and null only when the doctor
+            // has no picture at all.
+            'doctor_name' => ($row['doctor_name'] ?? null) === null ? null : (string) $row['doctor_name'],
+            'doctor_specialty' => ($row['doctor_specialty'] ?? null) === null ? null : (string) $row['doctor_specialty'],
+            'doctor_photo_url' => ($row['doctor_photo_url'] ?? null) === null ? null : (string) $row['doctor_photo_url'],
+            'doctor_avatar_url' => ($row['doctor_photo_url'] ?? null) === null ? null : (string) $row['doctor_photo_url'],
         ];
     }
 
