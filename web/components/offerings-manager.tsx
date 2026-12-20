@@ -18,6 +18,13 @@ import { Alert, Card, buttonClass, inputClass } from "./ui";
 const MODES = ["instant", "approval"] as const;
 const POLICIES = ["pay_at_clinic", "online_required", "either"] as const;
 
+/** The API names the policy in snake case; the words a person reads are keys. */
+const POLICY_KEY: Record<string, MessageKey> = {
+  pay_at_clinic: "offerings.payAtClinic",
+  online_required: "offerings.onlineRequired",
+  either: "offerings.either",
+};
+
 export function OfferingsManager({
   provider,
   offerings,
@@ -154,7 +161,7 @@ export function OfferingsManager({
               <select name="collection_policy" className={inputClass}>
                 {POLICIES.map((policy) => (
                   <option key={policy} value={policy}>
-                    {t(`offerings.${policy}` as MessageKey)}
+                    {t(POLICY_KEY[policy] ?? "offerings.payAtClinic")}
                   </option>
                 ))}
               </select>
@@ -208,7 +215,7 @@ export function OfferingsManager({
                         </span>
                       </td>
                       <td className="p-3">{t(`offerings.${offering.booking_mode}` as MessageKey)}</td>
-                      <td className="p-3">{t(`offerings.${offering.collection_policy}` as MessageKey)}</td>
+                      <td className="p-3">{t(POLICY_KEY[offering.collection_policy] ?? "offerings.payAtClinic")}</td>
                     </tr>
                   );
                 })}
