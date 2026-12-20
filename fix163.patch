@@ -1,0 +1,31 @@
+diff --git a/app/Http/Controllers/ReceiptController.php b/app/Http/Controllers/ReceiptController.php
+index a7ea38c..6019190 100644
+--- a/app/Http/Controllers/ReceiptController.php
++++ b/app/Http/Controllers/ReceiptController.php
+@@ -42,10 +42,9 @@ public function show(Request $request, string $provider, string $appointment): R
+             ->where('id', $appointment)
+             ->value('branch_id');
+ 
+-        if (
+-            ! $access->hasCapability($provider, 'finance')
+-            && (! is_string($branchId) || ! $access->mayActOnBranch($provider, 'operations', $branchId))
+-        ) {
++        // A receipt is a money document: only the grant that may handle money opens it,
++        // on the branch the visit belongs to.
++        if (! is_string($branchId) || ! $access->mayActOnBranch($provider, 'finance', $branchId)) {
+             abort(403);
+         }
+ 
+diff --git a/tests/Feature/PaymentBeforeVisitTest.php b/tests/Feature/PaymentBeforeVisitTest.php
+index b8b3fc5..03c4b82 100644
+--- a/tests/Feature/PaymentBeforeVisitTest.php
++++ b/tests/Feature/PaymentBeforeVisitTest.php
+@@ -421,7 +421,7 @@ public function test_the_desk_takes_part_of_the_amount_with_its_own_method_and_a
+         );
+ 
+         // And the trail says who took it, how much and how.
+-        $this->assertNotNull(DB::table('audit_logs')
++        $this->assertNotNull(DB::table('provider_audit_log')
+             ->where('provider_id', $context['provider'])
+             ->where('action', 'payment.collected')
+             ->where('entity_id', $obligation)
