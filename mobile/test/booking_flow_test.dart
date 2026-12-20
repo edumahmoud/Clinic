@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,10 +28,9 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
-    expect(find.byType(SignInPage), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(TextButton, 'الدخول بالهاتف وكلمة المرور'));
-    await settle(tester);
+    // The password door is the one shown first; the WhatsApp code is behind a
+    // labelled link below it.
+    expect(find.byType(PasswordSignInPage), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).first, '1555614624');
     await tester.enterText(find.byType(TextFormField).last, 'password1234');
@@ -102,9 +102,6 @@ void main() {
     final backend = FakeBackend();
     final harness = Harness(backend: backend, token: null);
     await tester.pumpWidget(await harness.readyApp());
-    await settle(tester);
-
-    await tester.tap(find.widgetWithText(TextButton, 'الدخول بالهاتف وكلمة المرور'));
     await settle(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '123');

@@ -1,4 +1,4 @@
-import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
+import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
 import 'package:clinicflow/features/shell/ui/app_shell.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -16,10 +16,10 @@ void main() {
 
     // The sign-in screen is the root: one press says what a second one does,
     // and the app stays open.
-    expect(find.byType(SignInPage), findsOneWidget);
+    expect(find.byType(PasswordSignInPage), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.byType(SignInPage), findsOneWidget);
+    expect(find.byType(PasswordSignInPage), findsOneWidget);
   });
 
   testWidgets('on an inner screen back goes one step, never out', (

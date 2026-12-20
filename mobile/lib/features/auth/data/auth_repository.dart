@@ -57,6 +57,7 @@ class CodeChallenge {
     required this.phone,
     required this.expiresInSeconds,
     required this.sent,
+    this.sentReason,
     this.devCode,
     this.codeLength = kDefaultCodeLength,
     this.resendAfterSeconds = kDefaultResendSeconds,
@@ -64,7 +65,15 @@ class CodeChallenge {
 
   final String phone;
   final int expiresInSeconds;
+  /// Whether a message actually left. In production the API answers `false`
+  /// for every request, because it does not report delivery on this route; so
+  /// `false` means «no word», never «this number cannot receive a message».
   final bool sent;
+
+  /// The API's own word on why it did not send, when it says: a provider that
+  /// refused, a number it could not reach, a used-up trial. Null is common.
+  final String? sentReason;
+
   final String? devCode;
 
   /// How long before another code may be asked for, as the server said it.
@@ -76,8 +85,44 @@ class CodeChallenge {
   final int codeLength;
 }
 
+/// What the API said about the message it was asked to send: whether it left,
+/// and its own reason when it did not.
+class DeliveryStatus {
+  const DeliveryStatus(this.status, this.reason);
+
+  final String status;
+  final String? reason;
+}
+
 /// The identity endpoints. Every rule here is the server's: the app never decides
 /// who may sign in, it only carries the token the server issued.
+/// The reason a send was refused, wherever the deployment puts it: a top-level
+/// `reason`, an `error` that is a word or an object, or a provider's own code.
+String? _sentReason(Map<String, dynamic> json) {
+  for (final String key in <String>[
+    'reason',
+    'delivery_reason',
+    'provider_error',
+    'error_code',
+  ]) {
+    final Object? value = json[key];
+    if (value is String && value.trim().isNotEmpty) {
+      return value.trim();
+    }
+    if (value is Map<String, dynamic>) {
+      final Object? inner = value['reason'] ?? value['code'] ?? value['message'];
+      if (inner is String && inner.trim().isNotEmpty) {
+        return inner.trim();
+      }
+    }
+  }
+  final Object? error = json['error'];
+  if (error is String && error.trim().isNotEmpty) {
+    return error.trim();
+  }
+  return null;
+}
+
 class AuthRepository {
   AuthRepository(this._api);
 
@@ -217,6 +262,7 @@ class AuthRepository {
       phone: (json['phone'] as String?) ?? phone.trim(),
       expiresInSeconds: int.tryParse('${json['expires_in']}') ?? 300,
       sent: json['sent'] == true,
+      sentReason: _sentReason(json),
       devCode: json['code'] as String?,
       codeLength: _codeLength(json),
       resendAfterSeconds: _resendAfter(json),
@@ -226,21 +272,22 @@ class AuthRepository {
   /// `GET /auth/patient/delivery-status` — whether the message actually reached
   /// the phone. Null when the API cannot say: the route is newer than some
   /// deployments, and a missing answer is not a failure.
-  Future<String?> deliveryStatus(String phone) async {
+  Future<DeliveryStatus?> deliveryStatus(String phone) async {
     try {
       final json = await _api.get(
         '/auth/patient/delivery-status',
         query: <String, String>{'phone': phone},
       );
-      final status = (json['status'] ?? json['state']) as String?;
+      final String? status = (json['status'] ?? json['state']) as String?;
+      final String? reason = _sentReason(json);
       if (status != null) {
-        return status.toLowerCase();
+        return DeliveryStatus(status.toLowerCase(), reason);
       }
       if (json['failed'] == true) {
-        return 'failed';
+        return DeliveryStatus('failed', reason);
       }
       if (json['sent'] == true) {
-        return 'sent';
+        return const DeliveryStatus('sent', null);
       }
       return null;
     } on ApiException {

@@ -1,3 +1,4 @@
+import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
 import 'package:clinicflow/features/profile/ui/profile_edit_page.dart';
 import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
@@ -25,6 +26,11 @@ void main() {
     await harness.signedOut();
 
     await tester.pumpWidget(await harness.readyApp());
+    await settle(tester);
+    expect(find.byType(PasswordSignInPage), findsOneWidget);
+    await tester.ensureVisible(find.text('الدخول بكود على واتساب (اختياري)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الدخول بكود على واتساب (اختياري)'));
     await settle(tester);
     expect(find.byType(SignInPage), findsOneWidget);
 
@@ -54,6 +60,12 @@ void main() {
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
 
+    // The code route lives behind the labelled link on the password door.
+    await tester.ensureVisible(find.text('الدخول بكود على واتساب (اختياري)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الدخول بكود على واتساب (اختياري)'));
+    await settle(tester);
+
     await tester.enterText(find.byType(TextFormField).first, '1001234567');
     await tester.tap(find.widgetWithText(FilledButton, 'إرسال رمز التحقق'));
     await settle(tester);
@@ -75,6 +87,12 @@ void main() {
     await harness.signedOut();
 
     await tester.pumpWidget(await harness.readyApp());
+    await settle(tester);
+
+    // The code route lives behind the labelled link on the password door.
+    await tester.ensureVisible(find.text('الدخول بكود على واتساب (اختياري)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('الدخول بكود على واتساب (اختياري)'));
     await settle(tester);
 
     await tester.enterText(find.byType(TextFormField).first, '1001234567');

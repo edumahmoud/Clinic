@@ -28,6 +28,15 @@ class FakeBackend {
   /// screen asks first.
   bool refuseAvailabilityForPhone = false;
 
+  /// What the delivery route says about the message: null means the route is
+  /// not there (an older deployment), 'failed' means the provider refused it,
+  /// and [deliveryReason] is its own word on why.
+  String? deliveryStatus;
+  String? deliveryReason;
+
+  /// The code request itself is refused with this reason.
+  String? refuseCodeWith;
+
   /// The departments route fails: the tab has to say so, not "no departments".
   bool failCategories = false;
   String code = '123456';
@@ -431,12 +440,30 @@ class FakeBackend {
     if (request.method == 'POST' && path == '/auth/patient/code') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       phone = '${body['phone']}'.startsWith('+') ? '${body['phone']}' : '+20${body['phone']}';
+      if (refuseCodeWith != null) {
+        return _json(<String, dynamic>{
+          'message': 'The code could not be sent.',
+          'reason': refuseCodeWith,
+        }, 503);
+      }
       return _json(<String, dynamic>{
         'phone': phone,
         'expires_in': 300,
         'resend_after': 60,
-        'sent': true,
+        // Production's shape: the API never reports delivery on this route, so
+        // `sent` is false for every request and the app must not read it as a
+        // verdict on the number.
+        'sent': false,
         'code': code,
+      });
+    }
+    if (request.method == 'GET' && path == '/auth/patient/delivery-status') {
+      if (deliveryStatus == null) {
+        return _json(<String, dynamic>{'message': 'not found'}, 404);
+      }
+      return _json(<String, dynamic>{
+        'status': deliveryStatus,
+        if (deliveryReason != null) 'reason': deliveryReason,
       });
     }
     if (request.method == 'POST' && path == '/auth/patient/verify') {

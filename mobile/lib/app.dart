@@ -8,6 +8,7 @@ import 'features/appointments/data/appointments_repository.dart';
 import 'features/appointments/data/notifications_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
+import 'features/auth/ui/password_sign_in_page.dart';
 import 'features/auth/ui/sign_in_page.dart';
 import 'features/marketplace/data/marketplace_repository.dart';
 import 'features/roles/data/membership_repository.dart';
@@ -102,7 +103,7 @@ class _RootGate extends StatelessWidget {
           case SessionStatus.starting:
             return const _Splash();
           case SessionStatus.signedOut:
-            return const SignInPage();
+            return const PasswordSignInPage();
           case SessionStatus.signedIn:
             return const RoleGate();
         }

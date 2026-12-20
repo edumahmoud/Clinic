@@ -11,6 +11,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/code_boxes.dart';
 import '../data/auth_repository.dart';
 import 'auth_frame.dart';
+import 'password_sign_in_page.dart';
 
 /// The digits that prove the phone. The API issues a six-digit code that lives
 /// five minutes; outside production it also returns the code so the flow
@@ -59,6 +60,10 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
   /// than a row of empty boxes with no code behind them.
   String? _sendError;
   bool _sending = false;
+
+  /// The code did not go out because the provider refused it, not because of
+  /// the number: the screen offers the password door beside the retry.
+  bool _providerRefused = false;
 
   bool _started = false;
 
@@ -117,8 +122,11 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
       }
       setState(() {
         _sending = false;
+        _providerRefused = isProviderRefusal(error.reason);
         _sendError = error.isNetwork || error.isTimeout
             ? L10n.of(context).t('phone.sendFailed')
+            : _providerRefused
+            ? L10n.of(context).t('auth.codeNotSentNow')
             : describeFailure(context, error);
       });
     }
@@ -136,12 +144,16 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
     if (phone.isEmpty || !mounted) {
       return;
     }
-    final status = await AppScope.of(context).auth.deliveryStatus(phone);
-    if (!mounted || status == null || status == 'sent') {
+    final DeliveryStatus? status = await AppScope.of(context).auth
+        .deliveryStatus(phone);
+    if (!mounted || status == null || status.status == 'sent') {
       return;
     }
-    if (status == 'failed') {
-      setState(() => _error = L10n.of(context).t('auth.whatsappUnreachable'));
+    if (status.status == 'failed') {
+      setState(() {
+        _providerRefused = isProviderRefusal(status.reason);
+        _error = codeNotSentSentence(context, reason: status.reason);
+      });
     }
   }
 
@@ -232,11 +244,14 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
       if (!mounted) {
         return;
       }
-      setState(
-        () => _error = error.isNetwork || error.isTimeout
+      setState(() {
+        _providerRefused = isProviderRefusal(error.reason);
+        _error = error.isNetwork || error.isTimeout
             ? L10n.of(context).t('phone.sendFailed')
-            : describeFailure(context, error),
-      );
+            : _providerRefused
+            ? L10n.of(context).t('auth.codeNotSentNow')
+            : describeFailure(context, error);
+      });
     }
   }
 
@@ -269,6 +284,15 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
               style: const TextStyle(fontSize: 13, color: AppColors.muted),
             ),
           if (_sendError != null) AuthInlineError(message: _sendError!),
+          if (_providerRefused)
+            AuthTextLink(
+              label: l10n.t('auth.usePassword'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PasswordSignInPage(),
+                ),
+              ),
+            ),
           AuthPillButton(
             label: _sendError == null
                 ? l10n.t('auth.resend')
@@ -292,6 +316,15 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
             onCompleted: (_) => _verify(),
           ),
           if (_error != null) AuthInlineError(message: _error!),
+          if (_providerRefused)
+            AuthTextLink(
+              label: l10n.t('auth.usePassword'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PasswordSignInPage(),
+                ),
+              ),
+            ),
           AuthPillButton(
             label: l10n.t('auth.verify'),
             busy: _busy,
@@ -314,14 +347,6 @@ class _VerificationCodePageState extends State<VerificationCodePage> {
               color: AppColors.muted,
             ),
           ),
-          if (_devCode == null && !challenge.sent) ...<Widget>[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              l10n.t('auth.noSmsHint'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
-            ),
-          ],
         ],
       ],
     );

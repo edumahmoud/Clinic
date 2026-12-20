@@ -50,7 +50,10 @@ class _RegisterPageState extends State<RegisterPage> {
     final DateTime now = DateTime.now();
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _birthDate ?? DateTime(now.year - 25, now.month, now.day),
+      // A birthday picker that opens on «today, twenty-five years ago» moves
+      // with the clock, so the same screen shows a different date every day.
+      // It opens on a fixed day of that year instead.
+      initialDate: _birthDate ?? DateTime(now.year - 25, 1, 1),
       firstDate: DateTime(now.year - 120),
       lastDate: now,
       helpText: L10n.of(context).t('auth.birthDate'),

@@ -41,6 +41,10 @@ class AccountPage extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
+        // The status bar is the header sliver's own padding (`primary: true`);
+        // taking it here as well lifted the whole header by its height and cut
+        // the top of the face off on a tall phone.
+        top: false,
         bottom: false,
         child: CustomScrollView(
           slivers: <Widget>[
@@ -715,14 +719,27 @@ class _LanguagePill extends StatelessWidget {
               horizontal: AppSpacing.md,
               vertical: 9,
             ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? Colors.white : AppColors.text,
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (selected) ...<Widget>[
+                  const Icon(
+                    Icons.check_rounded,
+                    size: 14,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? Colors.white : AppColors.text,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

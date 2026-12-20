@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import 'auth_frame.dart';
+import 'auth_language_switch.dart';
 import 'password_sign_in_page.dart';
 import 'register_page.dart';
 import 'verification_code_page.dart';
@@ -73,13 +75,11 @@ class _SignInPageState extends State<SignInPage> {
       if (!mounted) {
         return;
       }
-      // `sent` is the server's own word on whether a message left. When it says
-      // no, the number is the problem, and the screen says so instead of opening
-      // a box for a code that will never arrive.
-      if (!challenge.sent) {
-        setState(() => _error = L10n.of(context).t('auth.whatsappUnreachable'));
-        return;
-      }
+      // `sent` is the server's own word on whether a message left, and in
+      // production it answers `false` for every request because it does not
+      // report delivery on this route. So it opens the code screen and lets the
+      // delivery check say the truth a few seconds later; a `false` here is not
+      // a verdict on the number.
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => VerificationCodePage(challenge: challenge),
@@ -98,7 +98,9 @@ class _SignInPageState extends State<SignInPage> {
             ? L10n.of(context).t('auth.codeSlow')
             : error.fieldErrors.isNotEmpty
             ? L10n.of(context).t('auth.phoneInvalid')
-            : error.message;
+            : isProviderRefusal(error.reason)
+            ? L10n.of(context).t('auth.codeNotSentNow')
+            : describeFailure(context, error);
       });
     } finally {
       if (mounted) {
@@ -115,7 +117,7 @@ class _SignInPageState extends State<SignInPage> {
       title: l10n.t('auth.signIn'),
       subtitle: l10n.t('auth.phoneSubtitle'),
       showBack: false,
-      topAction: const _LanguageSwitch(),
+      topAction: const AuthLanguageSwitch(),
       children: <Widget>[
         Form(
           key: _formKey,
@@ -214,78 +216,6 @@ class _SignInPageState extends State<SignInPage> {
             textAlign: TextAlign.center,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _LanguageSwitch extends StatelessWidget {
-  const _LanguageSwitch();
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = AppScope.of(context).locale;
-    final l10n = L10n.of(context);
-    return AuthLanguageButton(onTap: () => _pick(context, controller, l10n));
-  }
-
-  void _pick(BuildContext context, LocaleController controller, L10n l10n) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.card),
-        ),
-      ),
-      builder: (BuildContext sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.sm,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  l10n.t('account.language'),
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
-            ),
-            for (final MapEntry<String, String> option
-                in <MapEntry<String, String>>[
-                  MapEntry<String, String>('ar', l10n.t('account.arabicFusha')),
-                  MapEntry<String, String>(
-                    'ar-EG',
-                    l10n.t('account.arabicEgyptian'),
-                  ),
-                  MapEntry<String, String>('en', l10n.t('account.english')),
-                ])
-              ListTile(
-                title: Text(
-                  option.value,
-                  style: const TextStyle(fontSize: 14, color: AppColors.text),
-                ),
-                trailing: controller.tag == option.key
-                    ? const Icon(Icons.check_rounded, color: AppColors.primary)
-                    : null,
-                onTap: () {
-                  controller.setTag(option.key);
-                  Navigator.of(sheetContext).pop();
-                },
-              ),
-            const SizedBox(height: AppSpacing.sm),
-          ],
-        ),
       ),
     );
   }

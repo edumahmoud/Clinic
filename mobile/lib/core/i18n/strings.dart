@@ -33,6 +33,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "auth.sendCode": "Send verification code",
     "auth.phoneHint": "0100 201 2723",
     "auth.usePassword": "Sign in with mobile and password",
+    "auth.codeOptional": "Sign in with a WhatsApp code (optional)",
     "auth.noSmsHint":
         "No SMS is being sent yet, so use the mobile-and-password door.",
     "auth.confirmPassword": "Confirm password",
@@ -154,6 +155,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "auth.devCode": "Test code: {code}",
     "auth.phoneInvalid": "That number is not right. Eleven digits, starting 010, 011, 012 or 015.",
     "auth.whatsappUnreachable": "This number cannot receive WhatsApp messages. Check it, or try a number that has WhatsApp.",
+    "auth.codeNotSentNow": "The code could not be sent right now. Try again in a few minutes, or sign in with your mobile and password.",
     "auth.codeHelp": "We sent a code on WhatsApp from a number called Authevo.\nIf it has not arrived in a minute: check that this number has WhatsApp, and that you typed it right.",
     "shell.pressAgainToExit": "Press again to exit",
     "profile.editTitle": "Edit profile",
@@ -459,6 +461,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "auth.sendCode": "إرسال رمز التحقق",
     "auth.phoneHint": "0100 201 2723",
     "auth.usePassword": "الدخول بالهاتف وكلمة المرور",
+    "auth.codeOptional": "الدخول بكود على واتساب (اختياري)",
     "auth.noSmsHint":
         "لا تُرسَل رسائل SMS حتى الآن، لذا استخدم الدخول بالهاتف وكلمة المرور.",
     "auth.confirmPassword": "تأكيد كلمة المرور",
@@ -581,6 +584,8 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
         "هذا الرقم غير صحيح. أحد عشر رقمًا، يبدأ بـ ٠١٠ أو ٠١١ أو ٠١٢ أو ٠١٥.",
     "auth.whatsappUnreachable":
         "هذا الرقم لا يستقبل رسائل واتساب. راجعه، أو جرّب رقمًا عليه واتساب.",
+    "auth.codeNotSentNow":
+        "تعذّر إرسال الكود الآن. جرّب بعد دقائق، أو ادخل بالموبايل وكلمة المرور.",
     "auth.codeHelp": "أرسلنا رمزًا على واتساب من رقم باسم Authevo.\nإذا لم يصل في دقيقة: تأكد أن هذا الرقم عليه واتساب، وأنك كتبته صحيحًا.",
     "shell.pressAgainToExit": "اضغط مرة أخرى للخروج",
     "profile.editTitle": "تعديل البيانات",
@@ -880,6 +885,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "auth.sendCode": "ابعت كود التحقق",
     "auth.phoneHint": "0100 201 2723",
     "auth.usePassword": "الدخول بالموبايل والباسورد",
+    "auth.codeOptional": "الدخول بكود على واتساب (اختياري)",
     "auth.noSmsHint":
         "مفيش رسايل SMS بتتبعت دلوقتي، فادخل بالموبايل والباسورد.",
     "auth.confirmPassword": "تأكيد الباسورد",
@@ -1000,6 +1006,8 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
         "الرقم مش مظبوط. لازم ١١ رقم ويبدأ بـ ٠١٠ أو ٠١١ أو ٠١٢ أو ٠١٥.",
     "auth.whatsappUnreachable":
         "الرقم ده مش بيستقبل رسايل واتساب. راجع الرقم أو جرّب رقم عليه واتساب.",
+    "auth.codeNotSentNow":
+        "مش قادرين نبعت الكود دلوقتي. جرّب بعد شوية، أو ادخل بالموبايل والباسورد.",
     "auth.codeHelp": "بعتنالك كود على واتساب من رقم اسمه Authevo.\nلو مجاش في دقيقة: اتأكد إن الرقم ده عليه واتساب، وإنك كتبته صح.",
     "shell.pressAgainToExit": "اضغط تاني للخروج",
     "profile.editTitle": "تعديل البيانات",

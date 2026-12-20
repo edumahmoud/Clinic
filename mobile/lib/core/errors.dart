@@ -54,6 +54,45 @@ String describeFailure(BuildContext context, Object error) {
   return l10n.t('common.somethingWrong');
 }
 
+/// Whether a send was refused by the message provider itself — a used-up trial,
+/// an empty balance, an account limit — rather than by anything about the
+/// patient's number. The patient cannot fix this, so the screen must not tell
+/// them to check their number: it says the code could not be sent right now and
+/// offers the door that works.
+bool isProviderRefusal(String? reason) {
+  if (reason == null) {
+    return false;
+  }
+  final String text = reason.toLowerCase();
+  for (final String mark in <String>[
+    'trial',
+    'exhaust',
+    'balance',
+    'quota',
+    'insufficient',
+    'credit',
+    'limit',
+    'payment',
+    'provider',
+    'sender',
+    'rate',
+  ]) {
+    if (text.contains(mark)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/// The sentence for a code that did not go out: the provider's own problem, or
+/// the number's.
+String codeNotSentSentence(BuildContext context, {String? reason}) {
+  final l10n = L10n.of(context);
+  return isProviderRefusal(reason)
+      ? l10n.t('auth.codeNotSentNow')
+      : l10n.t('auth.whatsappUnreachable');
+}
+
 /// The API's machine-readable reasons the app has a sentence for.
 String? _reason(L10n l10n, String reason) {
   switch (reason) {

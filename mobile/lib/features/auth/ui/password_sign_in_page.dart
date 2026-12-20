@@ -8,10 +8,17 @@ import '../../../core/phone.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import 'auth_frame.dart';
+import 'auth_language_switch.dart';
+import 'sign_in_page.dart';
 import 'register_page.dart';
 
-/// The door a patient opens with the number and the password they chose when
-/// they registered. It is the one door that works without an SMS provider.
+/// The way in. A patient opens it with the number and the password they chose
+/// when they registered: that door works whatever the message provider is doing,
+/// so it is the one shown first.
+///
+/// The code on WhatsApp is still here, one tap away and labelled as the optional
+/// door it is. When the provider refuses to send, the screen says the code could
+/// not be sent right now and this is the door that works.
 class PasswordSignInPage extends StatefulWidget {
   const PasswordSignInPage({super.key});
 
@@ -61,7 +68,9 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
     final session = AppScope.of(context).session;
 
     return AuthScaffold(
-      title: l10n.t('auth.usePassword'),
+      title: l10n.t('auth.signIn'),
+      subtitle: l10n.t('auth.signInSubtitle'),
+      topAction: const AuthLanguageSwitch(),
       children: <Widget>[
         Form(
           key: _formKey,
@@ -124,6 +133,13 @@ class _PasswordSignInPageState extends State<PasswordSignInPage> {
           label: l10n.t('auth.signInCta'),
           busy: session.busy,
           onPressed: _submit,
+        ),
+        // The other door, named as what it is: a code on WhatsApp, optional.
+        AuthTextLink(
+          label: l10n.t('auth.codeOptional'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SignInPage()),
+          ),
         ),
       ],
       footerSpace: 36,
