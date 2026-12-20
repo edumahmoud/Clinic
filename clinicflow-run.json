@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix285.patch",
- "commit_message": "What an action did is said in a dialog, not a toast",
+ "patch_file": "fix287.patch",
+ "commit_message": "The feedback test reads the dialog it now gets",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 286
+ "attempt": 288
 }
