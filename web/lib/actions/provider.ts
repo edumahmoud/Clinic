@@ -13,6 +13,7 @@ export type ProviderProfile = {
   address: string | null;
   status: string | null;
   branches: number;
+  reminder_hours?: number[];
 };
 
 export async function loadProvider(provider: string): Promise<ProviderProfile | null> {
@@ -29,7 +30,7 @@ export async function loadProvider(provider: string): Promise<ProviderProfile | 
 
 export async function saveProvider(
   provider: string,
-  input: { name: string; phone: string; address: string },
+  input: { name: string; phone: string; address: string; reminderHours?: number[] },
 ): Promise<{ ok: boolean; message?: string }> {
   const token = await getToken();
 
@@ -44,6 +45,7 @@ export async function saveProvider(
       display_name: input.name,
       phone: input.phone.trim() === "" ? null : input.phone.trim(),
       address: input.address.trim() === "" ? null : input.address.trim(),
+      ...(input.reminderHours === undefined ? {} : { reminder_hours: input.reminderHours }),
     },
   });
 
@@ -71,4 +73,30 @@ export async function uploadLogo(provider: string, file: File): Promise<{ ok: bo
   }
 
   return result.ok ? { ok: true } : { ok: false, message: result.reason ?? "failed" };
+}
+
+/** The centre's reminder rhythm on its own: hours before a visit, one to six of them. */
+export async function saveReminderHours(
+  provider: string,
+  hours: number[],
+): Promise<{ ok: boolean; hours?: number[]; message?: string }> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{ reminder_hours?: number[] }>(`/api/v1/providers/${provider}`, {
+    method: "PATCH",
+    token,
+    body: { display_name: (await loadProvider(provider))?.display_name ?? "", reminder_hours: hours },
+  });
+
+  if (!result.ok) {
+    return { ok: false, message: result.reason ?? "failed" };
+  }
+
+  revalidatePath("/app/settings/reminders");
+
+  return { ok: true, hours: result.data.reminder_hours ?? hours };
 }

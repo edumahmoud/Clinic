@@ -25,6 +25,33 @@ final class ProviderController extends Controller
      *
      * Supervisor only, and additive: the read above is what every other screen uses.
      */
+    /**
+     * The stored reminder hours as a list of whole hours.
+     *
+     * @return list<int>
+     */
+    private static function reminderHours(mixed $stored): array
+    {
+        if (! is_string($stored) || trim($stored) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($stored, true);
+
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $hours = array_values(array_unique(array_filter(array_map(
+            static fn (mixed $hour): int => (int) $hour,
+            $decoded,
+        ), static fn (int $hour): bool => $hour >= 1 && $hour <= 720)));
+
+        sort($hours);
+
+        return $hours;
+    }
+
     public function update(Request $request, string $provider): JsonResponse
     {
         /** @var User $user */
@@ -40,6 +67,11 @@ final class ProviderController extends Controller
             'display_name' => ['required', 'string', 'max:120'],
             'phone' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:255'],
+            // How long before a visit the patient hears from the centre, in whole hours.
+            // The reminder job reads this column and nothing else, so the screen and the
+            // job can never disagree about the rhythm.
+            'reminder_hours' => ['sometimes', 'nullable', 'array', 'max:6'],
+            'reminder_hours.*' => ['integer', 'min:1', 'max:720'],
         ]);
 
         $change = [
@@ -48,6 +80,13 @@ final class ProviderController extends Controller
             'address' => isset($data['address']) && trim((string) $data['address']) !== '' ? trim((string) $data['address']) : null,
             'updated_at' => now(),
         ];
+
+        if (array_key_exists('reminder_hours', $data)) {
+            $hours = array_values(array_unique(array_map(static fn (mixed $hour): int => (int) $hour, (array) ($data['reminder_hours'] ?? []))));
+            sort($hours);
+
+            $change['reminder_hours'] = $hours === [] ? null : (string) json_encode($hours);
+        }
 
         DB::table('providers')->where('id', $provider)->update($change);
 
@@ -58,6 +97,9 @@ final class ProviderController extends Controller
             'display_name' => $change['display_name'],
             'phone' => $change['phone'],
             'address' => $change['address'],
+            'reminder_hours' => array_key_exists('reminder_hours', $change)
+                ? self::reminderHours($change['reminder_hours'])
+                : self::reminderHours(DB::table('providers')->where('id', $provider)->value('reminder_hours')),
         ]);
     }
 
@@ -83,6 +125,7 @@ final class ProviderController extends Controller
                 'address' => $row['address'] ?? null,
                 'status' => $row['status'] ?? null,
                 'branches' => $branches,
+                'reminder_hours' => self::reminderHours($row['reminder_hours'] ?? null),
             ],
             'viewer' => ['id' => $user->id],
         ]);

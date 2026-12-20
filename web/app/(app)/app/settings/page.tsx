@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { ProviderSettings } from "@/components/provider-settings";
@@ -36,6 +37,17 @@ export default async function SettingsPage() {
       </header>
 
       <ProviderSettings provider={primary.provider_id} locale={locale} profile={profile} />
+
+      <Link
+        href="/app/settings/reminders"
+        className="flex items-center justify-between gap-2 rounded-card border border-line bg-surface px-4 py-3 text-sm hover:bg-line-soft"
+      >
+        <span>
+          <strong className="block font-semibold">{t("reminders.title")}</strong>
+          <span className="block text-xs text-ink-muted">{t("reminders.hint")}</span>
+        </span>
+        <span className="text-ink-muted">←</span>
+      </Link>
     </div>
   );
 }
