@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Support\OfferingAddress;
 use App\Support\ProviderSlug;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;

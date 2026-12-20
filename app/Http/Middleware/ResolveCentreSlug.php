@@ -39,9 +39,9 @@ final class ResolveCentreSlug
 
         $provider = ProviderSlug::resolve($value);
 
-        if ($provider === null) {
-            return $next($request);
-        }
+        // An address that names no centre is not found, not forbidden: the person is
+        // not refused, the page they asked for does not exist.
+        abort_if($provider === null, 404);
 
         // Both addresses open the screen. A link written before the slug existed is
         // still somebody's bookmark, and a redirect would answer it with a second
