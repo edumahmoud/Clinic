@@ -225,7 +225,8 @@ final class ClinicAdmin extends Component
 
     /**
      * The clinic whose settings a member opens when the URL names none.
-     */    private function ownProvider(): ?string
+     */
+    private function ownProvider(): ?string
     {
         $user = Auth::guard('web')->user();
 

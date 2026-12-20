@@ -134,7 +134,7 @@ syntax error, unexpected token "endif", expecting end of file (View: /home/runne
 
 
   [90mTests:[39m    [31;1m28 failed[39;22m[90m,[39m[39m [39m[32;1m627 passed[39;22m[90m (2712 assertions)[39m
-  [90mDuration:[39m [39m47.07s[39m
+  [90mDuration:[39m [39m30.68s[39m
 
 === smoke log (tail) ===
 no smoke log
