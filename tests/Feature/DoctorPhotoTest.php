@@ -95,6 +95,8 @@ final class DoctorPhotoTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $this->actingAs(User::query()->findOrFail($this->makeUser()), 'sanctum');
+
         $response = $this->getJson('/api/v1/marketplace/providers')->assertOk();
 
         $row = collect($response->json('data'))->firstWhere('id', $provider);

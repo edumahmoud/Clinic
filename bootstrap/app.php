@@ -19,6 +19,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -83,7 +84,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // One short line per failure, so a host that keeps only the end of a log still
         // names the exception: the class, the message, and where it was thrown.
-        $exceptions->report(function (\Throwable $error): void {
-            \Illuminate\Support\Facades\Log::error('FAIL '.get_class($error).': '.$error->getMessage().' @ '.$error->getFile().':'.$error->getLine());
+        $exceptions->report(function (Throwable $error): void {
+            Log::error('FAIL '.get_class($error).': '.$error->getMessage().' @ '.$error->getFile().':'.$error->getLine());
         });
     })->create();

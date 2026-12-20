@@ -11,6 +11,7 @@ use App\Auth\PatientLoginRefused;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Throwable;
@@ -55,7 +56,7 @@ final class FirstSignIn extends Component
         }
 
         $this->phone = (string) $user->phone;
-        $this->step = $onboarding->owesPhone($user) ? AccountOnboarding::PHONE : AccountOnboarding::PASSWORD;
+        $this->step = $this->owesNumber($user, $onboarding) ? AccountOnboarding::PHONE : AccountOnboarding::PASSWORD;
     }
 
     public function sendCode(PatientLogin $login, AccountOnboarding $onboarding): void
@@ -69,7 +70,7 @@ final class FirstSignIn extends Component
 
         $user = $this->user();
 
-        if (! $onboarding->owesPhone($user)) {
+        if (! $this->owesNumber($user, $onboarding)) {
             $this->step = AccountOnboarding::PASSWORD;
 
             return;
@@ -130,7 +131,7 @@ final class FirstSignIn extends Component
 
         $user = $this->user();
 
-        if (! $onboarding->owesPhone($user)) {
+        if (! $this->owesNumber($user, $onboarding)) {
             $this->step = AccountOnboarding::PASSWORD;
 
             return;
@@ -163,7 +164,7 @@ final class FirstSignIn extends Component
         $user->refresh();
 
         // The step this screen may not skip, enforced here rather than in the markup.
-        if ($onboarding->owesPhone($user)) {
+        if ($this->owesNumber($user, $onboarding)) {
             $this->step = AccountOnboarding::PHONE;
             $this->refusal = __('app.first_sign_in.phone_first');
 
@@ -186,6 +187,36 @@ final class FirstSignIn extends Component
     public function render(): mixed
     {
         return view('livewire.first-sign-in');
+    }
+
+    /**
+     * Whether this screen owes the number before the code.
+     *
+     * The clinic makes the account, so a member may arrive with no number at all: on the
+     * web the first sign-in asks for it, because a number that answers a code is what
+     * proves the person holding the account is the person who was hired. The app's own
+     * contract is unchanged: this is the web's step, not a new rule on the account.
+     */
+    private function owesNumber(User $user, AccountOnboarding $onboarding): bool
+    {
+        if ($onboarding->owesPhone($user)) {
+            return true;
+        }
+
+        if ((string) $user->phone !== '') {
+            return false;
+        }
+
+        $userId = (string) $user->id;
+
+        return DB::table('provider_memberships')
+            ->where('user_id', $userId)
+            ->where('status', 'active')
+            ->exists()
+            || DB::table('platform_role_assignments')
+                ->where('user_id', $userId)
+                ->where('status', 'active')
+                ->exists();
     }
 
     private function user(): User
