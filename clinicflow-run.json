@@ -1,10 +1,10 @@
 {
- "target_branch": "design/web-mockups",
- "patch_file": "fix276.patch",
- "commit_message": "The fold chevron points the other way",
+ "target_branch": "ui/batch-2026-12-20",
+ "patch_file": "fix278.patch",
+ "commit_message": "The upload is a target you can see, with its own mark",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 277
+ "attempt": 279
 }
