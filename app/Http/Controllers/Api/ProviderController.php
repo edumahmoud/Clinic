@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Authorization\ProviderAccess;
+use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -16,6 +18,37 @@ use Illuminate\Support\Facades\DB;
  */
 final class ProviderController extends Controller
 {
+    use RecordsAudit;
+
+    /**
+     * The centre's own name, as it appears on every screen.
+     *
+     * Supervisor only, and additive: the read above is what every other screen uses.
+     */
+    public function update(Request $request, string $provider): JsonResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        abort_unless(
+            (new ProviderAccess((string) $user->id))->hasRole($provider, 'provider_supervisor'),
+            403,
+            'supervisor_required',
+        );
+
+        $data = $request->validate([
+            'display_name' => ['required', 'string', 'max:120'],
+        ]);
+
+        $change = ['display_name' => trim((string) $data['display_name']), 'updated_at' => now()];
+
+        DB::table('providers')->where('id', $provider)->update($change);
+
+        $this->audit($request, $provider, 'provider.updated', 'provider', $provider, [], $change);
+
+        return response()->json(['provider_id' => $provider, 'display_name' => $change['display_name']]);
+    }
+
     public function show(Request $request, string $provider): JsonResponse
     {
         /** @var User $user */

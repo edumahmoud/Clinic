@@ -123,6 +123,15 @@ Route::prefix('v1')->group(function (): void {
     Route::get('providers/{provider}/logo', [ProviderLogoController::class, 'show'])
         ->name('providers.logo.show');
 
+    // The centre's own settings: its name and its logo. Supervisor only, and additive -
+    // the public logo read above is what every surface draws.
+    Route::patch('providers/{provider}', [ProviderController::class, 'update'])
+        ->middleware(['provider.staff', 'throttle:30,1'])
+        ->name('providers.update');
+    Route::post('providers/{provider}/logo', [ProviderLogoController::class, 'store'])
+        ->middleware(['provider.staff', 'throttle:30,1'])
+        ->name('providers.logo.store');
+
     // A doctor's face, for the patient choosing them: public and versioned by the bytes,
     // the same shape as the centre's logo, because the marketplace draws it before a
     // patient signs in.
