@@ -432,6 +432,12 @@ return [
         ],
     ],
     'schedule' => [
+        'visit_minutes' => 'Visit length: :minutes minutes',
+        'visit_source' => [
+            'doctor' => 'from the doctor\'s consultation time',
+            'service' => 'from the service — the doctor has not set a consultation time yet',
+            'default' => 'the platform default',
+        ],
         'preview' => [
             'title' => 'This week would hold:',
             'visits' => ':count visits',

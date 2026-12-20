@@ -14,6 +14,12 @@
 
         <div class="card">
             <div class="card-head"><h2>{{ __('app.schedule.current') }}</h2></div>
+            <div class="card-body">
+                <p class="muted small" data-visit-minutes>
+                    {{ __('app.schedule.visit_minutes', ['minutes' => $visitMinutes]) }}
+                    — {{ __('app.schedule.visit_source.'.$visitSource) }}
+                </p>
+            </div>
 
             @php
                 $byDay = [];

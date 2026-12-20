@@ -1,4 +1,3 @@
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PublicProfileFieldsTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReadinessTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportApiTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportExportApiTest[39m
@@ -11,6 +10,7 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ServiceCategoriesTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\StaffAccountCreationTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\TokenLifecycleTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitDurationTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\BookingPageTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ClinicAdminTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DoctorPanelTest[39m
@@ -37,7 +37,7 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [90mTests:[39m    [32;1m529 passed[39;22m[90m (2287 assertions)[39m
+  [90mTests:[39m    [32;1m532 passed[39;22m[90m (2290 assertions)[39m
 --- smoke ---
       4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
@@ -63,4 +63,4 @@
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            48538ffc-87f1-4e0f-8fae-789966a9c8a8
+   provider_id            7c734c9e-1a81-47be-ae89-3558cd843a5c

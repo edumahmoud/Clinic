@@ -437,6 +437,13 @@ return [
         ],
     ],
     'schedule' => [
+        // The visit length the week is generated at, and which setting decides it.
+        'visit_minutes' => 'مدة الزيارة: :minutes دقيقة',
+        'visit_source' => [
+            'doctor' => 'من إعداد الطبيب (مدة الاستشارة)',
+            'service' => 'من إعداد الخدمة — الطبيب لسه محددش مدة الاستشارة',
+            'default' => 'القيمة الافتراضية للمنصة',
+        ],
         'preview' => [
             'title' => 'كده الأسبوع هياخد:',
             'visits' => ':count كشف',

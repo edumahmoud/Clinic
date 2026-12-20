@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Scheduling\ScheduleLeaves;
 use App\Scheduling\ScheduleRefused;
 use App\Scheduling\SlotGenerator;
+use App\Scheduling\VisitDuration;
 use App\Services\ProviderCatalogue;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -155,23 +156,48 @@ final class ScheduleEditor extends Component
      */
     private function visitMinutes(): int
     {
+        return app(VisitDuration::class)->forOffering($this->doctorId(), $this->offeringDuration());
+    }
+
+    /**
+     * Where the length came from, so the manager knows what to change to change it.
+     *
+     * The doctor's own consultation time is the source; the service's is what a doctor
+     * who never set one falls back to, and the deployment's default is the last resort.
+     */
+    private function visitMinutesSource(): string
+    {
+        if ($this->doctorId() !== '') {
+            $doctorDuration = DB::table('doctor_profiles')
+                ->where('id', $this->doctorId())
+                ->value('consultation_duration_minutes');
+
+            if ($doctorDuration !== null) {
+                return 'doctor';
+            }
+        }
+
+        return $this->offeringDuration() === null ? 'default' : 'service';
+    }
+
+    private function doctorId(): string
+    {
         $doctorId = DB::table('doctor_service_branches')
             ->where('provider_id', $this->provider)
             ->where('id', $this->offering)
             ->value('doctor_profile_id');
 
-        $doctorDuration = $doctorId === null
-            ? null
-            : DB::table('doctor_profiles')->where('id', (string) $doctorId)->value('consultation_duration_minutes');
+        return $doctorId === null ? '' : (string) $doctorId;
+    }
 
-        if ($doctorDuration !== null) {
-            return max(5, (int) $doctorDuration);
-        }
-
-        return max(5, (int) (DB::table('doctor_service_branches')
+    private function offeringDuration(): ?int
+    {
+        $minutes = DB::table('doctor_service_branches')
             ->where('provider_id', $this->provider)
             ->where('id', $this->offering)
-            ->value('duration_minutes') ?? 30));
+            ->value('duration_minutes');
+
+        return $minutes === null ? null : (int) $minutes;
     }
 
     private function dailyLimit(): ?int
@@ -333,6 +359,10 @@ final class ScheduleEditor extends Component
         }
 
         return view('livewire.schedule-editor', [
+            // The length the week is generated at, said on the screen: a manager who
+            // wants 20-minute visits needs to know which setting decides it.
+            'visitMinutes' => $this->visitMinutes(),
+            'visitSource' => $this->visitMinutesSource(),
             'current' => $current,
             'version' => $schedule === null ? null : (int) ((array) $schedule)['schedule_version'],
             'leaves' => (new ScheduleLeaves)->list($this->provider, $this->offering),
