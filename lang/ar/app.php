@@ -221,9 +221,9 @@ return [
     ],
     'team_stats' => [
         'doctors' => 'الأطباء',
-        'doctors_foot' => 'منهم :active نشط',
+        'doctors_foot' => 'منهم :active مفعّل',
         'staff' => 'الموظفون',
-        'staff_foot' => 'منهم :active نشط',
+        'staff_foot' => 'منهم :active مفعّل',
     ],
     'dialog' => [
         'done' => 'تم',
@@ -267,7 +267,7 @@ return [
         'presence_search' => 'ابحث بالاسم أو الدور',
         'presence_no_match' => 'لا يوجد أحد بهذا الاسم أو الدور.',
         'presence_status' => [
-            'active' => 'نشط',
+            'active' => 'متصل الآن',
             'apology' => 'اعتذار',
             'absent' => 'غياب',
             'off_duty' => 'خارج الدوام',
@@ -727,6 +727,7 @@ return [
             'lock_wait_timeout' => 'حُجز هذا الموعد في اللحظة نفسها، حاول مرة أخرى.',
             'deadlock' => 'حُجز هذا الموعد في اللحظة نفسها، حاول مرة أخرى.',
             'offering_not_found' => 'هذه الخدمة غير متاحة للحجز.',
+            'offering_not_bookable' => 'هذه الخدمة يفتحها الطبيب بعد الكشف، ولا تُحجز مباشرة.',
             'service_requires_doctor' => 'هذه الخدمة يفتحها الطبيب بعد الكشف، ولا تُحجز مباشرة.',
             'slot_already_reserved' => 'هذا الموعد محجوز.',
             'slot_not_open' => 'هذا الموعد غير متاح للحجز.',
@@ -835,10 +836,10 @@ return [
         ],
     ],
     'statuses' => [
-        'active' => 'نشط',
+        'active' => 'مفعّل',
         'invited' => 'مدعو',
         'suspended' => 'موقوف',
-        'inactive' => 'غير نشط',
+        'inactive' => 'غير مفعّل',
         'closed' => 'مغلق',
         'ended' => 'منتهٍ',
         'paused' => 'موقوفة مؤقتًا',

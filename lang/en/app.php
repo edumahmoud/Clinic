@@ -267,7 +267,7 @@ return [
         'presence_search' => 'Search by name or role',
         'presence_no_match' => 'Nobody matches that name or role.',
         'presence_status' => [
-            'active' => 'Active',
+            'active' => 'Online now',
             'apology' => 'Apology',
             'absent' => 'Absent',
             'off_duty' => 'Off duty',
@@ -723,6 +723,7 @@ return [
             'lock_wait_timeout' => 'That time was taken in the same instant. Try again.',
             'deadlock' => 'That time was taken in the same instant. Try again.',
             'offering_not_found' => 'That service is not available for booking.',
+            'offering_not_bookable' => 'A doctor opens this service after an examination, so it is not booked directly.',
             'service_requires_doctor' => 'A doctor opens this service after an examination, so it is not booked directly.',
             'slot_already_reserved' => 'That time is taken.',
             'slot_not_open' => 'That time is not open for booking.',

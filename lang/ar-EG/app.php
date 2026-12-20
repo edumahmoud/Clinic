@@ -221,9 +221,9 @@ return [
     ],
     'team_stats' => [
         'doctors' => 'الأطباء',
-        'doctors_foot' => 'منهم :active نشط',
+        'doctors_foot' => 'منهم :active مفعّل',
         'staff' => 'الموظفون',
-        'staff_foot' => 'منهم :active نشط',
+        'staff_foot' => 'منهم :active مفعّل',
     ],
     'dialog' => [
         'done' => 'تم',
@@ -267,7 +267,7 @@ return [
         'presence_search' => 'ابحث بالاسم أو الدور',
         'presence_no_match' => 'مفيش حد بالاسم أو الدور ده.',
         'presence_status' => [
-            'active' => 'نشط',
+            'active' => 'متصل دلوقتي',
             'apology' => 'اعتذار',
             'absent' => 'غياب',
             'off_duty' => 'خارج الدوام',
@@ -767,13 +767,14 @@ return [
             'leave_not_found' => 'الإجازة غير موجودة.',
             'schedule_needs_rules' => 'يحتاج الجدول إلى يوم واحد على الأقل.',
             'offering_not_found' => 'الخدمة غير موجودة.',
+            'offering_not_bookable' => 'الخدمة دي بيفتحها الدكتور بعد الكشف، مش بتتحجز على طول.',
         ],
     ],
     'statuses' => [
-        'active' => 'نشط',
+        'active' => 'مفعّل',
         'invited' => 'مدعو',
         'suspended' => 'موقوف',
-        'inactive' => 'غير نشط',
+        'inactive' => 'غير مفعّل',
         'closed' => 'مغلق',
         'ended' => 'منتهٍ',
         'paused' => 'موقوفة مؤقتًا',

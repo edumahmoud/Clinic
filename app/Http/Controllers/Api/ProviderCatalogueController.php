@@ -196,6 +196,8 @@ final class ProviderCatalogueController extends Controller
             'rules.*.local_end' => ['required', 'date_format:H:i'],
             'rules.*.break_start' => ['nullable', 'date_format:H:i'],
             'rules.*.break_end' => ['nullable', 'date_format:H:i'],
+            // A day may name its own visit length. Empty means it inherits the doctor's.
+            'rules.*.duration_minutes' => ['nullable', 'integer', 'between:5,240'],
         ]);
 
         /** @var array<int, array<string, mixed>> $rules */

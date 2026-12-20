@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Schema;
  *
  * The rule that says "the doctor works 09:00-17:00 on Wednesday" now also says how long a
  * visit is that day, because a day of fillings is not a day of examinations. Empty means
- * the day inherits the offering's length, which is exactly what every existing rule does
- * today, so nothing already published changes meaning.
+ * the day inherits the doctor's own consultation length, which is what every existing rule
+ * does today, so nothing already published changes meaning.
  */
 return new class extends Migration
 {

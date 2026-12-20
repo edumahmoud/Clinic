@@ -362,6 +362,11 @@ final class ProviderCatalogue
                     'duration_minutes' => $rule['duration_minutes'] ?? null,
                     'break_start' => $rule['break_start'] ?? null,
                     'break_end' => $rule['break_end'] ?? null,
+                    // Empty means this day inherits the doctor's length; a number is
+                    // the clinic saying this day is cut differently.
+                    'duration_minutes' => ($rule['duration_minutes'] ?? null) === null
+                        ? null
+                        : (int) $rule['duration_minutes'],
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);

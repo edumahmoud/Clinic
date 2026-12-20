@@ -113,20 +113,18 @@ final class SlotGenerator
         $offeringRow = (array) $offering;
 
         // A visit is the doctor's length, not the service's: the same consultation is
-        // the same minutes under every service name. An offering's own duration is only
-        // the fallback for a doctor who has not been given one.
+        // the same minutes under every service name. A rule that names its own length
+        // overrides both, for that weekday only. VisitDuration is the one place that
+        // order lives, so the generator cannot drift from the length a booking records.
         $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
 
-        $doctorDuration = $doctorId === ''
-            ? null
-            : DB::table('doctor_profiles')->where('id', $doctorId)->value('consultation_duration_minutes');
-
-        $duration = max(5, (int) ($doctorDuration ?? $offeringRow['duration_minutes'] ?? config('clinic.default_visit_minutes', 30)));
+        $offeringDuration = app(VisitDuration::class)
+            ->resolve($doctorId, $offeringRow['duration_minutes'] ?? null)['minutes'];
 
         $rules = DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)
             ->where('schedule_id', $scheduleId)
-            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end', 'duration_minutes']);
+            ->get();
 
         if ($rules->isEmpty()) {
             return 0;
@@ -160,14 +158,18 @@ final class SlotGenerator
                     ? null
                     : $this->atLocalTime($localDate, (string) $ruleRow['break_end'], $timezone);
 
-                // The day's own length, when the rule names one: a Wednesday of fillings
-                // is not a Monday of examinations, and the window is cut to match.
-                $dayDuration = ($ruleRow['duration_minutes'] ?? null) === null
-                    ? $duration
-                    : max(5, (int) $ruleRow['duration_minutes']);
+                // The rule's own number wins for this day: a Wednesday of fillings is
+                // not a Wednesday of examinations.
+                $ruleDuration = ($ruleRow['duration_minutes'] ?? null) === null
+                    ? null
+                    : (int) $ruleRow['duration_minutes'];
 
-                for ($start = $windowStart; $start->addMinutes($dayDuration)->lessThanOrEqualTo($windowEnd); $start = $start->addMinutes($dayDuration)) {
-                    $end = $start->addMinutes($dayDuration);
+                $duration = $ruleDuration === null
+                    ? $offeringDuration
+                    : app(VisitDuration::class)->resolve($doctorId, $offeringRow['duration_minutes'] ?? null, $ruleDuration)['minutes'];
+
+                for ($start = $windowStart; $start->addMinutes($duration)->lessThanOrEqualTo($windowEnd); $start = $start->addMinutes($duration)) {
+                    $end = $start->addMinutes($duration);
 
                     if ($end->lessThanOrEqualTo($now)) {
                         continue;
