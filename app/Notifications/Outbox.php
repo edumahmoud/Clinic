@@ -6,6 +6,7 @@ namespace App\Notifications;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Records what happened, inside the transaction that made it happen.
@@ -68,9 +69,10 @@ final class Outbox
         }
 
         $now = now();
+        $id = (string) Str::uuid();
 
         DB::table('outbox_events')->insert([
-            'id' => (string) Str::uuid(),
+            'id' => $id,
             'provider_id' => $providerId,
             'event_type' => $eventType,
             'aggregate_type' => $aggregateType,
@@ -84,6 +86,20 @@ final class Outbox
             'attempts' => 0,
             'created_at' => $now,
         ]);
+
+        // A serverless deployment has no scheduler to run `outbox:dispatch`, so the
+        // row would sit unprocessed and the person would never see the notification
+        // the screen said it sent. Draining it after the commit keeps the promise the
+        // write just made; the scheduled command, where it exists, only sweeps up what
+        // a crash left behind. A failure here is swallowed on purpose: the row is
+        // still unprocessed, so nothing is lost and nothing is delivered twice.
+        DB::afterCommit(static function () use ($id): void {
+            try {
+                app(OutboxDispatcher::class)->dispatchOne($id);
+            } catch (Throwable) {
+                // Left for the sweep.
+            }
+        });
     }
 
     /**
