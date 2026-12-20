@@ -436,19 +436,22 @@ class NextAppointmentCard extends StatelessWidget {
               color: Colors.white,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            // The clinic, not the service: every doctor here does the same
-            // work, and the date and time have their own line below.
-            view!.providerName ?? '',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: Color(0xEBFFFFFF),
+          // The doctor's own specialty under the doctor's name. The centre's
+          // name is not a line about a person, and the patient is already in
+          // that centre: it stays in the page's header.
+          if ((view!.doctorSpecialty ?? '').trim().isNotEmpty) ...<Widget>[
+            const SizedBox(height: 2),
+            Text(
+              view!.doctorSpecialty!.trim(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xEBFFFFFF),
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: <Widget>[

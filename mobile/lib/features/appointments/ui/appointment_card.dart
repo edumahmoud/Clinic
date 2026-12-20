@@ -69,16 +69,18 @@ class AppointmentCard extends StatelessWidget {
                             color: AppColors.text,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _subtitle(l10n),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.muted,
+                        if (_subtitle(l10n).isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 2),
+                          Text(
+                            _subtitle(l10n),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.muted,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -129,22 +131,14 @@ class AppointmentCard extends StatelessWidget {
   }
 
   String _subtitle(L10n l10n) {
-    // The clinic, and nothing else: the work is the same work on every card
-    // here, and the date and time have their own line.
-    final parts = <String>[
-      if (view.providerName != null) view.providerName!,
-      if (view.providerName == null && view.branchName != null)
-        view.branchName!,
-    ];
     // The doctor apologised: the card says so before anything else, because
     // the visit is no longer happening and that is the first thing to know.
     if (view.appointment.isDoctorApology) {
       return l10n.t('appointments.apologyTitle');
     }
-    if (parts.isEmpty) {
-      return l10n.t('appointments.details');
-    }
-    return parts.join(' · ');
+    // The doctor's own specialty, and nothing when the API has not sent one:
+    // the centre's name is the page's, not a line under a person's name.
+    return (view.doctorSpecialty ?? '').trim();
   }
 
 }

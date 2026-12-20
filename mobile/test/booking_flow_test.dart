@@ -52,10 +52,9 @@ void main() {
 
     expect(find.text('عيادة سمايل'), findsWidgets);
 
-    // The clinic's own name now appears twice on the home screen: once on the
-    // next-appointment card and once on its card in the clinics row. The row is
-    // the one below, so take the second.
-    await tester.tap(find.text('عيادة سمايل').at(1));
+    // The clinic's name appears once now: the next-appointment card carries
+    // the doctor's specialty under their name, not the centre's name.
+    await tester.tap(find.text('عيادة سمايل').first);
     await settle(tester);
     expect(find.text('Dental checkup'), findsOneWidget);
     expect(find.text('EGP 350'), findsOneWidget);

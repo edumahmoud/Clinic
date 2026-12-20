@@ -18,6 +18,7 @@ class AppointmentView {
     this.doctorId,
     this.doctorGender,
     this.doctorPhotoUrl,
+    this.doctorSpecialty,
   });
 
   final Appointment appointment;
@@ -28,6 +29,11 @@ class AppointmentView {
   final String? doctorId;
   final String? doctorGender;
   final String? doctorPhotoUrl;
+
+  /// The doctor's own specialty, from the booking's `doctor_specialty` and
+  /// then from the offering. It is what sits under the doctor's name: the
+  /// centre's name belongs to the page's header, not under a person's name.
+  final String? doctorSpecialty;
 }
 
 class AppointmentPresenter {
@@ -86,6 +92,7 @@ class AppointmentPresenter {
       doctorId: offering?.doctorProfileId ?? appointment.doctorProfileId,
       doctorGender: offering?.doctorGender,
       doctorPhotoUrl: appointment.doctorPhotoUrl ?? offering?.doctorPhotoUrl,
+      doctorSpecialty: appointment.doctorSpecialty ?? offering?.doctorSpecialty,
     );
   }
 

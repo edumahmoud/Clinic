@@ -63,4 +63,51 @@ void main() {
     expect((photo.width - photo.height).abs(), lessThan(0.5));
     expect(photo.width, greaterThanOrEqualTo(40));
   });
+
+  testWidgets('the line under the doctor is their specialty, not the centre', (
+    tester,
+  ) async {
+    final harness = Harness(backend: FakeBackend());
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    final view = AppointmentView(
+      appointment: Appointment.fromJson(FakeBackend().appointment()),
+      providerName: 'مركز إتقان لطب الأسنان',
+      doctorName: 'د. بيير إيهاب',
+      doctorSpecialty: 'جراحة',
+      serviceName: 'كشف',
+    );
+    await tester.pumpWidget(
+      harness.screen(
+        Scaffold(body: NextAppointmentCard(view: view, onOpen: () {})),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('جراحة'), findsOneWidget);
+    expect(find.text('مركز إتقان لطب الأسنان'), findsNothing);
+  });
+
+  testWidgets('with no specialty the line goes instead of the centre name', (
+    tester,
+  ) async {
+    final harness = Harness(backend: FakeBackend());
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    final view = AppointmentView(
+      appointment: Appointment.fromJson(FakeBackend().appointment()),
+      providerName: 'مركز إتقان لطب الأسنان',
+      doctorName: 'د. بيير إيهاب',
+      serviceName: 'كشف',
+    );
+    await tester.pumpWidget(
+      harness.screen(
+        Scaffold(body: NextAppointmentCard(view: view, onOpen: () {})),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('مركز إتقان لطب الأسنان'), findsNothing);
+    expect(find.text('د. بيير إيهاب'), findsOneWidget);
+  });
 }
