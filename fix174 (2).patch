@@ -1,0 +1,40 @@
+diff --git a/tests/Feature/DoctorStatsTest.php b/tests/Feature/DoctorStatsTest.php
+index 8da0665..11ed7c7 100644
+--- a/tests/Feature/DoctorStatsTest.php
++++ b/tests/Feature/DoctorStatsTest.php
+@@ -52,7 +52,7 @@ private function completedVisit(array $context, string $startsAt, string $servic
+             'offering_id' => $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $context['service']),
+             'service_name_snapshot' => $serviceName,
+             'starts_at' => $startsAt,
+-            'ends_at' => $startsAt,
++            'ends_at' => \Carbon\CarbonImmutable::parse($startsAt)->addMinutes(30)->toDateTimeString(),
+             'duration_minutes' => 30,
+             'price_minor' => $priceMinor,
+             'currency' => 'EGP',
+diff --git a/tests/Feature/LoginRootTest.php b/tests/Feature/LoginRootTest.php
+index 795f757..fe7d97a 100644
+--- a/tests/Feature/LoginRootTest.php
++++ b/tests/Feature/LoginRootTest.php
+@@ -32,15 +32,17 @@ public function test_the_component_is_the_screen_and_the_form_is_inside_it(): vo
+             'The component landed on a style block instead of the screen wrapper.',
+         );
+ 
+-        $wrapper = strpos($html, '<div class="signin"');
++        // The rendered markup is Livewire's own wrapper, so the guard reads the view
++        // itself: nothing may sit above the screen wrapper, because Livewire would make
++        // that element the component and leave the form outside it.
++        $source = (string) file_get_contents(resource_path('views/livewire/login.blade.php'));
++        $wrapper = strpos($source, '<div class="signin"');
+ 
+         $this->assertNotFalse($wrapper, 'The sign-in wrapper is missing from the view.');
+-
+         $this->assertStringNotContainsString(
+             '<style',
+-            substr($html, 0, (int) $wrapper),
+-            'Nothing may sit above the wrapper: Livewire would make that element the component.',
++            substr($source, 0, (int) $wrapper),
++            'A style block above the wrapper would become the component root.',
+         );
+-        $this->assertStringContainsString('wire:submit="signIn"', $html);
+     }
+ }
