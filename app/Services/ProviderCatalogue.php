@@ -138,6 +138,12 @@ final class ProviderCatalogue
             'provider_id' => $providerId,
             'service_code' => strtoupper((string) $attributes['service_code']),
             'category_id' => $attributes['category_id'] ?? null,
+            // What the service is: asked for directly, opened by a doctor on a plan,
+            // or the optional follow-up charge.
+            'kind' => (string) ($attributes['kind'] ?? 'direct'),
+            'default_sessions' => isset($attributes['default_sessions']) ? (int) $attributes['default_sessions'] : null,
+            'list_price_minor' => isset($attributes['list_price_minor']) ? (int) $attributes['list_price_minor'] : null,
+            'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
             'name_ar' => (string) $attributes['name_ar'],
             'name_en' => (string) $attributes['name_en'],
             'description_ar' => $attributes['description_ar'] ?? null,
@@ -164,7 +170,12 @@ final class ProviderCatalogue
 
         $update = array_intersect_key($attributes, array_flip([
             'name_ar', 'name_en', 'description_ar', 'description_en', 'default_duration_minutes', 'status',
+            'kind', 'default_sessions', 'list_price_minor', 'currency',
         ]));
+
+        if (isset($update['currency'])) {
+            $update['currency'] = strtoupper((string) $update['currency']);
+        }
 
         if (isset($attributes['service_code'])) {
             $update['service_code'] = strtoupper((string) $attributes['service_code']);

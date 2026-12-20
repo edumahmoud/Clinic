@@ -114,6 +114,36 @@
         </div>
 
         <div class="card">
+            <div class="card-head"><h2>{{ __('app.admin.specialties') }}</h2></div>
+
+            @if ($specialties === [])
+                <div class="card-body"><p class="muted small">{{ __('app.admin.no_specialties') }}</p></div>
+            @else
+                <div class="card-body">
+                    <ul class="muted small">
+                        @foreach ($specialties as $specialty)
+                            <li wire:key="specialty-{{ $specialty['id'] }}">{{ $specialty['name'] }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <form class="card-body" wire:submit="addSpecialty" novalidate>
+                <div class="form-grid">
+                    <div class="field @error('specialtyName') has-error @enderror">
+                        <label for="specialtyName">{{ __('app.admin.specialty') }}</label>
+                        <input id="specialtyName" type="text" wire:model="specialtyName"
+                               placeholder="{{ __('app.admin.specialty_hint') }}">
+                        @error('specialtyName') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button data-guard wire:target="addSpecialty" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_specialty') }}</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
             <div class="card-head"><h2>{{ __('app.admin.services') }}</h2></div>
 
             @if ($services === [])
@@ -125,7 +155,9 @@
                             <th>{{ __('app.admin.code') }}</th>
                             <th>{{ __('app.admin.name_ar') }}</th>
                             <th>{{ __('app.admin.name_en') }}</th>
+                            <th>{{ __('app.admin.service_kind') }}</th>
                             <th>{{ __('app.admin.duration') }}</th>
+                            <th>{{ __('app.admin.service_price') }}</th>
                             <th>{{ __('app.status') }}</th>
                         </tr>
                     </thead>
@@ -135,7 +167,9 @@
                                 <td data-label="{{ __('app.admin.code') }}">{{ $service['code'] }}</td>
                                 <td data-label="{{ __('app.admin.name_ar') }}">{{ $service['name_ar'] }}</td>
                                 <td data-label="{{ __('app.admin.name_en') }}">{{ $service['name_en'] }}</td>
+                                <td data-label="{{ __('app.admin.service_kind') }}">{{ __('app.admin.service_kinds.'.$service['kind']) }}</td>
                                 <td class="num" data-label="{{ __('app.admin.duration') }}">{{ $service['duration'] }}</td>
+                                <td class="num" data-label="{{ __('app.admin.service_price') }}">{{ $service['price'] ?? '—' }}</td>
                                 <td>
                                     <x-ui.badge :variant="$service['status'] === 'active' ? 'ok' : 'neutral'">
                                         {{ __('app.statuses.'.$service['status']) }}
@@ -168,6 +202,30 @@
                         <label for="serviceDuration">{{ __('app.admin.duration') }}</label>
                         <input id="serviceDuration" type="number" wire:model="serviceDuration">
                         @error('serviceDuration') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('serviceKind') has-error @enderror">
+                        <label for="serviceKind">{{ __('app.admin.service_kind') }}</label>
+                        <select id="serviceKind" wire:model="serviceKind">
+                            <option value="direct">{{ __('app.admin.service_kinds.direct') }}</option>
+                            <option value="treatment">{{ __('app.admin.service_kinds.treatment') }}</option>
+                            <option value="followup">{{ __('app.admin.service_kinds.followup') }}</option>
+                        </select>
+                        @error('serviceKind') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('servicePrice') has-error @enderror">
+                        <label for="servicePrice">{{ __('app.admin.service_price') }}</label>
+                        <input id="servicePrice" type="number" step="0.01" min="0" wire:model="servicePrice">
+                        @error('servicePrice') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('serviceSessions') has-error @enderror">
+                        <label for="serviceSessions">{{ __('app.admin.service_sessions') }}</label>
+                        <input id="serviceSessions" type="number" min="1" max="60" wire:model="serviceSessions">
+                        @error('serviceSessions') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('serviceDescription') has-error @enderror">
+                        <label for="serviceDescription">{{ __('app.admin.service_description') }}</label>
+                        <input id="serviceDescription" type="text" wire:model="serviceDescription" maxlength="500">
+                        @error('serviceDescription') <span class="error">{{ $message }}</span> @enderror
                     </div>
                 </div>
                 <div class="form-actions">
@@ -396,6 +454,23 @@
                                wire:model="memberLicense" placeholder="{{ __('app.admin.license_hint') }}">
                         @error('memberLicense') <span class="error">{{ $message }}</span> @enderror
                     </div>
+                    @if ($memberRole === 'doctor')
+                        <div class="field @error('memberSpecialtyId') has-error @enderror">
+                            <label for="memberSpecialtyId">{{ __('app.admin.specialty') }}</label>
+                            <select id="memberSpecialtyId" wire:model="memberSpecialtyId">
+                                <option value="">{{ __('app.admin.specialty_none') }}</option>
+                                @foreach ($specialties as $specialty)
+                                    <option value="{{ $specialty['id'] }}">{{ $specialty['name'] }}</option>
+                                @endforeach
+                            </select>
+                            @error('memberSpecialtyId') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field @error('memberNewSpecialty') has-error @enderror">
+                            <label for="memberNewSpecialty">{{ __('app.admin.specialty_new') }}</label>
+                            <input id="memberNewSpecialty" type="text" wire:model="memberNewSpecialty">
+                            @error('memberNewSpecialty') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                    @endif
                     <button data-guard wire:target="addMember" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
                 </div>
             </form>

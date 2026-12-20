@@ -64,6 +64,32 @@ final class ClinicAdmin extends Component
     #[Validate('required|integer|min:5|max:240')]
     public int $serviceDuration = 30;
 
+    /** What the service is: asked for directly, opened by a doctor, or the follow-up charge. */
+    #[Validate('required|string|in:direct,treatment,followup')]
+    public string $serviceKind = 'direct';
+
+    /** The centre's own price for the service, in pounds. Empty leaves it unpriced. */
+    #[Validate('nullable|numeric|min:0|max:1000000')]
+    public string $servicePrice = '';
+
+    /** How many visits the service takes. Empty means it is not counted. */
+    #[Validate('nullable|integer|min:1|max:60')]
+    public string $serviceSessions = '';
+
+    #[Validate('nullable|string|max:500')]
+    public string $serviceDescription = '';
+
+    /** A speciality the centre names for itself, added from this screen. */
+    #[Validate('required|string|min:2|max:120')]
+    public string $specialtyName = '';
+
+    /** The speciality a new doctor holds, picked from the centre's list... */
+    public string $memberSpecialtyId = '';
+
+    /** ...or typed here, in which case it joins the list. */
+    #[Validate('nullable|string|max:120')]
+    public string $memberNewSpecialty = '';
+
     #[Validate('required|string|email:rfc|max:254')]
     public string $memberEmail = '';
 
@@ -220,6 +246,10 @@ final class ClinicAdmin extends Component
             'serviceNameAr' => ['required', 'string', 'min:2', 'max:120'],
             'serviceNameEn' => ['required', 'string', 'min:2', 'max:120'],
             'serviceDuration' => ['required', 'integer', 'min:5', 'max:240'],
+            'serviceKind' => ['required', 'string', 'in:direct,treatment,followup'],
+            'servicePrice' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'serviceSessions' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'serviceDescription' => ['nullable', 'string', 'max:500'],
         ]);
 
         try {
@@ -228,6 +258,12 @@ final class ClinicAdmin extends Component
                 'name_ar' => $this->serviceNameAr,
                 'name_en' => $this->serviceNameEn,
                 'default_duration_minutes' => $this->serviceDuration,
+                'kind' => $this->serviceKind,
+                'description_ar' => trim($this->serviceDescription) === '' ? null : trim($this->serviceDescription),
+                'default_sessions' => trim($this->serviceSessions) === '' ? null : (int) $this->serviceSessions,
+                'list_price_minor' => trim($this->servicePrice) === ''
+                    ? null
+                    : (int) round(((float) $this->servicePrice) * 100),
             ]);
         } catch (QueryException) {
             $this->refusal = __('app.admin.duplicate');
@@ -239,6 +275,48 @@ final class ClinicAdmin extends Component
         $this->serviceCode = '';
         $this->serviceNameAr = '';
         $this->serviceNameEn = '';
+        $this->serviceKind = 'direct';
+        $this->servicePrice = '';
+        $this->serviceSessions = '';
+        $this->serviceDescription = '';
+    }
+
+    /**
+     * The centre names its own specialities: the list is the centre's, so a new one is
+     * typed here and is offered to the next doctor without a release.
+     */
+    public function addSpecialty(): void
+    {
+        if (! $this->claimOnce('add-specialty')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+        $this->resetFor = null;
+
+        $this->validate(['specialtyName' => ['required', 'string', 'min:2', 'max:120']]);
+
+        $name = trim($this->specialtyName);
+
+        if (DB::table('specialties')->where('provider_id', $this->provider)->where('name', $name)->exists()) {
+            $this->refusal = __('app.admin.specialty_exists');
+
+            return;
+        }
+
+        DB::table('specialties')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $this->provider,
+            'name' => $name,
+            'sort_order' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->notice = __('app.admin.specialty_added');
+        $this->specialtyName = '';
     }
 
     /**
@@ -271,6 +349,8 @@ final class ClinicAdmin extends Component
             'memberPassword' => ['required', 'string', 'min:12'],
             'memberRole' => ['required', 'string', 'in:provider_supervisor,doctor,booking_employee'],
             'memberLicense' => ['nullable', 'string', 'digits_between:4,60', 'required_if:memberRole,doctor'],
+            'memberSpecialtyId' => ['nullable', 'string', 'uuid'],
+            'memberNewSpecialty' => ['nullable', 'string', 'max:120'],
         ]);
 
         $user = Auth::guard('web')->user();
@@ -317,6 +397,19 @@ final class ClinicAdmin extends Component
                 && DB::table('doctor_profiles')->where('user_id', $doctorUserId)->doesntExist()) {
                 (new DoctorRegistration)->register($doctorUserId, $license);
             }
+
+            $specialtyId = $this->resolveSpecialty();
+
+            if ($specialtyId !== null && $doctorUserId !== '') {
+                $doctorProfileId = DB::table('doctor_profiles')->where('user_id', $doctorUserId)->value('id');
+
+                if (is_string($doctorProfileId)) {
+                    DB::table('doctor_affiliations')
+                        ->where('provider_id', $this->provider)
+                        ->where('doctor_profile_id', $doctorProfileId)
+                        ->update(['specialty_id' => $specialtyId, 'updated_at' => now()]);
+                }
+            }
         }
 
         // The same trail the API writes: who created which account, and what it can do.
@@ -336,6 +429,45 @@ final class ClinicAdmin extends Component
         $this->memberEmail = '';
         $this->memberPassword = '';
         $this->memberLicense = '';
+        $this->memberSpecialtyId = '';
+        $this->memberNewSpecialty = '';
+    }
+
+    /**
+     * The speciality the manager picked, or the one they typed: a new name joins the
+     * centre's list first, so the next doctor finds it there.
+     */
+    private function resolveSpecialty(): ?string
+    {
+        $new = trim($this->memberNewSpecialty);
+
+        if ($new !== '') {
+            $existing = DB::table('specialties')
+                ->where('provider_id', $this->provider)
+                ->where('name', $new)
+                ->value('id');
+
+            if (is_string($existing)) {
+                return $existing;
+            }
+
+            $id = (string) Str::uuid();
+            $now = now();
+
+            DB::table('specialties')->insert([
+                'id' => $id,
+                'provider_id' => $this->provider,
+                'name' => $new,
+                'sort_order' => 0,
+                'is_active' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return $id;
+        }
+
+        return $this->memberSpecialtyId === '' ? null : $this->memberSpecialtyId;
     }
 
     /**
@@ -661,7 +793,10 @@ final class ClinicAdmin extends Component
         $services = DB::table('provider_services')
             ->where('provider_id', $this->provider)
             ->orderBy('service_code')
-            ->get(['id', 'service_code', 'name_ar', 'name_en', 'default_duration_minutes', 'status'])
+            ->get([
+                'id', 'service_code', 'name_ar', 'name_en', 'default_duration_minutes', 'status',
+                'kind', 'default_sessions', 'list_price_minor', 'currency',
+            ])
             ->map(static fn (object $row): array => [
                 'id' => (string) $row->id,
                 'code' => (string) $row->service_code,
@@ -669,6 +804,23 @@ final class ClinicAdmin extends Component
                 'name_en' => (string) $row->name_en,
                 'duration' => (int) $row->default_duration_minutes,
                 'status' => (string) $row->status,
+                'kind' => (string) $row->kind,
+                'sessions' => $row->default_sessions === null ? null : (int) $row->default_sessions,
+                'price' => $row->list_price_minor === null
+                    ? null
+                    : number_format(((int) $row->list_price_minor) / 100, 2).' '.((string) $row->currency),
+            ])
+            ->all();
+
+        $specialties = DB::table('specialties')
+            ->where('provider_id', $this->provider)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'is_active'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'name' => (string) $row->name,
+                'active' => (bool) $row->is_active,
             ])
             ->all();
 
@@ -705,6 +857,7 @@ final class ClinicAdmin extends Component
         return view('livewire.clinic-admin', [
             'branches' => $branches,
             'services' => $services,
+            'specialties' => $specialties,
             'members' => $members,
             'offerings' => $offerings,
         ]);
