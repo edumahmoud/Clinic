@@ -12,9 +12,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * A patient cancelling their own appointment.
  *
- * The state machine stays BookingService's: this adds the one rule the patient
- * portal promises and the clinic desk does not need — a patient may cancel up to
- * six hours before the visit, and after that the clinic is told instead.
+ * The state machine stays BookingService's. A patient may cancel at any time; inside
+ * the clinic's window the cancellation is marked late, which is the record the desk and
+ * the doctor read next to the no-shows. Refusing it would lose the slot silently.
  */
 final class PatientCancellation
 {
@@ -43,9 +43,10 @@ final class PatientCancellation
 
         $startsAt = CarbonImmutable::parse((string) $row->starts_at, 'UTC');
 
-        if ($startsAt->subHours(self::windowHours())->isPast()) {
-            return new BookingResult('conflict', null, 'cancellation_window_closed');
-        }
+        // Inside the window the cancellation still goes through: a refused patient walks
+        // away without telling anyone and the slot is lost in silence. It is recorded as
+        // late instead, and that record is what the desk and the doctor decide on.
+        $late = $startsAt->subHours(self::windowHours())->isPast();
 
         $providerId = (string) $row->provider_id;
 
@@ -61,6 +62,13 @@ final class PatientCancellation
         // voided so the desk never chases it; what they have paid is not voided under
         // them, it stays on the obligation for the refund desk to return.
         if ($result->status === 'cancelled_by_patient') {
+            if ($late) {
+                DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->update(['late_cancelled_at' => now()]);
+            }
+
             $this->releaseWhatIsOwed($providerId, $appointmentId, (string) $user->id);
         }
 

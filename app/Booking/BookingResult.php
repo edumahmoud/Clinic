@@ -48,6 +48,8 @@ final readonly class BookingResult
         // One visit at a time with one doctor: the second booking would be a duplicate
         // the desk has to reconcile, so the patient is asked to cancel the first.
         'already_booked_with_doctor' => 'عندك موعد قادم مع الدكتور ده. الغيه الأول وبعدين احجز.',
+        // A booking made too close to the visit is one the clinic cannot plan for.
+        'online_booking_too_soon' => 'الحجز أونلاين لازم يكون قبل الموعد بـ٤٨ ساعة على الأقل. لو محتاج أقرب من كده كلم المركز.',
     ];
 
     public function __construct(

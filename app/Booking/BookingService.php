@@ -180,6 +180,17 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_in_the_past');
                 }
 
+                // A patient books far enough ahead that the clinic can plan the day. The
+                // desk and the doctor book same-day: they are the ones taking the call.
+                if ($actorRole === AppointmentHistory::PATIENT) {
+                    $lead = max(0, (int) config('clinic.online_booking_lead_hours', 48));
+                    $slotStart = CarbonImmutable::parse((string) $lockedRow['starts_at'], 'UTC');
+
+                    if ($slotStart->lessThan(now()->addHours($lead))) {
+                        return new BookingResult('slot_unavailable', null, 'online_booking_too_soon');
+                    }
+                }
+
                 // The slot's own schedule version has to be the published one: republishing
                 // a doctor's week retires the old slots, and a stale id must not book a time
                 // the clinic no longer works.
