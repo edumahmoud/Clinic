@@ -166,6 +166,40 @@ final class TreatmentPlans
     }
 
     /**
+     * What was paid on the visit comes off what the item still owes.
+     *
+     * One treatment, one price: the money already taken is credited to the item, and an
+     * item whose price is covered is no longer owed rather than left open for the desk to
+     * collect a second time.
+     */
+    private function carryPaidAmountOntoItem(string $providerId, string $planItemId, int $paidMinor): void
+    {
+        $itemObligation = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('plan_item_id', $planItemId)
+            ->where('state', 'unpaid')
+            ->orderBy('created_at')
+            ->first(['id', 'amount_minor', 'price_minor']);
+
+        if ($itemObligation === null) {
+            return;
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $itemObligation;
+        $remaining = max(0, (int) $row['amount_minor'] - $paidMinor);
+
+        DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('id', (string) $row['id'])
+            ->update([
+                'amount_minor' => $remaining,
+                'state' => $remaining === 0 ? 'paid' : 'unpaid',
+                'updated_at' => now(),
+            ]);
+    }
+
+    /**
      * A patient this centre is treating: at least one visit that was not cancelled.
      *
      * A cancelled visit is not a relationship — the patient never came — so it does not
@@ -273,16 +307,26 @@ final class TreatmentPlans
         if ($obligation !== null) {
             /** @var array<string, mixed> $row */
             $row = (array) $obligation;
-            $taken = DB::table('payment_transactions')
+
+            $paid = (int) DB::table('payment_transactions')
                 ->where('provider_id', $providerId)
                 ->where('obligation_id', (string) $row['id'])
-                ->exists();
+                ->sum('amount_minor');
 
-            if (! $taken && (string) $row['state'] === 'unpaid') {
+            if ($paid === 0 && (string) $row['state'] === 'unpaid') {
                 DB::table('payment_obligations')
                     ->where('provider_id', $providerId)
                     ->where('id', (string) $row['id'])
                     ->delete();
+            }
+
+            // The visit already paid for is the item's session, so that money is the
+            // item's money. The item's own obligation was opened at the full price when
+            // the item was added, and leaving it there means the desk collects the same
+            // treatment twice: what was paid on the visit is taken off it, and an item
+            // that is fully paid stops being owed at all.
+            if ($paid > 0) {
+                $this->carryPaidAmountOntoItem($providerId, $planItemId, $paid);
             }
         }
     }
