@@ -35,6 +35,9 @@ final class ReceptionBooking extends Component
 
     public string $provider = '';
 
+    /** The branch the desk is booking into, when it is a branch desk. */
+    public ?string $branch = null;
+
     /** What the desk typed into the patient search. */
     public string $search = '';
 
@@ -64,9 +67,10 @@ final class ReceptionBooking extends Component
 
     public ?string $reference = null;
 
-    public function mount(string $provider): void
+    public function mount(string $provider, ?string $branch = null): void
     {
         $this->provider = $provider;
+        $this->branch = $branch === '' ? null : $branch;
 
         abort_unless($this->mayBook(), 403, 'branch_scope_forbidden');
 
@@ -297,6 +301,8 @@ final class ReceptionBooking extends Component
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
             ->where('o.provider_id', $this->provider)
             ->where('o.status', 'active')
+            // A branch desk is offered its own branch's services, not the centre's.
+            ->when($this->branch !== null, fn ($query) => $query->where('o.branch_id', $this->branch))
             ->orderBy('s.name_ar')
             ->get([
                 'o.id',
@@ -331,8 +337,10 @@ final class ReceptionBooking extends Component
 
         $access = new ProviderAccess((string) $user->id);
 
-        return $access->hasRole($this->provider, 'provider_supervisor')
-            || $access->hasCapability($this->provider, 'operations');
+        // The branch is part of the question: a branch receptionist may book into their
+        // own branch and not another, and a provider-wide member is checked the same way
+        // rather than skipped.
+        return $access->mayActOnBranch($this->provider, 'operations', $this->branch);
     }
 
     private function actorId(): string

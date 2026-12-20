@@ -575,6 +575,10 @@ final class ReceptionDesk extends Component
             'branchName' => $names['branch'],
             'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
             'presence' => $presence,
+            // The link is drawn only where the press would be allowed: a button that
+            // answers 403 is worse than no button.
+            'canBook' => $user instanceof User
+                && (new ProviderAccess((string) $user->id))->mayActOnBranch($this->provider, 'operations', $this->branch),
         ]);
     }
 
