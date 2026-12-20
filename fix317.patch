@@ -1,0 +1,19 @@
+diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
+index d7fdaa1..1f15ee2 100644
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -145,12 +145,12 @@ final class ClinicAdmin extends Component
+     public bool $offeringAllServices = false;
+ 
+     /** The picture being uploaded for an existing service, and which service it is for. */
+-    public $servicePhoto = null;
++    public mixed $servicePhoto = null;
+ 
+     public string $photoService = '';
+ 
+     /** The picture the add-service form carries, saved with the service it belongs to. */
+-    public $newServicePhoto = null;
++    public mixed $newServicePhoto = null;
+ 
+     /** How the logo appears on the sign-in page: the centre's choice, not the screen's. */
+     public string $logoSize = 'medium';
