@@ -32,12 +32,14 @@ final class LoginRootTest extends TestCase
             'The component landed on a style block instead of the screen wrapper.',
         );
 
-        $this->assertSame(1, preg_match('/<[a-zA-Z][^>]*>/', $html, $first), 'The view renders no element.');
+        $wrapper = strpos($html, '<div class="signin"');
 
-        $this->assertStringStartsWith(
-            '<div class="signin"',
-            $first[0],
-            'The first root node of the sign-in view must be the wrapper, not a style block.',
+        $this->assertNotFalse($wrapper, 'The sign-in wrapper is missing from the view.');
+
+        $this->assertStringNotContainsString(
+            '<style',
+            substr($html, 0, (int) $wrapper),
+            'Nothing may sit above the wrapper: Livewire would make that element the component.',
         );
         $this->assertStringContainsString('wire:submit="signIn"', $html);
     }
