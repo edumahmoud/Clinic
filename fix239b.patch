@@ -1,0 +1,61 @@
+--- a/tests/Feature/Web/SettingsScreenTest.php
++++ b/tests/Feature/Web/SettingsScreenTest.php
+@@ -8,6 +8,7 @@
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
+ use Livewire\Livewire;
+ use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+@@ -28,7 +29,7 @@
+ 
+         $this->get('/app/settings')
+             ->assertOk()
+-            ->assertSee('id="logoSize"', false)
++            ->assertSee('wire:submit="saveLogo"', false)
+             ->assertDontSee('id="serviceCode"', false)
+             ->assertSee('/app/settings/branches', false);
+     }
+@@ -39,7 +40,7 @@
+         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+ 
+         $sections = [
+-            'clinic' => 'id="logoSize"',
++            'clinic' => 'wire:submit="saveLogo"',
+             'branches' => 'id="branchCode"',
+             'specialties' => 'id="specialtyName"',
+             'services' => 'id="serviceCode"',
+@@ -67,7 +68,7 @@
+ 
+         $this->get('/app/admin/'.$provider)
+             ->assertOk()
+-            ->assertSee('id="logoSize"', false)
++            ->assertSee('wire:submit="saveLogo"', false)
+             ->assertSee('id="branchCode"', false)
+             ->assertSee('id="serviceCode"', false)
+             ->assertSee('id="reminderHours"', false);
+@@ -110,4 +111,23 @@
+             (string) DB::table('providers')->where('id', $provider)->value('reminder_hours')
+         );
+     }
++
++    private function supervisorFor(string $providerId): string
++    {
++        $userId = $this->makeUser();
++        $membershipId = $this->makeMembership($providerId, $userId);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membershipId,
++            'role' => 'provider_supervisor',
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $userId;
++    }
+ }
