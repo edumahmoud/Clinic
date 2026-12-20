@@ -29,13 +29,10 @@ return [
     // How late a patient may cancel their own visit. The clinic's rule, not the code's.
     // The clinic's own rule: a patient may cancel or move a visit until two hours
     // before it. After that the doctor's day is planned and the phone is the only way.
-    // A day's notice is what a clinic can plan around; two hours is a slot nobody can
-    // fill. Inside the window a patient may still cancel, but it is recorded as late.
-    'cancellation_window_hours' => (int) env('CLINIC_CANCELLATION_WINDOW_HOURS', 24),
-    'reschedule_window_hours' => (int) env('CLINIC_RESCHEDULE_WINDOW_HOURS', 24),
-    // An online booking has to be far enough ahead that the day can be planned. The
-    // desk and the doctor are not bound by it: they are the ones taking the call.
-    'online_booking_lead_hours' => (int) env('CLINIC_ONLINE_BOOKING_LEAD_HOURS', 48),
+    // Six hours: after that the call centre is confirming the visit and the day is
+    // already being planned, so the phone is the way to change it.
+    'cancellation_window_hours' => (int) env('CLINIC_CANCELLATION_WINDOW_HOURS', 6),
+    'reschedule_window_hours' => (int) env('CLINIC_RESCHEDULE_WINDOW_HOURS', 6),
 
     // What the sign-in screen calls the centre before anybody has signed in. The
     // centre's own row is the authority everywhere behind the door; this is the one
