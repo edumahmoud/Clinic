@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "logo2.patch",
-  "commit_message": "Serve the centre logo from one URL and fix two phpstan offsets",
+  "patch_file": "first-signin2.patch",
+  "commit_message": "Run the first sign-in patch",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 150
+  "attempt": 151
 }
