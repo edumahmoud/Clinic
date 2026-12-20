@@ -1,0 +1,257 @@
+--- a/app/Services/ProviderStaff.php
++++ b/app/Services/ProviderStaff.php
+@@ -50,6 +50,13 @@
+         $memberships = DB::table('provider_memberships as m')
+             ->join('users as u', 'u.id', '=', 'm.user_id')
+             ->leftJoin('doctor_profiles as d', 'd.user_id', '=', 'm.user_id')
++            // A doctor's specialty is the clinic's own list, held on the affiliation:
++            // the team list names it next to the doctor, so it comes with the row.
++            ->leftJoin('doctor_affiliations as a', function ($join) use ($providerId): void {
++                $join->on('a.doctor_profile_id', '=', 'd.id')
++                    ->where('a.provider_id', '=', $providerId);
++            })
++            ->leftJoin('specialties as sp', 'sp.id', '=', 'a.specialty_id')
+             ->where('m.provider_id', $providerId)
+             ->orderBy('u.name')
+             ->get([
+@@ -62,6 +69,7 @@
+                 'u.email',
+                 'd.license_number',
+                 'm.job_title',
++                'sp.name as specialty',
+             ]);
+ 
+         $ids = $memberships->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
+@@ -87,6 +95,7 @@
+                 ],
+                 'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
+                 'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
++                'specialty' => $member['specialty'] === null ? null : (string) $member['specialty'],
+                 'status' => (string) $member['status'],
+                 'roles' => $roles[$id] ?? [],
+                 'capabilities' => $capabilities[$id] ?? [],
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -119,6 +119,9 @@
+     /** What the clinic calls the post: reception, call centre, or a name of its own. */
+     public string $memberJobTitle = 'استقبال';
+ 
++    /** Which role the team list is narrowed to: `all`, or one of the roles below. */
++    public string $teamFilter = 'all';
++
+     /** How the logo appears on the sign-in page: the centre's choice, not the screen's. */
+     public string $logoSize = 'medium';
+ 
+@@ -1036,6 +1039,23 @@
+ 
+         $members = (new ProviderStaff)->members($this->provider);
+ 
++        // The team is one list in categories: the manager narrows it to the doctors, the
++        // desk or the supervisors instead of reading every name to find one.
++        $teamCounts = ['all' => count($members)];
++
++        foreach ($members as $member) {
++            foreach ($member['roles'] as $role) {
++                $teamCounts[$role] = ($teamCounts[$role] ?? 0) + 1;
++            }
++        }
++
++        $team = $this->teamFilter === 'all'
++            ? $members
++            : array_values(array_filter(
++                $members,
++                fn (array $member): bool => in_array($this->teamFilter, $member['roles'], true),
++            ));
++
+         $offerings = DB::table('doctor_service_branches as o')
+             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+             ->leftJoin('branches as b', 'b.id', '=', 'o.branch_id')
+@@ -1069,6 +1089,9 @@
+             'services' => $services,
+             'specialties' => $specialties,
+             'members' => $members,
++            'team' => $team,
++            'teamCounts' => $teamCounts,
++            'teamFilter' => $this->teamFilter,
+             'offerings' => $offerings,
+             'section' => $this->section,
+             'sectionHeading' => $this->sectionHeading(),
+--- a/resources/views/livewire/clinic-admin.blade.php
++++ b/resources/views/livewire/clinic-admin.blade.php
+@@ -323,6 +323,20 @@
+             @if ($members === [])
+                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_staff') }}</p></div>
+             @else
++                <div class="card-body tight">
++                    <div class="row wrap">
++                        @foreach (['all', 'doctor', 'booking_employee', 'provider_supervisor'] as $key)
++                            <button type="button" class="btn btn-sm {{ $teamFilter === $key ? '' : 'btn-secondary' }}"
++                                    wire:click="$set('teamFilter', '{{ $key }}')">
++                                {{ $key === 'all' ? __('app.admin.team_all') : __('app.roles.'.$key) }}
++                                <span class="num">{{ $teamCounts[$key] ?? 0 }}</span>
++                            </button>
++                        @endforeach
++                    </div>
++                </div>
++                @if ($team === [])
++                    <div class="card-body"><p class="muted small">{{ __('app.admin.team_none') }}</p></div>
++                @else
+                 <div class="table-wrap"><table class="table">
+                     <thead>
+                         <tr>
+@@ -334,9 +348,14 @@
+                         </tr>
+                     </thead>
+                     <tbody>
+-                        @foreach ($members as $member)
++                        @foreach ($team as $member)
+                             <tr wire:key="member-{{ $member['membership_id'] }}">
+-                                <td>{{ $member['user']['name'] ?? '—' }}</td>
++                                <td>
++                                    {{ $member['user']['name'] ?? '—' }}
++                                    @if (($member['specialty'] ?? null) !== null)
++                                        <br><small class="muted">{{ $member['specialty'] }}</small>
++                                    @endif
++                                </td>
+                                 <td>{{ $member['user']['email'] ?? '—' }}</td>
+                                 <td>
+                                     <span class="row wrap">
+@@ -381,6 +400,7 @@
+                         @endforeach
+                     </tbody>
+                 </table></div>
++                @endif
+             @endif
+ 
+             @if ($editing !== null)
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -321,6 +321,8 @@
+         'no_staff' => 'لا يوجد أعضاء غيرك.',
+         'add_member' => 'إضافة عضو',
+         'job_title' => 'المسمى الوظيفي',
++        'team_all' => 'الكل',
++        'team_none' => 'مفيش حد في الفئة دي.',
+         'job_title_hint' => 'استقبال أو كول سنتر أو أي مسمى تاني',
+         'job_titles' => [
+             'reception' => 'استقبال',
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -321,6 +321,8 @@
+         'no_staff' => 'مفيش أعضاء غيرك.',
+         'add_member' => 'ضيف عضو',
+         'job_title' => 'المسمى الوظيفي',
++        'team_all' => 'الكل',
++        'team_none' => 'مفيش حد في الفئة دي.',
+         'job_title_hint' => 'استقبال أو كول سنتر أو أي مسمى تاني',
+         'job_titles' => [
+             'reception' => 'استقبال',
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -321,6 +321,8 @@
+         'no_staff' => 'No members besides you.',
+         'add_member' => 'Add a member',
+         'job_title' => 'Job title',
++        'team_all' => 'All',
++        'team_none' => 'Nobody in this category.',
+         'job_title_hint' => 'Reception, call centre, or any title of your own',
+         'job_titles' => [
+             'reception' => 'Reception',
+--- /dev/null
++++ b/tests/Feature/Web/TeamFilterTest.php
+@@ -0,0 +1,95 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Web;
++
++use App\Livewire\ClinicAdmin;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The team list is one list in categories: everyone, the doctors, the desk.
++ *
++ * A doctor carries the specialty the clinic gave them, so the manager reading the list
++ * knows what each one does without opening their profile.
++ */
++final class TeamFilterTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_manager_narrows_the_team_to_one_category(): void
++    {
++        $provider = $this->makeProvider();
++        $manager = $this->member($provider, 'provider_supervisor', 'Mona Manager');
++        $this->doctor($provider, 'Dr Nour', 'تقويم');
++        $this->member($provider, 'booking_employee', 'Sara Reception');
++
++        $this->actingAs(User::query()->findOrFail($manager));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->assertSee('Dr Nour')
++            ->assertSee('Sara Reception')
++            ->assertSee('تقويم')
++            ->set('teamFilter', 'doctor')
++            ->assertSee('Dr Nour')
++            ->assertDontSee('Sara Reception')
++            ->set('teamFilter', 'booking_employee')
++            ->assertSee('Sara Reception')
++            ->assertDontSee('Dr Nour')
++            ->set('teamFilter', 'all')
++            ->assertSee('Dr Nour')
++            ->assertSee('Sara Reception');
++    }
++
++    private function member(string $providerId, string $role, string $name): string
++    {
++        $userId = $this->makeUser();
++        DB::table('users')->where('id', $userId)->update(['name' => $name]);
++
++        $membershipId = $this->makeMembership($providerId, $userId);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membershipId,
++            'role' => $role,
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $userId;
++    }
++
++    private function doctor(string $providerId, string $name, string $specialty): void
++    {
++        $userId = $this->member($providerId, 'doctor', $name);
++        $profile = $this->makeDoctorProfile($userId);
++
++        $specialtyId = (string) Str::uuid();
++        DB::table('specialties')->insert([
++            'id' => $specialtyId,
++            'provider_id' => $providerId,
++            'name' => $specialty,
++            'sort_order' => 1,
++            'is_active' => true,
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        $this->makeAffiliation($providerId, $profile, null);
++
++        DB::table('doctor_affiliations')
++            ->where('provider_id', $providerId)
++            ->where('doctor_profile_id', $profile)
++            ->update(['specialty_id' => $specialtyId]);
++    }
++}
