@@ -527,19 +527,25 @@ body.app { background: var(--bg); }
 .file-input:focus-visible + .btn { outline: 2px solid var(--brand); outline-offset: 2px; }
 .file-field .btn { cursor: pointer; }
 
-/* One place says what happened, after it happened. */
-.toasts {
-  position: fixed; inset-block-end: var(--s5); inset-inline-start: 50%; transform: translateX(-50%);
-  display: flex; flex-direction: column; gap: var(--s2); z-index: 60;
-  width: min(420px, calc(100vw - 32px)); pointer-events: none;
+/* What happened, said in the middle of the screen: a title, the message, one button.
+   The head stays put and the body scrolls, so a long message never pushes the button
+   out of reach. */
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 70; display: grid; place-items: center;
+  background: rgba(31, 42, 51, .45); padding: var(--s5);
 }
-.toast {
-  padding: var(--s3) var(--s4); border-radius: var(--r1); font-size: var(--t-sm); font-weight: 600;
-  box-shadow: var(--sh2); border: 1px solid var(--line); background: var(--surface); color: var(--ink);
-  animation: toast-in .18s ease-out;
+.dialog-backdrop[hidden] { display: none; }
+.dialog {
+  width: min(480px, 100%); max-height: min(70vh, 560px); display: flex; flex-direction: column;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r3);
+  box-shadow: var(--sh2); overflow: hidden;
 }
-.toast-ok { background: var(--ok-tint); border-color: var(--line); color: var(--ink); }
-.toast-error { background: var(--danger-tint); border-color: var(--danger-line); color: var(--danger); }
-.toast.is-going { opacity: 0; transition: opacity .25s ease; }
-@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+.dialog-head { padding: var(--s5) var(--s5) var(--s3); border-bottom: 1px solid var(--line-2); }
+.dialog-head h2 { font-size: var(--t-lg); color: var(--ink); }
+.dialog-backdrop.is-error .dialog-head h2 { color: var(--danger); }
+.dialog-body {
+  padding: var(--s4) var(--s5); overflow-y: auto; font-size: var(--t-md); line-height: 1.7;
+  color: var(--ink-2); white-space: pre-line;
+}
+.dialog-foot { padding: var(--s4) var(--s5); border-top: 1px solid var(--line-2); display: flex; justify-content: flex-end; }
+@media (max-width: 640px) { .dialog-foot .btn { width: 100%; } }

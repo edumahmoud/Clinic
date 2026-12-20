@@ -14,7 +14,7 @@
       // A press that never comes back must not spin for ever in silence: the button
       // comes back and the screen says the wait was longer than it should be.
       if (button.dataset.busy === '1') {
-        toast(document.body.dataset.slowMessage || '', true);
+        dialog(document.body.dataset.slowMessage || '', true);
       }
 
       unlock(button);
@@ -94,27 +94,60 @@
   // Every press ends when the component answers: the button comes back whether the
   // work succeeded, was refused, or was itself the repeat.
   // What the server said, said once more where the eye is: the component keeps its
-  // notice in the page, and the same words appear as a toast that leaves by itself.
+  // notice in the page, and the same words are shown once in a dialog.
   const announced = new WeakMap();
 
-  function toast(text, isError) {
-    const host = document.getElementById('toasts');
+  // What an action did, said in the middle of the screen: a title, the words the
+  // server used, and one button to close it. Nothing slides past in a corner.
+  function dialog(text, isError) {
+    const host = document.getElementById('dialog');
 
     if (!host || !text) {
       return;
     }
 
-    const item = document.createElement('div');
-    item.className = 'toast' + (isError ? ' toast-error' : ' toast-ok');
-    item.setAttribute('role', isError ? 'alert' : 'status');
-    item.textContent = text;
-    host.appendChild(item);
+    const title = host.querySelector('#dialog-title');
+    const body = host.querySelector('#dialog-text');
 
-    window.setTimeout(() => {
-      item.classList.add('is-going');
-      window.setTimeout(() => item.remove(), 250);
-    }, 4200);
+    if (title) {
+      title.textContent = isError
+        ? document.body.dataset.dialogError || ''
+        : document.body.dataset.dialogOk || '';
+    }
+
+    if (body) {
+      body.textContent = text;
+    }
+
+    host.hidden = false;
+    host.classList.toggle('is-error', Boolean(isError));
+
+    const closer = host.querySelector('[data-dialog-close]');
+
+    if (closer instanceof HTMLElement) {
+      closer.focus();
+    }
   }
+
+  function closeDialog() {
+    const host = document.getElementById('dialog');
+
+    if (host) {
+      host.hidden = true;
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+
+    if (!(target instanceof Element)) {
+      return;
+    }
+
+    if (target.closest('[data-dialog-close]') || target.id === 'dialog') {
+      closeDialog();
+    }
+  });
 
   function announce(root) {
     const said = root.querySelector('.notice, .alert');
@@ -131,7 +164,7 @@
     }
 
     announced.set(root, text);
-    toast(text, said.classList.contains('alert'));
+    dialog(text, said.classList.contains('alert'));
   }
 
   function watchCommits() {
@@ -244,6 +277,8 @@
     if (event.key !== 'Escape') {
       return;
     }
+
+    closeDialog();
 
     const shell = document.querySelector('.shell');
 

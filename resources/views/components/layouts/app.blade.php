@@ -34,10 +34,18 @@
     @endif
     <link rel="manifest" href="{{ asset('manifest.json') }}">
 </head>
-<body class="app" data-slow-message="{{ __('app.slow_action') }}">
+<body class="app" data-slow-message="{{ __('app.slow_action') }}"
+      data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
     {{ $slot }}
-    {{-- Where an action says what it did. Filled by the shell's script, emptied by
-         itself, and read out to a screen reader as it appears. --}}
-    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+    {{-- What an action did, said once in the middle of the screen. --}}
+    <div class="dialog-backdrop" id="dialog" hidden>
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+            <div class="dialog-head"><h2 id="dialog-title"></h2></div>
+            <div class="dialog-body" id="dialog-text"></div>
+            <div class="dialog-foot">
+                <button type="button" class="btn" data-dialog-close>{{ __('app.close') }}</button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

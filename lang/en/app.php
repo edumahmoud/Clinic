@@ -177,6 +177,10 @@ return [
         'staff' => 'Staff',
         'staff_foot' => ':active active',
     ],
+    'dialog' => [
+        'done' => 'Done',
+        'problem' => 'Something went wrong',
+    ],
     'slow_action' => 'This is taking longer than it should. If the screen has not changed, try again.',
     'roles' => [
         'patient' => 'Patient',
