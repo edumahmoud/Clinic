@@ -43,10 +43,9 @@ final class ResolveCentreSlug
             return $next($request);
         }
 
-        if ($provider['slug'] !== $value) {
-            return redirect()->to(ProviderSlug::swap($request, [$value => $provider['slug']]), 301);
-        }
-
+        // Both addresses open the screen. A link written before the slug existed is
+        // still somebody's bookmark, and a redirect would answer it with a second
+        // request for no gain: the page below reads the same rows either way.
         $route->setParameter('provider', $provider['id']);
 
         // Every link this request builds names the centre the same way the address does.
@@ -78,14 +77,11 @@ final class ResolveCentreSlug
                 ->where('id', $value)
                 ->value('booking_reference');
 
-            if (! is_string($reference) || $reference === '') {
-                return $next($request);
-            }
+            // The same rule as the centre: an address carrying the visit's UUID opens
+            // the visit. The reference is what new links use, not a gate on the old ones.
+            $route->setParameter('appointment', $value);
 
-            return redirect()->to(ProviderSlug::swap($request, [
-                $providerId => ProviderSlug::of($providerId),
-                $value => $reference,
-            ]), 301);
+            return $next($request);
         }
 
         $id = DB::table('appointments')

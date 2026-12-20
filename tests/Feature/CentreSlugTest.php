@@ -38,15 +38,13 @@ final class CentreSlugTest extends TestCase
         $this->assertSame('fixture-clinic', ProviderSlug::of($provider));
     }
 
-    public function test_a_uuid_address_sends_the_person_to_the_readable_one(): void
+    public function test_an_address_written_before_the_slug_still_opens_the_screen(): void
     {
         $context = $this->context();
 
         $this->actingAs(User::query()->findOrFail($context['desk_user']));
 
-        $this->get('/app/desk/'.$context['provider'].'/'.$context['branch'])
-            ->assertStatus(301)
-            ->assertRedirect('/app/desk/fixture-clinic/'.$context['branch']);
+        $this->get('/app/desk/'.$context['provider'].'/'.$context['branch'])->assertOk();
     }
 
     public function test_the_readable_address_opens_the_screen(): void
@@ -88,9 +86,7 @@ final class CentreSlugTest extends TestCase
 
         $reference = (string) DB::table('appointments')->where('id', $appointment)->value('booking_reference');
 
-        $this->get('/app/doctor/'.$context['provider'].'/appointments/'.$appointment.'/record')
-            ->assertStatus(301)
-            ->assertRedirect('/app/doctor/fixture-clinic/appointments/'.$reference.'/record');
+        $this->get('/app/doctor/'.$context['provider'].'/appointments/'.$appointment.'/record')->assertOk();
 
         $this->get('/app/doctor/fixture-clinic/appointments/'.$reference.'/record')->assertOk();
     }
