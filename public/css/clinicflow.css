@@ -46,6 +46,11 @@ h3 { font-size: var(--t-md); }
 p { margin: 0; }
 .num { font-variant-numeric: tabular-nums; }
 
+/* A booking code is Latin letters, a dash and digits. In an RTL line the browser
+   reorders the dash to the wrong end and the code reads as "-XSY7PA", so every code
+   is laid out as its own left-to-right island. */
+.code { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
 /* ===== الشل ===== */
 .shell { display: grid; grid-template-columns: var(--sidebar) 1fr; min-height: 100vh; }
 .sidebar {

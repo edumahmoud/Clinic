@@ -4,43 +4,136 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  ........................................................
+  .........................................................
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 360 files  
+    PASS   ......................................................... 361 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Livewire/DoctorStatistics.php,line=48,col=0::Access to an undefined property Illuminate\Contracts\Auth\Authenticatable::$id.%0A🪪  property.notFound: https://phpstan.org/error-identifiers/property.notFound%0A💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property
-::error file=app/Livewire/DoctorStatistics.php,line=49,col=0::Access to an undefined property Illuminate\Contracts\Auth\Authenticatable::$id.%0A🪪  property.notFound: https://phpstan.org/error-identifiers/property.notFound%0A💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-undefined-property
-::error file=app/Reports/DoctorStats.php,line=143,col=0::Parameter #1 $array (list<array{service: string, visits: int, collected_minor: int, net_minor: int}>) of array_values is already a list, call has no effect.%0A🪪  arrayValues.list: https://phpstan.org/error-identifiers/arrayValues.list
- ------ ----------------------------------------------------------------------- 
-  Line   app/Livewire/DoctorStatistics.php                                      
- ------ ----------------------------------------------------------------------- 
-  48     Access to an undefined property                                        
-         Illuminate\Contracts\Auth\Authenticatable::$id.                        
-         🪪  property.notFound                                                  
-         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
-         efined-property                                                        
-  49     Access to an undefined property                                        
-         Illuminate\Contracts\Auth\Authenticatable::$id.                        
-         🪪  property.notFound                                                  
-         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und  
-         efined-property                                                        
- ------ ----------------------------------------------------------------------- 
 
- ------ ---------------------------------------------------------------------- 
-  Line   app/Reports/DoctorStats.php                                           
- ------ ---------------------------------------------------------------------- 
-  143    Parameter #1 $array (list<array{service: string, visits: int,         
-         collected_minor: int, net_minor: int}>) of array_values is already a  
-         list, call has no effect.                                             
-         🪪  arrayValues.list                                                  
- ------ ---------------------------------------------------------------------- 
-
- [ERROR] Found 3 errors                                                         
+ [OK] No errors                                                                 
 
 === tests log (tail) ===
-no tests log
+    862▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    863▕                 ? UniqueConstraintViolationException::class
+    864▕                 : QueryException::class;
+    865▕ 
+  ➜ 866▕             $exception = new $exceptionType(
+    867▕                 $this->getNameWithReadWriteType(),
+    868▕                 $query,
+    869▕                 $this->prepareBindings($bindings),
+    870▕                 $e,
+
+      [2m+7 vendor frames [22m
+  [33m8   [39m[39;1mtests/Feature/DoctorStatsTest.php[39;22m:[39;1m43[39;22m
+  [33m9   [39m[39;1mtests/Feature/DoctorStatsTest.php[39;22m:[39;1m99[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\DoctorStatsTest[22m [90m>[39m a renamed service… [41;1m QueryException [49;22m  
+[39;1m  SQLSTATE[HY000]: General error: 1364 Field 'booking_reference' doesn't have a default value (Connection: mysql, Host: 127.0.0.1, Port: 3306, Database: clinicflow_test, SQL: insert into `appointments` (`id`, `provider_id`, `branch_id`, `patient_id`, `doctor_profile_id`, `offering_id`, `service_name_snapshot`, `starts_at`, `ends_at`, `duration_minutes`, `price_minor`, `currency`, `status`, `created_at`, `updated_at`) values (05d833fd-d6a8-44b5-b2e7-4e9baca4ca9b, 9493982e-338a-4ce3-977e-40e678544c13, 3fa00132-6214-4388-acf5-5d46a291ab12, 326b752c-5582-4bb4-a19e-491edfe3bdf3, 14fc728e-e876-49af-becb-3d22e04b29ab, e5a3d6bf-3811-4a0e-ac7d-7537406675b1, حشو عصب, 2027-05-10 09:00:00, 2027-05-10 09:00:00, 30, 25000, EGP, completed, 2026-12-20 01:55:40, 2026-12-20 01:55:40))[39;22m
+
+  at [32mvendor/laravel/framework/src/Illuminate/Database/Connection.php[39m:[32m866[39m
+    862▕             $exceptionType = ($isUniqueConstraintError = $this->isUniqueConstraintError($e))
+    863▕                 ? UniqueConstraintViolationException::class
+    864▕                 : QueryException::class;
+    865▕ 
+  ➜ 866▕             $exception = new $exceptionType(
+    867▕                 $this->getNameWithReadWriteType(),
+    868▕                 $query,
+    869▕                 $this->prepareBindings($bindings),
+    870▕                 $e,
+
+      [2m+7 vendor frames [22m
+  [33m8   [39m[39;1mtests/Feature/DoctorStatsTest.php[39;22m:[39;1m43[39;22m
+  [33m9   [39m[39;1mtests/Feature/DoctorStatsTest.php[39;22m:[39;1m138[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\LoginRootTest[22m [90m>[39m the component is the screen and the…   
+[39;1m  The first root node of the sign-in view must be the wrapper, not a style block.
+Failed asserting that '[39;22m[39;1m<div wire:snapshot="{&quot;data&quot;:{&quot;email&quot;:&quot;&quot;,&quot;password&quot;:&quot;&quot;,&quot;failed&quot;:false},&quot;memo&quot;:{&quot;id&quot;:&quot;FzMzJ4Z8Z933UfuXDvGe&quot;,&quot;name&quot;:&quot;login&quot;,&quot;path&quot;:&quot;livewire-unit-test-endpoint\/VxfekKjM5qKSZDZUJFE1&quot;,&quot;method&quot;:&quot;GET&quot;,&quot;origin&quot;:&quot;http:\/\/localhost:8000&quot;,&quot;route&quot;:{&quot;uri&quot;:&quot;livewire-unit-test-endpoint\/VxfekKjM5qKSZDZUJFE1&quot;,&quot;domain&quot;:null},&quot;release&quot;:&quot;a-a-a&quot;,&quot;children&quot;:[],&quot;parent&quot;:[&quot;yQFMShdaihQdJXmmr3kK&quot;,&quot;lw-3415398402-0&quot;],&quot;scripts&quot;:[],&quot;assets&quot;:[],&quot;errors&quot;:[],&quot;locale&quot;:&quot;ar&quot;},&quot;checksum&quot;:&quot;67322e56e3304e3d2b8b998732f44b7cb9645377eb4b5fb83312804eeecbc6a9&quot;}" wire:effects="[]" wire:id="FzMzJ4Z8Z933UfuXDvGe" class="signin">[39;22m[39;1m\n
+    \n
+    [39;22m[39;1m<style>[39;22m[39;1m\n
+        /* The approved sign-in: the centre's identity above one card, the form inside it.\n
+           Measured, not guessed: a 420px card, 36px of padding, 48px controls, 16px\n
+           radius and a shadow soft enough to read as a page rather than a dialog. */\n
+        .signin { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center;\n
+                  background: #faf8f6; padding: 32px 24px; }\n
+        .signin-above { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-bottom: 24px; max-width: 420px; }\n
+        .signin-above.is-right { align-self: center; align-items: flex-end; width: 100%; }\n
+        .signin-above.is-left { align-self: center; align-items: flex-start; width: 100%; }\n
+        .signin-name { font-size: 19px; font-weight: 700; letter-spacing: -.2px; color: #1b1b1f; }\n
+        .signin-kind { font-size: 12.5px; color: #8a8681; margin-top: -6px; }\n
+        .signin-card { width: 100%; max-width: 420px; background: #fff; border-radius: 16px; padding: 36px;\n
+                       box-shadow: 0 18px 48px rgba(20,16,14,.08), 0 2px 6px rgba(20,16,14,.04); }\n
+        .signin-logo { display: block; height: auto; width: auto; }\n
+        .logo-sm { max-height: 34px; max-width: 130px; }\n
+        .logo-md { max-height: 46px; max-width: 180px; }\n
+        .logo-lg { max-height: 56px; max-width: 240px; }\n
+        .signin-inside { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 22px; }\n
+        .signin-title { font-size: 24px; font-weight: 800; letter-spacing: -.4px; color: #1b1b1f; margin-bottom: 24px; }\n
+        .signin .field { margin-bottom: 16px; }\n
+        .signin .field label { display: block; font-size: 13px; font-weight: 500; color: #6c6a70; margin-bottom: 8px; }\n
+        .signin .field input { width: 100%; height: 48px; border: 1px solid #e3e0dd; border-radius: 10px; padding: 0 14px;\n
+                              font: inherit; font-size: 15px; background: #fcfbfa; }\n
+        .signin .field input:focus { outline: none; border-color: var(--brand); background: #fff; box-shadow: 0 0 0 3px rgba(201,69,47,.12); }\n
+        .signin .field.has-error input { border-color: #b3261e; }\n
+        .signin .error { display: block; color: #b3261e; font-size: 12.5px; margin-top: 6px; }\n
+        .signin-submit { width: 100%; height: 48px; border: 0; border-radius: 10px; background: var(--brand); color: #fff;\n
+                         font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }\n
+        .signin-submit:hover { background: #b03c29; }\n
+        .signin-forgot { display: block; margin-top: 16px; text-align: center; font-size: 13px; color: #8a8681; text-decoration: none; }\n
+        .signin-forgot:hover { color: var(--brand); }\n
+        .signin-hint { margin-top: 20px; padding-top: 16px; border-top: 1px solid #f0edeb; color: #8a8681; font-size: 12.5px; line-height: 1.8; }\n
+        @media (max-width: 700px) {\n
+            .signin { padding: 24px 20px; justify-content: flex-start; background: #faf8f6; }\n
+            .signin-card { max-width: 100%; padding: 24px 20px; border-radius: 16px; }\n
+            .signin-title { font-size: 22px; margin-bottom: 20px; }\n
+            .signin-above { margin-bottom: 20px; }\n
+        }\n
+    [39;22m[39;1m</style>[39;22m[39;1m\n
+    <!--[if BLOCK]><![endif]--><!--[if ENDBLOCK]><![endif]-->\n
+    [39;22m[39;1m<form class="signin-card" wire:submit="signIn" novalidate>[39;22m[39;1m\n
+        <!--[if BLOCK]><![endif]--><!--[if ENDBLOCK]><![endif]-->\n
+        [39;22m[39;1m<div class="signin-title">[39;22m[39;1mتسجيل الدخول[39;22m[39;1m</div>[39;22m[39;1m\n
+\n
+        [39;22m[39;1m<div class="field ">[39;22m[39;1m\n
+            [39;22m[39;1m<label for="email">[39;22m[39;1mالبريد الإلكتروني[39;22m[39;1m</label>[39;22m[39;1m\n
+            [39;22m[39;1m<input id="email" type="email" dir="ltr" wire:model="email" autocomplete="username" autofocus>[39;22m[39;1m\n
+            <!--[if BLOCK]><![endif]--><!--[if ENDBLOCK]><![endif]-->        [39;22m[39;1m</div>[39;22m[39;1m\n
+\n
+        [39;22m[39;1m<div class="field ">[39;22m[39;1m\n
+            [39;22m[39;1m<label for="password">[39;22m[39;1mكلمة المرور[39;22m[39;1m</label>[39;22m[39;1m\n
+            [39;22m[39;1m<input id="password" type="password" dir="ltr" wire:model="password" autocomplete="current-password">[39;22m[39;1m\n
+            <!--[if BLOCK]><![endif]--><!--[if ENDBLOCK]><![endif]-->        [39;22m[39;1m</div>[39;22m[39;1m\n
+\n
+        [39;22m[39;1m<button data-guard class="signin-submit" type="submit" wire:loading.attr="disabled" wire:target="signIn">[39;22m[39;1m\n
+            تسجيل الدخول\n
+        [39;22m[39;1m</button>[39;22m[39;1m\n
+\n
+        [39;22m[39;1m<a class="signin-forgot" href="#" onclick="return false;">[39;22m[39;1mنسيت كلمة المرور؟[39;22m[39;1m</a>[39;22m[39;1m\n
+\n
+        [39;22m[39;1m<p class="signin-hint">[39;22m[39;1mالحساب ينشئه مدير العيادة. أول دخول بيطلب تأكيد رقم الموبايل وتعيين كلمة مرور جديدة.[39;22m[39;1m</p>[39;22m[39;1m\n
+    [39;22m[39;1m</form>[39;22m[39;1m\n
+[39;22m[39;1m</div>[39;22m[39;1m\n
+' matches PCRE pattern "/^\s*<div class="signin"/".[39;22m
+
+  at [32mtests/Feature/LoginRootTest.php[39m:[32m29[39m
+     25▕     public function test_the_component_is_the_screen_and_the_form_is_inside_it(): void
+     26▕     {
+     27▕         $html = Livewire::test(Login::class)->html();
+     28▕ 
+  ➜  29▕         $this->assertMatchesRegularExpression(
+     30▕             '/^\s*<div class="signin"/',
+     31▕             $html,
+     32▕             'The first root node of the sign-in view must be the wrapper, not a style block.',
+     33▕         );
+
+  [33m1   [39m[39;1mtests/Feature/LoginRootTest.php[39;22m:[39;1m29[39;22m
+
+
+  [90mTests:[39m    [31;1m3 failed[39;22m[90m,[39m[39m [39m[32;1m544 passed[39;22m[90m (2374 assertions)[39m
+  [90mDuration:[39m [39m22.51s[39m
+
 === smoke log (tail) ===
 no smoke log

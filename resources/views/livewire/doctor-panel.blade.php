@@ -60,7 +60,7 @@
                                     @endif
                                 </td>
                                 <td>{{ $appointment['branch_name'] }}</td>
-                                <td class="num nowrap">{{ $appointment['reference'] }}</td>
+                                <td class="num nowrap"><span class="code">{{ $appointment['reference'] }}</span></td>
                                 <td>
                                     <x-ui.badge :variant="match ($appointment['status']) {
                                         'confirmed' => 'info',

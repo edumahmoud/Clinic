@@ -44,7 +44,9 @@ final class DoctorStatistics extends Component
 
         $user = Auth::guard('web')->user();
 
-        abort_unless($user instanceof User, 403);
+        if (! $user instanceof User) {
+            abort(403);
+        }
 
         $own = DB::table('doctor_profiles')->where('user_id', (string) $user->id)->value('id');
         $access = new ProviderAccess((string) $user->id);

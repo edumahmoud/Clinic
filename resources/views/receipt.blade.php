@@ -48,8 +48,8 @@
     </header>
 
     <table>
-        <tr><th>{{ __('app.receipt.number') }}</th><td class="num">{{ $receiptNumber }}</td></tr>
-        <tr><th>{{ __('app.receipt.booking') }}</th><td class="num">{{ $bookingReference }}</td></tr>
+        <tr><th>{{ __('app.receipt.number') }}</th><td class="num"><span class="code">{{ $receiptNumber }}</span></td></tr>
+        <tr><th>{{ __('app.receipt.booking') }}</th><td class="num"><span class="code">{{ $bookingReference }}</span></td></tr>
         <tr><th>{{ __('app.receipt.patient') }}</th><td>{{ $patientName ?? '—' }}</td></tr>
         <tr><th>{{ __('app.receipt.doctor') }}</th><td>{{ $doctorName ?? '—' }}</td></tr>
         <tr><th>{{ __('app.receipt.service') }}</th><td>{{ $serviceName ?? '—' }}</td></tr>

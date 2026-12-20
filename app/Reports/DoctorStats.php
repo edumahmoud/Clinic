@@ -140,7 +140,7 @@ final class DoctorStats
                 'refunded_minor' => $refunded,
                 'net_minor' => $collected - $refunded,
             ],
-            'by_service' => array_values($byService),
+            'by_service' => $byService,
             'currency' => $currency,
         ];
     }

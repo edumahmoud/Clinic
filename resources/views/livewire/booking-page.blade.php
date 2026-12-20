@@ -6,7 +6,7 @@
     >
         @if ($notice !== null)
             <p class="notice" role="status">
-                {{ $notice }} @if ($reference !== null) <span class="num">{{ $reference }}</span> @endif
+                {{ $notice }} @if ($reference !== null) <span class="num code">{{ $reference }}</span> @endif
             </p>
         @endif
 
