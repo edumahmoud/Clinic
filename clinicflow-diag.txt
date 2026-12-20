@@ -20,7 +20,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma released claim may be claimed again[39m[90m                               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma second press from the same page adds no second branch[39m[90m             [39m [90m0.09s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe next deliberate press after an answer still writes[39m[90m              [39m [90m0.09s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo different actions from the same page are two presses[39m[90m            [39m [90m0.11s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo different actions from the same page are two presses[39m[90m            [39m [90m0.12s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
   [32;1m✓[39;22m[90m [39m[90mpublishing a week opens the slots it describes[39m[90m                      [39m [90m0.08s[39m  
@@ -30,18 +30,18 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma valid password starts the session and opens the workspace[39m[90m         [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma wrong password is refused without saying whether the account exis[39m[90m…[39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90man inactive account cannot sign in[39m[90m                                  [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe sign in screen is where a guest is sent[39m[90m                         [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe sign in screen is where a guest is sent[39m[90m                         [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe language switch is remembered[39m[90m                                   [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SingleClinicTest[39m
-  [32;1m✓[39;22m[90m [39m[90mthe dashboard opens on the configured centre for its staff[39m[90m          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe dashboard opens on the configured centre for its staff[39m[90m          [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma manager lands on the clinic screen of that centre[39m[90m                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma patient lands on their own visits[39m[90m                                 [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma deployment that names no centre keeps the workspace list[39m[90m          [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
-  [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mevery screen opens for the person whose grants cover it[39m[90m             [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma guest is sent to the sign in screen by every screen[39m[90m               [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90msigning out ends the session[39m[90m                                        [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
@@ -91,11 +91,11 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
@@ -118,7 +118,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
@@ -134,7 +134,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
 
   [90mTests:[39m    [32;1m579 passed[39;22m[90m (2501 assertions)[39m
-  [90mDuration:[39m [39m21.85s[39m
+  [90mDuration:[39m [39m22.07s[39m
 
 === smoke log (tail) ===
    replayed               null
@@ -146,7 +146,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
    reference in list      null
    status 404 — expected 200 (check-in)
    body: {
-    "message": "The route api/v1/providers/2740c5a0-6194-497b-b805-54c788a93c57/appointments//check-in could not be found.",
+    "message": "The route api/v1/providers/a57dc517-c17d-4758-ab5e-5b195fa72c58/appointments//check-in could not be found.",
     "exception": "Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException",
     "file": "/home/runner/work/Clinic/Clinic/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
     "line": 47,
@@ -186,18 +186,18 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
    cancellation_rate      null
 
 == STEP 17: twenty callers race for one slot (patient app, front desk, same phone twice)
-      provider 80411e32-c833-4b21-9072-ac67868142d1
-      slot     5b5bc151-4ab1-4af8-9c9e-30ed5a23ed4f
+      provider 818daace-30fc-4f34-b55b-f74d4c55bacc
+      slot     98dba7e6-343d-4406-bea8-fc6ae30b0333
       #   source       http   reason                     message (the sentence the API returns)   appointment
-      1   same-phone   409    slot_not_open              الميعاد ده مش متاح، اختار ميعاد تاني. -
-      2   same-phone   201    -                          -                                        94baa370-1fb2-43ec-b796-1627638e0a45
+      1   same-phone   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      2   same-phone   201    -                          -                                        d7e7ad6f-38d0-4cfc-a286-f6ff6c102c9a
       3   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      5   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
-      6   patient-app  409    slot_not_open              الميعاد ده مش متاح، اختار ميعاد تاني. -
-      7   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      6   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      7   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      9   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      9   front-desk   409    slot_not_open              الميعاد ده مش متاح، اختار ميعاد تاني. -
       10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       11  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       12  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
@@ -216,4 +216,4 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            2740c5a0-6194-497b-b805-54c788a93c57
+   provider_id            a57dc517-c17d-4758-ab5e-5b195fa72c58
