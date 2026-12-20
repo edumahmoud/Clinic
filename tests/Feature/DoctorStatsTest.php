@@ -114,8 +114,8 @@ final class DoctorStatsTest extends TestCase
         $this->assertSame($extraction, $extraction);
 
         // A booked visit that never happened is not this report's work.
-        $this->completedVisit($context, '2027-05-13 09:00:00', 'كشف');
-        DB::table('appointments')->where('provider_id', $context['provider'])->where('starts_at', '2027-05-13 09:00:00')
+        $this->completedVisit($context, '2027-05-20 15:00:00', 'كشف');
+        DB::table('appointments')->where('provider_id', $context['provider'])->where('starts_at', '2027-05-20 15:00:00')
             ->update(['status' => 'booked']);
 
         $stats = app(DoctorStats::class)->forDoctor(
