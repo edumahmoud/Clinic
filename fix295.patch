@@ -1,0 +1,450 @@
+diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
+index 076efb8..5ff92f5 100644
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -177,12 +177,14 @@ final class ClinicAdmin extends Component
+ 
+     public function mount(?string $provider = null, ?string $section = null): void
+     {
+-        // The settings URL names no clinic, so it opens on the clinic's own details; the
+-        // admin URL names one and opens on the people who work there. Every other part of
+-        // the setup has its own page now, so nothing is shown twice.
++        // Every part of the setup has its own page now, and none of them names a clinic:
++        // the clinic comes from the signed-in person. A page that carries a section in
++        // its URL (the old links) still opens on that section.
+         $onSettings = $provider === null || $provider === '';
+ 
+-        $this->section = $section === null || $section === '' ? ($onSettings ? 'clinic' : 'team') : $section;
++        $this->section = $section === null || $section === ''
++            ? ($this->sectionFromRoute() ?? ($onSettings ? 'clinic' : 'team'))
++            : $section;
+ 
+         $resolved = $onSettings ? $this->ownProvider() : $provider;
+ 
+@@ -203,9 +205,27 @@ public function mount(?string $provider = null, ?string $section = null): void
+     }
+ 
+     /**
+-     * The clinic whose settings a member opens when the URL names none.
++     * The section this page draws, read from the route that opened it.
++     *
++     * One component serves five pages, and each page is its own URL: the route name is
++     * what says which part of the setup the person asked for.
+      */
+-    private function ownProvider(): ?string
++    private function sectionFromRoute(): ?string
++    {
++        return match ((string) request()->route()?->getName()) {
++            'settings' => 'clinic',
++            'branches' => 'branches',
++            'specialties' => 'specialties',
++            'services' => 'services',
++            'team' => 'team',
++            'settings.notifications' => 'notifications',
++            default => null,
++        };
++    }
++
++    /**
++     * The clinic whose settings a member opens when the URL names none.
++     */    private function ownProvider(): ?string
+     {
+         $user = Auth::guard('web')->user();
+ 
+diff --git a/app/Livewire/WorkspaceHome.php b/app/Livewire/WorkspaceHome.php
+index 07c6b93..d21f27b 100644
+--- a/app/Livewire/WorkspaceHome.php
++++ b/app/Livewire/WorkspaceHome.php
+@@ -193,7 +193,7 @@ private function cards(array $entries): array
+                     'capabilities' => $entry['capabilities'],
+                     'status' => (string) $entry['membership_status'],
+                     'desk_route' => route('desk', ['provider' => $providerId]),
+-                    'admin_route' => route('admin', ['provider' => $providerId]),
++                    'admin_route' => route('team'),
+                     'finance_route' => route('finance', ['provider' => $providerId]),
+                     'doctor_route' => route('doctor.panel', ['provider' => $providerId]),
+                 ];
+@@ -216,7 +216,7 @@ private function cards(array $entries): array
+                     'capabilities' => $entry['capabilities'],
+                     'status' => (string) $entry['membership_status'],
+                     'desk_route' => route('desk', ['provider' => $providerId, 'branch' => $branch->id]),
+-                    'admin_route' => route('admin', ['provider' => $providerId]),
++                    'admin_route' => route('team'),
+                     'finance_route' => route('finance', ['provider' => $providerId, 'branch' => $branch->id]),
+                     'doctor_route' => route('doctor.panel', ['provider' => $providerId]),
+                 ];
+diff --git a/app/Support/CurrentClinic.php b/app/Support/CurrentClinic.php
+index 82813c9..9b75d4e 100644
+--- a/app/Support/CurrentClinic.php
++++ b/app/Support/CurrentClinic.php
+@@ -45,7 +45,7 @@ public static function homeFor(string $userId, string $providerId): string
+         }
+ 
+         if ($access->hasRole($providerId, 'provider_supervisor')) {
+-            return route('admin', ['provider' => $providerId]);
++            return route('team');
+         }
+ 
+         if ($access->hasCapabilityOnAnyBranch($providerId, 'operations')) {
+diff --git a/app/Support/ShellContext.php b/app/Support/ShellContext.php
+index e41f33d..d5a54c2 100644
+--- a/app/Support/ShellContext.php
++++ b/app/Support/ShellContext.php
+@@ -140,53 +140,45 @@ public static function nav(string $userId, ?string $providerId, ?string $branchI
+         }
+ 
+         if ($supervisor) {
+-            // The settings open as one section that carries its own five pages: the sidebar
+-            // lists them under it and every page is the same setup screen on one section.
+-            $onSettings = request()->routeIs('settings');
+-            $section = $onSettings ? (string) (request()->route('section') ?? 'clinic') : '';
+-
+-            // Each part of the setup is its own section in the sidebar and its own page:
+-            // the clinic's details, its branches, its people, its specialties, its
+-            // services and its reminders. Nothing is folded under anything else.
+-            $onSettings = request()->routeIs('settings');
+-            $section = $onSettings ? (string) (request()->route('section') ?? 'clinic') : '';
+-            $onTeam = request()->routeIs('admin') && request()->query('section') === 'team';
+-
++            // Each part of the setup is its own section in the sidebar and its own page,
++            // and each page is its own URL: the clinic's details, its branches, its
++            // people, its specialties, its services and its reminders. Nothing is folded
++            // under anything else, and no URL carries the clinic's id.
+             $admin[] = [
+                 'label' => __('app.nav.settings_clinic'),
+                 'icon' => 'clinic',
+-                'route' => route('settings', ['section' => 'clinic']),
+-                'active' => $onSettings && $section === 'clinic',
++                'route' => route('settings'),
++                'active' => request()->routeIs('settings'),
+             ];
+             $admin[] = [
+                 'label' => __('app.nav.settings_branches'),
+                 'icon' => 'branches',
+-                'route' => route('settings', ['section' => 'branches']),
+-                'active' => $onSettings && $section === 'branches',
++                'route' => route('branches'),
++                'active' => request()->routeIs('branches'),
+             ];
+             $admin[] = [
+                 'label' => __('app.nav.team'),
+                 'icon' => 'team',
+-                'route' => route('admin', ['provider' => $provider, 'section' => 'team']),
+-                'active' => $onTeam,
++                'route' => route('team'),
++                'active' => request()->routeIs('team'),
+             ];
+             $admin[] = [
+                 'label' => __('app.nav.settings_specialties'),
+                 'icon' => 'specialties',
+-                'route' => route('settings', ['section' => 'specialties']),
+-                'active' => $onSettings && $section === 'specialties',
++                'route' => route('specialties'),
++                'active' => request()->routeIs('specialties'),
+             ];
+             $admin[] = [
+                 'label' => __('app.nav.settings_services'),
+                 'icon' => 'services',
+-                'route' => route('settings', ['section' => 'services']),
+-                'active' => $onSettings && $section === 'services',
++                'route' => route('services'),
++                'active' => request()->routeIs('services'),
+             ];
+             $admin[] = [
+                 'label' => __('app.nav.settings_notifications'),
+                 'icon' => 'notifications',
+-                'route' => route('settings', ['section' => 'notifications']),
+-                'active' => $onSettings && $section === 'notifications',
++                'route' => route('settings.notifications'),
++                'active' => request()->routeIs('settings.notifications'),
+             ];
+             $admin[] = [
+                 'label' => __('app.nav.finance'),
+diff --git a/docs/web-screens-v1.md b/docs/web-screens-v1.md
+index 30aeef9..fb72c1b 100644
+--- a/docs/web-screens-v1.md
++++ b/docs/web-screens-v1.md
+@@ -11,7 +11,13 @@ # The web screens, as they are wired today
+ | Workspace home | `app.home` | `/app` | any signed-in member |
+ | Replace a temporary password | `password.change` | `/password/change` | any signed-in account that still owes it |
+ | Reception desk | `desk` | `/app/desk/{provider}/{branch?}` | `operations` capability, checked inside the component |
+-| Clinic setup (staff, services, branches) | `admin` | `/app/admin/{provider}` | `provider_staff` gate |
++| The clinic's own details | `settings` | `/app/settings` | `provider_staff` gate |
++| The clinic's branches | `branches` | `/app/branches` | `provider_staff` gate |
++| The people who work there | `team` | `/app/team` | `provider_staff` gate |
++| Its specialties | `specialties` | `/app/specialties` | `provider_staff` gate |
++| Its services | `services` | `/app/services` | `provider_staff` gate |
++| Its reminders | `settings.notifications` | `/app/settings/notifications` | `provider_staff` gate |
++| The account's own settings | `account` | `/app/account` | the account itself |
+ | Money | `finance` | `/app/finance/{provider}/{branch?}` | `provider_reports` gate |
+ | Doctor's own list | `doctor.panel` | `/app/doctor/{provider}` | the caller's own doctor profile |
+ | One visit's note | `doctor.record` | `/app/doctor/{provider}/appointments/{appointment}/record` | the appointment's own doctor |
+diff --git a/resources/views/livewire/clinic-admin.blade.php b/resources/views/livewire/clinic-admin.blade.php
+index 27387e6..d258f0e 100644
+--- a/resources/views/livewire/clinic-admin.blade.php
++++ b/resources/views/livewire/clinic-admin.blade.php
+@@ -540,12 +540,12 @@
+                                 <ol class="alert-steps">
+                                     @if ($needsBranch)
+                                         <li>
+-                                            <a href="{{ route('settings', ['section' => 'branches']) }}">{{ __('app.admin.setup_branch') }}</a>
++                                            <a href="{{ route('branches') }}">{{ __('app.admin.setup_branch') }}</a>
+                                         </li>
+                                     @endif
+                                     @if ($needsSpecialty)
+                                         <li>
+-                                            <a href="{{ route('settings', ['section' => 'specialties']) }}">{{ __('app.admin.setup_specialty') }}</a>
++                                            <a href="{{ route('specialties') }}">{{ __('app.admin.setup_specialty') }}</a>
+                                         </li>
+                                     @endif
+                                 </ol>
+diff --git a/resources/views/livewire/workspace-home.blade.php b/resources/views/livewire/workspace-home.blade.php
+index c3366ad..18cb83b 100644
+--- a/resources/views/livewire/workspace-home.blade.php
++++ b/resources/views/livewire/workspace-home.blade.php
+@@ -99,18 +99,6 @@
+                             </div>
+                         </div>
+                     </div>
+-
+-                    <div class="card">
+-                        <div class="card-head"><h2>{{ __('app.desk.progress') }}</h2></div>
+-                        <div class="card-body">
+-                            <div class="steps">
+-                                <div class="step"><span class="bullet">١</span><div><p class="label">{{ __('app.desk.step.check-in') }}</p></div></div>
+-                                <div class="step"><span class="bullet">٢</span><div><p class="label">{{ __('app.desk.step.start') }}</p></div></div>
+-                                <div class="step"><span class="bullet">٣</span><div><p class="label">{{ __('app.desk.step.record') }}</p><p class="note">{{ __('app.desk.waiting_record_reason') }}</p></div></div>
+-                                <div class="step"><span class="bullet">٤</span><div><p class="label">{{ __('app.desk.step.complete') }}</p></div></div>
+-                            </div>
+-                        </div>
+-                    </div>
+                 </aside>
+             </div>
+ 
+diff --git a/routes/web.php b/routes/web.php
+index 02fb0da..f7b916f 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -7,7 +7,8 @@
+ use App\Http\Controllers\Web\LocaleController;
+ use App\Http\Controllers\Web\LogoutController;
+ use App\Livewire\AccountSettings;
+-use App\Livewire\BookingPage;use App\Livewire\BroadcastComposer;
++use App\Livewire\BookingPage;
++use App\Livewire\BroadcastComposer;
+ use App\Livewire\ChangePassword;
+ use App\Livewire\ClinicAdmin;
+ use App\Livewire\DoctorPanel;
+@@ -114,15 +115,25 @@
+     // The doctor's own list and one visit's note. The list is the caller's own profile;
+     // the note's read and write rules are the medical record service's.
+     // The clinic's setup. Opening it is the `provider_staff` gate's decision, the same
+-    // one the API's staff routes carry.
+-    Route::get('app/admin/{provider}', ClinicAdmin::class)->name('admin');
+-
+-    // The same setup screen, opened on one section at a time: the clinic's own details,
+-    // its branches, its specialties, its services and its reminders. The clinic comes
+-    // from the signed-in person, so the URL stays short and every old link still answers.
+-    Route::get('app/settings/{section?}', ClinicAdmin::class)
+-        ->whereIn('section', ['clinic', 'branches', 'specialties', 'services', 'notifications'])
+-        ->name('settings');
++    // one the API's staff routes carry. The clinic comes from the signed-in person, so
++    // the URL names no id: the id was never the person's to read or type.
++    Route::get('app/settings', ClinicAdmin::class)->name('settings');
++    Route::get('app/branches', ClinicAdmin::class)->name('branches');
++    Route::get('app/specialties', ClinicAdmin::class)->name('specialties');
++    Route::get('app/services', ClinicAdmin::class)->name('services');
++    Route::get('app/team', ClinicAdmin::class)->name('team');
++    Route::get('app/settings/notifications', ClinicAdmin::class)->name('settings.notifications');
++
++    // The links written before the URLs lost their ids keep answering: the admin URL is
++    // the people page, and a section URL sends the person to the page that now holds it.
++    Route::get('app/admin/{provider}', fn () => redirect()->route('team'))->name('admin');
++    Route::get('app/settings/{section}', fn (string $section) => redirect()->route(match ($section) {
++        'branches' => 'branches',
++        'specialties' => 'specialties',
++        'services' => 'services',
++        'notifications' => 'settings.notifications',
++        default => 'settings',
++    }))->name('settings.section');
+ 
+     // The money, from the ledger. Opening it is the `provider_reports` gate's decision.
+     Route::get('app/finance/{provider}/{branch?}', FinanceScreen::class)->name('finance');
+diff --git a/tests/Feature/Web/AccountSettingsTest.php b/tests/Feature/Web/AccountSettingsTest.php
+index 136b85c..3480b4e 100644
+--- a/tests/Feature/Web/AccountSettingsTest.php
++++ b/tests/Feature/Web/AccountSettingsTest.php
+@@ -10,6 +10,7 @@
+ use Illuminate\Http\UploadedFile;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Hash;
++use Illuminate\Support\Str;
+ use Livewire\Livewire;
+ use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+@@ -70,7 +71,7 @@ public function test_the_right_current_password_changes_it_and_drops_the_old_tok
+         $this->actingAs($user);
+ 
+         DB::table('personal_access_tokens')->insert([
+-            'id' => (string) \Illuminate\Support\Str::uuid(),
++            'id' => (string) Str::uuid(),
+             'tokenable_type' => User::class,
+             'tokenable_id' => (string) $user->id,
+             'name' => 'app',
+diff --git a/tests/Feature/Web/ClinicAdminTest.php b/tests/Feature/Web/ClinicAdminTest.php
+index dae25bc..aefb459 100644
+--- a/tests/Feature/Web/ClinicAdminTest.php
++++ b/tests/Feature/Web/ClinicAdminTest.php
+@@ -57,7 +57,10 @@ public function test_a_plain_member_cannot_open_the_setup_screen(): void
+         $this->makeMembership($provider, $member);
+         $this->actingAs(User::query()->findOrFail($member));
+ 
+-        $this->get('/app/admin/'.$provider)->assertForbidden();
++        // The old admin URL sends the person to the people page, and the page itself is
++        // the gate's decision: a plain member is refused there.
++        $this->get('/app/admin/'.$provider)->assertRedirect('/app/team');
++        $this->get('/app/team')->assertForbidden();
+     }
+ 
+     public function test_a_duplicate_branch_code_is_refused_without_a_second_row(): void
+diff --git a/tests/Feature/Web/SettingsScreenTest.php b/tests/Feature/Web/SettingsScreenTest.php
+index 9b77202..5890a35 100644
+--- a/tests/Feature/Web/SettingsScreenTest.php
++++ b/tests/Feature/Web/SettingsScreenTest.php
+@@ -31,7 +31,7 @@ public function test_the_settings_open_on_the_clinic_details(): void
+             ->assertOk()
+             ->assertSee('wire:submit="saveLogo"', false)
+             ->assertDontSee('id="serviceCode"', false)
+-            ->assertSee('/app/settings/branches', false);
++            ->assertSee('/app/branches', false);
+     }
+ 
+     public function test_the_logo_upload_is_one_field_that_names_the_file_inside_it(): void
+@@ -54,16 +54,18 @@ public function test_each_section_shows_its_own_card_and_no_other(): void
+         $provider = $this->makeProvider();
+         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+ 
++        // Each part of the setup is its own page and its own URL, and none of them
++        // names the clinic's id.
+         $sections = [
+-            'clinic' => 'wire:submit="saveLogo"',
+-            'branches' => 'id="branchCode"',
+-            'specialties' => 'id="specialtyName"',
+-            'services' => 'id="serviceCode"',
+-            'notifications' => 'id="reminderHours"',
++            '/app/settings' => 'wire:submit="saveLogo"',
++            '/app/branches' => 'id="branchCode"',
++            '/app/specialties' => 'id="specialtyName"',
++            '/app/services' => 'id="serviceCode"',
++            '/app/settings/notifications' => 'id="reminderHours"',
+         ];
+ 
+         foreach ($sections as $section => $marker) {
+-            $response = $this->get('/app/settings/'.$section)->assertOk();
++            $response = $this->get($section)->assertOk();
+             $response->assertSee($marker, false);
+ 
+             foreach ($sections as $other => $otherMarker) {
+@@ -76,14 +78,14 @@ public function test_each_section_shows_its_own_card_and_no_other(): void
+         }
+     }
+ 
+-    public function test_the_admin_url_is_the_people_screen_and_nothing_else(): void
++    public function test_the_team_page_is_the_people_screen_and_nothing_else(): void
+     {
+         $provider = $this->makeProvider();
+         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+ 
+-        // Every part of the setup has its own page: the admin URL is the team, and the
++        // Every part of the setup has its own page: the team page is the people, and the
+         // clinic's details, its branches, its services and its reminders are elsewhere.
+-        $this->get('/app/admin/'.$provider)
++        $this->get('/app/team')
+             ->assertOk()
+             ->assertSee('id="memberEmail"', false)
+             ->assertDontSee('wire:submit="saveLogo"', false)
+@@ -92,6 +94,22 @@ public function test_the_admin_url_is_the_people_screen_and_nothing_else(): void
+             ->assertDontSee('id="reminderHours"', false);
+     }
+ 
++    public function test_the_old_urls_send_the_person_to_the_pages_that_hold_them(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        // A link written before the URLs lost their ids still answers, and it lands on
++        // the page that now holds what it asked for.
++        $this->get('/app/admin/'.$provider)->assertRedirect('/app/team');
++        $this->get('/app/settings/clinic')->assertRedirect('/app/settings');
++        $this->get('/app/settings/branches')->assertRedirect('/app/branches');
++        $this->get('/app/settings/specialties')->assertRedirect('/app/specialties');
++        $this->get('/app/settings/services')->assertRedirect('/app/services');
++        // The reminders keep their own path, which never carried an id.
++        $this->get('/app/settings/notifications')->assertOk();
++    }
++
+     public function test_a_plain_member_cannot_open_the_settings(): void
+     {
+         $provider = $this->makeProvider();
+@@ -100,7 +118,7 @@ public function test_a_plain_member_cannot_open_the_settings(): void
+         $this->actingAs(User::query()->findOrFail($member));
+ 
+         $this->get('/app/settings')->assertForbidden();
+-        $this->get('/app/settings/services')->assertForbidden();
++        $this->get('/app/services')->assertForbidden();
+     }
+ 
+     public function test_the_clinic_saves_its_reminder_hours_in_order(): void
+diff --git a/tests/Feature/Web/WebRoutesTest.php b/tests/Feature/Web/WebRoutesTest.php
+index 915508e..c61387c 100644
+--- a/tests/Feature/Web/WebRoutesTest.php
++++ b/tests/Feature/Web/WebRoutesTest.php
+@@ -29,7 +29,7 @@ public function test_every_screen_opens_for_the_person_whose_grants_cover_it():
+ 
+         $this->get('/app')->assertOk();
+         $this->get('/app/desk/'.$context['provider'].'/'.$context['branch'])->assertOk();
+-        $this->get('/app/admin/'.$context['provider'])->assertOk();
++        $this->get('/app/team')->assertOk();
+         $this->get('/app/finance/'.$context['provider'])->assertOk();
+         $this->get('/app/schedule/'.$context['provider'].'/'.$context['offering'])->assertOk();
+     }
+@@ -41,7 +41,7 @@ public function test_a_guest_is_sent_to_the_sign_in_screen_by_every_screen(): vo
+         foreach ([
+             '/app',
+             '/app/desk/'.$context['provider'].'/'.$context['branch'],
+-            '/app/admin/'.$context['provider'],
++            '/app/team',
+             '/app/finance/'.$context['provider'],
+             '/app/schedule/'.$context['provider'].'/'.$context['offering'],
+             '/book/'.$context['provider'],
+diff --git a/tests/Feature/Web/WorkspaceTest.php b/tests/Feature/Web/WorkspaceTest.php
+index 6e80517..adeadaf 100644
+--- a/tests/Feature/Web/WorkspaceTest.php
++++ b/tests/Feature/Web/WorkspaceTest.php
+@@ -43,6 +43,26 @@ public function test_a_person_with_no_membership_is_told_so(): void
+         $this->get('/app')->assertOk()->assertSee(__('app.no_workspace'));
+     }
+ 
++    public function test_the_dashboard_carries_the_numbers_and_not_the_desks_own_steps(): void
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $user = $this->makeUser();
++        $membership = $this->makeMembership($provider, $user);
++        $this->grantOperations($provider, $membership, $branch);
++
++        $this->actingAs(User::query()->findOrFail($user));
++
++        // The dashboard shows the day's totals and the team. The desk's own steps belong
++        // to the desk, and a section is not drawn on top of another section's page.
++        $this->get('/app')
++            ->assertOk()
++            ->assertSee(__('app.today.appointments'))
++            ->assertSee(__('app.team_stats.doctors'))
++            ->assertSee(__('app.team_stats.staff'))
++            ->assertDontSee(__('app.desk.progress'));
++    }
++
+     private function grantOperations(string $providerId, string $membershipId, string $branchId): void
+     {
+         DB::table('provider_capability_assignments')->insert([
