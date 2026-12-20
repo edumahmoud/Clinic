@@ -1,0 +1,247 @@
+--- a/app/Livewire/Login.php
++++ b/app/Livewire/Login.php
+@@ -7,6 +7,7 @@
+ use App\Auth\Credentials;
+ use Illuminate\Auth\SessionGuard;
+ use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Facades\DB;
+ use Livewire\Attributes\Layout;
+ use Livewire\Attributes\Validate;
+ use Livewire\Component;
+@@ -35,6 +36,16 @@
+ 
+         $user = $credentials->authenticate($this->email, $this->password, request()->ip());
+ 
++        // The web is the clinic team's. A patient books and follows their visits in the
++        // app, and letting them in here would open the team's screens to them, so the
++        // door says where their account works instead of pretending the password failed.
++        if (! $this->belongsToTheTeam((string) $user->id)) {
++            $this->failed = true;
++            $this->addError('email', (string) __('app.auth.patient_app_only'));
++
++            return;
++        }
++
+         /** @var SessionGuard $guard */
+         $guard = Auth::guard('web');
+         $guard->login($user);
+@@ -49,6 +60,28 @@
+         $this->redirectRoute('app.home', navigate: true);
+     }
+ 
++    /**
++     * Does this account work for a clinic, or run the platform?
++     *
++     * A patient account holds neither: it was made by the app, and the app is where it
++     * signs in.
++     */
++    private function belongsToTheTeam(string $userId): bool
++    {
++        if (DB::table('provider_memberships')
++            ->where('user_id', $userId)
++            ->where('status', 'active')
++            ->exists()
++        ) {
++            return true;
++        }
++
++        return DB::table('platform_role_assignments')
++            ->where('user_id', $userId)
++            ->where('status', 'active')
++            ->exists();
++    }
++
+     public function render(): mixed
+     {
+         return view('livewire.login');
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -147,6 +147,7 @@
+         'need_account' => 'تحتاج حسابًا؟ تواصل مع مدير العيادة.',
+         'forgot' => 'نسيت كلمة المرور؟ مدير العيادة يعيد تعيينها لك.',
+         'sign_in_sub' => 'أدخل بياناتك للوصول إلى مساحة العمل.',
++        'patient_app_only' => 'حساب المرضى بيدخل من تطبيق إتقان. الويب للفريق بس.',
+         'sign_in_action' => 'دخول',
+         'password_hint' => 'كلمة المرور لا تقل عن 12 حرفًا.',
+         'first_sign_in_hint' => 'الحساب ينشئه مدير العيادة. أول دخول بيطلب تأكيد رقم الموبايل وتعيين كلمة مرور جديدة.',
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -147,6 +147,7 @@
+         'need_account' => 'محتاج حساب؟ كلم مدير العيادة.',
+         'forgot' => 'نسيت الباسورد؟ مدير العيادة بيظبطها لك.',
+         'sign_in_sub' => 'ادخل بياناتك للوصول لمساحة العمل.',
++        'patient_app_only' => 'حساب المرضى بيدخل من تطبيق إتقان. الويب للفريق بس.',
+         'sign_in_action' => 'دخول',
+         'password_hint' => 'الباسورد 12 حرف على الأقل.',
+         'first_sign_in_hint' => 'الحساب بيعمله مدير العيادة. أول دخول بيطلب تأكيد رقم الموبايل وتعيين باسورد جديد.',
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -147,6 +147,7 @@
+         'need_account' => 'Need an account? Ask the clinic manager.',
+         'forgot' => 'Forgot your password? The clinic manager resets it for you.',
+         'sign_in_sub' => 'Enter your details to reach your workspace.',
++        'patient_app_only' => 'Patient accounts sign in from the Etqan app. The web is for the clinic team.',
+         'sign_in_action' => 'Sign in',
+         'password_hint' => 'Passwords are at least 12 characters.',
+         'first_sign_in_hint' => 'The clinic manager creates the account. Your first sign-in asks you to confirm your mobile number and set a new password.',
+--- a/tests/Feature/Web/SignInTest.php
++++ b/tests/Feature/Web/SignInTest.php
+@@ -10,6 +10,7 @@
+ use Illuminate\Support\Facades\Auth;
+ use Illuminate\Support\Facades\Hash;
+ use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+ 
+ /**
+@@ -22,6 +23,7 @@
+ final class SignInTest extends TestCase
+ {
+     use RefreshDatabase;
++    use TenantFixtures;
+ 
+     public function test_a_valid_password_starts_the_session_and_opens_the_workspace(): void
+     {
+@@ -91,13 +93,20 @@
+         $this->get('/locale/fr')->assertNotFound();
+     }
+ 
++    /**
++     * A team account: the web signs in the clinic's people, so the fixture is one.
++     */
+     private function makeAccount(string $email, string $password): User
+     {
+-        return User::query()->create([
++        $user = User::query()->create([
+             'name' => 'Front desk',
+             'email' => $email,
+             'password' => Hash::make($password),
+             'account_status' => 'active',
+         ]);
++
++        $this->makeMembership($this->makeProvider(), (string) $user->id);
++
++        return $user;
+     }
+ }
+--- /dev/null
++++ b/tests/Feature/Web/PatientWebLoginTest.php
+@@ -0,0 +1,118 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Web;
++
++use App\Livewire\Login;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Hash;
++use Illuminate\Support\Str;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The web signs the clinic's team in. A patient's account is made by the app, and the
++ * app is where it signs in: the web says so instead of opening the team's screens.
++ */
++final class PatientWebLoginTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_a_patient_account_is_refused_with_the_app_message(): void
++    {
++        $this->account('patient@example.test', 'correct-horse-battery');
++
++        Livewire::test(Login::class)
++            ->set('email', 'patient@example.test')
++            ->set('password', 'correct-horse-battery')
++            ->call('signIn')
++            ->assertHasErrors(['email' => __('app.auth.patient_app_only')]);
++
++        $this->assertFalse(Auth::guard('web')->check());
++    }
++
++    public function test_a_booking_employee_signs_in(): void
++    {
++        $user = $this->account('desk@example.test', 'correct-horse-battery');
++        $this->member($user, 'booking_employee');
++
++        Livewire::test(Login::class)
++            ->set('email', 'desk@example.test')
++            ->set('password', 'correct-horse-battery')
++            ->call('signIn')
++            ->assertHasNoErrors()
++            ->assertRedirect(route('app.home'));
++
++        $this->assertTrue(Auth::guard('web')->check());
++    }
++
++    public function test_a_doctor_signs_in(): void
++    {
++        $user = $this->account('doctor@example.test', 'correct-horse-battery');
++        $this->member($user, 'doctor');
++
++        Livewire::test(Login::class)
++            ->set('email', 'doctor@example.test')
++            ->set('password', 'correct-horse-battery')
++            ->call('signIn')
++            ->assertHasNoErrors();
++
++        $this->assertTrue(Auth::guard('web')->check());
++    }
++
++    public function test_a_platform_administrator_signs_in_without_a_clinic(): void
++    {
++        $user = $this->account('owner@example.test', 'correct-horse-battery');
++
++        DB::table('platform_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'user_id' => (string) $user->id,
++            'role' => 'platform_admin',
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        Livewire::test(Login::class)
++            ->set('email', 'owner@example.test')
++            ->set('password', 'correct-horse-battery')
++            ->call('signIn')
++            ->assertHasNoErrors();
++
++        $this->assertTrue(Auth::guard('web')->check());
++    }
++
++    private function account(string $email, string $password): User
++    {
++        return User::query()->create([
++            'name' => 'Fixture Account',
++            'email' => $email,
++            'password' => Hash::make($password),
++            'account_status' => 'active',
++        ]);
++    }
++
++    private function member(User $user, string $role): void
++    {
++        $provider = $this->makeProvider();
++        $membershipId = $this->makeMembership($provider, (string) $user->id);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'membership_id' => $membershipId,
++            'role' => $role,
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++    }
++}
