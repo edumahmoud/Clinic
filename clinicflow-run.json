@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "appointment-fields.patch",
-  "commit_message": "Give the patient's appointment card the fields it needs",
+  "patch_file": "fields-and-birthdate.patch",
+  "commit_message": "Ask the patient for a date of birth, and type the card's new fields",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 143
+  "attempt": 144
 }
