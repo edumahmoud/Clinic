@@ -5,7 +5,7 @@
         :heading="__('app.desk.title')"
         :sub="__('app.desk.sub')"
         :role="$roleLabel"
-        :provider="$providerId()"
+        :provider="$this->providerId()"
         :branch="$branch"
     >
         {{-- The only place on the web a visit is booked: the patient is at the counter,
