@@ -20,13 +20,17 @@
       unlock(button);
     }, RELEASE_AFTER));
 
-    // The press that locked the button must still reach Livewire, so the attribute
-    // that stops the browser from sending it again goes on a tick later.
-    window.setTimeout(() => {
-      if (button.dataset.busy === '1') {
-        button.disabled = true;
-      }
-    }, 0);
+    // Only a form's submit button is disabled, and only on the next tick so the press
+    // that locked it still lands. A wire:click button must stay enabled: a disabled
+    // button swallows its own click, so Livewire would never hear the press and the
+    // button would sit busy until the timer gave up.
+    if (button.type === 'submit') {
+      window.setTimeout(() => {
+        if (button.dataset.busy === '1') {
+          button.disabled = true;
+        }
+      }, 0);
+    }
   }
 
   function unlock(button) {
@@ -37,6 +41,7 @@
     window.clearTimeout(Number(button.dataset.releaseTimer || 0));
     delete button.dataset.releaseTimer;
     delete button.dataset.busy;
+    delete button.dataset.sent;
     button.removeAttribute('aria-busy');
     button.disabled = false;
   }
@@ -72,9 +77,17 @@
   document.addEventListener('click', (event) => {
     const button = event.target.closest(GUARDED);
 
-    if (button && button.dataset.busy === '1' && button.disabled) {
+    // A second press while the first is still in the air is dropped here, whether the
+    // button was disabled or only marked busy.
+    if (button && button.dataset.busy === '1' && button.dataset.sent === '1') {
       event.preventDefault();
       event.stopImmediatePropagation();
+
+      return;
+    }
+
+    if (button) {
+      button.dataset.sent = '1';
     }
   }, true);
 

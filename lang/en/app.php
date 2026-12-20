@@ -177,6 +177,7 @@ return [
         'staff' => 'Staff',
         'staff_foot' => ':active active',
     ],
+    'slow_action' => 'This is taking longer than it should. If the screen has not changed, try again.',
     'roles' => [
         'patient' => 'Patient',
         'provider_supervisor' => 'Clinic manager',
@@ -330,7 +331,6 @@ return [
         'add_member' => 'Add a member',
         'choose_logo_file' => 'Choose a file',
         'no_file_chosen' => 'No file chosen',
-        'slow_action' => 'This is taking longer than it should. If the screen has not changed, try again.',
         'branch' => 'Branch',
         'branch_none' => 'No branch',
         'need_specialty' => 'No specialties are recorded yet, and a doctor needs one.',
