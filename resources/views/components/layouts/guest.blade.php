@@ -1,5 +1,5 @@
 @php($locale = app()->getLocale())
-@php($cssVersion = @filemtime(public_path('css/clinicflow.css')) ?: 1)
+@php($cssVersion = @md5_file(public_path('css/clinicflow.css')) ?: '1')
 <!DOCTYPE html>
 <html lang="{{ $locale }}" dir="{{ str_starts_with($locale, 'ar') ? 'rtl' : 'ltr' }}">
 <head>

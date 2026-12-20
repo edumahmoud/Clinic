@@ -1,5 +1,5 @@
 @php($locale = app()->getLocale())
-@php($cssVersion = @filemtime(public_path('css/clinicflow.css')) ?: 1)
+@php($cssVersion = @md5_file(public_path('css/clinicflow.css')) ?: '1')
 <!DOCTYPE html>
 <html lang="{{ $locale }}" dir="{{ str_starts_with($locale, 'ar') ? 'rtl' : 'ltr' }}">
 <head>
@@ -12,7 +12,7 @@
     <link rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="{{ asset('css/clinicflow.css') }}?v={{ $cssVersion }}">
-    @php($jsVersion = @filemtime(public_path('js/clinicflow.js')) ?: 1)
+    @php($jsVersion = @md5_file(public_path('js/clinicflow.js')) ?: '1')
     <script src="{{ asset('js/clinicflow.js') }}?v={{ $jsVersion }}" defer></script>
     {{-- The icon is the same file the screens show, so a centre that uploads a logo
          changes its favicon and its launcher icon with it. --}}
