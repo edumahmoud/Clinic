@@ -144,7 +144,10 @@ class NotificationsRepository {
     return NotificationPage(
       items: items,
       hasMore: last == null ? false : current < last,
-      unread: int.tryParse('${meta['unread_count'] ?? ''}'),
+      // The API calls it `unread`; an older shape called it `unread_count`.
+      unread: int.tryParse(
+        '${meta['unread'] ?? meta['unread_count'] ?? ''}',
+      ),
     );
   }
 

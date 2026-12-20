@@ -96,6 +96,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('تم تأكيد حجزك في عيادة سمايل'), findsOneWidget);
+    // An event with no sentence from the API reads in the app's own words, and
+    // its code never shows on screen.
+    expect(find.text('موعدك اتأجل'), findsOneWidget);
+    expect(find.textContaining('appointment.rescheduled'), findsNothing);
   });
 
   testWidgets('opening a notification marks it read and opens the booking', (

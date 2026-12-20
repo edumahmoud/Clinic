@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/notifications_repository.dart';
 import '../../appointments/ui/booking_details_page.dart';
+import '../../appointments/ui/notification_text.dart';
 
 /// The patient's inbox: what the centre told them, newest first.
 ///
@@ -203,8 +204,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       );
                     }
                     final item = _items[index];
-                    final title = item.title(language);
-                    final body = item.body(language);
+                    // The API's sentence when it wrote one, the app's own
+                    // wording for the event when it did not. A raw event code
+                    // never reaches the screen.
+                    final text = NotificationText.of(item, l10n, language, locale);
+                    final title = text.title;
+                    final body = text.body;
                     return Material(
                       color: Colors.transparent,
                       child: InkWell(
@@ -237,9 +242,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                   ],
                                   Expanded(
                                     child: Text(
-                                      title.isEmpty
-                                          ? l10n.t('notifications.title')
-                                          : title,
+                                      title,
                                       style: const TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,

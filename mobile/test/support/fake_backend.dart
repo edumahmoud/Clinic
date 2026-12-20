@@ -841,6 +841,18 @@ class FakeBackend {
       ];
       final second = <Map<String, dynamic>>[
         <String, dynamic>{
+          'id': 'n4',
+          'event_type': 'appointment.rescheduled',
+          'payload': <String, dynamic>{
+            'appointment_id': 'appt1',
+            'booking_reference': 'BK-1001',
+            'starts_at': '2027-03-12T08:00:00Z',
+            'status': 'rescheduled',
+          },
+          'read_at': null,
+          'created_at': '2026-12-17T10:00:00+00:00',
+        },
+        <String, dynamic>{
           'id': 'n3',
           'event_type': 'appointment.confirmed',
           'payload': <String, dynamic>{'message': 'تم تأكيد حجزك في عيادة سمايل'},
