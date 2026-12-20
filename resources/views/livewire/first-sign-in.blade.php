@@ -16,9 +16,11 @@
                 @endif
 
                 @if ($step === 'phone')
-                    <div class="field">
+                    <div class="field @error('phone') has-error @enderror">
                         <label for="onboardingPhone">{{ __('app.first_sign_in.phone') }}</label>
-                        <input id="onboardingPhone" type="tel" dir="ltr" value="{{ $phone }}" readonly>
+                        <input id="onboardingPhone" type="tel" dir="ltr" inputmode="tel"
+                               wire:model="phone" autocomplete="tel">
+                        @error('phone') <span class="error">{{ $message }}</span> @enderror
                     </div>
 
                     <div class="inline-form">

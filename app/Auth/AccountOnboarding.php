@@ -52,7 +52,33 @@ final class AccountOnboarding
     {
         $phone = $user->phone;
 
-        return is_string($phone) && $phone !== '' && $user->phone_verified_at === null;
+        if (! is_string($phone) || $phone === '') {
+            // A member of the clinic's team owes the number itself: the account was made
+            // by somebody else, and a number that answers is what proves the person
+            // holding it is the person who was hired.
+            return $this->isTeamMember($user);
+        }
+
+        return $user->phone_verified_at === null;
+    }
+
+    /** Whether this account works for a clinic, or runs the platform. */
+    private function isTeamMember(User $user): bool
+    {
+        $userId = (string) $user->id;
+
+        if (DB::table('provider_memberships')
+            ->where('user_id', $userId)
+            ->where('status', 'active')
+            ->exists()
+        ) {
+            return true;
+        }
+
+        return DB::table('platform_role_assignments')
+            ->where('user_id', $userId)
+            ->where('status', 'active')
+            ->exists();
     }
 
     /**

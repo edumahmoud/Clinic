@@ -75,6 +75,31 @@ final class FirstSignIn extends Component
             return;
         }
 
+        // The account was made by the clinic, so the number on it may be nobody's yet:
+        // the person it belongs to is the one who types it, and it is kept only once it
+        // has answered a code.
+        $this->validate(['phone' => ['required', 'string', 'max:20']]);
+
+        $number = $login->normalize($this->phone);
+
+        if ($number === null) {
+            $this->refusal = __('app.first_sign_in.phone_invalid');
+
+            return;
+        }
+
+        if (User::query()->where('phone', $number)->where('id', '!=', (string) $user->id)->exists()) {
+            $this->refusal = __('app.first_sign_in.phone_taken');
+
+            return;
+        }
+
+        if ((string) $user->phone !== $number) {
+            $user->forceFill(['phone' => $number, 'phone_verified_at' => null])->save();
+        }
+
+        $this->phone = $number;
+
         try {
             $issued = $login->issueOnboarding($user);
         } catch (PatientLoginRefused) {

@@ -502,6 +502,8 @@ return [
     // The first sign-in of an account the clinic made: the number, the code, then a
     // password of the holder's own.
     'first_sign_in' => [
+        'phone_invalid' => 'رقم الموبايل مش صحيح. اكتبه بالشكل 01xxxxxxxxx.',
+        'phone_taken' => 'الرقم ده مستخدم في حساب تاني.',
         'title' => 'أول دخول لحسابك',
         'hint' => 'حسابك اتعمل من المركز. أكد رقم الموبايل بكود، وبعدها اختار كلمة مرور تعرفها لوحدك.',
         'phone' => 'رقم الموبايل',

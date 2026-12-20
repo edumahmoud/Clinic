@@ -500,6 +500,8 @@ return [
         'invalid' => 'The current password is incorrect.',
     ],
     'first_sign_in' => [
+        'phone_invalid' => 'That mobile number is not valid. Write it as 01xxxxxxxxx.',
+        'phone_taken' => 'That number is already on another account.',
         'title' => 'Your first sign-in',
         'hint' => 'The clinic made this account. Confirm the mobile number with a code, then choose a password only you know.',
         'phone' => 'Mobile number',

@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
@@ -19,6 +20,7 @@ use Tests\TestCase;
 final class FirstSignInTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantFixtures;
 
     private const TEMPORARY = 'Temporary!Passw0rd';
 
@@ -108,6 +110,39 @@ final class FirstSignInTest extends TestCase
         $this->actingAs($user);
 
         Livewire::test(FirstSignIn::class)->assertSet('step', 'password');
+    }
+
+    public function test_a_member_with_no_number_is_asked_for_one_and_it_is_kept(): void
+    {
+        $provider = $this->makeProvider();
+        $user = $this->heldAccount(null);
+        $this->makeMembership($provider, (string) $user->id);
+
+        $this->actingAs($user->refresh());
+
+        // The clinic made this account, so the number on it may be nobody's yet: the
+        // person it belongs to types it, and it is kept before a code is sent to it.
+        Livewire::test(FirstSignIn::class)
+            ->assertSet('step', 'phone')
+            ->set('phone', '01098765432')
+            ->call('sendCode')
+            ->assertSet('step', 'code');
+
+        $this->assertNotNull(DB::table('users')->where('id', (string) $user->id)->value('phone'));
+    }
+
+    public function test_a_number_that_is_not_a_mobile_is_refused(): void
+    {
+        $provider = $this->makeProvider();
+        $user = $this->heldAccount(null);
+        $this->makeMembership($provider, (string) $user->id);
+
+        $this->actingAs($user->refresh());
+
+        Livewire::test(FirstSignIn::class)
+            ->set('phone', '123')
+            ->call('sendCode')
+            ->assertSet('refusal', __('app.first_sign_in.phone_invalid'));
     }
 
     public function test_a_released_account_is_sent_to_the_workspace(): void
