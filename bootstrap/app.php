@@ -15,6 +15,7 @@ use App\Http\Middleware\EnsureProviderStaff;
 use App\Http\Middleware\FlushPendingDeliveries;
 use App\Http\Middleware\ServerTiming;
 use App\Http\Middleware\SetLocale;
+use App\Support\TrustedProxies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -52,14 +53,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // Behind a load balancer the request's scheme and client address only arrive in
         // the forwarded headers, and a cookie that is not marked Secure in production is
         // a cookie a plain-http request can carry. Proxies are named explicitly: trusting
-        // every address would let any client claim any scheme.
-        $proxies = (string) env('TRUSTED_PROXIES', '');
+        // every address would let any client claim any scheme. On Vercel the platform is
+        // the only way in, so it is trusted by default there - see TrustedProxies.
+        $proxies = TrustedProxies::at(env('TRUSTED_PROXIES'), (bool) env('VERCEL'));
 
-        if (trim($proxies) !== '') {
-            $middleware->trustProxies(at: array_values(array_filter(array_map(
-                'trim',
-                explode(',', $proxies),
-            ))));
+        if ($proxies !== []) {
+            $middleware->trustProxies(at: $proxies);
         }
 
         // `account.active` is applied right after auth:sanctum on every authenticated
