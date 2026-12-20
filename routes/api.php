@@ -289,6 +289,11 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('gate:G-05')
                 ->name('providers.medical-record.correct');
 
+            // The receipt for one visit: the same numbers the counter prints, for the
+            // app that draws its own. Money is the gate, on the visit's branch.
+            Route::get('providers/{provider}/appointments/{appointment}/receipt', [\App\Http\Controllers\Api\ReceiptController::class, 'show'])
+                ->name('providers.receipt.show');
+
             // Attachments: the author uploads and deletes, readers read, and the bytes
             // leave through a signed link that expires in minutes.
             Route::get('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'index'])
