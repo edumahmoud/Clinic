@@ -106,4 +106,24 @@ void main() {
     expect(find.text('أُلغي لعدم الحضور'), findsOneWidget);
     expect(find.textContaining('لم يحضر خلال'), findsOneWidget);
   });
+
+  testWidgets('an internal reference is not shown as the centre note', (
+    tester,
+  ) async {
+    final backend = FakeBackend()
+      ..replacedById = 'appt2'
+      ..internalReason = true;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+    await tester.pumpWidget(
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('ملاحظة المركز'), findsNothing);
+    expect(find.textContaining('rescheduled_to'), findsNothing);
+    // The move itself is still stated, in the patient's words.
+    expect(find.textContaining('اتأجل للساعة'), findsOneWidget);
+  });
 }

@@ -78,12 +78,14 @@ class AppointmentPresenter {
     return AppointmentView(
       appointment: appointment,
       providerName: providerName,
-      doctorName: offering?.doctorName,
+      // The appointment's own doctor first: the API now sends the name and
+      // the picture with the booking, and the catalogue is the older path.
+      doctorName: appointment.doctorName ?? offering?.doctorName,
       branchName: offering?.branchName,
       serviceName: service?.name(localeOf()),
-      doctorId: offering?.doctorProfileId,
+      doctorId: offering?.doctorProfileId ?? appointment.doctorProfileId,
       doctorGender: offering?.doctorGender,
-      doctorPhotoUrl: offering?.doctorPhotoUrl,
+      doctorPhotoUrl: appointment.doctorPhotoUrl ?? offering?.doctorPhotoUrl,
     );
   }
 

@@ -1,3 +1,5 @@
+import '../../../core/net/api_exception.dart';
+
 /// The signed-in account, exactly as `POST /auth/token` and `GET /auth/me` return it.
 class User {
   const User({
@@ -124,7 +126,9 @@ class Patient {
       locale: json['locale'] as String?,
       status: json['status'] as String?,
       email: json['email'] as String?,
-      dateOfBirth: DateTime.tryParse('${json['date_of_birth'] ?? ''}'),
+      dateOfBirth: DateTime.tryParse(
+        '${json['date_of_birth'] ?? json['birthdate'] ?? ''}',
+      ),
       photoUrl: _photoUrl(json),
       phoneVerified: phoneVerifiedOf(json),
       ageFromApi: int.tryParse('${json['age'] ?? ''}'),
@@ -183,10 +187,23 @@ class PatientProfile {
   final User user;
   final Patient patient;
 
-  factory PatientProfile.fromJson(Map<String, dynamic> json) => PatientProfile(
-    user: User.fromJson(json['user'] as Map<String, dynamic>),
-    patient: Patient.fromJson(json['patient'] as Map<String, dynamic>),
-  );
+  factory PatientProfile.fromJson(Map<String, dynamic> json) {
+    final Object? rawUser = json['user'];
+    final Object? rawPatient = json['patient'];
+    if (rawUser is! Map<String, dynamic> || rawPatient is! Map<String, dynamic>) {
+      // An answer the app cannot read is a failure like any other: the screen
+      // says so instead of waiting for a save that already came back.
+      throw ApiException(
+        statusCode: 200,
+        message: 'profile_shape',
+        reason: 'unexpected_profile_shape',
+      );
+    }
+    return PatientProfile(
+      user: User.fromJson(rawUser),
+      patient: Patient.fromJson(rawPatient),
+    );
+  }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'user': user.toJson(),

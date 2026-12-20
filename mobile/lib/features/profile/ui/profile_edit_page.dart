@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/errors.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
@@ -83,16 +84,24 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
         SnackBar(content: Text(L10n.of(context).t('profile.saved'))),
       );
       Navigator.of(context).pop(true);
-    } on ApiException catch (error) {
+    } catch (error) {
       if (!mounted) {
         return;
       }
+      // Every failure ends here with a sentence: a refused field, a dead
+      // network, or an answer the app could not read. The button never keeps
+      // turning on a save that is already over.
       setState(() {
-        _busy = false;
-        _error = error.fieldErrors.isNotEmpty
-            ? error.fieldErrors.values.first.first
-            : error.message;
+        _error = error is ApiException
+            ? (error.fieldErrors.isNotEmpty
+                  ? error.fieldErrors.values.first.first
+                  : describeFailure(context, error))
+            : L10n.of(context).t('common.genericError');
       });
+    } finally {
+      if (mounted) {
+        setState(() => _busy = false);
+      }
     }
   }
 

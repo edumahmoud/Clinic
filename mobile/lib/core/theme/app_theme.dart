@@ -16,6 +16,9 @@ class AppColors {
   static const Color coralLight = Color(0xFFF18357);
   static const Color peach = Color(0xFFFAC372);
   static const Color teal = Color(0xFF88D5C9);
+
+  /// The teal family's dark step: what a confirmed mark is drawn in.
+  static const Color tealDark = Color(0xFF1F7A6B);
   static const Color lime = Color(0xFFADC865);
   static const Color background = Color(0xFFFFFFFF);
   static const Color surfaceAlt = Color(0xFFF7F9F9);

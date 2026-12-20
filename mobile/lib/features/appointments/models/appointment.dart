@@ -18,6 +18,9 @@ class Appointment {
     this.rescheduledTo,
     this.reason,
     this.graceMinutes,
+    this.doctorName,
+    this.doctorSpecialty,
+    this.doctorPhotoUrl,
   });
 
   final String id;
@@ -49,6 +52,13 @@ class Appointment {
   /// Null when the API does not say, and the screen says fifteen minutes, which
   /// is the centre's rule.
   final int? graceMinutes;
+
+  /// The doctor, as the appointment itself names them: the API sends the name,
+  /// the specialty and the picture with the booking, so the card does not have
+  /// to wait for the catalogue to draw a face.
+  final String? doctorName;
+  final String? doctorSpecialty;
+  final String? doctorPhotoUrl;
 
   bool get isLive => const <String>{
     'pending_approval',
@@ -88,6 +98,12 @@ class Appointment {
     graceMinutes: int.tryParse(
       '${json['grace_minutes'] ?? json['no_show_grace_minutes'] ?? ''}',
     ),
+    doctorName: (json['doctor_name'] as String?)?.trim(),
+    doctorSpecialty: (json['doctor_specialty'] as String?)?.trim(),
+    doctorPhotoUrl: _firstText(json, <String>[
+      'doctor_photo_url',
+      'doctor_avatar_url',
+    ]),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -258,4 +274,15 @@ class MedicalRecordAttachment {
     'created_at': createdAt?.toIso8601String(),
     'download_url': downloadUrl,
   };
+}
+
+/// The first of these keys that carries something worth showing.
+String? _firstText(Map<String, dynamic> json, List<String> keys) {
+  for (final String key in keys) {
+    final Object? value = json[key];
+    if (value is String && value.trim().isNotEmpty) {
+      return value.trim();
+    }
+  }
+  return null;
 }

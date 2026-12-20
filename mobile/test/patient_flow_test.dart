@@ -1,4 +1,5 @@
 import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
+import 'package:clinicflow/features/profile/ui/profile_edit_page.dart';
 import 'package:clinicflow/features/auth/ui/verification_code_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,10 +104,60 @@ void main() {
 
     expect(backend.lastProfilePatch?['display_name'], 'Mahmoud R.');
     expect(backend.lastProfilePatch?['date_of_birth'], '1996-07-28');
+    // The agreed contract calls it `birthdate`; both go, so whichever the API
+    // reads, the day lands.
+    expect(backend.lastProfilePatch?['birthdate'], '1996-07-28');
     expect(harness.session.profile?.patient.displayName, 'Mahmoud R.');
     // The API keeps `users.name` and the patient's display name apart, and the
     // profile payload says so: only the patient row carries the new name.
     expect(harness.session.profile?.patient.email, 'mahmoud.r@example.com');
     expect(harness.session.profile?.patient.dateOfBirth, DateTime(1996, 7, 28));
+  });
+
+  testWidgets('a save that comes back unreadable says so, and stops turning', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..unreadableProfileAnswer = true;
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+
+    await tester.pumpWidget(harness.screen(const ProfileEditPage()));
+    await settle(tester);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ'));
+    await settle(tester);
+
+    // No spinner left behind: the save is over, and the screen says so.
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(ProfileEditPage), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await settle(tester);
+    // A sentence on the page, in the patient's own Arabic, not a spinner and
+    // not the server's English.
+    expect(find.text('حصلت مشكلة، جرّب تاني.'), findsOneWidget);
+  });
+
+  testWidgets('the birth date is saved and read back under the agreed name', (
+    tester,
+  ) async {
+    final backend = FakeBackend();
+    final harness = Harness(backend: backend);
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar-EG'));
+
+    await tester.pumpWidget(harness.screen(const ProfileEditPage()));
+    await settle(tester);
+
+    await tester.tap(find.byType(OutlinedButton).first);
+    await settle(tester, steps: 4);
+    await tester.tap(find.byType(TextButton).last);
+    await settle(tester, steps: 4);
+    await tester.tap(find.widgetWithText(FilledButton, 'حفظ'));
+    await settle(tester);
+
+    expect(backend.lastProfilePatch?['birthdate'], isNotNull);
+    expect(backend.lastProfilePatch?['date_of_birth'], isNotNull);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/initials_avatar.dart';
+import '../../../core/widgets/doctor_avatar.dart';
 import '../data/appointment_view.dart';
 
 /// The one appointment card: who, where, when, and what state it is in.
@@ -44,7 +44,16 @@ class AppointmentCard extends StatelessWidget {
             children: <Widget>[
               Row(
                 children: <Widget>[
-                  InitialsAvatar(initials: _initials(title), size: 40),
+                  // The doctor's own photo, from the booking's payload; the
+                  // initials are what shows until it arrives or when there is
+                  // no photo at all.
+                  DoctorAvatar(
+                    name: title,
+                    id: view.doctorId ?? appointment.doctorProfileId,
+                    gender: view.doctorGender,
+                    photoUrl: view.doctorPhotoUrl,
+                    size: 40,
+                  ),
                   const SizedBox(width: AppSpacing.md),
                   Expanded(
                     child: Column(
@@ -130,23 +139,6 @@ class AppointmentCard extends StatelessWidget {
     return parts.join(' · ');
   }
 
-  String _initials(String value) {
-    final parts = value
-        .replaceAll('Dr. ', '')
-        .replaceAll('د. ', '')
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .toList(growable: false);
-    if (parts.isEmpty) {
-      return '?';
-    }
-    return parts
-        .take(2)
-        .map((part) => part.substring(0, 1))
-        .join()
-        .toUpperCase();
-  }
 }
 
 /// The status chip: green while the visit is ahead, grey once it is history,

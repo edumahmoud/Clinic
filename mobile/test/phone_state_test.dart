@@ -186,7 +186,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('مش هينفع نأكد الحجز قبل ما تأكد رقم الموبايل.'),
+      find.text('لا يمكن تأكيد الحجز قبل تأكيد رقم الهاتف.'),
       findsOneWidget,
     );
     // The contradiction he saw: a banner saying the part is not open to the
@@ -280,7 +280,7 @@ void main() {
     // the departments the catalogue still knows are shown under it.
     expect(find.text('لا توجد أقسام بعد'), findsNothing);
     expect(
-      find.text('مش قادرين نحدّث الأقسام دلوقتي. دي آخر أقسام معروفة.'),
+      find.text('تعذّر تحديث الأقسام الآن. هذه آخر أقسام معروفة.'),
       findsOneWidget,
     );
     expect(find.text('كشف'), findsOneWidget);

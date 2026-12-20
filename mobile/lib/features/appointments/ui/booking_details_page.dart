@@ -4,6 +4,7 @@ import '../../../app_scope.dart';
 import '../../../core/format.dart';
 import '../../../core/i18n/l10n.dart';
 import '../../../core/net/api_exception.dart';
+import '../../../core/text.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../booking/ui/slot_picker_page.dart';
@@ -134,10 +135,12 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
                 locale,
               ),
             }),
-            body: (appointment.reason ?? '').trim().isEmpty
+            // The receptionist's own words, never the internal reference the
+            // API sometimes carries in the same field.
+            body: patientNote(appointment.reason) == null
                 ? null
                 : l10n.t('appointments.movedReason', <String, Object?>{
-                    'reason': appointment.reason!.trim(),
+                    'reason': patientNote(appointment.reason)!,
                   }),
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -215,7 +218,12 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
           MedicalRecordSection(view: view),
         ],
         const SizedBox(height: AppSpacing.lg),
-        // A booking that was moved points at the one it moved to.
+        // The actions, in the order a patient reads them: the way home is the
+        // primary one, changing the visit sits under it, and the one that ends
+        // the booking is a red word with no box around it.
+        //
+        // A booking that was moved has one thing to do — go to the new one — so
+        // that takes the primary style and home drops to secondary.
         if ((appointment.replacedById ?? '').isNotEmpty) ...<Widget>[
           FilledButton(
             onPressed: () => Navigator.of(context).pushReplacement(
@@ -228,11 +236,22 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
             child: Text(l10n.t('appointments.goToNew')),
           ),
           const SizedBox(height: AppSpacing.sm),
-        ],
-        if (appointment.isLive) ...<Widget>[
-          if (_offering != null)
+          OutlinedButton(
+            onPressed: _leave,
+            child: Text(l10n.t('booking.backHome')),
+          ),
+        ] else ...<Widget>[
+          FilledButton(
+            onPressed: _leave,
+            child: Text(l10n.t('booking.backHome')),
+          ),
+          if (appointment.isLive) ...<Widget>[
+            const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
               onPressed: () async {
+                if (_offering == null) {
+                  return;
+                }
                 final changed = await Navigator.of(context).push<bool>(
                   MaterialPageRoute<bool>(
                     builder: (_) => SlotPickerPage(
@@ -250,25 +269,16 @@ class _BookingDetailsPageState extends State<BookingDetailsPage> {
               },
               child: Text(l10n.t('appointments.rescheduleTitle')),
             ),
-          const SizedBox(height: AppSpacing.sm),
-          // A bordered button like the ones above it. The border is the same
-          // quiet line the other buttons wear; only the words carry the colour
-          // of what this one does.
-          OutlinedButton(
-            onPressed: _cancel,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.danger,
-              side: const BorderSide(color: AppColors.border),
+            const SizedBox(height: AppSpacing.xs),
+            TextButton(
+              onPressed: _cancel,
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.danger,
+              ),
+              child: Text(l10n.t('appointments.cancel')),
             ),
-            child: Text(l10n.t('appointments.cancel')),
-          ),
+          ],
         ],
-        const SizedBox(height: AppSpacing.lg),
-        // Always a way home, whatever the booking's state.
-        OutlinedButton(
-          onPressed: _leave,
-          child: Text(l10n.t('booking.backHome')),
-        ),
       ],
     );
   }

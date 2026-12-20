@@ -220,6 +220,12 @@ class FakeBackend {
   /// When set, the appointment comes back as a visit the doctor has written up.
   bool completed = false;
 
+  /// When set, saving the profile answers 200 with a body the app cannot read.
+  bool unreadableProfileAnswer = false;
+
+  /// When set, the reschedule reason is the API's internal reference.
+  bool internalReason = false;
+
   Map<String, dynamic> appointment({
     String status = 'confirmed',
     bool past = false,
@@ -239,10 +245,17 @@ class FakeBackend {
       'price_minor': 35000,
       'currency': 'EGP',
       'booking_reference': past ? 'BK-PAST' : 'BK-1001',
+      'doctor_name': 'د. منى فؤاد',
+      'doctor_specialty': 'تقويم أسنان',
+      'doctor_photo_url': 'doctors/photo-1.jpg',
+      'doctor_avatar_url': 'doctors/photo-1.jpg',
       'rescheduled_from_id': null,
       if (replacedById != null) 'replaced_by_id': replacedById,
       if (replacedById != null) 'rescheduled_to_at': '2027-03-12T08:00:00Z',
-      if (replacedById != null) 'reschedule_reason': 'الطبيب عنده حالة طارئة',
+      if (replacedById != null)
+        'reschedule_reason': internalReason
+            ? 'appt1:rescheduled_to-2026-12-20T10:53:00Z'
+            : 'الطبيب عنده حالة طارئة',
       if (replacedById != null) 'grace_minutes': 15,
     };
   }
@@ -373,6 +386,9 @@ class FakeBackend {
       }
       if (lastProfilePatch!.containsKey('date_of_birth')) {
         patient['date_of_birth'] = lastProfilePatch!['date_of_birth'];
+      }
+      if (unreadableProfileAnswer) {
+        return _json(<String, dynamic>{'saved': true});
       }
       return _json(<String, dynamic>{'user': user, 'patient': profilePatient()});
     }

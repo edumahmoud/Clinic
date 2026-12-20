@@ -19,8 +19,19 @@ class AccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context);
     final scope = AppScope.of(context);
+    // The page listens to the session, so a saved profile is on screen the
+    // moment the answer arrives: the birth date, the age, the email. Going back
+    // to the API for what the app has just been handed is what made the change
+    // look late.
+    return ListenableBuilder(
+      listenable: scope.session,
+      builder: (BuildContext context, Widget? _) => _page(context, scope),
+    );
+  }
+
+  Widget _page(BuildContext context, AppScope scope) {
+    final l10n = L10n.of(context);
     final user = scope.session.user;
     final patient = scope.session.profile?.patient;
 
@@ -64,7 +75,15 @@ class AccountPage extends StatelessWidget {
             _InfoRow(
               icon: Icons.mail_outline_rounded,
               label: l10n.t('account.email'),
-              value: patient?.email ?? user?.email ?? '—',
+              // An account without an email shows a dash: an empty string is
+              // not a value, and a blank row reads as a screen that failed.
+              value: <String?>[
+                patient?.email,
+                user?.email,
+              ].map((String? value) => (value ?? '').trim()).firstWhere(
+                (String value) => value.isNotEmpty,
+                orElse: () => '—',
+              ),
             ),
             _InfoRow(
               icon: Icons.phone_outlined,

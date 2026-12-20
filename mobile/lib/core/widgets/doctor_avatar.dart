@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../features/auth/models/user.dart' show initialsOf;
+import '../media.dart';
 import '../theme/app_theme.dart';
 import 'initials_avatar.dart';
 
@@ -48,7 +49,7 @@ class DoctorAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = (photoUrl ?? '').trim();
+    final url = mediaUrl(photoUrl);
     final Widget placeholder = InitialsAvatar(
       initials: initialsOf(name),
       size: size,
@@ -57,7 +58,7 @@ class DoctorAvatar extends StatelessWidget {
       icon: name.trim().isEmpty ? Icons.person_rounded : null,
     );
 
-    if (url.isNotEmpty) {
+    if (url != null) {
       // The initials sit under the picture: while the photo downloads the
       // circle shows a face of its own instead of a hole, and if the photo
       // never arrives they stay.

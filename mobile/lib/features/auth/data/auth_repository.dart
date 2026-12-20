@@ -298,10 +298,20 @@ class AuthRepository {
       body: <String, Object?>{
         if (displayName != null) 'display_name': displayName,
         if (phone != null) 'phone': phone,
-        if (email != null) 'email': email,
-        if (dateOfBirth != null)
-          'date_of_birth': dateOfBirth.toIso8601String().substring(0, 10),
-        if (clearDateOfBirth) 'date_of_birth': null,
+        // The API refuses an empty string for a nullable email; nothing means
+        // nothing.
+        if (email != null) 'email': email.trim().isEmpty ? null : email.trim(),
+        if (dateOfBirth != null) ...<String, Object?>{
+          // The field has travelled under two names: `date_of_birth` on the
+          // patient record and `birthdate` in the agreed contract. Both go, and
+          // the API reads the one it knows; the other is ignored.
+          'date_of_birth': _isoDate(dateOfBirth),
+          'birthdate': _isoDate(dateOfBirth),
+        },
+        if (clearDateOfBirth) ...<String, Object?>{
+          'date_of_birth': null,
+          'birthdate': null,
+        },
       },
     );
     return PatientProfile.fromJson(json);
@@ -366,3 +376,9 @@ class AuthRepository {
     );
   }
 }
+
+/// A date the API can read: the day, without the time or the zone.
+String _isoDate(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-'
+    '${value.month.toString().padLeft(2, '0')}-'
+    '${value.day.toString().padLeft(2, '0')}';

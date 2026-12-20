@@ -36,17 +36,20 @@ class BookingConfirmedPage extends StatelessWidget {
           child: Column(
             children: <Widget>[
               const SizedBox(height: AppSpacing.xxxl),
+              // The visit is booked, not paid for: the mark is the app's teal,
+              // the same family as the confirmed phone, never the coral that
+              // belongs to what you press.
               Container(
                 width: 72,
                 height: 72,
                 decoration: const BoxDecoration(
-                  color: AppColors.text,
+                  color: AppColors.primarySoft,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.check_rounded,
-                  color: AppColors.primary,
-                  size: 34,
+                  color: AppColors.tealDark,
+                  size: 36,
                 ),
               ),
               const SizedBox(height: AppSpacing.xl),
