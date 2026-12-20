@@ -16,16 +16,44 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistration activates the doctor immediately[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma non numeric licence number is refused[39m[90m                             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same licence number cannot be registered twice[39m[90m                  [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mone user cannot hold two doctor profiles[39m[90m                            [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma token can be issued and resolved for a uuid user[39m[90m                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token table uses innodb[39m[90m                                         [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
+  [32;1m✓[39;22m[90m [39m[90man active membership with a supervisor grant resolves[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma membership in one provider grants nothing in another[39m[90m              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired grant does not resolve[39m[90m                                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma revoked capability does not resolve[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended membership grants nothing[39m[90m                               [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma failed insert leaves no partial provider[39m[90m                          [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
@@ -37,104 +65,76 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
-  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.02s[39m  
-  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.05s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
-  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Web\SettingsScreenTest[22m [90m>[39m the settings open o… [41;1m Error [49;22m  
-[39;1m  Call to undefined method Tests\Feature\Web\SettingsScreenTest::supervisorFor()[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\SettingsScreenTest[22m [90m>[39m the settings open on the c…   
+[39;1m  Expected: [39;22m[31m<!DOCTYPE html>\n[39m[39;1m
+  [39;22m[31m<html lang="ar" dir="rtl">[39m[31m\n[39m[39;1m
+  [39;22m[31m<head>[39m[31m\n[39m[39;1m
+  [39;22m[90m... (347 more lines)[39m[39;1m
 
-  at [32mtests/Feature/Web/SettingsScreenTest.php[39m:[32m27[39m
-     23▕ 
-     24▕     public function test_the_settings_open_on_the_clinic_details(): void
-     25▕     {
-     26▕         $provider = $this->makeProvider();
-  ➜  27▕         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
-     28▕ 
-     29▕         $this->get('/app/settings')
-     30▕             ->assertOk()
-     31▕             ->assertSee('id="logoSize"', false)
+  Not to contain: [39;22m[32mid="serviceCode"[39m
 
-  [33m1   [39m[39;1mtests/Feature/Web/SettingsScreenTest.php[39;22m:[39;1m27[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Web\SettingsScreenTest[22m [90m>[39m each section shows…  [41;1m Error [49;22m  
-[39;1m  Call to undefined method Tests\Feature\Web\SettingsScreenTest::supervisorFor()[39;22m
-
-  at [32mtests/Feature/Web/SettingsScreenTest.php[39m:[32m39[39m
-     35▕ 
-     36▕     public function test_each_section_shows_its_own_card_and_no_other(): void
-     37▕     {
-     38▕         $provider = $this->makeProvider();
-  ➜  39▕         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
-     40▕ 
-     41▕         $sections = [
-     42▕             'clinic' => 'id="logoSize"',
-     43▕             'branches' => 'id="branchCode"',
-
-  [33m1   [39m[39;1mtests/Feature/Web/SettingsScreenTest.php[39;22m:[39;1m39[39;22m
+  at [32mtests/Feature/Web/SettingsScreenTest.php[39m:[32m33[39m
+     29▕ 
+     30▕         $this->get('/app/settings')
+     31▕             ->assertOk()
+     32▕             ->assertSee('wire:submit="saveLogo"', false)
+  ➜  33▕             ->assertDontSee('id="serviceCode"', false)
+     34▕             ->assertSee('/app/settings/branches', false);
+     35▕     }
+     36▕ 
+     37▕     public function test_each_section_shows_its_own_card_and_no_other(): void
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Web\SettingsScreenTest[22m [90m>[39m the old admin url s… [41;1m Error [49;22m  
-[39;1m  Call to undefined method Tests\Feature\Web\SettingsScreenTest::supervisorFor()[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\SettingsScreenTest[22m [90m>[39m the clinic saves its remin…   
+[39;1m  Failed asserting that two strings are identical.
+  [39;22m[31m-'[2,24]'[39m[39;1m
+  [39;22m[32m+'[2, 24]'[39m[39;1m
+  [39;22m
 
-  at [32mtests/Feature/Web/SettingsScreenTest.php[39m:[32m66[39m
-     62▕ 
-     63▕     public function test_the_old_admin_url_still_shows_the_whole_screen(): void
-     64▕     {
-     65▕         $provider = $this->makeProvider();
-  ➜  66▕         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
-     67▕ 
-     68▕         $this->get('/app/admin/'.$provider)
-     69▕             ->assertOk()
-     70▕             ->assertSee('id="logoSize"', false)
+  at [32mtests/Feature/Web/SettingsScreenTest.php[39m:[32m99[39m
+     95▕             ->call('saveReminderHours')
+     96▕             ->assertSee(__('app.admin.reminder_hours_saved'))
+     97▕             ->assertSet('reminderHours', '2, 24');
+     98▕ 
+  ➜  99▕         $this->assertSame(
+    100▕             '[2,24]',
+    101▕             (string) DB::table('providers')->where('id', $provider)->value('reminder_hours')
+    102▕         );
+    103▕
 
-  [33m1   [39m[39;1mtests/Feature/Web/SettingsScreenTest.php[39;22m:[39;1m66[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Web\SettingsScreenTest[22m [90m>[39m the clinic saves it… [41;1m Error [49;22m  
-[39;1m  Call to undefined method Tests\Feature\Web\SettingsScreenTest::supervisorFor()[39;22m
-
-  at [32mtests/Feature/Web/SettingsScreenTest.php[39m:[32m90[39m
-     86▕ 
-     87▕     public function test_the_clinic_saves_its_reminder_hours_in_order(): void
-     88▕     {
-     89▕         $provider = $this->makeProvider();
-  ➜  90▕         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
-     91▕ 
-     92▕         Livewire::test(ClinicAdmin::class, ['provider' => $provider, 'section' => 'notifications'])
-     93▕             ->set('reminderHours', '24, 2, 24')
-     94▕             ->call('saveReminderHours')
-
-  [33m1   [39m[39;1mtests/Feature/Web/SettingsScreenTest.php[39;22m:[39;1m90[39;22m
+  [33m1   [39m[39;1mtests/Feature/Web/SettingsScreenTest.php[39;22m:[39;1m99[39;22m
 
 
-  [90mTests:[39m    [31;1m4 failed[39;22m[90m,[39m[39m [39m[32;1m601 passed[39;22m[90m (2578 assertions)[39m
-  [90mDuration:[39m [39m25.31s[39m
+  [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m603 passed[39;22m[90m (2619 assertions)[39m
+  [90mDuration:[39m [39m31.45s[39m
 
 === smoke log (tail) ===
 no smoke log
