@@ -194,7 +194,12 @@
                         @foreach ($services as $service)
                             <tr wire:key="service-{{ $service['id'] }}">
                                 <td data-label="{{ __('app.admin.code') }}">{{ $service['code'] }}</td>
-                                <td data-label="{{ __('app.admin.name_ar') }}">{{ $service['name_ar'] }}</td>
+                                <td data-label="{{ __('app.admin.name_ar') }}">
+                                    {{ $service['name_ar'] }}
+                                    @if (! in_array($service['id'], $servicesLinked, true))
+                                        <br><small class="muted">{{ __('app.admin.service_not_listed') }}</small>
+                                    @endif
+                                </td>
                                 <td data-label="{{ __('app.admin.name_en') }}">{{ $service['name_en'] }}</td>
                                 <td data-label="{{ __('app.admin.service_kind') }}">{{ __('app.admin.service_kinds.'.$service['kind']) }}</td>
                                 <td class="num" data-label="{{ __('app.admin.duration') }}">{{ $service['duration'] }}</td>
@@ -287,8 +292,81 @@
         @endif
 
         @if (in_array($section, ['all', 'team'], true))
-        <div class="card">
+        <div class="card" id="offerings">
             <div class="card-head"><h2>{{ __('app.admin.offerings') }}</h2></div>
+
+            <form class="card-body" wire:submit="addOffering" novalidate>
+                <p class="muted small">{{ __('app.admin.offering_hint') }}</p>
+
+                <div class="inline-form">
+                    <div class="field @error('offeringDoctor') has-error @enderror">
+                        <label for="offeringDoctor">{{ __('app.desk.doctor') }}</label>
+                        <select id="offeringDoctor" wire:model.live="offeringDoctor">
+                            <option value="">{{ __('app.admin.choose_doctor') }}</option>
+                            @foreach ($doctorChoices as $doctorChoice)
+                                <option value="{{ $doctorChoice['profile_id'] }}">{{ $doctorChoice['name'] }}</option>
+                            @endforeach
+                        </select>
+                        @error('offeringDoctor') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('offeringBranch') has-error @enderror">
+                        <label for="offeringBranch">{{ __('app.admin.branch') }}</label>
+                        <select id="offeringBranch" wire:model.live="offeringBranch">
+                            <option value="">{{ __('app.admin.branch_none') }}</option>
+                            @foreach ($branches as $branchOption)
+                                <option value="{{ $branchOption['id'] }}">{{ $branchOption['name'] }}</option>
+                            @endforeach
+                        </select>
+                        @error('offeringBranch') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('offeringService') has-error @enderror">
+                        <label for="offeringService">{{ __('app.booking.service') }}</label>
+                        <select id="offeringService" wire:model.live="offeringService">
+                            <option value="">{{ __('app.admin.choose_service') }}</option>
+                            @foreach ($linkable as $linkableService)
+                                <option value="{{ $linkableService['id'] }}">{{ $linkableService['name'] }} — {{ $linkableService['price'] }}</option>
+                            @endforeach
+                        </select>
+                        @error('offeringService') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('offeringPrice') has-error @enderror">
+                        <label for="offeringPrice">{{ __('app.booking.price') }}</label>
+                        <input id="offeringPrice" type="text" dir="ltr" inputmode="decimal" wire:model="offeringPrice">
+                        @error('offeringPrice') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                    <div class="field @error('offeringDuration') has-error @enderror">
+                        <label for="offeringDuration">{{ __('app.admin.duration') }}</label>
+                        <input id="offeringDuration" type="text" dir="ltr" inputmode="numeric" wire:model="offeringDuration">
+                        @error('offeringDuration') <span class="error">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+
+                <p class="muted small">
+                    {{ __('app.admin.offering_defaults', ['booking' => __('app.admin.booking_instant'), 'collection' => __('app.admin.collection_at_clinic')]) }}
+                </p>
+
+                <label class="row small">
+                    <input type="checkbox" wire:model.live="offeringAllServices">
+                    {{ __('app.admin.offering_all_services') }}
+                </label>
+
+                @if ($offeringAllServices)
+                    <ul class="small">
+                        @foreach ($linkable as $linkableService)
+                            <li>
+                                {{ $linkableService['name'] }} — {{ $linkableService['price'] }} · {{ __('app.admin.offering_minutes', ['count' => $linkableService['duration']]) }}
+                                @if ($linkableService['linked'])
+                                    <span class="muted">({{ __('app.admin.offering_already_linked') }})</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-secondary btn-sm">{{ __('app.admin.add_offering') }}</button>
+                </div>
+            </form>
 
             @if ($offerings === [])
                 <div class="card-body"><p class="muted small">{{ __('app.admin.no_offerings') }}</p></div>
@@ -487,6 +565,13 @@
                                     {{ $member['user']['name'] ?? '—' }}
                                     @if (($member['specialty'] ?? null) !== null)
                                         <br><small class="muted">{{ $member['specialty'] }}</small>
+                                    @endif
+                                    @php($link = $doctorLinks[$member['membership_id']] ?? null)
+                                    @if ($link !== null && $link['linked'] === false)
+                                        <br><small class="alert-text">
+                                            {{ __('app.admin.doctor_not_listed') }}
+                                            <a href="#offerings" wire:click="startOffering('{{ $link['profile'] }}')">{{ __('app.admin.link_it') }}</a>
+                                        </small>
                                     @endif
                                 </td>
                                 <td>{{ $member['user']['email'] ?? '—' }}</td>

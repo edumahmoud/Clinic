@@ -350,6 +350,8 @@ html[dir="ltr"] .sidebar-collapse svg { transform: scaleX(-1); }
 /* ===== عناصر التطبيق ===== */
 body.app { background: var(--bg); }
 .muted { color: var(--muted); }
+/* A line that says something is missing, not something that failed. */
+.alert-text { color: var(--danger); }
 .small { font-size: var(--t-xs); }
 .money { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .notice { display: flex; align-items: center; gap: var(--s2); background: var(--brand-tint); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r1); padding: var(--s3) var(--s4); font-size: var(--t-sm); }

@@ -14,12 +14,14 @@ use App\Services\ProviderCatalogue;
 use App\Services\ProviderStaff;
 use App\Services\StaffRefused;
 use App\Support\Branding;
+use App\Support\Display;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use InvalidArgumentException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Validate;
 use Livewire\Component;
@@ -124,6 +126,21 @@ final class ClinicAdmin extends Component
 
     /** Which role the team list is narrowed to: `all`, or one of the roles below. */
     public string $teamFilter = 'all';
+
+    // The link that puts a doctor on the marketplace: one service, one branch, one price.
+    public string $offeringDoctor = '';
+
+    public string $offeringService = '';
+
+    public string $offeringBranch = '';
+
+    /** In the clinic's currency, as typed: the price the patient will see. */
+    public string $offeringPrice = '';
+
+    public string $offeringDuration = '';
+
+    /** Apply the doctor to every service the centre offers at that branch, in one press. */
+    public bool $offeringAllServices = false;
 
     /** How the logo appears on the sign-in page: the centre's choice, not the screen's. */
     public string $logoSize = 'medium';
@@ -455,6 +472,152 @@ final class ClinicAdmin extends Component
      * The centre names its own specialities: the list is the centre's, so a new one is
      * typed here and is offered to the next doctor without a release.
      */
+    /**
+     * Choosing a service fills the price and the length the clinic already set for it.
+     *
+     * The two numbers are still the manager's to change: a doctor may cost more than the
+     * service's list price, and the length is what the slots are cut at.
+     */
+    public function updatedOfferingService(): void
+    {
+        foreach ($this->linkableServices() as $service) {
+            if ($service['id'] !== $this->offeringService) {
+                continue;
+            }
+
+            $this->offeringPrice = $service['price_input'];
+            $this->offeringDuration = (string) $service['duration'];
+        }
+    }
+
+    /** Open the link form already naming the doctor or the service the screen pointed at. */
+    public function startOffering(string $doctorProfileId = '', string $serviceId = ''): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+
+        if ($doctorProfileId !== '') {
+            $this->offeringDoctor = $doctorProfileId;
+        }
+
+        if ($serviceId !== '') {
+            $this->offeringService = $serviceId;
+            $this->updatedOfferingService();
+        }
+    }
+
+    /**
+     * Put a doctor on the marketplace: the offering is the row the app reads.
+     *
+     * A doctor and a service on their own sell nothing - the marketplace lists offerings,
+     * and an offering names the doctor, the service and the branch, with the price and the
+     * length the visit is cut at. One press creates one; the whole-branch switch creates
+     * the same row for every service the centre sells there, at each service's own price
+     * and length, and says which ones it skipped because they were already linked.
+     */
+    public function addOffering(ProviderCatalogue $catalogue): void
+    {
+        if (! $this->claimOnce('add-offering')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+        $this->resetFor = null;
+
+        $this->validate([
+            'offeringDoctor' => ['required', 'string', 'uuid'],
+            'offeringBranch' => ['required', 'string', 'uuid'],
+            'offeringService' => ['nullable', 'string', 'uuid'],
+            'offeringPrice' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'offeringDuration' => ['nullable', 'integer', 'min:5', 'max:480'],
+        ]);
+
+        if (! $this->isOwnDoctor($this->offeringDoctor)) {
+            $this->refusal = __('app.admin.offering_refusals.doctor_not_found');
+
+            return;
+        }
+
+        if ($this->offeringAllServices) {
+            $this->addOfferingForEveryService($catalogue);
+
+            return;
+        }
+
+        if ($this->offeringService === '') {
+            $this->refusal = __('app.admin.offering_refusals.service_required');
+
+            return;
+        }
+
+        $created = $this->createOffering($catalogue, [
+            'branch_id' => $this->offeringBranch,
+            'doctor_profile_id' => $this->offeringDoctor,
+            'provider_service_id' => $this->offeringService,
+            'duration_minutes' => (int) $this->offeringDuration,
+            'price_minor' => (int) round(((float) $this->offeringPrice) * 100),
+        ]);
+
+        if (! $created) {
+            return;
+        }
+
+        $this->notice = __('app.admin.offering_added');
+        $this->offeringService = '';
+        $this->offeringPrice = '';
+        $this->offeringDuration = '';
+    }
+
+    /** One press, every service the centre sells at that branch. */
+    private function addOfferingForEveryService(ProviderCatalogue $catalogue): void
+    {
+        $created = 0;
+
+        foreach ($this->linkableServices() as $service) {
+            if ($service['linked']) {
+                continue;
+            }
+
+            $done = $this->createOffering($catalogue, [
+                'branch_id' => $this->offeringBranch,
+                'doctor_profile_id' => $this->offeringDoctor,
+                'provider_service_id' => $service['id'],
+                'duration_minutes' => $service['duration'],
+                'price_minor' => (int) round(((float) $service['price_input']) * 100),
+            ]);
+
+            if (! $done) {
+                return;
+            }
+
+            $created++;
+        }
+
+        $this->notice = $created === 0
+            ? __('app.admin.offerings_already_linked')
+            : __('app.admin.offerings_added', ['count' => Display::number($created)]);
+    }
+
+    /**
+     * Create one offering, and say what happened when the catalogue refuses it.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createOffering(ProviderCatalogue $catalogue, array $attributes): bool
+    {
+        try {
+            $catalogue->createOffering($this->provider, $attributes);
+        } catch (InvalidArgumentException $refused) {
+            $key = 'app.admin.offering_refusals.'.$refused->getMessage();
+            $this->refusal = __($key) === $key ? __('app.admin.offering_refusals.refused') : __($key);
+
+            return false;
+        }
+
+        return true;
+    }
+
     public function addSpecialty(): void
     {
         if (! $this->claimOnce('add-specialty')) {
@@ -996,6 +1159,72 @@ final class ClinicAdmin extends Component
     }
 
     /**
+     * Whether this doctor profile is one of this clinic's doctors.
+     *
+     * The form names a profile id, and a browser can name any id it likes: the answer is
+     * the membership, not the field.
+     */
+    private function isOwnDoctor(string $doctorProfileId): bool
+    {
+        return DB::table('doctor_profiles')
+            ->where('id', $doctorProfileId)
+            ->whereIn('user_id', DB::table('provider_memberships')
+                ->where('provider_id', $this->provider)
+                ->select('user_id'))
+            ->exists();
+    }
+
+    /**
+     * The services this clinic can link a doctor to at the branch the form names.
+     *
+     * Each one carries the price and the length the clinic already set for it, so the
+     * form opens with real numbers instead of empty boxes, and whether the doctor is
+     * already linked to it - the answer the whole-branch press skips.
+     *
+     * @return array<int, array{id: string, name: string, price_input: string, price: string, duration: int, linked: bool}>
+     */
+    private function linkableServices(): array
+    {
+        $rows = DB::table('provider_services')
+            ->where('provider_id', $this->provider)
+            ->where('status', 'active')
+            ->orderBy('service_code')
+            ->get(['id', 'name_ar', 'default_duration_minutes', 'list_price_minor', 'currency']);
+
+        $linked = [];
+
+        if ($this->offeringDoctor !== '' && $this->offeringBranch !== '') {
+            $linked = DB::table('doctor_service_branches')
+                ->where('provider_id', $this->provider)
+                ->where('doctor_profile_id', $this->offeringDoctor)
+                ->where('branch_id', $this->offeringBranch)
+                ->pluck('provider_service_id')
+                ->map(static fn (mixed $id): string => (string) $id)
+                ->all();
+        }
+
+        $services = [];
+
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $row;
+            $minor = $data['list_price_minor'] === null ? 0 : (int) $data['list_price_minor'];
+            $currency = (string) ($data['currency'] ?? 'EGP');
+
+            $services[] = [
+                'id' => (string) $data['id'],
+                'name' => (string) $data['name_ar'],
+                'price_input' => number_format($minor / 100, 2, '.', ''),
+                'price' => number_format($minor / 100, 2).' '.$currency,
+                'duration' => (int) $data['default_duration_minutes'],
+                'linked' => in_array((string) $data['id'], $linked, true),
+            ];
+        }
+
+        return $services;
+    }
+
+    /**
      * Which of the four groups a member is read under.
      *
      * The role decides first, so a supervisor who also holds a clinical grant is still
@@ -1176,6 +1405,54 @@ final class ClinicAdmin extends Component
             }
         }
 
+        // The doctors the form may name, and whether each one is on the marketplace at all.
+        $doctorProfiles = DB::table('doctor_profiles')
+            ->whereIn('user_id', array_map(
+                static fn (array $member): string => (string) $member['user']['id'],
+                $members,
+            ))
+            ->pluck('id', 'user_id')
+            ->all();
+
+        $linkedDoctors = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->pluck('doctor_profile_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->unique()
+            ->all();
+
+        $doctorChoices = [];
+        $doctorLinks = [];
+
+        foreach ($members as $member) {
+            if (! in_array('doctor', (array) $member['roles'], true)) {
+                continue;
+            }
+
+            $profileId = $doctorProfiles[(string) $member['user']['id']] ?? null;
+
+            if (! is_string($profileId)) {
+                continue;
+            }
+
+            $linked = in_array($profileId, $linkedDoctors, true);
+            $doctorLinks[(string) $member['membership_id']] = ['profile' => $profileId, 'linked' => $linked];
+            $doctorChoices[] = [
+                'profile_id' => $profileId,
+                'name' => (string) $member['user']['name'],
+                'linked' => $linked,
+            ];
+        }
+
+        $servicesLinked = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->pluck('provider_service_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->unique()
+            ->all();
+
+        $linkable = $this->linkableServices();
+
         $offerings = DB::table('doctor_service_branches as o')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('branches as b', 'b.id', '=', 'o.branch_id')
@@ -1215,6 +1492,10 @@ final class ClinicAdmin extends Component
             'teamBranches' => $teamBranches,
             'teamFilter' => $this->teamFilter,
             'offerings' => $offerings,
+            'doctorChoices' => $doctorChoices,
+            'doctorLinks' => $doctorLinks,
+            'servicesLinked' => $servicesLinked,
+            'linkable' => $linkable,
             'section' => $this->section,
             'sectionHeading' => $this->sectionHeading(),
         ]);
