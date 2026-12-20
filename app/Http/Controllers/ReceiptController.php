@@ -126,9 +126,11 @@ final class ReceiptController extends Controller
             'branchCity' => $row['branch_city'] === null ? null : (string) $row['branch_city'],
             'patientName' => $row['patient_name'] === null ? null : (string) $row['patient_name'],
             'doctorName' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
-            'serviceName' => $row['service_name_ar'] === null
-                ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
-                : (string) $row['service_name_ar'],
+            'serviceName' => is_string($row['service_name_snapshot'] ?? null) && $row['service_name_snapshot'] !== ''
+                ? (string) $row['service_name_snapshot']
+                : ($row['service_name_ar'] === null
+                    ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
+                    : (string) $row['service_name_ar']),
             'startsAt' => (string) $row['starts_at'],
             'bookingReference' => $row['booking_reference'] === null ? (string) $row['id'] : (string) $row['booking_reference'],
             'receiptNumber' => 'R-'.strtoupper(substr((string) $row['id'], 0, 8)),

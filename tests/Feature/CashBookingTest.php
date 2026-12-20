@@ -234,4 +234,35 @@ final class CashBookingTest extends TestCase
             ->assertOk()
             ->assertJsonPath('appointment.duration_minutes', $recorded);
     }
+
+    public function test_the_visit_keeps_the_service_name_it_was_booked_under(): void
+    {
+        $context = $this->context();
+        $this->actingAsPatient($context);
+
+        $before = (string) DB::table('provider_services as s')
+            ->join('doctor_service_branches as o', 'o.provider_service_id', '=', 's.id')
+            ->where('o.id', $context['offering'])
+            ->value('s.name_ar');
+
+        $appointmentId = (string) $this->postJson(
+            '/api/v1/appointments',
+            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
+            ['Idempotency-Key' => 'snapshot-1'],
+        )->assertCreated()->json('appointment_id');
+
+        // The clinic renames the service after the visit was booked.
+        DB::table('provider_services')
+            ->whereIn('id', DB::table('doctor_service_branches')->where('id', $context['offering'])->pluck('provider_service_id'))
+            ->update(['name_ar' => 'كشف أسنان (الاسم الجديد)']);
+
+        $this->getJson('/api/v1/me/appointments/'.$appointmentId)
+            ->assertOk()
+            ->assertJsonPath('appointment.service_name', $before);
+
+        $this->assertSame(
+            $before,
+            (string) DB::table('appointments')->where('id', $appointmentId)->value('service_name_snapshot'),
+        );
+    }
 }

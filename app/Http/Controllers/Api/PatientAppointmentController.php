@@ -182,8 +182,12 @@ final class PatientAppointmentController extends Controller
             'duration_minutes' => (int) $row['duration_minutes'],
             'price_minor' => (int) $row['price_minor'],
             'currency' => (string) $row['currency'],
-            'service_name' => ($row['service_name_ar'] ?? null) === null ? ($row['service_name_en'] ?? null) : (string) $row['service_name_ar'],
-            'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
+            // What the visit was for, as it was called when it was booked: a rename in
+            // the catalogue must not rewrite a card the patient already has.
+            'service_name' => $this->snapshot($row, 'service_name_snapshot')
+                ?? (($row['service_name_ar'] ?? null) === null ? ($row['service_name_en'] ?? null) : (string) $row['service_name_ar']),
+            'category' => $this->snapshot($row, 'service_category_snapshot')
+                ?? (($row['category_name'] ?? null) === null ? null : (string) $row['category_name']),
             'rescheduled_from_id' => $row['rescheduled_from_id'] === null ? null : (string) $row['rescheduled_from_id'],
             'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
             // Cash at the centre unless the visit was sold as an online payment. The
@@ -344,5 +348,17 @@ final class PatientAppointmentController extends Controller
         abort_if($user === null, 401);
 
         return $user;
+    }
+
+    /**
+     * A value written down at booking time, or null when the row predates the snapshot.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function snapshot(array $row, string $key): ?string
+    {
+        $value = $row[$key] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 }

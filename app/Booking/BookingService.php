@@ -237,6 +237,10 @@ final class BookingService
                         (string) ($offeringRow['doctor_profile_id'] ?? ''),
                         $offeringRow['duration_minutes'] ?? null,
                     ),
+                    // What the service was called the day it was booked. A rename later
+                    // changes the catalogue, not the history.
+                    'service_name_snapshot' => $this->serviceSnapshot($providerId, $offeringId),
+                    'service_category_snapshot' => $this->categorySnapshot($providerId, $offeringId),
                     'price_minor' => (int) $offeringRow['price_minor'],
                     'currency' => (string) $offeringRow['currency'],
                     'status' => $status,
@@ -1050,5 +1054,34 @@ final class BookingService
             false,
             is_string($reference) ? $reference : null,
         );
+    }
+
+    /** The service's name as the catalogue has it right now, or null when it is gone. */
+    private function serviceSnapshot(string $providerId, string $offeringId): ?string
+    {
+        $name = DB::table('doctor_service_branches as o')
+            ->join('provider_services as s', function ($join): void {
+                $join->on('s.id', '=', 'o.provider_service_id')->on('s.provider_id', '=', 'o.provider_id');
+            })
+            ->where('o.provider_id', $providerId)
+            ->where('o.id', $offeringId)
+            ->value('s.name_ar');
+
+        return $name === null ? null : (string) $name;
+    }
+
+    /** The category the service sat in at that moment, or null when it has none. */
+    private function categorySnapshot(string $providerId, string $offeringId): ?string
+    {
+        $name = DB::table('doctor_service_branches as o')
+            ->join('provider_services as s', function ($join): void {
+                $join->on('s.id', '=', 'o.provider_service_id')->on('s.provider_id', '=', 'o.provider_id');
+            })
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+            ->where('o.provider_id', $providerId)
+            ->where('o.id', $offeringId)
+            ->value('c.name');
+
+        return $name === null ? null : (string) $name;
     }
 }
