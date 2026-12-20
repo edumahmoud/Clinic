@@ -49,12 +49,16 @@ Route::get('health', function () {
 
 Route::get('locale/{locale}', LocaleController::class)->name('locale.switch');
 
+// The patient's surface is the app. The web says so once, publicly, and the three
+// patient paths stay reachable as pointers to it so an old link is not a dead end.
+Route::view('patient/app', 'patient.use-app')->name('patient.app');
+Route::redirect('patient/login', '/patient/app');
+Route::redirect('patient/appointments', '/patient/app');
+Route::redirect('patient/book', '/patient/app');
+
 Route::middleware('guest')->group(function (): void {
     Route::get('login', Login::class)->name('login');
 
-    // The patient's surface is the app. The web says so once, here, and the three
-    // patient routes below point at it instead of pretending to be a second client.
-    Route::view('patient/app', 'patient.use-app')->name('patient.app');
 });
 
 // `password.fresh` holds an account created with an administrator's temporary
@@ -71,9 +75,6 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
 
     // Closed on the web on purpose: a patient's visits and booking live in the app, and
     // these paths keep working as a pointer to it so an old link is not a dead end.
-    Route::redirect('patient/login', '/patient/app');
-    Route::redirect('patient/appointments', '/patient/app');
-    Route::redirect('patient/book', '/patient/app');
 
     // The desk: one branch's day. Which branch a person may open is decided by
     // ProviderAccess inside the component, from the grant, not from the URL.

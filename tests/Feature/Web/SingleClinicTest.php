@@ -85,7 +85,7 @@ final class SingleClinicTest extends TestCase
 
         $this->actingAs(User::query()->findOrFail($user));
 
-        $this->get('/app')->assertRedirect(route('patient.appointments'));
+        $this->get('/app')->assertRedirect('/patient/app');
     }
 
     public function test_a_deployment_that_names_no_centre_keeps_the_workspace_list(): void
