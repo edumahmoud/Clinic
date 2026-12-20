@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "fix337.patch",
-  "commit_message": "fix337: per-day visit length, contracts, addresses, dialect",
+  "patch_file": "fix338b.patch",
+  "commit_message": "fix338: per-day visit length, visit lifecycle wording, doctor services screens",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 337
+  "attempt": 338
 }
