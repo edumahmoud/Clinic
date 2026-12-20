@@ -359,7 +359,6 @@ final class ProviderCatalogue
                     'weekday' => (int) $rule['weekday'],
                     'local_start' => (string) $rule['local_start'],
                     'local_end' => (string) $rule['local_end'],
-                    'duration_minutes' => $rule['duration_minutes'] ?? null,
                     'break_start' => $rule['break_start'] ?? null,
                     'break_end' => $rule['break_end'] ?? null,
                     // Empty means this day inherits the doctor's length; a number is
