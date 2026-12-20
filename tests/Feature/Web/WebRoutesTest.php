@@ -29,7 +29,7 @@ final class WebRoutesTest extends TestCase
 
         $this->get('/app')->assertOk();
         $this->get('/app/desk/'.$context['provider'].'/'.$context['branch'])->assertOk();
-        $this->get('/app/admin/'.$context['provider'])->assertOk();
+        $this->get('/app/team')->assertOk();
         $this->get('/app/finance/'.$context['provider'])->assertOk();
         $this->get('/app/schedule/'.$context['provider'].'/'.$context['offering'])->assertOk();
     }
@@ -41,7 +41,7 @@ final class WebRoutesTest extends TestCase
         foreach ([
             '/app',
             '/app/desk/'.$context['provider'].'/'.$context['branch'],
-            '/app/admin/'.$context['provider'],
+            '/app/team',
             '/app/finance/'.$context['provider'],
             '/app/schedule/'.$context['provider'].'/'.$context['offering'],
             '/book/'.$context['provider'],

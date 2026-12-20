@@ -7,7 +7,8 @@ use App\Http\Controllers\Web\AccountAvatarController;
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
 use App\Livewire\AccountSettings;
-use App\Livewire\BookingPage;use App\Livewire\BroadcastComposer;
+use App\Livewire\BookingPage;
+use App\Livewire\BroadcastComposer;
 use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
@@ -114,15 +115,25 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     // The doctor's own list and one visit's note. The list is the caller's own profile;
     // the note's read and write rules are the medical record service's.
     // The clinic's setup. Opening it is the `provider_staff` gate's decision, the same
-    // one the API's staff routes carry.
-    Route::get('app/admin/{provider}', ClinicAdmin::class)->name('admin');
+    // one the API's staff routes carry. The clinic comes from the signed-in person, so
+    // the URL names no id: the id was never the person's to read or type.
+    Route::get('app/settings', ClinicAdmin::class)->name('settings');
+    Route::get('app/branches', ClinicAdmin::class)->name('branches');
+    Route::get('app/specialties', ClinicAdmin::class)->name('specialties');
+    Route::get('app/services', ClinicAdmin::class)->name('services');
+    Route::get('app/team', ClinicAdmin::class)->name('team');
+    Route::get('app/settings/notifications', ClinicAdmin::class)->name('settings.notifications');
 
-    // The same setup screen, opened on one section at a time: the clinic's own details,
-    // its branches, its specialties, its services and its reminders. The clinic comes
-    // from the signed-in person, so the URL stays short and every old link still answers.
-    Route::get('app/settings/{section?}', ClinicAdmin::class)
-        ->whereIn('section', ['clinic', 'branches', 'specialties', 'services', 'notifications'])
-        ->name('settings');
+    // The links written before the URLs lost their ids keep answering: the admin URL is
+    // the people page, and a section URL sends the person to the page that now holds it.
+    Route::get('app/admin/{provider}', fn () => redirect()->route('team'))->name('admin');
+    Route::get('app/settings/{section}', fn (string $section) => redirect()->route(match ($section) {
+        'branches' => 'branches',
+        'specialties' => 'specialties',
+        'services' => 'services',
+        'notifications' => 'settings.notifications',
+        default => 'settings',
+    }))->name('settings.section');
 
     // The money, from the ledger. Opening it is the `provider_reports` gate's decision.
     Route::get('app/finance/{provider}/{branch?}', FinanceScreen::class)->name('finance');

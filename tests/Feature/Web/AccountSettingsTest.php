@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -70,7 +71,7 @@ final class AccountSettingsTest extends TestCase
         $this->actingAs($user);
 
         DB::table('personal_access_tokens')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'tokenable_type' => User::class,
             'tokenable_id' => (string) $user->id,
             'name' => 'app',

@@ -177,12 +177,14 @@ final class ClinicAdmin extends Component
 
     public function mount(?string $provider = null, ?string $section = null): void
     {
-        // The settings URL names no clinic, so it opens on the clinic's own details; the
-        // admin URL names one and opens on the people who work there. Every other part of
-        // the setup has its own page now, so nothing is shown twice.
+        // Every part of the setup has its own page now, and none of them names a clinic:
+        // the clinic comes from the signed-in person. A page that carries a section in
+        // its URL (the old links) still opens on that section.
         $onSettings = $provider === null || $provider === '';
 
-        $this->section = $section === null || $section === '' ? ($onSettings ? 'clinic' : 'team') : $section;
+        $this->section = $section === null || $section === ''
+            ? ($this->sectionFromRoute() ?? ($onSettings ? 'clinic' : 'team'))
+            : $section;
 
         $resolved = $onSettings ? $this->ownProvider() : $provider;
 
@@ -203,9 +205,27 @@ final class ClinicAdmin extends Component
     }
 
     /**
-     * The clinic whose settings a member opens when the URL names none.
+     * The section this page draws, read from the route that opened it.
+     *
+     * One component serves five pages, and each page is its own URL: the route name is
+     * what says which part of the setup the person asked for.
      */
-    private function ownProvider(): ?string
+    private function sectionFromRoute(): ?string
+    {
+        return match ((string) request()->route()?->getName()) {
+            'settings' => 'clinic',
+            'branches' => 'branches',
+            'specialties' => 'specialties',
+            'services' => 'services',
+            'team' => 'team',
+            'settings.notifications' => 'notifications',
+            default => null,
+        };
+    }
+
+    /**
+     * The clinic whose settings a member opens when the URL names none.
+     */    private function ownProvider(): ?string
     {
         $user = Auth::guard('web')->user();
 

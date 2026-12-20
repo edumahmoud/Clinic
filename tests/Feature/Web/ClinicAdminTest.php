@@ -57,7 +57,10 @@ final class ClinicAdminTest extends TestCase
         $this->makeMembership($provider, $member);
         $this->actingAs(User::query()->findOrFail($member));
 
-        $this->get('/app/admin/'.$provider)->assertForbidden();
+        // The old admin URL sends the person to the people page, and the page itself is
+        // the gate's decision: a plain member is refused there.
+        $this->get('/app/admin/'.$provider)->assertRedirect('/app/team');
+        $this->get('/app/team')->assertForbidden();
     }
 
     public function test_a_duplicate_branch_code_is_refused_without_a_second_row(): void

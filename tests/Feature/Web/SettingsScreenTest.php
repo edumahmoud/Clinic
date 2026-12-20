@@ -31,7 +31,7 @@ final class SettingsScreenTest extends TestCase
             ->assertOk()
             ->assertSee('wire:submit="saveLogo"', false)
             ->assertDontSee('id="serviceCode"', false)
-            ->assertSee('/app/settings/branches', false);
+            ->assertSee('/app/branches', false);
     }
 
     public function test_the_logo_upload_is_one_field_that_names_the_file_inside_it(): void
@@ -54,16 +54,18 @@ final class SettingsScreenTest extends TestCase
         $provider = $this->makeProvider();
         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
 
+        // Each part of the setup is its own page and its own URL, and none of them
+        // names the clinic's id.
         $sections = [
-            'clinic' => 'wire:submit="saveLogo"',
-            'branches' => 'id="branchCode"',
-            'specialties' => 'id="specialtyName"',
-            'services' => 'id="serviceCode"',
-            'notifications' => 'id="reminderHours"',
+            '/app/settings' => 'wire:submit="saveLogo"',
+            '/app/branches' => 'id="branchCode"',
+            '/app/specialties' => 'id="specialtyName"',
+            '/app/services' => 'id="serviceCode"',
+            '/app/settings/notifications' => 'id="reminderHours"',
         ];
 
         foreach ($sections as $section => $marker) {
-            $response = $this->get('/app/settings/'.$section)->assertOk();
+            $response = $this->get($section)->assertOk();
             $response->assertSee($marker, false);
 
             foreach ($sections as $other => $otherMarker) {
@@ -76,20 +78,36 @@ final class SettingsScreenTest extends TestCase
         }
     }
 
-    public function test_the_admin_url_is_the_people_screen_and_nothing_else(): void
+    public function test_the_team_page_is_the_people_screen_and_nothing_else(): void
     {
         $provider = $this->makeProvider();
         $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
 
-        // Every part of the setup has its own page: the admin URL is the team, and the
+        // Every part of the setup has its own page: the team page is the people, and the
         // clinic's details, its branches, its services and its reminders are elsewhere.
-        $this->get('/app/admin/'.$provider)
+        $this->get('/app/team')
             ->assertOk()
             ->assertSee('id="memberEmail"', false)
             ->assertDontSee('wire:submit="saveLogo"', false)
             ->assertDontSee('id="branchCode"', false)
             ->assertDontSee('id="serviceCode"', false)
             ->assertDontSee('id="reminderHours"', false);
+    }
+
+    public function test_the_old_urls_send_the_person_to_the_pages_that_hold_them(): void
+    {
+        $provider = $this->makeProvider();
+        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
+
+        // A link written before the URLs lost their ids still answers, and it lands on
+        // the page that now holds what it asked for.
+        $this->get('/app/admin/'.$provider)->assertRedirect('/app/team');
+        $this->get('/app/settings/clinic')->assertRedirect('/app/settings');
+        $this->get('/app/settings/branches')->assertRedirect('/app/branches');
+        $this->get('/app/settings/specialties')->assertRedirect('/app/specialties');
+        $this->get('/app/settings/services')->assertRedirect('/app/services');
+        // The reminders keep their own path, which never carried an id.
+        $this->get('/app/settings/notifications')->assertOk();
     }
 
     public function test_a_plain_member_cannot_open_the_settings(): void
@@ -100,7 +118,7 @@ final class SettingsScreenTest extends TestCase
         $this->actingAs(User::query()->findOrFail($member));
 
         $this->get('/app/settings')->assertForbidden();
-        $this->get('/app/settings/services')->assertForbidden();
+        $this->get('/app/services')->assertForbidden();
     }
 
     public function test_the_clinic_saves_its_reminder_hours_in_order(): void

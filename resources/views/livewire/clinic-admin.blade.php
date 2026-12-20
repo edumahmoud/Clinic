@@ -540,12 +540,12 @@
                                 <ol class="alert-steps">
                                     @if ($needsBranch)
                                         <li>
-                                            <a href="{{ route('settings', ['section' => 'branches']) }}">{{ __('app.admin.setup_branch') }}</a>
+                                            <a href="{{ route('branches') }}">{{ __('app.admin.setup_branch') }}</a>
                                         </li>
                                     @endif
                                     @if ($needsSpecialty)
                                         <li>
-                                            <a href="{{ route('settings', ['section' => 'specialties']) }}">{{ __('app.admin.setup_specialty') }}</a>
+                                            <a href="{{ route('specialties') }}">{{ __('app.admin.setup_specialty') }}</a>
                                         </li>
                                     @endif
                                 </ol>

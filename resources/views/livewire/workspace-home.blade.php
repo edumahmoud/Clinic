@@ -99,18 +99,6 @@
                             </div>
                         </div>
                     </div>
-
-                    <div class="card">
-                        <div class="card-head"><h2>{{ __('app.desk.progress') }}</h2></div>
-                        <div class="card-body">
-                            <div class="steps">
-                                <div class="step"><span class="bullet">١</span><div><p class="label">{{ __('app.desk.step.check-in') }}</p></div></div>
-                                <div class="step"><span class="bullet">٢</span><div><p class="label">{{ __('app.desk.step.start') }}</p></div></div>
-                                <div class="step"><span class="bullet">٣</span><div><p class="label">{{ __('app.desk.step.record') }}</p><p class="note">{{ __('app.desk.waiting_record_reason') }}</p></div></div>
-                                <div class="step"><span class="bullet">٤</span><div><p class="label">{{ __('app.desk.step.complete') }}</p></div></div>
-                            </div>
-                        </div>
-                    </div>
                 </aside>
             </div>
 

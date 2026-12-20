@@ -140,53 +140,45 @@ final class ShellContext
         }
 
         if ($supervisor) {
-            // The settings open as one section that carries its own five pages: the sidebar
-            // lists them under it and every page is the same setup screen on one section.
-            $onSettings = request()->routeIs('settings');
-            $section = $onSettings ? (string) (request()->route('section') ?? 'clinic') : '';
-
-            // Each part of the setup is its own section in the sidebar and its own page:
-            // the clinic's details, its branches, its people, its specialties, its
-            // services and its reminders. Nothing is folded under anything else.
-            $onSettings = request()->routeIs('settings');
-            $section = $onSettings ? (string) (request()->route('section') ?? 'clinic') : '';
-            $onTeam = request()->routeIs('admin') && request()->query('section') === 'team';
-
+            // Each part of the setup is its own section in the sidebar and its own page,
+            // and each page is its own URL: the clinic's details, its branches, its
+            // people, its specialties, its services and its reminders. Nothing is folded
+            // under anything else, and no URL carries the clinic's id.
             $admin[] = [
                 'label' => __('app.nav.settings_clinic'),
                 'icon' => 'clinic',
-                'route' => route('settings', ['section' => 'clinic']),
-                'active' => $onSettings && $section === 'clinic',
+                'route' => route('settings'),
+                'active' => request()->routeIs('settings'),
             ];
             $admin[] = [
                 'label' => __('app.nav.settings_branches'),
                 'icon' => 'branches',
-                'route' => route('settings', ['section' => 'branches']),
-                'active' => $onSettings && $section === 'branches',
+                'route' => route('branches'),
+                'active' => request()->routeIs('branches'),
             ];
             $admin[] = [
                 'label' => __('app.nav.team'),
                 'icon' => 'team',
-                'route' => route('admin', ['provider' => $provider, 'section' => 'team']),
-                'active' => $onTeam,
+                'route' => route('team'),
+                'active' => request()->routeIs('team'),
             ];
             $admin[] = [
                 'label' => __('app.nav.settings_specialties'),
                 'icon' => 'specialties',
-                'route' => route('settings', ['section' => 'specialties']),
-                'active' => $onSettings && $section === 'specialties',
+                'route' => route('specialties'),
+                'active' => request()->routeIs('specialties'),
             ];
             $admin[] = [
                 'label' => __('app.nav.settings_services'),
                 'icon' => 'services',
-                'route' => route('settings', ['section' => 'services']),
-                'active' => $onSettings && $section === 'services',
+                'route' => route('services'),
+                'active' => request()->routeIs('services'),
             ];
             $admin[] = [
                 'label' => __('app.nav.settings_notifications'),
                 'icon' => 'notifications',
-                'route' => route('settings', ['section' => 'notifications']),
-                'active' => $onSettings && $section === 'notifications',
+                'route' => route('settings.notifications'),
+                'active' => request()->routeIs('settings.notifications'),
             ];
             $admin[] = [
                 'label' => __('app.nav.finance'),

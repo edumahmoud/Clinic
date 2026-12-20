@@ -45,7 +45,7 @@ final class CurrentClinic
         }
 
         if ($access->hasRole($providerId, 'provider_supervisor')) {
-            return route('admin', ['provider' => $providerId]);
+            return route('team');
         }
 
         if ($access->hasCapabilityOnAnyBranch($providerId, 'operations')) {

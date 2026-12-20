@@ -193,7 +193,7 @@ final class WorkspaceHome extends Component
                     'capabilities' => $entry['capabilities'],
                     'status' => (string) $entry['membership_status'],
                     'desk_route' => route('desk', ['provider' => $providerId]),
-                    'admin_route' => route('admin', ['provider' => $providerId]),
+                    'admin_route' => route('team'),
                     'finance_route' => route('finance', ['provider' => $providerId]),
                     'doctor_route' => route('doctor.panel', ['provider' => $providerId]),
                 ];
@@ -216,7 +216,7 @@ final class WorkspaceHome extends Component
                     'capabilities' => $entry['capabilities'],
                     'status' => (string) $entry['membership_status'],
                     'desk_route' => route('desk', ['provider' => $providerId, 'branch' => $branch->id]),
-                    'admin_route' => route('admin', ['provider' => $providerId]),
+                    'admin_route' => route('team'),
                     'finance_route' => route('finance', ['provider' => $providerId, 'branch' => $branch->id]),
                     'doctor_route' => route('doctor.panel', ['provider' => $providerId]),
                 ];

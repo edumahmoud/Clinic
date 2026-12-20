@@ -11,7 +11,13 @@ app's door; these are the browser's.
 | Workspace home | `app.home` | `/app` | any signed-in member |
 | Replace a temporary password | `password.change` | `/password/change` | any signed-in account that still owes it |
 | Reception desk | `desk` | `/app/desk/{provider}/{branch?}` | `operations` capability, checked inside the component |
-| Clinic setup (staff, services, branches) | `admin` | `/app/admin/{provider}` | `provider_staff` gate |
+| The clinic's own details | `settings` | `/app/settings` | `provider_staff` gate |
+| The clinic's branches | `branches` | `/app/branches` | `provider_staff` gate |
+| The people who work there | `team` | `/app/team` | `provider_staff` gate |
+| Its specialties | `specialties` | `/app/specialties` | `provider_staff` gate |
+| Its services | `services` | `/app/services` | `provider_staff` gate |
+| Its reminders | `settings.notifications` | `/app/settings/notifications` | `provider_staff` gate |
+| The account's own settings | `account` | `/app/account` | the account itself |
 | Money | `finance` | `/app/finance/{provider}/{branch?}` | `provider_reports` gate |
 | Doctor's own list | `doctor.panel` | `/app/doctor/{provider}` | the caller's own doctor profile |
 | One visit's note | `doctor.record` | `/app/doctor/{provider}/appointments/{appointment}/record` | the appointment's own doctor |
