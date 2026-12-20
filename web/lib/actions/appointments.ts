@@ -18,6 +18,8 @@ export type DeskAppointment = {
   patient_phone: string | null;
   doctor_name: string | null;
   branch_name: string | null;
+  branch_timezone?: string | null;
+  country_code?: string;
   service_name: string | null;
   price_minor: number;
   currency: string;
@@ -234,15 +236,15 @@ export async function createPatient(
  * member as the actor; the idempotency key keeps a double click from booking twice. */
 export async function bookForPatient(
   provider: string,
-  input: { slotId: string; patientId: string },
-): Promise<{ ok: boolean; reference?: string; message?: string }> {
+  input: { slotId: string; patientId: string; branchId?: string | null },
+): Promise<{ ok: boolean; reference?: string; message?: string; confirmation?: DeskAppointment }> {
   const token = await getToken();
 
   if (token === null) {
     return { ok: false, message: "unauthenticated" };
   }
 
-  const result = await apiFetch<{ booking_reference?: string; reason?: string }>("/api/v1/appointments", {
+  const result = await apiFetch<{ appointment_id?: string; booking_reference?: string; status?: string; reason?: string }>("/api/v1/appointments", {
     method: "POST",
     token,
     body: { slot_id: input.slotId, patient_id: input.patientId },
@@ -253,7 +255,18 @@ export async function bookForPatient(
     return { ok: false, message: failure(result.status, result.reason) };
   }
 
-  return { ok: true, reference: result.data.booking_reference };
+  const reference = result.data.booking_reference;
+  let confirmation: DeskAppointment | undefined;
+  if (result.data.status === "confirmed" && reference && result.data.appointment_id) {
+    const listed = await apiFetch<{ data: DeskAppointment[] }>(`/api/v1/providers/${provider}/appointments`, {
+      token,
+      query: { q: reference, branch_id: input.branchId ?? undefined },
+    });
+    if (listed.ok) {
+      confirmation = listed.data.data.find((row) => row.id === result.data.appointment_id && row.patient_id === input.patientId && row.booking_reference === reference);
+    }
+  }
+  return { ok: true, reference, confirmation };
 }
 
 export type Obligation = {

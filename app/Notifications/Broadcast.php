@@ -50,12 +50,15 @@ final class Broadcast
         string $body,
         string $audience,
         array $filters = [],
+        ?int $expectedCount = null,
     ): array {
         if (! in_array($audience, self::AUDIENCES, true)) {
             throw new \InvalidArgumentException('Unknown audience: '.$audience);
         }
 
         $recipients = $this->audience($providerId, $audience, $filters);
+        abort_if($expectedCount !== null && count($recipients) !== $expectedCount, 409, 'audience_changed');
+
         $id = (string) Str::uuid();
 
         DB::table('notification_broadcasts')->insert([

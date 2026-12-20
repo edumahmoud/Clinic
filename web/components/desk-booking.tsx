@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { bookForPatient, createPatient, linkPatient, searchPatients, type DeskPatient } from "@/lib/actions/appointments";
+import { bookForPatient, createPatient, linkPatient, searchPatients, type DeskAppointment, type DeskPatient } from "@/lib/actions/appointments";
 import { translator, type Locale } from "@/lib/i18n";
 
+import { BookingMessage } from "./booking-message";
 import { BookingPicker, type OfferingChoice } from "./booking-picker";
 import { Alert, Card, buttonClass, inputClass } from "./ui";
 
@@ -37,6 +38,7 @@ export function DeskBooking({
   const [awaitingLink, setAwaitingLink] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<DeskAppointment | null>(null);
   const [booked, setBooked] = useState<string | null>(null);
 
   function search() {
@@ -108,6 +110,7 @@ export function DeskBooking({
             onClick={() => {
               setPatient(null);
               setBooked(null);
+              setConfirmation(null);
             }}
           >
             {t("desk.changePatient")}
@@ -126,14 +129,17 @@ export function DeskBooking({
         {error !== null ? <Alert tone="danger">{error}</Alert> : null}
         {booked !== null ? <Alert tone="info">{t("desk.booked", { reference: booked })}</Alert> : null}
 
+        {confirmation !== null ? <BookingMessage appointment={confirmation} locale={locale} /> : null}
+
         <BookingPicker
           offerings={offerings}
           locale={locale}
-          onBook={async (slotId) => {
-            const result = await bookForPatient(provider, { slotId, patientId: patient.id });
+          onBook={async (slotId, branchId) => {
+            const result = await bookForPatient(provider, { slotId, patientId: patient.id, branchId });
 
             if (result.ok) {
               setBooked(result.reference ?? "");
+              setConfirmation(result.confirmation ?? null);
             }
 
             return { ok: result.ok, reference: result.reference, message: result.message };

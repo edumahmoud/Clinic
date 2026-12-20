@@ -125,36 +125,6 @@ Route::prefix('v1')->group(function (): void {
     Route::get('providers/{provider}/logo', [ProviderLogoController::class, 'show'])
         ->name('providers.logo.show');
 
-    // The centre's own settings: its name and its logo. Supervisor only, and additive -
-    // the public logo read above is what every surface draws.
-    Route::patch('providers/{provider}', [ProviderController::class, 'update'])
-        ->middleware(['provider.staff', 'throttle:30,1'])
-        ->name('providers.update');
-    Route::post('providers/{provider}/logo', [ProviderLogoController::class, 'store'])
-        ->middleware(['provider.staff', 'throttle:30,1'])
-        ->name('providers.logo.store');
-
-    // The centre's price offers: the same rules the clinic's own screen applies, said once
-    // more for the web. Supervisor only, and every write is audited.
-    Route::get('providers/{provider}/offers', [ProviderOffersController::class, 'index'])
-        ->middleware('provider.staff')
-        ->name('providers.offers.index');
-    Route::post('providers/{provider}/offers', [ProviderOffersController::class, 'store'])
-        ->middleware(['provider.staff', 'throttle:30,1'])
-        ->name('providers.offers.store');
-    Route::patch('providers/{provider}/offers/{offer}', [ProviderOffersController::class, 'update'])
-        ->middleware(['provider.staff', 'throttle:30,1'])
-        ->name('providers.offers.update');
-
-    // A message the centre writes to an audience it chooses. The count is answered first,
-    // so the sender confirms how many people the message reaches before it is sent.
-    Route::get('providers/{provider}/broadcast/audience', [ProviderBroadcastController::class, 'audience'])
-        ->middleware('provider.staff')
-        ->name('providers.broadcast.audience');
-    Route::post('providers/{provider}/broadcast', [ProviderBroadcastController::class, 'store'])
-        ->middleware(['provider.staff', 'throttle:10,1'])
-        ->name('providers.broadcast.store');
-
     // A doctor's face, for the patient choosing them: public and versioned by the bytes,
     // the same shape as the centre's logo, because the marketplace draws it before a
     // patient signs in.
@@ -209,6 +179,36 @@ Route::prefix('v1')->group(function (): void {
 
         Route::middleware('provider.access')->group(function (): void {
             Route::get('providers/{provider}', [ProviderController::class, 'show'])->name('providers.show');
+            // The centre's own settings: its name and its logo. Supervisor only, and additive -
+            // the public logo read above is what every surface draws.
+            Route::patch('providers/{provider}', [ProviderController::class, 'update'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.update');
+            Route::post('providers/{provider}/logo', [ProviderLogoController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.logo.store');
+
+            // The centre's price offers: the same rules the clinic's own screen applies, said once
+            // more for the web. Supervisor only, and every write is audited.
+            Route::get('providers/{provider}/offers', [ProviderOffersController::class, 'index'])
+                ->middleware('provider.staff')
+                ->name('providers.offers.index');
+            Route::post('providers/{provider}/offers', [ProviderOffersController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.offers.store');
+            Route::patch('providers/{provider}/offers/{offer}', [ProviderOffersController::class, 'update'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.offers.update');
+
+            // A message the centre writes to an audience it chooses. The count is answered first,
+            // so the sender confirms how many people the message reaches before it is sent.
+            Route::get('providers/{provider}/broadcast/audience', [ProviderBroadcastController::class, 'audience'])
+                ->middleware('provider.staff')
+                ->name('providers.broadcast.audience');
+            Route::post('providers/{provider}/broadcast', [ProviderBroadcastController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:10,1'])
+                ->name('providers.broadcast.store');
+
             Route::get('providers/{provider}/services', [CatalogueController::class, 'index'])
                 ->name('providers.services.index');
             Route::get('providers/{provider}/doctors/{doctor}/schedule', [ScheduleController::class, 'show'])

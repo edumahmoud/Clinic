@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
-use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
@@ -146,7 +145,7 @@ final class ProviderOffersController extends Controller
 
         $exists = DB::table('price_offers')->where('provider_id', $provider)->where('id', $offer)->exists();
 
-        if (! $exists) {
+        if ($exists === false) {
             throw new NotFoundHttpException('Offer not found.');
         }
 

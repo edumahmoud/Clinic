@@ -18,6 +18,7 @@ type OfferingsResponse = {
     service_id: string;
     doctor_name: string | null;
     branch_name: string | null;
+    branch_id: string | null;
     duration_minutes: number;
     price_minor: number;
     currency: string;
@@ -60,6 +61,7 @@ export default async function DeskBookingPage() {
     service: serviceNames.get(offering.service_id) ?? "—",
     doctor: offering.doctor_name ?? "—",
     branch: offering.branch_name,
+    branchId: offering.branch_id,
     price: `${(offering.price_minor / 100).toFixed(2)} ${offering.currency}`,
     duration: offering.duration_minutes,
   }));

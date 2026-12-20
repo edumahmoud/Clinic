@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 
-import { AUDIENCES, countAudience, sendBroadcast, type Audience } from "@/lib/actions/broadcast";
+import { countAudience, sendBroadcast } from "@/lib/actions/broadcast";
+import { AUDIENCES, type Audience } from "@/lib/broadcast";
 import { translator, type Locale, type MessageKey } from "@/lib/i18n";
 
 import { Alert, Card, buttonClass, inputClass } from "./ui";
@@ -51,11 +52,14 @@ export function BroadcastComposer({
   }
 
   function send() {
+    if (count === null || count === 0) return;
+
     start(async () => {
-      const result = await sendBroadcast(provider, { title, body, audience, filters: { branch, doctor } });
+      const result = await sendBroadcast(provider, { title, body, audience, filters: { branch, doctor }, count });
 
       if (!result.ok) {
-        setError(t("broadcast.failed"));
+        setError(t(result.message === "audience_changed" ? "broadcast.audienceChanged" : "broadcast.failed"));
+        if (result.message === "audience_changed") setConfirming(false);
 
         return;
       }
@@ -74,6 +78,7 @@ export function BroadcastComposer({
       {error !== null ? <Alert tone="danger">{error}</Alert> : null}
       {sent !== null ? <Alert tone="info">{t("broadcast.sent", { count: sent })}</Alert> : null}
 
+      <fieldset disabled={pending || confirming} className="min-w-0">
       <Card className="flex flex-col gap-3 p-4">
         <label className="flex flex-col gap-1 text-xs text-ink-muted">
           {t("broadcast.title")}
@@ -161,6 +166,7 @@ export function BroadcastComposer({
           </button>
         </div>
       </Card>
+      </fieldset>
 
       {confirming && count !== null ? (
         <Card className="flex flex-col gap-2 border-warn p-4">
@@ -173,7 +179,7 @@ export function BroadcastComposer({
             <span className="mt-1 block whitespace-pre-line text-ink-soft">{body}</span>
           </p>
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={send} disabled={pending} className={buttonClass("primary", "sm")}>
+            <button type="button" onClick={send} disabled={pending || count === 0} className={buttonClass("primary", "sm")}>
               {t("broadcast.send", { count })}
             </button>
             <button

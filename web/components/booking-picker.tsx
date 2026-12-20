@@ -13,6 +13,7 @@ export type OfferingChoice = {
   service: string;
   doctor: string;
   branch: string | null;
+  branchId?: string | null;
   price: string;
   duration: number;
 };
@@ -54,7 +55,7 @@ export function BookingPicker({
   initial?: { offering: string; timezone: string; slots: Slot[]; taken: Slot[] };
   initialSelected?: string | null;
   /** Who books. The desk books for a chosen patient; the picker does not care which. */
-  onBook?: (slotId: string) => Promise<{ ok: boolean; reference?: string; message?: string }>;
+  onBook?: (slotId: string, branchId?: string | null) => Promise<{ ok: boolean; reference?: string; message?: string }>;
 }) {
   const t = translator(locale);
   const [pending, start] = useTransition();
@@ -285,7 +286,7 @@ export function BookingPicker({
                 start(async () => {
                   const result =
                     onBook !== undefined
-                      ? await onBook(selected)
+                      ? await onBook(selected, offerings.find((item) => item.id === offering)?.branchId)
                       : await bookSlot(offering, selected);
 
                   if (!result.ok) {

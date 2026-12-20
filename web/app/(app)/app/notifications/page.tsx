@@ -1,11 +1,14 @@
-import { redirect } from "next/navigation";
+import Link from "next/link";
+
+import { buttonClass } from "@/components/ui";
+import { primaryProvider } from "@/lib/catalogue";
 
 import { InboxList } from "@/components/inbox-list";
 import { loadInbox } from "@/lib/actions/notifications";
 import { translator } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
-import { readSession } from "@/lib/session";
+import { readMemberships, readSession } from "@/lib/session";
 
 export const generateMetadata = () => pageMetadata("inbox.title");
 
@@ -18,11 +21,8 @@ export default async function NotificationsPage() {
 
   const { locale } = await readPrefs();
   const t = translator(locale);
-  const items = await loadInbox();
-
-  if (session.kind !== "ready") {
-    redirect("/login");
-  }
+  const [items, memberships] = await Promise.all([loadInbox(), readMemberships(session.token)]);
+  const canCompose = primaryProvider(memberships)?.roles.includes("provider_supervisor") === true;
 
   return (
     <div className="flex flex-col gap-5">
@@ -31,6 +31,7 @@ export default async function NotificationsPage() {
         <p className="text-sm text-ink-soft">{t("inbox.hint")}</p>
       </header>
 
+      {canCompose ? <Link href="/app/notifications/compose" className={`${buttonClass("secondary", "sm")} self-start`}>{t("broadcast.compose")}</Link> : null}
       <InboxList locale={locale} initial={items} />
     </div>
   );

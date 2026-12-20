@@ -5,11 +5,7 @@ import { revalidatePath } from "next/cache";
 import { apiFetch } from "@/lib/api";
 import { getToken } from "@/lib/session";
 
-export const AUDIENCES = ["all", "patients", "doctors", "staff", "appointments"] as const;
-
-export type Audience = (typeof AUDIENCES)[number];
-
-export type BroadcastFilters = { branch: string; doctor: string };
+import type { Audience, BroadcastFilters } from "@/lib/broadcast";
 
 /** How many people a message would reach, asked before it is sent. */
 export async function countAudience(
@@ -38,7 +34,7 @@ export async function countAudience(
 /** Send the message the sender has confirmed the audience and the count for. */
 export async function sendBroadcast(
   provider: string,
-  input: { title: string; body: string; audience: Audience; filters: BroadcastFilters },
+  input: { title: string; body: string; audience: Audience; filters: BroadcastFilters; count: number },
 ): Promise<{ ok: boolean; recipients?: number; message?: string }> {
   const token = await getToken();
 
@@ -58,6 +54,7 @@ export async function sendBroadcast(
         branch_id: input.filters.branch === "" ? null : input.filters.branch,
         doctor_profile_id: input.filters.doctor === "" ? null : input.filters.doctor,
         confirmed: true,
+        expected_count: input.count,
       },
     },
   );
@@ -68,5 +65,5 @@ export async function sendBroadcast(
 
   return result.ok
     ? { ok: true, recipients: result.data.recipients ?? 0 }
-    : { ok: false, message: result.reason ?? "failed" };
+    : { ok: false, message: result.reason ?? (result.status === 409 ? "audience_changed" : "failed") };
 }

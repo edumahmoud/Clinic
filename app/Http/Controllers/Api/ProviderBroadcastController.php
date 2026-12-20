@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Notifications\Broadcast;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * A message the centre writes itself, over HTTP.
@@ -61,6 +60,7 @@ final class ProviderBroadcastController extends Controller
             // The composer asks the sender to confirm the audience and the count they were
             // shown. Without that confirmation nothing is sent.
             'confirmed' => ['accepted'],
+            'expected_count' => ['required', 'integer', 'min:1'],
         ]);
 
         $filters = $this->filters($data);
@@ -72,6 +72,7 @@ final class ProviderBroadcastController extends Controller
             (string) $data['body'],
             (string) $data['audience'],
             $filters,
+            (int) $data['expected_count'],
         );
 
         $this->audit($request, $provider, 'message.broadcast_sent', 'broadcast', $result['broadcast_id'], [], [

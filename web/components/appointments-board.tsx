@@ -16,6 +16,7 @@ import {
 } from "@/lib/actions/appointments";
 import { translator, type Locale, type MessageKey } from "@/lib/i18n";
 
+import { BookingMessage } from "./booking-message";
 import { Alert, Badge, Card, buttonClass, inputClass } from "./ui";
 
 type Action = "check-in" | "start" | "complete" | "no-show";
@@ -469,6 +470,8 @@ export function AppointmentsBoard({
                     </button>
                   </div>
                 ) : null}
+
+                <BookingMessage appointment={appointment} locale={locale} />
 
                 {pass !== null && pass.id === appointment.id ? (
                   <p className="rounded-field bg-line-soft px-2 py-1.5 text-sm">

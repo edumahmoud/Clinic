@@ -34,7 +34,7 @@ export default async function ComposePage() {
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">{t("broadcast.compose")}</h1>
-          <p className="text-sm text-ink-soft">{t("offers.hint")}</p>
+          <p className="text-sm text-ink-soft">{t("broadcast.hint")}</p>
         </div>
         <Link href="/app/notifications" className={buttonClass("ghost", "sm")}>
           {t("inbox.title")}

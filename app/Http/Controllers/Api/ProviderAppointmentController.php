@@ -60,6 +60,7 @@ final class ProviderAppointmentController extends Controller
             ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->join('providers as pr', 'pr.id', '=', 'a.provider_id')
             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
@@ -85,6 +86,8 @@ final class ProviderAppointmentController extends Controller
                 DB::raw('COALESCE(pt.phone, pu.phone) as patient_phone'),
                 'du.name as doctor_name',
                 'b.name as branch_name',
+                'b.timezone as branch_timezone',
+                'pr.country_code',
                 's.name_ar as service_name_ar',
                 's.name_en as service_name_en',
                 // «جاي ليه»: the service, the category it sits in, and the price the
@@ -178,6 +181,8 @@ final class ProviderAppointmentController extends Controller
             'patient_phone' => $row['patient_phone'] === null ? null : (string) $row['patient_phone'],
             'doctor_name' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
             'branch_name' => $row['branch_name'] === null ? null : (string) $row['branch_name'],
+            'branch_timezone' => $row['branch_timezone'] === null ? null : (string) $row['branch_timezone'],
+            'country_code' => (string) $row['country_code'],
             'service_name' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_ar' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
