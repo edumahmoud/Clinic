@@ -124,6 +124,9 @@ final class TreatmentPlanTest extends TestCase
         $branch = $this->makeBranch($provider);
         $doctorUser = $this->makeUser();
         $doctor = $this->makeDoctorProfile($doctorUser);
+        // The doctor works here: the plan screen refuses a doctor with no membership of
+        // the centre, so the fixture has to hire them the way the centre does.
+        $this->makeMembership($provider, $doctorUser);
         $this->makeAffiliation($provider, $doctor, $branch);
 
         $service = $this->makeService($provider, 'ENDO');
