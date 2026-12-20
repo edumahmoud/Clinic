@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "platform-bootstrap.patch",
-  "commit_message": "Make the first platform administrator in the browser",
+  "patch_file": "bootstrap-fix.patch",
+  "commit_message": "Sign the new administrator in through the facade",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 141
+  "attempt": 142
 }
