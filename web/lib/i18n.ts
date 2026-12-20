@@ -429,6 +429,10 @@ const ar = {
   "desk.noObligation": "لا توجد مستحقات على هذه الزيارة.",
   "desk.remaining": "المتبقي",
   "desk.noFinance": "ليس لديك صلاحية التحصيل في هذا الفرع.",
+  "desk.linkTitle": "هذا الرقم مسجل بالفعل",
+  "desk.linkBody": "أكّد أنك تحققت من هوية المريض قبل ربط السجل بهذا المركز.",
+  "desk.linkConfirm": "تحققت من الهوية، اربط السجل",
+  "desk.linked": "تم ربط السجل بالمركز.",
 } as const;
 
 export type MessageKey = keyof typeof ar;
@@ -842,6 +846,10 @@ const en: Record<MessageKey, string> = {
   "desk.noObligation": "Nothing is owed on this visit.",
   "desk.remaining": "Remaining",
   "desk.noFinance": "You do not have the collection grant in this branch.",
+  "desk.linkTitle": "That number is already registered",
+  "desk.linkBody": "Confirm you have verified the patient identity before linking the record to this centre.",
+  "desk.linkConfirm": "I verified the identity, link the record",
+  "desk.linked": "The record is linked to the centre.",
 };
 
 const dictionaries: Record<Locale, Record<MessageKey, string>> = {

@@ -186,7 +186,7 @@ export async function searchPatients(provider: string, term: string): Promise<De
 export async function createPatient(
   provider: string,
   input: { name: string; phone?: string },
-): Promise<{ ok: boolean; patient?: DeskPatient; existing?: boolean; message?: string }> {
+): Promise<{ ok: boolean; patient?: DeskPatient; existing?: boolean; requiresLink?: boolean; message?: string }> {
   const token = await getToken();
 
   if (token === null) {
@@ -196,6 +196,7 @@ export async function createPatient(
   const result = await apiFetch<{
     patient?: { id: string; display_name: string; phone: string | null };
     existing?: boolean;
+    requires_link?: boolean;
     reason?: string;
   }>(`/api/v1/providers/${provider}/patients`, {
     method: "POST",
@@ -205,6 +206,12 @@ export async function createPatient(
       phone: input.phone === undefined || input.phone.trim() === "" ? null : input.phone.trim(),
     },
   });
+
+  // The number is known to the platform but not to this clinic: nothing about that
+  // patient comes back until the desk has verified the person and linked the record.
+  if (result.ok && result.data.requires_link === true) {
+    return { ok: false, requiresLink: true };
+  }
 
   if (!result.ok || result.data.patient === undefined) {
     return { ok: false, message: failure(result.ok ? 500 : result.status, result.ok ? undefined : result.reason) };
@@ -309,4 +316,38 @@ export async function collectPayment(
   }
 
   return { ok: true, state: result.data.state };
+}
+
+/** The desk verified the person behind a number this clinic has never seen. */
+export async function linkPatient(
+  provider: string,
+  phone: string,
+): Promise<{ ok: boolean; patient?: DeskPatient; message?: string }> {
+  const token = await getToken();
+
+  if (token === null) {
+    return { ok: false, message: "unauthenticated" };
+  }
+
+  const result = await apiFetch<{
+    patient?: { id: string; display_name: string; phone: string | null };
+    reason?: string;
+  }>(`/api/v1/providers/${provider}/patients/link`, {
+    method: "POST",
+    token,
+    body: { phone: phone.trim(), confirmed: true },
+  });
+
+  if (!result.ok || result.data.patient === undefined) {
+    return { ok: false, message: failure(result.ok ? 500 : result.status, result.ok ? undefined : result.reason) };
+  }
+
+  return {
+    ok: true,
+    patient: {
+      id: result.data.patient.id,
+      name: result.data.patient.display_name,
+      phone: result.data.patient.phone,
+    },
+  };
 }

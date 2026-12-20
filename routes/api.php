@@ -14,10 +14,10 @@ use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
 use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
-use App\Http\Controllers\Api\MeDoctorDiaryController;
 use App\Http\Controllers\Api\MedicalOrderController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
+use App\Http\Controllers\Api\MeDoctorDiaryController;
 use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OnlinePaymentController;
@@ -341,6 +341,11 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/patients', [ProviderPatientController::class, 'store'])
                 ->middleware(['provider.capability:operations', 'throttle:30,1'])
                 ->name('providers.patients.store');
+
+            // The explicit link: the desk has checked who the person is, and says so.
+            Route::post('providers/{provider}/patients/link', [ProviderPatientController::class, 'link'])
+                ->middleware(['provider.capability:operations', 'throttle:30,1'])
+                ->name('providers.patients.link');
 
             // Staff management: supervisor only, on top of active membership, and rate
             // limited because adding a member answers whether an address has an account

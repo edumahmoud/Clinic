@@ -202,7 +202,6 @@ final class ProviderStaffController extends Controller
         return $user->id;
     }
 
-
     /**
      * A doctor's own facts, written once the membership exists: the syndicate number
      * that makes the profile a doctor's, and the speciality the centre files them

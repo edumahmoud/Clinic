@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { bookForPatient, createPatient, searchPatients, type DeskPatient } from "@/lib/actions/appointments";
+import { bookForPatient, createPatient, linkPatient, searchPatients, type DeskPatient } from "@/lib/actions/appointments";
 import { translator, type Locale } from "@/lib/i18n";
 
 import { BookingPicker, type OfferingChoice } from "./booking-picker";
@@ -32,6 +32,9 @@ export function DeskBooking({
   const [patient, setPatient] = useState<DeskPatient | null>(null);
   const [newName, setNewName] = useState("");
   const [newPhone, setNewPhone] = useState("");
+  // A number the platform knows but this clinic has never seen: the desk verifies the
+  // person first, and only then is the record linked and its name shown.
+  const [awaitingLink, setAwaitingLink] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [booked, setBooked] = useState<string | null>(null);
@@ -48,6 +51,14 @@ export function DeskBooking({
     start(async () => {
       const result = await createPatient(provider, { name: newName, phone: newPhone });
 
+      if (result.requiresLink === true) {
+        setError(null);
+        setMessage(null);
+        setAwaitingLink(newPhone.trim());
+
+        return;
+      }
+
       if (!result.ok || result.patient === undefined) {
         setError(t("desk.patientFailed"));
 
@@ -56,6 +67,27 @@ export function DeskBooking({
 
       setError(null);
       setMessage(result.existing === true ? t("desk.existingPatient") : null);
+      setPatient(result.patient);
+    });
+  }
+
+  function link() {
+    if (awaitingLink === null) {
+      return;
+    }
+
+    start(async () => {
+      const result = await linkPatient(provider, awaitingLink);
+
+      if (!result.ok || result.patient === undefined) {
+        setError(t("desk.patientFailed"));
+
+        return;
+      }
+
+      setError(null);
+      setAwaitingLink(null);
+      setMessage(t("desk.linked"));
       setPatient(result.patient);
     });
   }
@@ -158,6 +190,26 @@ export function DeskBooking({
           </ul>
         ) : null}
       </Card>
+
+      {awaitingLink !== null ? (
+        <Card className="flex flex-col gap-2 border-warn p-4">
+          <h2 className="text-base font-semibold">{t("desk.linkTitle")}</h2>
+          <p className="text-sm text-ink-soft">{t("desk.linkBody")}</p>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" disabled={pending} onClick={link} className={buttonClass("primary", "sm")}>
+              {t("desk.linkConfirm")}
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => setAwaitingLink(null)}
+              className={buttonClass("ghost", "sm")}
+            >
+              {t("common.cancel")}
+            </button>
+          </div>
+        </Card>
+      ) : null}
 
       <Card className="flex flex-col gap-3 p-4">
         <div>

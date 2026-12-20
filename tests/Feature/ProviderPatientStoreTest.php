@@ -46,9 +46,56 @@ final class ProviderPatientStoreTest extends TestCase
             'phone' => '01000000009',
         ]);
 
-        $response->assertNotFound();
-        $response->assertJsonPath('reason', 'patient_not_found');
+        // The match is acknowledged without the record: no name, no id, only the fact
+        // that this number is known and needs the desk to verify the person.
+        $response->assertOk();
+        $response->assertJsonPath('requires_link', true);
         $response->assertJsonMissing(['display_name' => 'Fixture Patient']);
+        $this->assertSame(0, DB::table('provider_patient_links')->count());
+    }
+
+    public function test_the_link_is_written_only_after_the_desk_confirms_the_person(): void
+    {
+        [$provider, $member] = $this->memberWithOperations();
+
+        $otherProvider = $this->makeProvider();
+        $otherBranch = $this->makeBranch($otherProvider, 'OTHER');
+        $otherDoctor = $this->makeDoctorProfile($this->makeUser());
+        $otherOffering = $this->makeOffering($otherProvider, $otherBranch, $otherDoctor, $this->makeService($otherProvider));
+        $otherPatient = $this->makePatient();
+        DB::table('patients')->where('id', $otherPatient)->update(['phone' => '01000000013']);
+        $this->makeAppointment($otherProvider, $otherBranch, $otherOffering, $otherDoctor, $otherPatient, null);
+
+        $this->withToken((string) User::query()->findOrFail($member)->createToken('patient-store')->plainTextToken);
+
+        // Without the confirmation there is no link and no name.
+        $this->postJson('/api/v1/providers/'.$provider.'/patients/link', ['phone' => '01000000013'])
+            ->assertStatus(422);
+        $this->assertSame(0, DB::table('provider_patient_links')->count());
+
+        $this->postJson('/api/v1/providers/'.$provider.'/patients/link', [
+            'phone' => '01000000013',
+            'confirmed' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('linked', true)
+            ->assertJsonPath('patient.id', $otherPatient);
+
+        $link = DB::table('provider_patient_links')->where('provider_id', $provider)->first();
+
+        $this->assertNotNull($link);
+        $this->assertSame($otherPatient, (string) $link->patient_id);
+        $this->assertSame($member, (string) $link->linked_by);
+        $this->assertNotNull($link->created_at);
+
+        // Once linked, the same phone is answered with the record, without a second row.
+        $this->postJson('/api/v1/providers/'.$provider.'/patients', [
+            'display_name' => 'Walk In',
+            'phone' => '01000000013',
+        ])
+            ->assertOk()
+            ->assertJsonPath('existing', true)
+            ->assertJsonPath('patient.id', $otherPatient);
     }
 
     public function test_a_patient_this_clinic_already_knows_is_answered_with_their_record(): void
