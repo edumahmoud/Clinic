@@ -19,6 +19,8 @@ class DoctorAvatar extends StatelessWidget {
     this.photoUrl,
     this.size = 44,
     this.circle = true,
+    this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
     super.key,
   });
 
@@ -31,6 +33,12 @@ class DoctorAvatar extends StatelessWidget {
   /// A circle for lists and headers; a plain cut-out for the appointment card,
   /// where the illustration stands on the card's edge.
   final bool circle;
+
+  /// How the photo fills its box, and where it is anchored. A face is not in
+  /// the middle of every photograph: the card anchors the crop at the top so a
+  /// tall picture keeps the head instead of losing it.
+  final BoxFit fit;
+  final Alignment alignment;
 
   /// A soft tint of the palette for this record: the same person always gets
   /// the same colour, and it never moves between builds.
@@ -70,7 +78,8 @@ class DoctorAvatar extends StatelessWidget {
             url,
             width: size,
             height: size,
-            fit: BoxFit.cover,
+            fit: fit,
+            alignment: alignment,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             loadingBuilder: (
               BuildContext context,

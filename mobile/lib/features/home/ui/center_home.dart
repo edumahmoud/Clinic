@@ -258,7 +258,6 @@ class _CenterHomeState extends State<CenterHome> {
                       DoctorCard(
                         doctor: doctors.first,
                         cardColor: doctors.first.cardColor,
-                        avatarSize: 56,
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => DoctorPage(
@@ -273,7 +272,10 @@ class _CenterHomeState extends State<CenterHome> {
                   )
                 else
                   SizedBox(
-                    height: 158,
+                    // The card is its own picture (a square) plus the name and
+                    // the work under it; the row is that tall, so nothing is
+                    // clipped.
+                    height: 172 + 78,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: doctors.length,
@@ -443,7 +445,6 @@ class _DoctorChip extends StatelessWidget {
       doctor: doctor,
       cardColor: doctor.cardColor,
       width: 172,
-      avatarSize: 56,
       onTap: onTap,
     );
   }

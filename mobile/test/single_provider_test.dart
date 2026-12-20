@@ -61,8 +61,9 @@ void main() {
     // No speciality word on a doctor card: every doctor in this app is a
     // dentist, so the card carries the face and the name only.
     expect(find.text('أسنان'), findsNothing);
-    // The branch sits below the fold of a 390×844 phone.
-    await tester.drag(find.byType(ListView).first, const Offset(0, -420));
+    // The branch sits below the fold of a 390×844 phone, and the doctor card
+    // is taller than it was: the scroll has to go further to reach it.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
     await settle(tester);
     expect(find.text('فرع مدينة نصر'), findsWidgets);
   });

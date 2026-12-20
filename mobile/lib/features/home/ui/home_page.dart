@@ -265,6 +265,10 @@ class _SearchField extends StatelessWidget {
 /// invitation: the page never changes height when one comes or goes.
 const double kNextAppointmentCardHeight = 162;
 
+/// The doctor's face on the next-appointment card: twice the circle it used to
+/// be, hanging half over the card's top edge.
+const double kNextAppointmentFace = 96;
+
 class NextAppointmentCard extends StatelessWidget {
   const NextAppointmentCard({
     required this.view,
@@ -358,10 +362,8 @@ class NextAppointmentCard extends StatelessWidget {
     // The card carries the doctor's own photo when there is one, and nothing
     // drawn when there is not: a placeholder at this size crowds the time.
     final hasFace = (view!.doctorPhotoUrl ?? '').isNotEmpty;
-    return Container(
-      // The face rides on the header line; the card takes the extra height it
-      // needs only when there is one, so an empty card stays compact.
-      height: kNextAppointmentCardHeight + (hasFace ? 24 : 0),
+    final Widget card = Container(
+      height: kNextAppointmentCardHeight,
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
         // The palette's own coral. Every word on it is white: dark ink on
@@ -390,18 +392,10 @@ class NextAppointmentCard extends StatelessWidget {
                   ),
                 ),
               ),
-              // The doctor's face rides on the card's own edge, round and
-              // inside it: a square picture hanging off the corner was
-              // neither. It shares the header's line, so the date row
-              // keeps the card's full width for its action.
-              if (hasFace)
-                DoctorAvatar(
-                  name: view!.doctorName ?? '',
-                  id: view!.doctorId,
-                  gender: view!.doctorGender,
-                  photoUrl: view!.doctorPhotoUrl,
-                  size: 44,
-                ),
+              // Room for the face that hangs over this corner: the picture is
+              // drawn on the card's edge, so the header's own line stops
+              // before it instead of running under it.
+              if (hasFace) SizedBox(width: kNextAppointmentFace + AppSpacing.sm),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -467,6 +461,41 @@ class NextAppointmentCard extends StatelessWidget {
                 child: Text(actionLabel ?? l10n.t('home.reschedule')),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+
+    if (!hasFace) {
+      return card;
+    }
+
+    // The face hangs on the card's top edge, half outside it: the patient
+    // meets the doctor's face at the size a face is read at, and the words
+    // stay inside the card where the coral carries them.
+    return Padding(
+      padding: const EdgeInsets.only(top: kNextAppointmentFace / 2),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          card,
+          PositionedDirectional(
+            top: -kNextAppointmentFace / 2,
+            end: AppSpacing.lg,
+            child: Container(
+              padding: const EdgeInsets.all(2),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: DoctorAvatar(
+                name: view!.doctorName ?? '',
+                id: view!.doctorId,
+                gender: view!.doctorGender,
+                photoUrl: view!.doctorPhotoUrl,
+                size: kNextAppointmentFace,
+              ),
+            ),
           ),
         ],
       ),

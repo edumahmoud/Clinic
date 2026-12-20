@@ -326,7 +326,6 @@ class DoctorCard extends StatefulWidget {
     required this.onTap,
     this.cardColor,
     this.width,
-    this.avatarSize = 64,
     super.key,
   });
 
@@ -339,7 +338,6 @@ class DoctorCard extends StatefulWidget {
 
   /// A fixed width for the card in a row; the lists let it fill the row.
   final double? width;
-  final double avatarSize;
 
   @override
   State<DoctorCard> createState() => _DoctorCardState();
@@ -353,14 +351,29 @@ class _DoctorCardState extends State<DoctorCard> {
     final doctor = widget.doctor;
     final Color accent = doctorCardColor(widget.cardColor, doctor.id);
 
-    // The face sits straight on the tint: no ring, no glow, nothing drawn
-    // around it.
-    final Widget face = DoctorAvatar(
-      name: doctor.name,
-      id: doctor.id,
-      gender: doctor.gender,
-      photoUrl: doctor.photoUrl,
-      size: widget.avatarSize,
+    // The face fills the top of the card: the patient picks a doctor by the
+    // face first, and a small circle in the middle of a wide tile spent the
+    // card on empty tint. It is a square block, so every card in a row is the
+    // same height and the name lines up across the row.
+    // The face is drawn at a fixed size and scaled to the card's width, so a
+    // card in a two-column grid and the same card on a row are one widget: the
+    // grid measures the cards for equal heights, and a box that asks for the
+    // width it will be given cannot answer that question.
+    final Widget face = AspectRatio(
+      aspectRatio: 1,
+      child: FittedBox(
+        fit: BoxFit.cover,
+        child: DoctorAvatar(
+          name: doctor.name,
+          id: doctor.id,
+          gender: doctor.gender,
+          photoUrl: doctor.photoUrl,
+          size: 200,
+          circle: false,
+          // A tall photograph keeps the head instead of losing it.
+          alignment: Alignment.topCenter,
+        ),
+      ),
     );
 
     return AnimatedScale(
@@ -402,32 +415,50 @@ class _DoctorCardState extends State<DoctorCard> {
             },
             child: SizedBox(
               width: widget.width,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.lg,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    face,
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      doctor.name,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        height: 1.25,
-                        color: AppColors.text,
-                      ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  face,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
                     ),
-                  ],
-                ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Text(
+                          doctor.name,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: AppColors.text,
+                          ),
+                        ),
+                        if (_workLine(doctor).isNotEmpty) ...<Widget>[
+                          const SizedBox(height: 2),
+                          Text(
+                            _workLine(doctor),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              height: 1.3,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -435,6 +466,33 @@ class _DoctorCardState extends State<DoctorCard> {
       ),
     );
   }
+}
+
+/// The line under the name: the work the doctor gives, and the speciality only
+/// when there is no work to name. A centre's every doctor is a dentist, so the
+/// word "أسنان" on each card says nothing the page has not said already.
+String _workLine(CenterDoctor doctor) {
+  // Every doctor in a centre is a dentist: the word on its own is not work, so
+  // it never takes the line under the name.
+  const Set<String> generic = <String>{
+    'أسنان',
+    'اسنان',
+    'الأسنان',
+    'طب أسنان',
+    'أسنان عام',
+    'dentist',
+    'dentistry',
+    'dental',
+  };
+  final List<String> work = doctor.serviceNames
+      .map((String name) => name.trim())
+      .where((String name) => name.isNotEmpty && !generic.contains(name.toLowerCase()))
+      .toList(growable: false);
+  if (work.isNotEmpty) {
+    return work.join(' · ');
+  }
+  final String specialty = (doctor.specialty ?? '').trim();
+  return generic.contains(specialty.toLowerCase()) ? '' : specialty;
 }
 
 /// The doctor cards in two columns, so a card keeps the shape of a tile
