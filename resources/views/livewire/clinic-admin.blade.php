@@ -339,166 +339,6 @@
         <div class="card" id="team">
             <div class="card-head"><h2>{{ __('app.admin.staff') }}</h2></div>
 
-            @if ($members === [])
-                <div class="card-body"><p class="muted small">{{ __('app.admin.no_staff') }}</p></div>
-            @else
-                <div class="card-body tight">
-                    <div class="row wrap">
-                        @foreach (['all', 'doctor', 'booking_employee', 'provider_supervisor'] as $key)
-                            <button type="button" class="btn btn-sm {{ $teamFilter === $key ? '' : 'btn-secondary' }}"
-                                    wire:click="$set('teamFilter', '{{ $key }}')">
-                                {{ $key === 'all' ? __('app.admin.team_all') : __('app.roles.'.$key) }}
-                                <span class="num">{{ $teamCounts[$key] ?? 0 }}</span>
-                            </button>
-                        @endforeach
-                    </div>
-                </div>
-                @if ($team === [])
-                    <div class="card-body"><p class="muted small">{{ __('app.admin.team_none') }}</p></div>
-                @else
-                <div class="table-wrap"><table class="table">
-                    <thead>
-                        <tr>
-                            <th>{{ __('app.admin.member') }}</th>
-                            <th>{{ __('app.admin.email') }}</th>
-                            <th>{{ __('app.role') }}</th>
-                            <th>{{ __('app.admin.branch') }}</th>
-                            <th>{{ __('app.status') }}</th>
-                            <th>{{ __('app.admin.actions') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach ($team as $member)
-                            <tr wire:key="member-{{ $member['membership_id'] }}">
-                                <td>
-                                    {{ $member['user']['name'] ?? '—' }}
-                                    @if (($member['specialty'] ?? null) !== null)
-                                        <br><small class="muted">{{ $member['specialty'] }}</small>
-                                    @endif
-                                </td>
-                                <td>{{ $member['user']['email'] ?? '—' }}</td>
-                                <td>
-                                    <span class="row wrap">
-                                        @foreach (($member['roles'] ?? []) as $role)
-                                            <span class="chip">{{ $role === 'booking_employee' && ($member['job_title'] ?? null) !== null ? $member['job_title'] : __('app.roles.'.$role) }}</span>
-                                        @endforeach
-                                        @foreach (($member['capabilities'] ?? []) as $capability)
-                                            <span class="chip">{{ __('app.capabilities.'.$capability) }}</span>
-                                        @endforeach
-                                    </span>
-                                </td>
-                                <td>{{ $teamBranches[$member['membership_id']] ?? '—' }}</td>
-                                <td>
-                                    <x-ui.badge :variant="($member['status'] ?? '') === 'active' ? 'ok' : 'warn'">
-                                        {{ __('app.statuses.'.($member['status'] ?? 'inactive')) }}
-                                    </x-ui.badge>
-                                </td>
-                                <td class="cell-actions">
-                                    <span class="row wrap">
-                                        <button type="button" class="btn btn-sm btn-secondary"
-                                                wire:click="startEdit('{{ $member['membership_id'] }}')">
-                                            {{ __('app.admin.edit_member') }}
-                                        </button>
-                                        <button type="button" class="btn btn-sm btn-secondary" data-guard
-                                                wire:click="resetMemberPassword('{{ $member['membership_id'] }}')"
-                                                wire:loading.attr="disabled">
-                                            {{ __('app.admin.reset_password') }}
-                                        </button>
-                                        @if (($member['status'] ?? '') === 'active')
-                                            <button type="button" class="btn btn-sm btn-danger"
-                                                    wire:click="askSuspend('{{ $member['membership_id'] }}')">
-                                                {{ __('app.admin.suspend_member') }}
-                                            </button>
-                                        @else
-                                            <button type="button" class="btn btn-sm"
-                                                    wire:click="activateMember('{{ $member['membership_id'] }}')">
-                                                {{ __('app.admin.activate_member') }}
-                                            </button>
-                                        @endif
-                                    </span>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table></div>
-                @endif
-            @endif
-
-            @if ($editing !== null)
-                <form class="card-body" wire:submit="saveEdit" novalidate>
-                    <p class="muted small">{{ __('app.admin.edit_hint') }}</p>
-                    <div class="inline-form">
-                        <div class="field @error('editName') has-error @enderror">
-                            <label for="editName">{{ __('app.admin.name') }}</label>
-                            <input id="editName" type="text" wire:model="editName" autocomplete="off">
-                            @error('editName') <span class="error">{{ $message }}</span> @enderror
-                        </div>
-                        <div class="field @error('editEmail') has-error @enderror">
-                            <label for="editEmail">{{ __('app.admin.email') }}</label>
-                            <input id="editEmail" type="email" dir="ltr" wire:model="editEmail">
-                            @error('editEmail') <span class="error">{{ $message }}</span> @enderror
-                        </div>
-                        <div class="field @error('editLicense') has-error @enderror">
-                            <label for="editLicense">{{ __('app.admin.license_number') }}</label>
-                            <input id="editLicense" type="text" dir="ltr" wire:model="editLicense">
-                            @error('editLicense') <span class="error">{{ $message }}</span> @enderror
-                        </div>
-                        <div class="field">
-                            <label>{{ __('app.admin.capabilities') }}</label>
-                            <span class="row wrap">
-                                @foreach (['operations', 'finance', 'collection', 'clinical', 'reports', 'staff'] as $capability)
-                                    <label class="chip" style="cursor:pointer;">
-                                        <input type="checkbox" value="{{ $capability }}" wire:model="editCapabilities">
-                                        {{ __('app.capabilities.'.$capability) }}
-                                    </label>
-                                @endforeach
-                            </span>
-                        </div>
-                        <button type="submit" class="btn" data-guard wire:target="saveEdit">{{ __('app.admin.save_changes') }}</button>
-                        <button type="button" class="btn btn-secondary" wire:click="cancelEdit">{{ __('app.admin.cancel') }}</button>
-                    </div>
-                </form>
-            @endif
-
-            @if ($confirmingSuspend !== null)
-                <div class="card-body">
-                    <div class="gate" role="alert">
-                        <div>
-                            <p>{{ __('app.admin.suspend_confirm') }}</p>
-                            @if ($suspendInfo !== [])
-                                <p>{{ __('app.admin.suspend_visits', ['count' => count($suspendInfo)]) }}</p>
-                                <ul class="small">
-                                    @foreach (array_slice($suspendInfo, 0, 5) as $visit)
-                                        <li>{{ $visit['starts_at'] }} — {{ $visit['patient'] }}</li>
-                                    @endforeach
-                                </ul>
-                            @endif
-                            <div class="row">
-                                <button type="button" class="btn btn-sm btn-danger" data-guard
-                                        wire:click="suspendMember">{{ __('app.admin.suspend_yes') }}</button>
-                                <button type="button" class="btn btn-sm btn-secondary"
-                                        wire:click="cancelSuspend">{{ __('app.admin.cancel') }}</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            @endif
-
-            @if ($resetFor !== null)
-                <div class="card-body">
-                    <div class="notice" role="status">
-                        <div>
-                            <p>{{ __('app.admin.password_reset_for', ['name' => $resetFor['name']]) }}</p>
-                            <p dir="ltr" style="font-weight:700;letter-spacing:.06em;font-size:var(--t-lg);">{{ $resetFor['password'] }}</p>
-                            <p class="small">{{ __('app.admin.password_reset_once') }}</p>
-                            <button type="button" class="btn btn-sm" wire:click="dismissReset">
-                                {{ __('app.admin.password_reset_done') }}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            @endif
-
             <form class="card-body" wire:submit="addMember" novalidate>
                 <p class="muted small">{{ __('app.admin.member_hint') }}</p>
                 <div class="inline-form">
@@ -577,13 +417,13 @@
                             @error('memberJobTitle') <span class="error">{{ $message }}</span> @enderror
                         </div>
                     @endif
-                    <div class="field @error('memberLicense') has-error @enderror">
-                        <label for="memberLicense">{{ __('app.admin.license_number') }}</label>
-                        <input id="memberLicense" type="text" dir="ltr" inputmode="numeric"
-                               wire:model="memberLicense" placeholder="{{ __('app.admin.license_hint') }}">
-                        @error('memberLicense') <span class="error">{{ $message }}</span> @enderror
-                    </div>
                     @if ($memberRole === 'doctor')
+                        <div class="field @error('memberLicense') has-error @enderror">
+                            <label for="memberLicense">{{ __('app.admin.license_number') }}</label>
+                            <input id="memberLicense" type="text" dir="ltr" inputmode="numeric"
+                                   wire:model="memberLicense" placeholder="{{ __('app.admin.license_hint') }}">
+                            @error('memberLicense') <span class="error">{{ $message }}</span> @enderror
+                        </div>
                         <div class="field @error('memberSpecialtyId') has-error @enderror">
                             <label for="memberSpecialtyId">{{ __('app.admin.specialty') }}</label>
                             <select id="memberSpecialtyId" wire:model="memberSpecialtyId">
@@ -603,6 +443,176 @@
                     <button data-guard wire:target="addMember" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.admin.add_member') }}</button>
                 </div>
             </form>
+
+
+            @if ($members === [])
+                <div class="card-body"><p class="muted small">{{ __('app.admin.no_staff') }}</p></div>
+            @else
+                <div class="card-body tight">
+                    <div class="row wrap">
+                        @foreach (['all', 'doctor', 'booking_employee', 'provider_supervisor'] as $key)
+                            <button type="button" class="btn btn-sm {{ $teamFilter === $key ? '' : 'btn-secondary' }}"
+                                    wire:click="$set('teamFilter', '{{ $key }}')">
+                                {{ $key === 'all' ? __('app.admin.team_all') : __('app.roles.'.$key) }}
+                                <span class="num">{{ $teamCounts[$key] ?? 0 }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
+                @if ($team === [])
+                    <div class="card-body"><p class="muted small">{{ __('app.admin.team_none') }}</p></div>
+                @else
+                @foreach ($teamGroups as $groupKey => $groupMembers)
+                    <div class="card-body tight">
+                        <h3 class="team-group">
+                            {{ __('app.admin.team_groups.'.$groupKey) }}
+                            <span class="num">{{ count($groupMembers) }}</span>
+                        </h3>
+                    </div>
+                <div class="table-wrap"><table class="table">
+                    <thead>
+                        <tr>
+                            <th>{{ __('app.admin.member') }}</th>
+                            <th>{{ __('app.admin.email') }}</th>
+                            <th>{{ __('app.role') }}</th>
+                            <th>{{ __('app.admin.branch') }}</th>
+                            <th>{{ __('app.status') }}</th>
+                            <th>{{ __('app.admin.actions') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($groupMembers as $member)
+                            <tr wire:key="member-{{ $member['membership_id'] }}">
+                                <td>
+                                    {{ $member['user']['name'] ?? '—' }}
+                                    @if (($member['specialty'] ?? null) !== null)
+                                        <br><small class="muted">{{ $member['specialty'] }}</small>
+                                    @endif
+                                </td>
+                                <td>{{ $member['user']['email'] ?? '—' }}</td>
+                                <td>
+                                    <span class="row wrap">
+                                        @foreach (($member['roles'] ?? []) as $role)
+                                            <span class="chip">{{ $role === 'booking_employee' && ($member['job_title'] ?? null) !== null ? $member['job_title'] : __('app.roles.'.$role) }}</span>
+                                        @endforeach
+                                        @foreach (($member['capabilities'] ?? []) as $capability)
+                                            <span class="chip">{{ __('app.capabilities.'.$capability) }}</span>
+                                        @endforeach
+                                    </span>
+                                </td>
+                                <td>{{ $teamBranches[$member['membership_id']] ?? '—' }}</td>
+                                <td>
+                                    <x-ui.badge :variant="($member['status'] ?? '') === 'active' ? 'ok' : 'warn'">
+                                        {{ __('app.statuses.'.($member['status'] ?? 'inactive')) }}
+                                    </x-ui.badge>
+                                </td>
+                                <td class="cell-actions">
+                                    <span class="row wrap">
+                                        <button type="button" class="btn btn-sm btn-secondary"
+                                                wire:click="startEdit('{{ $member['membership_id'] }}')">
+                                            {{ __('app.admin.edit_member') }}
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-secondary" data-guard
+                                                wire:click="resetMemberPassword('{{ $member['membership_id'] }}')"
+                                                wire:loading.attr="disabled">
+                                            {{ __('app.admin.reset_password') }}
+                                        </button>
+                                        @if (($member['status'] ?? '') === 'active')
+                                            <button type="button" class="btn btn-sm btn-danger"
+                                                    wire:click="askSuspend('{{ $member['membership_id'] }}')">
+                                                {{ __('app.admin.suspend_member') }}
+                                            </button>
+                                        @else
+                                            <button type="button" class="btn btn-sm"
+                                                    wire:click="activateMember('{{ $member['membership_id'] }}')">
+                                                {{ __('app.admin.activate_member') }}
+                                            </button>
+                                        @endif
+                                    </span>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table></div>
+                @endforeach
+                @endif
+            @endif
+
+            @if ($editing !== null)
+                <form class="card-body" wire:submit="saveEdit" novalidate>
+                    <p class="muted small">{{ __('app.admin.edit_hint') }}</p>
+                    <div class="inline-form">
+                        <div class="field @error('editName') has-error @enderror">
+                            <label for="editName">{{ __('app.admin.name') }}</label>
+                            <input id="editName" type="text" wire:model="editName" autocomplete="off">
+                            @error('editName') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field @error('editEmail') has-error @enderror">
+                            <label for="editEmail">{{ __('app.admin.email') }}</label>
+                            <input id="editEmail" type="email" dir="ltr" wire:model="editEmail">
+                            @error('editEmail') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field @error('editLicense') has-error @enderror">
+                            <label for="editLicense">{{ __('app.admin.license_number') }}</label>
+                            <input id="editLicense" type="text" dir="ltr" wire:model="editLicense">
+                            @error('editLicense') <span class="error">{{ $message }}</span> @enderror
+                        </div>
+                        <div class="field field-wide">
+                            <label>{{ __('app.admin.capabilities') }}</label>
+                            <span class="chips">
+                                @foreach (['operations', 'finance', 'collection', 'clinical', 'reports', 'staff'] as $capability)
+                                    <label class="chip chip-pick">
+                                        <input type="checkbox" value="{{ $capability }}" wire:model="editCapabilities">
+                                        <span>{{ __('app.capabilities.'.$capability) }}</span>
+                                    </label>
+                                @endforeach
+                            </span>
+                        </div>
+                        <button type="submit" class="btn" data-guard wire:target="saveEdit">{{ __('app.admin.save_changes') }}</button>
+                        <button type="button" class="btn btn-secondary" wire:click="cancelEdit">{{ __('app.admin.cancel') }}</button>
+                    </div>
+                </form>
+            @endif
+
+            @if ($confirmingSuspend !== null)
+                <div class="card-body">
+                    <div class="gate" role="alert">
+                        <div>
+                            <p>{{ __('app.admin.suspend_confirm') }}</p>
+                            @if ($suspendInfo !== [])
+                                <p>{{ __('app.admin.suspend_visits', ['count' => count($suspendInfo)]) }}</p>
+                                <ul class="small">
+                                    @foreach (array_slice($suspendInfo, 0, 5) as $visit)
+                                        <li>{{ $visit['starts_at'] }} — {{ $visit['patient'] }}</li>
+                                    @endforeach
+                                </ul>
+                            @endif
+                            <div class="row">
+                                <button type="button" class="btn btn-sm btn-danger" data-guard
+                                        wire:click="suspendMember">{{ __('app.admin.suspend_yes') }}</button>
+                                <button type="button" class="btn btn-sm btn-secondary"
+                                        wire:click="cancelSuspend">{{ __('app.admin.cancel') }}</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            @if ($resetFor !== null)
+                <div class="card-body">
+                    <div class="notice" role="status">
+                        <div>
+                            <p>{{ __('app.admin.password_reset_for', ['name' => $resetFor['name']]) }}</p>
+                            <p dir="ltr" style="font-weight:700;letter-spacing:.06em;font-size:var(--t-lg);">{{ $resetFor['password'] }}</p>
+                            <p class="small">{{ __('app.admin.password_reset_once') }}</p>
+                            <button type="button" class="btn btn-sm" wire:click="dismissReset">
+                                {{ __('app.admin.password_reset_done') }}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
         </div>
         @endif
     </x-shell>

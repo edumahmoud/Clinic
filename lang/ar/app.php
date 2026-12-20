@@ -392,6 +392,12 @@ return [
         'need_branch_link' => 'أضف فرع أول',
         'job_title' => 'المسمى الوظيفي',
         'team_all' => 'الكل',
+        'team_groups' => [
+            'doctor' => 'الأطباء',
+            'reception' => 'الاستقبال',
+            'call_center' => 'الكول سنتر',
+            'management' => 'الإدارة',
+        ],
         'team_none' => 'مفيش حد في الفئة دي.',
         'job_title_hint' => 'استقبال أو كول سنتر أو أي مسمى تاني',
         'job_titles' => [
@@ -647,6 +653,7 @@ return [
     ],
     // The doctor's own diary: the hours they work, and the days they cannot.
     'availability' => [
+        'not_yours' => 'الخدمة دي مش مسجلة باسمك.',
         'title' => 'إتاحتي',
         'hint' => 'أيام وساعات شغلك، والأيام اللي مش هتقدر تشتغل فيها.',
         'empty' => 'مفيش خدمة متسجلة باسمك في المركز ده',
@@ -706,6 +713,7 @@ return [
         'delete_leave' => 'حذف',
         'reason' => 'السبب',
         'refusals' => [
+            'not_yours' => 'الجدول ده مش جدولك.',
             'leave_window_invalid' => 'مدة الإجازة غير صحيحة.',
             'published_schedule_not_found' => 'لا يوجد جدول منشور لهذه الخدمة.',
             'leave_overlaps_existing' => 'توجد إجازة متداخلة مع هذه الفترة.',

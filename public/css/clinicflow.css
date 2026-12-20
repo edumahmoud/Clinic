@@ -281,6 +281,14 @@ html[dir="ltr"] .sidebar-collapse svg { transform: scaleX(-1); }
 /* اختيار من بدائل: نفس شكل الشيب لكنه زرار، واللي مختار مشدود. */
 .chip-pick { cursor: pointer; font-family: inherit; }
 .chip-pick:hover { border-color: var(--brand); }
+/* A chip may hold a checkbox. The box is the chip's own size, never the form field's,
+   so the label's words sit beside it instead of under it. */
+.chip input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; accent-color: var(--brand); flex: 0 0 auto; }
+/* A field that needs the whole row: the permissions are six chips, not a column. */
+.field-wide { max-width: none; flex: 1 1 100%; }
+/* The team, read in groups: one heading per group, the count beside it. */
+.team-group { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: var(--t-sm); font-weight: 700; color: var(--ink-2); }
+.team-group .num { color: var(--muted); font-weight: 600; }
 /* لون أساسي: مربع من اللون نفسه، واللي مختار حواليه إطار. */
 .swatch {
   width: 34px; height: 34px; border-radius: 10px; border: 2px solid transparent;

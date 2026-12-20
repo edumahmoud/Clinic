@@ -503,6 +503,17 @@ final class ClinicAdmin extends Component
      * number that makes the profile, and the temporary password the administration
      * chooses is the one they replace at first sign-in.
      */
+    /**
+     * The licence number is a doctor's. A role changed away from doctor empties it, so a
+     * receptionist's form never carries a licence nobody will read.
+     */
+    public function updatedMemberRole(): void
+    {
+        if ($this->memberRole !== 'doctor') {
+            $this->memberLicense = '';
+        }
+    }
+
     public function addMember(ProviderStaff $staff): void
     {
         if (! $this->claimOnce('add-member')) {
@@ -984,6 +995,36 @@ final class ClinicAdmin extends Component
         $this->notice = __('app.admin.logo_saved');
     }
 
+    /**
+     * Which of the four groups a member is read under.
+     *
+     * The role decides first, so a supervisor who also holds a clinical grant is still
+     * management; a booking employee is read by the title the clinic typed, and one
+     * without a title is on the desk, which is what the form's default says.
+     *
+     * @param  array<string, mixed>  $member
+     */
+    private function groupOf(array $member): string
+    {
+        $roles = (array) ($member['roles'] ?? []);
+
+        if (in_array('provider_supervisor', $roles, true)) {
+            return 'management';
+        }
+
+        if (in_array('doctor', $roles, true)) {
+            return 'doctor';
+        }
+
+        $title = mb_strtolower(trim((string) ($member['job_title'] ?? '')));
+
+        if ($title !== '' && in_array($title, ['كول سنتر', 'كولسنتر', 'call center', 'call centre'], true)) {
+            return 'call_center';
+        }
+
+        return 'reception';
+    }
+
     public function render(): mixed
     {
         $branches = DB::table('branches')
@@ -1118,6 +1159,23 @@ final class ClinicAdmin extends Component
                 fn (array $member): bool => in_array($this->teamFilter, $member['roles'], true),
             ));
 
+        // The filtered list, read as the groups a clinic talks in: the doctors, the desk,
+        // the call centre, and the people who run it. A group with nobody in it is not
+        // drawn at all.
+        $grouped = [];
+
+        foreach ($team as $member) {
+            $grouped[$this->groupOf($member)][] = $member;
+        }
+
+        $teamGroups = [];
+
+        foreach (['doctor', 'reception', 'call_center', 'management'] as $groupKey) {
+            if (($grouped[$groupKey] ?? []) !== []) {
+                $teamGroups[$groupKey] = $grouped[$groupKey];
+            }
+        }
+
         $offerings = DB::table('doctor_service_branches as o')
             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
             ->leftJoin('branches as b', 'b.id', '=', 'o.branch_id')
@@ -1152,6 +1210,7 @@ final class ClinicAdmin extends Component
             'specialties' => $specialties,
             'members' => $members,
             'team' => $team,
+            'teamGroups' => $teamGroups,
             'teamCounts' => $teamCounts,
             'teamBranches' => $teamBranches,
             'teamFilter' => $this->teamFilter,

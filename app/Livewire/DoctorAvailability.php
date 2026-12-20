@@ -77,7 +77,9 @@ final class DoctorAvailability extends Component
         $this->confirmingApology = false;
 
         if (! $this->ownsOffering($offering)) {
-            abort(403, 'offering_not_yours');
+            $this->refusal = __('app.availability.not_yours');
+
+            return;
         }
 
         $this->validate([
@@ -122,7 +124,9 @@ final class DoctorAvailability extends Component
         $this->refusal = null;
 
         if (! $this->ownsOffering($this->apologyOffering)) {
-            abort(403, 'offering_not_yours');
+            $this->refusal = __('app.availability.not_yours');
+
+            return;
         }
 
         $this->validate([

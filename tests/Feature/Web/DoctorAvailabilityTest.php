@@ -7,11 +7,11 @@ namespace Tests\Feature\Web;
 use App\Livewire\DoctorAvailability;
 use App\Livewire\ScheduleEditor;
 use App\Models\User;
+use App\Support\Display;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -66,37 +66,32 @@ final class DoctorAvailabilityTest extends TestCase
     {
         $context = $this->doctorContext();
 
-        $this->expectException(HttpException::class);
+        Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
+            ->set('offering', $context['other_offering'])
+            ->set('rules.2.open', true)
+            ->set('rules.2.start', '10:00')
+            ->set('rules.2.end', '13:00')
+            ->call('publish')
+            ->assertSee(__('app.schedule.refusals.not_yours'));
 
-        try {
-            Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
-                ->set('offering', $context['other_offering'])
-                ->set('rules.2.open', true)
-                ->set('rules.2.start', '10:00')
-                ->set('rules.2.end', '13:00')
-                ->call('publish');
-        } finally {
-            $this->assertSame(0, DB::table('doctor_schedules')
-                ->where('provider_id', $context['provider'])
-                ->where('offering_id', $context['other_offering'])
-                ->count());
-        }
+        $this->assertSame(0, DB::table('doctor_schedules')
+            ->where('provider_id', $context['provider'])
+            ->where('offering_id', $context['other_offering'])
+            ->where('schedule_version', 2)
+            ->count());
     }
 
     public function test_a_doctor_cannot_take_a_day_off_on_another_doctors_week(): void
     {
         $context = $this->doctorContext();
 
-        $this->expectException(HttpException::class);
+        Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
+            ->set('offering', $context['other_offering'])
+            ->set('leaveDate', '2027-06-11')
+            ->call('addLeave')
+            ->assertSee(__('app.schedule.refusals.not_yours'));
 
-        try {
-            Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
-                ->set('offering', $context['other_offering'])
-                ->set('leaveDate', '2027-06-11')
-                ->call('addLeave');
-        } finally {
-            $this->assertSame(0, DB::table('schedule_exceptions')->count());
-        }
+        $this->assertSame(0, DB::table('schedule_exceptions')->count());
     }
 
     public function test_the_clinic_manager_still_edits_any_doctors_week(): void
@@ -152,8 +147,8 @@ final class DoctorAvailabilityTest extends TestCase
             ->call('confirmApology')
             ->assertSet('confirmingApology', false)
             ->assertSee(__('app.availability.apology_recorded', [
-                'cancelled' => \App\Support\Display::number(1),
-                'refunds' => \App\Support\Display::number(0),
+                'cancelled' => Display::number(1),
+                'refunds' => Display::number(0),
             ]));
 
         $this->assertSame('cancelled_by_provider', (string) DB::table('appointments')->where('id', $visit)->value('status'));
@@ -164,16 +159,13 @@ final class DoctorAvailabilityTest extends TestCase
     {
         $context = $this->doctorContext();
 
-        $this->expectException(HttpException::class);
+        Livewire::test(DoctorAvailability::class, ['provider' => $context['provider']])
+            ->set('apologyFrom', '2027-06-10')
+            ->set('apologyTo', '2027-06-10')
+            ->call('askApology', $context['other_offering'])
+            ->assertSee(__('app.availability.not_yours'));
 
-        try {
-            Livewire::test(DoctorAvailability::class, ['provider' => $context['provider']])
-                ->set('apologyFrom', '2027-06-10')
-                ->set('apologyTo', '2027-06-10')
-                ->call('askApology', $context['other_offering']);
-        } finally {
-            $this->assertSame(0, DB::table('schedule_exceptions')->count());
-        }
+        $this->assertSame(0, DB::table('schedule_exceptions')->count());
     }
 
     public function test_an_account_with_no_doctor_profile_has_no_diary(): void
@@ -206,6 +198,10 @@ final class DoctorAvailabilityTest extends TestCase
 
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $otherOffering = $this->makeOffering($provider, $branch, $this->makeDoctorProfile(), $otherService);
+
+        // A leave closes a week that is published; without one there is nothing to close.
+        $this->makeSchedule($provider, $offering);
+        $this->makeSchedule($provider, $otherOffering);
 
         DB::table('doctor_profiles')->where('id', $doctor)->update(['daily_appointment_limit' => 7]);
 

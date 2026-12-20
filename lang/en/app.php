@@ -392,6 +392,12 @@ return [
         'need_branch_link' => 'Add a branch first',
         'job_title' => 'Job title',
         'team_all' => 'All',
+        'team_groups' => [
+            'doctor' => 'Doctors',
+            'reception' => 'Front desk',
+            'call_center' => 'Call centre',
+            'management' => 'Management',
+        ],
         'team_none' => 'Nobody in this category.',
         'job_title_hint' => 'Reception, call centre, or any title of your own',
         'job_titles' => [
@@ -643,6 +649,7 @@ return [
     ],
     // The doctor's own diary: the hours they work, and the days they cannot.
     'availability' => [
+        'not_yours' => 'This service is not yours.',
         'title' => 'My availability',
         'hint' => 'The days and hours you work, and the days you cannot.',
         'empty' => 'No service is registered under your name at this centre',
@@ -701,6 +708,7 @@ return [
         'delete_leave' => 'Delete',
         'reason' => 'Reason',
         'refusals' => [
+            'not_yours' => 'This week is not yours to change.',
             'leave_window_invalid' => 'That leave window is not valid.',
             'published_schedule_not_found' => 'This offering has no published schedule.',
             'leave_overlaps_existing' => 'A leave overlaps this window.',

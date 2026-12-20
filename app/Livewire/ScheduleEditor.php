@@ -91,7 +91,11 @@ final class ScheduleEditor extends Component
      */
     public function askPublish(ProviderCatalogue $catalogue): void
     {
-        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+        if (! $this->mayEdit()) {
+            $this->refusal = __('app.schedule.refusals.not_yours');
+
+            return;
+        }
 
         $this->notice = null;
         $this->refusal = null;
@@ -220,7 +224,11 @@ final class ScheduleEditor extends Component
 
     public function publish(ProviderCatalogue $catalogue): void
     {
-        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+        if (! $this->mayEdit()) {
+            $this->refusal = __('app.schedule.refusals.not_yours');
+
+            return;
+        }
 
         if (! $this->claimOnce('publish-schedule')) {
             return;
@@ -285,7 +293,11 @@ final class ScheduleEditor extends Component
 
     public function addLeave(ScheduleLeaves $leaves): void
     {
-        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+        if (! $this->mayEdit()) {
+            $this->refusal = __('app.schedule.refusals.not_yours');
+
+            return;
+        }
 
         if (! $this->claimOnce('add-leave')) {
             return;
@@ -322,7 +334,11 @@ final class ScheduleEditor extends Component
 
     public function deleteLeave(ScheduleLeaves $leaves, string $leaveId): void
     {
-        abort_unless($this->mayEdit(), 403, 'schedule_not_yours');
+        if (! $this->mayEdit()) {
+            $this->refusal = __('app.schedule.refusals.not_yours');
+
+            return;
+        }
 
         if (! $this->claimOnce('delete-leave')) {
             return;
