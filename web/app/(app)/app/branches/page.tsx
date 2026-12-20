@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+
 import { redirect } from "next/navigation";
 
 import { BranchesManager } from "@/components/branches-manager";
 import { loadCatalogue, primaryProvider } from "@/lib/catalogue";
 import { translator } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
 import { readMemberships, readSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "الفروع" };
+export const generateMetadata = () => pageMetadata("branches.title");
 
 export default async function BranchesPage() {
   const session = await readSession();

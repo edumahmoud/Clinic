@@ -26,7 +26,7 @@ export type NavGroup = { title: MessageKey | null; items: NavItem[] };
  *
  * A section joins the sidebar the day its page exists: the chrome never carries a link
  * to a page that is not there. Each phase appends its prefixes here as it lands. */
-const BUILT_PREFIXES: string[] = ["/app/services", "/app/specialties", "/app/offerings", "/app/branches", "/app/team", "/app/schedule"];
+const BUILT_PREFIXES: string[] = ["/app/account", "/app/services", "/app/specialties", "/app/offerings", "/app/branches", "/app/team", "/app/schedule"];
 
 function isBuilt(href: string): boolean {
   if (href === "/app") {
@@ -38,7 +38,10 @@ function isBuilt(href: string): boolean {
 
 /** What this person may open, from the grants the API already answers with. */
 export function navFor(memberships: Membership[]): NavGroup[] {
-  const items: NavItem[] = [{ href: "/app", label: "shell.nav.workspace", icon: "workspace" }];
+  const items: NavItem[] = [
+    { href: "/app", label: "shell.nav.workspace", icon: "workspace" },
+    { href: "/app/account", label: "shell.nav.account", icon: "settings" },
+  ];
 
   const active = memberships.filter((membership) => membership.membership_status === "active");
   const first = active[0];

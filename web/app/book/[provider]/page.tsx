@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 
+
 import { BookingPicker, type OfferingChoice } from "@/components/booking-picker";
 import { Card } from "@/components/ui";
 import { apiFetch } from "@/lib/api";
 import { translator } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
 import { getToken } from "@/lib/session";
 
-export const metadata: Metadata = { title: "احجز موعدك" };
+export const generateMetadata = () => pageMetadata("booking.title");
 
 type OfferingsResponse = {
   services?: Array<{ id: string; name_ar: string }>;

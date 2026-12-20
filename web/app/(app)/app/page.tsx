@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 
+
+import { pageMetadata } from "@/lib/metadata";
 import { Badge, Card, type Tone } from "@/components/ui";
 import { translator, type Locale, type MessageKey, type Translate } from "@/lib/i18n";
 import { readPrefs } from "@/lib/prefs";
 import { readMemberships, readSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "مساحة العمل" };
+export const generateMetadata = () => pageMetadata("workspace.title");
 
 const statusTone: Record<string, Tone> = {
   active: "ok",

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+
 import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/login-form";
 import { translator } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
 import { readSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "تسجيل الدخول" };
+export const generateMetadata = () => pageMetadata("signIn");
 
 export default async function LoginPage() {
   const session = await readSession();

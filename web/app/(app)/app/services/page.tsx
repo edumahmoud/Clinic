@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+
 import { redirect } from "next/navigation";
 
 import { ServicesManager } from "@/components/services-manager";
 import { Card } from "@/components/ui";
 import { loadCatalogue, primaryProvider } from "@/lib/catalogue";
 import { translator } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
 import { readMemberships, readSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "الخدمات" };
+export const generateMetadata = () => pageMetadata("services.title");
 
 export default async function ServicesPage() {
   const session = await readSession();

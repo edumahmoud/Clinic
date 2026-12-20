@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+
 import { redirect } from "next/navigation";
 
 import { ScheduleEditor } from "@/components/schedule-editor";
 import { Card } from "@/components/ui";
 import { loadCatalogue, loadOfferings, loadSchedules, primaryProvider } from "@/lib/catalogue";
 import { translator } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
 import { readMemberships, readSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "الجدول الأسبوعي" };
+export const generateMetadata = () => pageMetadata("schedule.title");
 
 export default async function SchedulePage({ params }: { params: Promise<{ offering: string }> }) {
   const { offering } = await params;

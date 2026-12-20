@@ -25,18 +25,16 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
         <p className="relative text-[22px] font-bold tracking-tight">{t("appName")}</p>
 
         <div className="relative mx-auto w-full max-w-[520px]">
-          <p className="text-[28px] font-semibold leading-snug">
-            نظام واحد يدير يوم العيادة: من تسجيل الوصول حتى إغلاق الزيارة ودفعها.
-          </p>
+          <p className="text-[28px] font-semibold leading-snug">{t("auth.pitch1")}</p>
           <ul className="mt-7 flex flex-col gap-2.5 text-[15px] text-on-brand/85">
-            <li>استقبال يعرف الخطوة التالية لكل مريض</li>
-            <li>سجل طبي لا يُعدَّل بعد كتابته</li>
-            <li>مالية تقرأ من دفتر الحركات نفسه</li>
+            <li>{t("auth.pitch2")}</li>
+            <li>{t("auth.pitch3")}</li>
+            <li>{t("auth.pitch4")}</li>
           </ul>
         </div>
 
         <p className="relative mx-auto w-full max-w-[520px] text-xs leading-relaxed text-on-brand/70">
-          كل قراءة للسجل الطبي تُسجَّل باسم من قرأها ووقت القراءة.
+          {t("auth.privacy")}
         </p>
       </section>
 

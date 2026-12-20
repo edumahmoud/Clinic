@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChevronRight,
   ClipboardList,
+  Languages,
   Layers,
   LayoutGrid,
   ListChecks,
@@ -28,12 +29,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
-import { LOCALE_LABELS, LOCALES, translator, type Locale, type MessageKey } from "@/lib/i18n";
+import { translator, type MessageKey } from "@/lib/i18n";
 import type { NavGroup, NavIcon } from "@/lib/nav";
-import { ACCENT_COOKIE, LOCALE_COOKIE, THEME_COOKIE, type Accent, type Prefs, type Theme } from "@/lib/cookies";
+import { ACCENT_COOKIE, THEME_COOKIE, type Accent, type Prefs, type Theme } from "@/lib/cookies";
 import type { Membership, SessionUser } from "@/lib/session";
 
-import { LocaleSwitch } from "./locale-switch";
 
 const icons: Record<NavIcon, typeof LayoutGrid> = {
   workspace: LayoutGrid,
@@ -120,11 +120,6 @@ export function AppShell({
 
   function chooseAccent(accent: Accent) {
     setCookie(ACCENT_COOKIE, accent);
-    router.refresh();
-  }
-
-  function chooseLocale(locale: Locale) {
-    setCookie(LOCALE_COOKIE, locale);
     router.refresh();
   }
 
@@ -265,10 +260,6 @@ export function AppShell({
               ) : null}
             </Link>
 
-            <div className="hidden md:block">
-              <LocaleSwitch locale={prefs.locale} />
-            </div>
-
             <details className="relative">
               <summary
                 className="grid size-11 cursor-pointer list-none place-items-center rounded-field text-ink hover:bg-line-soft"
@@ -323,37 +314,28 @@ export function AppShell({
                   ))}
                 </div>
 
-                <div className="mt-3 md:hidden">
-                  <p className="mb-2 text-xs font-semibold text-ink-muted">{t("shell.language")}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {LOCALES.map((locale) => (
-                      <button
-                        key={locale}
-                        type="button"
-                        onClick={() => chooseLocale(locale)}
-                        aria-pressed={prefs.locale === locale}
-                        className={clsx(
-                          "rounded-field border px-2 py-1 text-xs",
-                          prefs.locale === locale ? "border-brand bg-brand-tint text-brand" : "border-line",
-                        )}
-                      >
-                        {LOCALE_LABELS[locale]}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                <Link
+                  href="/app/account"
+                  className="mt-3 flex items-center justify-between gap-2 rounded-field border border-line px-2 py-1.5 text-xs text-ink-soft hover:bg-line-soft"
+                >
+                  {t("account.language")} <Languages size={14} aria-hidden="true" />
+                </Link>
               </div>
             </details>
 
-            <div className="flex items-center gap-2 border-s border-line ps-3">
+            <Link
+              href="/app/account"
+              className="flex items-center gap-2 rounded-field border-s border-line ps-3 hover:bg-line-soft"
+              aria-label={t("account.title")}
+            >
               <span className="grid size-8 place-items-center rounded-full bg-brand-tint text-sm font-bold text-brand">
                 {user.name.slice(0, 1)}
               </span>
-              <span className="hidden text-sm leading-tight md:block">
+              <span className="hidden pe-2 text-sm leading-tight md:block">
                 <strong className="block max-w-40 truncate">{user.name}</strong>
                 <small className="block max-w-40 truncate text-xs text-ink-muted">{user.email ?? ""}</small>
               </span>
-            </div>
+            </Link>
 
             <button
               type="button"

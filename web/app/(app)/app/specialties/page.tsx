@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+
 import { redirect } from "next/navigation";
 
 import { SpecialtiesManager } from "@/components/specialties-manager";
 import { loadCatalogue, primaryProvider } from "@/lib/catalogue";
 import { translator } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
 import { readMemberships, readSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "التخصصات" };
+export const generateMetadata = () => pageMetadata("specialties.title");
 
 export default async function SpecialtiesPage() {
   const session = await readSession();

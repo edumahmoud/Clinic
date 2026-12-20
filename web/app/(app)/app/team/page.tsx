@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
+
 import { redirect } from "next/navigation";
 
 import { TeamManager, type Member } from "@/components/team-manager";
 import { apiFetch } from "@/lib/api";
 import { loadCatalogue, primaryProvider } from "@/lib/catalogue";
 import { translator } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
 import { readMemberships, readSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "الأطباء والموظفون" };
+export const generateMetadata = () => pageMetadata("team.title");
 
 export default async function TeamPage() {
   const session = await readSession();

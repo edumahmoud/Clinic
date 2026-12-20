@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
+
 import { redirect } from "next/navigation";
 
 import { PasswordForm } from "@/components/password-form";
 import { translator } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/metadata";
 import { readPrefs } from "@/lib/prefs";
 import { readSession } from "@/lib/session";
 
-export const metadata: Metadata = { title: "تغيير كلمة المرور" };
+export const generateMetadata = () => pageMetadata("password.title");
 
 export default async function PasswordPage() {
   const session = await readSession();
