@@ -1,0 +1,22 @@
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -611,7 +611,7 @@
+         'closed' => 'مغلق',
+         'ended' => 'منتهٍ',
+         'paused' => 'موقوفة مؤقتًا',
+-        'retired' => 'متقاعدة',
++        'retired' => 'موقوف',
+     ],
+     'stats' => [
+         'title' => 'إحصائيات الدكتور',
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -611,7 +611,7 @@
+         'closed' => 'مغلق',
+         'ended' => 'منتهٍ',
+         'paused' => 'موقوفة مؤقتًا',
+-        'retired' => 'متقاعدة',
++        'retired' => 'موقوف',
+     ],
+     'stats' => [
+         'title' => 'إحصائيات الدكتور',
