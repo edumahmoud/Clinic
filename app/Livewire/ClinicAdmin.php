@@ -116,6 +116,9 @@ final class ClinicAdmin extends Component
     #[Validate('required|string|in:provider_supervisor,doctor,booking_employee')]
     public string $memberRole = 'booking_employee';
 
+    /** The branch a member works in: every employee belongs to one. */
+    public string $memberBranchId = '';
+
     /** What the clinic calls the post: reception, call centre, or a name of its own. */
     public string $memberJobTitle = 'استقبال';
 
@@ -500,6 +503,9 @@ final class ClinicAdmin extends Component
             'memberJobTitle' => ['nullable', 'string', 'max:40'],
             'memberSpecialtyId' => ['nullable', 'string', 'uuid'],
             'memberNewSpecialty' => ['nullable', 'string', 'max:120'],
+            // An employee works in a branch; a supervisor runs the centre, so the
+            // branch is theirs to leave empty.
+            'memberBranchId' => ['nullable', 'string', 'uuid'],
         ]);
 
         $user = Auth::guard('web')->user();
@@ -533,6 +539,9 @@ final class ClinicAdmin extends Component
                 'password' => $this->memberPassword,
                 'role' => $this->memberRole,
                 'job_title' => $this->memberRole === 'booking_employee' ? trim($this->memberJobTitle) : null,
+                'branch_id' => $this->memberRole === 'provider_supervisor' || $this->memberBranchId === ''
+                    ? null
+                    : $this->memberBranchId,
             ]);
         } catch (StaffRefused $refused) {
             $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
@@ -608,6 +617,7 @@ final class ClinicAdmin extends Component
         $this->memberPassword = '';
         $this->memberJobTitle = 'استقبال';
         $this->memberLicense = '';
+        $this->memberBranchId = '';
         $this->memberSpecialtyId = '';
         $this->memberNewSpecialty = '';
     }
@@ -1051,6 +1061,35 @@ final class ClinicAdmin extends Component
             }
         }
 
+        // Which branch each person works in, read once for the whole table.
+        $branchNames = DB::table('branches')
+            ->where('provider_id', $this->provider)
+            ->pluck('name', 'id')
+            ->all();
+
+        $teamBranches = [];
+
+        if ($members !== []) {
+            $assignments = DB::table('provider_role_assignments')
+                ->where('provider_id', $this->provider)
+                ->where('status', 'active')
+                ->whereNotNull('branch_id')
+                ->get(['membership_id', 'branch_id']);
+
+            foreach ($assignments as $assignment) {
+                /** @var array<string, mixed> $data */
+                $data = (array) $assignment;
+                $membershipId = (string) $data['membership_id'];
+                $branchId = (string) $data['branch_id'];
+
+                $name = $branchNames[$branchId] ?? null;
+
+                if ($name !== null && ! isset($teamBranches[$membershipId])) {
+                    $teamBranches[$membershipId] = (string) $name;
+                }
+            }
+        }
+
         $team = $this->teamFilter === 'all'
             ? $members
             : array_values(array_filter(
@@ -1093,6 +1132,7 @@ final class ClinicAdmin extends Component
             'members' => $members,
             'team' => $team,
             'teamCounts' => $teamCounts,
+            'teamBranches' => $teamBranches,
             'teamFilter' => $this->teamFilter,
             'offerings' => $offerings,
             'section' => $this->section,

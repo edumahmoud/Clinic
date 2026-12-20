@@ -331,6 +331,8 @@ return [
         'choose_logo_file' => 'Choose a file',
         'no_file_chosen' => 'No file chosen',
         'slow_action' => 'This is taking longer than it should. If the screen has not changed, try again.',
+        'branch' => 'Branch',
+        'branch_none' => 'No branch',
         'need_specialty' => 'No specialties are recorded yet, and a doctor needs one.',
         'need_specialty_link' => 'Add a specialty first',
         'need_branch' => 'No branches are recorded yet, and a doctor works in one.',

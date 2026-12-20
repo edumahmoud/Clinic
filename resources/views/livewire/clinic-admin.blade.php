@@ -352,6 +352,7 @@
                             <th>{{ __('app.admin.member') }}</th>
                             <th>{{ __('app.admin.email') }}</th>
                             <th>{{ __('app.role') }}</th>
+                            <th>{{ __('app.admin.branch') }}</th>
                             <th>{{ __('app.status') }}</th>
                             <th>{{ __('app.admin.actions') }}</th>
                         </tr>
@@ -376,6 +377,7 @@
                                         @endforeach
                                     </span>
                                 </td>
+                                <td>{{ $teamBranches[$member['membership_id']] ?? '—' }}</td>
                                 <td>
                                     <x-ui.badge :variant="($member['status'] ?? '') === 'active' ? 'ok' : 'warn'">
                                         {{ __('app.statuses.'.($member['status'] ?? 'inactive')) }}
@@ -527,6 +529,18 @@
                             {{ __('app.admin.need_branch') }}
                             <a href="{{ route('settings', ['section' => 'branches']) }}">{{ __('app.admin.need_branch_link') }}</a>
                         </p>
+                    @endif
+                    @if ($memberRole !== 'provider_supervisor' && $branches !== [])
+                        <div class="field @error('memberBranchId') has-error @enderror">
+                            <label for="memberBranchId">{{ __('app.admin.branch') }}</label>
+                            <select id="memberBranchId" wire:model="memberBranchId">
+                                <option value="">{{ __('app.admin.branch_none') }}</option>
+                                @foreach ($branches as $branchOption)
+                                    <option value="{{ $branchOption['id'] }}">{{ $branchOption['name'] }}</option>
+                                @endforeach
+                            </select>
+                            @error('memberBranchId') <span class="error">{{ $message }}</span> @enderror
+                        </div>
                     @endif
                     @if ($memberRole === 'booking_employee')
                         <div class="field @error('memberJobTitle') has-error @enderror">
