@@ -33,25 +33,31 @@ final class TeamFilterTest extends TestCase
 
         $this->actingAs(User::query()->findOrFail($manager));
 
+        // The row is what the filter hides. The name alone is not enough to say so any
+        // more: the doctor picker on the same page lists every doctor by name, so the
+        // address - which only the row carries - is what the assertion reads.
         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
-            ->assertSee('Dr Nour')
-            ->assertSee('Sara Reception')
+            ->assertSee('dr-nour@example.test')
+            ->assertSee('sara-reception@example.test')
             ->assertSee('تقويم')
             ->set('teamFilter', 'doctor')
-            ->assertSee('Dr Nour')
-            ->assertDontSee('Sara Reception')
+            ->assertSee('dr-nour@example.test')
+            ->assertDontSee('sara-reception@example.test')
             ->set('teamFilter', 'booking_employee')
-            ->assertSee('Sara Reception')
-            ->assertDontSee('Dr Nour')
+            ->assertSee('sara-reception@example.test')
+            ->assertDontSee('dr-nour@example.test')
             ->set('teamFilter', 'all')
-            ->assertSee('Dr Nour')
-            ->assertSee('Sara Reception');
+            ->assertSee('dr-nour@example.test')
+            ->assertSee('sara-reception@example.test');
     }
 
     private function member(string $providerId, string $role, string $name): string
     {
         $userId = $this->makeUser();
-        DB::table('users')->where('id', $userId)->update(['name' => $name]);
+        DB::table('users')->where('id', $userId)->update([
+            'name' => $name,
+            'email' => Str::slug($name).'@example.test',
+        ]);
 
         $membershipId = $this->makeMembership($providerId, $userId);
 

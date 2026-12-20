@@ -6,6 +6,7 @@ namespace Tests\Feature\Web;
 
 use App\Livewire\ClinicAdmin;
 use App\Models\User;
+use App\Support\Display;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -88,7 +89,7 @@ final class OfferingLinkTest extends TestCase
             ->set('offeringBranch', $context['branch'])
             ->set('offeringAllServices', true)
             ->call('addOffering')
-            ->assertSee(__('app.admin.offerings_added', ['count' => \App\Support\Display::number(2)]));
+            ->assertSee(__('app.admin.offerings_added', ['count' => Display::number(2)]));
 
         $this->assertSame(2, DB::table('doctor_service_branches')
             ->where('provider_id', $context['provider'])
@@ -129,17 +130,23 @@ final class OfferingLinkTest extends TestCase
     {
         $context = $this->context();
 
-        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider']])
-            ->assertSee(__('app.admin.doctor_not_listed'))
+        // The team page names the doctor nothing is linked to.
+        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider'], 'section' => 'team'])
+            ->assertSee(__('app.admin.doctor_not_listed'));
+
+        // The services page names the service nobody offers.
+        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider'], 'section' => 'services'])
             ->assertSee(__('app.admin.service_not_listed'));
 
         // Once every service is linked, both notes are gone.
-        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider']])
+        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider'], 'section' => 'team'])
             ->set('offeringDoctor', $context['doctor'])
             ->set('offeringBranch', $context['branch'])
             ->set('offeringAllServices', true)
             ->call('addOffering')
-            ->assertDontSee(__('app.admin.doctor_not_listed'))
+            ->assertDontSee(__('app.admin.doctor_not_listed'));
+
+        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider'], 'section' => 'services'])
             ->assertDontSee(__('app.admin.service_not_listed'));
     }
 
