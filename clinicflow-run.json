@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix244.patch",
- "commit_message": "The desk says who is active, away or absent",
+ "patch_file": "fix245.patch",
+ "commit_message": "A patient account signs in from the app, not the web",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 244
+ "attempt": 245
 }
