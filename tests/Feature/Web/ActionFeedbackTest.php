@@ -63,7 +63,8 @@ final class ActionFeedbackTest extends TestCase
 
         $this->actingAs(User::query()->findOrFail($user));
 
-        $this->get('/app/admin/'.$provider)
+        // The logo lives on the clinic's own details page now, not on the people screen.
+        $this->get('/app/settings')
             ->assertOk()
             ->assertSee('file-input', false)
             ->assertSee('id="logo-file"', false)
