@@ -4,6 +4,7 @@
 const REFRESH_SECONDS = 30;
 
 import clsx from "clsx";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
@@ -379,14 +380,18 @@ export function AppointmentsBoard({
             const closed = appointment.status === "completed" || appointment.status === "cancelled" || appointment.status === "no_show";
 
             return (
-              <Card key={appointment.id} className="flex flex-col gap-2 p-3">
+              <Card key={appointment.id} className="relative flex flex-col gap-2 p-3 transition-colors hover:border-brand/40 hover:bg-brand-tint/30">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="w-14 shrink-0 text-base font-bold num">{timeOf(appointment.starts_at)}</span>
 
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">
+                    {/* The row opens the visit; the actions below stay above it. */}
+                    <Link
+                      href={`/app/visit/${appointment.id}`}
+                      className="block truncate text-sm font-semibold after:absolute after:inset-0 after:rounded-field after:content-[''] hover:text-brand hover:underline"
+                    >
                       {appointment.patient_name ?? "—"}
-                    </span>
+                    </Link>
                     <span className="block truncate text-xs text-ink-muted">
                       <span className="ltr-island">{appointment.patient_phone ?? t("desk.noPhone")}</span>
                       {appointment.booking_reference !== null ? ` · ${appointment.booking_reference}` : ""}
@@ -426,7 +431,7 @@ export function AppointmentsBoard({
                 </div>
 
                 {!closed ? (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="relative z-10 flex flex-wrap gap-1.5">
                     {actions.map((action) => (
                       <button
                         key={action}
