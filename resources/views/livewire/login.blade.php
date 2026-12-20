@@ -34,7 +34,12 @@
         .signin-accent { height: 3px; width: 44px; border-radius: 3px; background: #C9452F; margin: 0 auto 18px; }
         .signin-title { font-size: 22px; font-weight: 700; line-height: 1.25; text-align: center; color: #1b1b1f; }
         .signin-sub { margin: 8px 0 24px; text-align: center; font-size: 13.5px; color: #6c6a70; }
-        .signin .field { margin-bottom: 16px; }
+        /* The card's own width, not the app's 320px field cap: the fields and the button
+           are one column, so nothing looks shifted or half-measured. */
+        .signin .field { margin-bottom: 16px; max-width: none; }
+        .signin .field input { width: 100%; }
+        .signin-submit { margin-top: 4px; }
+        .signin-submit[disabled] { opacity: .72; cursor: progress; }
         .signin .field label { display: block; margin: 0 0 6px; font-size: 13px; color: #6c6a70; }
         .signin .field input { width: 100%; height: 46px; border: 1px solid #e3e0dd; border-radius: 10px; padding: 0 14px;
                               font: inherit; font-size: 15px; background: #fcfbfa; }

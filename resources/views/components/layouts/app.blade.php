@@ -34,7 +34,10 @@
     @endif
     <link rel="manifest" href="{{ asset('manifest.json') }}">
 </head>
-<body class="app">
+<body class="app" data-slow-message="{{ __('app.slow_action') }}">
     {{ $slot }}
+    {{-- Where an action says what it did. Filled by the shell's script, emptied by
+         itself, and read out to a screen reader as it appears. --}}
+    <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 </body>
 </html>

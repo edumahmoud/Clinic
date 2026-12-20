@@ -10,7 +10,15 @@
 
     button.dataset.busy = '1';
     button.setAttribute('aria-busy', 'true');
-    button.dataset.releaseTimer = String(window.setTimeout(() => unlock(button), RELEASE_AFTER));
+    button.dataset.releaseTimer = String(window.setTimeout(() => {
+      // A press that never comes back must not spin for ever in silence: the button
+      // comes back and the screen says the wait was longer than it should be.
+      if (button.dataset.busy === '1') {
+        toast(document.body.dataset.slowMessage || '', true);
+      }
+
+      unlock(button);
+    }, RELEASE_AFTER));
 
     // The press that locked the button must still reach Livewire, so the attribute
     // that stops the browser from sending it again goes on a tick later.
@@ -34,14 +42,19 @@
   }
 
   function unlockAll(scope) {
-    (scope || document).querySelectorAll('[data-guard][data-busy]').forEach(unlock);
+    (scope || document).querySelectorAll('[data-busy]').forEach(unlock);
   }
 
   // A thumb on a slow connection presses before the screen answers. The first press
   // locks the button; every press after it is dropped here, and the server drops it
   // again if it ever arrives.
+  // Every button that talks to the server locks the same way: a form's submit, a
+  // wire:click action, a wire:submit. One pattern on every screen, so a press never
+  // looks ignored while the request is in the air.
+  const GUARDED = '[data-guard], button[wire\\:click], button[wire\\:submit]';
+
   document.addEventListener('pointerdown', (event) => {
-    const button = event.target.closest('[data-guard]');
+    const button = event.target.closest(GUARDED);
 
     if (!button || button.disabled) {
       return;
@@ -57,7 +70,7 @@
   }, true);
 
   document.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-guard]');
+    const button = event.target.closest(GUARDED);
 
     if (button && button.dataset.busy === '1' && button.disabled) {
       event.preventDefault();
@@ -67,11 +80,54 @@
 
   // Every press ends when the component answers: the button comes back whether the
   // work succeeded, was refused, or was itself the repeat.
+  // What the server said, said once more where the eye is: the component keeps its
+  // notice in the page, and the same words appear as a toast that leaves by itself.
+  const announced = new WeakMap();
+
+  function toast(text, isError) {
+    const host = document.getElementById('toasts');
+
+    if (!host || !text) {
+      return;
+    }
+
+    const item = document.createElement('div');
+    item.className = 'toast' + (isError ? ' toast-error' : ' toast-ok');
+    item.setAttribute('role', isError ? 'alert' : 'status');
+    item.textContent = text;
+    host.appendChild(item);
+
+    window.setTimeout(() => {
+      item.classList.add('is-going');
+      window.setTimeout(() => item.remove(), 250);
+    }, 4200);
+  }
+
+  function announce(root) {
+    const said = root.querySelector('.notice, .alert');
+
+    if (!said) {
+      announced.delete(root);
+      return;
+    }
+
+    const text = (said.textContent || '').replace(/\s+/g, ' ').trim();
+
+    if (text === '' || announced.get(root) === text) {
+      return;
+    }
+
+    announced.set(root, text);
+    toast(text, said.classList.contains('alert'));
+  }
+
   function watchCommits() {
     window.Livewire.hook('commit', ({ component, succeed, fail }) => {
-      const done = () => unlockAll(component.el);
-      succeed(done);
-      fail(done);
+      succeed(() => {
+        unlockAll(component.el);
+        announce(component.el);
+      });
+      fail(() => unlockAll(component.el));
     });
   }
 
@@ -91,7 +147,7 @@
       return;
     }
 
-    const button = form.querySelector('[data-guard]');
+    const button = form.querySelector(GUARDED);
 
     if (button) {
       lock(button);

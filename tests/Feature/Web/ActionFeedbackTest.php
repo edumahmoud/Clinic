@@ -1,0 +1,72 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Web;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * A press says it is working, and the screen says what happened.
+ *
+ * The lock and the toast are one script on every screen; what a test can hold is that
+ * the page carries the host they speak through, and that the server reports its own
+ * time so a slow screen can be diagnosed rather than guessed at.
+ */
+final class ActionFeedbackTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_the_sign_in_page_carries_the_toast_host_and_the_slow_message(): void
+    {
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('id="toasts"', false)
+            ->assertSee('data-slow-message', false);
+    }
+
+    public function test_every_page_reports_its_own_time_and_query_count(): void
+    {
+        $response = $this->get('/login');
+
+        $response->assertOk();
+
+        $header = (string) $response->headers->get('Server-Timing');
+
+        $this->assertStringContainsString('app;dur=', $header);
+        $this->assertStringContainsString('db;dur=', $header);
+        $this->assertStringContainsString('queries', $header);
+    }
+
+    public function test_the_clinic_screen_offers_the_logo_as_one_button_and_a_file_name(): void
+    {
+        $provider = $this->makeProvider();
+        $user = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $user);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs(User::query()->findOrFail($user));
+
+        $this->get('/app/admin/'.$provider)
+            ->assertOk()
+            ->assertSee('file-input', false)
+            ->assertSee('id="logo-file"', false)
+            ->assertSee(__('app.admin.choose_logo_file'));
+    }
+}

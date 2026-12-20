@@ -22,7 +22,14 @@
                     <img class="brand-logo" src="{{ $adminLogo }}" alt="">
                 @endif
                 <form wire:submit="saveLogo" class="row">
-                    <input type="file" wire:model="logo" accept="image/*">
+                    {{-- The browser's own control is a grey box in a page of our buttons:
+                         one button here, and the file's own name beside it. --}}
+                    <div class="file-field">
+                        <input class="file-input" id="logo-file" type="file" wire:model="logo" accept="image/*">
+                        <label class="btn btn-secondary" for="logo-file">{{ __('app.admin.choose_logo_file') }}</label>
+                        @php($logoName = $logo instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile ? $logo->getClientOriginalName() : null)
+                        <span class="file-name">{{ $logoName ?? __('app.admin.no_file_chosen') }}</span>
+                    </div>
                     @error('logo') <span class="field-error">{{ $message }}</span> @enderror
                     <button data-guard wire:target="saveLogo" type="submit" class="btn">{{ __('app.admin.logo_upload') }}</button>
                 </form>
@@ -507,6 +514,20 @@
                         </select>
                         @error('memberRole') <span class="error">{{ $message }}</span> @enderror
                     </div>
+                    @if ($memberRole === 'doctor' && $specialties === [])
+                        {{-- A clinic that has not recorded a specialty yet gets the step,
+                             not a doctor saved with nothing beside their name. --}}
+                        <p class="alert" role="alert">
+                            {{ __('app.admin.need_specialty') }}
+                            <a href="{{ route('settings', ['section' => 'specialties']) }}">{{ __('app.admin.need_specialty_link') }}</a>
+                        </p>
+                    @endif
+                    @if ($branches === [])
+                        <p class="alert" role="alert">
+                            {{ __('app.admin.need_branch') }}
+                            <a href="{{ route('settings', ['section' => 'branches']) }}">{{ __('app.admin.need_branch_link') }}</a>
+                        </p>
+                    @endif
                     @if ($memberRole === 'booking_employee')
                         <div class="field @error('memberJobTitle') has-error @enderror">
                             <label for="memberJobTitle">{{ __('app.admin.job_title') }}</label>
