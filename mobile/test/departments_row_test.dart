@@ -35,7 +35,7 @@ void main() {
 
   tearDown(() => AppConfig.overrideCenter());
 
-  testWidgets('the home draws the departments the API names, in its order', (
+  testWidgets('the home draws the specialties the API names, in its order', (
     tester,
   ) async {
     AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
@@ -46,17 +46,36 @@ void main() {
     final harness = Harness(backend: centreBackend());
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
+    await settle(tester);
+    // The row is below the doctors, and the page builds what it shows.
+    tester
+        .state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (Widget widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.down,
+              )
+              .first,
+        )
+        .position
+        .jumpTo(420);
     await settle(tester);
 
     expect(find.byType(CenterHome), findsOneWidget);
-    // The API's own departments, not a fixed list of slugs in the app.
-    for (final String name in <String>['تقويم', 'جراحة فم', 'تركيبات']) {
+    // The API's own specialties, not a fixed list of slugs in the app.
+    for (final String name in <String>[
+      'تقويم أسنان',
+      'علاج جذور',
+      'جراحة فم',
+      'أسنان أطفال',
+    ]) {
       expect(find.text(name), findsWidgets, reason: '$name is on the row');
     }
-    expect(find.text('٢ خدمات'), findsWidgets);
+    expect(find.text('طبيب واحد'), findsWidgets);
   });
 
-  testWidgets('a department opens its own doctors under the API name', (
+  testWidgets('a specialty opens its own doctors under the API name', (
     tester,
   ) async {
     AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
@@ -68,15 +87,28 @@ void main() {
     await harness.signIn();
     await tester.pumpWidget(await harness.readyApp());
     await settle(tester);
+    tester
+        .state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (Widget widget) =>
+                    widget is Scrollable &&
+                    widget.axisDirection == AxisDirection.down,
+              )
+              .first,
+        )
+        .position
+        .jumpTo(420);
+    await settle(tester);
 
-    await tester.tap(find.text('تقويم').first);
+    await tester.tap(find.text('جراحة فم').first);
     await settle(tester);
 
     expect(find.byType(DepartmentDoctorsPage), findsOneWidget);
     expect(
       find.descendant(
         of: find.byType(AppBar),
-        matching: find.text('تقويم'),
+        matching: find.text('جراحة فم'),
       ),
       findsOneWidget,
     );
