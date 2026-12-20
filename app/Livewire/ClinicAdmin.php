@@ -579,12 +579,23 @@ final class ClinicAdmin extends Component
             return;
         }
 
-        $path = $this->logo->store('branding', 'public');
+        // The bytes go in the row, not on the disk: the disk this runs on keeps neither
+        // the file nor a public path to it, and the logo has to survive a deploy.
+        $bytes = (string) file_get_contents($this->logo->getRealPath());
+        $now = now();
 
-        DB::table('providers')->where('id', $this->provider)->update([
-            'logo_path' => $path,
-            'updated_at' => now(),
-        ]);
+        DB::table('provider_logos')->updateOrInsert(
+            ['provider_id' => $this->provider],
+            [
+                'id' => (string) Str::uuid(),
+                'mime_type' => (string) $this->logo->getMimeType(),
+                'byte_size' => strlen($bytes),
+                'bytes_base64' => base64_encode($bytes),
+                'checksum' => hash('sha256', $bytes),
+                'updated_at' => $now,
+                'created_at' => $now,
+            ],
+        );
 
         $this->logo = null;
         $this->notice = __('app.admin.logo_saved');

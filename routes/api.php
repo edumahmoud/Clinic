@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
+use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\PatientAuthController;
 use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
@@ -102,6 +103,11 @@ Route::prefix('v1')->group(function (): void {
     // the URL carries the patient's own unguessable id and answers with the picture and
     // nothing else. It is served by the application, not by the host's file path, so it
     // answers the same on every deployment.
+    // The centre's logo: one public URL, versioned by the bytes, so every surface that
+    // draws the logo draws the current one.
+    Route::get('providers/{provider}/logo', [ProviderLogoController::class, 'show'])
+        ->name('providers.logo.show');
+
     Route::get('patients/{patient}/photo', [PatientProfileController::class, 'showPhoto'])
         ->middleware('throttle:120,1')
         ->name('patients.photo.show');

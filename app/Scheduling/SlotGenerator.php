@@ -68,7 +68,9 @@ final class SlotGenerator
     {
         $parts = explode(':', $time);
 
-        return ((int) ($parts[0] ?? 0) * 60) + (int) ($parts[1] ?? 0);
+        // A validated time always has both halves; only the minute keeps a fallback, for a
+        // value that reaches this from a row rather than from the form.
+        return ((int) $parts[0] * 60) + (int) ($parts[1] ?? 0);
     }
 
     /**

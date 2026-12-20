@@ -106,7 +106,7 @@ final class ScheduleEditor extends Component
         $open = 0;
 
         foreach ($this->rules as $weekday => $rule) {
-            if (($rule['open'] ?? false) !== true) {
+            if ($rule['open'] !== true) {
                 continue;
             }
 

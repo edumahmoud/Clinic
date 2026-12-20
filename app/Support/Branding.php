@@ -30,10 +30,27 @@ final class Branding
         return self::stored($providerId) ?? asset(self::DEFAULT_ICON);
     }
 
+    /**
+     * The centre's own logo, versioned by the bytes it holds.
+     *
+     * The row is the source: a file on the application's disk survives neither a deploy
+     * nor a host without a public disk, so the logo is served from a route whose query
+     * carries the checksum. Changing the logo changes the URL, which is what makes every
+     * screen - the web, the sign-in page, the app and the reports - show the new one
+     * without a cache to clear.
+     */
     private static function stored(?string $providerId): ?string
     {
         if ($providerId === null || $providerId === '') {
             return null;
+        }
+
+        $row = DB::table('provider_logos')
+            ->where('provider_id', $providerId)
+            ->first(['checksum']);
+
+        if ($row !== null) {
+            return url('/api/v1/providers/'.$providerId.'/logo?v='.substr((string) $row->checksum, 0, 12));
         }
 
         $path = DB::table('providers')->where('id', $providerId)->value('logo_path');
