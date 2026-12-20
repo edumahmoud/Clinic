@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix225.patch",
- "commit_message": "Teal check-in button and the approved sign-in layout",
+ "patch_file": "fix226.patch",
+ "commit_message": "Give the sign-in logo its size class back",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 225
+ "attempt": 226
 }
