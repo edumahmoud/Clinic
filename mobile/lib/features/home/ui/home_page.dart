@@ -269,9 +269,10 @@ const double kNextAppointmentCardHeight = 162;
 /// be, hanging over the card's top edge.
 const double kNextAppointmentFace = 96;
 
-/// How much of that face sits above the card's edge. More than half, so the
-/// face is read as hanging on the card rather than sitting in it.
-const double kNextAppointmentFaceOverhang = 62;
+/// How much of that face sits above the card's edge: a quarter of it, so the
+/// face still breaks the card's line while the card itself comes up close under
+/// the header instead of floating below it.
+const double kNextAppointmentFaceOverhang = 28;
 
 /// The drop the card's own header line takes when a face hangs on the edge, so
 /// «موعدك القادم» clears the picture instead of touching it. The face hangs
