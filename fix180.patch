@@ -1,0 +1,13 @@
+diff --git a/tests/Feature/DoctorStatsTest.php b/tests/Feature/DoctorStatsTest.php
+index e7aa945..9f5356f 100644
+--- a/tests/Feature/DoctorStatsTest.php
++++ b/tests/Feature/DoctorStatsTest.php
+@@ -116,7 +116,7 @@ public function test_the_report_counts_completed_visits_and_confirmed_money_by_s
+         // A booked visit that never happened is not this report's work.
+         $this->completedVisit($context, '2027-05-20 15:00:00', 'كشف');
+         DB::table('appointments')->where('provider_id', $context['provider'])->where('starts_at', '2027-05-20 15:00:00')
+-            ->update(['status' => 'booked']);
++            ->update(['status' => 'confirmed']);
+ 
+         $stats = app(DoctorStats::class)->forDoctor(
+             $context['provider'],
