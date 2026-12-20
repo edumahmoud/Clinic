@@ -221,8 +221,10 @@ Route::prefix('v1')->group(function (): void {
             // and how long a visit is. The same rules the slots are generated from.
             Route::get('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'show'])
                 ->name('providers.doctors.availability.show');
+            // Writing a doctor's week is the clinic's work, not the doctor's: the same
+            // `staff` door the publish route keeps. Reading stays open to the member.
             Route::put('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'update'])
-                ->middleware(['provider.capability:operations', 'throttle:30,1'])
+                ->middleware(['provider.capability:staff', 'throttle:30,1'])
                 ->name('providers.doctors.availability.update');
             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
                 ->name('providers.availability');
@@ -335,18 +337,6 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.service-categories.store');
                 Route::patch('providers/{provider}/service-categories/{category}', [ProviderCatalogueController::class, 'updateCategory'])
                     ->name('providers.service-categories.update');
-                // The catalogue screen reads everything it shows in one answer: the
-                // services with the classification they carry, the classifications and
-                // specialities including the hidden ones, and the doctors and branches an
-                // offering is made of.
-                Route::get('providers/{provider}/catalogue', [ProviderCatalogueController::class, 'catalogue'])
-                    ->name('providers.catalogue');
-                Route::post('providers/{provider}/specialties', [ProviderCatalogueController::class, 'storeSpecialty'])
-                    ->name('providers.specialties.store');
-                Route::patch('providers/{provider}/specialties/{specialty}', [ProviderCatalogueController::class, 'updateSpecialty'])
-                    ->name('providers.specialties.update');
-                Route::post('providers/{provider}/services/{service}/photo', [ProviderCatalogueController::class, 'storeServicePhoto'])
-                    ->name('providers.services.photo.store');
                 Route::post('providers/{provider}/services', [ProviderCatalogueController::class, 'storeService'])
                     ->name('providers.services.store');
                 Route::patch('providers/{provider}/services/{service}', [ProviderCatalogueController::class, 'updateService'])

@@ -39,7 +39,7 @@ final class AppointmentTransitionRequest extends FormRequest
                 $action = (string) $this->route('action');
 
                 if (! AppointmentTransitions::exists($action)) {
-                    $validator->errors()->add('action', 'Unknown appointment transition.');
+                    $validator->errors()->add('action', __('errors.unknown_transition'));
 
                     return;
                 }

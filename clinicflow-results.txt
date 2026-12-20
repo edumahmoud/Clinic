@@ -1,4 +1,4 @@
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ClinicAdminTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DeskBookingTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DoctorAvailabilityTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DoctorPanelTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\FinanceScreenTest[39m
@@ -37,24 +37,24 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [90mTests:[39m    [32;1m684 passed[39;22m[90m (2903 assertions)[39m
+  [90mTests:[39m    [32;1m713 passed[39;22m[90m (3004 assertions)[39m
 --- smoke ---
-      4   patient-app  409    slot_not_open              الميعاد ده مش متاح، اختار ميعاد تاني. -
-      5   front-desk   409    slot_not_open              الميعاد ده مش متاح، اختار ميعاد تاني. -
+      4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       6   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      7   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      7   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
       8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       9   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       11  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       12  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      13  front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      13  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       14  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      15  front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      15  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       16  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       17  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       18  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      19  front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      19  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       20  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       callers that got an appointment: 1
       rows: {"appointments_for_slot":1,"live_reservations":1,"occupancy_blocks":1,"slot_status":"held"}
@@ -63,4 +63,4 @@
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            e77b5fa0-6d79-48e3-8e4f-87f1f4eb291f
+   provider_id            272bc7b8-ad12-4716-9505-b8893378aaa0

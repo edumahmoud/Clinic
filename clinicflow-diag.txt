@@ -1,33 +1,7 @@
 === pint --test ===
-
-  ............................................................................
-  ............................................................................
-  ............................................................................
-  ............................................................................
-  ............................................................................
-  .................................................
-
-  ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 429 files  
-
+/home/runner/work/_temp/5b392e3c-e075-46d1-b992-650a65b15d9c.sh: line 4: ./vendor/bin/pint: No such file or directory
 === phpstan ===
-Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
-::error file=app/Livewire/ClinicAdmin.php,line=148,col=0::Property App\Livewire\ClinicAdmin::$servicePhoto has no type specified.%0A🪪  missingType.property: https://phpstan.org/error-identifiers/missingType.property
-::error file=app/Livewire/ClinicAdmin.php,line=153,col=0::Property App\Livewire\ClinicAdmin::$newServicePhoto has no type specified.%0A🪪  missingType.property: https://phpstan.org/error-identifiers/missingType.property
- ------ ----------------------------------------------------------------- 
-  Line   app/Livewire/ClinicAdmin.php                                     
- ------ ----------------------------------------------------------------- 
-  148    Property App\Livewire\ClinicAdmin::$servicePhoto has no type     
-         specified.                                                       
-         🪪  missingType.property                                         
-  153    Property App\Livewire\ClinicAdmin::$newServicePhoto has no type  
-         specified.                                                       
-         🪪  missingType.property                                         
- ------ ----------------------------------------------------------------- 
-
-
- [ERROR] Found 2 errors                                                         
-
+/home/runner/work/_temp/5b392e3c-e075-46d1-b992-650a65b15d9c.sh: line 6: ./vendor/bin/phpstan: No such file or directory
 === tests log (tail) ===
 no tests log
 === smoke log (tail) ===

@@ -94,6 +94,78 @@ final class ScheduleEditorTest extends TestCase
         $this->assertSame(0, DB::table('schedule_exceptions')->count());
     }
 
+    public function test_the_form_opens_on_the_week_that_is_published_now(): void
+    {
+        $context = $this->context();
+        $scheduleId = $this->makeSchedule($context['provider'], $context['offering']);
+        $this->rule($context['provider'], $scheduleId, 1, '09:00', '12:00');
+        $this->rule($context['provider'], $scheduleId, 3, '14:00', '18:00');
+
+        Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
+            ->assertSet('rules.1.open', true)
+            ->assertSet('rules.1.start', '09:00')
+            ->assertSet('rules.1.end', '12:00')
+            ->assertSet('rules.3.open', true)
+            ->assertSet('rules.3.start', '14:00')
+            // A day the week never opened is still closed in the form.
+            ->assertSet('rules.0.open', false)
+            ->assertSee(__('app.schedule.no_changes'));
+    }
+
+    public function test_saving_after_opening_keeps_the_week_instead_of_emptying_it(): void
+    {
+        $context = $this->context();
+        $scheduleId = $this->makeSchedule($context['provider'], $context['offering']);
+        $this->rule($context['provider'], $scheduleId, 1, '09:00', '12:00');
+        $this->rule($context['provider'], $scheduleId, 3, '14:00', '18:00');
+
+        // Opened and published without touching a field: the same week goes back out,
+        // instead of the empty form the screen used to start from.
+        Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
+            ->call('publish')
+            ->assertSee(__('app.schedule.published'));
+
+        $version = (int) DB::table('doctor_schedules')
+            ->where('provider_id', $context['provider'])
+            ->where('offering_id', $context['offering'])
+            ->where('status', 'published')
+            ->max('schedule_version');
+
+        $this->assertSame(2, $version);
+
+        $rules = DB::table('doctor_schedule_rules as r')
+            ->join('doctor_schedules as s', function ($join) use ($context): void {
+                $join->on('s.id', '=', 'r.schedule_id')->where('s.provider_id', '=', $context['provider']);
+            })
+            ->where('r.provider_id', $context['provider'])
+            ->where('s.offering_id', $context['offering'])
+            ->where('s.status', 'published')
+            ->orderBy('r.weekday')
+            ->get(['r.weekday', 'r.local_start', 'r.local_end']);
+
+        $this->assertSame(2, $rules->count());
+        $this->assertSame('1', (string) $rules[0]->weekday);
+        $this->assertSame('09:00:00', (string) $rules[0]->local_start);
+        $this->assertSame('3', (string) $rules[1]->weekday);
+        $this->assertSame('18:00:00', (string) $rules[1]->local_end);
+    }
+
+    private function rule(string $providerId, string $scheduleId, int $weekday, string $start, string $end): void
+    {
+        DB::table('doctor_schedule_rules')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'schedule_id' => $scheduleId,
+            'weekday' => $weekday,
+            'local_start' => $start,
+            'local_end' => $end,
+            'break_start' => null,
+            'break_end' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
     public function test_the_whole_doctor_press_publishes_the_same_week_to_the_other_offerings(): void
     {
         $context = $this->context();

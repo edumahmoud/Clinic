@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -100,6 +101,39 @@ final class PublicProfileFieldsTest extends TestCase
             ->assertJsonPath('offerings.0.doctor_bio', 'متخصص في تقويم الأسنان للأطفال والكبار.')
             ->assertJsonPath('offerings.0.doctor_photo_url', 'https://cdn.example.test/doctors/1.png')
             ->assertJsonPath('offerings.0.branch.phone', null);
+    }
+
+    public function test_the_card_shows_the_speciality_the_centre_gave_the_doctor(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $this->makeOffering($provider, $branch, $doctor, $service);
+
+        // What the add-doctor screen writes: the centre's own word for the speciality,
+        // on the affiliation. The profile column stays empty, as it does in practice.
+        $specialtyId = (string) Str::uuid();
+        DB::table('specialties')->insert([
+            'id' => $specialtyId,
+            'provider_id' => $provider,
+            'name' => 'تقويم',
+            'sort_order' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('doctor_affiliations')
+            ->where('provider_id', $provider)
+            ->where('doctor_profile_id', $doctor)
+            ->update(['specialty_id' => $specialtyId]);
+
+        $this->authenticate($this->makeUser());
+
+        $this->getJson("/api/v1/marketplace/providers/{$provider}/offerings")
+            ->assertOk()
+            ->assertJsonPath('offerings.0.doctor_specialty', 'تقويم')
+            ->assertJsonPath('offerings.0.doctor.specialty', 'تقويم');
     }
 
     public function test_a_doctor_who_has_said_nothing_answers_null_and_not_a_guess(): void

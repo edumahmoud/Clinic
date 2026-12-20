@@ -278,6 +278,20 @@ html[dir="ltr"] .sidebar-collapse svg { transform: scaleX(-1); }
 .chip .count { background: var(--line-2); border-radius: 999px; padding: 0 7px; font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
 .chip.is-on { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); font-weight: 600; }
 .chip.is-on .count { background: #fff; }
+
+/* ===== اختيار الميعاد: ثلاث حالات مختلفة بالعين =====
+   المتاح محايد بحدّ عادي، والمحجوز غامق ومقفول ومكتوب عليه، والمختار لون تاني خالص
+   (حبر غامق) وعليه علامة صح — والبراند الأحمر يفضل لزر التأكيد بس، عشان الاختيار
+   مايتلخبطش مع الزر اللي بيكمّل. */
+.chip-slot { border-color: var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.chip-slot:hover { border-color: var(--ink-2); }
+.chip-slot.is-on { border-color: var(--teal-deep); background: var(--teal-deep); color: #fff; font-weight: 600; }
+.chip-slot.is-on::before { content: "✓"; font-weight: 700; }
+/* المحجوز: نفس الرمادي المقفول اللي التطبيق بيستخدمه — وقت حقيقي فيه مريض.
+   وغير المتاح مش بيوصل للشاشة من الأساس: الـAPI بيرجّعه بحالته، والـpicker بيسقطه. */
+.chip-slot.is-booked { border-color: var(--line-2); background: var(--line-2); color: var(--subtle);
+                       cursor: not-allowed; font-weight: 500; }
+.chip-slot.is-booked .tag { font-size: var(--t-xs); color: var(--subtle); }
 /* اختيار من بدائل: نفس شكل الشيب لكنه زرار، واللي مختار مشدود. */
 .chip-pick { cursor: pointer; font-family: inherit; }
 .chip-pick:hover { border-color: var(--brand); }

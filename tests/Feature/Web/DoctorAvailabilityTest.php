@@ -16,27 +16,67 @@ use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
- * The doctor keeps their own diary, and nobody else's.
+ * The clinic sets the doctor's week; the doctor reads it.
  *
- * The clinic's door to a week stays where it was - a supervisor or the `staff` grant -
- * and the doctor's own offering is the one way in that is theirs. The offering row names
- * the doctor profile, so the test that matters is the one where a doctor walks a request
- * onto another doctor's offering: it is refused at the mount, and refused again at every
- * write, because the properties a browser sends are not evidence of who owns the diary.
+ * A supervisor, or a member holding the `staff` grant, writes and publishes. A doctor
+ * opens their own week to see it, and every write on it is refused with the note that the
+ * centre sets the hours. A doctor walking a request onto another doctor's offering is
+ * refused at the mount, because the properties a browser sends are not evidence of who
+ * owns the diary.
  */
 final class DoctorAvailabilityTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_a_doctor_publishes_their_own_week(): void
+    public function test_a_doctor_reads_their_own_week_and_does_not_write_it(): void
     {
         $context = $this->doctorContext();
+
+        // The page opens for the doctor, says who sets the hours, and offers no pen.
+        $this->get(route('schedule', ['provider' => $context['provider'], 'offering' => $context['offering']]))
+            ->assertOk()
+            ->assertSee(__('app.schedule.managed_by_admin'))
+            ->assertDontSee(__('app.schedule.publish_hint'))
+            ->assertDontSee(__('app.schedule.add_leave'));
 
         Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
             ->set('rules.2.open', true)
             ->set('rules.2.start', '10:00')
             ->set('rules.2.end', '13:00')
+            ->call('publish')
+            ->assertSee(__('app.schedule.refusals.managed_by_admin'))
+            ->set('leaveDate', '2027-06-11')
+            ->call('addLeave')
+            ->assertSee(__('app.schedule.refusals.managed_by_admin'));
+
+        // Nothing was written: the week is still the one the clinic published.
+        $this->assertSame(0, DB::table('doctor_schedules')
+            ->where('provider_id', $context['provider'])
+            ->where('offering_id', $context['offering'])
+            ->where('schedule_version', 2)
+            ->count());
+        $this->assertSame(0, DB::table('schedule_exceptions')->count());
+    }
+
+    public function test_the_desk_cannot_open_a_doctors_week(): void
+    {
+        $context = $this->doctorContext();
+        $this->actingAsGranted($context['provider'], 'operations');
+
+        $this->get(route('schedule', ['provider' => $context['provider'], 'offering' => $context['offering']]))
+            ->assertForbidden();
+    }
+
+    public function test_a_member_with_the_staff_grant_publishes_any_doctors_week(): void
+    {
+        $context = $this->doctorContext();
+        $this->actingAsGranted($context['provider'], 'staff');
+
+        Livewire::test(ScheduleEditor::class, ['provider' => $context['provider'], 'offering' => $context['offering']])
+            ->set('rules.4.open', true)
+            ->set('rules.4.start', '09:00')
+            ->set('rules.4.end', '12:00')
             ->call('publish')
             ->assertSee(__('app.schedule.published'));
 
@@ -45,13 +85,6 @@ final class DoctorAvailabilityTest extends TestCase
             ->where('offering_id', $context['offering'])
             ->where('status', 'published')
             ->count());
-
-        // What the doctor does not decide: the branch the service sells at, and the cap
-        // on the day. Both are the clinic's, and publishing a week moves neither.
-        $offering = (array) DB::table('doctor_service_branches')->where('id', $context['offering'])->first();
-        $this->assertSame($context['branch'], (string) $offering['branch_id']);
-
-        $this->assertSame(7, (int) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('daily_appointment_limit'));
     }
 
     public function test_a_doctor_cannot_open_another_doctors_week(): void
@@ -120,7 +153,8 @@ final class DoctorAvailabilityTest extends TestCase
         Livewire::test(DoctorAvailability::class, ['provider' => $context['provider']])
             ->assertOk()
             ->assertSee($context['service_name'])
-            ->assertDontSee($context['other_service_name']);
+            ->assertDontSee($context['other_service_name'])
+            ->assertSee(__('app.schedule.managed_by_admin'));
     }
 
     public function test_a_doctor_records_an_apology_and_the_visits_inside_it_are_cancelled(): void
@@ -216,6 +250,15 @@ final class DoctorAvailabilityTest extends TestCase
             'service_name' => (string) DB::table('provider_services')->where('id', $service)->value('name_ar'),
             'other_service_name' => (string) DB::table('provider_services')->where('id', $otherService)->value('name_ar'),
         ];
+    }
+
+    private function actingAsGranted(string $providerId, string $capability): void
+    {
+        $member = $this->makeUser();
+        $membership = $this->makeMembership($providerId, $member);
+        $this->makeCapabilityGrant($providerId, $membership, $capability);
+
+        $this->actingAs(User::query()->findOrFail($member));
     }
 
     private function actingAsSupervisor(string $providerId): void

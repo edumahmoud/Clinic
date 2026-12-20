@@ -65,8 +65,26 @@
 
         <div class="card">
             <div class="card-head"><h2>{{ __('app.schedule.publish') }}</h2></div>
+            @if (! $canEdit)
+                <div class="card-body">
+                    <p class="muted small">{{ __('app.schedule.managed_by_admin') }}</p>
+                </div>
+            @else
             <form class="card-body" wire:submit="publish" novalidate>
                 <p class="muted small">{{ __('app.schedule.publish_hint') }}</p>
+
+                <p class="small" data-week-state>
+                    @if ($hasPublished)
+                        {{ __('app.schedule.edit_note') }}
+                        @if ($changedDays === [])
+                            <strong class="muted">{{ __('app.schedule.no_changes') }}</strong>
+                        @else
+                            <strong>{{ __('app.schedule.changed_days', ['days' => implode('، ', $changedDays)]) }}</strong>
+                        @endif
+                    @else
+                        {{ __('app.schedule.first_week') }}
+                    @endif
+                </p>
 
                 <div class="field" style="margin-top: var(--s4);">
                     <label for="timezone">{{ __('app.admin.timezone') }}</label>
@@ -131,6 +149,11 @@
                     </div>
                 @endif
 
+                @php($openDays = count(array_filter($rules, static fn (array $rule): bool => $rule['open'] === true)))
+                <p class="muted small" data-week-result>
+                    {{ __('app.schedule.replace_note', ['open' => $openDays, 'closed' => 7 - $openDays]) }}
+                </p>
+
                 <div class="form-actions">
                     @if ($confirmingPublish)
                         <div class="gate" role="alertdialog">
@@ -166,6 +189,7 @@
                     @endif
                 </div>
             </form>
+            @endif
         </div>
 
         <div class="card">
@@ -190,12 +214,14 @@
                                 <td class="num nowrap">{{ $leave['to'] }}</td>
                                 <td>{{ $leave['reason'] ?? '—' }}</td>
                                 <td class="cell-actions">
-                                    <button data-guard wire:target="publish"
-                                        type="button"
-                                        class="btn btn-danger btn-sm"
-                                        wire:click="deleteLeave('{{ $leave['id'] }}')"
-                                        wire:loading.attr="disabled"
-                                    >{{ __('app.schedule.delete_leave') }}</button>
+                                    @if ($canEdit)
+                                        <button data-guard wire:target="publish"
+                                            type="button"
+                                            class="btn btn-danger btn-sm"
+                                            wire:click="deleteLeave('{{ $leave['id'] }}')"
+                                            wire:loading.attr="disabled"
+                                        >{{ __('app.schedule.delete_leave') }}</button>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -203,6 +229,11 @@
                 </table></div>
             @endif
 
+            @if (! $canEdit)
+                <div class="card-body">
+                    <p class="muted small">{{ __('app.schedule.managed_by_admin') }}</p>
+                </div>
+            @else
             <form class="card-body" wire:submit="addLeave" novalidate>
                 <div class="inline-form">
                     <div class="field @error('leaveDate') has-error @enderror">
@@ -218,6 +249,7 @@
                     <button data-guard wire:target="addLeave" class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.add_leave') }}</button>
                 </div>
             </form>
+            @endif
         </div>
     </x-shell>
 </div>

@@ -179,6 +179,27 @@ final class MarketplaceController extends Controller
             })
             ->keyBy('id');
 
+        // The speciality the clinic filed this doctor under. The affiliation is the row
+        // the manager typed when the doctor joined, so its name is what the patient
+        // reads; the profile's own `specialty` column is free text nobody fills.
+        /** @var array<string, string> $specialtyByDoctor */
+        $specialtyByDoctor = [];
+
+        $affiliationRows = DB::table('doctor_affiliations as a')
+            ->join('specialties as sp', 'sp.id', '=', 'a.specialty_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.status', 'active')
+            ->where('a.verification_status', 'verified')
+            ->orderBy('sp.sort_order')
+            ->orderBy('sp.name')
+            ->get(['a.doctor_profile_id', 'sp.name']);
+
+        foreach ($affiliationRows as $affiliationRow) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $affiliationRow;
+            $specialtyByDoctor[(string) $data['doctor_profile_id']] ??= (string) $data['name'];
+        }
+
         $branchRows = DB::table('branches')
             ->where('provider_id', $provider)
             ->get();
@@ -196,7 +217,7 @@ final class MarketplaceController extends Controller
             ->where('status', 'active')
             ->orderBy('created_at')
             ->get()
-            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames): array {
+            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
@@ -223,7 +244,7 @@ final class MarketplaceController extends Controller
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
                     'doctor_name' => $doctor['name'] ?? null,
-                    'doctor_specialty' => $doctor['specialty'] ?? null,
+                    'doctor_specialty' => $specialtyByDoctor[$doctorId] ?? ($doctor['specialty'] ?? null),
                     // A doctor who has not said is null, and the app draws letters.
                     'doctor_gender' => $doctor['gender'] ?? null,
                     'doctor_bio' => $doctor['bio'] ?? null,
@@ -236,7 +257,7 @@ final class MarketplaceController extends Controller
                     'doctor' => $doctor === null ? null : [
                         'id' => (string) ($doctor['id'] ?? ''),
                         'name' => $doctor['name'] ?? null,
-                        'specialty' => $doctor['specialty'] ?? null,
+                        'specialty' => $specialtyByDoctor[$doctorId] ?? ($doctor['specialty'] ?? null),
                         'gender' => $doctor['gender'] ?? null,
                         'bio' => $doctor['bio'] ?? null,
                         'photo_url' => $doctor['photo_url'] ?? null,
@@ -305,7 +326,8 @@ final class MarketplaceController extends Controller
             ->leftJoin('doctor_affiliations as a', function ($join) use ($provider): void {
                 $join->on('a.specialty_id', '=', 'sp.id')
                     ->where('a.provider_id', '=', $provider)
-                    ->where('a.status', '=', 'active');
+                    ->where('a.status', '=', 'active')
+                    ->where('a.verification_status', '=', 'verified');
             })
             ->where('sp.provider_id', $provider)
             ->where('sp.is_active', true)
@@ -358,7 +380,7 @@ final class MarketplaceController extends Controller
         $record = DB::table('doctor_service_branches')->where('id', $offering)->first();
 
         if ($record === null) {
-            throw new NotFoundHttpException('Offering not found.');
+            throw new NotFoundHttpException(__('errors.not_found.offering'));
         }
 
         /** @var array<string, mixed> $row */
@@ -386,13 +408,19 @@ final class MarketplaceController extends Controller
             ? null
             : DB::table('branches')->where('id', $branchId)->value('name');
 
-        $slots = $availability->forOffering($providerId, $offering, $from, $to)
-            ->map(static fn (array $slot): array => $slot + [
-                'branch_id' => $branchId,
-                'branch_name' => $branchName === null ? null : (string) $branchName,
-            ])
-            ->values()
-            ->all();
+        // Every slot the published week holds, each with its own state. `slots` stays the
+        // bookable ones so a client that only books keeps working; `unavailable_slots`
+        // carries the rest with the machine-readable reason, so nobody has to guess why
+        // a time cannot be taken.
+        $times = $availability->timesFor($providerId, $offering, $from, $to);
+
+        $place = static fn (array $slot): array => $slot + [
+            'branch_id' => $branchId,
+            'branch_name' => $branchName === null ? null : (string) $branchName,
+        ];
+
+        $slots = $times->where('state', Availability::STATE_AVAILABLE)->map($place)->values()->all();
+        $unavailable = $times->where('state', '!=', Availability::STATE_AVAILABLE)->map($place)->values()->all();
 
         // The times a patient must not be offered, said as such: the booking screen
         // draws them darkened, so a day that is full reads as full instead of empty.
@@ -408,6 +436,7 @@ final class MarketplaceController extends Controller
             'to' => $request->to(),
             'slots' => $slots,
             'taken' => $taken,
+            'unavailable_slots' => $unavailable,
         ]);
     }
 

@@ -40,7 +40,7 @@ final class AppointmentController extends Controller
         $slot = DB::table('appointment_slots')->where('id', $slotId)->first();
 
         if ($slot === null) {
-            throw new NotFoundHttpException('Slot not found.');
+            throw new NotFoundHttpException(__('errors.not_found.slot'));
         }
 
         /** @var array<string, mixed> $slotRow */
@@ -50,7 +50,7 @@ final class AppointmentController extends Controller
         $patient = DB::table('patients')->where('id', $patientId)->first();
 
         if ($patient === null) {
-            throw new NotFoundHttpException('Patient not found.');
+            throw new NotFoundHttpException(__('errors.not_found.patient'));
         }
 
         /** @var array<string, mixed> $patientRow */
@@ -195,7 +195,7 @@ final class AppointmentController extends Controller
         $record = DB::table('appointments')->where('id', $appointmentId)->first();
 
         if ($record === null) {
-            throw new NotFoundHttpException('Appointment not found.');
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
         }
 
         /** @var array<string, mixed> $row */

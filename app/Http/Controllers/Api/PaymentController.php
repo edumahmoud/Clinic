@@ -39,7 +39,7 @@ final class PaymentController extends Controller
             ->first(['appointments.provider_id', 'appointments.plan_item_id']);
 
         if ($visit === null) {
-            throw new NotFoundHttpException('Obligation not found.');
+            throw new NotFoundHttpException(__('errors.not_found.obligation'));
         }
 
         /** @var array<string, mixed> $row */
@@ -63,7 +63,7 @@ final class PaymentController extends Controller
         }
 
         if ($record === null) {
-            throw new NotFoundHttpException('Obligation not found.');
+            throw new NotFoundHttpException(__('errors.not_found.obligation'));
         }
 
         /** @var array<string, mixed> $obligation */
@@ -214,7 +214,7 @@ final class PaymentController extends Controller
             ->value('appointments.branch_id');
 
         if ($branchId === null) {
-            throw new NotFoundHttpException('Obligation not found.');
+            throw new NotFoundHttpException(__('errors.not_found.obligation'));
         }
 
         abort_unless(

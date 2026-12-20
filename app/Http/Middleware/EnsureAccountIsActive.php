@@ -29,7 +29,7 @@ final class EnsureAccountIsActive
         $user->tokens()->delete();
 
         return response()->json([
-            'message' => 'This account is not active.',
+            'message' => __('errors.account_inactive'),
             'reason' => 'account_not_active',
         ], 401);
     }

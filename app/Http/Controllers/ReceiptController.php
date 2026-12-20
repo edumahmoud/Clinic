@@ -76,7 +76,7 @@ final class ReceiptController extends Controller
             ]);
 
         if ($record === null) {
-            throw new NotFoundHttpException('Appointment not found.');
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
         }
 
         /** @var array<string, mixed> $row */

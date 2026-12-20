@@ -1,0 +1,1931 @@
+diff --git a/.github/workflows/apply-clinicflow-patch.yml b/.github/workflows/apply-clinicflow-patch.yml
+index d96d972..bc9db9f 100644
+--- a/.github/workflows/apply-clinicflow-patch.yml
++++ b/.github/workflows/apply-clinicflow-patch.yml
+@@ -78,6 +78,24 @@ jobs:
+           git fetch --no-tags origin "${{ steps.params.outputs.target_branch }}"
+           git checkout -B work "origin/${{ steps.params.outputs.target_branch }}"
+ 
++      - name: Check the patch file is on the branch
++        # A run whose patch file is not in the tree fails here, by name, instead of
++        # dying inside git apply with a bare exit 128 that reads like a CI fault.
++        if: ${{ steps.params.outputs.cleanup != 'true' && steps.params.outputs.patch_file != '' }}
++        run: |
++          set -euo pipefail
++          name="${{ steps.params.outputs.patch_file }}"
++          if git ls-tree --name-only origin/design/web-mockups | grep -qx "$name"; then
++            echo "patch file present: $name"
++            exit 0
++          fi
++          if git ls-tree --name-only origin/design/web-mockups | grep -qE "^${name}-[0-9]+[.]patch$"; then
++            echo "patch parts present for: $name"
++            exit 0
++          fi
++          echo "::error::The run names $name, but that file is not on design/web-mockups. Nothing was applied, checked or pushed. Upload the patch file (or the ordered $name-N.patch parts) and re-run."
++          exit 1
++
+       - name: Apply the patch
+         if: ${{ steps.params.outputs.cleanup != 'true' && steps.params.outputs.patch_file != '' }}
+         run: |
+@@ -246,10 +264,18 @@ jobs:
+         run: |
+           set -uo pipefail
+           {
+-            echo "=== pint --test ==="
+-            ./vendor/bin/pint --test 2>&1 | tail -25 || true
+-            echo "=== phpstan ==="
+-            ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress 2>&1 | tail -40 || true
++            if [ -x ./vendor/bin/pint ]; then
++              echo "=== pint --test ==="
++              ./vendor/bin/pint --test 2>&1 | tail -25 || true
++            else
++              echo "=== pint --test === skipped: vendor/ is absent (the job stopped before composer install)"
++            fi
++            if [ -x ./vendor/bin/phpstan ]; then
++              echo "=== phpstan ==="
++              ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress 2>&1 | tail -40 || true
++            else
++              echo "=== phpstan === skipped: vendor/ is absent (the job stopped before composer install)"
++            fi
+             echo "=== tests log (tail) ==="
+             tail -120 /tmp/tests.log 2>/dev/null || echo "no tests log"
+             echo "=== smoke log (tail) ==="
+diff --git a/app/Booking/BookingService.php b/app/Booking/BookingService.php
+index 2250eb4..8c20e2b 100644
+--- a/app/Booking/BookingService.php
++++ b/app/Booking/BookingService.php
+@@ -124,6 +124,18 @@ public function book(
+                 $offeringRow = (array) $offering;
+                 $doctorId = (string) $offeringRow['doctor_profile_id'];
+ 
++                // What the service is decides whether it can be asked for at all: a
++                // treatment is opened by a doctor on a plan after an examination, so it
++                // is refused here rather than sold as a visit.
++                $kind = DB::table('provider_services')
++                    ->where('provider_id', $providerId)
++                    ->where('id', (string) $offeringRow['provider_service_id'])
++                    ->value('kind');
++
++                if (is_string($kind) && $kind !== 'direct') {
++                    return new BookingResult('conflict', null, 'service_requires_doctor');
++                }
++
+                 // A suspended provider, a closed branch or a withdrawn offering is a
+                 // conflict a patient can read, not a slot that happens to be taken.
+                 $blocked = $this->tenantBlockReason($providerId, $branchId, $offeringId);
+diff --git a/app/Http/Controllers/Api/MarketplaceController.php b/app/Http/Controllers/Api/MarketplaceController.php
+index 4b7e218..e3555c2 100644
+--- a/app/Http/Controllers/Api/MarketplaceController.php
++++ b/app/Http/Controllers/Api/MarketplaceController.php
+@@ -206,9 +206,18 @@ public function offerings(string $provider): JsonResponse
+             $branches[(string) $branch['id']] = BranchProfile::public($branchRow);
+         }
+ 
++        // A treatment is not sold from the list: a doctor opens it after an examination.
++        // Listing it here would offer a patient a button that the booking path refuses.
++        $directServices = DB::table('provider_services')
++            ->where('provider_id', $provider)
++            ->where('kind', 'direct')
++            ->pluck('id')
++            ->all();
++
+         $offerings = DB::table('doctor_service_branches')
+             ->where('provider_id', $provider)
+             ->where('status', 'active')
++            ->whereIn('provider_service_id', $directServices)
+             ->orderBy('created_at')
+             ->get()
+             ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor): array {
+@@ -228,6 +237,7 @@ public function offerings(string $provider): JsonResponse
+                 return [
+                     'id' => (string) $offering['id'],
+                     'service_id' => (string) $offering['provider_service_id'],
++                    'kind' => 'direct',
+                     'category_id' => $categoryId,
+                     'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
+                     'doctor_profile_id' => (string) $offering['doctor_profile_id'],
+diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
+index 1f15ee2..5934522 100644
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -15,6 +15,7 @@
+ use App\Services\StaffRefused;
+ use App\Support\Branding;
+ use App\Support\Display;
++use App\Support\Money;
+ use App\Support\ServicePhoto;
+ use Illuminate\Database\QueryException;
+ use Illuminate\Http\UploadedFile;
+@@ -461,7 +462,7 @@ public function addService(ProviderCatalogue $catalogue): void
+                 'default_sessions' => trim($this->serviceSessions) === '' ? null : (int) $this->serviceSessions,
+                 'list_price_minor' => trim($this->servicePrice) === ''
+                     ? null
+-                    : (int) round(((float) $this->servicePrice) * 100),
++                    : (Money::toMinor($this->servicePrice) ?? 0),
+             ]);
+         } catch (QueryException) {
+             $this->refusal = __('app.admin.duplicate');
+@@ -574,7 +575,7 @@ public function addOffering(ProviderCatalogue $catalogue): void
+             'doctor_profile_id' => $this->offeringDoctor,
+             'provider_service_id' => $this->offeringService,
+             'duration_minutes' => (int) $this->offeringDuration,
+-            'price_minor' => (int) round(((float) $this->offeringPrice) * 100),
++            'price_minor' => Money::toMinor($this->offeringPrice) ?? 0,
+         ]);
+ 
+         if (! $created) {
+@@ -602,7 +603,7 @@ private function addOfferingForEveryService(ProviderCatalogue $catalogue): void
+                 'doctor_profile_id' => $this->offeringDoctor,
+                 'provider_service_id' => $service['id'],
+                 'duration_minutes' => $service['duration'],
+-                'price_minor' => (int) round(((float) $service['price_input']) * 100),
++                'price_minor' => Money::toMinor((string) $service['price_input']) ?? 0,
+             ]);
+ 
+             if (! $done) {
+diff --git a/app/Livewire/DoctorAvailability.php b/app/Livewire/DoctorAvailability.php
+index dd67880..99a8d18 100644
+--- a/app/Livewire/DoctorAvailability.php
++++ b/app/Livewire/DoctorAvailability.php
+@@ -4,6 +4,7 @@
+ 
+ namespace App\Livewire;
+ 
++use App\Booking\BranchTime;
+ use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use App\Scheduling\DoctorApology;
+@@ -139,6 +140,18 @@ public function confirmApology(DoctorApology $apology): void
+         $to = CarbonImmutable::parse($this->apologyTo, $this->timezone)->endOfDay();
+ 
+         try {
++            // The window is typed on the clock of the branch the offering is worked at,
++            // not of whichever branch the centre lists first.
++            $offeringBranch = DB::table('doctor_service_branches')
++                ->where('provider_id', $this->provider)
++                ->where('id', $this->apologyOffering)
++                ->value('branch_id');
++
++            $clock = is_string($offeringBranch) ? BranchTime::timezone($this->provider, $offeringBranch) : $this->timezone;
++
++            $from = CarbonImmutable::parse($this->apologyFrom, $clock)->startOfDay();
++            $to = CarbonImmutable::parse($this->apologyTo, $clock)->endOfDay();
++
+             $result = $apology->record(
+                 $this->provider,
+                 $this->apologyOffering,
+diff --git a/app/Livewire/ReceptionBooking.php b/app/Livewire/ReceptionBooking.php
+index 13b0c80..c026eb7 100644
+--- a/app/Livewire/ReceptionBooking.php
++++ b/app/Livewire/ReceptionBooking.php
+@@ -10,6 +10,7 @@
+ use App\Booking\BranchTime;
+ use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
++use App\Notifications\BookingConfirmation;
+ use App\Scheduling\Availability;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Support\Facades\Auth;
+@@ -34,6 +35,9 @@ final class ReceptionBooking extends Component
+ 
+     public string $provider = '';
+ 
++    /** The branch the desk is standing at: the page, the services and the times are its. */
++    public string $branch = '';
++
+     /** What the desk typed into the patient search. */
+     public string $search = '';
+ 
+@@ -60,9 +64,15 @@ final class ReceptionBooking extends Component
+ 
+     public ?string $reference = null;
+ 
+-    public function mount(string $provider): void
++    /** The confirmation written for the booking just made, and the link that sends it. */
++    public ?string $whatsapp = null;
++
++    public ?string $confirmationText = null;
++
++    public function mount(string $provider, string $branch): void
+     {
+         $this->provider = $provider;
++        $this->branch = $branch;
+ 
+         abort_unless($this->mayBook(), 403, 'branch_scope_forbidden');
+ 
+@@ -119,7 +129,13 @@ public function searchPatients(): void
+ 
+     public function choosePatient(string $patientId): void
+     {
+-        $patient = DB::table('patients')->where('id', $patientId)->first(['id', 'display_name', 'phone']);
++        // The centre's own patient only: the same join the search uses, so an id typed
++        // by hand cannot pull a stranger's name and number onto the counter's screen.
++        $patient = DB::table('patients as pt')
++            ->join('appointments as a', 'a.patient_id', '=', 'pt.id')
++            ->where('a.provider_id', $this->provider)
++            ->where('pt.id', $patientId)
++            ->first(['pt.id', 'pt.display_name', 'pt.phone']);
+ 
+         if ($patient === null) {
+             $this->refusal = __('errors.not_found.patient');
+@@ -227,6 +243,17 @@ public function book(BookingService $bookings): void
+ 
+         $this->notice = __('app.booking.booked');
+         $this->reference = $result->reference;
++
++        // The desk tells the patient what they booked. No account and no template: the
++        // link opens WhatsApp with the words ready, and the staff member sends it.
++        $confirmation = $result->appointmentId === null
++            ? null
++            : BookingConfirmation::for($this->provider, $result->appointmentId);
++
++        if ($confirmation !== null) {
++            $this->confirmationText = (string) $confirmation['text'];
++            $this->whatsapp = BookingConfirmation::waLink($this->patientPhone(), $this->confirmationText);
++        }
+         $this->selectedSlot = null;
+         $this->slots = $this->timesFor((string) $this->offeringId);
+     }
+@@ -242,8 +269,24 @@ private function timesFor(string $offeringId): array
+         $from = CarbonImmutable::now($timezone)->startOfDay();
+         $to = $from->addDays(7)->endOfDay();
+ 
+-        return app(Availability::class)
+-            ->timesFor($this->provider, $offeringId, $from->utc(), $to->utc())
++        $times = app(Availability::class)
++            ->timesFor($this->provider, $offeringId, $from->utc(), $to->utc());
++
++        // The slots of this branch, not of every branch the doctor works: a time the
++        // desk cannot put a patient into is not a time it offers.
++        $ids = $times->pluck('id')->map(static fn ($id): string => (string) $id)->all();
++
++        $here = DB::table('appointment_slots')
++            ->where('provider_id', $this->provider)
++            ->where('branch_id', $this->branch)
++            ->whereIn('id', $ids)
++            ->pluck('id')
++            ->all();
++
++        $here = array_map(static fn ($id): string => (string) $id, $here);
++
++        return $times
++            ->filter(static fn (array $slot): bool => in_array((string) $slot['id'], $here, true))
+             // The desk sees what exists and what is taken; a time outside the doctor's
+             // week is not a greyed choice, it is not a time.
+             ->reject(static fn (array $slot): bool => $slot['state'] === Availability::STATE_UNAVAILABLE)
+@@ -260,6 +303,36 @@ private function timesFor(string $offeringId): array
+             ->all();
+     }
+ 
++    /**
++     * The patient's number, from the record or the account behind it.
++     */
++    private function patientPhone(): ?string
++    {
++        if ($this->patientId === null) {
++            return null;
++        }
++
++        $row = DB::table('patients as pt')
++            ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
++            ->where('pt.id', $this->patientId)
++            ->first(['pt.phone as patient_phone', 'pu.phone as user_phone']);
++
++        if ($row === null) {
++            return null;
++        }
++
++        /** @var array<string, mixed> $data */
++        $data = (array) $row;
++
++        foreach ([$data['patient_phone'] ?? null, $data['user_phone'] ?? null] as $phone) {
++            if (is_string($phone) && $phone !== '') {
++                return $phone;
++            }
++        }
++
++        return null;
++    }
++
+     private function timezoneFor(string $offeringId): string
+     {
+         $branchId = DB::table('doctor_service_branches')
+@@ -283,6 +356,7 @@ private function activeOfferings(): array
+             ->leftJoin('doctor_profiles as d', 'd.id', '=', 'o.doctor_profile_id')
+             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
+             ->where('o.provider_id', $this->provider)
++            ->where('o.branch_id', $this->branch)
+             ->where('o.status', 'active')
+             ->orderBy('s.name_ar')
+             ->get([
+@@ -318,8 +392,9 @@ private function mayBook(): bool
+ 
+         $access = new ProviderAccess((string) $user->id);
+ 
+-        return $access->hasRole($this->provider, 'provider_supervisor')
+-            || $access->hasCapability($this->provider, 'operations');
++        // The grant is the branch's: a manager of one branch books there, not anywhere.
++        return $access->hasRole($this->provider, 'provider_supervisor', $this->branch)
++            || $access->mayActOnBranch($this->provider, 'operations', $this->branch);
+     }
+ 
+     private function actorId(): string
+diff --git a/app/Livewire/ReceptionDesk.php b/app/Livewire/ReceptionDesk.php
+index 008087d..5fdb51d 100644
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -12,9 +12,11 @@
+ use App\Booking\BranchTime;
+ use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
++use App\Notifications\BookingConfirmation;
+ use App\Payments\ObligationService;
+ use App\Support\Display;
+ use App\Support\FeatureGate;
++use App\Support\Money;
+ use App\Support\ShellContext;
+ use App\Support\StaffPresence;
+ use Carbon\CarbonImmutable;
+@@ -342,15 +344,26 @@ public function collect(string $appointmentId, ObligationService $obligations):
+     }
+ 
+     /** A typed amount, as minor units, or null when it is not a number. */
+-    private function amountMinor(string $typed): ?int
++    /**
++     * Whether this member may open the branch's booking page.
++     */
++    private function mayBookHere(): bool
+     {
+-        $clean = str_replace([',', ' '], '', trim($typed));
++        $user = Auth::guard('web')->user();
+ 
+-        if ($clean === '' || ! is_numeric($clean)) {
+-            return null;
++        if (! $user instanceof User) {
++            return false;
+         }
+ 
+-        return (int) round(((float) $clean) * 100);
++        $access = new ProviderAccess((string) $user->id);
++
++        return $access->hasRole($this->provider, 'provider_supervisor', $this->branch)
++            || $access->mayActOnBranch($this->provider, 'operations', $this->branch);
++    }
++
++    private function amountMinor(string $typed): ?int
++    {
++        return Money::toMinor($typed);
+     }
+ 
+     public function render(): mixed
+@@ -380,6 +393,7 @@ public function render(): mixed
+                 'a.ends_at',
+                 'a.branch_id',
+                 'pt.display_name as patient_name',
++                'pt.phone as patient_phone',
+                 'du.name as doctor_name',
+                 'b.name as branch_name',
+                 // «جاي ليه»: the desk hands the patient to the doctor knowing what the
+@@ -389,6 +403,21 @@ public function render(): mixed
+                 'a.price_minor',
+             ])
+             ->map(static function (object $row) use ($timezone): array {
++                /** @var array<string, mixed> $data */
++                $data = (array) $row;
++
++                // The same seven lines the patient would be sent, ready for the desk to
++                // send from its own WhatsApp: no account, no template, no cost.
++                $confirmation = BookingConfirmation::message([
++                    'name' => $data['patient_name'] === null ? null : (string) $data['patient_name'],
++                    'doctor' => $data['doctor_name'] === null ? null : (string) $data['doctor_name'],
++                    'day' => CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone)->locale(app()->getLocale())->translatedFormat('l j F Y'),
++                    'time' => CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone)->format('H:i'),
++                    'price' => number_format(((int) ($data['price_minor'] ?? 0)) / 100, 2).' EGP',
++                    'reference' => $data['booking_reference'] === null ? null : (string) $data['booking_reference'],
++                    'branch' => $data['branch_name'] === null ? null : (string) $data['branch_name'],
++                ]);
++
+                 /** @var array<string, mixed> $data */
+                 $data = (array) $row;
+                 $startsAt = CarbonImmutable::parse((string) $data['starts_at'], 'UTC')->setTimezone($timezone);
+@@ -409,6 +438,8 @@ public function render(): mixed
+                     'service_name' => $data['service_name'] === null ? null : (string) $data['service_name'],
+                     'category_name' => $data['category_name'] === null ? null : (string) $data['category_name'],
+                     'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
++                    'confirmation' => $confirmation,
++                    'whatsapp' => BookingConfirmation::waLink($data['patient_phone'] ?? null, $confirmation),
+                     // Whether this visit's time is behind the desk: such a row is not
+                     // work still waiting, and it leaves the working list below.
+                     'past' => $endsAt->isPast(),
+@@ -558,6 +589,8 @@ static function (array $person) use ($term): bool {
+             'branchName' => $names['branch'],
+             'roleLabel' => $user instanceof User ? ShellContext::roleLabel((string) $user->id, $this->provider) : null,
+             'presence' => $presence,
++            // The booking door is offered only to a member the page behind it would let in.
++            'canBook' => $this->mayBookHere(),
+         ]);
+     }
+ 
+diff --git a/app/Livewire/ScheduleEditor.php b/app/Livewire/ScheduleEditor.php
+index e38225d..857bafa 100644
+--- a/app/Livewire/ScheduleEditor.php
++++ b/app/Livewire/ScheduleEditor.php
+@@ -663,6 +663,18 @@ private function isClinicStaff(): bool
+ 
+         $access = new ProviderAccess((string) $user->id);
+ 
++        // The hours are one branch's, so the grant that publishes them is that branch's:
++        // a manager of one branch sets that branch, and nobody sets another's.
++        $branch = DB::table('doctor_service_branches')
++            ->where('provider_id', $this->provider)
++            ->where('id', $this->offering)
++            ->value('branch_id');
++
++        if (is_string($branch) && $branch !== '') {
++            return $access->hasRole($this->provider, 'provider_supervisor', $branch)
++                || $access->mayActOnBranch($this->provider, 'staff', $branch);
++        }
++
+         return $access->hasRole($this->provider, 'provider_supervisor')
+             || $access->hasCapability($this->provider, 'staff');
+     }
+diff --git a/app/Livewire/TreatmentPlanScreen.php b/app/Livewire/TreatmentPlanScreen.php
+index 09b9eee..d0f48b2 100644
+--- a/app/Livewire/TreatmentPlanScreen.php
++++ b/app/Livewire/TreatmentPlanScreen.php
+@@ -4,9 +4,11 @@
+ 
+ namespace App\Livewire;
+ 
++use App\Authorization\ProviderAccess;
+ use App\Models\User;
+ use App\Services\TreatmentPlans;
+ use App\Support\Display;
++use App\Support\Money;
+ use Illuminate\Support\Facades\Auth;
+ use Illuminate\Support\Facades\DB;
+ use InvalidArgumentException;
+@@ -52,9 +54,22 @@ public function mount(string $provider, string $patient): void
+         $this->provider = $provider;
+         $this->patient = $patient;
+ 
+-        if ($this->doctorProfileId() === null) {
++        $user = Auth::guard('web')->user();
++        $doctorId = $this->doctorProfileId();
++
++        if (! $user instanceof User || $doctorId === null) {
+             abort(403, 'doctor_profile_required');
+         }
++
++        // The plan is one centre's: a doctor reads it as a member of that centre, with an
++        // active affiliation there, and only for a patient that centre has seen.
++        $access = new ProviderAccess((string) $user->id);
++
++        abort_unless($access->isMember($this->provider), 403, 'membership_required');
++
++        abort_unless($this->affiliated($doctorId), 403, 'affiliation_required');
++
++        abort_unless($this->patientIsKnown(), 404);
+     }
+ 
+     public function openPlan(TreatmentPlans $plans): void
+@@ -104,7 +119,7 @@ public function addItem(TreatmentPlans $plans): void
+             $plans->addItem($this->provider, $planId, [
+                 'provider_service_id' => $this->itemServiceId,
+                 'tooth_area' => trim($this->itemTooth) === '' ? null : trim($this->itemTooth),
+-                'price_minor' => trim($this->itemPrice) === '' ? null : (int) round(((float) $this->itemPrice) * 100),
++                'price_minor' => trim($this->itemPrice) === '' ? null : Money::toMinor($this->itemPrice),
+                 'sessions' => trim($this->itemSessions) === '' ? null : (int) $this->itemSessions,
+             ]);
+         } catch (InvalidArgumentException $refused) {
+@@ -126,7 +141,7 @@ public function setItemStatus(string $itemId, string $status, TreatmentPlans $pl
+         $this->refusal = null;
+ 
+         try {
+-            $plans->setItemStatus($this->provider, $itemId, $status);
++            $plans->setItemStatus($this->provider, $itemId, $status, $this->doctorProfileId());
+         } catch (InvalidArgumentException $refused) {
+             $this->refusal = __('app.plan.refusals.'.$refused->getMessage());
+ 
+@@ -169,7 +184,13 @@ public function render(): mixed
+         $doctorId = $this->doctorProfileId();
+         $timezone = $this->branchTimezone();
+ 
+-        $patientRow = DB::table('patients')->where('id', $this->patient)->first(['display_name', 'phone']);
++        // The patient is read through a visit at this centre, never from the table by
++        // id: a typed id from another clinic must not draw that patient's name or phone.
++        $patientRow = DB::table('patients as pt')
++            ->join('appointments as a', 'a.patient_id', '=', 'pt.id')
++            ->where('a.provider_id', $this->provider)
++            ->where('pt.id', $this->patient)
++            ->first(['pt.display_name', 'pt.phone']);
+         /** @var array<string, mixed> $patient */
+         $patient = $patientRow === null ? [] : (array) $patientRow;
+ 
+@@ -285,6 +306,29 @@ public function render(): mixed
+         ]);
+     }
+ 
++    /**
++     * The doctor is on this centre's staff, today.
++     */
++    private function affiliated(string $doctorId): bool
++    {
++        return DB::table('doctor_affiliations')
++            ->where('provider_id', $this->provider)
++            ->where('doctor_profile_id', $doctorId)
++            ->where('status', 'active')
++            ->exists();
++    }
++
++    /**
++     * The patient has a visit at this centre, so this centre may show them.
++     */
++    private function patientIsKnown(): bool
++    {
++        return DB::table('appointments')
++            ->where('provider_id', $this->provider)
++            ->where('patient_id', $this->patient)
++            ->exists();
++    }
++
+     private function doctorProfileId(): ?string
+     {
+         $user = Auth::guard('web')->user();
+diff --git a/app/Notifications/BookingConfirmation.php b/app/Notifications/BookingConfirmation.php
+new file mode 100644
+index 0000000..edf55f1
+--- /dev/null
++++ b/app/Notifications/BookingConfirmation.php
+@@ -0,0 +1,142 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Notifications;
++
++use Carbon\CarbonImmutable;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * What the patient is told when a booking lands, whatever channel carries it.
++ *
++ * The booking is confirmed once, by the same path whether the patient booked from the
++ * app or the desk booked for them, so the confirmation is written once, with the same
++ * words, from the row that was just created. It carries what a person needs at the door:
++ * their name, the doctor, the day, the time, the price, the reference, and the branch.
++ *
++ * Nothing is delivered here: the block is written into the outbox event the booking
++ * already records, and the transport that reads it is chosen separately. The switch in
++ * `config/clinic.php` keeps the block out until a channel is confirmed and proven.
++ */
++final class BookingConfirmation
++{
++    public static function enabled(): bool
++    {
++        return (bool) config('clinic.booking_confirmation.enabled', false);
++    }
++
++    /**
++     * The confirmation for one visit, or null when the visit is not there.
++     *
++     * @return array<string, string|null>|null
++     */
++    public static function for(string $providerId, string $appointmentId): ?array
++    {
++        $row = DB::table('appointments as a')
++            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
++            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
++            ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
++            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
++            ->where('a.provider_id', $providerId)
++            ->where('a.id', $appointmentId)
++            ->first([
++                'pt.display_name as patient_name',
++                'du.name as doctor_name',
++                'b.name as branch_name',
++                'b.timezone as branch_timezone',
++                'a.starts_at',
++                'a.price_minor',
++                'a.currency',
++                'a.booking_reference',
++            ]);
++
++        if ($row === null) {
++            return null;
++        }
++
++        /** @var array<string, mixed> $visit */
++        $visit = (array) $row;
++
++        $timezone = is_string($visit['branch_timezone'] ?? null) && $visit['branch_timezone'] !== ''
++            ? (string) $visit['branch_timezone']
++            : 'Africa/Cairo';
++
++        $start = CarbonImmutable::parse((string) $visit['starts_at'], 'UTC')
++            ->setTimezone($timezone)
++            ->locale(app()->getLocale());
++
++        $fields = [
++            'name' => self::text($visit['patient_name'] ?? null),
++            'doctor' => self::text($visit['doctor_name'] ?? null),
++            'day' => $start->translatedFormat('l j F Y'),
++            'time' => $start->format('H:i'),
++            'price' => number_format(((int) ($visit['price_minor'] ?? 0)) / 100, 2).' '.((string) ($visit['currency'] ?? 'EGP')),
++            'reference' => self::text($visit['booking_reference'] ?? null),
++            'branch' => self::text($visit['branch_name'] ?? null),
++        ];
++
++        $fields['text'] = self::message($fields);
++
++        return $fields;
++    }
++
++    /**
++     * The confirmation as a WhatsApp link the desk can open and send itself.
++     *
++     * No account, no template, no cost: the phone is put in international digits and the
++     * message is encoded into the address, so pressing the button opens WhatsApp with the
++     * words ready and a person presses send. A number that cannot be turned into an
++     * international one is no link at all, and the button is not drawn.
++     */
++    public static function waLink(?string $phone, string $text): ?string
++    {
++        $digits = preg_replace('/\D+/', '', (string) $phone);
++
++        if (! is_string($digits)) {
++            return null;
++        }
++
++        // A trunk zero is a national number: 01012345678 is 201012345678 abroad.
++        if (str_starts_with($digits, '00')) {
++            $digits = substr($digits, 2);
++        } elseif (str_starts_with($digits, '0')) {
++            $digits = '20'.substr($digits, 1);
++        }
++
++        if (strlen($digits) < 10 || strlen($digits) > 15) {
++            return null;
++        }
++
++        return 'https://wa.me/'.$digits.'?text='.rawurlencode($text);
++    }
++
++    /**
++     * The same seven lines as plain text, ready for a messaging channel to send.
++     *
++     * @param  array<string, string|null>  $fields
++     */
++    public static function message(array $fields): string
++    {
++        $lines = [__('app.confirmation.title')];
++
++        foreach ([
++            'name' => 'app.confirmation.name',
++            'doctor' => 'app.confirmation.doctor',
++            'day' => 'app.confirmation.day',
++            'time' => 'app.confirmation.time',
++            'price' => 'app.confirmation.price',
++            'reference' => 'app.confirmation.reference',
++            'branch' => 'app.confirmation.branch',
++        ] as $key => $label) {
++            $lines[] = __($label).': '.($fields[$key] ?? '—');
++        }
++
++        return implode("\n", $lines);
++    }
++
++    private static function text(mixed $value): ?string
++    {
++        return is_string($value) && $value !== '' ? $value : null;
++    }
++}
+diff --git a/app/Notifications/Outbox.php b/app/Notifications/Outbox.php
+index 4cc5fa0..37b142f 100644
+--- a/app/Notifications/Outbox.php
++++ b/app/Notifications/Outbox.php
+@@ -144,24 +144,30 @@ public static function recordTransition(
+             $recipients = array_merge($recipients, Recipients::desk($providerId));
+         }
+ 
+-        self::record(
+-            $eventType,
+-            'appointment',
+-            $appointmentId,
+-            [
+-                'appointment_id' => $appointmentId,
+-                'booking_reference' => $row['booking_reference'] ?? null,
+-                'status' => $toStatus,
+-                'previous_status' => $fromStatus,
+-                'starts_at' => $row['starts_at'] ?? null,
+-                'ends_at' => $row['ends_at'] ?? null,
+-                'branch_id' => $row['branch_id'] ?? null,
+-                'doctor_profile_id' => $row['doctor_profile_id'] ?? null,
+-                'actor_role' => $actorRole,
+-            ],
+-            $recipients,
+-            $providerId,
+-        );
++        $payload = [
++            'appointment_id' => $appointmentId,
++            'booking_reference' => $row['booking_reference'] ?? null,
++            'status' => $toStatus,
++            'previous_status' => $fromStatus,
++            'starts_at' => $row['starts_at'] ?? null,
++            'ends_at' => $row['ends_at'] ?? null,
++            'branch_id' => $row['branch_id'] ?? null,
++            'doctor_profile_id' => $row['doctor_profile_id'] ?? null,
++            'actor_role' => $actorRole,
++        ];
++
++        // A confirmed booking carries the words the patient is sent, in the same event
++        // that records it: the channel that delivers it reads them here rather than
++        // rebuilding them, and the app and the desk produce the same message.
++        if ($eventType === self::BOOKED && BookingConfirmation::enabled()) {
++            $confirmation = BookingConfirmation::for($providerId, $appointmentId);
++
++            if ($confirmation !== null) {
++                $payload['confirmation'] = $confirmation;
++            }
++        }
++
++        self::record($eventType, 'appointment', $appointmentId, $payload, $recipients, $providerId);
+     }
+ 
+     public static function eventForTransition(?string $fromStatus, string $toStatus): ?string
+diff --git a/app/Scheduling/DoctorApology.php b/app/Scheduling/DoctorApology.php
+index ee87a1b..773452e 100644
+--- a/app/Scheduling/DoctorApology.php
++++ b/app/Scheduling/DoctorApology.php
+@@ -58,6 +58,17 @@ public function record(
+             throw new ScheduleRefused('apology_window_invalid', 422);
+         }
+ 
++        // The offering is this centre's, checked here rather than trusted from the
++        // caller: an id from another clinic must not close another clinic's diary.
++        $owned = DB::table('doctor_service_branches')
++            ->where('provider_id', $providerId)
++            ->where('id', $offeringId)
++            ->exists();
++
++        if (! $owned) {
++            throw new ScheduleRefused('offering_not_found', 404);
++        }
++
+         $cancelled = [];
+         $voided = [];
+         $needsRefund = [];
+diff --git a/app/Services/TreatmentPlans.php b/app/Services/TreatmentPlans.php
+index 174dac8..96978f2 100644
+--- a/app/Services/TreatmentPlans.php
++++ b/app/Services/TreatmentPlans.php
+@@ -4,6 +4,7 @@
+ 
+ namespace App\Services;
+ 
++use App\Payments\ObligationService;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;
+ use InvalidArgumentException;
+@@ -38,6 +39,17 @@ public function open(string $providerId, string $patientId, string $doctorProfil
+             throw new InvalidArgumentException('patient_not_found');
+         }
+ 
++        // A plan is opened on a patient the centre has actually seen. Without this an
++        // id typed by hand opens a plan, and a charge, for someone who never came.
++        $seen = DB::table('appointments')
++            ->where('provider_id', $providerId)
++            ->where('patient_id', $patientId)
++            ->exists();
++
++        if (! $seen) {
++            throw new InvalidArgumentException('patient_not_on_provider');
++        }
++
+         if ($branchId !== null) {
+             $branchExists = DB::table('branches')
+                 ->where('provider_id', $providerId)
+@@ -78,7 +90,7 @@ public function addItem(string $providerId, string $planId, array $attributes):
+         $planRow = DB::table('treatment_plans')
+             ->where('provider_id', $providerId)
+             ->where('id', $planId)
+-            ->first(['id', 'status']);
++            ->first(['id', 'status', 'patient_id']);
+ 
+         if ($planRow === null) {
+             throw new InvalidArgumentException('plan_not_found');
+@@ -91,6 +103,16 @@ public function addItem(string $providerId, string $planId, array $attributes):
+             throw new InvalidArgumentException('plan_closed');
+         }
+ 
++        // The same rule as opening one: the patient has been seen here.
++        $seen = DB::table('appointments')
++            ->where('provider_id', $providerId)
++            ->where('patient_id', (string) $plan['patient_id'])
++            ->exists();
++
++        if (! $seen) {
++            throw new InvalidArgumentException('patient_not_on_provider');
++        }
++
+         $serviceRow = DB::table('provider_services')
+             ->where('provider_id', $providerId)
+             ->where('id', (string) $attributes['provider_service_id'])
+@@ -113,56 +135,96 @@ public function addItem(string $providerId, string $planId, array $attributes):
+ 
+         $priceMinor = $price === null ? 0 : (int) $price;
+ 
+-        DB::table('treatment_plan_items')->insert([
+-            'id' => $id,
+-            'provider_id' => $providerId,
+-            'plan_id' => $planId,
+-            'provider_service_id' => (string) $service['id'],
+-            'tooth_area' => isset($attributes['tooth_area']) ? (string) $attributes['tooth_area'] : null,
+-            'price_minor' => $priceMinor,
+-            'currency' => (string) ($service['currency'] ?? 'EGP'),
+-            'sessions' => $sessions === null ? 1 : (int) $sessions,
+-            'status' => 'planned',
+-            'sort_order' => (int) DB::table('treatment_plan_items')->where('provider_id', $providerId)->where('plan_id', $planId)->count(),
+-            'created_at' => $now,
+-            'updated_at' => $now,
+-        ]);
+-
+-        // The item is what the patient owes for: its obligation is opened here, once,
+-        // with the price that was just agreed. A session on it adds nothing.
+-        if ($priceMinor > 0) {
+-            DB::table('payment_obligations')->insert([
+-                'id' => (string) Str::uuid(),
++        DB::transaction(function () use ($providerId, $planId, $service, $attributes, $priceMinor, $sessions, $id, $now): void {
++            DB::table('treatment_plan_items')->insert([
++                'id' => $id,
+                 'provider_id' => $providerId,
+-                'appointment_id' => null,
+-                'plan_item_id' => $id,
+-                'amount_minor' => $priceMinor,
+-                'currency' => (string) ($service['currency'] ?? 'EGP'),
+-                'collection_policy' => 'pay_at_clinic',
++                'plan_id' => $planId,
++                'provider_service_id' => (string) $service['id'],
++                'tooth_area' => isset($attributes['tooth_area']) ? (string) $attributes['tooth_area'] : null,
+                 'price_minor' => $priceMinor,
+-                'state' => 'unpaid',
++                'currency' => (string) ($service['currency'] ?? 'EGP'),
++                'sessions' => $sessions === null ? 1 : (int) $sessions,
++                'status' => 'planned',
++                'sort_order' => (int) DB::table('treatment_plan_items')->where('provider_id', $providerId)->where('plan_id', $planId)->count(),
+                 'created_at' => $now,
+                 'updated_at' => $now,
+             ]);
+-        }
++
++            // The item is what the patient owes for: its obligation is opened here, once,
++            // with the price that was just agreed. A session on it adds nothing.
++            if ($priceMinor > 0) {
++                DB::table('payment_obligations')->insert([
++                    'id' => (string) Str::uuid(),
++                    'provider_id' => $providerId,
++                    'appointment_id' => null,
++                    'plan_item_id' => $id,
++                    'amount_minor' => $priceMinor,
++                    'currency' => (string) ($service['currency'] ?? 'EGP'),
++                    'collection_policy' => 'pay_at_clinic',
++                    'price_minor' => $priceMinor,
++                    'state' => 'unpaid',
++                    'created_at' => $now,
++                    'updated_at' => $now,
++                ]);
++            }
++        });
+ 
+         return $id;
+     }
+ 
+-    public function setItemStatus(string $providerId, string $itemId, string $status): void
++    public function setItemStatus(string $providerId, string $itemId, string $status, ?string $doctorProfileId = null): void
+     {
+         if (! in_array($status, ['planned', 'in_progress', 'completed', 'cancelled'], true)) {
+             throw new InvalidArgumentException('item_status_unknown');
+         }
+ 
+-        $updated = DB::table('treatment_plan_items')
+-            ->where('provider_id', $providerId)
+-            ->where('id', $itemId)
+-            ->update(['status' => $status, 'updated_at' => now()]);
++        $itemRow = DB::table('treatment_plan_items as i')
++            ->join('treatment_plans as p', function ($join): void {
++                $join->on('p.id', '=', 'i.plan_id')->on('p.provider_id', '=', 'i.provider_id');
++            })
++            ->where('i.provider_id', $providerId)
++            ->where('i.id', $itemId)
++            ->first(['i.id', 'p.doctor_profile_id']);
+ 
+-        if ($updated === 0) {
++        if ($itemRow === null) {
+             throw new InvalidArgumentException('item_not_found');
+         }
++
++        /** @var array<string, mixed> $item */
++        $item = (array) $itemRow;
++
++        // The item is one doctor's decision: another doctor at the same centre does not
++        // move it, even though the tenant check would let them reach it.
++        if ($doctorProfileId !== null && (string) $item['doctor_profile_id'] !== $doctorProfileId) {
++            throw new InvalidArgumentException('item_not_your_plan');
++        }
++
++        DB::transaction(function () use ($providerId, $itemId, $status): void {
++            DB::table('treatment_plan_items')
++                ->where('provider_id', $providerId)
++                ->where('id', $itemId)
++                ->update(['status' => $status, 'updated_at' => now()]);
++
++            // A cancelled item is not owed: its untouched charge is withdrawn, so the
++            // desk cannot collect for work the doctor called off. Money already taken
++            // stays where it is, to be refunded or credited on its own.
++            if ($status === 'cancelled') {
++                self::voidUnpaidObligations($providerId, 'plan_item_id', $itemId);
++            }
++        });
++    }
++
++    /**
++     * Withdraws every untouched charge on one column of a row.
++     */
++    private static function voidUnpaidObligations(string $providerId, string $column, string $value): void
++    {
++        DB::table('payment_obligations')
++            ->where('provider_id', $providerId)
++            ->where($column, $value)
++            ->where('state', 'unpaid')
++            ->update(['state' => 'void', 'updated_at' => now()]);
+     }
+ 
+     public function setStatus(string $providerId, string $planId, string $status): void
+@@ -179,6 +241,18 @@ public function setStatus(string $providerId, string $planId, string $status): v
+         if ($updated === 0) {
+             throw new InvalidArgumentException('plan_not_found');
+         }
++
++        if ($status === 'cancelled') {
++            $itemIds = DB::table('treatment_plan_items')
++                ->where('provider_id', $providerId)
++                ->where('plan_id', $planId)
++                ->pluck('id')
++                ->all();
++
++            foreach ($itemIds as $itemId) {
++                self::voidUnpaidObligations($providerId, 'plan_item_id', (string) $itemId);
++            }
++        }
+     }
+ 
+     /**
+@@ -205,7 +279,7 @@ public function attachAppointment(string $providerId, string $appointmentId, str
+         $appointmentRow = DB::table('appointments')
+             ->where('provider_id', $providerId)
+             ->where('id', $appointmentId)
+-            ->first(['id', 'patient_id', 'doctor_profile_id']);
++            ->first(['id', 'patient_id', 'doctor_profile_id', 'plan_item_id']);
+ 
+         if ($appointmentRow === null) {
+             throw new InvalidArgumentException('appointment_not_found');
+@@ -221,14 +295,16 @@ public function attachAppointment(string $providerId, string $appointmentId, str
+             throw new InvalidArgumentException('appointment_not_on_plan');
+         }
+ 
+-        DB::table('appointments')
+-            ->where('provider_id', $providerId)
+-            ->where('id', $appointmentId)
+-            ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
++        // A visit belongs to one item, once. Pointing it at a second one would move the
++        // session out from under the item that already holds it.
++        if (($appointment['plan_item_id'] ?? null) !== null) {
++            throw new InvalidArgumentException('appointment_already_linked');
++        }
+ 
+         // The visit is the item's session now, so the price it was booked with is not
+-        // owed twice: an untouched obligation is withdrawn. Money already taken on it
+-        // stays on the ledger, and so does the obligation that holds it.
++        // owed twice: an untouched obligation is withdrawn. If the desk has already taken
++        // money for this visit, the link is refused instead of quietly swallowing it: the
++        // money has to be re-pointed on purpose, not as a side effect of a link.
+         $obligation = DB::table('payment_obligations')
+             ->where('provider_id', $providerId)
+             ->where('appointment_id', $appointmentId)
+@@ -238,17 +314,24 @@ public function attachAppointment(string $providerId, string $appointmentId, str
+         if ($obligation !== null) {
+             /** @var array<string, mixed> $row */
+             $row = (array) $obligation;
+-            $taken = DB::table('payment_transactions')
+-                ->where('provider_id', $providerId)
+-                ->where('obligation_id', (string) $row['id'])
+-                ->exists();
+ 
+-            if (! $taken && (string) $row['state'] === 'unpaid') {
++            $netPaid = app(ObligationService::class)->netPaidFor((string) $row['id']);
++
++            if ($netPaid > 0) {
++                throw new InvalidArgumentException('appointment_money_taken');
++            }
++
++            if ((string) $row['state'] === 'unpaid') {
+                 DB::table('payment_obligations')
+                     ->where('provider_id', $providerId)
+                     ->where('id', (string) $row['id'])
+                     ->delete();
+             }
+         }
++
++        DB::table('appointments')
++            ->where('provider_id', $providerId)
++            ->where('id', $appointmentId)
++            ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
+     }
+ }
+diff --git a/app/Support/Money.php b/app/Support/Money.php
+new file mode 100644
+index 0000000..1270155
+--- /dev/null
++++ b/app/Support/Money.php
+@@ -0,0 +1,36 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Support;
++
++/**
++ * A price as typed, read into minor units exactly.
++ *
++ * A pound amount is a decimal string until it is stored, and turning it into a float on
++ * the way is how a price acquires a fraction of a piastre: 19.99 is not representable,
++ * and the rounding it picks up is money the patient or the clinic is short. This reads
++ * the digits themselves: whole units and up to two decimals, nothing else accepted.
++ */
++final class Money
++{
++    /** The largest amount the screens accept: a million pounds, in piastres. */
++    public const MAX_MINOR = 100_000_000;
++
++    public static function toMinor(string $typed): ?int
++    {
++        $clean = str_replace([',', ' ', "\u{00A0}", "\u{066C}"], '', trim($typed));
++
++        if (preg_match('/^(-)?(\d{1,9})(?:\.(\d{1,2}))?$/', $clean, $parts) !== 1) {
++            return null;
++        }
++
++        $minor = ((int) $parts[2]) * 100 + (int) str_pad($parts[3] ?? '', 2, '0');
++
++        if ($minor > self::MAX_MINOR) {
++            return null;
++        }
++
++        return $parts[1] === '-' ? -$minor : $minor;
++    }
++}
+diff --git a/config/clinic.php b/config/clinic.php
+index df23cf7..b830723 100644
+--- a/config/clinic.php
++++ b/config/clinic.php
+@@ -29,6 +29,14 @@
+     // How late a patient may cancel their own visit. The clinic's rule, not the code's.
+     'cancellation_window_hours' => (int) env('CLINIC_CANCELLATION_WINDOW_HOURS', 6),
+ 
++    // The confirmation a patient receives when a booking lands. Off until a channel is
++    // confirmed and proven: the words and the fields are ready either way, and the switch
++    // is the only thing between them and the outbox event the booking already records.
++    'booking_confirmation' => [
++        'enabled' => (bool) env('CLINIC_BOOKING_CONFIRMATION', false),
++        'channel' => (string) env('CLINIC_BOOKING_CONFIRMATION_CHANNEL', 'none'),
++    ],
++
+     // What the sign-in screen calls the centre before anybody has signed in. The
+     // centre's own row is the authority everywhere behind the door; this is the one
+     // name a guest page can read without a session, so it is configuration, not code.
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 5b6e0b3..84f0476 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -598,6 +598,19 @@
+         'entries' => 'عدد الحركات',
+         'empty' => 'لا توجد حركات مالية في هذه الفترة.',
+     ],
++    'confirmation' => [
++        'title' => 'تأكيد الحجز',
++        'name' => 'الاسم',
++        'doctor' => 'الطبيب',
++        'day' => 'اليوم',
++        'time' => 'الوقت',
++        'price' => 'السعر',
++        'reference' => 'رقم الحجز',
++        'branch' => 'الفرع',
++        'send' => 'إرسال على واتساب',
++        'copy' => 'نسخ الرسالة',
++        'copied' => 'تم النسخ',
++    ],
+     'plan' => [
+         'title' => 'خطة العلاج',
+         'hint' => 'الطبيب هو من يفتح الخطة ويحدد بنودها بعد الكشف، ولا توجد موافقة من المريض.',
+@@ -650,6 +663,10 @@
+             'plan_status_unknown' => 'حالة الخطة غير معروفة.',
+             'appointment_not_found' => 'الزيارة غير موجودة.',
+             'appointment_not_on_plan' => 'هذه الزيارة لمريض أو طبيب آخر.',
++            'appointment_already_linked' => 'هذه الزيارة مرتبطة ببند آخر بالفعل.',
++            'appointment_money_taken' => 'تم تحصيل مبلغ على هذه الزيارة، فلا تُنقل إلى بند قبل إعادة توجيه المبلغ.',
++            'patient_not_on_provider' => 'هذا المريض لم يزر المركز، فلا تُفتح له خطة.',
++            'item_not_your_plan' => 'هذا البند ليس من خطة هذا الطبيب.',
+         ],
+     ],
+     'desk_booking' => [
+@@ -700,6 +717,7 @@
+         'treatment_only' => 'هذه الخدمة يحددها الطبيب بعد الكشف، ولا تُحجز من هنا.',
+         'refusals' => [
+             'slot_unavailable' => 'هذا الموعد غير متاح.',
++            'service_requires_doctor' => 'هذه الخدمة يفتحها الطبيب بعد الكشف، ولا تُحجز مباشرة.',
+             'slot_already_reserved' => 'هذا الموعد محجوز.',
+             'slot_not_open' => 'هذا الموعد غير متاح للحجز.',
+             'slot_in_the_past' => 'هذا الموعد مضى.',
+@@ -728,6 +746,7 @@
+         'apology_confirm' => 'هل أنت متأكد؟ ستُغلق هذه الفترة، وتُلغى المواعيد الواقعة فيها.',
+         'apology_recorded' => 'اتسجل الاعتذار. اتلغى :cancelled ميعاد، ومنهم :refunds محتاجين استرداد من الاستقبال.',
+         'apology_window_invalid' => 'يجب أن يكون تاريخ النهاية بعد البداية.',
++        'offering_not_found' => 'هذه الخدمة ليست من خدمات المركز.',
+         'from' => 'من يوم',
+         'to' => 'ليوم',
+     ],
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 9f35abc..0459f7a 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -594,6 +594,19 @@
+         'entries' => 'Entries',
+         'empty' => 'No ledger entries in this period.',
+     ],
++    'confirmation' => [
++        'title' => 'Booking confirmed',
++        'name' => 'Name',
++        'doctor' => 'Doctor',
++        'day' => 'Day',
++        'time' => 'Time',
++        'price' => 'Price',
++        'reference' => 'Booking reference',
++        'branch' => 'Branch',
++        'send' => 'Send on WhatsApp',
++        'copy' => 'Copy the message',
++        'copied' => 'Copied',
++    ],
+     'plan' => [
+         'title' => 'Treatment plan',
+         'hint' => 'The doctor opens the plan and sets its items after the examination. The patient agrees to nothing here.',
+@@ -645,6 +658,10 @@
+             'item_status_unknown' => 'That item state is not one we know.',
+             'plan_status_unknown' => 'That plan state is not one we know.',
+             'appointment_not_found' => 'The visit was not found.',
++            'appointment_already_linked' => 'This visit is already linked to another item.',
++            'appointment_money_taken' => 'Money has been taken for this visit, so it cannot move onto an item before that money is re-pointed.',
++            'patient_not_on_provider' => 'This patient has not visited the centre, so no plan can be opened.',
++            'item_not_your_plan' => 'This item belongs to another doctor plan.',
+             'appointment_not_on_plan' => 'That visit belongs to another patient or doctor.',
+         ],
+     ],
+@@ -696,6 +713,7 @@
+         'treatment_only' => 'A doctor decides this treatment after an examination, so it is not booked here.',
+         'refusals' => [
+             'slot_unavailable' => 'That time is not available.',
++            'service_requires_doctor' => 'A doctor opens this service after an examination, so it is not booked directly.',
+             'slot_already_reserved' => 'That time is taken.',
+             'slot_not_open' => 'That time is not open for booking.',
+             'slot_in_the_past' => 'That time has passed.',
+@@ -724,6 +742,7 @@
+         'apology_confirm' => 'Sure? This window will close and the visits inside it will be cancelled.',
+         'apology_recorded' => 'The apology is recorded. :cancelled visits were cancelled, :refunds of them need a refund from the desk.',
+         'apology_window_invalid' => 'The end date must come after the start.',
++        'offering_not_found' => 'That service is not one of this centre services.',
+         'from' => 'From',
+         'to' => 'To',
+     ],
+diff --git a/public/js/clinicflow.js b/public/js/clinicflow.js
+index f0d70f4..3b9b34a 100644
+--- a/public/js/clinicflow.js
++++ b/public/js/clinicflow.js
+@@ -159,6 +159,49 @@
+     applyCollapsed(document.documentElement.getAttribute('data-nav') === 'collapsed');
+   });
+ 
++  // «نسخ الرسالة»: the confirmation is copied exactly as the patient will read it, so
++  // the desk can paste it anywhere instead of retyping it.
++  document.addEventListener('click', (event) => {
++    const button = event.target.closest('[data-copy]');
++
++    if (!button) {
++      return;
++    }
++
++    const text = button.getAttribute('data-copy') || '';
++    const said = button.getAttribute('data-copied') || button.textContent;
++
++    const done = () => {
++      button.textContent = said;
++      window.setTimeout(() => {
++        button.textContent = button.getAttribute('data-label') || button.textContent;
++      }, 2000);
++    };
++
++    if (navigator.clipboard && window.isSecureContext) {
++      navigator.clipboard.writeText(text).then(done).catch(() => {});
++
++      return;
++    }
++
++    const field = document.createElement('textarea');
++    field.value = text;
++    field.setAttribute('readonly', 'readonly');
++    field.style.position = 'fixed';
++    field.style.opacity = '0';
++    document.body.appendChild(field);
++    field.select();
++
++    try {
++      document.execCommand('copy');
++      done();
++    } catch (error) {
++      // A browser that refuses still has the text in the dialog below.
++    }
++
++    document.body.removeChild(field);
++  });
++
+   document.addEventListener('keydown', (event) => {
+     if (event.key !== 'Escape') {
+       return;
+diff --git a/resources/views/livewire/reception-booking.blade.php b/resources/views/livewire/reception-booking.blade.php
+index ad351a3..561520f 100644
+--- a/resources/views/livewire/reception-booking.blade.php
++++ b/resources/views/livewire/reception-booking.blade.php
+@@ -6,6 +6,19 @@
+             </p>
+         @endif
+ 
++        @if ($whatsapp !== null)
++            <div class="form-actions" style="margin: 10px 0 4px;">
++                <a class="btn btn-teal btn-sm" href="{{ $whatsapp }}" target="_blank" rel="noopener">
++                    {{ __('app.confirmation.send') }}
++                </a>
++                <button type="button" class="btn btn-secondary btn-sm"
++                        data-copy="{{ $confirmationText }}"
++                        data-label="{{ __('app.confirmation.copy') }}"
++                        data-copied="{{ __('app.confirmation.copied') }}"
++                >{{ __('app.confirmation.copy') }}</button>
++            </div>
++        @endif
++
+         @if ($refusal !== null)
+             <p class="alert" role="alert">{{ $refusal }}</p>
+         @endif
+diff --git a/resources/views/livewire/reception-desk.blade.php b/resources/views/livewire/reception-desk.blade.php
+index 47f0f56..a7b4e34 100644
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -10,11 +10,13 @@
+     >
+         {{-- The only place on the web a visit is booked: the patient is at the counter,
+              and the app is where patients book for themselves. --}}
+-        <div class="form-actions" style="margin-bottom:14px;">
+-            <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => $provider]) }}">
+-                {{ __('app.desk_booking.title') }}
+-            </a>
+-        </div>
++        @if ($canBook)
++            <div class="form-actions" style="margin-bottom:14px;">
++                <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => $provider, 'branch' => $branch]) }}">
++                    {{ __('app.desk_booking.title') }}
++                </a>
++            </div>
++        @endif
+ 
+         <div class="stats">
+             <x-ui.stat :label="__('app.appointment_status.confirmed')" :value="\App\Support\Display::number($counts['expected'])" :foot="__('app.desk.step.check-in')" />
+@@ -113,6 +115,18 @@
+                                             </span>
+                                         @endif
+ 
++                                        @if ($appointment['whatsapp'] !== null)
++                                            <span class="row" style="justify-content: flex-end; margin-bottom: 6px;">
++                                                <a class="btn btn-teal btn-sm" href="{{ $appointment['whatsapp'] }}"
++                                                   target="_blank" rel="noopener">{{ __('app.confirmation.send') }}</a>
++                                                <button type="button" class="btn btn-secondary btn-sm"
++                                                        data-copy="{{ $appointment['confirmation'] }}"
++                                                        data-label="{{ __('app.confirmation.copy') }}"
++                                                        data-copied="{{ __('app.confirmation.copied') }}"
++                                                >{{ __('app.confirmation.copy') }}</button>
++                                            </span>
++                                        @endif
++
+                                         @if ($appointment['actions'] === [])
+                                             <span class="muted">—</span>
+                                         @endif
+diff --git a/routes/web.php b/routes/web.php
+index a983db0..2b2f367 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -142,7 +142,7 @@
+     // The patient never uses the web: a visit is booked in the app, or at the desk on
+     // the patient's behalf (app/desk/{provider}/booking). The old public booking page
+     // is gone rather than hidden, so nobody can reach a patient surface by URL.
+-    Route::get('app/desk/{provider}/booking', ReceptionBooking::class)->name('desk.booking');
++    Route::get('app/desk/{provider}/{branch}/booking', ReceptionBooking::class)->name('desk.booking');
+ 
+     // One offering's working week and its days off.
+     Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');
+diff --git a/tests/Feature/BookingConfirmationTest.php b/tests/Feature/BookingConfirmationTest.php
+new file mode 100644
+index 0000000..586c5b0
+--- /dev/null
++++ b/tests/Feature/BookingConfirmationTest.php
+@@ -0,0 +1,160 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Booking\BookingService;
++use App\Notifications\BookingConfirmation;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The patient is told what they booked, in the same words whichever door they came in.
++ *
++ * The confirmation is written into the booking's own outbox event: the fields a person
++ * needs at the door, and one plain-text message ready for a messaging channel. The
++ * switch keeps it out until a channel is confirmed, so nothing is half-delivered.
++ */
++final class BookingConfirmationTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_a_confirmed_booking_carries_the_confirmation_when_the_switch_is_on(): void
++    {
++        app()->setLocale('ar');
++        config(['clinic.booking_confirmation.enabled' => true]);
++
++        $context = $this->context();
++        $this->book($context);
++
++        $reference = (string) DB::table('appointments')->value('booking_reference');
++        $payload = $this->bookedPayload();
++
++        $this->assertArrayHasKey('confirmation', $payload);
++
++        /** @var array<string, string|null> $confirmation */
++        $confirmation = $payload['confirmation'];
++
++        $this->assertSame($context['patient_name'], $confirmation['name']);
++        $this->assertSame($context['doctor_name'], $confirmation['doctor']);
++        $this->assertSame($context['branch_name'], $confirmation['branch']);
++        $this->assertSame($reference, $confirmation['reference']);
++        $this->assertSame('250.00 EGP', $confirmation['price']);
++        $this->assertMatchesRegularExpression('/^\d{2}:\d{2}$/', (string) $confirmation['time']);
++        $this->assertNotSame('', (string) $confirmation['day']);
++
++        $text = (string) $confirmation['text'];
++
++        $this->assertStringContainsString(__('app.confirmation.title'), $text);
++        $this->assertStringContainsString(__('app.confirmation.name').': '.$context['patient_name'], $text);
++        $this->assertStringContainsString(__('app.confirmation.reference').': '.$reference, $text);
++        $this->assertStringContainsString(__('app.confirmation.price').': 250.00 EGP', $text);
++    }
++
++    public function test_nothing_is_written_while_the_switch_is_off(): void
++    {
++        app()->setLocale('ar');
++        config(['clinic.booking_confirmation.enabled' => false]);
++
++        $context = $this->context();
++        $this->book($context);
++
++        $this->assertArrayNotHasKey('confirmation', $this->bookedPayload());
++    }
++
++    public function test_the_whatsapp_link_carries_an_international_number_and_the_message(): void
++    {
++        app()->setLocale('ar');
++
++        $text = "تأكيد الحجز\nالاسم: منى";
++
++        $link = BookingConfirmation::waLink('01012345678', $text);
++
++        $this->assertNotNull($link);
++        $this->assertStringStartsWith('https://wa.me/201012345678?text=', (string) $link);
++        $this->assertStringContainsString(rawurlencode($text), (string) $link);
++
++        // Already international, and the trunk zero form of the same number.
++        $this->assertStringStartsWith('https://wa.me/201012345678', (string) BookingConfirmation::waLink('+20 101 234 5678', 'x'));
++        $this->assertStringStartsWith('https://wa.me/201012345678', (string) BookingConfirmation::waLink('00201012345678', 'x'));
++
++        // No usable number is no link at all, and the button is not drawn.
++        $this->assertNull(BookingConfirmation::waLink(null, 'x'));
++        $this->assertNull(BookingConfirmation::waLink('', 'x'));
++        $this->assertNull(BookingConfirmation::waLink('12345', 'x'));
++    }
++
++    /**
++     * @param  array<string, string>  $context
++     */
++    private function book(array $context): void
++    {
++        $result = app(BookingService::class)->book(
++            $context['provider'],
++            $context['slot'],
++            $context['patient'],
++            $context['patient_user'],
++            'confirmation-key',
++        );
++
++        $this->assertTrue($result->isSuccess());
++    }
++
++    /**
++     * @return array<string, mixed>
++     */
++    private function bookedPayload(): array
++    {
++        $payload = DB::table('outbox_events')
++            ->where('event_type', 'appointment.booked')
++            ->orderByDesc('created_at')
++            ->value('payload');
++
++        $this->assertIsString($payload);
++
++        /** @var array<string, mixed> $decoded */
++        $decoded = json_decode((string) $payload, true, 512, JSON_THROW_ON_ERROR);
++
++        return $decoded;
++    }
++
++    /**
++     * @return array<string, string>
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctorUser = $this->makeUser();
++        $doctor = $this->makeDoctorProfile($doctorUser);
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++        $this->makeSchedule($provider, $offering, 1);
++        $slot = $this->makeSlot(
++            $provider,
++            $branch,
++            $offering,
++            1,
++            CarbonImmutable::now('Africa/Cairo')->addDays(2)->setTime(11, 0)->utc()->toDateTimeString(),
++        );
++
++        $patientUser = $this->makeUser();
++        $patient = $this->makePatient($patientUser);
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'slot' => $slot,
++            'patient' => $patient,
++            'patient_user' => $patientUser,
++            'patient_name' => 'Fixture Patient',
++            'doctor_name' => (string) DB::table('users')->where('id', $doctorUser)->value('name'),
++            'branch_name' => (string) DB::table('branches')->where('id', $branch)->value('name'),
++        ];
++    }
++}
+diff --git a/tests/Feature/Security/SurfaceScopingTest.php b/tests/Feature/Security/SurfaceScopingTest.php
+new file mode 100644
+index 0000000..6b49107
+--- /dev/null
++++ b/tests/Feature/Security/SurfaceScopingTest.php
+@@ -0,0 +1,419 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Security;
++
++use App\Booking\BookingService;
++use App\Http\Controllers\Api\MarketplaceController;
++use App\Livewire\ReceptionBooking;
++use App\Models\User;
++use App\Payments\ObligationService;
++use App\Scheduling\DoctorApology;
++use App\Scheduling\ScheduleRefused;
++use App\Services\TreatmentPlans;
++use App\Support\Money;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use InvalidArgumentException;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * One centre's screen does not reach into another's, and a price is not a float.
++ *
++ * Every case here is a finding from the independent review of the web surface: a plan
++ * screen that read any patient, a plan that charged a stranger, a desk that booked into
++ * any branch, a visit whose money was re-pointed, and money read through a float.
++ */
++final class SurfaceScopingTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_a_doctor_of_another_centre_cannot_open_the_plan_screen(): void
++    {
++        $mine = $this->centre();
++        $theirs = $this->centre();
++
++        $this->actingAs(User::query()->findOrFail($theirs['doctor_user']));
++
++        $this->get(route('doctor.plan', ['provider' => $mine['provider'], 'patient' => $mine['patient']]))
++            ->assertForbidden();
++    }
++
++    public function test_the_plan_screen_does_not_draw_a_patient_the_centre_never_saw(): void
++    {
++        $mine = $this->centre();
++        $stranger = $this->makePatient();
++
++        $this->actingAs(User::query()->findOrFail($mine['doctor_user']));
++
++        $this->get(route('doctor.plan', ['provider' => $mine['provider'], 'patient' => $stranger]))
++            ->assertNotFound();
++    }
++
++    public function test_a_plan_is_not_opened_for_a_patient_with_no_visit_here(): void
++    {
++        $mine = $this->centre();
++        $stranger = $this->makePatient();
++
++        $this->assertRefused(
++            'patient_not_on_provider',
++            fn () => app(TreatmentPlans::class)->open(
++                $mine['provider'],
++                $stranger,
++                $mine['doctor'],
++                $mine['branch'],
++                $mine['doctor_user'],
++            ),
++        );
++    }
++
++    public function test_a_doctor_does_not_move_another_doctors_item(): void
++    {
++        $mine = $this->centre();
++        $other = $this->centre();
++        $plans = app(TreatmentPlans::class);
++
++        $plan = $plans->open($mine['provider'], $mine['patient'], $mine['doctor'], $mine['branch'], $mine['doctor_user']);
++        $item = $plans->addItem($mine['provider'], $plan, ['provider_service_id' => $mine['service']]);
++
++        $this->assertRefused(
++            'item_not_your_plan',
++            fn () => $plans->setItemStatus($mine['provider'], $item, 'completed', $other['doctor']),
++        );
++
++        $this->assertSame('planned', (string) DB::table('treatment_plan_items')->where('id', $item)->value('status'));
++    }
++
++    public function test_a_visit_that_holds_money_is_not_moved_onto_an_item(): void
++    {
++        $mine = $this->centre();
++        $plans = app(TreatmentPlans::class);
++
++        $plan = $plans->open($mine['provider'], $mine['patient'], $mine['doctor'], $mine['branch'], $mine['doctor_user']);
++        $item = $plans->addItem($mine['provider'], $plan, ['provider_service_id' => $mine['service']]);
++
++        $visit = $this->makeAppointment(
++            $mine['provider'],
++            $mine['branch'],
++            $mine['offering'],
++            $mine['doctor'],
++            $mine['patient'],
++            null,
++            CarbonImmutable::now('Africa/Cairo')->addDays(3)->utc()->toDateTimeString(),
++            CarbonImmutable::now('Africa/Cairo')->addDays(3)->addMinutes(30)->utc()->toDateTimeString(),
++        );
++
++        $obligation = $this->obligation($mine['provider'], $visit, 25000);
++
++        app(ObligationService::class)->record(
++            $mine['provider'],
++            $obligation,
++            ObligationService::PAYMENT,
++            25000,
++            'cash',
++            $mine['doctor_user'],
++            'paid-visit',
++        );
++
++        $this->assertRefused(
++            'appointment_money_taken',
++            fn () => $plans->attachAppointment($mine['provider'], $visit, $item),
++        );
++
++        $this->assertNull(DB::table('appointments')->where('id', $visit)->value('plan_item_id'));
++    }
++
++    public function test_a_visit_is_linked_to_one_item_once(): void
++    {
++        $mine = $this->centre();
++        $plans = app(TreatmentPlans::class);
++
++        $plan = $plans->open($mine['provider'], $mine['patient'], $mine['doctor'], $mine['branch'], $mine['doctor_user']);
++        $first = $plans->addItem($mine['provider'], $plan, ['provider_service_id' => $mine['service']]);
++        $second = $plans->addItem($mine['provider'], $plan, ['provider_service_id' => $mine['service']]);
++
++        $visit = $this->makeAppointment(
++            $mine['provider'],
++            $mine['branch'],
++            $mine['offering'],
++            $mine['doctor'],
++            $mine['patient'],
++            null,
++            CarbonImmutable::now('Africa/Cairo')->addDays(4)->utc()->toDateTimeString(),
++            CarbonImmutable::now('Africa/Cairo')->addDays(4)->addMinutes(30)->utc()->toDateTimeString(),
++        );
++
++        $plans->attachAppointment($mine['provider'], $visit, $first);
++
++        $this->assertRefused(
++            'appointment_already_linked',
++            fn () => $plans->attachAppointment($mine['provider'], $visit, $second),
++        );
++    }
++
++    public function test_a_cancelled_item_cannot_be_collected(): void
++    {
++        $mine = $this->centre();
++        $plans = app(TreatmentPlans::class);
++
++        $plan = $plans->open($mine['provider'], $mine['patient'], $mine['doctor'], $mine['branch'], $mine['doctor_user']);
++        $item = $plans->addItem($mine['provider'], $plan, ['provider_service_id' => $mine['service'], 'price_minor' => 40000]);
++
++        $obligation = (string) DB::table('payment_obligations')->where('plan_item_id', $item)->value('id');
++        $this->assertNotSame('', $obligation);
++
++        $plans->setItemStatus($mine['provider'], $item, 'cancelled', $mine['doctor']);
++
++        $this->assertSame('void', (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'));
++
++        $outcome = app(ObligationService::class)->record(
++            $mine['provider'],
++            $obligation,
++            ObligationService::PAYMENT,
++            40000,
++            'cash',
++            $mine['doctor_user'],
++            'cancelled-item',
++        );
++
++        $this->assertSame('conflict', $outcome->state);
++        $this->assertSame('obligation_void', $outcome->reason);
++    }
++
++    public function test_the_desk_cannot_pick_a_patient_of_another_centre(): void
++    {
++        $mine = $this->centre();
++        $theirs = $this->centre();
++
++        $this->actingAs(User::query()->findOrFail($mine['desk_user']));
++
++        Livewire::test(ReceptionBooking::class, ['provider' => $mine['provider'], 'branch' => $mine['branch']])
++            ->call('choosePatient', $theirs['patient'])
++            ->assertSet('patientId', null);
++    }
++
++    public function test_the_booking_page_is_the_branch_the_member_works_at(): void
++    {
++        $mine = $this->centre();
++        $this->actingAs(User::query()->findOrFail($mine['desk_user']));
++
++        $this->get(route('desk.booking', ['provider' => $mine['provider'], 'branch' => $mine['branch']]))
++            ->assertOk();
++
++        $this->get(route('desk.booking', ['provider' => $mine['provider'], 'branch' => $mine['other_branch']]))
++            ->assertForbidden();
++    }
++
++    public function test_a_treatment_is_not_booked_as_a_visit(): void
++    {
++        $mine = $this->centre();
++        DB::table('provider_services')->where('id', $mine['service'])->update(['kind' => 'treatment']);
++
++        $result = app(BookingService::class)->book(
++            $mine['provider'],
++            $mine['slot'],
++            $mine['patient'],
++            $mine['patient_user'],
++            'treatment-kind',
++        );
++
++        $this->assertSame('conflict', $result->status);
++        $this->assertSame('service_requires_doctor', $result->reason);
++    }
++
++    public function test_the_marketplace_lists_only_what_a_patient_may_book(): void
++    {
++        $mine = $this->centre();
++
++        $treatment = $this->makeService($mine['provider'], 'FILLING');
++        DB::table('provider_services')->where('id', $treatment)->update(['kind' => 'treatment']);
++        $this->makeOffering($mine['provider'], $mine['branch'], $mine['doctor'], $treatment);
++
++        /** @var array<string, mixed> $body */
++        $body = json_decode(
++            (string) app(MarketplaceController::class)->offerings($mine['provider'])->getContent(),
++            true,
++            512,
++            JSON_THROW_ON_ERROR,
++        );
++
++        /** @var array<int, array<string, mixed>> $offerings */
++        $offerings = $body['offerings'];
++
++        $this->assertCount(1, $offerings);
++        $this->assertSame('direct', $offerings[0]['kind']);
++    }
++
++    public function test_an_apology_refuses_an_offering_of_another_centre(): void
++    {
++        $mine = $this->centre();
++        $theirs = $this->centre();
++
++        $this->expectException(ScheduleRefused::class);
++
++        app(DoctorApology::class)->record(
++            $mine['provider'],
++            $theirs['offering'],
++            $mine['doctor_user'],
++            'doctor',
++            CarbonImmutable::now('Africa/Cairo')->addDay()->startOfDay(),
++            CarbonImmutable::now('Africa/Cairo')->addDay()->endOfDay(),
++            null,
++        );
++    }
++
++    public function test_a_branch_manager_sets_that_branch_hours_and_no_other(): void
++    {
++        $mine = $this->centre();
++
++        $manager = $this->makeUser();
++        $membership = $this->makeMembership($mine['provider'], $manager);
++        $this->grantOn($mine['provider'], $membership, 'staff', $mine['branch']);
++
++        $this->actingAs(User::query()->findOrFail($manager));
++
++        $this->get(route('schedule', ['provider' => $mine['provider'], 'offering' => $mine['offering']]))
++            ->assertOk();
++
++        $this->get(route('schedule', ['provider' => $mine['provider'], 'offering' => $mine['other_offering']]))
++            ->assertForbidden();
++    }
++
++    public function test_a_price_is_read_exactly_and_never_through_a_float(): void
++    {
++        $this->assertSame(1999, Money::toMinor('19.99'));
++        $this->assertSame(125050, Money::toMinor('1,250.50'));
++        $this->assertSame(100000, Money::toMinor('1000'));
++        $this->assertSame(1050, Money::toMinor('10.5'));
++        $this->assertNull(Money::toMinor('10.555'));
++        $this->assertNull(Money::toMinor('abc'));
++        $this->assertNull(Money::toMinor(''));
++    }
++
++    /**
++     * @param  callable(): mixed  $work
++     */
++    private function assertRefused(string $reason, callable $work): void
++    {
++        try {
++            $work();
++        } catch (InvalidArgumentException $refused) {
++            $this->assertSame($reason, $refused->getMessage());
++
++            return;
++        }
++
++        $this->fail('The work was not refused: '.$reason);
++    }
++
++    /**
++     * A capability that holds at one branch only.
++     */
++    private function grantOn(string $provider, string $membership, string $capability, string $branch): void
++    {
++        DB::table('provider_capability_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'membership_id' => $membership,
++            'capability' => $capability,
++            'branch_id' => $branch,
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++    }
++
++    private function obligation(string $provider, string $appointment, int $amountMinor): string
++    {
++        $id = (string) Str::uuid();
++
++        DB::table('payment_obligations')->insert([
++            'id' => $id,
++            'provider_id' => $provider,
++            'appointment_id' => $appointment,
++            'plan_item_id' => null,
++            'amount_minor' => $amountMinor,
++            'currency' => 'EGP',
++            'collection_policy' => 'pay_at_clinic',
++            'price_minor' => $amountMinor,
++            'state' => 'unpaid',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $id;
++    }
++
++    /**
++     * One centre with a doctor, a desk clerk, a patient with a visit, and a second branch.
++     *
++     * @return array<string, string>
++     */
++    private function centre(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider, 'MAIN');
++        $otherBranch = $this->makeBranch($provider, 'SECOND');
++        $service = $this->makeService($provider);
++        $offering = $this->makeOffering($provider, $branch, $this->makeDoctorProfile(), $service);
++
++        $doctor = (string) DB::table('doctor_service_branches')->where('id', $offering)->value('doctor_profile_id');
++        $doctorUser = (string) DB::table('doctor_profiles')->where('id', $doctor)->value('user_id');
++
++        $doctorMembership = $this->makeMembership($provider, $doctorUser);
++        $this->makeCapabilityGrant($provider, $doctorMembership, 'clinical');
++
++        $deskUser = $this->makeUser();
++        $deskMembership = $this->makeMembership($provider, $deskUser);
++        // The grant is this branch's, which is how a desk clerk is actually employed.
++        $this->grantOn($provider, $deskMembership, 'operations', $branch);
++
++        $patientUser = $this->makeUser();
++        $patient = $this->makePatient($patientUser);
++
++        $this->makeAppointment(
++            $provider,
++            $branch,
++            $offering,
++            $doctor,
++            $patient,
++            null,
++            CarbonImmutable::now('Africa/Cairo')->subDays(2)->utc()->toDateTimeString(),
++            CarbonImmutable::now('Africa/Cairo')->subDays(2)->addMinutes(30)->utc()->toDateTimeString(),
++        );
++
++        $otherOffering = $this->makeOffering($provider, $otherBranch, $doctor, $service);
++
++        $schedule = $this->makeSchedule($provider, $offering, 1);
++        $slot = $this->makeSlot(
++            $provider,
++            $branch,
++            $offering,
++            1,
++            CarbonImmutable::now('Africa/Cairo')->addDays(2)->setTime(10, 0)->utc()->toDateTimeString(),
++        );
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'other_branch' => $otherBranch,
++            'service' => $service,
++            'offering' => $offering,
++            'other_offering' => $otherOffering,
++            'schedule' => $schedule,
++            'slot' => $slot,
++            'doctor' => $doctor,
++            'doctor_user' => $doctorUser,
++            'desk_user' => $deskUser,
++            'patient' => $patient,
++            'patient_user' => $patientUser,
++        ];
++    }
++}

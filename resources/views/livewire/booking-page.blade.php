@@ -99,14 +99,36 @@
                     <div class="card-body">
                         <div class="chips">
                             @foreach ($slots as $slot)
-                                <button data-guard wire:target="book"
-                                    type="button"
-                                    class="chip"
-                                    wire:key="slot-{{ $slot['id'] }}"
-                                    wire:click="book('{{ $slot['id'] }}')"
-                                    wire:loading.attr="disabled"
-                                >{{ $slot['label'] ?? $slot['starts_at'] ?? $slot['id'] }}</button>
+                                {{-- A time already taken keeps its place and goes dark, so the
+                                     day reads as full rather than as empty. --}}
+                                @if (($slot['state'] ?? 'available') === 'booked')
+                                    <button type="button" class="chip chip-slot is-booked"
+                                        wire:key="slot-{{ $slot['id'] }}"
+                                        disabled aria-disabled="true"
+                                    >{{ $slot['label'] ?? $slot['starts_at'] ?? $slot['id'] }}
+                                        <span class="tag">{{ __('app.booking.state_booked') }}</span></button>
+                                @else
+                                    <button data-guard wire:target="selectSlot"
+                                        type="button"
+                                        @class(['chip', 'chip-slot', 'is-on' => $selectedSlot === $slot['id']])
+                                        wire:key="slot-{{ $slot['id'] }}"
+                                        wire:click="selectSlot('{{ $slot['id'] }}')"
+                                        wire:loading.attr="disabled"
+                                    >{{ $slot['label'] ?? $slot['starts_at'] ?? $slot['id'] }}</button>
+                                @endif
                             @endforeach
+                        </div>
+
+                        {{-- The one brand-coloured control on the page: the press that
+                             turns a picked hour into a booking. --}}
+                        <div class="form-actions" style="margin-top:14px;">
+                            <button data-guard wire:target="book"
+                                type="button"
+                                class="btn btn-primary"
+                                wire:click="book"
+                                @if ($selectedSlot === null) disabled @endif
+                                wire:loading.attr="disabled"
+                            >{{ __('app.booking.confirm_time') }}</button>
                         </div>
                     </div>
                 @endif

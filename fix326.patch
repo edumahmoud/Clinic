@@ -1,0 +1,2349 @@
+diff --git a/app/Auth/Credentials.php b/app/Auth/Credentials.php
+index 4fa0a27..bf02f2d 100644
+--- a/app/Auth/Credentials.php
++++ b/app/Auth/Credentials.php
+@@ -26,7 +26,7 @@ public function authenticate(string $email, string $password, ?string $ip): User
+ 
+         if (RateLimiter::tooManyAttempts($key, 5)) {
+             throw ValidationException::withMessages([
+-                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.',
++                'email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($key)]),
+             ])->status(429);
+         }
+ 
+@@ -36,13 +36,13 @@ public function authenticate(string $email, string $password, ?string $ip): User
+             RateLimiter::hit($key, 60);
+ 
+             throw ValidationException::withMessages([
+-                'email' => 'The provided credentials are incorrect.',
++                'email' => __('auth.failed'),
+             ]);
+         }
+ 
+         if ($user->account_status !== 'active') {
+             throw ValidationException::withMessages([
+-                'email' => 'This account is not active.',
++                'email' => __('auth.inactive'),
+             ])->status(403);
+         }
+ 
+diff --git a/app/Http/Controllers/Api/AppointmentController.php b/app/Http/Controllers/Api/AppointmentController.php
+index 27921ef..c80b0b9 100644
+--- a/app/Http/Controllers/Api/AppointmentController.php
++++ b/app/Http/Controllers/Api/AppointmentController.php
+@@ -40,7 +40,7 @@ public function store(CreateAppointmentRequest $request): JsonResponse
+         $slot = DB::table('appointment_slots')->where('id', $slotId)->first();
+ 
+         if ($slot === null) {
+-            throw new NotFoundHttpException('Slot not found.');
++            throw new NotFoundHttpException(__('errors.not_found.slot'));
+         }
+ 
+         /** @var array<string, mixed> $slotRow */
+@@ -50,7 +50,7 @@ public function store(CreateAppointmentRequest $request): JsonResponse
+         $patient = DB::table('patients')->where('id', $patientId)->first();
+ 
+         if ($patient === null) {
+-            throw new NotFoundHttpException('Patient not found.');
++            throw new NotFoundHttpException(__('errors.not_found.patient'));
+         }
+ 
+         /** @var array<string, mixed> $patientRow */
+@@ -195,7 +195,7 @@ private function appointment(string $appointmentId): array
+         $record = DB::table('appointments')->where('id', $appointmentId)->first();
+ 
+         if ($record === null) {
+-            throw new NotFoundHttpException('Appointment not found.');
++            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+         }
+ 
+         /** @var array<string, mixed> $row */
+diff --git a/app/Http/Controllers/Api/AuthController.php b/app/Http/Controllers/Api/AuthController.php
+index d5aea9f..769d35a 100644
+--- a/app/Http/Controllers/Api/AuthController.php
++++ b/app/Http/Controllers/Api/AuthController.php
+@@ -140,7 +140,7 @@ public function changePassword(Request $request): JsonResponse
+         ]);
+ 
+         if ($user->password === null || Hash::check((string) $data['current_password'], (string) $user->password) === false) {
+-            throw ValidationException::withMessages(['current_password' => 'current_password_invalid']);
++            throw ValidationException::withMessages(['current_password' => __('auth.password')]);
+         }
+ 
+         // The temporary password is half of the first sign-in, not all of it: an account
+@@ -149,7 +149,7 @@ public function changePassword(Request $request): JsonResponse
+             return response()->json([
+                 'reason' => 'phone_unverified',
+                 'next' => AccountOnboarding::PHONE,
+-                'message' => 'Confirm the mobile number on this account first.',
++                'message' => __('errors.confirm_phone'),
+             ], 403);
+         }
+ 
+@@ -183,7 +183,7 @@ private function attempt(Request $request): User
+ 
+         if (RateLimiter::tooManyAttempts($key, 5)) {
+             throw ValidationException::withMessages([
+-                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.',
++                'email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($key)]),
+             ])->status(429);
+         }
+ 
+@@ -193,13 +193,13 @@ private function attempt(Request $request): User
+             RateLimiter::hit($key, 60);
+ 
+             throw ValidationException::withMessages([
+-                'email' => 'The provided credentials are incorrect.',
++                'email' => __('auth.failed'),
+             ]);
+         }
+ 
+         if ($user->account_status !== 'active') {
+             throw ValidationException::withMessages([
+-                'email' => 'This account is not active.',
++                'email' => __('auth.inactive'),
+             ])->status(403);
+         }
+ 
+diff --git a/app/Http/Controllers/Api/MarketplaceController.php b/app/Http/Controllers/Api/MarketplaceController.php
+index cbdca5a..4b7e218 100644
+--- a/app/Http/Controllers/Api/MarketplaceController.php
++++ b/app/Http/Controllers/Api/MarketplaceController.php
+@@ -374,7 +374,7 @@ public function availability(
+         $record = DB::table('doctor_service_branches')->where('id', $offering)->first();
+ 
+         if ($record === null) {
+-            throw new NotFoundHttpException('Offering not found.');
++            throw new NotFoundHttpException(__('errors.not_found.offering'));
+         }
+ 
+         /** @var array<string, mixed> $row */
+@@ -402,13 +402,19 @@ public function availability(
+             ? null
+             : DB::table('branches')->where('id', $branchId)->value('name');
+ 
+-        $slots = $availability->forOffering($providerId, $offering, $from, $to)
+-            ->map(static fn (array $slot): array => $slot + [
+-                'branch_id' => $branchId,
+-                'branch_name' => $branchName === null ? null : (string) $branchName,
+-            ])
+-            ->values()
+-            ->all();
++        // Every slot the published week holds, each with its own state. `slots` stays the
++        // bookable ones so a client that only books keeps working; `unavailable_slots`
++        // carries the rest with the machine-readable reason, so nobody has to guess why
++        // a time cannot be taken.
++        $times = $availability->timesFor($providerId, $offering, $from, $to);
++
++        $place = static fn (array $slot): array => $slot + [
++            'branch_id' => $branchId,
++            'branch_name' => $branchName === null ? null : (string) $branchName,
++        ];
++
++        $slots = $times->where('state', Availability::STATE_AVAILABLE)->map($place)->values()->all();
++        $unavailable = $times->where('state', '!=', Availability::STATE_AVAILABLE)->map($place)->values()->all();
+ 
+         return response()->json([
+             'offering_id' => $offering,
+@@ -419,6 +425,7 @@ public function availability(
+             'from' => $request->from(),
+             'to' => $request->to(),
+             'slots' => $slots,
++            'unavailable_slots' => $unavailable,
+         ]);
+     }
+ 
+diff --git a/app/Http/Controllers/Api/PatientAppointmentController.php b/app/Http/Controllers/Api/PatientAppointmentController.php
+index d970281..349de43 100644
+--- a/app/Http/Controllers/Api/PatientAppointmentController.php
++++ b/app/Http/Controllers/Api/PatientAppointmentController.php
+@@ -153,7 +153,7 @@ public function show(Request $request, string $appointment): JsonResponse
+             ]);
+ 
+         if ($record === null) {
+-            throw new NotFoundHttpException('Appointment not found.');
++            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+         }
+ 
+         $row = (array) $record;
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index 06acf6d..577b6d9 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -299,14 +299,14 @@ private function photoUrl(mixed $path): ?string
+     private function messageFor(string $reason): string
+     {
+         return match ($reason) {
+-            'phone_invalid' => 'That mobile number is not valid.',
+-            'phone_taken' => 'That mobile number already has an account. Sign in instead.',
+-            'credentials_invalid' => 'The mobile number or the password is incorrect.',
+-            'account_inactive' => 'This account is not active.',
+-            'staff_account' => 'This account signs in on the clinic website.',
+-            'too_many_attempts' => 'Too many attempts. Try again later.',
+-            'registration_failed' => 'The account could not be created.',
+-            default => 'The request was refused.',
++            'phone_invalid' => __('errors.patient.phone_invalid'),
++            'phone_taken' => __('errors.patient.phone_taken'),
++            'credentials_invalid' => __('errors.patient.credentials_invalid'),
++            'account_inactive' => __('errors.patient.account_inactive'),
++            'staff_account' => __('errors.patient.staff_account'),
++            'too_many_attempts' => __('errors.patient.too_many_attempts'),
++            'registration_failed' => __('errors.patient.registration_failed'),
++            default => __('errors.patient.other'),
+         };
+     }
+ 
+diff --git a/app/Http/Controllers/Api/PatientProfileController.php b/app/Http/Controllers/Api/PatientProfileController.php
+index e938f85..2e6edd4 100644
+--- a/app/Http/Controllers/Api/PatientProfileController.php
++++ b/app/Http/Controllers/Api/PatientProfileController.php
+@@ -316,7 +316,7 @@ public function showPhoto(string $patient): Response
+         $row = DB::table('patient_photos')->where('patient_id', $patient)->first();
+ 
+         if ($row === null) {
+-            throw new NotFoundHttpException('Photo not found.');
++            throw new NotFoundHttpException(__('errors.not_found.photo'));
+         }
+ 
+         /** @var array<string, mixed> $photo */
+diff --git a/app/Http/Controllers/Api/PaymentController.php b/app/Http/Controllers/Api/PaymentController.php
+index b8dc128..f5e6f32 100644
+--- a/app/Http/Controllers/Api/PaymentController.php
++++ b/app/Http/Controllers/Api/PaymentController.php
+@@ -39,7 +39,7 @@ public function showForPatient(Request $request, string $appointment): JsonRespo
+             ->first(['appointments.provider_id', 'appointments.plan_item_id']);
+ 
+         if ($visit === null) {
+-            throw new NotFoundHttpException('Obligation not found.');
++            throw new NotFoundHttpException(__('errors.not_found.obligation'));
+         }
+ 
+         /** @var array<string, mixed> $row */
+@@ -63,7 +63,7 @@ public function showForPatient(Request $request, string $appointment): JsonRespo
+         }
+ 
+         if ($record === null) {
+-            throw new NotFoundHttpException('Obligation not found.');
++            throw new NotFoundHttpException(__('errors.not_found.obligation'));
+         }
+ 
+         /** @var array<string, mixed> $obligation */
+@@ -149,7 +149,7 @@ private function authorizeBranch(Request $request, string $provider, string $obl
+             ->value('appointments.branch_id');
+ 
+         if ($branchId === null) {
+-            throw new NotFoundHttpException('Obligation not found.');
++            throw new NotFoundHttpException(__('errors.not_found.obligation'));
+         }
+ 
+         abort_unless(
+diff --git a/app/Http/Controllers/Api/ProviderAppointmentController.php b/app/Http/Controllers/Api/ProviderAppointmentController.php
+index 3da7e4b..1c2d100 100644
+--- a/app/Http/Controllers/Api/ProviderAppointmentController.php
++++ b/app/Http/Controllers/Api/ProviderAppointmentController.php
+@@ -118,7 +118,7 @@ public function transition(AppointmentTransitionRequest $request, string $provid
+             ->value('branch_id');
+ 
+         if ($branchId === null && ! DB::table('appointments')->where('provider_id', $provider)->where('id', $appointment)->exists()) {
+-            throw new NotFoundHttpException('Appointment not found.');
++            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+         }
+ 
+         // The branch that matters is the appointment's, not the one the client named.
+diff --git a/app/Http/Controllers/Api/ProviderLogoController.php b/app/Http/Controllers/Api/ProviderLogoController.php
+index 7f3e27f..f765633 100644
+--- a/app/Http/Controllers/Api/ProviderLogoController.php
++++ b/app/Http/Controllers/Api/ProviderLogoController.php
+@@ -23,7 +23,7 @@ public function show(string $provider): Response
+         $row = DB::table('provider_logos')->where('provider_id', $provider)->first();
+ 
+         if ($row === null) {
+-            throw new NotFoundHttpException('Logo not found.');
++            throw new NotFoundHttpException(__('errors.not_found.logo'));
+         }
+ 
+         /** @var array<string, mixed> $logo */
+diff --git a/app/Http/Controllers/Api/ServicePhotoController.php b/app/Http/Controllers/Api/ServicePhotoController.php
+index 87a9641..e095a91 100644
+--- a/app/Http/Controllers/Api/ServicePhotoController.php
++++ b/app/Http/Controllers/Api/ServicePhotoController.php
+@@ -23,7 +23,7 @@ public function show(string $service): Response
+         $row = DB::table('service_photos')->where('provider_service_id', $service)->first();
+ 
+         if ($row === null) {
+-            throw new NotFoundHttpException('Photo not found.');
++            throw new NotFoundHttpException(__('errors.not_found.photo'));
+         }
+ 
+         /** @var array<string, mixed> $photo */
+diff --git a/app/Http/Controllers/ReceiptController.php b/app/Http/Controllers/ReceiptController.php
+index 03eeee8..643cfb5 100644
+--- a/app/Http/Controllers/ReceiptController.php
++++ b/app/Http/Controllers/ReceiptController.php
+@@ -76,7 +76,7 @@ public function show(Request $request, string $provider, string $appointment): R
+             ]);
+ 
+         if ($record === null) {
+-            throw new NotFoundHttpException('Appointment not found.');
++            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+         }
+ 
+         /** @var array<string, mixed> $row */
+diff --git a/app/Http/Middleware/EnsureAccountIsActive.php b/app/Http/Middleware/EnsureAccountIsActive.php
+index d2f2f50..72b79e8 100644
+--- a/app/Http/Middleware/EnsureAccountIsActive.php
++++ b/app/Http/Middleware/EnsureAccountIsActive.php
+@@ -29,7 +29,7 @@ public function handle(Request $request, Closure $next): Response
+         $user->tokens()->delete();
+ 
+         return response()->json([
+-            'message' => 'This account is not active.',
++            'message' => __('errors.account_inactive'),
+             'reason' => 'account_not_active',
+         ], 401);
+     }
+diff --git a/app/Http/Middleware/EnsurePasswordIsFresh.php b/app/Http/Middleware/EnsurePasswordIsFresh.php
+index 1ec3b04..7b317db 100644
+--- a/app/Http/Middleware/EnsurePasswordIsFresh.php
++++ b/app/Http/Middleware/EnsurePasswordIsFresh.php
+@@ -58,8 +58,8 @@ public function handle(Request $request, Closure $next): Response
+                     'reason' => $owesPhone ? 'phone_unverified' : 'password_change_required',
+                     'next' => $next,
+                     'message' => $owesPhone
+-                        ? 'Confirm the mobile number on this account before using it.'
+-                        : 'Change the temporary password before using this account.',
++                        ? __('errors.confirm_phone')
++                        : __('errors.change_temp_password'),
+                 ], 403);
+             }
+ 
+diff --git a/app/Http/Requests/AppointmentTransitionRequest.php b/app/Http/Requests/AppointmentTransitionRequest.php
+index 44cbe37..d02e6c4 100644
+--- a/app/Http/Requests/AppointmentTransitionRequest.php
++++ b/app/Http/Requests/AppointmentTransitionRequest.php
+@@ -39,7 +39,7 @@ function (Validator $validator): void {
+                 $action = (string) $this->route('action');
+ 
+                 if (! AppointmentTransitions::exists($action)) {
+-                    $validator->errors()->add('action', 'Unknown appointment transition.');
++                    $validator->errors()->add('action', __('errors.unknown_transition'));
+ 
+                     return;
+                 }
+diff --git a/app/Http/Requests/ReportRangeRequest.php b/app/Http/Requests/ReportRangeRequest.php
+index faee978..6a869a8 100644
+--- a/app/Http/Requests/ReportRangeRequest.php
++++ b/app/Http/Requests/ReportRangeRequest.php
+@@ -45,7 +45,7 @@ function (Validator $validator): void {
+                 $to = (string) $this->input('to', '');
+ 
+                 if ($from !== '' && $to !== '' && $to < $from) {
+-                    $validator->errors()->add('to', 'The end of the range cannot be before its start.');
++                    $validator->errors()->add('to', __('errors.range_end_before_start'));
+                 }
+             },
+         ];
+diff --git a/app/Livewire/BookingPage.php b/app/Livewire/BookingPage.php
+index e20703e..8d7a7f6 100644
+--- a/app/Livewire/BookingPage.php
++++ b/app/Livewire/BookingPage.php
+@@ -39,6 +39,9 @@ final class BookingPage extends Component
+ 
+     public ?string $reference = null;
+ 
++    /** The hour the patient picked, before they confirm it. */
++    public ?string $selectedSlot = null;
++
+     /** One key per page load: a retry of the same click is a replay, not a second booking. */
+     public string $idempotencyKey = '';
+ 
+@@ -74,8 +77,26 @@ public function selectOffering(string $offeringId): void
+         $this->offeringId = $offeringId;
+     }
+ 
+-    public function book(string $slotId, BookingService $bookings): void
++    /**
++     * Pick an hour. Picking is not booking: the chip turns into the selected state and
++     * the confirm button books it, so a tap on the wrong time costs nothing.
++     */
++    public function selectSlot(string $slotId): void
++    {
++        $this->selectedSlot = $slotId;
++        $this->notice = null;
++        $this->refusal = null;
++    }
++
++    public function book(?string $slotId = null, ?BookingService $bookings = null): void
+     {
++        $bookings ??= app(BookingService::class);
++        $slotId ??= $this->selectedSlot ?? '';
++
++        if ($slotId === '') {
++            return;
++        }
++
+         $this->notice = null;
+         $this->refusal = null;
+         $this->reference = null;
+@@ -105,6 +126,7 @@ public function book(string $slotId, BookingService $bookings): void
+         );
+ 
+         if ($result->isSuccess()) {
++            $this->selectedSlot = null;
+             $this->reference = $result->reference;
+             $this->notice = __('app.booking.booked');
+ 
+@@ -188,7 +210,11 @@ public function render(): mixed
+     }
+ 
+     /**
+-     * @return array<int, array{id: string, label: string}>
++     * The offering's times for the week ahead, each with the state the API gives it:
++     * available, booked, or unavailable with a reason. The page draws the three
++     * differently instead of pretending a full day is empty.
++     *
++     * @return array<int, array{id: string, label: string, state: string, reason: string|null}>
+      */
+     private function slots(): array
+     {
+@@ -205,13 +231,18 @@ private function slots(): array
+         $to = $from->addDays(7)->endOfDay();
+ 
+         return app(Availability::class)
+-            ->forOffering($this->provider, (string) $this->offeringId, $from->utc(), $to->utc())
++            ->timesFor($this->provider, (string) $this->offeringId, $from->utc(), $to->utc())
++            // The API keeps every state; the picker shows two of them. A time the doctor
++            // does not work is not a choice to grey out - it is not a time at all.
++            ->reject(static fn (array $slot): bool => $slot['state'] === Availability::STATE_UNAVAILABLE)
+             ->map(static function (array $slot) use ($timezone): array {
+                 $start = CarbonImmutable::parse($slot['starts_at'], 'UTC')->setTimezone($timezone);
+ 
+                 return [
+                     'id' => $slot['id'],
+                     'label' => $start->format('D d/m H:i'),
++                    'state' => $slot['state'],
++                    'reason' => $slot['reason'],
+                 ];
+             })
+             ->values()
+@@ -223,7 +254,7 @@ private function assertActiveProvider(): void
+         $status = DB::table('providers')->where('id', $this->provider)->value('status');
+ 
+         if ($status !== 'active') {
+-            throw new NotFoundHttpException('Provider not found.');
++            throw new NotFoundHttpException(__('errors.not_found.provider'));
+         }
+     }
+ }
+diff --git a/app/Livewire/Patient/PatientBook.php b/app/Livewire/Patient/PatientBook.php
+index 8fbf264..e7d6499 100644
+--- a/app/Livewire/Patient/PatientBook.php
++++ b/app/Livewire/Patient/PatientBook.php
+@@ -251,11 +251,14 @@ public function render(): mixed
+     }
+ 
+     /**
+-     * The next seven days of bookable times, grouped by day so the page shows a
++     * The next seven days of the doctor's times, grouped by day so the page shows a
+      * day at a time instead of one long run of timestamps.
+      *
++     * A taken time stays on the page and is drawn dark: a day that looks empty when it
++     * is full sends the patient back to the same time twice.
++     *
+      * @param  array<string, mixed>  $offering
+-     * @return array<int, array{day: string, label: string, slots: array<int, array{id: string, time: string, label: string}>}>
++     * @return array<int, array{day: string, label: string, slots: array<int, array{id: string, time: string, label: string, state: string, reason: string|null}>}>
+      */
+     private function slots(array $offering): array
+     {
+@@ -268,7 +271,10 @@ private function slots(array $offering): array
+         $grouped = [];
+ 
+         $candidates = app(Availability::class)
+-            ->forOffering($offering['provider_id'], $offering['id'], $from->utc(), $from->addDays(7)->endOfDay()->utc());
++            ->timesFor($offering['provider_id'], $offering['id'], $from->utc(), $from->addDays(7)->endOfDay()->utc())
++            // Only what exists and what is taken: a time outside the doctor's week is
++            // not a greyed choice, it is not on the page.
++            ->reject(static fn (array $slot): bool => $slot['state'] === Availability::STATE_UNAVAILABLE);
+ 
+         foreach ($candidates as $slot) {
+             $start = CarbonImmutable::parse($slot['starts_at'], 'UTC')->setTimezone($timezone);
+@@ -280,6 +286,8 @@ private function slots(array $offering): array
+                 'id' => (string) $slot['id'],
+                 'time' => $start->format('H:i'),
+                 'label' => $label,
++                'state' => $slot['state'],
++                'reason' => $slot['reason'],
+             ];
+         }
+ 
+diff --git a/app/Scheduling/Availability.php b/app/Scheduling/Availability.php
+index 0935670..c8e1434 100644
+--- a/app/Scheduling/Availability.php
++++ b/app/Scheduling/Availability.php
+@@ -4,21 +4,64 @@
+ 
+ namespace App\Scheduling;
+ 
++use App\Booking\BranchTime;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Support\Collection;
+ use Illuminate\Support\Facades\DB;
+ 
+ /**
+- * Reads bookable availability for one offering in one time window.
++ * What one offering's slots are, and why.
+  *
+- * One query, no per-slot lookups: the slots are filtered by status and by the
+- * absence of a live reservation in a single statement, so a hundred slots cost the
+- * same as one. Times are returned in UTC; the caller formats them in the branch
+- * timezone for display.
++ * Every slot the published week holds is answered with a state of its own - available,
++ * booked, or unavailable with a reason - so no screen and no client has to guess why a
++ * time cannot be taken. The rules are the booking path's own, read from the doctor's
++ * schedule: a slot outside the week the clinic published, inside a leave or apology,
++ * in the past, held by another patient, blocked by the doctor being busy elsewhere, or
++ * on a day that has reached the doctor's cap is never offered, and it says which of
++ * those it is.
++ *
++ * The answer is computed here rather than left to the caller: the API and the booking
++ * picker read the same function, so a page can never promise a time the desk refuses.
+  */
+ final class Availability
+ {
++    public const STATE_AVAILABLE = 'available';
++
++    public const STATE_BOOKED = 'booked';
++
++    public const STATE_UNAVAILABLE = 'unavailable';
++
++    /** A reason code travels with every unavailable slot; the client shows its own words. */
++    public const REASON_OUTSIDE_SCHEDULE = 'outside_schedule';
++
++    public const REASON_SCHEDULE_EXCEPTION = 'schedule_exception';
++
++    public const REASON_PAST = 'past';
++
++    public const REASON_HELD = 'held';
++
++    public const REASON_DAILY_CAP = 'daily_cap_reached';
++
++    public const REASON_DOCTOR_BUSY = 'doctor_busy';
++
++    public const REASON_CLOSED = 'closed';
++
++    /** Appointment statuses that hold a slot. */
++    private const LIVE_APPOINTMENT_STATUSES = [
++        'pending_approval',
++        'awaiting_payment',
++        'confirmed',
++        'checked_in',
++        'in_progress',
++        'completed',
++    ];
++
++    /** Reservation states that hold a slot. */
++    private const BLOCKING_RESERVATIONS = ['active_hold', 'active_approval_request', 'confirmed'];
++
+     /**
++     * The slots that can still be booked: what the booking path will accept.
++     *
+      * @return Collection<int, array{id: string, starts_at: string, ends_at: string}>
+      */
+     public function forOffering(
+@@ -27,52 +70,378 @@ public function forOffering(
+         CarbonImmutable $fromUtc,
+         CarbonImmutable $toUtc
+     ): Collection {
+-        return DB::table('appointment_slots as slots')
+-            ->where('slots.provider_id', $providerId)
+-            ->where('slots.offering_id', $offeringId)
+-            ->where('slots.status', 'open')
+-            // A slot belongs to one schedule version, and only the published version is
+-            // the doctor's current working week. A retired version's slots are history.
+-            ->whereExists(function ($query): void {
+-                $query->select(DB::raw('1'))
+-                    ->from('doctor_schedules as current')
+-                    ->whereColumn('current.provider_id', 'slots.provider_id')
+-                    ->whereColumn('current.offering_id', 'slots.offering_id')
+-                    ->whereColumn('current.schedule_version', 'slots.schedule_version')
+-                    ->where('current.status', 'published');
++        return $this->timesFor($providerId, $offeringId, $fromUtc, $toUtc)
++            ->where('state', self::STATE_AVAILABLE)
++            ->map(static fn (array $slot): array => [
++                'id' => $slot['id'],
++                'starts_at' => $slot['starts_at'],
++                'ends_at' => $slot['ends_at'],
++            ])
++            ->values();
++    }
++
++    /**
++     * Every slot the published week holds in the window, each with its own state.
++     *
++     * @return Collection<int, array{id: string, starts_at: string, ends_at: string, state: string, reason: string|null}>
++     */
++    public function timesFor(
++        string $providerId,
++        string $offeringId,
++        CarbonImmutable $fromUtc,
++        CarbonImmutable $toUtc
++    ): Collection {
++        $schedule = DB::table('doctor_schedules')
++            ->where('provider_id', $providerId)
++            ->where('offering_id', $offeringId)
++            ->where('status', 'published')
++            ->orderByDesc('schedule_version')
++            ->first();
++
++        // No published week means the clinic has not said when this doctor works, so
++        // there is nothing to offer - and nothing to explain either.
++        if ($schedule === null) {
++            return collect();
++        }
++
++        /** @var array<string, mixed> $scheduleRow */
++        $scheduleRow = (array) $schedule;
++        $scheduleId = (string) $scheduleRow['id'];
++        $version = (int) $scheduleRow['schedule_version'];
++        $timezone = (string) ($scheduleRow['timezone'] ?? 'Africa/Cairo');
++
++        $rows = DB::table('appointment_slots')
++            ->where('provider_id', $providerId)
++            ->where('offering_id', $offeringId)
++            ->where('schedule_version', $version)
++            ->whereBetween('starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
++            ->orderBy('starts_at')
++            ->get(['id', 'starts_at', 'ends_at', 'status']);
++
++        if ($rows->isEmpty()) {
++            return collect();
++        }
++
++        /** @var array<int, string> $slotIds */
++        $slotIds = $rows->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
++
++        $booked = array_flip(DB::table('appointments')
++            ->whereIn('slot_id', $slotIds)
++            ->whereIn('status', self::LIVE_APPOINTMENT_STATUSES)
++            ->pluck('slot_id')
++            ->map(static fn (mixed $id): string => (string) $id)
++            ->all());
++
++        $held = array_flip(DB::table('appointment_reservations')
++            ->whereIn('slot_id', $slotIds)
++            ->whereIn('state', self::BLOCKING_RESERVATIONS)
++            ->pluck('slot_id')
++            ->map(static fn (mixed $id): string => (string) $id)
++            ->all());
++
++        $rules = $this->rules($scheduleId);
++        $exceptions = $this->exceptions($providerId, $scheduleId);
++        $occupancy = $this->occupancy($providerId, $offeringId, $fromUtc, $toUtc);
++        $fullDays = $this->daysAtCap($providerId, $offeringId, $timezone, $fromUtc, $toUtc);
++
++        $now = CarbonImmutable::now('UTC');
++
++        return $rows->map(function (object $row) use (
++            $booked,
++            $held,
++            $rules,
++            $exceptions,
++            $occupancy,
++            $fullDays,
++            $timezone,
++            $now
++        ): array {
++            /** @var array<string, mixed> $data */
++            $data = (array) $row;
++            $id = (string) $data['id'];
++            $start = CarbonImmutable::parse((string) $data['starts_at'], 'UTC');
++            $end = CarbonImmutable::parse((string) $data['ends_at'], 'UTC');
++
++            [$state, $reason] = $this->stateOf($id, $start, $end, (string) $data['status'], $booked, $held, $rules, $exceptions, $occupancy, $fullDays, $timezone, $now);
++
++            return [
++                'id' => $id,
++                'starts_at' => (string) $data['starts_at'],
++                'ends_at' => (string) $data['ends_at'],
++                'state' => $state,
++                'reason' => $reason,
++            ];
++        });
++    }
++
++    /**
++     * One slot's answer. The order matters: a booked hour is booked whatever else is
++     * true of it, and a reason a person can act on comes before one they cannot.
++     *
++     * @param  array<string, int>  $booked
++     * @param  array<string, int>  $held
++     * @param  array<int, array{weekday: int, from: int, to: int, break_from: int|null, break_to: int|null}>  $rules
++     * @param  array<int, array{start: CarbonImmutable, end: CarbonImmutable}>  $exceptions
++     * @param  array<int, array{start: CarbonImmutable, end: CarbonImmutable}>  $occupancy
++     * @param  array<string, true>  $fullDays
++     * @return array{0: string, 1: string|null}
++     */
++    private function stateOf(
++        string $id,
++        CarbonImmutable $start,
++        CarbonImmutable $end,
++        string $status,
++        array $booked,
++        array $held,
++        array $rules,
++        array $exceptions,
++        array $occupancy,
++        array $fullDays,
++        string $timezone,
++        CarbonImmutable $now
++    ): array {
++        if (isset($booked[$id])) {
++            return [self::STATE_BOOKED, null];
++        }
++
++        if ($start->lessThanOrEqualTo($now)) {
++            return [self::STATE_UNAVAILABLE, self::REASON_PAST];
++        }
++
++        if (isset($held[$id])) {
++            return [self::STATE_UNAVAILABLE, self::REASON_HELD];
++        }
++
++        // The doctor's own week: a row that the published rules do not cover is not a
++        // time the doctor works, whoever wrote the row.
++        if (! $this->insideRules($start, $end, $rules, $timezone)) {
++            return [self::STATE_UNAVAILABLE, self::REASON_OUTSIDE_SCHEDULE];
++        }
++
++        foreach ($exceptions as $exception) {
++            if ($start->lessThan($exception['end']) && $end->greaterThan($exception['start'])) {
++                return [self::STATE_UNAVAILABLE, self::REASON_SCHEDULE_EXCEPTION];
++            }
++        }
++
++        foreach ($occupancy as $block) {
++            if ($start->lessThan($block['end']) && $end->greaterThan($block['start'])) {
++                return [self::STATE_UNAVAILABLE, self::REASON_DOCTOR_BUSY];
++            }
++        }
++
++        if ($status !== 'open') {
++            return [self::STATE_UNAVAILABLE, self::REASON_CLOSED];
++        }
++
++        $day = $start->setTimezone($timezone)->format('Y-m-d');
++
++        if (isset($fullDays[$day])) {
++            return [self::STATE_UNAVAILABLE, self::REASON_DAILY_CAP];
++        }
++
++        return [self::STATE_AVAILABLE, null];
++    }
++
++    /**
++     * Does this slot sit inside one of the published week's windows, clear of its break?
++     *
++     * @param  array<int, array{weekday: int, from: int, to: int, break_from: int|null, break_to: int|null}>  $rules
++     */
++    private function insideRules(CarbonImmutable $start, CarbonImmutable $end, array $rules, string $timezone): bool
++    {
++        // A published week always carries its windows - the catalogue refuses to publish
++        // an empty one - so this only answers for a schedule written by hand, where
++        // nothing contradicts the row.
++        if ($rules === []) {
++            return true;
++        }
++
++        $localStart = $start->setTimezone($timezone);
++        $localEnd = $end->setTimezone($timezone);
++        $weekday = (int) $localStart->dayOfWeek;
++        $from = $localStart->hour * 60 + $localStart->minute;
++        $to = $localEnd->hour * 60 + $localEnd->minute;
++
++        foreach ($rules as $rule) {
++            if ($rule['weekday'] !== $weekday) {
++                continue;
++            }
++
++            if ($from < $rule['from'] || $to > $rule['to']) {
++                continue;
++            }
++
++            $breakFrom = $rule['break_from'];
++            $breakTo = $rule['break_to'];
++
++            if ($breakFrom !== null && $breakTo !== null && $from < $breakTo && $to > $breakFrom) {
++                continue;
++            }
++
++            return true;
++        }
++
++        return false;
++    }
++
++    /**
++     * The published week's windows, in minutes of the day.
++     *
++     * @return array<int, array{weekday: int, from: int, to: int, break_from: int|null, break_to: int|null}>
++     */
++    private function rules(string $scheduleId): array
++    {
++        return DB::table('doctor_schedule_rules')
++            ->where('schedule_id', $scheduleId)
++            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end'])
++            ->map(static function (object $rule): array {
++                /** @var array<string, mixed> $row */
++                $row = (array) $rule;
++
++                return [
++                    'weekday' => (int) $row['weekday'],
++                    'from' => self::minutesOfDay((string) $row['local_start']),
++                    'to' => self::minutesOfDay((string) $row['local_end']),
++                    'break_from' => $row['break_start'] === null ? null : self::minutesOfDay((string) $row['break_start']),
++                    'break_to' => $row['break_end'] === null ? null : self::minutesOfDay((string) $row['break_end']),
++                ];
+             })
+-            // A time the clock has passed is not for sale: the app must never draw
+-            // yesterday's hour as bookable because the row still says "open".
+-            ->where('slots.starts_at', '>', CarbonImmutable::now('UTC')->toDateTimeString())
+-            ->whereBetween('slots.starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
+-            ->whereNotExists(function ($query): void {
+-                $query->select(DB::raw('1'))
+-                    ->from('appointment_reservations as reservations')
+-                    ->whereColumn('reservations.slot_id', 'slots.id')
+-                    ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
++            ->all();
++    }
++
++    private static function minutesOfDay(string $time): int
++    {
++        $parts = explode(':', substr($time, 0, 5));
++
++        return ((int) $parts[0] * 60) + (int) ($parts[1] ?? 0);
++    }
++
++    /**
++     * The days off the clinic recorded: a leave, a closure, a holiday, or a doctor's
++     * apology. All of them are the same answer to a patient.
++     *
++     * @return array<int, array{start: CarbonImmutable, end: CarbonImmutable}>
++     */
++    private function exceptions(string $providerId, string $scheduleId): array
++    {
++        return DB::table('schedule_exceptions')
++            ->where('provider_id', $providerId)
++            ->where('schedule_id', $scheduleId)
++            ->where('approval_state', 'approved')
++            ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
++            ->get(['starts_at', 'ends_at'])
++            ->map(static function (object $row): array {
++                /** @var array<string, mixed> $data */
++                $data = (array) $row;
++
++                return [
++                    'start' => CarbonImmutable::parse((string) $data['starts_at'], 'UTC'),
++                    'end' => CarbonImmutable::parse((string) $data['ends_at'], 'UTC'),
++                ];
+             })
+-            // A leave, closure or holiday blocks the slot even when nothing is booked
+-            // in it: the doctor is not working, so the slot is not bookable.
+-            ->whereNotExists(function ($query): void {
+-                $query->select(DB::raw('1'))
+-                    ->from('schedule_exceptions as ex')
+-                    ->join('doctor_schedules as sch', function ($join): void {
+-                        $join->on('sch.id', '=', 'ex.schedule_id')
+-                            ->on('sch.provider_id', '=', 'ex.provider_id');
+-                    })
+-                    ->whereColumn('sch.offering_id', 'slots.offering_id')
+-                    ->whereColumn('sch.schedule_version', 'slots.schedule_version')
+-                    ->where('ex.approval_state', 'approved')
+-                    ->whereIn('ex.exception_type', ['leave', 'closure', 'holiday'])
+-                    ->whereColumn('ex.starts_at', '<', 'slots.ends_at')
+-                    ->whereColumn('ex.ends_at', '>', 'slots.starts_at');
++            ->all();
++    }
++
++    /**
++     * Hours the doctor is busy somewhere else, so the week still holds a row but the
++     * doctor does not.
++     *
++     * @return array<int, array{start: CarbonImmutable, end: CarbonImmutable}>
++     */
++    private function occupancy(
++        string $providerId,
++        string $offeringId,
++        CarbonImmutable $fromUtc,
++        CarbonImmutable $toUtc
++    ): array {
++        $doctorId = DB::table('doctor_service_branches')
++            ->where('id', $offeringId)
++            ->value('doctor_profile_id');
++
++        if (! is_string($doctorId) || $doctorId === '') {
++            return [];
++        }
++
++        return DB::table('doctor_occupancy_blocks')
++            ->where('provider_id', $providerId)
++            ->where('doctor_profile_id', $doctorId)
++            ->where('status', 'active')
++            ->where('occupied_start', '<', $toUtc->utc()->toDateTimeString())
++            ->where('occupied_end', '>', $fromUtc->utc()->toDateTimeString())
++            ->get(['occupied_start', 'occupied_end'])
++            ->map(static function (object $row): array {
++                /** @var array<string, mixed> $data */
++                $data = (array) $row;
++
++                return [
++                    'start' => CarbonImmutable::parse((string) $data['occupied_start'], 'UTC'),
++                    'end' => CarbonImmutable::parse((string) $data['occupied_end'], 'UTC'),
++                ];
+             })
+-            ->orderBy('slots.starts_at')
+-            ->get()
+-            ->map(fn (object $row): array => [
+-                'id' => (string) ((array) $row)['id'],
+-                'starts_at' => (string) ((array) $row)['starts_at'],
+-                'ends_at' => (string) ((array) $row)['ends_at'],
+-            ]);
++            ->all();
++    }
++
++    /**
++     * The local days that have already taken as many visits as the doctor allows.
++     *
++     * @return array<string, true>
++     */
++    private function daysAtCap(
++        string $providerId,
++        string $offeringId,
++        string $timezone,
++        CarbonImmutable $fromUtc,
++        CarbonImmutable $toUtc
++    ): array {
++        $offering = DB::table('doctor_service_branches')
++            ->where('id', $offeringId)
++            ->first(['doctor_profile_id', 'branch_id']);
++
++        if ($offering === null) {
++            return [];
++        }
++
++        /** @var array<string, mixed> $offeringRow */
++        $offeringRow = (array) $offering;
++        $doctorId = (string) $offeringRow['doctor_profile_id'];
++
++        $limit = DB::table('doctor_profiles')
++            ->where('id', $doctorId)
++            ->value('daily_appointment_limit');
++
++        if ($limit === null || (int) $limit <= 0) {
++            return [];
++        }
++
++        // The day the cap is measured in is the branch's day, the same one the booking
++        // path uses when it refuses the visit.
++        $branchTimezone = BranchTime::timezone($providerId, (string) ($offeringRow['branch_id'] ?? ''));
++        $zone = $branchTimezone !== '' ? $branchTimezone : $timezone;
++
++        $counted = [];
++
++        $bookedStarts = DB::table('appointments')
++            ->where('provider_id', $providerId)
++            ->where('doctor_profile_id', $doctorId)
++            ->whereIn('status', self::LIVE_APPOINTMENT_STATUSES)
++            ->where('starts_at', '>=', $fromUtc->utc()->toDateTimeString())
++            ->where('starts_at', '<=', $toUtc->utc()->toDateTimeString())
++            ->pluck('starts_at');
++
++        foreach ($bookedStarts as $startsAt) {
++            $day = CarbonImmutable::parse((string) $startsAt, 'UTC')->setTimezone($zone)->format('Y-m-d');
++            $counted[$day] = ($counted[$day] ?? 0) + 1;
++        }
++
++        $full = [];
++
++        foreach ($counted as $day => $count) {
++            if ($count >= (int) $limit) {
++                $full[$day] = true;
++            }
++        }
++
++        return $full;
+     }
+ }
+diff --git a/app/Support/FeatureGate.php b/app/Support/FeatureGate.php
+index 7169754..225d492 100644
+--- a/app/Support/FeatureGate.php
++++ b/app/Support/FeatureGate.php
+@@ -22,7 +22,7 @@ public static function message(string $gate): string
+ 
+         return is_string($message) && $message !== ''
+             ? $message
+-            : 'This feature is not enabled yet.';
++            : __('errors.feature_disabled');
+     }
+ 
+     /**
+diff --git a/lang/ar-EG/app.php b/lang/ar-EG/app.php
+index 681a610..97a9e75 100644
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -666,6 +666,20 @@
+         'price' => 'السعر',
+         'show_times' => 'المواعيد',
+         'times' => 'المواعيد المتاحة',
++        'state_booked' => 'محجوز',
++        'state_unavailable' => 'مش متاح',
++        'reasons' => [
++            'outside_schedule' => 'مش في مواعيد الدكتور',
++            'schedule_exception' => 'إجازة',
++            'past' => 'فات',
++            'held' => 'محجوز مؤقتًا',
++            'daily_cap_reached' => 'وصل حد اليوم',
++            'doctor_busy' => 'الدكتور مشغول',
++            'closed' => 'مقفول',
++        ],
++        'confirm_time' => 'أكّد الميعاد',
++        'taken' => 'محجوز',
++        'selected' => 'اللي اخترته',
+         'no_times' => 'مفيش مواعيد متاحة في الأيام الجاية.',
+         'booked' => 'اتحجز. رقم الحجز:',
+         'no_patient_profile' => 'محتاج ملف مريض الأول.',
+diff --git a/lang/ar-EG/auth.php b/lang/ar-EG/auth.php
+new file mode 100644
+index 0000000..82eb053
+--- /dev/null
++++ b/lang/ar-EG/auth.php
+@@ -0,0 +1,14 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل الدخول.
++*/
++
++return [
++    'failed' => 'الإيميل أو الباسورد مش صح.',
++    'password' => 'الباسورد مش صح.',
++    'throttle' => 'محاولات كتير. جرّب تاني بعد :seconds ثانية.',
++    'inactive' => 'الحساب ده مش نشط. كلّم إدارة المركز.',
++];
+diff --git a/lang/ar-EG/errors.php b/lang/ar-EG/errors.php
+new file mode 100644
+index 0000000..bf9badc
+--- /dev/null
++++ b/lang/ar-EG/errors.php
+@@ -0,0 +1,39 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل الأخطاء بالمصري.
++|
++| رسايل بتظهر للمستخدم في الردود والتحقق، عشان مفيش نص إنجليزي
++| يطلع في واجهة عربي.
++*/
++
++return [
++    'account_inactive' => 'الحساب ده مش نشط.',
++    'confirm_phone' => 'أكّد رقم الموبايل على الحساب ده قبل ما تستخدمه.',
++    'change_temp_password' => 'غيّر الباسورد المؤقتة قبل ما تستخدم الحساب.',
++    'feature_disabled' => 'الخاصية دي لسه مش متفعّلة.',
++    'range_end_before_start' => 'نهاية الفترة مينفعش تكون قبل بدايتها.',
++    'unknown_transition' => 'الإجراء ده مش معروف على الموعد.',
++    'patient' => [
++        'phone_invalid' => 'رقم الموبايل ده مش صح.',
++        'phone_taken' => 'الرقم ده عليه حساب بالفعل. اعمل دخول بدل كده.',
++        'credentials_invalid' => 'رقم الموبايل أو الباسورد مش صح.',
++        'account_inactive' => 'الحساب ده مش نشط.',
++        'staff_account' => 'الحساب ده بيدخل من موقع العيادة.',
++        'too_many_attempts' => 'محاولات كتير. جرّب بعد شوية.',
++        'registration_failed' => 'مقدرناش نعمل الحساب.',
++        'other' => 'الطلب اترفض.',
++    ],
++    'not_found' => [
++        'appointment' => 'الموعد مش موجود.',
++        'slot' => 'الميعاد مش موجود.',
++        'patient' => 'المريض مش موجود.',
++        'obligation' => 'المبلغ المطلوب مش موجود.',
++        'photo' => 'الصورة مش موجودة.',
++        'logo' => 'اللوجو مش موجود.',
++        'offering' => 'الخدمة مش موجودة.',
++        'provider' => 'المركز مش موجود.',
++    ],
++];
+diff --git a/lang/ar-EG/passwords.php b/lang/ar-EG/passwords.php
+new file mode 100644
+index 0000000..385dc20
+--- /dev/null
++++ b/lang/ar-EG/passwords.php
+@@ -0,0 +1,15 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل كلمة المرور.
++*/
++
++return [
++    'reset' => 'اتعمل إعادة تعيين للباسورد.',
++    'sent' => 'بعتناالك لينك إعادة تعيين الباسورد.',
++    'throttled' => 'استنى شوية قبل ما تطلب تاني.',
++    'token' => 'كود إعادة التعيين ده مش صح.',
++    'user' => 'مفيش حساب بالإيميل ده.',
++];
+diff --git a/lang/ar-EG/validation.php b/lang/ar-EG/validation.php
+new file mode 100644
+index 0000000..d973ca0
+--- /dev/null
++++ b/lang/ar-EG/validation.php
+@@ -0,0 +1,187 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل التحقق بالمصري.
++|
++| كل رسالة هنا هي نص المستخدم بيقراه. أي قاعدة في التطبيق بتقرا
++| من الملف ده بدل ما تكتب النص في الكود.
++*/
++
++return [
++
++    'accepted' => 'لازم تقبل :attribute.',
++    'accepted_if' => 'لازم تقبل :attribute لما :other يبقى :value.',
++    'active_url' => ':attribute لازم يكون لينك صحيح.',
++    'after' => ':attribute لازم يكون تاريخ بعد :date.',
++    'after_or_equal' => ':attribute لازم يكون تاريخ بعد :date أو زيه.',
++    'alpha' => ':attribute لازم يكون حروف بس.',
++    'alpha_dash' => ':attribute لازم يكون حروف وأرقام وشرطات بس.',
++    'alpha_num' => ':attribute لازم يكون حروف وأرقام بس.',
++    'any_of' => ':attribute مش صح.',
++    'array' => ':attribute لازم يكون ليستة.',
++    'array_keys' => ':attribute لازم يكون فيه المفاتيح دي بس: :values.',
++    'ascii' => ':attribute لازم يكون حروف وأرقام ورموز إنجليزي بس.',
++    'base64' => ':attribute لازم يكون نص Base64 صح.',
++    'before' => ':attribute لازم يكون تاريخ قبل :date.',
++    'before_or_equal' => ':attribute لازم يكون تاريخ قبل :date أو زيه.',
++    'between' => [
++        'array' => ':attribute لازم يكون بين :min و:max عنصر.',
++        'file' => ':attribute لازم يكون بين :min و:max كيلوبايت.',
++        'numeric' => ':attribute لازم يكون بين :min و:max.',
++        'string' => ':attribute لازم يكون بين :min و:max حرف.',
++    ],
++    'boolean' => ':attribute لازم يكون صح أو غلط.',
++    'can' => ':attribute فيه قيمة مش مسموح بيها.',
++    'confirmed' => 'تأكيد :attribute مش زي بعضه.',
++    'contains' => ':attribute ناقصه قيمة مطلوبة.',
++    'current_password' => 'الباسورد مش صح.',
++    'date' => ':attribute لازم يكون تاريخ صح.',
++    'date_equals' => ':attribute لازم يكون تاريخ زي :date.',
++    'date_format' => ':attribute لازم يكون بالشكل :format.',
++    'decimal' => ':attribute لازم يكون فيه :decimal رقم عشري.',
++    'declined' => 'لازم ترفض :attribute.',
++    'declined_if' => 'لازم ترفض :attribute لما :other يبقى :value.',
++    'different' => ':attribute لازم يكون مختلف عن :other.',
++    'digits' => ':attribute لازم يكون :digits رقم.',
++    'digits_between' => ':attribute لازم يكون بين :min و:max رقم.',
++    'dimensions' => ':attribute مقاس الصورة فيه مشكلة.',
++    'distinct' => ':attribute فيه قيمة مكررة.',
++    'doesnt_contain' => ':attribute مينفعش يكون فيه أي من دي: :values.',
++    'doesnt_end_with' => ':attribute مينفعش يخلص بواحد من دي: :values.',
++    'doesnt_start_with' => ':attribute مينفعش يبدأ بواحد من دي: :values.',
++    'email' => ':attribute لازم يكون إيميل صح.',
++    'encoding' => ':attribute لازم يكون متشفر بـ:encoding.',
++    'ends_with' => ':attribute لازم يخلص بواحد من دي: :values.',
++    'enum' => ':attribute اللي اخترته مش صح.',
++    'exists' => ':attribute اللي اخترته مش موجود.',
++    'extensions' => ':attribute لازم يكون امتداده واحد من دي: :values.',
++    'file' => ':attribute لازم يكون ملف.',
++    'filled' => ':attribute لازم تكون له قيمة.',
++    'gt' => [
++        'array' => ':attribute لازم يكون أكتر من :value عنصر.',
++        'file' => ':attribute لازم يكون أكبر من :value كيلوبايت.',
++        'numeric' => ':attribute لازم يكون أكبر من :value.',
++        'string' => ':attribute لازم يكون أكتر من :value حرف.',
++    ],
++    'gte' => [
++        'array' => ':attribute لازم يكون :value عنصر أو أكتر.',
++        'file' => ':attribute لازم يكون :value كيلوبايت أو أكتر.',
++        'numeric' => ':attribute لازم يكون :value أو أكتر.',
++        'string' => ':attribute لازم يكون :value حرف أو أكتر.',
++    ],
++    'hex_color' => ':attribute لازم يكون لون سداسي صح.',
++    'image' => ':attribute لازم يكون صورة.',
++    'in' => ':attribute اللي اخترته مش صح.',
++    'in_array' => ':attribute لازم يكون موجود في :other.',
++    'in_array_keys' => ':attribute لازم يكون فيه مفتاح واحد على الأقل من دي: :values.',
++    'integer' => ':attribute لازم يكون رقم صحيح.',
++    'ip' => ':attribute لازم يكون IP صح.',
++    'ipv4' => ':attribute لازم يكون IPv4 صح.',
++    'ipv6' => ':attribute لازم يكون IPv6 صح.',
++    'json' => ':attribute لازم يكون JSON صح.',
++    'list' => ':attribute لازم يكون ليستة.',
++    'lowercase' => ':attribute لازم يكون بحروف صغيرة.',
++    'lt' => [
++        'array' => ':attribute لازم يكون أقل من :value عنصر.',
++        'file' => ':attribute لازم يكون أقل من :value كيلوبايت.',
++        'numeric' => ':attribute لازم يكون أقل من :value.',
++        'string' => ':attribute لازم يكون أقل من :value حرف.',
++    ],
++    'lte' => [
++        'array' => ':attribute لازم يكون :value عنصر أو أقل.',
++        'file' => ':attribute لازم يكون :value كيلوبايت أو أقل.',
++        'numeric' => ':attribute لازم يكون :value أو أقل.',
++        'string' => ':attribute لازم يكون :value حرف أو أقل.',
++    ],
++    'mac_address' => ':attribute لازم يكون MAC صح.',
++    'max' => [
++        'array' => ':attribute مينفعش يكون أكتر من :max عنصر.',
++        'file' => ':attribute مينفعش يكون أكبر من :max كيلوبايت.',
++        'numeric' => ':attribute مينفعش يكون أكبر من :max.',
++        'string' => ':attribute مينفعش يكون أكتر من :max حرف.',
++    ],
++    'max_digits' => ':attribute مينفعش يكون أكتر من :max رقم.',
++    'mimes' => ':attribute لازم يكون ملف من نوع: :values.',
++    'mimetypes' => ':attribute لازم يكون ملف من نوع: :values.',
++    'min' => [
++        'array' => ':attribute لازم يكون :min عنصر على الأقل.',
++        'file' => ':attribute لازم يكون :min كيلوبايت على الأقل.',
++        'numeric' => ':attribute لازم يكون :min على الأقل.',
++        'string' => ':attribute لازم يكون :min حرف على الأقل.',
++    ],
++    'min_digits' => ':attribute لازم يكون :min رقم على الأقل.',
++    'missing' => ':attribute لازم يكون مش موجود.',
++    'missing_if' => ':attribute لازم يكون مش موجود لما :other يبقى :value.',
++    'missing_unless' => ':attribute لازم يكون مش موجود إلا لو :other هو :value.',
++    'missing_with' => ':attribute لازم يكون مش موجود لما :values موجود.',
++    'missing_with_all' => ':attribute لازم يكون مش موجود لما :values موجودين.',
++    'multiple_of' => ':attribute لازم يكون من مضاعفات :value.',
++    'not_in' => ':attribute اللي اخترته مش صح.',
++    'not_regex' => 'شكل :attribute مش صح.',
++    'numeric' => ':attribute لازم يكون رقم.',
++    'password' => [
++        'letters' => ':attribute لازم يكون فيه حرف واحد على الأقل.',
++        'mixed' => ':attribute لازم يكون فيه حرف كبير وحرف صغير.',
++        'numbers' => ':attribute لازم يكون فيه رقم واحد على الأقل.',
++        'symbols' => ':attribute لازم يكون فيه رمز واحد على الأقل.',
++        'uncompromised' => ':attribute ظهر في تسريب بيانات. اختار :attribute تاني.',
++    ],
++    'present' => ':attribute لازم يكون موجود.',
++    'present_if' => ':attribute لازم يكون موجود لما :other يبقى :value.',
++    'present_unless' => ':attribute لازم يكون موجود إلا لو :other هو :value.',
++    'present_with' => ':attribute لازم يكون موجود لما :values موجود.',
++    'present_with_all' => ':attribute لازم يكون موجود لما :values موجودين.',
++    'prohibited' => ':attribute مش مسموح بيه.',
++    'prohibited_if' => ':attribute مش مسموح بيه لما :other يبقى :value.',
++    'prohibited_if_accepted' => ':attribute مش مسموح بيه لما :other مقبول.',
++    'prohibited_if_declined' => ':attribute مش مسموح بيه لما :other مرفوض.',
++    'prohibited_unless' => ':attribute مش مسموح بيه إلا لو :other في :values.',
++    'prohibits' => ':attribute يمنع وجود :other.',
++    'regex' => 'شكل :attribute مش صح.',
++    'required' => ':attribute مطلوب.',
++    'required_array_keys' => ':attribute لازم يكون فيه: :values.',
++    'required_if' => ':attribute مطلوب لما :other يبقى :value.',
++    'required_if_accepted' => ':attribute مطلوب لما :other مقبول.',
++    'required_if_declined' => ':attribute مطلوب لما :other مرفوض.',
++    'required_unless' => ':attribute مطلوب إلا لو :other في :values.',
++    'required_with' => ':attribute مطلوب لما :values موجود.',
++    'required_with_all' => ':attribute مطلوب لما :values موجودين.',
++    'required_without' => ':attribute مطلوب لما :values مش موجود.',
++    'required_without_all' => ':attribute مطلوب لما مفيش أي من :values.',
++    'same' => ':attribute لازم يطابق :other.',
++    'size' => [
++        'array' => ':attribute لازم يكون فيه :size عنصر.',
++        'file' => ':attribute لازم يكون :size كيلوبايت.',
++        'numeric' => ':attribute لازم يكون :size.',
++        'string' => ':attribute لازم يكون :size حرف.',
++    ],
++    'starts_with' => ':attribute لازم يبدأ بواحد من دي: :values.',
++    'string' => ':attribute لازم يكون نص.',
++    'timezone' => ':attribute لازم يكون منطقة زمنية صح.',
++    'unique' => ':attribute مستخدم قبل كده.',
++    'uploaded' => 'رفع :attribute فشل.',
++    'uppercase' => ':attribute لازم يكون بحروف كبيرة.',
++    'url' => ':attribute لازم يكون لينك صح.',
++    'ulid' => ':attribute لازم يكون ULID صح.',
++    'uuid' => ':attribute لازم يكون UUID صح.',
++
++    'attributes' => [
++        'email' => 'الإيميل',
++        'password' => 'الباسورد',
++        'current_password' => 'الباسورد الحالية',
++        'name' => 'الاسم',
++        'phone' => 'رقم الموبايل',
++        'code' => 'الكود',
++        'license_number' => 'رقم الترخيص',
++        'branch_id' => 'الفرع',
++        'days' => 'الأيام',
++        'password_confirmation' => 'تأكيد الباسورد',
++        'message' => 'الرسالة',
++        'reason' => 'السبب',
++        'from' => 'الوقت الأول',
++        'to' => 'الوقت التاني',
++    ],
++
++];
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 0d24949..5653baf 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -666,6 +666,20 @@
+         'price' => 'السعر',
+         'show_times' => 'المواعيد',
+         'times' => 'المواعيد المتاحة',
++        'state_booked' => 'محجوز',
++        'state_unavailable' => 'غير متاح',
++        'reasons' => [
++            'outside_schedule' => 'مش في مواعيد الدكتور',
++            'schedule_exception' => 'إجازة',
++            'past' => 'فات',
++            'held' => 'محجوز مؤقتًا',
++            'daily_cap_reached' => 'وصل حد اليوم',
++            'doctor_busy' => 'الدكتور مشغول',
++            'closed' => 'مقفول',
++        ],
++        'confirm_time' => 'أكّد الميعاد',
++        'taken' => 'محجوز',
++        'selected' => 'المختار',
+         'no_times' => 'لا توجد مواعيد متاحة في الأيام القادمة.',
+         'booked' => 'تم الحجز. رقم الحجز:',
+         'no_patient_profile' => 'تحتاج ملف مريض أولًا.',
+diff --git a/lang/ar/auth.php b/lang/ar/auth.php
+new file mode 100644
+index 0000000..5164369
+--- /dev/null
++++ b/lang/ar/auth.php
+@@ -0,0 +1,14 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل الدخول.
++*/
++
++return [
++    'failed' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
++    'password' => 'كلمة المرور غير صحيحة.',
++    'throttle' => 'محاولات كثيرة. حاول مرة أخرى بعد :seconds ثانية.',
++    'inactive' => 'هذا الحساب غير نشط. تواصل مع إدارة المركز.',
++];
+diff --git a/lang/ar/errors.php b/lang/ar/errors.php
+new file mode 100644
+index 0000000..b1a50e2
+--- /dev/null
++++ b/lang/ar/errors.php
+@@ -0,0 +1,39 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل الأخطاء بالعربي الفصيح.
++|
++| رسايل بتظهر للمستخدم في الردود والتحقق، عشان مفيش نص إنجليزي
++| يطلع في واجهة عربي.
++*/
++
++return [
++    'account_inactive' => 'هذا الحساب غير نشط.',
++    'confirm_phone' => 'أكّد رقم الموبايل على الحساب ده قبل ما تستخدمه.',
++    'change_temp_password' => 'غيّر كلمة المرور المؤقتة قبل استخدام الحساب.',
++    'feature_disabled' => 'الخاصية دي لسه مش مفعّلة.',
++    'range_end_before_start' => 'نهاية الفترة مينفعش تكون قبل بدايتها.',
++    'unknown_transition' => 'الإجراء ده مش معروف على الموعد.',
++    'patient' => [
++        'phone_invalid' => 'رقم الموبايل ده غير صحيح.',
++        'phone_taken' => 'الرقم ده عليه حساب بالفعل. سجّل الدخول بدل كده.',
++        'credentials_invalid' => 'رقم الموبايل أو كلمة المرور غير صحيحة.',
++        'account_inactive' => 'هذا الحساب غير نشط.',
++        'staff_account' => 'الحساب ده بيدخل من موقع العيادة.',
++        'too_many_attempts' => 'محاولات كثيرة. حاول بعد شوية.',
++        'registration_failed' => 'مقدرناش نعمل الحساب.',
++        'other' => 'الطلب اترفض.',
++    ],
++    'not_found' => [
++        'appointment' => 'الموعد غير موجود.',
++        'slot' => 'الميعاد غير موجود.',
++        'patient' => 'المريض غير موجود.',
++        'obligation' => 'المبلغ المطلوب غير موجود.',
++        'photo' => 'الصورة غير موجودة.',
++        'logo' => 'الشعار غير موجود.',
++        'offering' => 'الخدمة غير موجودة.',
++        'provider' => 'المركز غير موجود.',
++    ],
++];
+diff --git a/lang/ar/passwords.php b/lang/ar/passwords.php
+new file mode 100644
+index 0000000..91c2500
+--- /dev/null
++++ b/lang/ar/passwords.php
+@@ -0,0 +1,15 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل كلمة المرور.
++*/
++
++return [
++    'reset' => 'تم إعادة تعيين كلمة المرور.',
++    'sent' => 'بعتنالك رابط إعادة تعيين كلمة المرور.',
++    'throttled' => 'استنى قبل ما تطلب تاني.',
++    'token' => 'رمز إعادة التعيين ده غير صحيح.',
++    'user' => 'مفيش حساب بالبريد الإلكتروني ده.',
++];
+diff --git a/lang/ar/validation.php b/lang/ar/validation.php
+new file mode 100644
+index 0000000..2040630
+--- /dev/null
++++ b/lang/ar/validation.php
+@@ -0,0 +1,187 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل التحقق بالعربي الفصيح.
++|
++| كل رسالة هنا هي نص المستخدم بيقراه. أي قاعدة في التطبيق بتقرا
++| من الملف ده بدل ما تكتب النص في الكود.
++*/
++
++return [
++
++    'accepted' => 'لازم تقبل :attribute.',
++    'accepted_if' => 'لازم تقبل :attribute لما :other يكون :value.',
++    'active_url' => ':attribute لازم يكون رابط صحيح.',
++    'after' => ':attribute لازم يكون تاريخ بعد :date.',
++    'after_or_equal' => ':attribute لازم يكون تاريخ بعد :date أو يساويه.',
++    'alpha' => ':attribute لازم يحتوي على حروف فقط.',
++    'alpha_dash' => ':attribute لازم يحتوي على حروف وأرقام وشرطات فقط.',
++    'alpha_num' => ':attribute لازم يحتوي على حروف وأرقام فقط.',
++    'any_of' => ':attribute غير صحيح.',
++    'array' => ':attribute لازم يكون قائمة.',
++    'array_keys' => ':attribute لازم يحتوي على المفاتيح دي فقط: :values.',
++    'ascii' => ':attribute لازم يحتوي على حروف وأرقام ورموز إنجليزية فقط.',
++    'base64' => ':attribute لازم يكون نص Base64 صحيح.',
++    'before' => ':attribute لازم يكون تاريخ قبل :date.',
++    'before_or_equal' => ':attribute لازم يكون تاريخ قبل :date أو يساويه.',
++    'between' => [
++        'array' => ':attribute لازم يكون بين :min و:max عنصر.',
++        'file' => ':attribute لازم يكون بين :min و:max كيلوبايت.',
++        'numeric' => ':attribute لازم يكون بين :min و:max.',
++        'string' => ':attribute لازم يكون بين :min و:max حرف.',
++    ],
++    'boolean' => ':attribute لازم يكون صح أو خطأ.',
++    'can' => ':attribute فيه قيمة غير مسموح بيها.',
++    'confirmed' => 'تأكيد :attribute مش مطابق.',
++    'contains' => ':attribute ناقصه قيمة مطلوبة.',
++    'current_password' => 'كلمة المرور غير صحيحة.',
++    'date' => ':attribute لازم يكون تاريخ صحيح.',
++    'date_equals' => ':attribute لازم يكون تاريخ يساوي :date.',
++    'date_format' => ':attribute لازم يكون بالشكل :format.',
++    'decimal' => ':attribute لازم يكون فيه :decimal رقم عشري.',
++    'declined' => 'لازم ترفض :attribute.',
++    'declined_if' => 'لازم ترفض :attribute لما :other يكون :value.',
++    'different' => ':attribute لازم يكون مختلف عن :other.',
++    'digits' => ':attribute لازم يكون :digits رقم.',
++    'digits_between' => ':attribute لازم يكون بين :min و:max رقم.',
++    'dimensions' => ':attribute مقاس الصورة فيه مشكلة.',
++    'distinct' => ':attribute فيه قيمة مكررة.',
++    'doesnt_contain' => ':attribute مينفعش يحتوي على أي من دي: :values.',
++    'doesnt_end_with' => ':attribute مينفعش ينتهي بواحد من دي: :values.',
++    'doesnt_start_with' => ':attribute مينفعش يبدأ بواحد من دي: :values.',
++    'email' => ':attribute لازم يكون بريد إلكتروني صحيح.',
++    'encoding' => ':attribute لازم يكون مشفر بـ:encoding.',
++    'ends_with' => ':attribute لازم ينتهي بواحد من دي: :values.',
++    'enum' => ':attribute المختار غير صحيح.',
++    'exists' => ':attribute المختار غير موجود.',
++    'extensions' => ':attribute لازم يكون امتداده واحد من دي: :values.',
++    'file' => ':attribute لازم يكون ملف.',
++    'filled' => ':attribute لازم تكون له قيمة.',
++    'gt' => [
++        'array' => ':attribute لازم يكون أكثر من :value عنصر.',
++        'file' => ':attribute لازم يكون أكبر من :value كيلوبايت.',
++        'numeric' => ':attribute لازم يكون أكبر من :value.',
++        'string' => ':attribute لازم يكون أكثر من :value حرف.',
++    ],
++    'gte' => [
++        'array' => ':attribute لازم يكون :value عنصر أو أكثر.',
++        'file' => ':attribute لازم يكون :value كيلوبايت أو أكثر.',
++        'numeric' => ':attribute لازم يكون :value أو أكثر.',
++        'string' => ':attribute لازم يكون :value حرف أو أكثر.',
++    ],
++    'hex_color' => ':attribute لازم يكون لون سداسي صحيح.',
++    'image' => ':attribute لازم يكون صورة.',
++    'in' => ':attribute المختار غير صحيح.',
++    'in_array' => ':attribute لازم يكون موجود في :other.',
++    'in_array_keys' => ':attribute لازم يحتوي على مفتاح واحد على الأقل من دي: :values.',
++    'integer' => ':attribute لازم يكون رقم صحيح.',
++    'ip' => ':attribute لازم يكون عنوان IP صحيح.',
++    'ipv4' => ':attribute لازم يكون عنوان IPv4 صحيح.',
++    'ipv6' => ':attribute لازم يكون عنوان IPv6 صحيح.',
++    'json' => ':attribute لازم يكون JSON صحيح.',
++    'list' => ':attribute لازم يكون قائمة.',
++    'lowercase' => ':attribute لازم يكون بحروف صغيرة.',
++    'lt' => [
++        'array' => ':attribute لازم يكون أقل من :value عنصر.',
++        'file' => ':attribute لازم يكون أقل من :value كيلوبايت.',
++        'numeric' => ':attribute لازم يكون أقل من :value.',
++        'string' => ':attribute لازم يكون أقل من :value حرف.',
++    ],
++    'lte' => [
++        'array' => ':attribute لازم يكون :value عنصر أو أقل.',
++        'file' => ':attribute لازم يكون :value كيلوبايت أو أقل.',
++        'numeric' => ':attribute لازم يكون :value أو أقل.',
++        'string' => ':attribute لازم يكون :value حرف أو أقل.',
++    ],
++    'mac_address' => ':attribute لازم يكون عنوان MAC صحيح.',
++    'max' => [
++        'array' => ':attribute مينفعش يكون أكثر من :max عنصر.',
++        'file' => ':attribute مينفعش يكون أكبر من :max كيلوبايت.',
++        'numeric' => ':attribute مينفعش يكون أكبر من :max.',
++        'string' => ':attribute مينفعش يكون أكثر من :max حرف.',
++    ],
++    'max_digits' => ':attribute مينفعش يكون أكثر من :max رقم.',
++    'mimes' => ':attribute لازم يكون ملف من نوع: :values.',
++    'mimetypes' => ':attribute لازم يكون ملف من نوع: :values.',
++    'min' => [
++        'array' => ':attribute لازم يكون :min عنصر على الأقل.',
++        'file' => ':attribute لازم يكون :min كيلوبايت على الأقل.',
++        'numeric' => ':attribute لازم يكون :min على الأقل.',
++        'string' => ':attribute لازم يكون :min حرف على الأقل.',
++    ],
++    'min_digits' => ':attribute لازم يكون :min رقم على الأقل.',
++    'missing' => ':attribute لازم يكون غير موجود.',
++    'missing_if' => ':attribute لازم يكون غير موجود لما :other يكون :value.',
++    'missing_unless' => ':attribute لازم يكون غير موجود إلا إذا كان :other هو :value.',
++    'missing_with' => ':attribute لازم يكون غير موجود لما :values موجود.',
++    'missing_with_all' => ':attribute لازم يكون غير موجود لما :values موجودين.',
++    'multiple_of' => ':attribute لازم يكون من مضاعفات :value.',
++    'not_in' => ':attribute المختار غير صحيح.',
++    'not_regex' => 'شكل :attribute غير صحيح.',
++    'numeric' => ':attribute لازم يكون رقم.',
++    'password' => [
++        'letters' => ':attribute لازم يحتوي على حرف واحد على الأقل.',
++        'mixed' => ':attribute لازم يحتوي على حرف كبير وحرف صغير.',
++        'numbers' => ':attribute لازم يحتوي على رقم واحد على الأقل.',
++        'symbols' => ':attribute لازم يحتوي على رمز واحد على الأقل.',
++        'uncompromised' => ':attribute ظهر في تسريب بيانات. اختر :attribute تاني.',
++    ],
++    'present' => ':attribute لازم يكون موجود.',
++    'present_if' => ':attribute لازم يكون موجود لما :other يكون :value.',
++    'present_unless' => ':attribute لازم يكون موجود إلا إذا كان :other هو :value.',
++    'present_with' => ':attribute لازم يكون موجود لما :values موجود.',
++    'present_with_all' => ':attribute لازم يكون موجود لما :values موجودين.',
++    'prohibited' => ':attribute غير مسموح بيه.',
++    'prohibited_if' => ':attribute غير مسموح بيه لما :other يكون :value.',
++    'prohibited_if_accepted' => ':attribute غير مسموح بيه لما :other مقبول.',
++    'prohibited_if_declined' => ':attribute غير مسموح بيه لما :other مرفوض.',
++    'prohibited_unless' => ':attribute غير مسموح بيه إلا إذا كان :other في :values.',
++    'prohibits' => ':attribute يمنع وجود :other.',
++    'regex' => 'شكل :attribute غير صحيح.',
++    'required' => ':attribute مطلوب.',
++    'required_array_keys' => ':attribute لازم يحتوي على: :values.',
++    'required_if' => ':attribute مطلوب لما :other يكون :value.',
++    'required_if_accepted' => ':attribute مطلوب لما :other مقبول.',
++    'required_if_declined' => ':attribute مطلوب لما :other مرفوض.',
++    'required_unless' => ':attribute مطلوب إلا إذا كان :other في :values.',
++    'required_with' => ':attribute مطلوب لما :values موجود.',
++    'required_with_all' => ':attribute مطلوب لما :values موجودين.',
++    'required_without' => ':attribute مطلوب لما :values غير موجود.',
++    'required_without_all' => ':attribute مطلوب لما مفيش أي من :values.',
++    'same' => ':attribute لازم يطابق :other.',
++    'size' => [
++        'array' => ':attribute لازم يحتوي على :size عنصر.',
++        'file' => ':attribute لازم يكون :size كيلوبايت.',
++        'numeric' => ':attribute لازم يكون :size.',
++        'string' => ':attribute لازم يكون :size حرف.',
++    ],
++    'starts_with' => ':attribute لازم يبدأ بواحد من دي: :values.',
++    'string' => ':attribute لازم يكون نص.',
++    'timezone' => ':attribute لازم يكون منطقة زمنية صحيحة.',
++    'unique' => ':attribute مستخدم بالفعل.',
++    'uploaded' => 'فشل رفع :attribute.',
++    'uppercase' => ':attribute لازم يكون بحروف كبيرة.',
++    'url' => ':attribute لازم يكون رابط صحيح.',
++    'ulid' => ':attribute لازم يكون ULID صحيح.',
++    'uuid' => ':attribute لازم يكون UUID صحيح.',
++
++    'attributes' => [
++        'email' => 'البريد الإلكتروني',
++        'password' => 'كلمة المرور',
++        'current_password' => 'كلمة المرور الحالية',
++        'name' => 'الاسم',
++        'phone' => 'رقم الهاتف',
++        'code' => 'الرمز',
++        'license_number' => 'رقم الترخيص',
++        'branch_id' => 'الفرع',
++        'days' => 'الأيام',
++        'password_confirmation' => 'تأكيد كلمة المرور',
++        'message' => 'الرسالة',
++        'reason' => 'السبب',
++        'from' => 'الوقت الأول',
++        'to' => 'الوقت التاني',
++    ],
++
++];
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 60512bf..8cfdd51 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -662,6 +662,20 @@
+         'price' => 'Price',
+         'show_times' => 'Times',
+         'times' => 'Available times',
++        'state_booked' => 'Booked',
++        'state_unavailable' => 'Not available',
++        'reasons' => [
++            'outside_schedule' => 'Outside the doctor\'s hours',
++            'schedule_exception' => 'Day off',
++            'past' => 'Past',
++            'held' => 'On hold',
++            'daily_cap_reached' => 'Daily limit reached',
++            'doctor_busy' => 'Doctor is busy',
++            'closed' => 'Closed',
++        ],
++        'confirm_time' => 'Confirm the time',
++        'taken' => 'Booked',
++        'selected' => 'Selected',
+         'no_times' => 'No open times in the coming days.',
+         'booked' => 'Booked. Reference:',
+         'no_patient_profile' => 'You need a patient profile first.',
+diff --git a/lang/en/auth.php b/lang/en/auth.php
+new file mode 100644
+index 0000000..4aa3d40
+--- /dev/null
++++ b/lang/en/auth.php
+@@ -0,0 +1,17 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| Sign-in lines.
++|
++| The wording the screens already shipped with, kept word for word so the English
++| screen reads exactly as it did; the Arabic files answer the same keys.
++*/
++
++return [
++    'failed' => 'The provided credentials are incorrect.',
++    'password' => 'The password is incorrect.',
++    'throttle' => 'Too many attempts. Try again in :seconds seconds.',
++    'inactive' => 'This account is not active.',
++];
+diff --git a/lang/en/errors.php b/lang/en/errors.php
+new file mode 100644
+index 0000000..68f1fa4
+--- /dev/null
++++ b/lang/en/errors.php
+@@ -0,0 +1,39 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| Error lines the screens and the API hand back.
++|
++| The wording the product already used, kept word for word; the Arabic files
++| answer the same keys.
++*/
++
++return [
++    'account_inactive' => 'This account is not active.',
++    'confirm_phone' => 'Confirm the mobile number on this account before using it.',
++    'change_temp_password' => 'Change the temporary password before using this account.',
++    'feature_disabled' => 'This feature is not enabled yet.',
++    'range_end_before_start' => 'The end of the range cannot be before its start.',
++    'unknown_transition' => 'Unknown appointment transition.',
++    'patient' => [
++        'phone_invalid' => 'That mobile number is not valid.',
++        'phone_taken' => 'That mobile number already has an account. Sign in instead.',
++        'credentials_invalid' => 'The mobile number or the password is incorrect.',
++        'account_inactive' => 'This account is not active.',
++        'staff_account' => 'This account signs in on the clinic website.',
++        'too_many_attempts' => 'Too many attempts. Try again later.',
++        'registration_failed' => 'The account could not be created.',
++        'other' => 'The request was refused.',
++    ],
++    'not_found' => [
++        'appointment' => 'Appointment not found.',
++        'slot' => 'Slot not found.',
++        'patient' => 'Patient not found.',
++        'obligation' => 'Obligation not found.',
++        'photo' => 'Photo not found.',
++        'logo' => 'Logo not found.',
++        'offering' => 'Offering not found.',
++        'provider' => 'Provider not found.',
++    ],
++];
+diff --git a/lang/en/passwords.php b/lang/en/passwords.php
+new file mode 100644
+index 0000000..fad3a7d
+--- /dev/null
++++ b/lang/en/passwords.php
+@@ -0,0 +1,22 @@
++<?php
++
++return [
++
++    /*
++    |--------------------------------------------------------------------------
++    | Password Reset Language Lines
++    |--------------------------------------------------------------------------
++    |
++    | The following language lines are the default lines which match reasons
++    | that are given by the password broker for a password update attempt
++    | outcome such as failure due to an invalid password / reset token.
++    |
++    */
++
++    'reset' => 'Your password has been reset.',
++    'sent' => 'We have emailed your password reset link.',
++    'throttled' => 'Please wait before retrying.',
++    'token' => 'This password reset token is invalid.',
++    'user' => "We can't find a user with that email address.",
++
++];
+diff --git a/lang/en/validation.php b/lang/en/validation.php
+new file mode 100644
+index 0000000..7908904
+--- /dev/null
++++ b/lang/en/validation.php
+@@ -0,0 +1,202 @@
++<?php
++
++return [
++
++    /*
++    |--------------------------------------------------------------------------
++    | Validation Language Lines
++    |--------------------------------------------------------------------------
++    |
++    | The following language lines contain the default error messages used by
++    | the validator class. Some of these rules have multiple versions such
++    | as the size rules. Feel free to tweak each of these messages here.
++    |
++    */
++
++    'accepted' => 'The :attribute field must be accepted.',
++    'accepted_if' => 'The :attribute field must be accepted when :other is :value.',
++    'active_url' => 'The :attribute field must be a valid URL.',
++    'after' => 'The :attribute field must be a date after :date.',
++    'after_or_equal' => 'The :attribute field must be a date after or equal to :date.',
++    'alpha' => 'The :attribute field must only contain letters.',
++    'alpha_dash' => 'The :attribute field must only contain letters, numbers, dashes, and underscores.',
++    'alpha_num' => 'The :attribute field must only contain letters and numbers.',
++    'any_of' => 'The :attribute field is invalid.',
++    'array' => 'The :attribute field must be an array.',
++    'array_keys' => 'The :attribute field must only contain the following keys: :values.',
++    'ascii' => 'The :attribute field must only contain single-byte alphanumeric characters and symbols.',
++    'base64' => 'The :attribute field must be a valid Base64 string.',
++    'before' => 'The :attribute field must be a date before :date.',
++    'before_or_equal' => 'The :attribute field must be a date before or equal to :date.',
++    'between' => [
++        'array' => 'The :attribute field must have between :min and :max items.',
++        'file' => 'The :attribute field must be between :min and :max kilobytes.',
++        'numeric' => 'The :attribute field must be between :min and :max.',
++        'string' => 'The :attribute field must be between :min and :max characters.',
++    ],
++    'boolean' => 'The :attribute field must be true or false.',
++    'can' => 'The :attribute field contains an unauthorized value.',
++    'confirmed' => 'The :attribute field confirmation does not match.',
++    'contains' => 'The :attribute field is missing a required value.',
++    'current_password' => 'The password is incorrect.',
++    'date' => 'The :attribute field must be a valid date.',
++    'date_equals' => 'The :attribute field must be a date equal to :date.',
++    'date_format' => 'The :attribute field must match the format :format.',
++    'decimal' => 'The :attribute field must have :decimal decimal places.',
++    'declined' => 'The :attribute field must be declined.',
++    'declined_if' => 'The :attribute field must be declined when :other is :value.',
++    'different' => 'The :attribute field and :other must be different.',
++    'digits' => 'The :attribute field must be :digits digits.',
++    'digits_between' => 'The :attribute field must be between :min and :max digits.',
++    'dimensions' => 'The :attribute field has invalid image dimensions.',
++    'distinct' => 'The :attribute field has a duplicate value.',
++    'doesnt_contain' => 'The :attribute field must not contain any of the following: :values.',
++    'doesnt_end_with' => 'The :attribute field must not end with one of the following: :values.',
++    'doesnt_start_with' => 'The :attribute field must not start with one of the following: :values.',
++    'email' => 'The :attribute field must be a valid email address.',
++    'encoding' => 'The :attribute field must be encoded in :encoding.',
++    'ends_with' => 'The :attribute field must end with one of the following: :values.',
++    'enum' => 'The selected :attribute is invalid.',
++    'exists' => 'The selected :attribute is invalid.',
++    'extensions' => 'The :attribute field must have one of the following extensions: :values.',
++    'file' => 'The :attribute field must be a file.',
++    'filled' => 'The :attribute field must have a value.',
++    'gt' => [
++        'array' => 'The :attribute field must have more than :value items.',
++        'file' => 'The :attribute field must be greater than :value kilobytes.',
++        'numeric' => 'The :attribute field must be greater than :value.',
++        'string' => 'The :attribute field must be greater than :value characters.',
++    ],
++    'gte' => [
++        'array' => 'The :attribute field must have :value items or more.',
++        'file' => 'The :attribute field must be greater than or equal to :value kilobytes.',
++        'numeric' => 'The :attribute field must be greater than or equal to :value.',
++        'string' => 'The :attribute field must be greater than or equal to :value characters.',
++    ],
++    'hex_color' => 'The :attribute field must be a valid hexadecimal color.',
++    'image' => 'The :attribute field must be an image.',
++    'in' => 'The selected :attribute is invalid.',
++    'in_array' => 'The :attribute field must exist in :other.',
++    'in_array_keys' => 'The :attribute field must contain at least one of the following keys: :values.',
++    'integer' => 'The :attribute field must be an integer.',
++    'ip' => 'The :attribute field must be a valid IP address.',
++    'ipv4' => 'The :attribute field must be a valid IPv4 address.',
++    'ipv6' => 'The :attribute field must be a valid IPv6 address.',
++    'json' => 'The :attribute field must be a valid JSON string.',
++    'list' => 'The :attribute field must be a list.',
++    'lowercase' => 'The :attribute field must be lowercase.',
++    'lt' => [
++        'array' => 'The :attribute field must have less than :value items.',
++        'file' => 'The :attribute field must be less than :value kilobytes.',
++        'numeric' => 'The :attribute field must be less than :value.',
++        'string' => 'The :attribute field must be less than :value characters.',
++    ],
++    'lte' => [
++        'array' => 'The :attribute field must not have more than :value items.',
++        'file' => 'The :attribute field must be less than or equal to :value kilobytes.',
++        'numeric' => 'The :attribute field must be less than or equal to :value.',
++        'string' => 'The :attribute field must be less than or equal to :value characters.',
++    ],
++    'mac_address' => 'The :attribute field must be a valid MAC address.',
++    'max' => [
++        'array' => 'The :attribute field must not have more than :max items.',
++        'file' => 'The :attribute field must not be greater than :max kilobytes.',
++        'numeric' => 'The :attribute field must not be greater than :max.',
++        'string' => 'The :attribute field must not be greater than :max characters.',
++    ],
++    'max_digits' => 'The :attribute field must not have more than :max digits.',
++    'mimes' => 'The :attribute field must be a file of type: :values.',
++    'mimetypes' => 'The :attribute field must be a file of type: :values.',
++    'min' => [
++        'array' => 'The :attribute field must have at least :min items.',
++        'file' => 'The :attribute field must be at least :min kilobytes.',
++        'numeric' => 'The :attribute field must be at least :min.',
++        'string' => 'The :attribute field must be at least :min characters.',
++    ],
++    'min_digits' => 'The :attribute field must have at least :min digits.',
++    'missing' => 'The :attribute field must be missing.',
++    'missing_if' => 'The :attribute field must be missing when :other is :value.',
++    'missing_unless' => 'The :attribute field must be missing unless :other is :value.',
++    'missing_with' => 'The :attribute field must be missing when :values is present.',
++    'missing_with_all' => 'The :attribute field must be missing when :values are present.',
++    'multiple_of' => 'The :attribute field must be a multiple of :value.',
++    'not_in' => 'The selected :attribute is invalid.',
++    'not_regex' => 'The :attribute field format is invalid.',
++    'numeric' => 'The :attribute field must be a number.',
++    'password' => [
++        'letters' => 'The :attribute field must contain at least one letter.',
++        'mixed' => 'The :attribute field must contain at least one uppercase and one lowercase letter.',
++        'numbers' => 'The :attribute field must contain at least one number.',
++        'symbols' => 'The :attribute field must contain at least one symbol.',
++        'uncompromised' => 'The given :attribute has appeared in a data leak. Please choose a different :attribute.',
++    ],
++    'present' => 'The :attribute field must be present.',
++    'present_if' => 'The :attribute field must be present when :other is :value.',
++    'present_unless' => 'The :attribute field must be present unless :other is :value.',
++    'present_with' => 'The :attribute field must be present when :values is present.',
++    'present_with_all' => 'The :attribute field must be present when :values are present.',
++    'prohibited' => 'The :attribute field is prohibited.',
++    'prohibited_if' => 'The :attribute field is prohibited when :other is :value.',
++    'prohibited_if_accepted' => 'The :attribute field is prohibited when :other is accepted.',
++    'prohibited_if_declined' => 'The :attribute field is prohibited when :other is declined.',
++    'prohibited_unless' => 'The :attribute field is prohibited unless :other is in :values.',
++    'prohibits' => 'The :attribute field prohibits :other from being present.',
++    'regex' => 'The :attribute field format is invalid.',
++    'required' => 'The :attribute field is required.',
++    'required_array_keys' => 'The :attribute field must contain entries for: :values.',
++    'required_if' => 'The :attribute field is required when :other is :value.',
++    'required_if_accepted' => 'The :attribute field is required when :other is accepted.',
++    'required_if_declined' => 'The :attribute field is required when :other is declined.',
++    'required_unless' => 'The :attribute field is required unless :other is in :values.',
++    'required_with' => 'The :attribute field is required when :values is present.',
++    'required_with_all' => 'The :attribute field is required when :values are present.',
++    'required_without' => 'The :attribute field is required when :values is not present.',
++    'required_without_all' => 'The :attribute field is required when none of :values are present.',
++    'same' => 'The :attribute field must match :other.',
++    'size' => [
++        'array' => 'The :attribute field must contain :size items.',
++        'file' => 'The :attribute field must be :size kilobytes.',
++        'numeric' => 'The :attribute field must be :size.',
++        'string' => 'The :attribute field must be :size characters.',
++    ],
++    'starts_with' => 'The :attribute field must start with one of the following: :values.',
++    'string' => 'The :attribute field must be a string.',
++    'timezone' => 'The :attribute field must be a valid timezone.',
++    'unique' => 'The :attribute has already been taken.',
++    'uploaded' => 'The :attribute failed to upload.',
++    'uppercase' => 'The :attribute field must be uppercase.',
++    'url' => 'The :attribute field must be a valid URL.',
++    'ulid' => 'The :attribute field must be a valid ULID.',
++    'uuid' => 'The :attribute field must be a valid UUID.',
++
++    /*
++    |--------------------------------------------------------------------------
++    | Custom Validation Language Lines
++    |--------------------------------------------------------------------------
++    |
++    | Here you may specify custom validation messages for attributes using the
++    | convention "attribute.rule" to name the lines. This makes it quick to
++    | specify a specific custom language line for a given attribute rule.
++    |
++    */
++
++    'custom' => [
++        'attribute-name' => [
++            'rule-name' => 'custom-message',
++        ],
++    ],
++
++    /*
++    |--------------------------------------------------------------------------
++    | Custom Validation Attributes
++    |--------------------------------------------------------------------------
++    |
++    | The following language lines are used to swap our attribute placeholder
++    | with something more reader friendly such as "E-Mail Address" instead
++    | of "email". This simply helps us make our message more expressive.
++    |
++    */
++
++    'attributes' => [],
++
++];
+diff --git a/public/css/clinicflow.css b/public/css/clinicflow.css
+index 71be50e..de53e18 100644
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -278,6 +278,20 @@ .chip { display: inline-flex; align-items: center; gap: var(--s2); height: 32px;
+ .chip .count { background: var(--line-2); border-radius: 999px; padding: 0 7px; font-size: var(--t-xs); font-variant-numeric: tabular-nums; }
+ .chip.is-on { border-color: var(--brand); background: var(--brand-tint); color: var(--brand); font-weight: 600; }
+ .chip.is-on .count { background: #fff; }
++
++/* ===== اختيار الميعاد: ثلاث حالات مختلفة بالعين =====
++   المتاح محايد بحدّ عادي، والمحجوز غامق ومقفول ومكتوب عليه، والمختار لون تاني خالص
++   (حبر غامق) وعليه علامة صح — والبراند الأحمر يفضل لزر التأكيد بس، عشان الاختيار
++   مايتلخبطش مع الزر اللي بيكمّل. */
++.chip-slot { border-color: var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
++.chip-slot:hover { border-color: var(--ink-2); }
++.chip-slot.is-on { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 600; }
++.chip-slot.is-on::before { content: "✓"; font-weight: 700; }
++/* المحجوز: نفس الرمادي المقفول اللي التطبيق بيستخدمه — وقت حقيقي فيه مريض.
++   وغير المتاح مش بيوصل للشاشة من الأساس: الـAPI بيرجّعه بحالته، والـpicker بيسقطه. */
++.chip-slot.is-booked { border-color: var(--line-2); background: var(--line-2); color: var(--subtle);
++                       cursor: not-allowed; font-weight: 500; }
++.chip-slot.is-booked .tag { font-size: var(--t-xs); color: var(--subtle); }
+ /* اختيار من بدائل: نفس شكل الشيب لكنه زرار، واللي مختار مشدود. */
+ .chip-pick { cursor: pointer; font-family: inherit; }
+ .chip-pick:hover { border-color: var(--brand); }
+diff --git a/resources/views/livewire/booking-page.blade.php b/resources/views/livewire/booking-page.blade.php
+index fba6ebc..f0169ef 100644
+--- a/resources/views/livewire/booking-page.blade.php
++++ b/resources/views/livewire/booking-page.blade.php
+@@ -99,15 +99,37 @@ class="btn btn-primary btn-sm"
+                     <div class="card-body">
+                         <div class="chips">
+                             @foreach ($slots as $slot)
+-                                <button data-guard wire:target="book"
+-                                    type="button"
+-                                    class="chip"
+-                                    wire:key="slot-{{ $slot['id'] }}"
+-                                    wire:click="book('{{ $slot['id'] }}')"
+-                                    wire:loading.attr="disabled"
+-                                >{{ $slot['label'] ?? $slot['starts_at'] ?? $slot['id'] }}</button>
++                                {{-- A time already taken keeps its place and goes dark, so the
++                                     day reads as full rather than as empty. --}}
++                                @if (($slot['state'] ?? 'available') === 'booked')
++                                    <button type="button" class="chip chip-slot is-booked"
++                                        wire:key="slot-{{ $slot['id'] }}"
++                                        disabled aria-disabled="true"
++                                    >{{ $slot['label'] ?? $slot['starts_at'] ?? $slot['id'] }}
++                                        <span class="tag">{{ __('app.booking.state_booked') }}</span></button>
++                                @else
++                                    <button data-guard wire:target="selectSlot"
++                                        type="button"
++                                        @class(['chip', 'chip-slot', 'is-on' => $selectedSlot === $slot['id']])
++                                        wire:key="slot-{{ $slot['id'] }}"
++                                        wire:click="selectSlot('{{ $slot['id'] }}')"
++                                        wire:loading.attr="disabled"
++                                    >{{ $slot['label'] ?? $slot['starts_at'] ?? $slot['id'] }}</button>
++                                @endif
+                             @endforeach
+                         </div>
++
++                        {{-- The one brand-coloured control on the page: the press that
++                             turns a picked hour into a booking. --}}
++                        <div class="form-actions" style="margin-top:14px;">
++                            <button data-guard wire:target="book"
++                                type="button"
++                                class="btn btn-primary"
++                                wire:click="book"
++                                @if ($selectedSlot === null) disabled @endif
++                                wire:loading.attr="disabled"
++                            >{{ __('app.booking.confirm_time') }}</button>
++                        </div>
+                     </div>
+                 @endif
+             </div>
+diff --git a/resources/views/livewire/patient/book.blade.php b/resources/views/livewire/patient/book.blade.php
+index 7272fe0..bdd2d7d 100644
+--- a/resources/views/livewire/patient/book.blade.php
++++ b/resources/views/livewire/patient/book.blade.php
+@@ -61,7 +61,8 @@
+                                 @else
+                                     <div class="chips" style="margin-bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));">
+                                         @foreach ($slots as $day)
+-                                            <button data-guard wire:target="chooseDay" type="button" class="chip @if ($activeDay !== null && $activeDay['day'] === $day['day']) is-on @endif"
++                                            <button data-guard wire:target="chooseDay" type="button"
++                                                    @class(['chip', 'chip-slot', 'is-on' => $activeDay !== null && $activeDay['day'] === $day['day']])
+                                                     style="white-space:nowrap;justify-content:center;"
+                                                     wire:key="day-{{ $day['day'] }}"
+                                                     wire:click="chooseDay('{{ $day['day'] }}')">
+@@ -72,12 +73,25 @@
+                                     @if ($activeDay !== null)
+                                         <div class="chips" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));">
+                                             @foreach ($activeDay['slots'] as $candidate)
+-                                                <button data-guard wire:target="chooseSlot" type="button" class="chip @if ($slotId === $candidate['id']) is-on @endif"
+-                                                        style="justify-content:center;"
+-                                                        wire:key="slot-{{ $candidate['id'] }}"
+-                                                        wire:click="chooseSlot('{{ $candidate['id'] }}')">
+-                                                    <span class="num">{{ $candidate['time'] }}</span>
+-                                                </button>
++                                                {{-- A time already taken keeps its place on the grid and goes
++                                                     dark: the day reads as full, not as empty. --}}
++                                                @if ($candidate['state'] === 'booked')
++                                                    <button type="button" class="chip chip-slot is-booked"
++                                                            style="justify-content:center;"
++                                                            wire:key="slot-{{ $candidate['id'] }}"
++                                                            disabled aria-disabled="true">
++                                                        <span class="num">{{ $candidate['time'] }}</span>
++                                                        <span class="tag">{{ __('app.booking.state_booked') }}</span>
++                                                    </button>
++                                                @else
++                                                    <button data-guard wire:target="chooseSlot" type="button"
++                                                            @class(['chip', 'chip-slot', 'is-on' => $slotId === $candidate['id']])
++                                                            style="justify-content:center;"
++                                                            wire:key="slot-{{ $candidate['id'] }}"
++                                                            wire:click="chooseSlot('{{ $candidate['id'] }}')">
++                                                        <span class="num">{{ $candidate['time'] }}</span>
++                                                    </button>
++                                                @endif
+                                             @endforeach
+                                         </div>
+                                     @endif
+diff --git a/tests/Feature/BookingApiTest.php b/tests/Feature/BookingApiTest.php
+index 1645c29..170c27d 100644
+--- a/tests/Feature/BookingApiTest.php
++++ b/tests/Feature/BookingApiTest.php
+@@ -6,6 +6,7 @@
+ 
+ use App\Booking\BookingService;
+ use App\Models\User;
++use Carbon\CarbonImmutable;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Str;
+@@ -79,6 +80,143 @@ public function test_availability_returns_open_slots_and_rejects_a_bad_range():
+         ]))->assertUnprocessable();
+     }
+ 
++    public function test_a_hour_the_doctor_is_already_booked_for_is_not_offered_under_another_service(): void
++    {
++        $context = $this->context();
++        $this->actingAsMember($context);
++
++        // The doctor is with a patient at 09:00 under another service. The second
++        // service still holds an open row for that hour, but the doctor is one person:
++        // the API must not offer it, and the booking path would refuse it anyway.
++        $otherService = $this->makeService($context['provider'], 'FOLLOWUP');
++        $otherOffering = $this->makeOffering($context['provider'], $context['branch'], $context['doctor'], $otherService);
++        $otherSchedule = $this->makeSchedule($context['provider'], $otherOffering, 1);
++        DB::table('doctor_schedule_rules')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $context['provider'],
++            'schedule_id' => $otherSchedule,
++            'weekday' => CarbonImmutable::parse('2027-06-01', 'Africa/Cairo')->dayOfWeek,
++            'local_start' => '09:00:00',
++            'local_end' => '17:00:00',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++        $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $otherOffering, 1, '2027-06-01 09:00:00');
++
++        $taken = $this->makeAppointment(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            $context['doctor'],
++            $this->makePatient(),
++            $context['slot'],
++            '2027-06-01 09:00:00',
++            '2027-06-01 09:30:00',
++        );
++
++        DB::table('doctor_occupancy_blocks')->insert([
++            'id' => (string) Str::uuid(),
++            'doctor_profile_id' => $context['doctor'],
++            'provider_id' => $context['provider'],
++            'appointment_id' => $taken,
++            'occupied_start' => '2027-06-01 09:00:00',
++            'occupied_end' => '2027-06-01 09:30:00',
++            'status' => 'active',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/availability?'.http_build_query([
++            'offering_id' => $otherOffering,
++            'from' => '2027-06-01',
++            'to' => '2027-06-01',
++        ]));
++
++        $response->assertOk();
++        $response->assertJsonCount(0, 'slots');
++        $response->assertJsonPath('unavailable_slots.0.state', 'unavailable');
++        $response->assertJsonPath('unavailable_slots.0.reason', 'doctor_busy');
++
++        // The same hour on the service nobody booked is still gone, not merely hidden
++        // from a page: booking it is refused too.
++        $this->actingAsPatient($context);
++        $this->postJson('/api/v1/appointments', [
++            'slot_id' => $otherSlot,
++            'patient_id' => $context['patient'],
++        ], ['Idempotency-Key' => 'busy-doctor-1'])->assertStatus(409);
++    }
++
++    public function test_a_day_the_doctor_capped_is_not_offered_once_the_cap_is_reached(): void
++    {
++        $context = $this->context();
++        $this->actingAsMember($context);
++
++        // One visit a day, and that one is already booked: the day has no room left.
++        DB::table('doctor_profiles')->where('id', $context['doctor'])->update(['daily_appointment_limit' => 1]);
++
++        $bookedSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 10:00:00');
++        $patient = $this->makePatient();
++        $this->makeAppointment($context['provider'], $context['branch'], $context['offering'], $context['doctor'], $patient, $bookedSlot, '2027-06-01 10:00:00', '2027-06-01 10:30:00');
++
++        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/availability?'.http_build_query([
++            'offering_id' => $context['offering'],
++            'from' => '2027-06-01',
++            'to' => '2027-06-01',
++        ]));
++
++        $response->assertOk();
++        $response->assertJsonCount(0, 'slots');
++    }
++
++    public function test_every_slot_answers_with_its_state_and_the_reason_it_cannot_be_taken(): void
++    {
++        $context = $this->context();
++        $this->actingAsMember($context);
++
++        // One hour is taken by a patient, one is outside the published week, and the
++        // fixture's own 09:00 is free. Each must answer with its own state, not with a
++        // single "not available".
++        $bookedSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 10:00:00');
++        $this->makeAppointment(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            $context['doctor'],
++            $this->makePatient(),
++            $bookedSlot,
++            '2027-06-01 10:00:00',
++            '2027-06-01 10:30:00',
++        );
++
++        $outsideSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 21:00:00');
++
++        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/availability?'.http_build_query([
++            'offering_id' => $context['offering'],
++            'from' => '2027-06-01',
++            'to' => '2027-06-01',
++        ]));
++
++        $response->assertOk();
++
++        // The bookable answer keeps its shape, and now says so in words.
++        $response->assertJsonCount(1, 'slots');
++        $response->assertJsonPath('slots.0.id', $context['slot']);
++        $response->assertJsonPath('slots.0.state', 'available');
++        $response->assertJsonPath('slots.0.reason', null);
++
++        // The rest are answered, not hidden: a booked hour and an hour the doctor does
++        // not work are different states with different reasons.
++        $response->assertJsonCount(2, 'unavailable_slots');
++
++        $states = collect((array) $response->json('unavailable_slots'))->keyBy('id');
++
++        $this->assertSame('booked', $states[$bookedSlot]['state']);
++        $this->assertNull($states[$bookedSlot]['reason']);
++
++        $this->assertSame('unavailable', $states[$outsideSlot]['state']);
++        $this->assertSame('outside_schedule', $states[$outsideSlot]['reason']);
++    }
++
+     public function test_a_patient_can_book_their_own_slot_and_replay_the_same_key(): void
+     {
+         $context = $this->context();
+@@ -240,11 +378,13 @@ private function context(): array
+         $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-06-01 09:00:00');
+         $schedule = $this->makeSchedule($provider, $offering, 1);
+ 
++        // The rule covers the weekday the fixture's slot actually falls on: a week that
++        // does not describe its own slot is a week the availability answer must refuse.
+         DB::table('doctor_schedule_rules')->insert([
+             'id' => (string) Str::uuid(),
+             'provider_id' => $provider,
+             'schedule_id' => $schedule,
+-            'weekday' => 1,
++            'weekday' => CarbonImmutable::parse('2027-06-01', 'Africa/Cairo')->dayOfWeek,
+             'local_start' => '09:00:00',
+             'local_end' => '17:00:00',
+         ]);
+diff --git a/tests/Feature/Web/BookingPageTest.php b/tests/Feature/Web/BookingPageTest.php
+index d6322e3..3eefa64 100644
+--- a/tests/Feature/Web/BookingPageTest.php
++++ b/tests/Feature/Web/BookingPageTest.php
+@@ -9,6 +9,7 @@
+ use Carbon\CarbonImmutable;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
+ use Livewire\Livewire;
+ use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+@@ -61,6 +62,48 @@ public function test_a_taken_slot_is_refused_and_does_not_book_a_second_time():
+         $this->assertSame(1, DB::table('appointments')->where('slot_id', $context['slot'])->count());
+     }
+ 
++    public function test_a_booked_time_stays_on_the_page_darkened_and_cannot_be_chosen(): void
++    {
++        $context = $this->context();
++
++        Livewire::test(BookingPage::class, ['provider' => $context['provider']])
++            ->call('selectOffering', $context['offering'])
++            ->assertSeeHtml('chip-slot')
++            ->assertDontSeeHtml('is-booked')
++            ->call('selectSlot', $context['slot'])
++            ->assertSeeHtml('chip-slot is-on')
++            ->call('book')
++            ->assertSee(__('app.booking.booked'));
++
++        // The next patient sees the hour still on the page, dark and labelled, so the
++        // day reads as full instead of as empty.
++        $otherUser = $this->makeUser();
++        $this->makePatient($otherUser);
++        $this->actingAs(User::query()->findOrFail($otherUser));
++
++        Livewire::test(BookingPage::class, ['provider' => $context['provider']])
++            ->call('selectOffering', $context['offering'])
++            ->assertSeeHtml('chip-slot is-booked')
++            ->assertSee(__('app.booking.state_booked'))
++            ->assertDontSeeHtml('wire:click="selectSlot(\''.$context['slot'].'\')"');
++    }
++
++    public function test_a_time_outside_the_doctors_week_is_not_on_the_page_at_all(): void
++    {
++        $context = $this->context();
++
++        // A row for an hour the published week does not cover. The API answers it with
++        // its state; the picker does not draw it - a time the doctor does not work is
++        // not a greyed choice, it is not a time.
++        $outside = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 21:00:00');
++
++        Livewire::test(BookingPage::class, ['provider' => $context['provider']])
++            ->call('selectOffering', $context['offering'])
++            ->assertDontSeeHtml('is-off')
++            ->assertDontSee(__('app.booking.reasons.outside_schedule'))
++            ->assertDontSeeHtml('wire:click="selectSlot(\''.$outside.'\')"');
++    }
++
+     public function test_a_suspended_clinic_is_not_bookable(): void
+     {
+         $context = $this->context();
+@@ -79,7 +122,22 @@ private function context(): array
+         $service = $this->makeService($provider);
+         $doctor = $this->makeDoctorProfile();
+         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+-        $this->makeSchedule($provider, $offering, 1);
++        $schedule = $this->makeSchedule($provider, $offering, 1);
++
++        // The doctor works 08:00-17:00 every day: a slot outside that is not a time the
++        // doctor works, and the picker must say so rather than offer it.
++        foreach (range(0, 6) as $weekday) {
++            DB::table('doctor_schedule_rules')->insert([
++                'id' => (string) Str::uuid(),
++                'provider_id' => $provider,
++                'schedule_id' => $schedule,
++                'weekday' => $weekday,
++                'local_start' => '08:00:00',
++                'local_end' => '17:00:00',
++                'created_at' => now(),
++                'updated_at' => now(),
++            ]);
++        }
+ 
+         $start = CarbonImmutable::now('Africa/Cairo')->addDays(2)->startOfDay()->addHours(9);
+         $slot = $this->makeSlot($provider, $branch, $offering, 1, $start->utc()->toDateTimeString());
+diff --git a/tests/Feature/Web/SignInTest.php b/tests/Feature/Web/SignInTest.php
+index 50a115e..5ea2bce 100644
+--- a/tests/Feature/Web/SignInTest.php
++++ b/tests/Feature/Web/SignInTest.php
+@@ -73,6 +73,42 @@ public function test_an_inactive_account_cannot_sign_in(): void
+         $this->assertFalse(Auth::guard('web')->check());
+     }
+ 
++    public function test_a_wrong_password_answers_in_arabic_and_in_english(): void
++    {
++        $this->makeAccount('desk@example.test', 'correct-horse-battery');
++
++        // The person picked Arabic, so the refusal is an Arabic sentence on an Arabic
++        // screen, not an English one left over from the framework.
++        app()->setLocale('ar');
++
++        Livewire::test(Login::class)
++            ->set('email', 'desk@example.test')
++            ->set('password', 'not-the-password')
++            ->call('signIn')
++            ->assertHasErrors(['email' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.']);
++
++        app()->setLocale('en');
++
++        Livewire::test(Login::class)
++            ->set('email', 'desk@example.test')
++            ->set('password', 'not-the-password')
++            ->call('signIn')
++            ->assertHasErrors(['email' => 'The provided credentials are incorrect.']);
++    }
++
++    public function test_an_empty_field_answers_in_the_language_the_person_picked(): void
++    {
++        // The framework's own rules speak the same language: no English "required"
++        // sentence lands on the Arabic screen.
++        app()->setLocale('ar');
++
++        Livewire::test(Login::class)
++            ->set('email', '')
++            ->set('password', '')
++            ->call('signIn')
++            ->assertHasErrors(['email' => 'البريد الإلكتروني مطلوب.']);
++    }
++
+     public function test_the_sign_in_screen_is_where_a_guest_is_sent(): void
+     {
+         $this->get('/app')->assertRedirect(route('login'));

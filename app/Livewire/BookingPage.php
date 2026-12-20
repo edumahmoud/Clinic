@@ -39,6 +39,9 @@ final class BookingPage extends Component
 
     public ?string $reference = null;
 
+    /** The hour the patient picked, before they confirm it. */
+    public ?string $selectedSlot = null;
+
     /** One key per page load: a retry of the same click is a replay, not a second booking. */
     public string $idempotencyKey = '';
 
@@ -74,8 +77,26 @@ final class BookingPage extends Component
         $this->offeringId = $offeringId;
     }
 
-    public function book(string $slotId, BookingService $bookings): void
+    /**
+     * Pick an hour. Picking is not booking: the chip turns into the selected state and
+     * the confirm button books it, so a tap on the wrong time costs nothing.
+     */
+    public function selectSlot(string $slotId): void
     {
+        $this->selectedSlot = $slotId;
+        $this->notice = null;
+        $this->refusal = null;
+    }
+
+    public function book(?string $slotId = null, ?BookingService $bookings = null): void
+    {
+        $bookings ??= app(BookingService::class);
+        $slotId ??= $this->selectedSlot ?? '';
+
+        if ($slotId === '') {
+            return;
+        }
+
         $this->notice = null;
         $this->refusal = null;
         $this->reference = null;
@@ -105,6 +126,7 @@ final class BookingPage extends Component
         );
 
         if ($result->isSuccess()) {
+            $this->selectedSlot = null;
             $this->reference = $result->reference;
             $this->notice = __('app.booking.booked');
 
@@ -188,7 +210,11 @@ final class BookingPage extends Component
     }
 
     /**
-     * @return array<int, array{id: string, label: string}>
+     * The offering's times for the week ahead, each with the state the API gives it:
+     * available, booked, or unavailable with a reason. The page draws the three
+     * differently instead of pretending a full day is empty.
+     *
+     * @return array<int, array{id: string, label: string, state: string, reason: string|null}>
      */
     private function slots(): array
     {
@@ -205,13 +231,18 @@ final class BookingPage extends Component
         $to = $from->addDays(7)->endOfDay();
 
         return app(Availability::class)
-            ->forOffering($this->provider, (string) $this->offeringId, $from->utc(), $to->utc())
+            ->timesFor($this->provider, (string) $this->offeringId, $from->utc(), $to->utc())
+            // The API keeps every state; the picker shows two of them. A time the doctor
+            // does not work is not a choice to grey out - it is not a time at all.
+            ->reject(static fn (array $slot): bool => $slot['state'] === Availability::STATE_UNAVAILABLE)
             ->map(static function (array $slot) use ($timezone): array {
                 $start = CarbonImmutable::parse($slot['starts_at'], 'UTC')->setTimezone($timezone);
 
                 return [
                     'id' => $slot['id'],
                     'label' => $start->format('D d/m H:i'),
+                    'state' => $slot['state'],
+                    'reason' => $slot['reason'],
                 ];
             })
             ->values()
@@ -223,7 +254,7 @@ final class BookingPage extends Component
         $status = DB::table('providers')->where('id', $this->provider)->value('status');
 
         if ($status !== 'active') {
-            throw new NotFoundHttpException('Provider not found.');
+            throw new NotFoundHttpException(__('errors.not_found.provider'));
         }
     }
 }

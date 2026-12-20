@@ -7,7 +7,6 @@ use App\Http\Controllers\Web\AccountAvatarController;
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
 use App\Livewire\AccountSettings;
-use App\Livewire\BookingPage;
 use App\Livewire\BroadcastComposer;
 use App\Livewire\ChangePassword;
 use App\Livewire\ClinicAdmin;
@@ -21,6 +20,7 @@ use App\Livewire\MedicalRecordScreen;
 use App\Livewire\NotificationsScreen;
 use App\Livewire\OffersScreen;
 use App\Livewire\PlatformBootstrap;
+use App\Livewire\ReceptionBooking;
 use App\Livewire\ReceptionDesk;
 use App\Livewire\ScheduleEditor;
 use App\Livewire\TreatmentPlanScreen;
@@ -139,9 +139,10 @@ Route::middleware(['auth', 'account.active', 'password.fresh'])->group(function 
     // The money, from the ledger. Opening it is the `provider_reports` gate's decision.
     Route::get('app/finance/{provider}/{branch?}', FinanceScreen::class)->name('finance');
 
-    // A patient books their own visit: the page lists the marketplace's active offerings
-    // and books through BookingService, the same path the API takes.
-    Route::get('book/{provider}', BookingPage::class)->name('book');
+    // The patient never uses the web: a visit is booked in the app, or at the desk on
+    // the patient's behalf (app/desk/{provider}/booking). The old public booking page
+    // is gone rather than hidden, so nobody can reach a patient surface by URL.
+    Route::get('app/desk/{provider}/booking', ReceptionBooking::class)->name('desk.booking');
 
     // One offering's working week and its days off.
     Route::get('app/schedule/{provider}/{offering}', ScheduleEditor::class)->name('schedule');

@@ -23,7 +23,7 @@ final class ServicePhotoController extends Controller
         $row = DB::table('service_photos')->where('provider_service_id', $service)->first();
 
         if ($row === null) {
-            throw new NotFoundHttpException('Photo not found.');
+            throw new NotFoundHttpException(__('errors.not_found.photo'));
         }
 
         /** @var array<string, mixed> $photo */

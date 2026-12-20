@@ -141,6 +141,44 @@ final class CashBookingTest extends TestCase
             ->assertJsonPath('data.0.doctor_photo_url', 'doctors/photo-1.jpg');
     }
 
+    public function test_the_visit_carries_the_speciality_the_centre_gave_the_doctor(): void
+    {
+        $context = $this->context();
+
+        // The centre names the speciality when it adds the doctor; the doctor's own
+        // profile column is empty, as it is for every doctor created from that screen.
+        $specialtyId = (string) Str::uuid();
+        DB::table('specialties')->insert([
+            'id' => $specialtyId,
+            'provider_id' => $context['provider'],
+            'name' => 'تقويم الأسنان',
+            'sort_order' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('doctor_affiliations')
+            ->where('provider_id', $context['provider'])
+            ->where('doctor_profile_id', $context['doctor'])
+            ->update(['specialty_id' => $specialtyId]);
+
+        $this->actingAsPatient($context);
+
+        $appointmentId = (string) $this->postJson(
+            '/api/v1/appointments',
+            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
+            ['Idempotency-Key' => 'doctor-specialty-1'],
+        )->assertCreated()->json('appointment_id');
+
+        $this->getJson('/api/v1/me/appointments/'.$appointmentId)
+            ->assertOk()
+            ->assertJsonPath('appointment.doctor_specialty', 'تقويم الأسنان');
+
+        $this->getJson('/api/v1/me/appointments')
+            ->assertOk()
+            ->assertJsonPath('data.0.doctor_specialty', 'تقويم الأسنان');
+    }
+
     public function test_a_machine_reference_never_reaches_the_patient_as_a_reason(): void
     {
         $context = $this->context();

@@ -167,7 +167,7 @@ final class AuthController extends Controller
         ]);
 
         if ($user->password === null || Hash::check((string) $data['current_password'], (string) $user->password) === false) {
-            throw ValidationException::withMessages(['current_password' => 'current_password_invalid']);
+            throw ValidationException::withMessages(['current_password' => __('auth.password')]);
         }
 
         // The temporary password is half of the first sign-in, not all of it: an account
@@ -176,7 +176,7 @@ final class AuthController extends Controller
             return response()->json([
                 'reason' => 'phone_unverified',
                 'next' => AccountOnboarding::PHONE,
-                'message' => 'Confirm the mobile number on this account first.',
+                'message' => __('errors.confirm_phone'),
             ], 403);
         }
 
@@ -210,7 +210,7 @@ final class AuthController extends Controller
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages([
-                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.',
+                'email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($key)]),
             ])->status(429);
         }
 
@@ -220,13 +220,13 @@ final class AuthController extends Controller
             RateLimiter::hit($key, 60);
 
             throw ValidationException::withMessages([
-                'email' => 'The provided credentials are incorrect.',
+                'email' => __('auth.failed'),
             ]);
         }
 
         if ($user->account_status !== 'active') {
             throw ValidationException::withMessages([
-                'email' => 'This account is not active.',
+                'email' => __('auth.inactive'),
             ])->status(403);
         }
 
