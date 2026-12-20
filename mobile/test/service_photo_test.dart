@@ -73,7 +73,7 @@ Future<Harness> _harness(WidgetTester tester, {required bool withPhoto}) async {
     backend: FakeBackend()..servicesWithoutPhoto = !withPhoto,
   );
   await harness.signIn();
-  await harness.locale.setLocale(const Locale('ar-EG'));
+  await harness.locale.setLocale(const Locale('ar'));
   return harness;
 }
 

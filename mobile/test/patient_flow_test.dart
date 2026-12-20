@@ -120,7 +120,7 @@ void main() {
     final backend = FakeBackend()..unreadableProfileAnswer = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
 
     await tester.pumpWidget(harness.screen(const ProfileEditPage()));
     await settle(tester);
@@ -144,7 +144,7 @@ void main() {
     final backend = FakeBackend();
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
 
     await tester.pumpWidget(harness.screen(const ProfileEditPage()));
     await settle(tester);

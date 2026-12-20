@@ -149,8 +149,8 @@ class DayCards extends StatelessWidget {
     final List<Slot> slots = grouped[key] ?? const <Slot>[];
     final bool selected = key == selectedDay;
     final DateTime date = slots.first.startsAt;
-    // The chosen day is ink, the same as the chosen time below it: the brand
-    // red is kept for the button that finishes the booking.
+    // The chosen day wears the app's teal, the same as the chosen time below
+    // it: the brand red is kept for the button that finishes the booking.
     final Color ink = selected ? Colors.white : AppColors.text;
     final Color soft = selected ? Colors.white70 : AppColors.muted;
 
@@ -160,10 +160,10 @@ class DayCards extends StatelessWidget {
         vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: selected ? AppColors.text : AppColors.background,
+        color: selected ? AppColors.secondary : AppColors.background,
         borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(
-          color: selected ? AppColors.text : AppColors.border,
+          color: selected ? AppColors.secondary : AppColors.border,
           width: selected ? 1.6 : 1,
         ),
       ),

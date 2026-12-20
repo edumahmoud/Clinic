@@ -1,9 +1,9 @@
 import 'package:clinicflow/core/i18n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Two Arabic registers, kept apart: `ar` is فصحى and `ar-EG` is Egyptian.
-/// A colloquial word in the فصحى set is the mix the patient hears when they
-/// asked for فصحى.
+/// The platform speaks فصحى. The colloquial register was removed on the
+/// client's word, and a colloquial word left in the Arabic set is the mix the
+/// patient would read in an app that is meant to be standard Arabic.
 void main() {
   const List<String> egyptian = <String>[
     'مش ',
@@ -43,16 +43,11 @@ void main() {
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
 
-  test('the Egyptian set is allowed its own words', () {
-    final Map<String, String> eg = kStrings['ar-EG']!;
-    expect(eg['appointments.cancelRefused'], contains('مش'));
+  test('there is no colloquial set left', () {
+    expect(kStrings.keys.toSet(), <String>{'en', 'ar'});
   });
 
-  test('both Arabic sets carry the same keys', () {
-    expect(
-      kStrings['ar']!.keys.toSet(),
-      kStrings['ar-EG']!.keys.toSet(),
-    );
+  test('the two sets carry the same keys', () {
     expect(kStrings['ar']!.keys.toSet(), kStrings['en']!.keys.toSet());
   });
 }

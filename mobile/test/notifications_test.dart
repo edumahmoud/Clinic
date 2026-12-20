@@ -47,7 +47,7 @@ void main() {
 
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 
@@ -82,7 +82,7 @@ void main() {
   testWidgets('show more appends the next page', (tester) async {
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 
@@ -108,7 +108,7 @@ void main() {
     final backend = FakeBackend();
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 
@@ -126,7 +126,7 @@ void main() {
     final backend = FakeBackend();
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 
@@ -144,7 +144,7 @@ void main() {
   ) async {
     final harness = Harness(backend: FakeBackend()..clinicCancelledNotice = true);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 
@@ -156,7 +156,7 @@ void main() {
   testWidgets('a reminder reads from the hours the centre chose', (tester) async {
     final harness = Harness(backend: FakeBackend()..reminderNotice = true);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 
@@ -179,7 +179,7 @@ void main() {
       ..manualNotice = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const NotificationsPage()));
     await tester.pumpAndSettle();
 

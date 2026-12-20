@@ -2,6 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
+import '../../../app.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/format.dart';
@@ -129,7 +130,24 @@ class DoctorsPage extends StatefulWidget {
   State<DoctorsPage> createState() => _DoctorsPageState();
 }
 
-class _DoctorsPageState extends State<DoctorsPage> {
+class _DoctorsPageState extends State<DoctorsPage>
+    with SingleTickerProviderStateMixin, RouteAware {
+  /// The list comes in rather than appearing: a short fade with a small rise,
+  /// played every time the screen is shown, including the way back from a
+  /// doctor's own page.
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _entrance,
+    curve: Curves.easeOut,
+  );
+  late final Animation<Offset> _rise = Tween<Offset>(
+    begin: const Offset(0, 0.035),
+    end: Offset.zero,
+  ).animate(_fade);
+
   bool _started = false;
   bool _loading = true;
   Object? _error;
@@ -143,10 +161,21 @@ class _DoctorsPageState extends State<DoctorsPage> {
   void initState() {
     super.initState();
     _query.addListener(() => setState(() {}));
+    _entrance.forward();
+  }
+
+  /// Back from a doctor's page: the list is shown again, so it comes in again.
+  @override
+  void didPopNext() {
+    if (mounted) {
+      _entrance.forward(from: 0);
+    }
   }
 
   @override
   void dispose() {
+    appRouteObserver.unsubscribe(this);
+    _entrance.dispose();
     _query.dispose();
     super.dispose();
   }
@@ -154,6 +183,10 @@ class _DoctorsPageState extends State<DoctorsPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final ModalRoute<void>? route = ModalRoute.of(context);
+    if (route != null) {
+      appRouteObserver.subscribe(this, route);
+    }
     if (!_started) {
       _started = true;
       _load();
@@ -226,7 +259,11 @@ class _DoctorsPageState extends State<DoctorsPage> {
                 builder: (BuildContext context) {
                   final all = groupDoctors(catalogue, locale);
                   final found = _search(all);
-                  return RefreshIndicator(
+                  return FadeTransition(
+                    opacity: _fade,
+                    child: SlideTransition(
+                      position: _rise,
+                      child: RefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
                       padding: const EdgeInsets.fromLTRB(
@@ -270,6 +307,8 @@ class _DoctorsPageState extends State<DoctorsPage> {
                             ],
                           ),
                       ],
+                    ),
+                      ),
                     ),
                   );
                 },

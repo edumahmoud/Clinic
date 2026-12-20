@@ -49,7 +49,7 @@ void main() {
 
     final harness = Harness(backend: FakeBackend()..completed = true);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt-done')),
     );
@@ -88,7 +88,7 @@ void main() {
   testWidgets('a visit with no note says so, in words', (tester) async {
     final harness = Harness(backend: FakeBackend()..completed = true);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt-none')),
     );
@@ -102,7 +102,7 @@ void main() {
   testWidgets('a live booking carries no record section at all', (tester) async {
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
@@ -117,7 +117,7 @@ void main() {
     final backend = FakeBackend()..completed = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     backend.offline = true;
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt-done')),
@@ -140,7 +140,7 @@ void main() {
   ) async {
     final harness = Harness(backend: FakeBackend()..completed = true);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt-done')),
     );
@@ -169,7 +169,7 @@ void main() {
   ) async {
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(harness.screen(const MedicalRecordTab()));
     await tester.pumpAndSettle();
 

@@ -36,7 +36,42 @@ class AppColors {
   static const Color caution = Color(0xFF8A5A00);
   static const Color cautionSoft = Color(0xFFFFF6E5);
   static const Color cautionBorder = Color(0xFFFAC372);
+
+  // The secondary colour of the product: teal. It is what a chosen thing wears
+  // — a chosen time, a chosen day, a confirmed mark — so the colour that says
+  // «you pressed this» is never the colour of the button that finishes the job.
+  //
+  // A centre picks its own accent, and the secondary travels with it: one pair
+  // per accent, so changing the accent changes both. Today the app is built in
+  // the centre's coral; the pair table already holds the rows a picker needs.
+  static const Color secondary = tealDark;
+  static const Color secondarySoft = teal;
 }
+
+/// One accent and the secondary colour that goes with it.
+class AccentPair {
+  const AccentPair({
+    required this.name,
+    required this.accent,
+    required this.secondary,
+  });
+
+  final String name;
+  final Color accent;
+  final Color secondary;
+}
+
+/// Every accent the product offers, each with its own secondary.
+const List<AccentPair> kAccentPairs = <AccentPair>[
+  AccentPair(
+    name: 'coral',
+    accent: AppColors.primary,
+    secondary: AppColors.tealDark,
+  ),
+  AccentPair(name: 'teal', accent: AppColors.tealDark, secondary: AppColors.coral),
+  AccentPair(name: 'lime', accent: AppColors.lime, secondary: AppColors.tealDark),
+  AccentPair(name: 'peach', accent: AppColors.peach, secondary: AppColors.tealDark),
+];
 
 /// Spacing scale: everything in the app is a multiple of four.
 class AppSpacing {

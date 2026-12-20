@@ -165,7 +165,7 @@ void main() {
   testWidgets('golden: the centre home scrolled to its last card', (
     tester,
   ) async {
-    final harness = await harnessFor(tester, locale: 'ar-EG');
+    final harness = await harnessFor(tester, locale: 'ar');
     AppConfig.overrideCenter(
       id: FakeBackend.previewProviderId,
       name: 'مركز إتقان لطب الأسنان',
@@ -641,18 +641,6 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/70_account_scrolled_ar.png'),
-    );
-  });
-
-  // The same screen in Egyptian Arabic: the third written set, and the one a
-  // patient actually speaks.
-  testWidgets('golden: account, Egyptian Arabic', (tester) async {
-    final harness = await harnessFor(tester, locale: 'ar-EG');
-    await tester.pumpWidget(harness.screen(const AccountPage()));
-    await _settle(tester);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/12_account_eg.png'),
     );
   });
 
@@ -1254,35 +1242,6 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/33_center_home_en.png'),
-    );
-  });
-
-  testWidgets('golden: the centre home, Egyptian Arabic', (tester) async {
-    AppConfig.overrideCenter(
-      id: FakeBackend.departmentProviderId,
-      name: 'Neama Dental Centre',
-    );
-    addTearDown(() => AppConfig.overrideCenter());
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-    final backend = FakeBackend();
-    backend.providers.add(<String, dynamic>{
-      'id': FakeBackend.departmentProviderId,
-      'display_name': 'Neama Dental Centre',
-      'provider_type': 'clinic',
-      'country_code': 'EG',
-      'default_currency': 'EGP',
-    });
-    final harness = Harness(backend: backend);
-    await harness.signIn();
-    await tester.pumpWidget(await harness.readyApp());
-    await harness.locale.setTag('ar-EG');
-    await _precacheCategories(tester);
-    await _settle(tester);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/34_center_home_ameya.png'),
     );
   });
 

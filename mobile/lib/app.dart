@@ -13,6 +13,11 @@ import 'features/marketplace/data/marketplace_repository.dart';
 import 'features/roles/data/membership_repository.dart';
 import 'features/roles/ui/role_gate.dart';
 
+/// Watches the page stack. A screen that animates its list in uses it to play
+/// the same entrance again when the page above it is closed.
+final RouteObserver<ModalRoute<void>> appRouteObserver =
+    RouteObserver<ModalRoute<void>>();
+
 class ClinicFlowApp extends StatelessWidget {
   const ClinicFlowApp({
     required this.session,
@@ -52,8 +57,8 @@ class ClinicFlowApp extends StatelessWidget {
             theme: buildAppTheme(),
             locale: locale.locale,
             supportedLocales: L10n.supportedLocales,
-            // The chosen register is exactly what the patient picked: فصحى is
-            // `ar`, عامية is `ar-EG`, and neither is rounded to the other.
+            // The chosen language is exactly what the patient picked, and the
+            // app never rounds it to the phone's own: Arabic is فصحى.
             localeResolutionCallback: (
               Locale? device,
               Iterable<Locale> supported,
@@ -73,6 +78,7 @@ class ClinicFlowApp extends StatelessWidget {
                 child: child ?? const SizedBox.shrink(),
               ),
             ),
+            navigatorObservers: <NavigatorObserver>[appRouteObserver],
             home: const _RootGate(),
           ),
         );

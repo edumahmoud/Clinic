@@ -49,7 +49,7 @@ void main() {
 
     final harness = Harness(backend: FakeBackend()..doctorApology = true);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
@@ -78,7 +78,7 @@ void main() {
     final backend = FakeBackend()..doctorApology = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
@@ -107,7 +107,7 @@ void main() {
     final backend = FakeBackend()..doctorApology = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const AlternativesPage(appointmentId: 'appt1')),
     );
@@ -129,7 +129,7 @@ void main() {
   testWidgets('an appointment with no apology shows none of it', (tester) async {
     final harness = Harness(backend: FakeBackend());
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
@@ -146,7 +146,7 @@ void main() {
       ..alternativeTaken = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
-    await harness.locale.setLocale(const Locale('ar-EG'));
+    await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
       harness.screen(const AlternativesPage(appointmentId: 'appt1')),
     );

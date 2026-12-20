@@ -407,29 +407,36 @@ class _TimeGrid extends StatelessWidget {
 
   /// A time in one of three states: free is white with the app's own outline,
   /// a taken time keeps the grey tile it has always had, and the time the
-  /// patient chose is ink with a check. The brand colour belongs to the page's
-  /// button, so a chosen time is never the same red as the button that takes
-  /// them on.
+  /// patient chose wears the app's teal with a check. The brand colour belongs
+  /// to the page's button, so a chosen time is never the same red as the
+  /// button that takes them on.
+  ///
+  /// The chosen tile does not grow: the time gets a little smaller and rises to
+  /// the top of the tile, and the check comes in under it. Both move, so the
+  /// change is seen rather than just found.
   Widget _cell(BuildContext context, _TimeCell cell, double tileHeight) {
     final Slot? slot = cell.slot;
     final bool open = slot?.isAvailable ?? false;
     final bool selected = open && slot!.id == selectedId;
     final double timeSize = (tileHeight * 0.28).clamp(11.0, 13.5);
+    const Duration move = Duration(milliseconds: 170);
 
-    final Widget face = Container(
+    final Widget face = AnimatedContainer(
+      duration: move,
+      curve: Curves.easeOut,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: !open
             ? AppColors.surfaceAlt
             : selected
-            ? AppColors.text
+            ? AppColors.secondary
             : AppColors.background,
         borderRadius: BorderRadius.circular(AppRadius.field),
         border: Border.all(
           color: !open
               ? AppColors.border
               : selected
-              ? AppColors.text
+              ? AppColors.secondary
               : AppColors.border,
           width: selected ? 1.6 : 1,
         ),
@@ -438,25 +445,44 @@ class _TimeGrid extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              if (selected) ...<Widget>[
-                const Icon(
-                  Icons.check_rounded,
-                  size: 13,
-                  color: Colors.white,
+              // The animated style replaces the inherited one, so it starts
+              // from it: the app's own font carries the Arabic digits, and a
+              // bare style would draw empty boxes instead.
+              AnimatedDefaultTextStyle(
+                duration: move,
+                curve: Curves.easeOut,
+                style: DefaultTextStyle.of(context).style.merge(
+                  TextStyle(
+                    fontSize: selected ? timeSize * 0.86 : timeSize,
+                    fontWeight: open ? FontWeight.w600 : FontWeight.w500,
+                    color: open
+                        ? (selected ? Colors.white : AppColors.text)
+                        : AppColors.subtle,
+                    height: 1.1,
+                  ),
                 ),
-                const SizedBox(width: 2),
-              ],
-              Text(
-                formatTime(cell.time, locale),
-                style: TextStyle(
-                  fontSize: timeSize,
-                  fontWeight: open ? FontWeight.w600 : FontWeight.w500,
-                  color: open
-                      ? (selected ? Colors.white : AppColors.text)
-                      : AppColors.subtle,
+                child: Text(formatTime(cell.time, locale)),
+              ),
+              // The check takes its room as it arrives, which is what lifts the
+              // time to the top of the tile.
+              ClipRect(
+                child: AnimatedAlign(
+                  duration: move,
+                  curve: Curves.easeOut,
+                  alignment: Alignment.topCenter,
+                  heightFactor: selected ? 1 : 0,
+                  child: AnimatedOpacity(
+                    duration: move,
+                    opacity: selected ? 1 : 0,
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 12,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
               ),
             ],

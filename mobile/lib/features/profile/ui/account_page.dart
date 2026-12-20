@@ -198,12 +198,12 @@ class AccountPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            // Three pills rather than a list: the choice is one tap either way,
-            // and it reads as one control instead of three rows.
+            // Two pills rather than a list: the choice is one tap either way,
+            // and it reads as one control instead of two rows. Arabic is the
+            // standard register; the colloquial set is gone.
             _LanguagePills(
               options: <MapEntry<String, String>>[
                 MapEntry<String, String>('ar', l10n.t('account.pickFusha')),
-                MapEntry<String, String>('ar-EG', l10n.t('account.pickAmeya')),
                 MapEntry<String, String>('en', l10n.t('account.pickEnglish')),
               ],
             ),
