@@ -37,10 +37,10 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [90mTests:[39m    [32;1m621 passed[39;22m[90m (2674 assertions)[39m
+  [90mTests:[39m    [32;1m624 passed[39;22m[90m (2694 assertions)[39m
 --- smoke ---
       4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
-      5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      5   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
       6   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       7   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
       8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
@@ -63,4 +63,4 @@
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            a9395f68-c262-4499-9128-c381923f8776
+   provider_id            154a1e5b-a077-4bed-87c1-101ac1d47645

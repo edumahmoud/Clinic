@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\ProviderStaffController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleEditController;
+use App\Http\Controllers\Api\TreatmentPlanController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -395,6 +396,10 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.appointments.cancel');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
             ->name('me.appointments.obligation');
+        // The plan the doctor wrote for this patient: the items, the visits booked
+        // against them, and what each one costs and still owes. Read-only.
+        Route::get('me/treatment-plans', [TreatmentPlanController::class, 'index'])
+            ->name('me.treatment-plans.index');
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
             ->name('me.appointments.medical-record');
         Route::get('me/appointments/{appointment}/orders', [MedicalOrderController::class, 'forPatient'])
