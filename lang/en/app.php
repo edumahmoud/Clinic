@@ -413,6 +413,13 @@ return [
         ],
     ],
     'schedule' => [
+        'preview' => [
+            'title' => 'This week would hold:',
+            'visits' => ':count visits',
+            'over_limit' => 'more than the doctor\'s daily limit',
+            'confirm' => 'Yes, publish',
+            'bad_hours' => 'The hours on :day do not work — the end must come after the start.',
+        ],
         'version_label' => 'Published version',
         'open_day' => 'Open',
         'closed' => 'Closed',

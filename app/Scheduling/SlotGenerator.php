@@ -26,6 +26,52 @@ use Illuminate\Support\Str;
 final class SlotGenerator
 {
     /**
+     * How many visits a day's window yields at a given visit length.
+     *
+     * This is the generator's own arithmetic — the same step, the same break that is a
+     * hole in the window rather than a separate exception — so the number a manager sees
+     * before saving is the number the week will actually hold.
+     */
+    public static function countForDay(
+        string $start,
+        string $end,
+        ?string $breakStart,
+        ?string $breakEnd,
+        int $durationMinutes,
+    ): int {
+        $duration = max(5, $durationMinutes);
+        $open = self::minutesOfDay($start);
+        $close = self::minutesOfDay($end);
+
+        if ($close <= $open) {
+            return 0;
+        }
+
+        $breakFrom = $breakStart === null ? null : self::minutesOfDay($breakStart);
+        $breakTo = $breakEnd === null ? null : self::minutesOfDay($breakEnd);
+
+        $count = 0;
+
+        for ($at = $open; $at + $duration <= $close; $at += $duration) {
+            if ($breakFrom !== null && $breakTo !== null
+                && $at < $breakTo && $at + $duration > $breakFrom) {
+                continue;
+            }
+
+            $count++;
+        }
+
+        return $count;
+    }
+
+    private static function minutesOfDay(string $time): int
+    {
+        $parts = explode(':', $time);
+
+        return ((int) ($parts[0] ?? 0) * 60) + (int) ($parts[1] ?? 0);
+    }
+
+    /**
      * @return int number of slots written or refreshed
      */
     public function generate(

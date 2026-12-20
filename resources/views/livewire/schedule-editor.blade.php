@@ -103,7 +103,26 @@
                 </div>
 
                 <div class="form-actions">
-                    <button data-guard wire:target="publish" class="btn btn-primary" type="submit" wire:loading.attr="disabled">{{ __('app.schedule.publish') }}</button>
+                    @if ($confirmingPublish)
+                        <div class="gate" role="alertdialog">
+                            <div>
+                                <p>{{ __('app.schedule.preview.title') }}</p>
+                                <ul class="small">
+                                    @foreach ($preview as $row)
+                                        <li>{{ $row['day'] }} — {{ __('app.schedule.preview.visits', ['count' => $row['count']]) }}
+                                            @if ($row['over_limit']) <strong>({{ __('app.schedule.preview.over_limit') }})</strong> @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+                                <div class="row">
+                                    <button type="submit" class="btn btn-primary" data-guard wire:target="publish">{{ __('app.schedule.preview.confirm') }}</button>
+                                    <button type="button" class="btn btn-secondary" wire:click="cancelPublish">{{ __('app.admin.cancel') }}</button>
+                                </div>
+                            </div>
+                        </div>
+                    @else
+                        <button data-guard wire:target="askPublish" class="btn btn-primary" type="button" wire:click="askPublish" wire:loading.attr="disabled">{{ __('app.schedule.publish') }}</button>
+                    @endif
                 </div>
             </form>
         </div>

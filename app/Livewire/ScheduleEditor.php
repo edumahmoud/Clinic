@@ -9,6 +9,7 @@ use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use App\Scheduling\ScheduleLeaves;
 use App\Scheduling\ScheduleRefused;
+use App\Scheduling\SlotGenerator;
 use App\Services\ProviderCatalogue;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -47,6 +48,15 @@ final class ScheduleEditor extends Component
 
     public string $leaveReason = '';
 
+    /**
+     * What each open day of the week would hold, shown before the week is saved.
+     *
+     * @var array<int, array{day: string, count: int, over_limit: bool}>
+     */
+    public array $preview = [];
+
+    public bool $confirmingPublish = false;
+
     public ?string $notice = null;
 
     public ?string $refusal = null;
@@ -71,6 +81,115 @@ final class ScheduleEditor extends Component
         $this->leaveDate = CarbonImmutable::now($this->timezone)->addDay()->toDateString();
     }
 
+    /**
+     * The count a manager sees before saving: how many visits the hours they typed hold.
+     *
+     * The arithmetic is the generator's, so the promise and the week cannot disagree. A
+     * day whose end is not after its start, or a closed day, is said plainly instead of
+     * being counted as zero.
+     */
+    public function askPublish(ProviderCatalogue $catalogue): void
+    {
+        $this->notice = null;
+        $this->refusal = null;
+        $this->preview = [];
+        $this->confirmingPublish = false;
+
+        $this->validate([
+            'rules.*.start' => ['required', 'date_format:H:i'],
+            'rules.*.end' => ['required', 'date_format:H:i'],
+        ]);
+
+        $duration = $this->visitMinutes();
+        $limit = $this->dailyLimit();
+        $rows = [];
+        $open = 0;
+
+        foreach ($this->rules as $weekday => $rule) {
+            if (($rule['open'] ?? false) !== true) {
+                continue;
+            }
+
+            $open++;
+
+            if (strtotime((string) $rule['end']) <= strtotime((string) $rule['start'])) {
+                $this->refusal = __('app.schedule.preview.bad_hours', ['day' => __('app.schedule.weekdays.'.$weekday)]);
+
+                return;
+            }
+
+            $count = SlotGenerator::countForDay(
+                (string) $rule['start'],
+                (string) $rule['end'],
+                $rule['break_start'] === '' ? null : (string) $rule['break_start'],
+                $rule['break_end'] === '' ? null : (string) $rule['break_end'],
+                $duration,
+            );
+
+            $rows[] = [
+                'day' => __('app.schedule.weekdays.'.$weekday),
+                'count' => $count,
+                'over_limit' => $limit !== null && $count > $limit,
+            ];
+        }
+
+        if ($open === 0) {
+            $this->refusal = __('app.schedule.no_days');
+
+            return;
+        }
+
+        $this->preview = $rows;
+        $this->confirmingPublish = true;
+    }
+
+    public function cancelPublish(): void
+    {
+        $this->preview = [];
+        $this->confirmingPublish = false;
+    }
+
+    /**
+     * The visit length the week will be generated at: the doctor's own length, and the
+     * service's only when the doctor has none — exactly what the generator reads.
+     */
+    private function visitMinutes(): int
+    {
+        $doctorId = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->where('id', $this->offering)
+            ->value('doctor_profile_id');
+
+        $doctorDuration = $doctorId === null
+            ? null
+            : DB::table('doctor_profiles')->where('id', (string) $doctorId)->value('consultation_duration_minutes');
+
+        if ($doctorDuration !== null) {
+            return max(5, (int) $doctorDuration);
+        }
+
+        return max(5, (int) (DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->where('id', $this->offering)
+            ->value('duration_minutes') ?? 30));
+    }
+
+    private function dailyLimit(): ?int
+    {
+        $doctorId = DB::table('doctor_service_branches')
+            ->where('provider_id', $this->provider)
+            ->where('id', $this->offering)
+            ->value('doctor_profile_id');
+
+        if ($doctorId === null) {
+            return null;
+        }
+
+        $limit = DB::table('doctor_profiles')->where('id', (string) $doctorId)->value('daily_appointment_limit');
+
+        return $limit === null ? null : (int) $limit;
+    }
+
     public function publish(ProviderCatalogue $catalogue): void
     {
         if (! $this->claimOnce('publish-schedule')) {
@@ -79,6 +198,8 @@ final class ScheduleEditor extends Component
 
         $this->notice = null;
         $this->refusal = null;
+        $this->preview = [];
+        $this->confirmingPublish = false;
 
         $rules = [];
 
