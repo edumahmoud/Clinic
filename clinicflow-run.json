@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix264.patch",
- "commit_message": "The admin screen is the people screen, and nothing is shown twice",
+ "patch_file": "fix265.patch",
+ "commit_message": "The team card renders on its own section too",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 264
+ "attempt": 265
 }
