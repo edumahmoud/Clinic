@@ -8,6 +8,14 @@
         :provider="$provider"
         :branch="$branch"
     >
+        {{-- The only place on the web a visit is booked: the patient is at the counter,
+             and the app is where patients book for themselves. --}}
+        <div class="form-actions" style="margin-bottom:14px;">
+            <a class="btn btn-primary" href="{{ route('desk.booking', ['provider' => $provider]) }}">
+                {{ __('app.desk_booking.title') }}
+            </a>
+        </div>
+
         <div class="stats">
             <x-ui.stat :label="__('app.appointment_status.confirmed')" :value="\App\Support\Display::number($counts['expected'])" :foot="__('app.desk.step.check-in')" />
             <x-ui.stat :label="__('app.appointment_status.checked_in')" :value="\App\Support\Display::number($counts['arrived'])" :foot="__('app.desk.step.start')" />

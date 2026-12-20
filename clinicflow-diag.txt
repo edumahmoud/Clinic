@@ -5,10 +5,10 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  .............................................................
+  ...............................................................
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 441 files  
+    PASS   ......................................................... 443 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
@@ -16,7 +16,6 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-  [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
   [32;1m✓[39;22m[90m [39m[90ma slot cannot hold two live reservations[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma released reservation does not block the slot[39m[90m                      [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma hold without an expiry is refused[39m[90m                                 [39m [90m0.01s[39m  
@@ -50,7 +49,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
   [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.01s[39m  
@@ -59,7 +58,7 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
-  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.01s[39m  
@@ -86,55 +85,56 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
-  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.03s[39m  
   [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.02s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\BookingApiTest[22m [90m>[39m a hour the doctor is already booke…   
-[39;1m  Expected response status code [409] but received 403.
-Failed asserting that 403 is identical to 409.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\DeskBookingTest[22m [90m>[39m booking without a patient or…    
+[39;1m  Failed asserting that 1 is identical to 0.[39;22m
 
-  at [32mtests/Feature/BookingApiTest.php[39m:[32m146[39m
-    142▕         $this->actingAsPatient($context);
-    143▕         $this->postJson('/api/v1/appointments', [
-    144▕             'slot_id' => $otherSlot,
-    145▕             'patient_id' => $context['patient'],
-  ➜ 146▕         ], ['Idempotency-Key' => 'busy-doctor-1'])->assertStatus(409);
-    147▕     }
-    148▕ 
-    149▕     public function test_a_day_the_doctor_capped_is_not_offered_once_the_cap_is_reached(): void
-    150▕     {
+  at [32mtests/Feature/Web/DeskBookingTest.php[39m:[32m111[39m
+    107▕         Livewire::test(ReceptionBooking::class, ['provider' => $context['provider']])
+    108▕             ->call('book')
+    109▕             ->assertSee(__('app.booking.pick_patient_and_time'));
+    110▕ 
+  ➜ 111▕         $this->assertSame(0, DB::table('appointments')->count());
+    112▕     }
+    113▕ 
+    114▕     /**
+    115▕      * @return array<string, string>
+
+  [33m1   [39m[39;1mtests/Feature/Web/DeskBookingTest.php[39;22m:[39;1m111[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\BookingApiTest[22m [90m>[39m every slot answers with its state…    
-[39;1m  Failed to assert that the response count matched the expected 2
-Failed asserting that actual size 1 matches expected size 2.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\WebRoutesTest[22m [90m>[39m a guest is sent to the sign in…    
+[39;1m  Expected response status code [201, 301, 302, 303, 307, 308] but received 404.
+Failed asserting that false is true.[39;22m
 
-  at [32mtests/Feature/BookingApiTest.php[39m:[32m209[39m
-    205▕         $response->assertJsonPath('slots.0.reason', null);
-    206▕ 
-    207▕         // The rest are answered, not hidden: a booked hour and an hour the doctor does
-    208▕         // not work are different states with different reasons.
-  ➜ 209▕         $response->assertJsonCount(2, 'unavailable_slots');
-    210▕ 
-    211▕         $states = collect((array) $response->json('unavailable_slots'))->keyBy('id');
-    212▕ 
-    213▕         $this->assertSame('booked', $states[$bookedSlot]['state']);
+  at [32mtests/Feature/Web/WebRoutesTest.php[39m:[32m49[39m
+     45▕             '/app/finance/'.$context['provider'],
+     46▕             '/app/schedule/'.$context['provider'].'/'.$context['offering'],
+     47▕             '/book/'.$context['provider'],
+     48▕         ] as $path) {
+  ➜  49▕             $this->get($path)->assertRedirect(route('login'));
+     50▕         }
+     51▕     }
+     52▕ 
+     53▕     public function test_signing_out_ends_the_session(): void
 
 
-  [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m701 passed[39;22m[90m (2979 assertions)[39m
-  [90mDuration:[39m [39m30.25s[39m
+  [90mTests:[39m    [31;1m2 failed[39;22m[90m,[39m[39m [39m[32;1m706 passed[39;22m[90m (2997 assertions)[39m
+  [90mDuration:[39m [39m26.90s[39m
 
 === smoke log (tail) ===
 no smoke log
