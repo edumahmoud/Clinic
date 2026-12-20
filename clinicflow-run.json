@@ -1,10 +1,10 @@
 {
  "target_branch": "design/web-mockups",
- "patch_file": "fix217.patch",
- "commit_message": "Run the sign-in assertion fix",
+ "patch_file": "fix218.patch",
+ "commit_message": "Run the asset hash patch",
  "push_branch": "",
  "php_checks": true,
  "mobile_checks": false,
  "cleanup": false,
- "attempt": 217
+ "attempt": 218
 }
