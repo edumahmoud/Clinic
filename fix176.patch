@@ -1,0 +1,12 @@
+diff --git a/tests/Feature/DoctorStatsTest.php b/tests/Feature/DoctorStatsTest.php
+index 11ed7c7..3f800f0 100644
+--- a/tests/Feature/DoctorStatsTest.php
++++ b/tests/Feature/DoctorStatsTest.php
+@@ -73,6 +73,7 @@ private function collect(string $providerId, string $appointmentId, int $amountM
+             'provider_id' => $providerId,
+             'appointment_id' => $appointmentId,
+             'amount_minor' => $amountMinor,
++            'price_minor' => $amountMinor,
+             'currency' => 'EGP',
+             'state' => 'paid',
+             'collection_policy' => 'pay_at_desk',
