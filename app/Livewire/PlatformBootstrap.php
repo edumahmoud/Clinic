@@ -96,7 +96,10 @@ final class PlatformBootstrap extends Component
 
         Auth::login($user);
 
-        $this->redirectRoute('password.change');
+        // The same first sign-in every account somebody else created goes through: the
+        // number if there is one, then the password. The administrator who just set this
+        // password up is signed in, and the flow carries them to the password step.
+        $this->redirectRoute('onboarding');
     }
 
     /**

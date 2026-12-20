@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Livewire;
+
+use App\Auth\AccountOnboarding;
+use App\Auth\PatientCodeDispatcher;
+use App\Auth\PatientLogin;
+use App\Auth\PatientLoginRefused;
+use App\Livewire\Concerns\GuardsRepeatedSubmission;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Throwable;
+
+/**
+ * The first sign-in of an account the clinic made: the number, the code, the password.
+ *
+ * The order lives on the server, and this screen only draws the step the account owes.
+ * Each action re-reads the account and refuses the step that is out of turn, so a
+ * browser that is walked to the password step with its number unproved is sent back to
+ * the number instead of choosing a password for an account it does not hold.
+ */
+#[Layout('components.layouts.app')]
+final class FirstSignIn extends Component
+{
+    use GuardsRepeatedSubmission;
+
+    public string $step = AccountOnboarding::PHONE;
+
+    public string $phone = '';
+
+    public string $code = '';
+
+    public string $password = '';
+
+    public string $passwordConfirmation = '';
+
+    public ?string $notice = null;
+
+    public ?string $refusal = null;
+
+    public ?string $demoCode = null;
+
+    public function mount(AccountOnboarding $onboarding): void
+    {
+        $user = $this->user();
+
+        if ($onboarding->nextStep($user) === null) {
+            $this->redirect(route('app.home'));
+
+            return;
+        }
+
+        $this->phone = (string) $user->phone;
+        $this->step = $onboarding->owesPhone($user) ? AccountOnboarding::PHONE : AccountOnboarding::PASSWORD;
+    }
+
+    public function sendCode(PatientLogin $login, AccountOnboarding $onboarding): void
+    {
+        if (! $this->claimOnce('first-sign-in-code')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+
+        $user = $this->user();
+
+        if (! $onboarding->owesPhone($user)) {
+            $this->step = AccountOnboarding::PASSWORD;
+
+            return;
+        }
+
+        try {
+            $issued = $login->issueOnboarding($user);
+        } catch (PatientLoginRefused) {
+            $this->refusal = __('app.first_sign_in.too_soon');
+
+            return;
+        }
+
+        $delivery = $this->sendNow($issued['delivery_id']);
+
+        $this->demoCode = $login->demoCodeFor($issued, $this->phone);
+        $this->step = AccountOnboarding::CODE;
+        $this->notice = $delivery === 'sent'
+            ? __('app.first_sign_in.code_sent')
+            : __('app.first_sign_in.code_failed');
+    }
+
+    public function confirmCode(PatientLogin $login, AccountOnboarding $onboarding): void
+    {
+        if (! $this->claimOnce('first-sign-in-verify')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+
+        $this->validate(['code' => ['required', 'string', 'max:8']]);
+
+        $user = $this->user();
+
+        if (! $onboarding->owesPhone($user)) {
+            $this->step = AccountOnboarding::PASSWORD;
+
+            return;
+        }
+
+        if (! $login->verifyOnboarding($user, $this->code)) {
+            $this->refusal = __('app.first_sign_in.code_invalid');
+
+            return;
+        }
+
+        $this->code = '';
+        $this->step = AccountOnboarding::PASSWORD;
+        $this->notice = __('app.first_sign_in.phone_confirmed');
+    }
+
+    public function savePassword(AccountOnboarding $onboarding): void
+    {
+        if (! $this->claimOnce('first-sign-in-password')) {
+            return;
+        }
+
+        $this->notice = null;
+        $this->refusal = null;
+
+        $user = $this->user();
+
+        // The step this screen may not skip, enforced here rather than in the markup.
+        if ($onboarding->owesPhone($user)) {
+            $this->step = AccountOnboarding::PHONE;
+            $this->refusal = __('app.first_sign_in.phone_first');
+
+            return;
+        }
+
+        $this->validate([
+            'password' => ['required', 'string', 'min:12'],
+            'passwordConfirmation' => ['required', 'string', 'same:password'],
+        ]);
+
+        $onboarding->complete($user, $this->password);
+
+        $this->password = '';
+        $this->passwordConfirmation = '';
+
+        $this->redirect(route('app.home'));
+    }
+
+    public function render(): mixed
+    {
+        return view('livewire.first-sign-in');
+    }
+
+    private function user(): User
+    {
+        $user = Auth::guard('web')->user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+
+    /** The code goes out inside this request: the holder is looking at their phone. */
+    private function sendNow(?string $id): string
+    {
+        if ($id === null || $id === '') {
+            return 'unknown';
+        }
+
+        try {
+            return app(PatientCodeDispatcher::class)
+                ->sendNow(PatientCodeDispatcher::SIGN_IN, $id)['status'];
+        } catch (Throwable) {
+            return 'failed';
+        }
+    }
+}

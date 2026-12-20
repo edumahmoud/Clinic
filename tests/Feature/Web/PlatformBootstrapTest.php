@@ -28,7 +28,7 @@ final class PlatformBootstrapTest extends TestCase
             ->set('password', 'Temporary!Pass123')
             ->set('passwordConfirmation', 'Temporary!Pass123')
             ->call('create')
-            ->assertRedirect(route('password.change'));
+            ->assertRedirect(route('onboarding'));
 
         $user = User::query()->where('email', 'owner@platform.test')->firstOrFail();
 

@@ -349,6 +349,27 @@ return [
         'changed' => 'اتغيرت كلمة المرور.',
         'invalid' => 'كلمة المرور الحالية غير صحيحة.',
     ],
+    // The first sign-in of an account the clinic made: the number, the code, then a
+    // password of the holder's own.
+    'first_sign_in' => [
+        'title' => 'أول دخول لحسابك',
+        'hint' => 'حسابك اتعمل من المركز. أكد رقم الموبايل بكود، وبعدها اختار كلمة مرور تعرفها لوحدك.',
+        'phone' => 'رقم الموبايل',
+        'send_code' => 'ابعت الكود',
+        'code' => 'الكود اللي وصلك',
+        'confirm' => 'تأكيد الكود',
+        'resend' => 'ابعت كود تاني',
+        'new_password' => 'كلمة المرور الجديدة',
+        'confirm_password' => 'تأكيد كلمة المرور',
+        'save' => 'حفظ والمتابعة',
+        'code_sent' => 'بعتنالك كود على الموبايل.',
+        'code_failed' => 'الكود اتبعت بس مزود الرسائل مقالش إنه وصل. جرّب تبعته تاني.',
+        'code_invalid' => 'الكود غلط أو انتهت صلاحيته.',
+        'too_soon' => 'استنى شوية قبل ما تطلب كود تاني.',
+        'phone_confirmed' => 'اتأكد الرقم. فاضل كلمة المرور.',
+        'phone_first' => 'أكد رقم الموبايل الأول.',
+        'demo_code' => 'كود التجربة:',
+    ],
     'back_to_workspace' => 'رجوع إلى مساحة العمل',
     // How a visit is paid for. The server writes the sentence so every screen -
     // web, app, receipt - says the same thing.

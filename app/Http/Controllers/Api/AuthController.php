@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Auth\AccountOnboarding;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
@@ -27,6 +28,8 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 final class AuthController extends Controller
 {
+    public function __construct(private readonly AccountOnboarding $onboarding) {}
+
     public function register(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -60,12 +63,13 @@ final class AuthController extends Controller
     public function token(Request $request): JsonResponse
     {
         $user = $this->attempt($request);
-        $token = $user->createToken('api')->plainTextToken;
+        $next = $this->onboarding->nextStep($user);
 
         return response()->json([
             'user' => $this->payload($user),
-            'token' => $token,
+            'token' => $this->mint($user, $next),
             'token_type' => 'Bearer',
+            'next' => $next,
         ]);
     }
 
@@ -139,6 +143,16 @@ final class AuthController extends Controller
             throw ValidationException::withMessages(['current_password' => 'current_password_invalid']);
         }
 
+        // The temporary password is half of the first sign-in, not all of it: an account
+        // that has not proved its number is sent back to that step, even here.
+        if ($this->onboarding->owesPhone($user)) {
+            return response()->json([
+                'reason' => 'phone_unverified',
+                'next' => AccountOnboarding::PHONE,
+                'message' => 'Confirm the mobile number on this account first.',
+            ], 403);
+        }
+
         $user->forceFill([
             'password' => Hash::make((string) $data['password']),
             'password_change_required' => false,
@@ -207,11 +221,31 @@ final class AuthController extends Controller
             $request->session()->regenerate();
         }
 
+        $next = $this->onboarding->nextStep($user);
+
         return response()->json([
             'user' => $this->payload($user),
-            'token' => $user->createToken('api')->plainTextToken,
+            'token' => $this->mint($user, $next),
             'token_type' => 'Bearer',
+            'next' => $next,
         ], $status);
+    }
+
+    /**
+     * The token this sign-in earns.
+     *
+     * An account still owing its first sign-in gets a token for that flow alone: the
+     * password step is the only route it opens, and the response says which step is
+     * left. Every other route answers with that same step until the account is
+     * released, so a client cannot walk past it.
+     */
+    private function mint(User $user, ?string $next): string
+    {
+        if ($next === null) {
+            return $user->createToken('api')->plainTextToken;
+        }
+
+        return $user->createToken('account-onboarding', ['onboarding'])->plainTextToken;
     }
 
     /**

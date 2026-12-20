@@ -125,8 +125,6 @@ final class ProviderStaff
             && DB::table('users')->where('email', $address)->exists();
         $linksExplicitly = isset($attributes['user_id']) || ! empty($attributes['confirm_link']);
 
-        $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
-
         // A delegate attaches an account that already exists. Only a supervisor may
         // bring a new account into being, because the password of a new account is
         // typed by the person creating it - which would let a delegate mint a login of
@@ -617,11 +615,18 @@ final class ProviderStaff
         $id = (string) Str::uuid();
         $now = now();
 
+        // The number rides on the account unproved: the member proves it on the first
+        // sign-in, which is what `phone_verified_at` records.
+        $phone = isset($attributes['phone']) && is_string($attributes['phone']) && $attributes['phone'] !== ''
+            ? $attributes['phone']
+            : null;
+
         try {
             DB::table('users')->insert([
                 'id' => $id,
                 'name' => $name,
                 'email' => $email,
+                'phone' => $phone,
                 'password' => Hash::make($password),
                 'account_status' => 'active',
                 'password_change_required' => true,

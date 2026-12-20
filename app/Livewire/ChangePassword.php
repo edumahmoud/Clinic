@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Auth\AccountOnboarding;
 use App\Livewire\Concerns\GuardsRepeatedSubmission;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -38,6 +39,22 @@ final class ChangePassword extends Component
     public ?string $notice = null;
 
     public ?string $refusal = null;
+
+    /**
+     * The number on the account comes before the password.
+     *
+     * A member hired with a number on their account owes the code step first, and this
+     * screen is not it: they are sent to the flow that carries all three steps rather
+     * than left on a form that would refuse the change.
+     */
+    public function mount(AccountOnboarding $onboarding): void
+    {
+        $user = Auth::guard('web')->user();
+
+        if ($user instanceof User && $onboarding->owesPhone($user)) {
+            $this->redirect(route('onboarding'));
+        }
+    }
 
     public function save(): void
     {

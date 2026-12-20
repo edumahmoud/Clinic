@@ -36,6 +36,9 @@ final class AddProviderMemberRequest extends FormRequest
             // password that is temporary because the manager who typed it knows it.
             'name' => ['required_with:password', 'nullable', 'string', 'min:2', 'max:255'],
             'password' => ['required_with:name', 'nullable', 'string', Password::min(12)],
+            // The number the member will confirm on their first sign-in. Optional: an
+            // account hired with an address alone owes only the password.
+            'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/', 'unique:users,phone'],
             'role' => ['required', Rule::in(['provider_supervisor', 'doctor', 'booking_employee'])],
             'capabilities' => ['sometimes', 'array'],
             'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],

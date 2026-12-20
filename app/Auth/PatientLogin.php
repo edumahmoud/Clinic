@@ -36,6 +36,9 @@ final class PatientLogin
 
     public const PHONE_CHANGE = 'phone_change';
 
+    /** The code that proves the number on an account somebody else created. */
+    public const ONBOARDING = 'account_onboarding';
+
     /** A local or international Egyptian number, normalised to E.164. */
     public function normalize(string $phone): ?string
     {
@@ -177,6 +180,88 @@ final class PatientLogin
         }
 
         return $this->userFor($phone);
+    }
+
+    /**
+     * Issue the code that proves the number on an account somebody else created.
+     *
+     * This is not the patient door: the account already exists and holds a password
+     * another person typed, so the code proves the number on it rather than signing
+     * anyone in. It is stored under its own purpose, which keeps it apart from a
+     * sign-in code for the same number.
+     *
+     * @return array{code: string, delivery_id: ?string, expires_at: string, request_id: string, deliverable: bool, sent: bool}
+     *
+     * @throws PatientLoginRefused when the number is asking too often
+     */
+    public function issueOnboarding(User $user): array
+    {
+        $phone = (string) $user->phone;
+
+        $this->guardRequestRate(self::ONBOARDING.':'.$phone);
+
+        $code = $this->generateCode();
+        $expiresAt = now()->addMinutes($this->ttlMinutes());
+        $requestId = (string) Str::uuid();
+
+        $codeId = $this->store($phone, $code, self::ONBOARDING, (string) $user->id, $expiresAt);
+
+        app(PatientCodeDispatcher::class)->queue(PatientCodeDispatcher::SIGN_IN, $codeId, $phone, $code);
+
+        Log::info('account onboarding code issued', [
+            'request_id' => $requestId,
+            'user_id' => (string) $user->id,
+        ]);
+
+        return [
+            'code' => $code,
+            'delivery_id' => $codeId,
+            'expires_at' => $expiresAt->toDateTimeString(),
+            'request_id' => $requestId,
+            'deliverable' => true,
+            'sent' => true,
+        ];
+    }
+
+    /**
+     * Prove the number on the account, and record that it answered.
+     *
+     * `users.phone_verified_at` is the fact the rest of the system reads, so it is
+     * written here, once, and only after the code comes back.
+     */
+    public function verifyOnboarding(User $user, string $code): bool
+    {
+        $phone = (string) $user->phone;
+
+        $this->guardVerifyRate(self::ONBOARDING.':'.$phone);
+
+        $row = $this->openCode($phone, self::ONBOARDING, (string) $user->id);
+
+        if ($row === null) {
+            RateLimiter::hit($this->verifyKey(self::ONBOARDING.':'.$phone), 3600);
+
+            return false;
+        }
+
+        if ($this->spentOrExpired($row)) {
+            return false;
+        }
+
+        if (! $this->matches($row, $code)) {
+            $this->countFailure($row, self::ONBOARDING.':'.$phone);
+
+            return false;
+        }
+
+        $this->consume($row);
+        RateLimiter::clear($this->verifyKey(self::ONBOARDING.':'.$phone));
+
+        DB::table('users')->where('id', (string) $user->id)->update([
+            'phone_verified_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return true;
     }
 
     /**

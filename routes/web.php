@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\LocaleController;
 use App\Http\Controllers\Web\LogoutController;
 use App\Livewire\BookingPage;
 use App\Livewire\ChangePassword;
+use App\Livewire\FirstSignIn;
 use App\Livewire\ClinicAdmin;
 use App\Livewire\DoctorPanel;
 use App\Livewire\FinanceScreen;
@@ -64,6 +65,13 @@ Route::middleware('guest')->group(function (): void {
     // shell has nobody to run the command. It answers 404 once an administrator exists.
     Route::get('platform/bootstrap', PlatformBootstrap::class)->name('platform.bootstrap');
 
+});
+
+// The first sign-in of an account the clinic made: the number, the code, the password.
+// It sits outside `password.fresh` because it is the way out of that hold, and it
+// enforces the steps the account still owes for itself.
+Route::middleware(['auth', 'account.active'])->group(function (): void {
+    Route::get('onboarding', FirstSignIn::class)->name('onboarding');
 });
 
 // `password.fresh` holds an account created with an administrator's temporary

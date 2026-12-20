@@ -10,6 +10,7 @@ use App\Support\Branding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -30,7 +31,7 @@ final class ProviderLogoTest extends TestCase
         $this->actingAs(User::query()->findOrFail($supervisor));
 
         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
-            ->set('logo', UploadedFile::fake()->image('logo.png', 120, 60))
+            ->set('logo', UploadedFile::fake()->createWithContent('logo.png', $this->tinyPng()))
             ->call('saveLogo')
             ->assertSee(__('app.admin.logo_saved'));
 
@@ -52,5 +53,34 @@ final class ProviderLogoTest extends TestCase
         $provider = $this->makeProvider();
 
         $this->assertStringContainsString(Branding::DEFAULT_LOGO, Branding::logoUrl($provider));
+    }
+
+    /** A real one-pixel PNG, so the upload passes the `image` rule without GD. */
+    private function tinyPng(): string
+    {
+        return (string) base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+            true,
+        );
+    }
+
+    /** The supervisor whose session opens the setup screen. */
+    private function supervisorFor(string $providerId): string
+    {
+        $userId = $this->makeUser();
+        $membershipId = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membershipId,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $userId;
     }
 }

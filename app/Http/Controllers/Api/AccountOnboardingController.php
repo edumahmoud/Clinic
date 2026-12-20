@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Auth\AccountOnboarding;
+use App\Auth\PatientCodeDispatcher;
+use App\Auth\PatientLogin;
+use App\Auth\PatientLoginRefused;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * The first sign-in of an account somebody else created: the number, the code, the
+ * password.
+ *
+ * The order is the server's, not the client's. A code is only issued for an account
+ * that still owes this step, the password route refuses an account whose number has not
+ * answered, and the token the code step returns opens that one route and nothing else.
+ * A client that calls the steps out of order is sent back to the step it missed.
+ */
+final class AccountOnboardingController extends Controller
+{
+    public function __construct(
+        private readonly PatientLogin $login,
+        private readonly AccountOnboarding $onboarding,
+    ) {}
+
+    public function requestCode(Request $request): JsonResponse
+    {
+        $data = $request->validate(['phone' => ['required', 'string', 'max:20']]);
+
+        $phone = $this->login->normalize((string) $data['phone']);
+
+        if ($phone === null) {
+            throw ValidationException::withMessages(['phone' => 'phone_invalid']);
+        }
+
+        // The same answer for a number that owes this step and one that does not: this
+        // endpoint must not become a way to ask which numbers hold an account.
+        /** @var array<string, mixed> $payload */
+        $payload = [
+            'phone' => $phone,
+            'next' => AccountOnboarding::CODE,
+            'expires_in' => $this->login->ttlSeconds(),
+            'sent' => false,
+            'delivery' => 'not_sent',
+        ];
+
+        $user = User::query()->where('phone', $phone)->first();
+
+        if (
+            $user === null
+            || $user->account_status !== 'active'
+            || $this->onboarding->nextStep($user) !== AccountOnboarding::PHONE
+        ) {
+            return response()->json($payload);
+        }
+
+        try {
+            $issued = $this->login->issueOnboarding($user);
+        } catch (PatientLoginRefused $refused) {
+            return response()->json(
+                ['reason' => $refused->reason, 'message' => 'انتظر قليلًا قبل ما تطلب كود تاني.'],
+                $refused->status,
+                $refused->retryAfter === null ? [] : ['Retry-After' => (string) $refused->retryAfter],
+            );
+        }
+
+        $delivery = $this->sendNow($issued['delivery_id']);
+
+        $payload['delivery_id'] = $issued['delivery_id'];
+        $payload['sent'] = $delivery['status'] === 'sent';
+        $payload['delivery'] = $delivery['status'];
+        $payload['failure_reason'] = $delivery['reason'];
+
+        $demoCode = $this->login->demoCodeFor($issued, $phone);
+
+        if ($demoCode !== null) {
+            $payload['demo_code'] = $demoCode;
+        }
+
+        return response()->json($payload);
+    }
+
+    public function verify(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'phone' => ['required', 'string', 'max:20'],
+            'code' => ['required', 'string', 'max:8'],
+        ]);
+
+        $phone = $this->login->normalize((string) $data['phone']);
+
+        if ($phone === null) {
+            throw ValidationException::withMessages(['phone' => 'phone_invalid']);
+        }
+
+        $user = User::query()->where('phone', $phone)->first();
+
+        // An account that owes nothing, or does not exist, is answered like a wrong
+        // code: the number's state is not this endpoint's to report.
+        if ($user === null || $this->onboarding->nextStep($user) === null) {
+            throw ValidationException::withMessages(['code' => 'code_invalid']);
+        }
+
+        if (! $this->login->verifyOnboarding($user, (string) $data['code'])) {
+            throw ValidationException::withMessages(['code' => 'code_invalid']);
+        }
+
+        // The number has answered. What is left is the password, and the token below
+        // reaches that one route: everything else answers with the step still owed.
+        return response()->json([
+            'token' => $user->createToken('account-onboarding', ['onboarding'])->plainTextToken,
+            'token_type' => 'Bearer',
+            'next' => AccountOnboarding::PASSWORD,
+            'user' => [
+                'id' => (string) $user->id,
+                'name' => (string) $user->name,
+                'phone' => $phone,
+                'phone_verified' => true,
+            ],
+        ]);
+    }
+
+    public function setPassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        if ($this->onboarding->nextStep($user) === null) {
+            return response()->json([
+                'reason' => 'onboarding_complete',
+                'message' => 'الحساب جاهز، سجّل الدخول بكلمة المرور بتاعتك.',
+            ], 409);
+        }
+
+        // The number comes first, and this is where it is enforced: a caller holding
+        // only the code step is told which step it missed instead of being let through.
+        if ($this->onboarding->owesPhone($user)) {
+            return response()->json([
+                'reason' => 'phone_unverified',
+                'next' => AccountOnboarding::PHONE,
+                'message' => 'أكد رقم الموبايل الأول.',
+            ], 403);
+        }
+
+        $data = $request->validate([
+            'password' => ['required', 'string', Password::min(12), 'confirmed'],
+        ]);
+
+        $this->onboarding->complete($user, (string) $data['password']);
+
+        $fresh = $user->refresh();
+
+        return response()->json([
+            'token' => $fresh->createToken('api')->plainTextToken,
+            'token_type' => 'Bearer',
+            'next' => null,
+            'user' => [
+                'id' => (string) $fresh->id,
+                'name' => (string) $fresh->name,
+                'email' => $fresh->email,
+                'phone' => $fresh->phone,
+                'password_change_required' => false,
+                'phone_verified' => $fresh->phone_verified_at !== null,
+            ],
+        ]);
+    }
+
+    /**
+     * @return array{status: string, reason: ?string, message_id: ?string}
+     */
+    private function sendNow(?string $id): array
+    {
+        if ($id === null || $id === '') {
+            return ['status' => 'unknown', 'reason' => null, 'message_id' => null];
+        }
+
+        try {
+            return app(PatientCodeDispatcher::class)->sendNow(PatientCodeDispatcher::SIGN_IN, $id);
+        } catch (Throwable $exception) {
+            // A delivery must never fail the request that asked for it.
+            Log::warning('account onboarding code send failed in the request', [
+                'error' => $exception->getMessage(),
+            ]);
+
+            return ['status' => 'failed', 'reason' => 'provider_unreachable', 'message_id' => null];
+        }
+    }
+}

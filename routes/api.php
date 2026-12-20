@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
+use App\Http\Controllers\Api\AccountOnboardingController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
@@ -77,6 +78,16 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('throttle:patient-register')
             ->name('auth.patient.register.verify');
 
+        // The first sign-in of an account somebody else created: the number proves
+        // itself, then the holder sets a password of their own. The account stays held
+        // on this flow until both are done, which `password.fresh` enforces below.
+        // The group's own limit is enough: the code itself is rate-limited per number
+        // inside PatientLogin, which is the count that matters here.
+        Route::post('auth/onboarding/code', [AccountOnboardingController::class, 'requestCode'])
+            ->name('auth.onboarding.code');
+        Route::post('auth/onboarding/verify', [AccountOnboardingController::class, 'verify'])
+            ->name('auth.onboarding.verify');
+
         // The same account, back again with the password it chose. No email is
         // involved: a patient's identity is the number the clinic will call.
         Route::post('auth/patient/login', [PatientAuthController::class, 'passwordLogin'])
@@ -115,6 +126,14 @@ Route::prefix('v1')->group(function (): void {
     Route::post('payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])
         ->middleware('throttle:120,1')
         ->name('payments.webhook');
+
+    // The step that sets the password is reachable while the account is held - it is
+    // the way out of the hold - and it is the only route outside `password.fresh` that
+    // is. It enforces the steps it still owes for itself.
+    Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
+        Route::post('auth/onboarding/password', [AccountOnboardingController::class, 'setPassword'])
+            ->name('auth.onboarding.password');
+    });
 
     // `password.fresh` holds an account created with an administrator's temporary
     // password to the one route that replaces it; every other route in this group
