@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { loadDoctorDay, markVisit, type DoctorVisit } from "@/lib/actions/doctor";
@@ -101,6 +102,12 @@ export function DoctorQueue({
                     {visit.branch_name !== undefined && visit.branch_name !== null ? ` · ${visit.branch_name}` : ""}
                   </span>
                 </span>
+                <Link
+                  href={`/app/doctor/visit/${visit.id}?date=${day}`}
+                  className="text-xs font-semibold text-brand hover:underline"
+                >
+                  {t("visit.title")}
+                </Link>
                 <Badge tone={TONE[visit.status] ?? "neutral"}>
                   {t(`desk.statuses.${visit.status}` as MessageKey) === `desk.statuses.${visit.status}`
                     ? visit.status
