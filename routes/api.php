@@ -36,12 +36,12 @@ use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
 use App\Http\Controllers\Api\ProviderStaffController;
+use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleEditController;
 use App\Http\Controllers\Api\ServicePhotoController;
 use App\Http\Controllers\Api\TreatmentPlanController;
-use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Middleware\ResolveCentreSlug;
 use Illuminate\Support\Facades\Route;
 
