@@ -1,0 +1,457 @@
+--- a/app/Http/Controllers/Api/PaymentController.php
++++ b/app/Http/Controllers/Api/PaymentController.php
+@@ -32,31 +32,55 @@
+     {
+         $user = $this->user($request);
+ 
+-        $record = DB::table('payment_obligations as obligations')
+-            ->join('appointments as appointments', function ($join): void {
+-                $join->on('appointments.id', '=', 'obligations.appointment_id')
+-                    ->on('appointments.provider_id', '=', 'obligations.provider_id');
+-            })
++        $visit = DB::table('appointments as appointments')
+             ->join('patients as patients', 'patients.id', '=', 'appointments.patient_id')
+-            ->where('obligations.appointment_id', $appointment)
++            ->where('appointments.id', $appointment)
+             ->where('patients.user_id', (string) $user->id)
+-            ->first(['obligations.*']);
++            ->first(['appointments.provider_id', 'appointments.plan_item_id']);
+ 
+-        if ($record === null) {
++        if ($visit === null) {
+             throw new NotFoundHttpException('Obligation not found.');
+         }
+ 
+         /** @var array<string, mixed> $row */
+-        $row = (array) $record;
++        $row = (array) $visit;
++        $providerId = (string) $row['provider_id'];
++        $planItemId = $row['plan_item_id'] === null ? null : (string) $row['plan_item_id'];
++
++        // The visit's own obligation first. A visit that belongs to a plan item is paid
++        // for through the item, so when the visit carries no obligation of its own the
++        // item's is the one the patient owes, and it is answered instead of "nothing".
++        $record = DB::table('payment_obligations')
++            ->where('provider_id', $providerId)
++            ->where('appointment_id', $appointment)
++            ->first();
++
++        if ($record === null && $planItemId !== null) {
++            $record = DB::table('payment_obligations')
++                ->where('provider_id', $providerId)
++                ->where('plan_item_id', $planItemId)
++                ->first();
++        }
++
++        if ($record === null) {
++            throw new NotFoundHttpException('Obligation not found.');
++        }
++
++        /** @var array<string, mixed> $obligation */
++        $obligation = (array) $record;
++        $id = (string) $obligation['id'];
+ 
+         return response()->json([
+             'obligation' => [
+-                'id' => (string) $row['id'],
+-                'appointment_id' => (string) $row['appointment_id'],
+-                'amount_minor' => (int) $row['amount_minor'],
+-                'currency' => (string) $row['currency'],
+-                'collection_policy' => (string) $row['collection_policy'],
+-                'state' => (string) $row['state'],
++                'id' => $id,
++                'appointment_id' => $appointment,
++                'plan_item_id' => $obligation['plan_item_id'] === null ? null : (string) $obligation['plan_item_id'],
++                'amount_minor' => (int) $obligation['amount_minor'],
++                'paid_minor' => $this->obligations->netPaidFor($id),
++                'remaining_minor' => $this->obligations->outstanding($providerId, $id),
++                'currency' => (string) $obligation['currency'],
++                'collection_policy' => (string) $obligation['collection_policy'],
++                'state' => (string) $obligation['state'],
+             ],
+         ]);
+     }
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -20,6 +20,7 @@
+ use App\Http\Controllers\Api\NotificationController;
+ use App\Http\Controllers\Api\OnlinePaymentController;
+ use App\Http\Controllers\Api\PatientAppointmentController;
++use App\Http\Controllers\Api\TreatmentPlanController;
+ use App\Http\Controllers\Api\PatientAuthController;
+ use App\Http\Controllers\Api\PatientProfileController;
+ use App\Http\Controllers\Api\PaymentController;
+@@ -395,6 +396,10 @@
+             ->name('me.appointments.cancel');
+         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
+             ->name('me.appointments.obligation');
++        // The plan the doctor wrote for this patient: the items, the visits booked
++        // against them, and what each one costs and still owes. Read-only.
++        Route::get('me/treatment-plans', [TreatmentPlanController::class, 'index'])
++            ->name('me.treatment-plans.index');
+         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
+             ->name('me.appointments.medical-record');
+         Route::get('me/appointments/{appointment}/orders', [MedicalOrderController::class, 'forPatient'])
+--- /dev/null
++++ b/app/Http/Controllers/Api/TreatmentPlanController.php
+@@ -0,0 +1,177 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Http\Controllers\Api;
++
++use App\Http\Controllers\Controller;
++use App\Models\User;
++use App\Payments\ObligationService;
++use Illuminate\Http\JsonResponse;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * The patient's own treatment plan: the items the doctor planned, the visits booked
++ * against them, and what each item costs, has been paid and still owes.
++ *
++ * Ownership is resolved through `patients.user_id`, so a plan is only ever read by the
++ * patient it belongs to; another patient's plan is simply not in the answer, and a
++ * single plan asked for by id is a 404 for anyone else. The money is the ledger's, read
++ * through ObligationService, never a second arithmetic.
++ */
++final class TreatmentPlanController extends Controller
++{
++    public function __construct(private readonly ObligationService $obligations) {}
++
++    public function index(Request $request): JsonResponse
++    {
++        /** @var User|null $user */
++        $user = $request->user();
++
++        abort_if($user === null, 401);
++
++        $patientIds = DB::table('patients')->where('user_id', (string) $user->id)->pluck('id')->all();
++
++        if ($patientIds === []) {
++            return response()->json(['data' => []]);
++        }
++
++        $plans = DB::table('treatment_plans as p')
++            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'p.doctor_profile_id')
++            ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
++            ->leftJoin('branches as b', 'b.id', '=', 'p.branch_id')
++            ->whereIn('p.patient_id', $patientIds)
++            ->orderByDesc('p.opened_at')
++            ->get([
++                'p.id',
++                'p.provider_id',
++                'p.status',
++                'p.opened_at',
++                'p.notes',
++                'du.name as doctor_name',
++                'b.name as branch_name',
++            ]);
++
++        if ($plans->isEmpty()) {
++            return response()->json(['data' => []]);
++        }
++
++        $planIds = [];
++        $providerOf = [];
++
++        foreach ($plans as $plan) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $plan;
++            $planIds[] = (string) $row['id'];
++            $providerOf[(string) $row['id']] = (string) $row['provider_id'];
++        }
++
++        $items = DB::table('treatment_plan_items as i')
++            ->leftJoin('provider_services as s', 's.id', '=', 'i.provider_service_id')
++            ->whereIn('i.plan_id', $planIds)
++            ->orderBy('i.sort_order')
++            ->get([
++                'i.id',
++                'i.plan_id',
++                'i.provider_id',
++                'i.tooth_area',
++                'i.price_minor',
++                'i.currency',
++                'i.sessions',
++                'i.status',
++                's.name_ar as service_ar',
++                's.name_en as service_en',
++            ]);
++
++        $itemIds = [];
++        $itemProvider = [];
++
++        foreach ($items as $item) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $item;
++            $itemIds[] = (string) $row['id'];
++            $itemProvider[(string) $row['id']] = (string) $row['provider_id'];
++        }
++
++        $visits = $itemIds === []
++            ? collect()
++            : DB::table('appointments')
++                ->whereIn('plan_item_id', $itemIds)
++                ->orderBy('starts_at')
++                ->get(['id', 'plan_item_id', 'starts_at', 'status']);
++
++        $obligations = $itemIds === []
++            ? collect()
++            : DB::table('payment_obligations')
++                ->whereIn('plan_item_id', $itemIds)
++                ->get(['id', 'plan_item_id', 'amount_minor', 'currency', 'state']);
++
++        $visitsByItem = [];
++        foreach ($visits as $visit) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $visit;
++            $visitsByItem[(string) $row['plan_item_id']][] = [
++                'id' => (string) $row['id'],
++                'starts_at' => (string) $row['starts_at'],
++                'status' => (string) $row['status'],
++            ];
++        }
++
++        $obligationByItem = [];
++        foreach ($obligations as $obligation) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $obligation;
++            $id = (string) $row['id'];
++
++            $obligationByItem[(string) $row['plan_item_id']] = [
++                'id' => $id,
++                'amount_minor' => (int) $row['amount_minor'],
++                'paid_minor' => $this->obligations->netPaidFor($id),
++                'remaining_minor' => $this->obligations->outstanding($itemProvider[(string) $row['plan_item_id']], $id),
++                'currency' => (string) $row['currency'],
++                'state' => (string) $row['state'],
++            ];
++        }
++
++        $itemsByPlan = [];
++        foreach ($items as $item) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $item;
++            $itemId = (string) $row['id'];
++
++            $itemsByPlan[(string) $row['plan_id']][] = [
++                'id' => $itemId,
++                'service_name' => (string) ($row['service_ar'] ?? $row['service_en'] ?? ''),
++                'service_name_en' => (string) ($row['service_en'] ?? ''),
++                'tooth_area' => $row['tooth_area'] === null ? null : (string) $row['tooth_area'],
++                'price_minor' => (int) $row['price_minor'],
++                'currency' => (string) $row['currency'],
++                'sessions' => (int) $row['sessions'],
++                'status' => (string) $row['status'],
++                'appointments' => $visitsByItem[$itemId] ?? [],
++                'obligation' => $obligationByItem[$itemId] ?? null,
++            ];
++        }
++
++        $data = [];
++
++        foreach ($plans as $plan) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $plan;
++            $planId = (string) $row['id'];
++
++            $data[] = [
++                'id' => $planId,
++                'status' => (string) $row['status'],
++                'opened_at' => (string) $row['opened_at'],
++                'notes' => $row['notes'] === null ? null : (string) $row['notes'],
++                'doctor_name' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
++                'branch_name' => $row['branch_name'] === null ? null : (string) $row['branch_name'],
++                'items' => $itemsByPlan[$planId] ?? [],
++            ];
++        }
++
++        return response()->json(['data' => $data]);
++    }
++}
+--- /dev/null
++++ b/tests/Feature/PatientTreatmentPlanApiTest.php
+@@ -0,0 +1,180 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The patient reads their own plan and the money on it, and nobody else's.
++ *
++ * The plan's items carry the price, the visits booked against them and the item's own
++ * obligation; the visit's obligation endpoint answers with that same item obligation when
++ * the visit belongs to a plan item.
++ */
++final class PatientTreatmentPlanApiTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_the_patient_reads_their_plan_with_its_items_visits_and_money(): void
++    {
++        $context = $this->context();
++
++        $this->authenticate($context['patient_user']);
++
++        $response = $this->getJson('/api/v1/me/treatment-plans')->assertOk();
++
++        $response->assertJsonCount(1, 'data')
++            ->assertJsonPath('data.0.status', 'active')
++            ->assertJsonPath('data.0.doctor_name', 'Fixture User')
++            ->assertJsonCount(1, 'data.0.items')
++            ->assertJsonPath('data.0.items.0.price_minor', 180000)
++            ->assertJsonPath('data.0.items.0.sessions', 3)
++            ->assertJsonCount(1, 'data.0.items.0.appointments')
++            ->assertJsonPath('data.0.items.0.obligation.amount_minor', 180000)
++            ->assertJsonPath('data.0.items.0.obligation.paid_minor', 50000)
++            ->assertJsonPath('data.0.items.0.obligation.remaining_minor', 130000);
++    }
++
++    public function test_the_visit_answers_with_the_items_obligation_and_its_money(): void
++    {
++        $context = $this->context();
++
++        $this->authenticate($context['patient_user']);
++
++        $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/obligation')
++            ->assertOk()
++            ->assertJsonPath('obligation.plan_item_id', $context['item'])
++            ->assertJsonPath('obligation.appointment_id', $context['appointment'])
++            ->assertJsonPath('obligation.amount_minor', 180000)
++            ->assertJsonPath('obligation.paid_minor', 50000)
++            ->assertJsonPath('obligation.remaining_minor', 130000);
++    }
++
++    public function test_another_patient_reads_nothing_of_it(): void
++    {
++        $context = $this->context();
++
++        $strangerUser = $this->makeUser();
++        $this->makePatient($strangerUser);
++
++        $this->authenticate($strangerUser);
++
++        $this->getJson('/api/v1/me/treatment-plans')
++            ->assertOk()
++            ->assertJsonCount(0, 'data');
++
++        $this->getJson('/api/v1/me/appointments/'.$context['appointment'].'/obligation')
++            ->assertNotFound();
++    }
++
++    /**
++     * A patient with one plan, one item, one visit against it, and half the money paid.
++     *
++     * @return array{provider: string, patient_user: string, appointment: string, item: string}
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++
++        $doctorUser = $this->makeUser();
++        $doctor = $this->makeDoctorProfile($doctorUser);
++        $this->makeMembership($provider, $doctorUser);
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++
++        $patientUser = $this->makeUser();
++        $patient = $this->makePatient($patientUser);
++
++        $plan = (string) Str::uuid();
++        DB::table('treatment_plans')->insert([
++            'id' => $plan,
++            'provider_id' => $provider,
++            'patient_id' => $patient,
++            'doctor_profile_id' => $doctor,
++            'branch_id' => $branch,
++            'status' => 'active',
++            'opened_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        $item = (string) Str::uuid();
++        DB::table('treatment_plan_items')->insert([
++            'id' => $item,
++            'provider_id' => $provider,
++            'plan_id' => $plan,
++            'provider_service_id' => $service,
++            'tooth_area' => '36',
++            'price_minor' => 180000,
++            'currency' => 'EGP',
++            'sessions' => 3,
++            'status' => 'planned',
++            'sort_order' => 1,
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        $appointment = $this->makeAppointment(
++            $provider,
++            $branch,
++            $offering,
++            $doctor,
++            $patient,
++            null,
++            now()->addDay()->toDateTimeString(),
++            now()->addDay()->addMinutes(30)->toDateTimeString(),
++        );
++
++        DB::table('appointments')->where('id', $appointment)->update(['plan_item_id' => $item]);
++
++        $obligation = (string) Str::uuid();
++        DB::table('payment_obligations')->insert([
++            'id' => $obligation,
++            'provider_id' => $provider,
++            'appointment_id' => null,
++            'plan_item_id' => $item,
++            'amount_minor' => 180000,
++            'price_minor' => 180000,
++            'currency' => 'EGP',
++            'collection_policy' => 'pay_at_centre',
++            'state' => 'partially_paid',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        DB::table('payment_transactions')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $provider,
++            'obligation_id' => $obligation,
++            'type' => 'payment',
++            'amount_minor' => 50000,
++            'currency' => 'EGP',
++            'method' => 'cash',
++            'occurred_at' => now(),
++            'created_at' => now(),
++        ]);
++
++        return [
++            'provider' => $provider,
++            'patient_user' => $patientUser,
++            'appointment' => $appointment,
++            'item' => $item,
++        ];
++    }
++
++    private function authenticate(string $userId): void
++    {
++        $user = User::query()->findOrFail($userId);
++
++        $this->withToken((string) $user->createToken('patient-plan')->plainTextToken);
++    }
++}
