@@ -388,6 +388,10 @@ final class MarketplaceController extends Controller
             ->values()
             ->all();
 
+        // The times a patient must not be offered, said as such: the booking screen
+        // draws them darkened, so a day that is full reads as full instead of empty.
+        $taken = $availability->takenFor($providerId, $offering, $from, $to)->values()->all();
+
         return response()->json([
             'offering_id' => $offering,
             'doctor_name' => $doctorName === null ? null : (string) $doctorName,
@@ -397,6 +401,7 @@ final class MarketplaceController extends Controller
             'from' => $request->from(),
             'to' => $request->to(),
             'slots' => $slots,
+            'taken' => $taken,
         ]);
     }
 

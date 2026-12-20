@@ -160,3 +160,21 @@ body {
 .num {
   font-variant-numeric: tabular-nums;
 }
+
+/* A booked time reads as struck through. Drawn as a rule so it survives the
+   inline-block isolation that the numeric island needs for LTR digits in RTL. */
+.slot-struck {
+  position: relative;
+}
+
+.slot-struck::after {
+  content: "";
+  position: absolute;
+  inset-inline: 4px;
+  top: 50%;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--cf-ink-soft);
+  opacity: 0.8;
+  pointer-events: none;
+}
