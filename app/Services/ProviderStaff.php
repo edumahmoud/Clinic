@@ -851,6 +851,8 @@ final class ProviderStaff
             return;
         }
 
+        app(\App\Authorization\AccessCache::class)->flush();
+
         DB::table('provider_role_assignments')->insert([
             'id' => (string) Str::uuid(),
             'provider_id' => $providerId,
@@ -896,6 +898,8 @@ final class ProviderStaff
 
                 continue;
             }
+
+            app(\App\Authorization\AccessCache::class)->flush();
 
             DB::table('provider_capability_assignments')->insert([
                 'id' => (string) Str::uuid(),

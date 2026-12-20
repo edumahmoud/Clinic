@@ -43,7 +43,7 @@ final class ShellContext
             return null;
         }
 
-        foreach ((new Workspace)->forUser($userId) as $entry) {
+        foreach (app(Workspace::class)->forUser($userId) as $entry) {
             if ((string) $entry['provider_id'] !== $providerId) {
                 continue;
             }
@@ -84,7 +84,7 @@ final class ShellContext
     /** The clinic a screen belongs to when the URL names none: the person's first one. */
     public static function defaultProvider(string $userId): ?string
     {
-        $entries = (new Workspace)->forUser($userId);
+        $entries = app(Workspace::class)->forUser($userId);
 
         return $entries === [] ? null : (string) $entries[0]['provider_id'];
     }
@@ -239,7 +239,7 @@ final class ShellContext
      */
     public static function entryFor(string $userId, ?string $providerId): ?array
     {
-        $entries = (new Workspace)->forUser($userId);
+        $entries = app(Workspace::class)->forUser($userId);
 
         if ($entries === []) {
             return null;

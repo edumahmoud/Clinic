@@ -47,6 +47,8 @@ final class ProviderOnboarding
                 'updated_at' => $now,
             ]);
 
+            app(\App\Authorization\AccessCache::class)->flush();
+
             DB::table('provider_role_assignments')->insert([
                 'id' => (string) Str::uuid(),
                 'provider_id' => $providerId,

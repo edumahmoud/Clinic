@@ -1,8 +1,140 @@
 === pint --test ===
-/home/runner/work/_temp/c66441a5-92d7-42cb-9887-15c15c6bd57a.sh: line 4: ./vendor/bin/pint: No such file or directory
+
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ............................................................................
+  ................................
+
+  ──────────────────────────────────────────────────────────────────── Laravel  
+    PASS   ......................................................... 412 files  
+
 === phpstan ===
-/home/runner/work/_temp/c66441a5-92d7-42cb-9887-15c15c6bd57a.sh: line 6: ./vendor/bin/phpstan: No such file or directory
+Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
+
+ [OK] No errors                                                                 
+
 === tests log (tail) ===
-no tests log
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
+  [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\MedicalRecordApiTest[22m [90m>[39m staff read only with the cli…   
+[39;1m  Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.[39;22m
+
+  at [32mtests/Feature/MedicalRecordApiTest.php[39m:[32m179[39m
+    175▕             'updated_at' => now(),
+    176▕         ]);
+    177▕ 
+    178▕         $this->getJson($this->recordPath($context))
+  ➜ 179▕             ->assertOk()
+    180▕             ->assertJsonPath('current.diagnosis', 'Pharyngitis');
+    181▕     }
+    182▕ 
+    183▕     public function test_every_read_is_logged_without_the_clinical_text(): void
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\ProviderStaffApiTest[22m [90m>[39m suspending a member denies t…   
+[39;1m  Expected response status code [403] but received 200.
+Failed asserting that 200 is identical to 403.[39;22m
+
+  at [32mtests/Feature/ProviderStaffApiTest.php[39m:[32m162[39m
+    158▕             ->assertJsonPath('status', 'suspended');
+    159▕ 
+    160▕         // Same token, no expiry waited for: the membership status is the check.
+    161▕         $this->authenticate($employee);
+  ➜ 162▕         $this->getJson('/api/v1/providers/'.$provider.'/appointments')->assertForbidden();
+    163▕ 
+    164▕         $this->authenticate($supervisor);
+    165▕         $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/activate')
+    166▕             ->assertOk()
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\ProviderStatusApiTest[22m [90m>[39m suspending a provider denie…   
+[39;1m  Expected response status code [403] but received 200.
+Failed asserting that 200 is identical to 403.[39;22m
+
+  at [32mtests/Feature/ProviderStatusApiTest.php[39m:[32m45[39m
+     41▕             ->assertJsonPath('status', 'suspended');
+     42▕ 
+     43▕         // Same token, nothing expired: the provider's own state is the check.
+     44▕         $this->authenticate($supervisor);
+  ➜  45▕         $this->getJson("/api/v1/providers/{$provider}/appointments")->assertForbidden();
+     46▕         $this->getJson("/api/v1/providers/{$provider}/members")->assertForbidden();
+     47▕     }
+     48▕ 
+     49▕     public function test_a_pending_provider_still_lets_its_staff_configure_it(): void
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\ReportApiTest[22m [90m>[39m a member needs the reports capabili…   
+[39;1m  Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.[39;22m
+
+  at [32mtests/Feature/ReportApiTest.php[39m:[32m164[39m
+    160▕ 
+    161▕         $this->authenticate($employee);
+    162▕ 
+    163▕         $this->getJson($this->path($context, 'appointments').'?from=2027-03-01&to=2027-03-31')
+  ➜ 164▕             ->assertOk()
+    165▕             ->assertJsonPath('totals.appointments', 4);
+    166▕     }
+    167▕ 
+    168▕     public function test_another_provider_and_a_foreign_branch_are_refused(): void
+
+
+  [90mTests:[39m    [31;1m4 failed[39;22m[90m,[39m[39m [39m[32;1m631 passed[39;22m[90m (2739 assertions)[39m
+  [90mDuration:[39m [39m23.71s[39m
+
 === smoke log (tail) ===
 no smoke log

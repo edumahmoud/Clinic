@@ -18,11 +18,18 @@ use Illuminate\Support\Facades\DB;
  */
 final class Workspace
 {
+    /** @var array<string, array<int, array<string, mixed>>> */
+    private array $answered = [];
+
     /**
      * @return array<int, array<string, mixed>>
      */
     public function forUser(string $userId): array
     {
+        if (isset($this->answered[$userId])) {
+            return $this->answered[$userId];
+        }
+
         $memberships = DB::table('provider_memberships as m')
             ->join('providers as p', 'p.id', '=', 'm.provider_id')
             ->where('m.user_id', $userId)
@@ -36,7 +43,7 @@ final class Workspace
             ]);
 
         if ($memberships->isEmpty()) {
-            return [];
+            return $this->answered[$userId] = [];
         }
 
         $activeMembershipIds = $memberships
@@ -91,7 +98,7 @@ final class Workspace
             }
         }
 
-        return $data;
+        return $this->answered[$userId] = $data;
     }
 
     /**

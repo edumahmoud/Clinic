@@ -63,7 +63,7 @@ final class WorkspaceHome extends Component
         }
 
         $userId = (string) $user->id;
-        $entries = (new Workspace)->forUser($userId);
+        $entries = app(Workspace::class)->forUser($userId);
         $cards = $this->cards($entries);
         $providerIds = array_values(array_unique(array_map(static fn (array $card): string => $card['provider_id'], $cards)));
 

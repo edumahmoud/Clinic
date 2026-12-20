@@ -209,7 +209,7 @@ final class ClinicAdmin extends Component
             return null;
         }
 
-        $entries = (new Workspace)->forUser((string) $user->id);
+        $entries = app(Workspace::class)->forUser((string) $user->id);
 
         if ($entries === []) {
             return null;
