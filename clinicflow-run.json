@@ -1,10 +1,10 @@
 {
-  "target_branch": "design/web-mockups",
-  "patch_file": "loginC.patch",
-  "commit_message": "Run the sign-in name fix",
-  "push_branch": "",
-  "php_checks": true,
-  "mobile_checks": false,
-  "cleanup": false,
-  "attempt": 167
+ "target_branch": "design/web-mockups",
+ "patch_file": "stats2.patch",
+ "commit_message": "Run the doctor statistics patch",
+ "push_branch": "",
+ "php_checks": true,
+ "mobile_checks": false,
+ "cleanup": false,
+ "attempt": 168
 }
