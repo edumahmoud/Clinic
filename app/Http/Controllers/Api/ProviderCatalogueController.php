@@ -9,9 +9,12 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\ProviderCatalogue;
 use App\Support\BranchProfile;
+use App\Support\ServicePhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -353,6 +356,228 @@ final class ProviderCatalogueController extends Controller
 
             return response()->json(['category_id' => $category, 'updated' => true]);
         });
+    }
+
+    /**
+     * Everything the catalogue screen reads, in one answer: the services with the
+     * classification they carry, the classifications themselves (hidden ones included,
+     * because the screen that hides one is the screen that shows it), the centre's
+     * specialities with the doctors behind each, and the doctors and branches an
+     * offering is made of.
+     */
+    public function catalogue(string $provider): JsonResponse
+    {
+        $services = DB::table('provider_services')
+            ->where('provider_id', $provider)
+            ->orderBy('name_en')
+            ->get([
+                'id', 'service_code', 'name_ar', 'name_en', 'description_ar', 'description_en',
+                'kind', 'default_duration_minutes', 'default_sessions', 'list_price_minor',
+                'currency', 'category_id', 'status',
+            ]);
+
+        $categories = DB::table('service_categories')
+            ->where('provider_id', $provider)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'sort_order', 'is_active']);
+
+        $specialties = DB::table('specialties as sp')
+            ->leftJoin('doctor_affiliations as a', function ($join) use ($provider): void {
+                $join->on('a.specialty_id', '=', 'sp.id')
+                    ->where('a.provider_id', '=', $provider)
+                    ->where('a.status', '=', 'active');
+            })
+            ->where('sp.provider_id', $provider)
+            ->groupBy('sp.id', 'sp.name', 'sp.sort_order', 'sp.is_active')
+            ->orderBy('sp.sort_order')
+            ->orderBy('sp.name')
+            ->get([
+                'sp.id', 'sp.name', 'sp.sort_order', 'sp.is_active',
+                DB::raw('COUNT(DISTINCT a.doctor_profile_id) as doctors_count'),
+            ]);
+
+        $doctors = DB::table('doctor_affiliations as a')
+            ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
+            ->leftJoin('specialties as sp', 'sp.id', '=', 'a.specialty_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.status', 'active')
+            ->orderBy('u.name')
+            ->get(['d.id', 'u.name', 'sp.name as specialty']);
+
+        $branches = DB::table('branches')
+            ->where('provider_id', $provider)
+            ->orderBy('code')
+            ->get(['id', 'code', 'name', 'city', 'status']);
+
+        return response()->json([
+            'services' => $services->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'service_code' => (string) ((array) $row)['service_code'],
+                'name_ar' => (string) ((array) $row)['name_ar'],
+                'name_en' => (string) ((array) $row)['name_en'],
+                'description_ar' => ((array) $row)['description_ar'],
+                'description_en' => ((array) $row)['description_en'],
+                'kind' => (string) ((array) $row)['kind'],
+                'duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
+                'sessions' => ((array) $row)['default_sessions'] === null ? null : (int) ((array) $row)['default_sessions'],
+                'price_minor' => ((array) $row)['list_price_minor'] === null ? null : (int) ((array) $row)['list_price_minor'],
+                'currency' => (string) ((array) $row)['currency'],
+                'category_id' => ((array) $row)['category_id'] === null ? null : (string) ((array) $row)['category_id'],
+                'status' => (string) ((array) $row)['status'],
+                'photo_url' => ServicePhoto::urlFor((string) ((array) $row)['id']),
+            ])->all(),
+            'categories' => $categories->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'is_active' => (bool) ((array) $row)['is_active'],
+            ])->all(),
+            'specialties' => $specialties->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'is_active' => (bool) ((array) $row)['is_active'],
+                'doctors_count' => (int) ((array) $row)['doctors_count'],
+            ])->all(),
+            'doctors' => $doctors->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) (((array) $row)['name'] ?? ''),
+                'specialty' => ((array) $row)['specialty'],
+            ])->all(),
+            'branches' => $branches->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'code' => (string) ((array) $row)['code'],
+                'name' => (string) ((array) $row)['name'],
+                'city' => ((array) $row)['city'],
+                'status' => (string) ((array) $row)['status'],
+            ])->all(),
+        ]);
+    }
+
+    public function storeSpecialty(Request $request, string $provider): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $name = trim((string) $data['name']);
+
+        if (DB::table('specialties')->where('provider_id', $provider)->where('name', $name)->exists()) {
+            return response()->json(['reason' => 'specialty_exists'], 422);
+        }
+
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('specialties')->insert([
+            'id' => $id,
+            'provider_id' => $provider,
+            'name' => $name,
+            'sort_order' => (int) ($data['sort_order'] ?? 0),
+            'is_active' => (bool) ($data['is_active'] ?? true),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->audit($request, $provider, 'specialty.created', 'specialty', $id, [], ['name' => $name]);
+
+        return response()->json(['specialty_id' => $id], 201);
+    }
+
+    public function updateSpecialty(Request $request, string $provider, string $specialty): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'min:2', 'max:120'],
+            'sort_order' => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        $exists = DB::table('specialties')->where('provider_id', $provider)->where('id', $specialty)->exists();
+
+        if (! $exists) {
+            return response()->json(['reason' => 'specialty_not_found'], 404);
+        }
+
+        $update = [];
+
+        if (array_key_exists('name', $data)) {
+            $name = trim((string) $data['name']);
+            $taken = DB::table('specialties')
+                ->where('provider_id', $provider)
+                ->where('name', $name)
+                ->where('id', '<>', $specialty)
+                ->exists();
+
+            if ($taken) {
+                return response()->json(['reason' => 'specialty_exists'], 422);
+            }
+
+            $update['name'] = $name;
+        }
+
+        if (array_key_exists('sort_order', $data)) {
+            $update['sort_order'] = (int) $data['sort_order'];
+        }
+
+        if (array_key_exists('is_active', $data)) {
+            $update['is_active'] = (bool) $data['is_active'];
+        }
+
+        if ($update === []) {
+            return response()->json(['specialty_id' => $specialty, 'updated' => false]);
+        }
+
+        $update['updated_at'] = now();
+
+        DB::table('specialties')->where('provider_id', $provider)->where('id', $specialty)->update($update);
+
+        $this->audit($request, $provider, 'specialty.updated', 'specialty', $specialty, [], $update);
+
+        return response()->json(['specialty_id' => $specialty, 'updated' => true]);
+    }
+
+    /** The picture a service shows in the catalogue and in the app. */
+    public function storeServicePhoto(Request $request, string $provider, string $service): JsonResponse
+    {
+        $request->validate(['photo' => ['required', 'image', 'max:2048']]);
+
+        $own = DB::table('provider_services')->where('provider_id', $provider)->where('id', $service)->exists();
+
+        if (! $own) {
+            return response()->json(['reason' => 'service_not_found'], 404);
+        }
+
+        $file = $request->file('photo');
+
+        if (! $file instanceof UploadedFile) {
+            return response()->json(['reason' => 'photo_missing'], 422);
+        }
+
+        $bytes = (string) file_get_contents((string) $file->getRealPath());
+        $now = now();
+
+        DB::table('service_photos')->updateOrInsert(
+            ['provider_service_id' => $service],
+            [
+                'id' => (string) Str::uuid(),
+                'provider_id' => $provider,
+                'mime_type' => (string) $file->getMimeType(),
+                'byte_size' => strlen($bytes),
+                'bytes_base64' => base64_encode($bytes),
+                'checksum' => hash('sha256', $bytes),
+                'updated_at' => $now,
+                'created_at' => $now,
+            ],
+        );
+
+        return response()->json([
+            'service_id' => $service,
+            'photo_url' => ServicePhoto::urlFor($service),
+        ]);
     }
 
     private function attempt(callable $work): JsonResponse
