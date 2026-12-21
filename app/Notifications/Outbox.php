@@ -154,9 +154,10 @@ final class Outbox
 
         $recipients = [Recipients::patientUser((string) $row['patient_id'])];
 
-        // The desk hears about what the patient did, and about a no-show it has to
-        // act on. Its own actions are already in front of it.
-        if ($actorRole === 'patient' || $eventType === self::NO_SHOW) {
+        // The desk hears about what the patient did, and about a no-show it has to act
+        // on. Its own actions are already in front of it, and a booking it just watched
+        // being made is not news either: the confirmation is the patient's.
+        if ($eventType !== self::BOOKED && ($actorRole === 'patient' || $eventType === self::NO_SHOW)) {
             $recipients = array_merge($recipients, Recipients::desk($providerId));
         }
 
@@ -192,10 +193,17 @@ final class Outbox
             return self::CANCELLED;
         }
 
-        // A new booking raises no notification at all: the visit is already on the
-        // day it was booked for, in the diary of the doctor it was booked with, and a
-        // bell entry for it is noise the clinic has to clear. Only a change to a visit
-        // that already existed is news.
+        // A booking that did not exist before is the one creation this outbox names: the
+        // confirmation the patient is sent hangs off that event, so without it the switch
+        // could be on and nothing would ever be delivered. It is still not a bell entry
+        // for the clinic - the desk hears about what a patient changes, not about a visit
+        // it just made - which is why the recipients below are the patient's alone.
+        if ($fromStatus === null && $toStatus === 'confirmed') {
+            return self::BOOKED;
+        }
+
+        // Every other creation is silent, and only a change to a visit that already
+        // existed is news.
         return match ($toStatus) {
             'rescheduled' => self::RESCHEDULED,
             'rejected' => self::REJECTED,

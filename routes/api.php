@@ -152,8 +152,12 @@ Route::prefix('v1')->group(function (): void {
         ->middleware('throttle:120,1')
         ->name('services.photo.show');
 
+    // A patient's face is not public: a picture plus a visit is an identity, and a
+    // patient id travels through every clinic that has seen them. The link is minted for
+    // a reader who may already see the patient, it expires in minutes, and the bytes are
+    // never cached by a shared cache - the same shape the medical attachments use.
     Route::get('patients/{patient}/photo', [PatientProfileController::class, 'showPhoto'])
-        ->middleware('throttle:120,1')
+        ->middleware(['signed', 'throttle:120,1'])
         ->name('patients.photo.show');
 
     Route::post('payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])

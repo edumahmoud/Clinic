@@ -24,7 +24,7 @@ final class BookingConfirmationTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_a_new_booking_raises_no_notification(): void
+    public function test_a_new_booking_raises_the_event_the_confirmation_hangs_off(): void
     {
         app()->setLocale('ar');
         config(['clinic.booking_confirmation.enabled' => true]);
@@ -32,11 +32,33 @@ final class BookingConfirmationTest extends TestCase
         $context = $this->context();
         $this->book($context);
 
-        // The rule: a new booking says nothing. The confirmation is the desk's
-        // conversation, and the outbox carries transitions, not creations - so a
-        // booking writes no event and nobody is told behind the patient's back.
-        $this->assertSame(0, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
-        $this->assertSame(0, DB::table('notifications')->count());
+        // The confirmation rides in the booking's own outbox event, so a new booking has
+        // to raise that event: without it the switch could be on and nothing would ever
+        // be delivered. The event is the patient's alone - the desk is not told about a
+        // visit it just watched being made.
+        $event = DB::table('outbox_events')->where('event_type', 'appointment.booked')->first();
+        $this->assertNotNull($event);
+
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode((string) $event->payload, true);
+        $this->assertArrayHasKey('confirmation', $payload);
+        $this->assertSame([$context['patient_user']], json_decode((string) $event->recipients, true));
+    }
+
+    public function test_a_booking_raises_the_event_without_the_confirmation_when_the_switch_is_off(): void
+    {
+        app()->setLocale('ar');
+        config(['clinic.booking_confirmation.enabled' => false]);
+
+        $context = $this->context();
+        $this->book($context);
+
+        $event = DB::table('outbox_events')->where('event_type', 'appointment.booked')->first();
+        $this->assertNotNull($event);
+
+        /** @var array<string, mixed> $payload */
+        $payload = json_decode((string) $event->payload, true);
+        $this->assertArrayNotHasKey('confirmation', $payload);
     }
 
     public function test_the_whatsapp_link_carries_an_international_number_and_the_message(): void

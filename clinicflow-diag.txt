@@ -5,10 +5,10 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  ...................................
+  ..................................
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 415 files  
+    PASS   ......................................................... 414 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
@@ -16,125 +16,125 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-[39;1m  Expected response status code [409] but received 403.
-Failed asserting that 403 is identical to 409.[39;22m
+  [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mbranch code is unique inside a provider and reusable across provide[39m[90m…[39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrole grant is unique per branch scope[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mmembership is unique per provider and user[39m[90m                          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90munknown role is rejected by the database[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mupper case email is rejected[39m[90m                                        [39m [90m0.01s[39m  
 
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m48[39m
-     44▕         // Arriving the patient is the desk's; starting is the visit's own doctor's.
-     45▕         $this->actingAsDoctor($context['doctor']);
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
+  [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.04s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
+  [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.08s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\NotificationApiTest[22m [90m>[39m a new booking raises no notif…   
+[39;1m  Failed asserting that 1 is identical to 0.[39;22m
+
+  at [32mtests/Feature/NotificationApiTest.php[39m:[32m43[39m
+     39▕         $booking->assertCreated();
+     40▕ 
+     41▕         // The visit is already in the doctor's diary for the day it was booked for. A
+     42▕         // bell entry for it is noise the clinic has to clear, so nothing is queued.
+  ➜  43▕         $this->assertSame(0, DB::table('outbox_events')->count());
+     44▕ 
+     45▕         $this->artisan('outbox:dispatch')->assertSuccessful();
      46▕ 
-     47▕         $this->postJson($base.'/start')
-  ➜  48▕             ->assertStatus(409)
-     49▕             ->assertJsonPath('reason', 'payment_not_collected');
-     50▕ 
-     51▕         $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
-     52▕
+     47▕         $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
+
+  [33m1   [39m[39;1mtests/Feature/NotificationApiTest.php[39;22m:[39;1m43[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a visit cannot be closed b…   
-[39;1m  Expected response status code [409] but received 403.
-Failed asserting that 403 is identical to 409.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\NotificationApiTest[22m [90m>[39m dispatching twice delivers on…   
+[39;1m  Failed asserting that 2 is identical to 1.[39;22m
 
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m78[39m
-     74▕         // is the visit's own doctor who asks for it.
-     75▕         $this->actingAsDoctor($context['doctor']);
-     76▕ 
-     77▕         $this->postJson($base.'/complete')
-  ➜  78▕             ->assertStatus(409)
-     79▕             ->assertJsonPath('reason', 'transition_not_allowed');
-     80▕ 
-     81▕         $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
-     82▕     }
+  at [32mtests/Feature/NotificationApiTest.php[39m:[32m85[39m
+     81▕ 
+     82▕         $this->artisan('outbox:dispatch')->assertSuccessful();
+     83▕         $this->artisan('outbox:dispatch')->assertSuccessful();
+     84▕ 
+  ➜  85▕         $this->assertSame(1, DB::table('notifications')->where('user_id', $context['patient_user'])->count());
+     86▕         $this->assertSame(1, DB::table('notifications')->where('user_id', $context['supervisor'])->count());
+     87▕     }
+     88▕ 
+     89▕     public function test_a_cancellation_reaches_the_patient_and_the_desk(): void
 
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a visit with nothing to co…   
-[39;1m  Expected response status code [200] but received 403.
-Failed asserting that 403 is identical to 200.[39;22m
-
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m109[39m
-    105▕         // holds operations and finance and still cannot start somebody else's visit.
-    106▕         $this->actingAsDoctor($context['doctor']);
-    107▕ 
-    108▕         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
-  ➜ 109▕             ->assertOk()
-    110▕             ->assertJsonPath('status', 'in_progress');
-    111▕     }
-    112▕ 
-    113▕     public function test_the_desk_cannot_start_a_visit_that_is_not_theirs_to_move(): void
+  [33m1   [39m[39;1mtests/Feature/NotificationApiTest.php[39;22m:[39;1m85[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m the desk collects the paym…   
-[39;1m  Expected response status code [200] but received 403.
-Failed asserting that 403 is identical to 200.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\NotificationApiTest[22m [90m>[39m the inbox is the callers own…    
+[39;1m  Failed asserting that 1 is identical to 0.[39;22m
 
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m273[39m
-    269▕         // visit's own doctor, not the desk that took the money.
-    270▕         $this->actingAsDoctor($context['doctor']);
-    271▕ 
-    272▕         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
-  ➜ 273▕             ->assertOk()
-    274▕             ->assertJsonPath('status', 'in_progress');
-    275▕ 
-    276▕         $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
-    277▕     }
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\ProviderAppointmentListApiTest[22m [90m>[39m a doctor reads onl…   
-[39;1m  Failed asserting that null is identical to true.[39;22m
-
-  at [32mtests/Feature/ProviderAppointmentListApiTest.php[39m:[32m174[39m
-    170▕         // The row carries the doctor's name; the profile id stays server-side, so the
-    171▕         // row the doctor reads is the doctor's own by its name.
-    172▕         $response->assertJsonPath('data.0.doctor_name', 'Dr Fixture');
-    173▕         // The two flags a doctor acts on ride on the same row as the desk's.
-  ➜ 174▕         $response->assertJsonPath('data.0.can_confirm', true);
-    175▕         $response->assertJsonPath('data.0.ready_to_start', false);
-    176▕ 
-    177▕         // Naming the other doctor is refused, not quietly ignored.
-    178▕         $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?doctor='.$otherDoctor)
+  at [32mtests/Feature/NotificationApiTest.php[39m:[32m150[39m
+    146▕             ->assertJsonPath('changed', true);
+    147▕ 
+    148▕         $this->assertNotNull(DB::table('notifications')->where('id', $notificationId)->value('read_at'));
+    149▕ 
+  ➜ 150▕         $this->postJson('/api/v1/me/notifications/read-all')->assertOk()->assertJsonPath('marked', 0);
+    151▕         $this->getJson('/api/v1/me/notifications')->assertJsonPath('meta.unread', 0);
+    152▕     }
+    153▕ 
+    154▕     public function test_a_recorded_payment_notifies_the_patient(): void
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Security\PlanItemPaidOnce[22m… [41;1m InvalidArgumentException [49;22m  
-[39;1m  appointment_money_taken[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\NotificationApiTest[22m [90m>[39m a sweep status maps to no eve…   
+[39;1m  Failed asserting that 'appointment.booked' is null.[39;22m
 
-  at [32mapp/Services/TreatmentPlans.php[39m:[32m311[39m
-    307▕ 
-    308▕             $netPaid = app(ObligationService::class)->netPaidFor((string) $row['id']);
-    309▕ 
-    310▕             if ($netPaid > 0) {
-  ➜ 311▕                 throw new InvalidArgumentException('appointment_money_taken');
-    312▕             }
-    313▕ 
-    314▕             if ((string) $row['state'] === 'unpaid') {
-    315▕                 DB::table('payment_obligations')
+  at [32mtests/Feature/NotificationApiTest.php[39m:[32m180[39m
+    176▕     public function test_a_sweep_status_maps_to_no_event(): void
+    177▕     {
+    178▕         // A sweep that expires a hold is not news to a person.
+    179▕         $this->assertNull(Outbox::eventForTransition('awaiting_payment', 'expired'));
+  ➜ 180▕         $this->assertNull(Outbox::eventForTransition(null, 'confirmed'));
+    181▕         $this->assertSame(Outbox::APPROVED, Outbox::eventForTransition('pending_approval', 'confirmed'));
+    182▕         $this->assertSame(Outbox::CANCELLED, Outbox::eventForTransition('confirmed', 'cancelled_by_patient'));
+    183▕     }
+    184▕
 
-  [33m1   [39m[39;1mapp/Services/TreatmentPlans.php[39;22m:[39;1m311[39;22m
-  [33m2   [39m[39;1mtests/Feature/Security/PlanItemPaidOnceTest.php[39;22m:[39;1m75[39;22m
+  [33m1   [39m[39;1mtests/Feature/NotificationApiTest.php[39;22m:[39;1m180[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Security\SurfaceScopingTest[22m [90m>[39m a plan is not opened…    
-[39;1m  Failed asserting that two strings are identical.
-  [39;22m[31m-'patient_not_on_provider'[39m[39;1m
-  [39;22m[32m+'patient_not_treated_here'[39m[39;1m
-  [39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\RescheduleHistoryTest[22m [90m>[39m the picture url a client is…   
+[39;1m  Failed asserting that 'http://localhost:8000/api/v1/patients/b18eaa09-0f36-4c8a-87b5-6c4720dfba16/photo?expires=1797827950&v=3e5e4ebac6bf&signature=cf6654f50986f0657b8140a0b0a2ef01c9e02cc30f7ae89e6ad59ac5b535a1d3' starts with "https://clinic.example.test/api/v1/patients/b18eaa09-0f36-4c8a-87b5-6c4720dfba16/photo".[39;22m
 
-  at [32mtests/Feature/Security/SurfaceScopingTest.php[39m:[32m262[39m
-    258▕     {
-    259▕         try {
-    260▕             $work();
-    261▕         } catch (InvalidArgumentException $refused) {
-  ➜ 262▕             $this->assertSame($reason, $refused->getMessage());
-    263▕ 
-    264▕             return;
-    265▕         }
-    266▕
+  at [32mtests/Feature/RescheduleHistoryTest.php[39m:[32m76[39m
+     72▕         ], ['Accept' => 'application/json'])->assertOk()->json('photo_url');
+     73▕ 
+     74▕         // One /api, https, and the patient's own id: the root already carries the
+     75▕         // prefix, so the path must not repeat it.
+  ➜  76▕         $this->assertStringStartsWith('https://clinic.example.test/api/v1/patients/'.$patientId.'/photo', $url);
+     77▕         $this->assertStringNotContainsString('/api/api/', $url);
+     78▕         $this->assertStringNotContainsString('http://', $url);
+     79▕     }
+     80▕
 
-  [33m1   [39m[39;1mtests/Feature/Security/SurfaceScopingTest.php[39;22m:[39;1m262[39;22m
-  [33m2   [39m[39;1mtests/Feature/Security/SurfaceScopingTest.php[39;22m:[39;1m39[39;22m
+  [33m1   [39m[39;1mtests/Feature/RescheduleHistoryTest.php[39;22m:[39;1m76[39;22m
 
 
-  [90mTests:[39m    [31;1m9 failed[39;22m[90m,[39m[39m [39m[32;1m563 passed[39;22m[90m (2535 assertions)[39m
-  [90mDuration:[39m [39m31.81s[39m
+  [90mTests:[39m    [31;1m5 failed[39;22m[90m,[39m[39m [39m[32;1m571 passed[39;22m[90m (2563 assertions)[39m
+  [90mDuration:[39m [39m44.34s[39m
 
 === smoke log (tail) ===
 no smoke log

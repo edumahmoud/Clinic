@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -33,6 +34,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class PatientProfileController extends Controller
 {
+    /** How long a picture link lives: long enough to draw a page, short enough to matter. */
+    private const PHOTO_LINK_MINUTES = 10;
+
     public function __construct(
         private readonly PatientLogin $login,
         private readonly PatientProfile $profiles,
@@ -308,8 +312,9 @@ final class PatientProfileController extends Controller
     /**
      * The picture back, as bytes.
      *
-     * Public on purpose: an image widget loads a URL without a token, and the URL is
-     * the patient's own unguessable id. Nothing but the picture is answered here.
+     * Reached only with a valid signature: the `signed` middleware has already run, so
+     * the link was minted for a reader who may see this patient and has not expired.
+     * Nothing but the picture is answered here, and no shared cache keeps a copy.
      */
     public function showPhoto(string $patient): Response
     {
@@ -325,9 +330,9 @@ final class PatientProfileController extends Controller
         return response((string) base64_decode((string) $photo['bytes_base64'], true), 200, [
             'Content-Type' => (string) $photo['mime_type'],
             'Content-Length' => (string) $photo['byte_size'],
-            // The URL changes when the picture does, so a cached copy is right - and a
-            // day, not a year, is how long a copy outlives the picture being cleared.
-            'Cache-Control' => 'public, max-age=86400',
+            // Private, because a face is the patient's: a shared cache may not keep it,
+            // and the browser's own copy lasts no longer than the link that fetched it.
+            'Cache-Control' => 'private, max-age='.(self::PHOTO_LINK_MINUTES * 60),
         ]);
     }
 
@@ -341,7 +346,11 @@ final class PatientProfileController extends Controller
      */
     private function photoPath(string $patientId, string $version): string
     {
-        return route('patients.photo.show', ['patient' => $patientId, 'v' => $version], false);
+        return URL::temporarySignedRoute(
+            'patients.photo.show',
+            now()->addMinutes(self::PHOTO_LINK_MINUTES),
+            ['patient' => $patientId, 'v' => $version],
+        );
     }
 
     /**
