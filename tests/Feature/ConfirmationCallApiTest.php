@@ -281,6 +281,53 @@ final class ConfirmationCallApiTest extends TestCase
         $this->assertSame(0, $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/revision')->json('rows'));
     }
 
+    public function test_a_confirmed_call_keeps_its_state_and_its_owner_on_the_day_it_happens(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+        $this->authenticate($employee);
+        $this->claim($context)->assertOk();
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertOk();
+
+        // Nothing about a new day touches the call: the decision and the employee who
+        // made it are on the row, and only a cancellation clears them.
+        $row = (array) DB::table('appointments')->where('id', $context['appointment'])->first(['confirmation_state', 'confirmation_owner_user_id']);
+        $this->assertSame('confirmed', (string) $row['confirmation_state']);
+        $this->assertSame($employee, (string) $row['confirmation_owner_user_id']);
+
+        // And the day's own list still carries it, asked the way the screen asks: one
+        // day either side, because the API compares the UTC column.
+        $list = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from=2027-12-06&to=2027-12-08');
+        $list->assertOk();
+        $list->assertJsonPath('data.0.confirmation_state', 'confirmed');
+        $list->assertJsonPath('data.0.branch_timezone', 'Africa/Cairo');
+    }
+
+    public function test_a_booking_after_midnight_is_on_the_day_the_branch_opens(): void
+    {
+        $context = $this->context();
+
+        // Half past midnight on the eighth in Cairo is half past ten on the seventh in
+        // UTC. The screen places it on the eighth because the row carries the branch's
+        // timezone, and the window it asks for is wide enough to contain it.
+        $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-12-07 22:30:00');
+        $appointment = $this->makeAppointment($context['provider'], $context['branch'], $context['offering'], $context['doctor'], $context['patient'], $slot, '2027-12-07 22:30:00');
+        $this->makeReservation($context['provider'], $appointment, $slot, $context['patient'], 'confirmed');
+        DB::table('appointment_slots')->where('id', $slot)->update(['status' => 'held']);
+
+        $employee = $this->makeCallCenterEmployee($context);
+        $this->authenticate($employee);
+
+        $list = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?from=2027-12-07&to=2027-12-09');
+        $list->assertOk();
+
+        $row = collect((array) $list->json('data'))->firstWhere('id', $appointment);
+        $this->assertNotNull($row, 'the visit is not in the window the screen asks for');
+        $this->assertSame('2027-12-07 22:30:00', (string) $row['starts_at']);
+        $this->assertSame('Africa/Cairo', (string) $row['branch_timezone']);
+    }
+
     public function test_a_staff_cancel_needs_no_verified_phone(): void
     {
         $context = $this->context();

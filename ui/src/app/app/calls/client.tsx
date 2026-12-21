@@ -45,11 +45,13 @@ type TabKey = "queue" | "all" | "mine";
 export default function CallsPage() {
   const { providerId, profile, branchId } = useSession();
   const { toast } = useToast();
-  // The call centre calls the people coming next, not the ones who already arrived:
-  // the screen opens on tomorrow, and the day it is working is the day it shows.
+  // Two people read this screen on two different days. The call centre calls the people
+  // coming next, so it opens on tomorrow; the desk works the day it is standing in, so
+  // it opens on today - the day the visit actually happens. Neither is stored until the
+  // person moves the day themselves, so the right one is chosen the moment the session
+  // says who is looking.
   const today = todayInBranch();
-  const [day, setDay] = useState(() => shiftDay(today, 1));
-  const { visits, state, reload } = useDayVisits(providerId, day, branchId, true);
+  const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("queue");
 
@@ -61,6 +63,10 @@ export default function CallsPage() {
   // with the unconfirmed ones marked beside their state. It never sees the shared queue,
   // never sees an unclaimed visit, and has no button to press.
   const receptionView = !mayAct;
+
+  const day = pickedDay ?? (receptionView ? today : shiftDay(today, 1));
+  const setDay = setPickedDay;
+  const { visits, state, reload } = useDayVisits(providerId, day, branchId, true);
 
   // A link can open the screen on one tab (`?tab=mine`), which is how a manager points an
   // employee at his own list.
