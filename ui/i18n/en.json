@@ -233,7 +233,22 @@
     "footer": {
       "showing": "Showing {shown} of {total} patients"
     },
-    "empty": "No patient matches that search."
+    "empty": "No patient matches that search.",
+    "add": {
+      "title": "Register a walk-in patient",
+      "intro": "Someone at the desk with no account: registered here, then booked.",
+      "name": "Name",
+      "phone": "Phone",
+      "birth": "Date of birth",
+      "email": "Email",
+      "submit": "Register the patient"
+    },
+    "link": {
+      "title": "Link an existing record",
+      "intro": "For someone with a record here who is not yet linked to their account. Check who they are first.",
+      "confirm": "I checked who this is and linked the record myself",
+      "submit": "Link the record"
+    }
   },
   "login": {
     "title": "Sign in",

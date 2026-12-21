@@ -7,7 +7,7 @@ import { translator, type Locale } from '@/lib/i18n';
 export type FormField = {
   name: string;
   label: string;
-  type?: 'text' | 'email' | 'number' | 'textarea' | 'select' | 'choices';
+  type?: 'text' | 'email' | 'number' | 'textarea' | 'select' | 'choices' | 'checkbox';
   required?: boolean;
   dir?: 'ltr' | 'rtl';
   options?: Array<{ value: string; label: string }>;
@@ -65,6 +65,11 @@ export function ApiForm({
 
           if (field.type === 'choices') {
             if (Array.isArray(value) && value.length > 0) payload[field.name] = value;
+            continue;
+          }
+
+          if (field.type === 'checkbox') {
+            if (value === 'yes') payload[field.name] = true;
             continue;
           }
 
@@ -127,6 +132,15 @@ export function ApiForm({
                 );
               })}
             </div>
+          ) : field.type === 'checkbox' ? (
+            <span className="choice">
+              <input
+                type="checkbox"
+                checked={values[field.name] === 'yes'}
+                onChange={(event) => set(field.name, event.target.checked ? 'yes' : '')}
+              />
+              <span>{field.label}</span>
+            </span>
           ) : field.type === 'textarea' ? (
             <textarea
               dir={field.dir}
