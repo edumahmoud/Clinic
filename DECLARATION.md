@@ -30,7 +30,7 @@ Branch: `ui/zai-redesign`, cut from `design/web-mockups` at `14b7efd`. `main` is
 | First sign-in: the code | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/verify`; its token is kept in the `clinic_onboarding` cookie by `POST /api/session/onboarding` |
 | First sign-in: the password | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/password` (the onboarding token is the bearer), then the working token replaces it in `clinic_session` |
 | Create the centre | `/start` | **wired** | `POST /api/v1/providers` (the account becomes its supervisor), then `POST /api/v1/providers/{id}/logo` when a logo was chosen |
-| Home | `/app` | **mock** (greeting and numbers) | reads the session: the name, the centre and the capabilities come from the API; the figures are demo |
+| Home | `/app` | **wired** | `GET /api/v1/providers/{provider}/appointments` (today, in the branch's own timezone), `GET .../reports/appointments` and `.../reports/revenue` (last seven days), and the staff transitions `POST .../appointments/{appointment}/check-in`, `/start`, `/complete`. Two panels stay demo and carry a "تجريبي" tag: the activity feed and the team's presence strip |
 | Desk | `/app/desk` | **mock** | — (queue, check-in and collection are demo rows) |
 | Appointments | `/app/appointments` | **mock** | — |
 | Patients | `/app/patients` | **mock** | — |
@@ -64,6 +64,14 @@ the capabilities the API returned, so a screen the API would refuse is not offer
    `/start`, so a bookmarked old link does not resolve.
 3. **Everything but the door is demo data.** The screens are laid out and permission-
    checked, but the rows are the z.ai fixtures.
+
+The home screen's collect dialog used to answer "تم تسجيل الدفعة" with a receipt number
+the server never issued. Money is the finance screen's work, so the dialog now shows what
+the visit owes and sends the desk to finance; nothing is recorded from it.
+
+The approval buttons on the home screen went the same way: `approve` and `reject` are
+retired from the state machine and no route offers them, so a pending row now says it
+needs the desk's review instead of offering two buttons that could not work.
 
 ## Controls removed, not left dead
 

@@ -33,6 +33,7 @@ interface SessionValue {
   profile: RoleProfile | null;
   branchId: string;
   memberships: Membership[];
+  providerId: string | null;
   providerName: string | null;
   signIn: (email: string, password: string) => Promise<SignInAnswer>;
   switchRole: (role: RoleId) => void;
@@ -183,6 +184,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       profile,
       branchId: branchId === "" ? (membership?.branch_id ?? "") : branchId,
       memberships,
+      providerId: membership?.provider_id ?? null,
       providerName: membership?.provider_name ?? null,
       signIn,
       switchRole,

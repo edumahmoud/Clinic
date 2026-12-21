@@ -31,40 +31,38 @@ import { useToast } from "@/components/toast";
 import { MiniSpark, RevenueAreaChart, StatusDonut, WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import {
-  appointments,
   audit,
-  branches,
-  doctors,
   medicalRecords,
   notifications,
-  patients,
-  payments,
-  provider,
-  services,
   team,
   TODAY_LABEL,
 } from "@/lib/data";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
 import { end12, money, number, percent, time12 } from "@/lib/format";
-import type { Appointment, AppointmentStatus } from "@/lib/types";
+import type { AppointmentStatus } from "@/lib/types";
+import { lastSevenDays, shortDay, transition, useTodayVisits, useWeekCounts, useWeekRevenue, type Visit } from "@/lib/visits";
 
 export default function DashboardPage() {
-  const { profile, branchId } = useSession();
+  const { profile, branchId, providerId, providerName } = useSession();
   const { toast } = useToast();
   const router = useRouter();
-  const [collecting, setCollecting] = useState<Appointment | null>(null);
-  const [method, setMethod] = useState<"cash" | "visa" | "wallet" | "instapay">("cash");
+  const [collecting, setCollecting] = useState<Visit | null>(null);
 
   const isDoctor = profile?.roles.includes("doctor") ?? false;
   const isAccountant = profile?.roles.includes("accountant") ?? false;
   const isBooking = profile?.roles.includes("booking_employee") ?? false;
   const supervisor = profile?.roles.includes("provider_supervisor") ?? false;
 
-  const scoped = useMemo(() => {
-    if (isDoctor) return appointments.filter((item) => item.doctorId === "dr-sara");
-    if (isBooking) return appointments.filter((item) => item.branchId === branchId);
-    return appointments;
-  }, [isDoctor, isBooking, branchId]);
+  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId);
+  const weekCounts = useWeekCounts(providerId);
+  const weekRevenue = useWeekRevenue(providerId);
+
+  // The API already narrows a doctor to their own visits; the desk's branch is the one
+  // filter this screen applies itself.
+  const scoped = useMemo(
+    () => (isBooking && branchId !== "" ? visits.filter((item) => item.branchId === branchId) : visits),
+    [visits, isBooking, branchId],
+  );
 
   if (!profile) return null;
 
@@ -75,6 +73,11 @@ export default function DashboardPage() {
   const pendingAmount = scoped.reduce((sum, item) => sum + (item.amountMinor - item.paidMinor), 0);
   const attendance = scoped.length ? ((scoped.length - scoped.filter((item) => item.status === "no_show").length) / scoped.length) * 100 : 0;
   const approvals = scoped.filter((item) => item.status === "pending_approval");
+  const confirmedCount = scoped.filter((item) => item.status === "confirmed").length;
+  const noShow = scoped.filter((item) => item.status === "no_show").length;
+  const days = lastSevenDays();
+  const weekSeries = days.map((day) => weekCounts.byDay[day] ?? 0);
+  const revenueSeries = days.map((day) => weekRevenue.byDay[day] ?? 0);
   const paidCount = scoped.filter((item) => item.paidMinor >= item.amountMinor && item.amountMinor > 0).length;
 
   const showOps = canCapability(profile, "operations") || supervisor;
@@ -132,6 +135,36 @@ export default function DashboardPage() {
       : null,
   ].filter(Boolean) as { key: string; label: string; hint: string; icon: typeof CalendarPlus; tone: string }[];
 
+  const [busyVisit, setBusyVisit] = useState<string | null>(null);
+
+  // The visit moves only when the API says it moved: a toast that claims a check-in
+  // the server refused would send a patient to a chair nobody booked.
+  const move = async (visit: Visit, action: "check-in" | "start" | "complete") => {
+    if (providerId === null) return;
+
+    setBusyVisit(visit.id);
+    const answer = await transition(providerId, visit.id, action);
+
+    setBusyVisit(null);
+
+    if (!answer.ok) {
+      toast(
+        "لم تُسجَّل الخطوة",
+        answer.message ?? (answer.status === 403 ? "هذا الإجراء ليس من صلاحيتك على هذه الزيارة." : "رفض الخادم الانتقال."),
+        "warning",
+      );
+
+      return;
+    }
+
+    toast(
+      action === "check-in" ? "تم تسجيل الحضور" : action === "start" ? "بدأت الزيارة" : "اكتملت الزيارة",
+      `${visit.patientName} — ${visit.ref} · ${time12(visit.time)}`,
+      "success",
+    );
+    reloadVisits();
+  };
+
   const runQuick = (key: string) => {
     if (key === "record") {
       router.push("/app/records");
@@ -175,7 +208,7 @@ export default function DashboardPage() {
   return (
     <div className="page-enter">
       <PageHeader
-        eyebrow={`${provider.name} · ${isDoctor ? "عيادتك" : isBooking ? branchName(branchId) : "نظرة عامة"}`}
+        eyebrow={`${providerName ?? "المركز"} · ${isDoctor ? "عيادتك" : isBooking ? branchName(branchId) : "نظرة عامة"}`}
         title={
           isAccountant
             ? "الأرقام تحكي يوم المركز"
@@ -206,6 +239,27 @@ export default function DashboardPage() {
         }
       />
 
+      <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border border-[#d9e7e1] bg-[#f4faf7] px-4 py-2.5 text-[11.5px] font-semibold text-[#0e5e57]">
+        <Activity size={14} />
+        {providerId === null ? (
+          <span className="text-[#a3432c]">هذا الحساب غير مرتبط بمركز، فلا مواعيد لعرضها.</span>
+        ) : (
+          <span>المواعيد والأرقام محسوبة من الـAPI</span>
+        )}
+        {visitsState === "loading" ? <span className="text-[#7c8a84]">· جارٍ التحميل…</span> : null}
+        {visitsState === "error" ? (
+          <>
+            <span className="text-[#a3432c]">· تعذّر تحميل مواعيد اليوم</span>
+            <button type="button" onClick={reloadVisits} className="underline">
+              إعادة المحاولة
+            </button>
+          </>
+        ) : null}
+        <span className="ms-auto rounded-md bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#8b9690]">
+          النشاطات وحضور الفريق: بيانات تجريبية
+        </span>
+      </div>
+
       {profile.readOnly ? (
         <div className="mb-5 rounded-2xl border border-[#dce6f7] bg-[#f2f6fd] px-4 py-3 text-[13px] font-semibold text-[#2b5c8a]">
           وصول قراءة فقط: يمكنك مراجعة الأرقام والتقارير، لكن أزرار التنفيذ معطّلة لهذا الدور.
@@ -221,8 +275,8 @@ export default function DashboardPage() {
                 <p className="text-[12.5px] font-semibold text-[#66736d]">{isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"}</p>
                 <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] sm:text-[32px] text-[#0b2321]">{number(scoped.length)}</p>
                 <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-[#77837d]">
-                  <span className="rounded-md bg-[#eef6f2] px-1.5 py-0.5 font-bold text-[#0e8a74]">+3</span>
-                  عن أمس
+                  <span className="rounded-md bg-[#eef6f2] px-1.5 py-0.5 font-bold text-[#0e8a74]">{number(confirmedCount)}</span>
+                  مؤكد · {number(noShow)} لم يحضر
                 </p>
               </div>
               <span className="grid size-11 place-items-center rounded-2xl bg-[#eef6f2] text-[#0e5e57]">
@@ -230,7 +284,7 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className="mt-4 flex gap-2">
-              <MiniSpark values={[4, 7, 5, 9, 6, 8, 7, 9]} color="#0e5e57" width={120} />
+              <MiniSpark values={weekSeries} color="#0e5e57" width={120} />
               <span className="hidden self-end text-[10.5px] text-[#9aa59f] sm:inline">آخر 7 أيام</span>
             </div>
           </div>
@@ -271,7 +325,7 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className="mt-4 flex gap-2">
-              <MiniSpark values={[18, 25, 20, 28, 22, 26, 24, 20]} color="#0e8a74" width={120} />
+              <MiniSpark values={revenueSeries} color="#0e8a74" width={120} />
               <span className="hidden self-end text-[10.5px] text-[#9aa59f] sm:inline">آخر 7 أيام</span>
             </div>
           </div>
@@ -365,7 +419,7 @@ export default function DashboardPage() {
       </div>
 
       {/* main grid */}
-      <div className="mt-4 grid gap-4 xl:grid-cols-12 xl:items-start">
+      <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12 xl:items-start">
         <section className="panel p-5 xl:col-span-8">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
@@ -383,9 +437,9 @@ export default function DashboardPage() {
 
           <div className="space-y-2">
             {timeline.map((item) => {
-              const patient = patients.find((entry) => entry.id === item.patientId);
-              const doctor = doctors.find((entry) => entry.id === item.doctorId);
-              const service = services.find((entry) => entry.id === item.serviceId);
+              const patientName = item.patientName;
+              const doctorName = item.doctorName;
+              const serviceName = item.serviceName;
               const due = item.amountMinor - item.paidMinor;
               return (
                 <div
@@ -396,17 +450,17 @@ export default function DashboardPage() {
                     <p className="text-[12.5px] font-bold text-[#0b2321] sm:text-[13px]">{time12(item.time)}</p>
                     <p className="text-[10px] text-[#9aa59f]">{item.duration} د</p>
                   </div>
-                  <Avatar name={patient?.name ?? ""} color={doctor?.color} size={38} />
+                  <Avatar name={patientName} size={38} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <p className="truncate text-[13px] font-bold text-[#1d2b27] sm:text-[13.5px]">{patient?.name}</p>
+                      <p className="truncate text-[13px] font-bold text-[#1d2b27] sm:text-[13.5px]">{patientName}</p>
                       <span className="hidden text-[10.5px] text-[#9aa59f] sm:inline">{item.ref}</span>
                       <span className="sm:hidden">
                         <StatusBadge status={item.status} />
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-[11.5px] text-[#77837d]">
-                      {service?.name} · {doctor?.name}
+                      {serviceName} · {doctorName}
                     </p>
                   </div>
                   <span className="hidden sm:block">
@@ -430,7 +484,8 @@ export default function DashboardPage() {
                     {!profile.readOnly && showOps && item.status === "confirmed" ? (
                       <button
                         type="button"
-                        onClick={() => toast("تم تسجيل الحضور", `${patient?.name} — ${item.ref} · ${time12(item.time)}`)}
+                        onClick={() => void move(item, "check-in")}
+                        disabled={busyVisit === item.id}
                         className="btn btn-soft btn-sm"
                       >
                         <UserCheck size={14} /> حضور
@@ -439,10 +494,21 @@ export default function DashboardPage() {
                     {!profile.readOnly && showOps && item.status === "checked_in" ? (
                       <button
                         type="button"
-                        onClick={() => toast("بدأت الزيارة", `${patient?.name} مع ${doctor?.name}.`)}
+                        onClick={() => void move(item, "start")}
+                        disabled={busyVisit === item.id}
                         className="btn btn-soft btn-sm"
                       >
                         <Stethoscope size={14} /> بدء
+                      </button>
+                    ) : null}
+                    {!profile.readOnly && isDoctor && item.status === "in_progress" ? (
+                      <button
+                        type="button"
+                        onClick={() => void move(item, "complete")}
+                        disabled={busyVisit === item.id}
+                        className="btn btn-soft btn-sm"
+                      >
+                        <Check size={14} /> إنهاء
                       </button>
                     ) : null}
                     {canCollect(profile) && due > 0 && item.status !== "pending_approval" ? (
@@ -531,40 +597,23 @@ export default function DashboardPage() {
               </div>
               <div className="space-y-2.5">
                 {approvals.slice(0, 2).map((item) => {
-                  const patient = patients.find((entry) => entry.id === item.patientId);
-                  const doctor = doctors.find((entry) => entry.id === item.doctorId);
+                  const patientName = item.patientName;
+                  const doctorName = item.doctorName;
                   return (
                     <div key={item.id} className="rounded-xl border border-[#eef2ee] p-3">
                       <div className="flex items-center gap-2.5">
-                        <Avatar name={patient?.name ?? ""} color={doctor?.color} size={32} />
+                        <Avatar name={patientName} size={32} />
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12.5px] font-bold text-[#26332e]">{patient?.name}</p>
+                          <p className="truncate text-[12.5px] font-bold text-[#26332e]">{patientName}</p>
                           <p className="truncate text-[10.5px] text-[#8b9690]">
-                            {doctor?.name} · {time12(item.time)}
+                            {doctorName} · {time12(item.time)}
                           </p>
                         </div>
                         <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
                       </div>
-                      {!profile.readOnly ? (
-                        <div className="mt-2.5 flex gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => toast("تمت الموافقة على الموعد", `${item.ref} أصبح مؤكدًا.`)}
-                            className="btn btn-primary btn-sm flex-1"
-                          >
-                            موافقة
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => toast("تم رفض الموعد", `${item.ref} — سيُبلّغ المريض.`)}
-                            className="btn btn-ghost btn-sm flex-1"
-                          >
-                            رفض
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="mt-2 text-[10.5px] text-[#8b9690]">الموافقة تحتاج صلاحية العمليات.</p>
-                      )}
+                      <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
+                        الموافقة اليدوية لم تعد في المنتج: هذه الصفوف قديمة وتحتاج مراجعة من الاستقبال.
+                      </p>
                     </div>
                   );
                 })}
@@ -575,7 +624,7 @@ export default function DashboardPage() {
       </div>
 
       {/* lower row */}
-      <div className="mt-4 grid gap-4 xl:grid-cols-12">
+      <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12">
         {showMoney ? (
           <section className="panel p-5 xl:col-span-8">
             <div className="mb-4 flex items-start justify-between gap-3">
@@ -588,15 +637,10 @@ export default function DashboardPage() {
               </div>
             </div>
             <RevenueAreaChart
-              data={[
-                { day: "15 ديس", amount: 3850 },
-                { day: "16 ديس", amount: 2480 },
-                { day: "17 ديس", amount: 3120 },
-                { day: "18 ديس", amount: 2050 },
-                { day: "19 ديس", amount: 4200 },
-                { day: "20 ديس", amount: 3860 },
-                { day: "اليوم", amount: Math.round(revenue / 100) },
-              ]}
+              data={days.map((day, index) => ({
+                day: index === days.length - 1 ? "اليوم" : shortDay(day),
+                amount: revenueSeries[index] ?? 0,
+              }))}
             />
           </section>
         ) : null}
@@ -610,22 +654,20 @@ export default function DashboardPage() {
               </div>
             </div>
             <WeekBars
-              data={[
-                { day: "15", appointments: 16 },
-                { day: "16", appointments: 12 },
-                { day: "17", appointments: 15 },
-                { day: "18", appointments: 10 },
-                { day: "19", appointments: 19 },
-                { day: "20", appointments: 17 },
-                { day: "اليوم", appointments: scoped.length },
-              ]}
+              data={days.map((day, index) => ({
+                day: index === days.length - 1 ? "اليوم" : shortDay(day),
+                appointments: weekSeries[index] ?? 0,
+              }))}
             />
           </section>
         ) : null}
 
         <section className="panel p-5 xl:col-span-4">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-[16.5px] font-bold text-[#0b2321]">{supervisor || isAccountant ? "آخر النشاطات" : "تنبيهات اليوم"}</h2>
+            <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+              {supervisor || isAccountant ? "آخر النشاطات" : "تنبيهات اليوم"}
+              <span className="rounded-md bg-[#f4f1e8] px-1.5 py-0.5 text-[10px] font-semibold text-[#9a7b2e]">تجريبي</span>
+            </h2>
             <Activity size={17} className="text-[#9aa59f]" />
           </div>
           <div className="space-y-3">
@@ -666,7 +708,10 @@ export default function DashboardPage() {
         <section className="panel mt-4 p-5">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-[16.5px] font-bold text-[#0b2321]">حضور الفريق</h2>
+              <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+                حضور الفريق
+                <span className="rounded-md bg-[#f4f1e8] px-1.5 py-0.5 text-[10px] font-semibold text-[#9a7b2e]">تجريبي</span>
+              </h2>
               <p className="mt-0.5 text-[11.5px] text-[#8b9690]">من يعمل الآن في المركز</p>
             </div>
             <Link href="/app/team" className="text-[12px] font-bold text-[#0e5e57] hover:underline">
@@ -689,45 +734,21 @@ export default function DashboardPage() {
       ) : null}
 
       {/* collect modal */}
-      {collecting ? (
-        <CollectModal
-          appointment={collecting}
-          method={method}
-          setMethod={setMethod}
-          onClose={() => setCollecting(null)}
-          onConfirm={() => {
-            toast("تم تسجيل الدفعة", `${money(collecting.amountMinor - collecting.paidMinor)} · إيصال RCP-1048`);
-            setCollecting(null);
-          }}
-        />
-      ) : null}
+      {collecting ? <CollectModal appointment={collecting} onClose={() => setCollecting(null)} /> : null}
     </div>
   );
 }
 
-function CollectModal({
-  appointment,
-  method,
-  setMethod,
-  onClose,
-  onConfirm,
-}: {
-  appointment: Appointment;
-  method: "cash" | "visa" | "wallet" | "instapay";
-  setMethod: (method: "cash" | "visa" | "wallet" | "instapay") => void;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const patient = patients.find((entry) => entry.id === appointment.patientId);
-  const doctor = doctors.find((entry) => entry.id === appointment.doctorId);
-  const service = services.find((entry) => entry.id === appointment.serviceId);
+/**
+ * What this visit still owes, read from the API.
+ *
+ * Recording the payment is the finance screen's work - it owns the ledger and the
+ * obligation - so this dialog stops at the number and says where the money is
+ * recorded. A dialog that answered "تم تسجيل الدفعة" without a ledger entry would be
+ * telling the desk money moved when it had not.
+ */
+function CollectModal({ appointment, onClose }: { appointment: Visit; onClose: () => void }) {
   const due = appointment.amountMinor - appointment.paidMinor;
-  const methods = [
-    { id: "cash" as const, label: "نقدي" },
-    { id: "visa" as const, label: "بطاقة" },
-    { id: "wallet" as const, label: "محفظة" },
-    { id: "instapay" as const, label: "إنستا باي" },
-  ];
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6">
       <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]" onClick={onClose} />
@@ -735,9 +756,9 @@ function CollectModal({
         <div className="mb-5 flex items-start justify-between">
           <div>
             <p className="section-label">تحصيل دفعة</p>
-            <h2 className="mt-1 text-[19px] font-bold text-[#0b2321]">{patient?.name}</h2>
+            <h2 className="mt-1 text-[19px] font-bold text-[#0b2321]">{appointment.patientName}</h2>
             <p className="mt-1 text-[12px] text-[#77837d]">
-              {service?.name} · {doctor?.name} · {time12(appointment.time)}
+              {appointment.serviceName} · {appointment.doctorName} · {time12(appointment.time)}
             </p>
           </div>
           <button type="button" onClick={onClose} className="text-[12px] font-semibold text-[#8b9690] hover:text-[#0b2321]">
@@ -756,32 +777,17 @@ function CollectModal({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-4 gap-2">
-          {methods.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setMethod(item.id)}
-              className={`rounded-xl border py-2.5 text-[11.5px] font-semibold transition ${
-                method === item.id ? "border-[#0e5e57] bg-[#eef7f3] text-[#0b5b52]" : "border-[#e6ebe6] text-[#66736d] hover:bg-[#fafcf9]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="mt-4 rounded-xl border border-[#eef2ee] p-3 text-[11px] leading-5 text-[#77837d]">
-          سيُسجّل القيد في دفتر الحسابات مع مفتاح Idempotency، ولن يتكرر القيد عند إعادة المحاولة.
+        <div className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] p-3 text-[11.5px] leading-5 text-[#8a6a1f]">
+          تسجيل الدفعة من شاشة المالية، وهي التي تملك دفتر الحسابات. هذه النافذة تعرض المستحق فقط ولا تُسجّل شيئًا.
         </div>
 
         <div className="mt-5 flex gap-2.5">
           <button type="button" onClick={onClose} className="btn btn-ghost flex-1">
-            إلغاء
+            إغلاق
           </button>
-          <button type="button" onClick={onConfirm} className="btn btn-primary flex-1">
-            تأكيد التحصيل
-          </button>
+          <Link href="/app/finance" className="btn btn-primary flex-1">
+            الذهاب إلى المالية
+          </Link>
         </div>
       </div>
     </div>

@@ -606,7 +606,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1420px] px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
+        {/* A wide chart or a long row must never push the whole shell sideways on a
+            phone: the page keeps its own width and scrolls inside. */}
+        <main className="mx-auto w-full max-w-[1420px] overflow-x-hidden px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
       </div>
 
       <RoleSwitcher open={roleOpen} onClose={() => setRoleOpen(false)} current={profile.id} onPick={pickRole} />
