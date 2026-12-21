@@ -346,11 +346,16 @@ final class PatientProfileController extends Controller
      */
     private function photoPath(string $patientId, string $version): string
     {
-        return URL::temporarySignedRoute(
+        // Built relative and joined to the configured root: the signature has to survive
+        // the deployment's prefix, and a URL built from the request does not.
+        $relative = URL::temporarySignedRoute(
             'patients.photo.show',
             now()->addMinutes(self::PHOTO_LINK_MINUTES),
             ['patient' => $patientId, 'v' => $version],
+            absolute: false,
         );
+
+        return PublicUrl::to($relative);
     }
 
     /**

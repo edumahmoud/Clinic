@@ -16,6 +16,41 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
+  [32;1m✓[39;22m[90m [39m[90ma token can be issued and resolved for a uuid user[39m[90m                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token table uses innodb[39m[90m                                         [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
+  [32;1m✓[39;22m[90m [39m[90man active membership with a supervisor grant resolves[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma membership in one provider grants nothing in another[39m[90m              [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired grant does not resolve[39m[90m                                   [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma revoked capability does not resolve[39m[90m                               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma branch scoped grant only applies to that branch[39m[90m                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended membership grants nothing[39m[90m                               [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
+  [32;1m✓[39;22m[90m [39m[90mregistering a provider creates the provider membership and supervis[39m[90m…[39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe first supervisor cannot reach another providers data[39m[90m            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma failed insert leaves no partial provider[39m[90m                          [39m [90m0.01s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
+  [32;1m✓[39;22m[90m [39m[90mthe same slot cannot exist twice for an offering[39m[90m                    [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man offering cannot bind another tenants branch[39m[90m                      [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot cannot point at another tenants branch[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule rule must end after it starts[39m[90m                            [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man unknown slot status is rejected[39m[90m                                  [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrelease one refuses a slot capacity above one[39m[90m                       [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma doctor can hold only one guard row per service date[39m[90m               [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma schedule version is unique per offering[39m[90m                           [39m [90m0.02s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma full day is generated from the weekly rule[39m[90m                        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma leave exception removes the day[39m[90m                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man occupancy block removes the overlapping hour[39m[90m                     [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90mrunning generation twice does not duplicate slots[39m[90m                   [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot with a live reservation is not offered[39m[90m                       [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma slot keeps its local time across the dst change[39m[90m                   [39m [90m0.03s[39m  
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
   [32;1m✓[39;22m[90m [39m[90mtenancy tables are innodb with utf8mb4[39m[90m                              [39m [90m0.02s[39m  
   [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants membership[39m[90m         [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mrole assignment cannot reference another tenants branch[39m[90m             [39m [90m0.01s[39m  
@@ -27,114 +62,79 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
   [32;1m✓[39;22m[90m [39m[90man instant pay at clinic booking is confirmed[39m[90m                       [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.03s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same idempotency key returns the same appointment[39m[90m               [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe same key with a different payload is refused[39m[90m                    [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second booking for the same slot is refused[39m[90m                       [39m [90m0.04s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma writer holding the guard row makes the booking lose cleanly[39m[90m       [39m [90m1.05s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
-  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired hold returns the slot to availability[39m[90m                    [39m [90m0.06s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep can run twice without double releasing[39m[90m             [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.04s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.05s[39m  
+  [32;1m✓[39;22m[90m [39m[90mcancelling an appointment releases the slot and records who and why[39m[90m [39m [90m0.07s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule moves the appointment and frees the old slot[39m[90m           [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma reschedule to a booked slot is refused[39m[90m                            [39m [90m0.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90mtwo reschedules for the same doctor do not deadlock[39m[90m                 [39m [90m1.07s[39m  
   [32;1m✓[39;22m[90m [39m[90mthe expiry sweep is registered with the scheduler[39m[90m                   [39m [90m0.01s[39m  
   [32;1m✓[39;22m[90m [39m[90mappointment history is append only[39m[90m                                  [39m [90m0.03s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
-  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.05s[39m  
-  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90man overlapping booking in another timezone takes the same guard row[39m[90m [39m [90m1.06s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma booking holds both utc dates its interval touches[39m[90m                 [39m [90m0.04s[39m  
 
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [32;1m✓[39;22m[90m [39m[90mserver contract is innodb repeatable read strict[39m[90m                    [39m [90m0.01s[39m  
-  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.02s[39m  
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\NotificationApiTest[22m [90m>[39m a new booking raises no notif…   
-[39;1m  Failed asserting that 1 is identical to 0.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientServerFixesTest[22m [90m>[39m the url the upload returns…   
+[39;1m  Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.[39;22m
 
-  at [32mtests/Feature/NotificationApiTest.php[39m:[32m43[39m
-     39▕         $booking->assertCreated();
-     40▕ 
-     41▕         // The visit is already in the doctor's diary for the day it was booked for. A
-     42▕         // bell entry for it is noise the clinic has to clear, so nothing is queued.
-  ➜  43▕         $this->assertSame(0, DB::table('outbox_events')->count());
-     44▕ 
-     45▕         $this->artisan('outbox:dispatch')->assertSuccessful();
-     46▕ 
-     47▕         $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
-
-  [33m1   [39m[39;1mtests/Feature/NotificationApiTest.php[39;22m:[39;1m43[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\NotificationApiTest[22m [90m>[39m dispatching twice delivers on…   
-[39;1m  Failed asserting that 2 is identical to 1.[39;22m
-
-  at [32mtests/Feature/NotificationApiTest.php[39m:[32m85[39m
-     81▕ 
-     82▕         $this->artisan('outbox:dispatch')->assertSuccessful();
-     83▕         $this->artisan('outbox:dispatch')->assertSuccessful();
-     84▕ 
-  ➜  85▕         $this->assertSame(1, DB::table('notifications')->where('user_id', $context['patient_user'])->count());
-     86▕         $this->assertSame(1, DB::table('notifications')->where('user_id', $context['supervisor'])->count());
-     87▕     }
-     88▕ 
-     89▕     public function test_a_cancellation_reaches_the_patient_and_the_desk(): void
-
-  [33m1   [39m[39;1mtests/Feature/NotificationApiTest.php[39;22m:[39;1m85[39;22m
+  at [32mtests/Feature/PatientServerFixesTest.php[39m:[32m204[39m
+    200▕         $this->app['auth']->forgetGuards();
+    201▕ 
+    202▕         $served = $this->get($url);
+    203▕ 
+  ➜ 204▕         $served->assertOk();
+    205▕         $served->assertHeader('Content-Type', 'image/png');
+    206▕         $this->assertGreaterThan(100, strlen((string) $served->getContent()));
+    207▕ 
+    208▕         // A replaced picture answers at a new URL, so the app's cache cannot serve the
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\NotificationApiTest[22m [90m>[39m the inbox is the callers own…    
-[39;1m  Failed asserting that 1 is identical to 0.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientServerFixesTest[22m [90m>[39m the app photo route upload…   
+[39;1m  Expected response status code [404] but received 403.
+Failed asserting that 403 is identical to 404.[39;22m
 
-  at [32mtests/Feature/NotificationApiTest.php[39m:[32m150[39m
-    146▕             ->assertJsonPath('changed', true);
-    147▕ 
-    148▕         $this->assertNotNull(DB::table('notifications')->where('id', $notificationId)->value('read_at'));
-    149▕ 
-  ➜ 150▕         $this->postJson('/api/v1/me/notifications/read-all')->assertOk()->assertJsonPath('marked', 0);
-    151▕         $this->getJson('/api/v1/me/notifications')->assertJsonPath('meta.unread', 0);
-    152▕     }
-    153▕ 
-    154▕     public function test_a_recorded_payment_notifies_the_patient(): void
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\NotificationApiTest[22m [90m>[39m a sweep status maps to no eve…   
-[39;1m  Failed asserting that 'appointment.booked' is null.[39;22m
-
-  at [32mtests/Feature/NotificationApiTest.php[39m:[32m180[39m
-    176▕     public function test_a_sweep_status_maps_to_no_event(): void
-    177▕     {
-    178▕         // A sweep that expires a hold is not news to a person.
-    179▕         $this->assertNull(Outbox::eventForTransition('awaiting_payment', 'expired'));
-  ➜ 180▕         $this->assertNull(Outbox::eventForTransition(null, 'confirmed'));
-    181▕         $this->assertSame(Outbox::APPROVED, Outbox::eventForTransition('pending_approval', 'confirmed'));
-    182▕         $this->assertSame(Outbox::CANCELLED, Outbox::eventForTransition('confirmed', 'cancelled_by_patient'));
-    183▕     }
-    184▕
-
-  [33m1   [39m[39;1mtests/Feature/NotificationApiTest.php[39;22m:[39;1m180[39;22m
+  at [32mtests/Feature/PatientServerFixesTest.php[39m:[32m251[39m
+    247▕         $this->assertNull($cleared->json('photo_url'));
+    248▕         $this->assertNull(DB::table('patients')->where('user_id', $userId)->value('photo_url'));
+    249▕ 
+    250▕         // The bytes go with it: a cleared picture is not still answerable at its old URL.
+  ➜ 251▕         $this->get($url)->assertNotFound();
+    252▕     }
+    253▕ 
+    254▕     public function test_a_photo_left_on_the_old_disk_is_never_handed_back_as_a_dead_url(): void
+    255▕     {
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\RescheduleHistoryTest[22m [90m>[39m the picture url a client is…   
-[39;1m  Failed asserting that 'http://localhost:8000/api/v1/patients/b18eaa09-0f36-4c8a-87b5-6c4720dfba16/photo?expires=1797827950&v=3e5e4ebac6bf&signature=cf6654f50986f0657b8140a0b0a2ef01c9e02cc30f7ae89e6ad59ac5b535a1d3' starts with "https://clinic.example.test/api/v1/patients/b18eaa09-0f36-4c8a-87b5-6c4720dfba16/photo".[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientServerFixesTest[22m [90m>[39m a photo left on the old di…   
+[39;1m  Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.[39;22m
 
-  at [32mtests/Feature/RescheduleHistoryTest.php[39m:[32m76[39m
-     72▕         ], ['Accept' => 'application/json'])->assertOk()->json('photo_url');
-     73▕ 
-     74▕         // One /api, https, and the patient's own id: the root already carries the
-     75▕         // prefix, so the path must not repeat it.
-  ➜  76▕         $this->assertStringStartsWith('https://clinic.example.test/api/v1/patients/'.$patientId.'/photo', $url);
-     77▕         $this->assertStringNotContainsString('/api/api/', $url);
-     78▕         $this->assertStringNotContainsString('http://', $url);
-     79▕     }
-     80▕
-
-  [33m1   [39m[39;1mtests/Feature/RescheduleHistoryTest.php[39;22m:[39;1m76[39;22m
+  at [32mtests/Feature/PatientServerFixesTest.php[39m:[32m280[39m
+    276▕ 
+    277▕         $url = (string) $this->getJson('/api/v1/patient/profile')->json('patient.photo_url');
+    278▕ 
+    279▕         $this->assertStringContainsString('/api/v1/patients/'.$patientId.'/photo', $url);
+  ➜ 280▕         $this->get($url)->assertOk();
+    281▕     }
+    282▕ 
+    283▕     public function test_a_file_that_is_not_a_picture_is_refused(): void
+    284▕     {
 
 
-  [90mTests:[39m    [31;1m5 failed[39;22m[90m,[39m[39m [39m[32;1m571 passed[39;22m[90m (2563 assertions)[39m
-  [90mDuration:[39m [39m44.34s[39m
+  [90mTests:[39m    [31;1m3 failed[39;22m[90m,[39m[39m [39m[32;1m573 passed[39;22m[90m (2567 assertions)[39m
+  [90mDuration:[39m [39m32.50s[39m
 
 === smoke log (tail) ===
 no smoke log
