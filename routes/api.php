@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\PatientAuthController;
 use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
+use App\Http\Controllers\Api\PlatformAuditController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderBroadcastController;
