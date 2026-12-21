@@ -1,11 +1,11 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "regress1.patch",
+  "patch_file": "regress2.patch",
   "commit_message": "The nine red tests: the doctor on the staff list, the credit on the item, the row's real flags",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
   "sweep_patches": true,
-  "attempt": 355
+  "attempt": 356
 }
