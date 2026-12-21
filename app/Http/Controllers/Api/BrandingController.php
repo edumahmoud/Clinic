@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The centre this deployment serves, before anyone has signed in.
+ *
+ * A sign-in page belongs to a centre, so it has to know which one: this answers with the
+ * name in both languages, the colour its screens take, and where its logo is served. A
+ * deployment with no centre yet answers with nulls, and the screen draws the neutral
+ * default rather than a name nobody chose.
+ */
+final class BrandingController extends Controller
+{
+    public function show(): JsonResponse
+    {
+        $row = DB::table('providers')
+            ->whereIn('status', ['active', 'pending'])
+            ->orderByRaw("case when status = 'active' then 0 else 1 end")
+            ->orderBy('created_at')
+            ->first(['id', 'name_ar', 'name_en', 'display_name', 'brand_color', 'logo_path']);
+
+        if ($row === null) {
+            return response()->json([
+                'provider_id' => null,
+                'name_ar' => null,
+                'name_en' => null,
+                'color' => null,
+                'logo_url' => null,
+            ]);
+        }
+
+        $id = (string) $row->id;
+
+        return response()->json([
+            'provider_id' => $id,
+            'name_ar' => $row->name_ar === null ? null : (string) $row->name_ar,
+            'name_en' => $row->name_en === null ? null : (string) $row->name_en,
+            'display_name' => (string) $row->display_name,
+            'color' => $row->brand_color === null ? null : (string) $row->brand_color,
+            // Versioned by the bytes, so a changed logo is a changed address.
+            'logo_url' => $row->logo_path === null ? null : url('/api/v1/providers/'.$id.'/logo'),
+        ]);
+    }
+}

@@ -363,6 +363,135 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame('active', DB::table('provider_memberships')->where('id', $supervisorMembership)->value('status'));
     }
 
+    public function test_an_accountant_is_hired_with_the_money_and_nothing_else(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'name' => 'Centre Accountant',
+            'email' => 'accountant@clinic.test',
+            'password' => 'Temporary!Passw0rd',
+            'phone' => '+201000000009',
+            'role' => 'accountant',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('roles', ['accountant']);
+
+        $held = (array) $this->getJson('/api/v1/providers/'.$provider.'/members')->json('data.0.capabilities');
+        sort($held);
+
+        $this->assertSame(['collection', 'finance'], $held);
+    }
+
+    public function test_the_supervisor_sets_what_a_job_may_open_for_every_member_in_it(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $reception = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
+        $callCentre = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
+        $doctor = $this->membershipWithRole($provider, $this->makeUser(), 'doctor');
+
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/booking_employee/capabilities', [
+            'capabilities' => ['operations'],
+        ])
+            ->assertOk()
+            ->assertJsonPath('role', 'booking_employee')
+            ->assertJsonPath('updated', 2);
+
+        foreach ([$reception, $callCentre] as $membership) {
+            $this->assertSame(
+                ['operations'],
+                DB::table('provider_capability_assignments')
+                    ->where('membership_id', $membership)
+                    ->where('status', 'active')
+                    ->pluck('capability')
+                    ->all(),
+            );
+        }
+
+        // The doctor's job was not touched by a change made to the desk's.
+        $this->assertSame(0, DB::table('provider_capability_assignments')->where('membership_id', $doctor)->count());
+    }
+
+    public function test_the_supervisor_role_cannot_have_its_capabilities_rewritten(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/provider_supervisor/capabilities', [
+            'capabilities' => [],
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('reason', 'supervisor_holds_every_capability');
+    }
+
+    public function test_the_jobs_own_capabilities_are_what_a_new_member_takes(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        // The clinic says once what the desk may open, and then hires somebody into it.
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/booking_employee/capabilities', [
+            'capabilities' => ['operations'],
+        ])->assertOk();
+
+        $hired = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'name' => 'Reception One',
+            'email' => 'reception.one@clinic.test',
+            'password' => 'Temporary!Passw0rd',
+            'phone' => '+201000000011',
+            'role' => 'booking_employee',
+        ])->assertCreated();
+
+        $held = (array) $hired->json('capabilities');
+
+        $this->assertSame(['operations'], array_values($held));
+        $this->assertFalse((bool) $hired->json('capabilities_overridden'));
+
+        $this->getJson('/api/v1/providers/'.$provider.'/roles')
+            ->assertOk()
+            ->assertJsonPath('roles.booking_employee', ['operations']);
+    }
+
+    public function test_a_member_with_their_own_grants_is_not_moved_by_the_jobs_change(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $reception = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'name' => 'Reception Two',
+            'email' => 'reception.two@clinic.test',
+            'password' => 'Temporary!Passw0rd',
+            'phone' => '+201000000012',
+            'role' => 'booking_employee',
+            'capabilities' => ['operations', 'collection'],
+        ])->assertCreated();
+
+        $membership = (string) $reception->json('membership_id');
+
+        $this->assertTrue((bool) $reception->json('capabilities_overridden'));
+
+        // The job changes: the person who was given their own grants keeps them.
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/booking_employee/capabilities', [
+            'capabilities' => ['operations'],
+        ])
+            ->assertOk()
+            ->assertJsonPath('updated', 0)
+            ->assertJsonPath('overridden', 1);
+
+        $held = DB::table('provider_capability_assignments')
+            ->where('membership_id', $membership)
+            ->where('status', 'active')
+            ->pluck('capability')
+            ->all();
+
+        sort($held);
+
+        $this->assertSame(['collection', 'operations'], $held);
+    }
+
     private function supervisorFor(string $providerId): string
     {
         return $this->membershipWithRole($providerId, $this->makeUser(), 'provider_supervisor', true);

@@ -11,6 +11,9 @@
  --line:#d5d6d8;
  --soft:#e8e9eb;
  --teal:#2d9189; --teal-deep:#1b6660; --teal-wash:#eef6f5; --teal-edge:#cfe8e5;
+ /* The one accent: peach, and only for the act that finishes something - confirming a
+    booking, closing a visit. Never for navigation, never for a reversible step. */
+ --peach:#e88a5f; --peach-deep:#c96f45; --peach-wash:#fdf0e9; --peach-edge:#f6d3c1;
  --amber-wash:#fffbeb; --amber-edge:#fde68a; --amber:#b45309;
  --rose-wash:#fff1f2; --rose-edge:#fecdd3; --rose:#be123c;
  --red:#d63f2a; --red-deep:#b8341f;
@@ -485,11 +488,45 @@ a.kpi:hover{border-color:var(--teal-edge)}
 
 /* The one red button in the system: confirming a booking. Everything else that is
    final is teal, and nothing else may take this colour. */
-.btn.danger{background:var(--red);border-color:var(--red);color:#fff;height:40px;padding:0 18px;font-size:13px}
-.btn.danger:hover{background:var(--red-deep);border-color:var(--red-deep)}
+.btn.danger{background:var(--peach);border-color:var(--peach);color:#fff;height:40px;padding:0 18px;font-size:13px}
+.btn.danger:hover{background:var(--peach-deep);border-color:var(--peach-deep)}
 /* Text that sits on a teal wash reads in the deeper teal, so the contrast holds. */
 .ni.on,.st.ok,.slot.on,.seg a.on,.tag b,.crumb:hover{color:var(--teal-deep)}
 /* Available times are white with a border, as the reference draws them; only the chosen
    one takes the colour, so a free slot never reads as a selected one. */
 .slotgrid .slot.on{background:var(--card);border-color:var(--line);color:var(--ink);font-weight:500}
 .slotgrid .slot.on.chosen{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+
+/* ---- one member, one row: a name with its badge, and one button for the rest ---- */
+.card .rw.member{grid-template-columns:1.5fr 1fr 1.1fr 56px;gap:14px}
+.rw.member .who{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.rw.member .who b{font-size:13.5px}
+.rw.member .who .sub{flex-basis:100%;margin-top:0}
+.badge{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 8px;border-radius:999px;
+  font-size:10.5px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.badge i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.badge.ok{background:var(--teal-wash);color:var(--teal-deep);border-color:var(--teal-edge)}
+.badge.no{background:var(--rose-wash);color:var(--rose);border-color:var(--rose-edge)}
+.kebab-wrap{position:relative;display:flex;justify-content:flex-end}
+.kebab{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:var(--card);
+  color:var(--ink2);font-size:17px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.kebab:hover,.kebab[aria-expanded=true]{background:var(--teal-wash);border-color:var(--teal-edge);color:var(--teal-deep)}
+.menu-pop{position:absolute;top:36px;inset-inline-end:0;z-index:30;min-width:230px;max-width:min(320px,88vw);
+  background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;
+  box-shadow:0 18px 36px -22px oklch(.3 .03 190/.5);display:flex;flex-direction:column;gap:2px}
+.menu-pop > button,.menu-pop > a{display:flex;align-items:center;width:100%;min-height:34px;padding:0 10px;
+  border:none;background:none;border-radius:8px;font:inherit;font-size:12.5px;color:var(--ink);text-align:start;cursor:pointer}
+.menu-pop > button:hover,.menu-pop > a:hover{background:var(--teal-wash);color:var(--teal-deep)}
+.menu-pop > button:disabled{color:var(--muted);cursor:default}
+.menu-form{display:flex;flex-direction:column;gap:8px;padding:6px 4px 4px}
+.menu-form .field{max-width:none;margin-bottom:0}
+.menu-form .choices{gap:6px}
+.menu-form .act{margin-top:2px}
+.menu-pop .form-ok,.menu-pop .form-bad{margin:4px 4px 2px}
+@media (max-width:760px){
+  .card .rw.member{grid-template-columns:1fr;gap:8px}
+  .rw.member .who{justify-content:flex-start}
+  .kebab-wrap{justify-content:flex-start}
+  .menu-pop{inset-inline-start:0;inset-inline-end:auto;max-width:min(300px,90vw)}
+}
+.day-row input.clock{text-align:center;font-variant-numeric:tabular-nums}

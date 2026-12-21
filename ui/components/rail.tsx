@@ -25,16 +25,20 @@ export function Rail({
   locale,
   memberships,
   platform,
+  brand,
 }: {
   locale: Locale;
   memberships: Membership[];
   platform: boolean;
+  brand?: { name: string | null; logo: string | null; color: string | null };
 }) {
   const t = translator(locale);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const held = new Set(memberships.flatMap((membership) => capabilitiesOf(membership)));
   const provider = memberships[0];
+  // The centre's own identity first, then the membership's own answer, then the label.
+  const title = brand?.name ?? provider?.provider_name ?? t('app.name');
 
   const entries: Entry[] = [
     { key: 'visits', href: `/${locale}/visits`, label: t('nav.visits'), capability: 'operations' },
@@ -55,10 +59,18 @@ export function Rail({
   const close = () => setOpen(false);
 
   return (
-    <aside className={open ? 'rail open' : 'rail'}>
+    <aside
+      className={open ? 'rail open' : 'rail'}
+      style={brand?.color == null ? undefined : ({ ['--teal' as string]: brand.color } as Record<string, string>)}
+    >
       <div className="brand">
-        <span className="logo">{(provider?.provider_name ?? t('app.name')).slice(0, 1)}</span>
-        <b>{provider?.provider_name ?? t('app.name')}</b>
+        {brand?.logo == null ? (
+          <span className="logo">{title.slice(0, 1)}</span>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img className="brand-logo" src={brand.logo} alt={title} />
+        )}
+        <b>{title}</b>
         <span>{provider?.branch_name ?? t('app.tagline')}</span>
       </div>
 
@@ -118,7 +130,7 @@ export function Rail({
         <span className="av">م</span>
         <div>
           <b>{t('nav.account')}</b>
-          <span>{provider?.provider_name ?? t('app.tagline')}</span>
+          <span>{title}</span>
         </div>
       </div>
     </aside>

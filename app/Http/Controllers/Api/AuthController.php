@@ -312,6 +312,9 @@ final class AuthController extends Controller
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
+            // Whether the number on the account has answered a code. The first sign-in
+            // draws its steps from this: an unproved number is the step before the password.
+            'phone_verified' => $user->phone_verified_at !== null,
             'account_status' => $user->account_status,
             // Where the account's own picture answers, or null when it has none.
             'photo_url' => $user->photo_url,

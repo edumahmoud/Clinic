@@ -43,6 +43,9 @@ final class RegisterProviderRequest extends FormRequest
             'provider_type' => ['required', 'string', 'max:20'],
             'legal_name' => ['required', 'string', 'max:255'],
             'display_name' => ['required', 'string', 'max:255'],
+            'name_ar' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'brand_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'country_code' => ['sometimes', 'string', 'size:2'],
             'default_currency' => ['sometimes', 'string', 'size:3'],
         ];

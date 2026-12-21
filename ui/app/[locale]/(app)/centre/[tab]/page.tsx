@@ -6,7 +6,8 @@ import { BroadcastComposer } from '@/components/broadcast-composer';
 import { Audit } from '@/app/[locale]/(app)/centre/audit-page';
 import { Offers } from '@/app/[locale]/(app)/centre/offers-page';
 import { Schedule } from '@/app/[locale]/(app)/centre/schedule-page';
-import { MemberActions } from '@/components/member-actions';
+import { MemberMenu } from '@/components/member-menu';
+import { RolePermissions } from '@/components/member-admin';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
@@ -283,10 +284,14 @@ const Availability = async ({
 
 const Team = async ({ provider, locale, t }: { provider: string; locale: Locale; t: Translate }) => {
   const answer = await api<{ data: MembershipRow[] }>(`/providers/${provider}/members`);
+  const branches = await api<{ data: Branch[] }>(`/providers/${provider}/branches`).catch(() => ({ data: [] }));
 
   const fields: FormField[] = [
     { name: 'name', label: t('centre.form.memberName'), required: true },
     { name: 'email', label: t('centre.form.email'), type: 'email', required: true, dir: 'ltr' },
+    // The number the member proves on their first sign-in: without one the account owes
+    // only the password, and nobody has checked that the person is who the clinic hired.
+    { name: 'phone', label: t('centre.form.phone'), dir: 'ltr', initial: '+20' },
     {
       name: 'role',
       label: t('centre.form.role'),
@@ -295,10 +300,24 @@ const Team = async ({ provider, locale, t }: { provider: string; locale: Locale;
       options: [
         { value: 'booking_employee', label: t('centre.role.booking_employee') },
         { value: 'doctor', label: t('centre.role.doctor') },
+        { value: 'accountant', label: t('centre.role.accountant') },
         { value: 'provider_supervisor', label: t('centre.role.provider_supervisor') },
       ],
     },
-    { name: 'job_title', label: t('centre.form.jobTitle') },
+    { name: 'job_title', label: t('centre.form.jobTitle'), initial: 'استقبال' },
+    { name: 'password', label: t('centre.form.temporary'), dir: 'ltr' },
+    // A doctor without the number the syndicate gave them has no profile, and a doctor
+    // with no profile has no week: the two travel together.
+    { name: 'syndicate_number', label: t('centre.form.syndicate'), dir: 'ltr' },
+    // The branch the person works in: a doctor's week is published for a branch, so the
+    // hire records the one the clinic put them in.
+    {
+      name: 'branch_id',
+      label: t('centre.form.branchName'),
+      type: 'select',
+      required: true,
+      options: branches.data.map((row) => ({ value: row.id ?? '', label: row.name ?? '' })),
+    },
     {
       name: 'capabilities',
       label: t('centre.form.capabilities'),
@@ -317,24 +336,35 @@ const Team = async ({ provider, locale, t }: { provider: string; locale: Locale;
           <span>{t('centre.form.memberName')}</span>
           <span>{t('centre.form.jobTitle')}</span>
           <span>{t('centre.form.capabilities')}</span>
-          <span>{t('centre.form.status')}</span>
+          <span>{t('centre.member.actions')}</span>
         </div>
         {answer.data.length === 0 && <div className="empty">{t('centre.empty')}</div>}
         {answer.data.map((member) => (
           <div className="rw rw-4 member" key={member.membership_id}>
-            <div>
+            <div className="who">
               <b>{member.user.name}</b>
+              {/* The status is one badge beside the name, not a column of its own. */}
+              <span className={member.status === 'active' ? 'badge ok' : 'badge no'}>
+                <i />
+                {t(`centre.status.${member.status}`)}
+              </span>
               <span className="sub ltr">{member.user.email}</span>
             </div>
             <span>{member.job_title ?? member.specialty ?? t(`centre.role.${member.roles[0] ?? 'booking_employee'}`)}</span>
             <CapabilityLabels member={member} t={t} />
-            <div>
-              <span className={member.status === 'active' ? 'st ok' : 'st no'}>
-                <i />
-                {t(`centre.status.${member.status}`)}
-              </span>
-              <MemberActions locale={locale} provider={provider} membership={member.membership_id} status={member.status} />
-            </div>
+            <MemberMenu
+              locale={locale}
+              provider={provider}
+              membership={member.membership_id}
+              status={member.status}
+              role={member.roles[0] ?? 'booking_employee'}
+              capabilities={member.capabilities}
+              doctorHref={
+                member.doctor_profile_id === null || member.doctor_profile_id === undefined
+                  ? null
+                  : `/${locale}/centre/doctors/${member.doctor_profile_id}`
+              }
+            />
           </div>
         ))}
       </div>
@@ -349,6 +379,8 @@ const Team = async ({ provider, locale, t }: { provider: string; locale: Locale;
           successLabel={t('centre.saved')}
         />
       </div>
+
+      <RolePermissions locale={locale} provider={provider} />
     </>
   );
 };

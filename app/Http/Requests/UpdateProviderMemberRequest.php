@@ -24,7 +24,7 @@ final class UpdateProviderMemberRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role' => ['sometimes', Rule::in(['provider_supervisor', 'doctor', 'booking_employee'])],
+            'role' => ['sometimes', Rule::in(['provider_supervisor', 'doctor', 'booking_employee', 'accountant'])],
             'capabilities' => ['sometimes', 'array'],
             'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
             'name' => ['sometimes', 'string', 'min:2', 'max:255'],

@@ -59,16 +59,24 @@ final class AccountOnboarding
      * Take the password the holder chose, and end every token issued under the old one.
      *
      * The transaction is the point: an account is either still held by the temporary
-     * password or released with the new one, never half of each.
+     * password or released with the new one, never half of each. An address the holder
+     * typed themselves is written in the same step, because the one the clinic made the
+     * account with may be a placeholder nobody reads.
      */
-    public function complete(User $user, string $password): void
+    public function complete(User $user, string $password, ?string $email = null): void
     {
-        DB::transaction(function () use ($user, $password): void {
-            DB::table('users')->where('id', (string) $user->id)->update([
+        DB::transaction(function () use ($user, $password, $email): void {
+            $changes = [
                 'password' => Hash::make($password),
                 'password_change_required' => false,
                 'updated_at' => now(),
-            ]);
+            ];
+
+            if ($email !== null) {
+                $changes['email'] = $email;
+            }
+
+            DB::table('users')->where('id', (string) $user->id)->update($changes);
 
             // The manager who typed the temporary password may hold a token minted
             // under it. It stops working here.

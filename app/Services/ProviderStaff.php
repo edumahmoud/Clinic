@@ -41,6 +41,9 @@ final class ProviderStaff
         'provider_supervisor' => [],
         'booking_employee' => ['operations', 'finance'],
         'doctor' => ['clinical'],
+        // The accountant sees the money and takes it; the desk and the clinic itself
+        // are not theirs.
+        'accountant' => ['finance', 'collection'],
     ];
 
     /**
@@ -69,6 +72,7 @@ final class ProviderStaff
                 'u.name',
                 'u.email',
                 'd.license_number',
+                'd.id as doctor_profile_id',
                 'm.job_title',
                 'sp.name as specialty',
             ]);
@@ -82,7 +86,19 @@ final class ProviderStaff
         $roles = $this->activeGrants($providerId, 'provider_role_assignments', 'role', $ids);
         $capabilities = $this->activeGrants($providerId, 'provider_capability_assignments', 'capability', $ids);
 
-        return $memberships->map(static function (object $row) use ($roles, $capabilities): array {
+        // Who holds grants written for them by name rather than taken from the job: the
+        // screen says so, because those are the ones a change to the job will not touch.
+        $overrides = DB::table('provider_capability_assignments')
+            ->where('provider_id', $providerId)
+            ->whereIn('membership_id', $ids)
+            ->where('status', 'active')
+            ->whereNull('revoked_at')
+            ->where('source', 'override')
+            ->pluck('membership_id')
+            ->map(static fn ($id): string => (string) $id)
+            ->all();
+
+        return $memberships->map(static function (object $row) use ($roles, $capabilities, $overrides): array {
             /** @var array<string, mixed> $member */
             $member = (array) $row;
             $id = (string) $member['id'];
@@ -95,11 +111,14 @@ final class ProviderStaff
                     'email' => (string) $member['email'],
                 ],
                 'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
+                // The doctor's own row, so the clinic can open their week from the team list.
+                'doctor_profile_id' => $member['doctor_profile_id'] === null ? null : (string) $member['doctor_profile_id'],
                 'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
                 'specialty' => $member['specialty'] === null ? null : (string) $member['specialty'],
                 'status' => (string) $member['status'],
                 'roles' => $roles[$id] ?? [],
                 'capabilities' => $capabilities[$id] ?? [],
+                'capabilities_overridden' => in_array($id, $overrides, true),
                 'starts_at' => $member['starts_at'],
                 'ends_at' => $member['ends_at'],
             ];
@@ -131,9 +150,16 @@ final class ProviderStaff
         // authority the delegation never gave.
         $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
 
+        // A caller that names no grants means "the job's own": the set the clinic stored
+        // for that role, and the code's defaults only while it has stored none. Grants
+        // written here are the job's, so a later change to the job reaches them.
+        $named = $attributes['capabilities'] ?? null;
+
         $capabilities = array_values(array_unique(
-            $attributes['capabilities'] ?? ($isSupervisor ? self::DEFAULT_CAPABILITIES[$role] ?? [] : [])
+            $named ?? ($isSupervisor ? $this->defaultsFor($providerId, $role) : [])
         ));
+
+        $source = $named === null ? 'role_default' : 'override';
 
         // What the caller may grant is decided before anything is written, and the
         // account the grant would land on is created inside the same transaction: a
@@ -168,7 +194,7 @@ final class ProviderStaff
             }
         }
 
-        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly, $jobTitle): string {
+        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly, $jobTitle, $source): string {
             $userId = $this->resolveOrCreateUser($attributes);
 
             // Nobody grants themselves anything, including by pointing a grant at the
@@ -210,7 +236,7 @@ final class ProviderStaff
             ]);
 
             $this->grantRole($providerId, $membershipId, $role, $branchId, $actorId);
-            $this->grantCapabilities($providerId, $membershipId, $capabilities, $branchId, $actorId);
+            $this->grantCapabilities($providerId, $membershipId, $capabilities, $branchId, $actorId, $source);
 
             if ($role === 'doctor') {
                 $this->recordAffiliation($providerId, $userId, $branchId);
@@ -289,11 +315,153 @@ final class ProviderStaff
                     )
                     ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
 
-                $this->grantCapabilities($providerId, $membershipId, $capabilities, null, $actorId);
+                $this->grantCapabilities($providerId, $membershipId, $capabilities, null, $actorId, 'override');
             }
         });
 
         return $this->member($providerId, $membershipId);
+    }
+
+    /**
+     * One capability set, written onto every member who holds a role.
+     *
+     * The clinic decides once what a job may open - reception, the call centre, the
+     * accountant - and everyone in that job inherits it. A single member's grants stay
+     * the one exception, edited on that member alone. Two rows are never touched: the
+     * caller's own, because nobody grants themselves anything, and a supervisor's,
+     * because the role holds every capability by definition and stripping it would lock
+     * the person who wrote the change out of their own centre.
+     *
+     * @param  array<int, string>  $capabilities
+     * @return array{role: string, updated: int, overridden: int, skipped: int}
+     */
+    public function setRoleCapabilities(string $providerId, string $role, string $actorId, array $capabilities): array
+    {
+        if ($role === 'provider_supervisor') {
+            throw new StaffRefused('supervisor_holds_every_capability', 422);
+        }
+
+        $members = DB::table('provider_role_assignments as r')
+            ->join('provider_memberships as m', 'm.id', '=', 'r.membership_id')
+            ->where('r.provider_id', $providerId)
+            ->where('r.role', $role)
+            ->where('r.status', 'active')
+            ->where('m.status', 'active')
+            ->get(['m.id as membership_id', 'm.user_id']);
+
+        $updated = 0;
+        $overridden = 0;
+        $skipped = 0;
+
+        DB::transaction(function () use ($providerId, $role, $actorId, $capabilities, $members, &$updated, &$overridden, &$skipped): void {
+            DB::table('provider_role_capabilities')
+                ->where('provider_id', $providerId)
+                ->where('role', $role)
+                ->delete();
+
+            $now = now();
+
+            foreach ($capabilities as $capability) {
+                DB::table('provider_role_capabilities')->insert([
+                    'id' => (string) Str::uuid(),
+                    'provider_id' => $providerId,
+                    'role' => $role,
+                    'capability' => $capability,
+                    'granted_by_user_id' => $actorId,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+
+            foreach ($members as $member) {
+                $membershipId = (string) $member->membership_id;
+
+                // Nobody grants themselves anything, including by rewriting their own job.
+                if ((string) $member->user_id === $actorId) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $hasOverride = DB::table('provider_capability_assignments')
+                    ->where('provider_id', $providerId)
+                    ->where('membership_id', $membershipId)
+                    ->where('status', 'active')
+                    ->whereNull('revoked_at')
+                    ->where('source', 'override')
+                    ->exists();
+
+                // A grant written for this person by name is theirs: the job does not
+                // reach it, and the screen says it is overridden.
+                if ($hasOverride) {
+                    $overridden++;
+
+                    continue;
+                }
+
+                DB::table('provider_capability_assignments')
+                    ->where('provider_id', $providerId)
+                    ->where('membership_id', $membershipId)
+                    ->where('status', 'active')
+                    ->where('source', 'role_default')
+                    ->update(['status' => 'revoked', 'revoked_at' => $now, 'updated_at' => $now]);
+
+                $this->grantCapabilities($providerId, $membershipId, $capabilities, null, $actorId, 'role_default');
+                $updated++;
+            }
+        });
+
+        app(AccessCache::class)->flush();
+
+        return ['role' => $role, 'updated' => $updated, 'overridden' => $overridden, 'skipped' => $skipped];
+    }
+
+    /**
+     * What the clinic stored for a job, and the code's own defaults until it has.
+     *
+     * @return array<int, string>
+     */
+    public function defaultsFor(string $providerId, string $role): array
+    {
+        $stored = DB::table('provider_role_capabilities')
+            ->where('provider_id', $providerId)
+            ->where('role', $role)
+            ->orderBy('capability')
+            ->pluck('capability')
+            ->all();
+
+        if ($stored !== []) {
+            return array_map(static fn ($value): string => (string) $value, $stored);
+        }
+
+        return self::DEFAULT_CAPABILITIES[$role];
+    }
+
+    /**
+     * Every job and what it may open, as the screen that edits them reads it.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function roleDefaults(string $providerId): array
+    {
+        $stored = DB::table('provider_role_capabilities')
+            ->where('provider_id', $providerId)
+            ->orderBy('capability')
+            ->get(['role', 'capability']);
+
+        $map = [];
+
+        foreach ($stored as $row) {
+            $map[(string) $row->role][] = (string) $row->capability;
+        }
+
+        $answer = [];
+
+        foreach (['provider_supervisor', 'doctor', 'booking_employee', 'accountant'] as $role) {
+            $answer[$role] = $map[$role] ?? self::DEFAULT_CAPABILITIES[$role];
+        }
+
+        return $answer;
     }
 
     /**
@@ -871,7 +1039,7 @@ final class ProviderStaff
     /**
      * @param  array<int, string>  $capabilities
      */
-    private function grantCapabilities(string $providerId, string $membershipId, array $capabilities, ?string $branchId, string $actorId): void
+    private function grantCapabilities(string $providerId, string $membershipId, array $capabilities, ?string $branchId, string $actorId, string $source = 'role_default'): void
     {
         foreach ($capabilities as $capability) {
             $scopeKey = $branchId ?? self::PROVIDER_WIDE;
@@ -890,6 +1058,7 @@ final class ProviderStaff
                     ->where('id', $existing)
                     ->update([
                         'status' => 'active',
+                        'source' => $source,
                         'starts_at' => $now,
                         'ends_at' => null,
                         'revoked_at' => null,
@@ -907,6 +1076,7 @@ final class ProviderStaff
                 'provider_id' => $providerId,
                 'membership_id' => $membershipId,
                 'capability' => $capability,
+                'source' => $source,
                 'branch_id' => $branchId,
                 'status' => 'active',
                 'starts_at' => $now,

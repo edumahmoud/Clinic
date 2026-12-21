@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cookies } from 'next/headers';
+import { tokenFromCookies } from '@/lib/session';
 
 export class ApiError extends Error {
   constructor(
@@ -56,16 +56,16 @@ export const api = async <T>(path: string, init?: RequestInit): Promise<T> => {
 
   if (captured !== undefined) return captured;
 
-  const cookie = (await cookies()).toString();
-  // Server-side the UI talks to Laravel directly, with the caller's cookie; the browser
-  // goes through the same-origin rewrite instead.
+  const token = await tokenFromCookies();
+  // Server-side the UI talks to Laravel directly, with the caller's credential as a
+  // bearer; the browser goes through the same-origin rewrite instead.
   const base = process.env.API_BASE_URL ?? 'http://127.0.0.1:8000';
 
   const response = await fetch(`${base}/api/v1${path}`, {
     ...init,
     headers: {
       Accept: 'application/json',
-      ...(cookie === '' ? {} : { cookie }),
+      ...(token === null ? {} : { authorization: `Bearer ${token}` }),
       ...(init?.headers ?? {}),
     },
     cache: 'no-store',

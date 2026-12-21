@@ -238,6 +238,124 @@ final class AccountOnboardingApiTest extends TestCase
             ->assertJsonPath('reason', 'provider_refused');
     }
 
+    public function test_a_held_account_with_no_number_types_one_and_the_code_goes_to_it(): void
+    {
+        [$user, $token] = $this->heldAccount(null);
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/onboarding/phone', ['phone' => '+201000000001'])
+            ->assertOk()
+            ->assertJsonPath('phone', '+201000000001')
+            ->assertJsonPath('next', 'phone');
+
+        $this->assertSame('+201000000001', (string) DB::table('users')->where('id', (string) $user->id)->value('phone'));
+
+        $code = (string) $this->postJson('/api/v1/auth/onboarding/code', ['phone' => '+201000000001'])
+            ->assertOk()
+            ->assertJsonPath('next', 'code')
+            ->json('demo_code');
+
+        $this->assertMatchesRegularExpression('/^[0-9]{6}$/', $code);
+
+        $verified = $this->postJson('/api/v1/auth/onboarding/verify', [
+            'phone' => '+201000000001',
+            'code' => $code,
+        ])->assertOk()->assertJsonPath('next', 'password');
+
+        $this->withToken((string) $verified->json('token'))
+            ->postJson('/api/v1/auth/onboarding/password', [
+                'password' => self::CHOSEN,
+                'password_confirmation' => self::CHOSEN,
+            ])
+            ->assertOk()
+            ->assertJsonPath('user.phone', '+201000000001')
+            ->assertJsonPath('user.password_change_required', false);
+    }
+
+    public function test_the_number_step_refuses_a_number_another_account_holds(): void
+    {
+        [, $token] = $this->heldAccount(null);
+        $this->heldAccount('+201000000002');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/onboarding/phone', ['phone' => '+201000000002'])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.phone.0', 'phone_taken');
+
+        $this->assertNull(
+            DB::table('users')->where('email', 'like', 'held.%')->where('phone', '+201000000002')->value('phone_verified_at'),
+        );
+    }
+
+    public function test_retyping_the_number_already_proved_keeps_the_proof(): void
+    {
+        [$user, $token] = $this->heldAccount();
+
+        DB::table('users')->where('id', (string) $user->id)->update(['phone_verified_at' => now()]);
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/onboarding/phone', ['phone' => self::PHONE])
+            ->assertOk();
+
+        $this->assertNotNull(DB::table('users')->where('id', (string) $user->id)->value('phone_verified_at'));
+
+        // The proof still stands, so the password step no longer sends it back.
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/onboarding/password', [
+                'password' => self::CHOSEN,
+                'password_confirmation' => self::CHOSEN,
+            ])
+            ->assertOk();
+    }
+
+    public function test_the_password_step_saves_the_address_the_holder_typed(): void
+    {
+        [$user, $token] = $this->heldAccount();
+
+        DB::table('users')->where('id', (string) $user->id)->update(['phone_verified_at' => now()]);
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/onboarding/password', [
+                'email' => 'My.Own@Clinic.Test',
+                'password' => self::CHOSEN,
+                'password_confirmation' => self::CHOSEN,
+            ])
+            ->assertOk()
+            ->assertJsonPath('user.email', 'my.own@clinic.test');
+
+        $this->assertSame(
+            'my.own@clinic.test',
+            (string) DB::table('users')->where('id', (string) $user->id)->value('email'),
+        );
+    }
+
+    public function test_the_password_step_refuses_an_address_another_account_holds(): void
+    {
+        [$user, $token] = $this->heldAccount();
+
+        DB::table('users')->where('id', (string) $user->id)->update(['phone_verified_at' => now()]);
+        $this->app['auth']->forgetGuards();
+
+        $taken = (string) DB::table('users')->where('id', '<>', (string) $user->id)->value('email');
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/onboarding/password', [
+                'email' => $taken,
+                'password' => self::CHOSEN,
+                'password_confirmation' => self::CHOSEN,
+            ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('email');
+
+        // Nothing was written: the account is still held and still on its old address.
+        $row = DB::table('users')->where('id', (string) $user->id)->first();
+
+        $this->assertTrue((bool) $row->password_change_required);
+        $this->assertNotSame($taken, (string) $row->email);
+    }
+
     /** The supervisor whose token may hire a member. */
     private function supervisorFor(string $providerId): string
     {

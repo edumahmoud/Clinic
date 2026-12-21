@@ -61,6 +61,15 @@ export function LoginForm({ locale }: { locale: Locale }) {
             return;
           }
 
+          // An account on its first sign-in is not refused: it is sent to the step it
+          // owes, which is the only place its credential opens anything.
+          if (payload.reason === 'onboarding') {
+            router.replace(`/${locale}/onboarding`);
+            router.refresh();
+
+            return;
+          }
+
           setFailure(payload);
         } catch {
           setFailure({ reason: 'unreachable' });

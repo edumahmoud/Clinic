@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "ClinicFlow",
-    "tagline": "Clinic management"
+    "name": "Clinic management system",
+    "tagline": "Centres, branches and appointments"
   },
   "nav": {
     "visits": "Visits",
@@ -71,7 +71,9 @@
       "jobTitle": "Job title",
       "capabilities": "Capabilities",
       "status": "Status",
-      "centreName": "Centre name"
+      "centreName": "Centre name",
+      "temporary": "Temporary password",
+      "syndicate": "Syndicate number"
     },
     "capability": {
       "operations": "Reception",
@@ -84,7 +86,12 @@
     "role": {
       "provider_supervisor": "Centre manager",
       "doctor": "Doctor",
-      "booking_employee": "Booking staff"
+      "booking_employee": "Booking staff",
+      "accountant": "Accountant",
+      "permissions": "Role permissions",
+      "permissionsNote": "Pick the job and what it may open: the change applies to everyone holding it now.",
+      "apply": "Apply to the role",
+      "updated": "Updated on {count} members"
     },
     "status": {
       "active": "Active",
@@ -117,7 +124,10 @@
       "activate": "Activate",
       "reset": "Reset the password",
       "temporary": "Temporary password:",
-      "temporaryOnce": "shown once - hand it over and have them change it."
+      "temporaryOnce": "shown once - hand it over and have them change it.",
+      "permissions": "Member permissions",
+      "days": "Working days",
+      "actions": "Actions"
     }
   },
   "visits": {
@@ -227,7 +237,8 @@
     "forbiddenTitle": "This section is not yours",
     "forbiddenBody": "It needs a permission your account does not hold. Ask the centre manager for it.",
     "close": "Close",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "save": "Save"
   },
   "patients": {
     "title": "Patients",
@@ -612,5 +623,84 @@
       "booked": "Booked",
       "chosen": "Chosen"
     }
+  },
+  "onboarding": {
+    "tagline": "First step: confirm your account before you start",
+    "note": "The centre's dashboard does not open until the phone is confirmed and a password of your own is chosen.",
+    "error": "The request did not go through. Try again.",
+    "sending": "Sending",
+    "checking": "Checking",
+    "saving": "Saving",
+    "demoCode": "Demo code: {code}",
+    "codeSent": "A code went to your number on WhatsApp. Type it below.",
+    "phoneConfirmed": "Number confirmed. One step left.",
+    "phoneFirst": "Confirm the phone first.",
+    "phoneTaken": "That number already holds another account.",
+    "phoneInvalid": "That number is not valid. Write it in full, like +201000000000.",
+    "codeInvalid": "That code is wrong. Try again.",
+    "phone": {
+      "title": "Confirm your phone",
+      "body": "This is the number the centre will call, and the one your sign-in codes reach. Type it, then prove it with a code.",
+      "label": "Phone number",
+      "submit": "Send the code"
+    },
+    "code": {
+      "title": "Type the code",
+      "body": "The code went to {phone}. It lasts a few minutes.",
+      "label": "Verification code",
+      "submit": "Confirm the number",
+      "resend": "Send the code again",
+      "change": "Change the number"
+    },
+    "password": {
+      "title": "Your address and password",
+      "body": "The password the centre made is temporary and somebody else knows it. Choose one nobody knows, and add your address.",
+      "email": "Email",
+      "new": "New password",
+      "confirm": "Confirm the password",
+      "submit": "Save and open the centre"
+    }
+  },
+  "start": {
+    "title": "Start your centre",
+    "welcome": "Welcome, {name}. A few steps and the centre is ready.",
+    "step": {
+      "centre": "The centre",
+      "branch": "Branch and services",
+      "team": "The team and working days"
+    },
+    "type": "Centre type",
+    "type.clinic": "Clinic",
+    "type.center": "Medical centre",
+    "type.hospital": "Hospital",
+    "type.lab": "Laboratory",
+    "legalName": "Legal name",
+    "displayName": "Trading name",
+    "country": "Country",
+    "currency": "Currency",
+    "submit": "Create the centre",
+    "saving": "Creating",
+    "error": "The centre was not created. Try again.",
+    "note": "Once it exists, the centre's settings open: the branch, then the services, then the team.",
+    "nameAr": "Centre name in Arabic",
+    "nameEn": "Centre name in English",
+    "colour": "Primary colour",
+    "logoNote": "The logo can be uploaded from the centre settings once it exists.",
+    "types": {
+      "clinic": "Clinic",
+      "center": "Medical centre",
+      "hospital": "Hospital",
+      "lab": "Laboratory"
+    }
+  },
+  "doctor": {
+    "title": "Doctor working days",
+    "subtitle": "The days of the week this doctor works",
+    "week": "The doctor's week",
+    "weekNote": "Tick the days worked and set when each begins and ends. An unticked day is a day off.",
+    "save": "Save the week",
+    "saved": "Working days saved",
+    "back": "Back to the team",
+    "noOffering": "Give the doctor a service in this branch first, then save the week."
   }
 }

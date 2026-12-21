@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
+use App\Http\Controllers\Api\BrandingController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
@@ -135,6 +136,11 @@ Route::prefix('v1')->group(function (): void {
     // answers the same on every deployment.
     // The centre's logo: one public URL, versioned by the bytes, so every surface that
     // draws the logo draws the current one.
+    // The centre this deployment serves, for the sign-in page before anyone is signed in.
+    Route::get('branding', [BrandingController::class, 'show'])
+        ->middleware('throttle:120,1')
+        ->name('branding.show');
+
     Route::get('providers/{provider}/logo', [ProviderLogoController::class, 'show'])
         ->name('providers.logo.show');
 
@@ -168,6 +174,11 @@ Route::prefix('v1')->group(function (): void {
     // the way out of the hold - and it is the only route outside `password.fresh` that
     // is. It enforces the steps it still owes for itself.
     Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
+        // The number itself, before the code: the clinic may have made the account with
+        // no number at all, and the person holding it is the one who types it.
+        Route::post('auth/onboarding/phone', [AccountOnboardingController::class, 'attachPhone'])
+            ->middleware('throttle:auth')
+            ->name('auth.onboarding.phone');
         Route::post('auth/onboarding/password', [AccountOnboardingController::class, 'setPassword'])
             ->name('auth.onboarding.password');
     });
@@ -448,6 +459,13 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.members.activate');
                 Route::post('providers/{provider}/members/{membership}/reset-password', [ProviderStaffController::class, 'resetPassword'])
                     ->name('providers.members.reset-password');
+                // The job's own permissions: one set, written onto every member who
+                // holds that role. A member's own grants are edited one at a time above.
+                Route::get('providers/{provider}/roles', [ProviderStaffController::class, 'roleDefaults'])
+                    ->name('providers.roles.index');
+                Route::put('providers/{provider}/roles/{role}/capabilities', [ProviderStaffController::class, 'setRoleCapabilities'])
+                    ->whereIn('role', ['provider_supervisor', 'doctor', 'booking_employee', 'accountant'])
+                    ->name('providers.roles.capabilities');
             });
         });
 

@@ -13,7 +13,9 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -115,6 +117,60 @@ final class AccountOnboardingController extends Controller
     }
 
     /**
+     * The number on a held account, typed by the person holding it.
+     *
+     * The clinic makes the account, so the number it carries may be nobody's yet or may
+     * be missing altogether: the first sign-in asks for it, and it is kept only once a
+     * code has answered. A number already proved is left alone - re-typing the same one
+     * must not undo the proof - and a number another account holds is refused, because
+     * the account it belongs to is somebody else's.
+     */
+    public function attachPhone(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        if (! (bool) $user->password_change_required) {
+            return response()->json([
+                'reason' => 'onboarding_complete',
+                'message' => 'الحساب جاهز، مفيش خطوة ناقصة.',
+            ], 409);
+        }
+
+        $data = $request->validate(['phone' => ['required', 'string', 'max:20']]);
+
+        $phone = $this->login->normalize((string) $data['phone']);
+
+        if ($phone === null) {
+            throw ValidationException::withMessages(['phone' => 'phone_invalid']);
+        }
+
+        $taken = User::query()
+            ->where('phone', $phone)
+            ->where('id', '<>', (string) $user->id)
+            ->exists();
+
+        if ($taken) {
+            throw ValidationException::withMessages(['phone' => 'phone_taken']);
+        }
+
+        if ((string) $user->phone !== $phone) {
+            DB::table('users')->where('id', (string) $user->id)->update([
+                'phone' => $phone,
+                'phone_verified_at' => null,
+                'updated_at' => now(),
+            ]);
+        }
+
+        return response()->json([
+            'phone' => $phone,
+            'verified' => false,
+            'next' => AccountOnboarding::PHONE,
+        ]);
+    }
+
+    /**
      * The answer when no message left: the body says what happened, the status says it
      * did not happen.
      *
@@ -191,10 +247,15 @@ final class AccountOnboardingController extends Controller
         }
 
         $data = $request->validate([
+            // The address the holder wants on the account. The one the clinic typed may
+            // be a placeholder, and this is the one step that can replace it.
+            'email' => ['sometimes', 'required', 'string', 'email:rfc', 'max:254', Rule::unique('users', 'email')->ignore((string) $user->id)],
             'password' => ['required', 'string', Password::min(12), 'confirmed'],
         ]);
 
-        $this->onboarding->complete($user, (string) $data['password']);
+        $email = isset($data['email']) ? mb_strtolower(trim((string) $data['email'])) : null;
+
+        $this->onboarding->complete($user, (string) $data['password'], $email);
 
         $fresh = $user->refresh();
 

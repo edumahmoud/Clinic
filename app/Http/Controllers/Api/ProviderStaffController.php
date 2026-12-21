@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * Who works at this provider, and with what role.
@@ -137,6 +138,54 @@ final class ProviderStaffController extends Controller
                 'data' => $result['member'],
                 'temporary_password' => $result['temporary_password'],
             ]);
+        });
+    }
+
+    /**
+     * What each job may open, and what the code falls back to before the clinic says.
+     */
+    public function roleDefaults(string $provider): JsonResponse
+    {
+        return response()->json(['roles' => $this->staff->roleDefaults($provider)]);
+    }
+
+    /**
+     * What a job may open, decided once for everyone who holds it.
+     *
+     * The set replaces the capability grants of every active member in that role; each
+     * member's own row is still edited on its own, and the supervisor's role is refused
+     * because it holds every capability by definition.
+     */
+    public function setRoleCapabilities(Request $request, string $provider, string $role): JsonResponse
+    {
+        $data = $request->validate([
+            'capabilities' => ['present', 'array'],
+            'capabilities.*' => ['string', Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
+        ]);
+
+        /** @var array<int, string> $capabilities */
+        $capabilities = array_values(array_unique(array_map('strval', $data['capabilities'])));
+        $actor = $this->user($request);
+
+        return $this->attempt(function () use ($request, $provider, $role, $capabilities, $actor): JsonResponse {
+            $result = $this->staff->setRoleCapabilities($provider, $role, $actor, $capabilities);
+
+            $this->audit(
+                $request,
+                $provider,
+                'role.capabilities',
+                'provider_role',
+                null,
+                [],
+                [
+                    'role' => $role,
+                    'capabilities' => $capabilities,
+                    'updated' => $result['updated'],
+                    'overridden' => $result['overridden'],
+                ],
+            );
+
+            return response()->json($result);
         });
     }
 

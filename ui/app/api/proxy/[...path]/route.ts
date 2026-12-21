@@ -1,5 +1,5 @@
-import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
+import { tokenFromCookies } from '@/lib/session';
 
 /**
  * The browser's way in, with the credential kept here.
@@ -10,7 +10,9 @@ import { NextResponse } from 'next/server';
 const base = (): string => process.env.API_BASE_URL ?? 'http://127.0.0.1:8000';
 
 const forward = async (request: Request, path: string[]): Promise<NextResponse> => {
-  const token = (await cookies()).get('clinic_session')?.value;
+  // The session's token when there is one, and the first sign-in's while the account is
+  // still held: the API decides what each of them may reach.
+  const token = await tokenFromCookies();
   const url = new URL(request.url);
   const target = `${base()}/api/v1/${path.join('/')}${url.search}`;
   const contentType = request.headers.get('content-type') ?? '';
@@ -26,7 +28,7 @@ const forward = async (request: Request, path: string[]): Promise<NextResponse> 
     headers: {
       Accept: 'application/json',
       ...(body === undefined || body === '' ? {} : { 'Content-Type': contentType === '' ? 'application/json' : contentType }),
-      ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+      ...(token === null ? {} : { authorization: `Bearer ${token}` }),
     },
     ...(body === undefined || body === '' ? {} : { body }),
     cache: 'no-store',
@@ -47,6 +49,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ path
 }
 
 export async function POST(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
+  const { path } = await params;
+
+  return forward(request, path);
+}
+
+export async function PUT(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const { path } = await params;
 
   return forward(request, path);

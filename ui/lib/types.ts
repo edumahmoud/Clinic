@@ -103,6 +103,7 @@ export type MembershipRow = {
   membership_id: string;
   user: { id: string; name: string; email: string };
   license: string | null;
+  doctor_profile_id?: string | null;
   job_title: string | null;
   specialty: string | null;
   status: string;

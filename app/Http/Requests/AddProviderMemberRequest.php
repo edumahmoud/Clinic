@@ -39,7 +39,7 @@ final class AddProviderMemberRequest extends FormRequest
             // The number the member will confirm on their first sign-in. Optional: an
             // account hired with an address alone owes only the password.
             'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/', 'unique:users,phone'],
-            'role' => ['required', Rule::in(['provider_supervisor', 'doctor', 'booking_employee'])],
+            'role' => ['required', Rule::in(['provider_supervisor', 'doctor', 'booking_employee', 'accountant'])],
             'capabilities' => ['sometimes', 'array'],
             'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
             'branch_id' => ['nullable', 'uuid'],

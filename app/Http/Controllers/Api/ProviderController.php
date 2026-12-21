@@ -72,6 +72,10 @@ final class ProviderController extends Controller
             // job can never disagree about the rhythm.
             'reminder_hours' => ['sometimes', 'nullable', 'array', 'max:6'],
             'reminder_hours.*' => ['integer', 'min:1', 'max:720'],
+            // The centre's own identity, corrected here after it exists.
+            'name_ar' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'brand_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
         ]);
 
         $change = [
@@ -80,6 +84,14 @@ final class ProviderController extends Controller
             'address' => isset($data['address']) && trim((string) $data['address']) !== '' ? trim((string) $data['address']) : null,
             'updated_at' => now(),
         ];
+
+        foreach (['name_ar', 'name_en', 'brand_color'] as $identity) {
+            $value = $data[$identity] ?? null;
+
+            if (is_string($value) && trim($value) !== '') {
+                $change[$identity] = trim($value);
+            }
+        }
 
         if (array_key_exists('reminder_hours', $data)) {
             $hours = array_values(array_unique(array_map(static fn (mixed $hour): int => (int) $hour, (array) ($data['reminder_hours'] ?? []))));

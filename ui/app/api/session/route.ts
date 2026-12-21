@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { ONBOARDING_COOKIE, SESSION_COOKIE } from '@/lib/session';
 
 /**
  * Sign-in, held on this side.
@@ -7,10 +8,31 @@ import { NextResponse } from 'next/server';
  * httpOnly cookie, and every server render sends it back as a bearer. That works whether
  * or not the API treats this origin as stateful, and it keeps the credential out of the
  * page.
+ *
+ * An account still owing its first password is a different door: the token it earns
+ * opens that flow and nothing else, so it is kept in the onboarding cookie instead -
+ * never in the session one, or the app's screens would be handed a credential the API
+ * refuses on every route.
  */
 const base = (): string => process.env.API_BASE_URL ?? 'http://127.0.0.1:8000';
 
 type Body = { email?: unknown; password?: unknown };
+
+type Answer = {
+  token?: unknown;
+  next?: unknown;
+  user?: { phone?: unknown } | null;
+};
+
+const keep = (response: NextResponse, name: string, token: string): void => {
+  response.cookies.set(name, token, {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 60 * 60 * 8,
+  });
+};
 
 export async function POST(request: Request): Promise<NextResponse> {
   const body = (await request.json().catch(() => null)) as Body | null;
@@ -34,7 +56,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, reason: 'unreachable' }, { status: 502 });
   }
 
-  const payload = (await answer.json().catch(() => ({}))) as { token?: unknown; next?: unknown };
+  const payload = (await answer.json().catch(() => ({}))) as Answer;
 
   if (!answer.ok) {
     const reason =
@@ -43,31 +65,37 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, reason }, { status: answer.status });
   }
 
-  // An account still owing its first password gets a token for that flow alone; holding
-  // it here would sign the person in to screens the API refuses, so it is not kept.
-  if (typeof payload.next === 'string' && payload.next !== '') {
-    return NextResponse.json({ ok: false, reason: 'onboarding', step: payload.next }, { status: 409 });
-  }
+  const token = typeof payload.token === 'string' ? payload.token : '';
 
-  if (typeof payload.token !== 'string' || payload.token === '') {
+  if (token === '') {
     return NextResponse.json({ ok: false, reason: 'unreachable' }, { status: 502 });
   }
 
+  // The account owes a step before the app opens: the flow's own token is kept, and the
+  // answer says where to go.
+  if (typeof payload.next === 'string' && payload.next !== '') {
+    const phone = typeof payload.user?.phone === 'string' ? payload.user.phone : null;
+    const response = NextResponse.json(
+      { ok: false, reason: 'onboarding', step: payload.next, phone },
+      { status: 409 },
+    );
+
+    keep(response, ONBOARDING_COOKIE, token);
+
+    return response;
+  }
+
   const response = NextResponse.json({ ok: true });
-  response.cookies.set('clinic_session', payload.token, {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 8,
-  });
+  response.cookies.delete(ONBOARDING_COOKIE);
+  keep(response, SESSION_COOKIE, token);
 
   return response;
 }
 
 export async function DELETE(): Promise<NextResponse> {
   const response = NextResponse.json({ ok: true });
-  response.cookies.delete('clinic_session');
+  response.cookies.delete(SESSION_COOKIE);
+  response.cookies.delete(ONBOARDING_COOKIE);
 
   return response;
 }

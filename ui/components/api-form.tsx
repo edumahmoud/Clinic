@@ -90,6 +90,9 @@ export function ApiForm({
             setMessage({ kind: 'bad', text: body.message ?? body.reason ?? t('common.errorBody') });
           } else {
             setMessage({ kind: 'ok', text: successLabel });
+            // The confirmation answers this save, not the next one: it goes away on its
+            // own, so the panel does not sit under a green line nobody just earned.
+            window.setTimeout(() => setMessage((current) => (current?.kind === 'ok' ? null : current)), 4000);
             router.refresh();
           }
         } catch {
