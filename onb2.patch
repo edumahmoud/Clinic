@@ -1,0 +1,348 @@
+diff --git a/app/Http/Controllers/ReceiptController.php b/app/Http/Controllers/ReceiptController.php
+index de4c0a6..2619534 100644
+--- a/app/Http/Controllers/ReceiptController.php
++++ b/app/Http/Controllers/ReceiptController.php
+@@ -50,6 +50,9 @@ public function show(Request $request, string $provider, string $appointment): R
+         return response()->view('receipt', [
+             'providerId' => $provider,
+             'logoUrl' => Branding::logoUrl($provider),
++            // The centre's own colour, so its paper carries its identity and not a
++            // red the code chose for it.
++            'brandColour' => (string) (DB::table('providers')->where('id', $provider)->value('brand_color') ?? '#2d9189'),
+             'providerName' => $document['provider_name'],
+             'branchName' => $document['branch_name'],
+             'branchCity' => $document['branch_city'],
+diff --git a/ui/app/[locale]/(app)/centre/doctors/[doctor]/page.tsx b/ui/app/[locale]/(app)/centre/doctors/[doctor]/page.tsx
+index 8a4d2c5..65aac90 100644
+--- a/ui/app/[locale]/(app)/centre/doctors/[doctor]/page.tsx
++++ b/ui/app/[locale]/(app)/centre/doctors/[doctor]/page.tsx
+@@ -1,6 +1,7 @@
+ import { notFound, redirect } from 'next/navigation';
+ import Link from 'next/link';
+ import { DoctorWeek } from '@/components/doctor-week';
++import { DoctorOffering, type ServiceOption } from '@/components/doctor-offering';
+ import { api } from '@/lib/api';
+ import { membershipFor } from '@/lib/access';
+ import { isLocale, translator } from '@/lib/i18n';
+@@ -35,9 +36,12 @@ export default async function DoctorPage({ params }: { params: Promise<{ locale:
+   const provider = membership.provider_id;
+   const t = translator(locale);
+ 
+-  const [availability, branches] = await Promise.all([
++  const [availability, branches, services] = await Promise.all([
+     api<Availability>(`/providers/${provider}/doctors/${doctor}/availability`).catch(() => null),
+     api<{ data: Branch[] }>(`/providers/${provider}/branches`).catch(() => ({ data: [] })),
++    api<{ services: Array<{ id: string; name_ar: string; name_en: string; default_duration_minutes: number }> }>(
++      `/providers/${provider}/services`,
++    ).catch(() => ({ services: [] })),
+   ]);
+ 
+   if (availability === null) notFound();
+@@ -59,6 +63,23 @@ export default async function DoctorPage({ params }: { params: Promise<{ locale:
+         </div>
+       </div>
+ 
++      {/* A doctor with no priced service in the branch has no week to publish, so the
++          step that gives them one is here, before the week, and not in another tab. */}
++      {availability.branches.length === 0 && (
++        <DoctorOffering
++          locale={locale}
++          provider={provider}
++          doctor={doctor}
++          branch={branches.data[0]?.id ?? ''}
++          currency="EGP"
++          services={services.services.map((row): ServiceOption => ({
++            id: row.id,
++            name: locale === 'ar' ? row.name_ar : row.name_en,
++            duration: row.default_duration_minutes,
++          }))}
++        />
++      )}
++
+       <DoctorWeek
+         locale={locale}
+         provider={provider}
+diff --git a/ui/app/[locale]/(app)/reports/page.tsx b/ui/app/[locale]/(app)/reports/page.tsx
+index 62dd564..9ea3b5c 100644
+--- a/ui/app/[locale]/(app)/reports/page.tsx
++++ b/ui/app/[locale]/(app)/reports/page.tsx
+@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api';
+ import { membershipFor } from '@/lib/access';
+ import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
+ import { count } from '@/lib/format';
++import { brandName, brandingFor } from '@/lib/branding';
+ 
+ type AppointmentsReport = {
+   totals: { appointments: number; by_status: Record<string, number>; by_payment_state: Record<string, number> };
+@@ -202,7 +203,8 @@ export default async function ReportsPage({
+       <div className="head">
+         <div>
+           <h1>{t('reports.title')}</h1>
+-          <p>{t('reports.intro')}</p>
++          {/* Whose numbers these are: the centre's own name, on its own report. */}
++          <p>{brandName(await brandingFor(), locale) ?? t('reports.intro')}</p>
+         </div>
+         <div className="r">
+           <form className="range" method="get">
+diff --git a/ui/components/centre-start-form.tsx b/ui/components/centre-start-form.tsx
+index 0c36f6f..bfa1e11 100644
+--- a/ui/components/centre-start-form.tsx
++++ b/ui/components/centre-start-form.tsx
+@@ -21,6 +21,7 @@ export function CentreStartForm({ locale }: { locale: Locale }) {
+   const [nameAr, setNameAr] = useState('');
+   const [nameEn, setNameEn] = useState('');
+   const [colour, setColour] = useState('#2d9189');
++  const [logo, setLogo] = useState<File | null>(null);
+   const [country, setCountry] = useState('EG');
+   const [currency, setCurrency] = useState('EGP');
+   const [busy, setBusy] = useState(false);
+@@ -63,6 +64,18 @@ export function CentreStartForm({ locale }: { locale: Locale }) {
+             return;
+           }
+ 
++          // The logo belongs to the centre that now exists: it goes up before the screen
++          // moves on, and a logo the server refuses does not lose the centre itself.
++          const created = (await answer.json().catch(() => ({}))) as { provider?: { id?: string } };
++          const id = created.provider?.id;
++
++          if (logo !== null && typeof id === 'string' && id !== '') {
++            const form = new FormData();
++            form.append('logo', logo);
++
++            await fetch(`/api/proxy/providers/${id}/logo`, { method: 'POST', body: form }).catch(() => null);
++          }
++
+           router.replace(`/${locale}/centre/branches`);
+           router.refresh();
+         } catch {
+@@ -110,6 +123,16 @@ export function CentreStartForm({ locale }: { locale: Locale }) {
+         </span>
+       </label>
+ 
++      <label>
++        <span>{t('start.logo')}</span>
++        <input
++          type="file"
++          accept="image/png,image/jpeg,image/webp"
++          onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
++        />
++        <span className="sub">{t('start.logoNote')}</span>
++      </label>
++
+       <div className="door-split">
+         <label>
+           <span>{t('start.country')}</span>
+diff --git a/ui/components/doctor-offering.tsx b/ui/components/doctor-offering.tsx
+new file mode 100644
+index 0000000..d5269b2
+--- /dev/null
++++ b/ui/components/doctor-offering.tsx
+@@ -0,0 +1,132 @@
++'use client';
++
++import { useRouter } from 'next/navigation';
++import { useState } from 'react';
++import { translator, type Locale } from '@/lib/i18n';
++
++export type ServiceOption = { id: string; name: string; duration: number };
++
++/**
++ * The service a doctor sells in one branch, priced.
++ *
++ * A doctor with no priced service in the branch has no week to publish and nothing a
++ * patient can book, so this step sits inside the doctor's own screen: pick the service,
++ * set the price and the visit length, and the week that follows becomes real. The
++ * pricing tab still exists for everything else; this is the one step the flow cannot
++ * leave out.
++ */
++export function DoctorOffering({
++  locale,
++  provider,
++  doctor,
++  branch,
++  services,
++  currency,
++}: {
++  locale: Locale;
++  provider: string;
++  doctor: string;
++  branch: string;
++  services: ServiceOption[];
++  currency: string;
++}) {
++  const t = translator(locale);
++  const router = useRouter();
++  const [service, setService] = useState(services[0]?.id ?? '');
++  const [price, setPrice] = useState('250');
++  const [duration, setDuration] = useState(String(services[0]?.duration ?? 30));
++  const [busy, setBusy] = useState(false);
++  const [failure, setFailure] = useState<string | null>(null);
++
++  return (
++    <div className="panel">
++      <b>{t('doctor.offering.title')}</b>
++      <p className="sub">{t('doctor.offering.body')}</p>
++
++      <div className="role-row">
++        <label className="field">
++          <span>{t('doctor.offering.service')}</span>
++          <select
++            value={service}
++            onChange={(event) => {
++              setService(event.target.value);
++              const chosen = services.find((row) => row.id === event.target.value);
++              if (chosen !== undefined) setDuration(String(chosen.duration));
++            }}
++          >
++            {services.map((row) => (
++              <option key={row.id} value={row.id}>
++                {row.name}
++              </option>
++            ))}
++          </select>
++        </label>
++
++        <label className="field">
++          <span>{t('doctor.offering.price', { currency })}</span>
++          <input dir="ltr" inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} />
++        </label>
++
++        <label className="field">
++          <span>{t('doctor.offering.duration')}</span>
++          <input dir="ltr" inputMode="numeric" value={duration} onChange={(event) => setDuration(event.target.value)} />
++        </label>
++      </div>
++
++      {failure !== null && <p className="form-bad">{failure}</p>}
++
++      <button
++        className="btn p"
++        type="button"
++        disabled={busy || service === '' || branch === ''}
++        onClick={async () => {
++          setBusy(true);
++          setFailure(null);
++
++          const minor = Math.round(Number(price.replace(',', '.')) * 100);
++
++          if (!Number.isFinite(minor) || minor < 0) {
++            setFailure(t('doctor.offering.priceInvalid'));
++            setBusy(false);
++
++            return;
++          }
++
++          try {
++            const answer = await fetch(`/api/proxy/providers/${provider}/offerings`, {
++              method: 'POST',
++              headers: { 'Content-Type': 'application/json' },
++              body: JSON.stringify({
++                branch_id: branch,
++                doctor_profile_id: doctor,
++                provider_service_id: service,
++                duration_minutes: Number(duration),
++                price_minor: minor,
++                currency,
++                collection_policy: 'pay_at_clinic',
++              }),
++            });
++            const body = (await answer.json().catch(() => ({}))) as {
++              message?: string;
++              reason?: string;
++              errors?: Record<string, string[]>;
++            };
++
++            if (!answer.ok) {
++              const first = body.errors === undefined ? undefined : Object.values(body.errors)[0]?.[0];
++              setFailure(first ?? body.message ?? body.reason ?? t('common.errorBody'));
++            } else {
++              router.refresh();
++            }
++          } catch {
++            setFailure(t('common.errorBody'));
++          }
++
++          setBusy(false);
++        }}
++      >
++        {busy ? t('common.loading') : t('doctor.offering.save')}
++      </button>
++    </div>
++  );
++}
+diff --git a/ui/i18n/ar.json b/ui/i18n/ar.json
+index e120841..39854bd 100644
+--- a/ui/i18n/ar.json
++++ b/ui/i18n/ar.json
+@@ -685,13 +685,14 @@
+     "nameAr": "اسم المركز بالعربية",
+     "nameEn": "اسم المركز بالإنجليزية",
+     "colour": "اللون الأساسي",
+-    "logoNote": "يمكنك رفع الشعار بعد إنشاء المركز من إعداداته.",
++    "logoNote": "اختياري. يمكن تغييره لاحقًا من إعدادات المركز.",
+     "types": {
+       "clinic": "عيادة",
+       "center": "مركز طبي",
+       "hospital": "مستشفى",
+       "lab": "معمل"
+-    }
++    },
++    "logo": "شعار المركز"
+   },
+   "doctor": {
+     "title": "أيام عمل الطبيب",
+@@ -701,6 +702,15 @@
+     "save": "حفظ الأسبوع",
+     "saved": "تم حفظ أيام العمل",
+     "back": "رجوع للفريق",
+-    "noOffering": "أضف للطبيب خدمة في هذا الفرع أولًا، ثم احفظ أسبوعه."
++    "noOffering": "أضف للطبيب خدمة في هذا الفرع أولًا، ثم احفظ أسبوعه.",
++    "offering": {
++      "title": "خدمة الطبيب في الفرع",
++      "body": "الطبيب لا يظهر للمرضى ولا يمكن حجز أسبوعه قبل أن تكون له خدمة مسعّرة في هذا الفرع. اختر الخدمة والسعر والمدة، ثم احفظ أسبوعه.",
++      "service": "الخدمة",
++      "price": "السعر ({currency})",
++      "duration": "مدة الزيارة بالدقائق",
++      "save": "حفظ الخدمة",
++      "priceInvalid": "السعر غير صحيح."
++    }
+   }
+ }
+diff --git a/ui/i18n/en.json b/ui/i18n/en.json
+index f64ab7d..0049247 100644
+--- a/ui/i18n/en.json
++++ b/ui/i18n/en.json
+@@ -685,13 +685,14 @@
+     "nameAr": "Centre name in Arabic",
+     "nameEn": "Centre name in English",
+     "colour": "Primary colour",
+-    "logoNote": "The logo can be uploaded from the centre settings once it exists.",
++    "logoNote": "Optional. It can be changed later from the centre settings.",
+     "types": {
+       "clinic": "Clinic",
+       "center": "Medical centre",
+       "hospital": "Hospital",
+       "lab": "Laboratory"
+-    }
++    },
++    "logo": "Centre logo"
+   },
+   "doctor": {
+     "title": "Doctor working days",
+@@ -701,6 +702,15 @@
+     "save": "Save the week",
+     "saved": "Working days saved",
+     "back": "Back to the team",
+-    "noOffering": "Give the doctor a service in this branch first, then save the week."
++    "noOffering": "Give the doctor a service in this branch first, then save the week.",
++    "offering": {
++      "title": "The doctor's service in the branch",
++      "body": "A doctor with no priced service in this branch is not bookable and has no week to publish. Pick the service, the price and the length, then save the week.",
++      "service": "Service",
++      "price": "Price ({currency})",
++      "duration": "Visit length in minutes",
++      "save": "Save the service",
++      "priceInvalid": "That price is not valid."
++    }
+   }
+ }
