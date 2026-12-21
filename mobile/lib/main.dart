@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'app.dart';
+import 'core/centre.dart';
 import 'core/config.dart';
 import 'core/i18n/l10n.dart';
 import 'core/net/api_client.dart';
@@ -40,6 +41,19 @@ Future<void> main() async {
 
   final locale = LocaleController();
   await locale.load();
+
+  // The centre this build belongs to, confirmed against the platform: a
+  // re-seeded database keeps the centre and gives it a new id, and a build
+  // pinned to the old one would answer «حدث خطأ» on every centre screen.
+  if (AppConfig.isSingleProvider) {
+    final String centre = await resolveCentreId(api);
+    if (centre != AppConfig.centerProviderId) {
+      AppConfig.overrideCenter(
+        id: centre,
+        icon: AppConfig.centerIcon.isEmpty ? null : AppConfig.centerIcon,
+      );
+    }
+  }
   await session.bootstrap();
 
   runApp(

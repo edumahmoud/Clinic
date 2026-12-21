@@ -256,6 +256,10 @@ class FakeBackend {
   /// departments the catalogue names.
   bool failSpecialties = false;
 
+  /// A centre whose database genuinely holds no specialties and no services:
+  /// the screens must say «لا توجد بيانات», never «حدث خطأ».
+  bool emptyCentre = false;
+
   /// When set, the appointment it is asked for comes back as a booking that
   /// was moved to this id.
   String? replacedById;
@@ -705,6 +709,9 @@ class FakeBackend {
         path.endsWith('/specialties')) {
       if (failSpecialties) {
         return _json(<String, dynamic>{'message': 'Server Error'}, 500);
+      }
+      if (emptyCentre) {
+        return _json(<String, dynamic>{'data': <Map<String, dynamic>>[]});
       }
       // The shape the live API answers with: the centre's own specialty names,
       // their order, and how many doctors are reachable in each. «تقويم» has

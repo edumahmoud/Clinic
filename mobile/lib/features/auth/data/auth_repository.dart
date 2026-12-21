@@ -366,6 +366,16 @@ class AuthRepository {
         },
       },
     );
+    // A number that changed is not changed by this request: the API proves it
+    // first and answers 202 with `phone_change_pending`, and the profile fields
+    // above were saved on the way. Reading the profile back is what keeps the
+    // screen showing what was actually saved instead of a half-answer.
+    if (json['phone_change_pending'] == true) {
+      final PatientProfile? saved = await profile();
+      if (saved != null) {
+        return saved;
+      }
+    }
     return PatientProfile.fromJson(json);
   }
 
