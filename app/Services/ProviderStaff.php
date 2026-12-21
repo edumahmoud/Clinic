@@ -37,6 +37,21 @@ final class ProviderStaff
      *
      * @var array<string, array<int, string>>
      */
+    /**
+     * The two posts a clinic hires for most often, as the grants they carry.
+     *
+     * A preset, not a rule: it fills the capability list the manager would have ticked,
+     * and the grants themselves stay the thing that decides. The reception desk works
+     * the day and takes the money; the call centre books and confirms, and does neither
+     * of the other two. Neither is matched on the job title.
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const PRESETS = [
+        'reception' => ['operations', 'finance'],
+        'call_center' => ['booking'],
+    ];
+
     private const DEFAULT_CAPABILITIES = [
         'provider_supervisor' => [],
         'booking_employee' => ['operations', 'finance'],
@@ -126,7 +141,7 @@ final class ProviderStaff
     }
 
     /**
-     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, job_title?: string|null, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, job_title?: string|null, preset?: string|null, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
      * @return array<string, mixed>
      */
     public function add(string $providerId, string $actorId, array $attributes): array
@@ -153,7 +168,10 @@ final class ProviderStaff
         // A caller that names no grants means "the job's own": the set the clinic stored
         // for that role, and the code's defaults only while it has stored none. Grants
         // written here are the job's, so a later change to the job reaches them.
-        $named = $attributes['capabilities'] ?? null;
+        // A preset is the manager's shorthand for the grants a post carries: it fills
+        // the list as if they had ticked it, and the grants below are still the rule.
+        $preset = $attributes['preset'] ?? null;
+        $named = $attributes['capabilities'] ?? (is_string($preset) && isset(self::PRESETS[$preset]) ? self::PRESETS[$preset] : null);
 
         $capabilities = array_values(array_unique(
             $named ?? ($isSupervisor ? $this->defaultsFor($providerId, $role) : [])

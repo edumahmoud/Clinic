@@ -288,7 +288,7 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
                 ->name('providers.availability');
             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])
-                ->middleware('provider.capability:operations')
+                ->middleware('provider.capability:operations,booking')
                 ->name('providers.appointments.index');
             // One visit, for the screen behind a row on the desk's list.
             // The branch rule lives in the controller, because the grant that opens a

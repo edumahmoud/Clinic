@@ -109,15 +109,26 @@ final class ProviderAppointmentController extends Controller
             $page->items(),
         ));
 
+        // One capability lookup per branch on this page, not one per row.
+        $confirmByBranch = [];
+
+        foreach ($page->items() as $row) {
+            $rowBranch = ((array) $row)['branch_id'] ?? null;
+            $key = $rowBranch === null ? '' : (string) $rowBranch;
+
+            if (! array_key_exists($key, $confirmByBranch)) {
+                $confirmByBranch[$key] = $access->hasCapability($provider, 'booking', $rowBranch === null ? null : (string) $rowBranch);
+            }
+        }
+
         return response()->json([
             'data' => array_map(
-                fn (object $row): array => $this->present(
-                    (array) $row,
-                    $access,
-                    $provider,
-                    $money,
-                    $actor,
-                ),
+                function (object $row) use ($access, $provider, $money, $actor, $confirmByBranch): array {
+                    $visit = (array) $row;
+                    $key = ($visit['branch_id'] ?? null) === null ? '' : (string) $visit['branch_id'];
+
+                    return $this->present($visit, $access, $provider, $money, $actor, $confirmByBranch[$key] ?? false);
+                },
                 $page->items(),
             ),
             'meta' => [
@@ -467,8 +478,14 @@ final class ProviderAppointmentController extends Controller
      * @param  array{doctor_profile_id: string|null}  $actor
      * @return array<string, mixed>
      */
-    private function present(array $row, ProviderAccess $access, string $providerId, array $money, array $actor): array
-    {
+    private function present(
+        array $row,
+        ProviderAccess $access,
+        string $providerId,
+        array $money,
+        array $actor,
+        ?bool $canConfirm = null,
+    ): array {
         $visitMoney = $money[(string) $row['id']] ?? [
             'obligation_id' => null,
             'amount_due_minor' => 0,
@@ -513,7 +530,7 @@ final class ProviderAppointmentController extends Controller
             'obligation_id' => $visitMoney['obligation_id'],
             'amount_due_minor' => $visitMoney['amount_due_minor'],
             // The client renders actions from this answer, never from a role name.
-            'can' => VisitActions::forRow($row, $access, $providerId, $visitMoney, $actor),
+            'can' => VisitActions::forRow($row, $access, $providerId, $visitMoney, $actor, $canConfirm),
         ];
     }
 

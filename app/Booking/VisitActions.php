@@ -25,8 +25,14 @@ final class VisitActions
      * @param  array{doctor_profile_id: string|null}  $actor  the caller's own doctor profile, if any
      * @return array<string, bool>
      */
-    public static function forRow(array $row, ProviderAccess $access, string $providerId, array $money, array $actor): array
-    {
+    public static function forRow(
+        array $row,
+        ProviderAccess $access,
+        string $providerId,
+        array $money,
+        array $actor,
+        ?bool $canConfirm = null,
+    ): array {
         $branchId = $row['branch_id'] === null ? null : (string) $row['branch_id'];
         $status = (string) $row['status'];
 
@@ -48,7 +54,9 @@ final class VisitActions
 
         // The confirmation call is the `booking` grant's, and only its: the desk's
         // operations does not make the call, and the supervisor's role does not either.
-        $booking = $access->hasCapability($providerId, 'booking', $branchId);
+        // A list asks this once per branch and hands the answer down: a capability
+        // lookup per row is a query per row.
+        $booking = $canConfirm ?? $access->hasCapability($providerId, 'booking', $branchId);
         $confirmation = (string) ($row['confirmation_state'] ?? 'booked');
         $live = in_array($status, ['confirmed', 'checked_in', 'in_progress'], true);
 
