@@ -299,7 +299,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     switchRole(next);
     setRoleOpen(false);
     if (next === "platform_admin") router.push("/platform");
-    else if (next === "patient") router.push("/patient");
     else router.push("/app");
   };
 

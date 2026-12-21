@@ -44,7 +44,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <ForbiddenScreen
           title="هذا الدور لا يعمل داخل مركز طبي"
           body={`${ROLE_LABEL[profile.id]} يملك نطاقًا مختلفًا عن شاشات المركز.`}
-          href={profile.patient ? "/patient" : "/platform"}
+          href="/platform"
           linkLabel={profile.patient ? "فتح بوابة المريض" : "الانتقال إلى إدارة المنصة"}
         />
       </Shell>

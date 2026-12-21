@@ -83,7 +83,9 @@ export default function LoginPage() {
             ? "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى."
             : answer.reason === "inactive"
               ? "هذا الحساب غير نشط."
-              : "تعذّر الوصول إلى الخادم. حاول مرة أخرى.",
+              : answer.reason === "patient_app_only"
+                ? "حساب المريض يُفتح من تطبيق ClinicFlow فقط، لا من الويب."
+                : "تعذّر الوصول إلى الخادم. حاول مرة أخرى.",
       );
 
       return;

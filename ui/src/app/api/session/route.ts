@@ -21,7 +21,7 @@ type Body = { email?: unknown; password?: unknown };
 type Answer = {
   token?: unknown;
   next?: unknown;
-  user?: { phone?: unknown } | null;
+  user?: { phone?: unknown; platform_admin?: unknown } | null;
 };
 
 const keep = (response: NextResponse, name: string, token: string): void => {
@@ -90,6 +90,23 @@ export async function POST(request: Request): Promise<NextResponse> {
     keep(response, ONBOARDING_COOKIE, token);
 
     return response;
+  }
+
+  // The web is the staff's surface. A patient signs in from the ClinicFlow app, and the
+  // API keeps serving that app exactly as before; what this route refuses is handing a
+  // patient's session to a browser. The test is what the account can do here: a
+  // membership of a centre, or the platform grant. Anything else is not staff.
+  const memberships = await fetch(`${base()}/api/v1/me/memberships`, {
+    headers: { Accept: 'application/json', authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  })
+    .then(async (answer) => (answer.ok ? ((await answer.json()) as { data?: unknown[] }) : { data: [] }))
+    .catch(() => ({ data: [] }));
+
+  const staff = (memberships.data ?? []).length > 0 || payload.user?.platform_admin === true;
+
+  if (!staff) {
+    return NextResponse.json({ ok: false, reason: 'patient_app_only' }, { status: 403 });
   }
 
   const response = NextResponse.json({ ok: true });

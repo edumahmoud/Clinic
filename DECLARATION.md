@@ -40,7 +40,7 @@ Branch: `ui/zai-redesign`, cut from `design/web-mockups` at `14b7efd`. `main` is
 | Reports | `/app/reports` | **mock** | — |
 | Records, doctors, schedule, services, settings, notifications, account | `/app/*` | **mock** | — |
 | Platform console | `/platform` | **mock** | — |
-| Patient portal | `/patient` | **mock** | — |
+| Patient portal | — | **removed** | the web is the staff's surface. A patient's account opens in the ClinicFlow app; the API keeps serving that app unchanged |
 
 The role, the centre and the capabilities are real: `SessionProvider` reads
 `/auth/me` and `/me/memberships`, keeps only active memberships, and hands the screens
@@ -79,6 +79,21 @@ the visit owes and sends the desk to finance; nothing is recorded from it.
 The approval buttons on the home screen went the same way: `approve` and `reject` are
 retired from the state machine and no route offers them, so a pending row now says it
 needs the desk's review instead of offering two buttons that could not work.
+
+## Who the web is for
+
+The web is for a centre's staff and the platform's administrators. A patient signs in from
+the ClinicFlow app, which the API serves exactly as before: `auth/register` stays open and
+untouched for that app, and no patient screen or link exists in this UI.
+
+The refusal is on the server: `POST /api/session` reads the account's memberships and the
+platform grant after a successful sign-in, and an account with neither gets `403
+patient_app_only` and **no session cookie**, whatever the screen does. The sign-in screen
+shows "حساب المريض يُفتح من تطبيق ClinicFlow فقط، لا من الويب."
+
+One consequence to know: an account that finished `/setup` and then abandoned `/start` has
+no membership yet, so it cannot sign in at `/` until its centre exists. The session `/setup`
+leaves behind still works, and the operator can finish that centre from there.
 
 ## The server's setup door
 
