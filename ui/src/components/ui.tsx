@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
@@ -152,6 +152,52 @@ export function Modal({
         {children}
         {footer ? <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#eef2ee] pt-5">{footer}</div> : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * The search field every list wears, so a list's toolbar is one line of the same things.
+ *
+ * The field is the screen's own: the browser's native control speaks the browser's
+ * language, and a list that is searched from the keyboard should say so in the panel's.
+ */
+export function SearchInput({
+  value,
+  onChange,
+  placeholder = "ابحث…",
+  className = "w-[220px]",
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  className?: string;
+}) {
+  return (
+    <div className={`relative ${className}`}>
+      <Search size={16} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa59f]" />
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        className="input search-input h-9 w-full text-[12px]"
+      />
+    </div>
+  );
+}
+
+/**
+ * A list's filters and its search on one line.
+ *
+ * The filters take what is left of the row and scroll sideways when they need to; the
+ * search keeps its width on the far side. On a phone the search drops to a full-width
+ * line of its own instead of hanging off the end of a broken row.
+ */
+export function ListToolbar({ children, search }: { children: React.ReactNode; search?: React.ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2 sm:flex-nowrap">
+      <div className="min-w-0 flex-1">{children}</div>
+      {search === undefined ? null : <div className="w-full shrink-0 sm:w-auto">{search}</div>}
     </div>
   );
 }

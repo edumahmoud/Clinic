@@ -86,14 +86,22 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
       <BarChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap={14}>
         <CartesianGrid stroke="#eef2ee" strokeDasharray="4 6" vertical={false} />
         <XAxis dataKey="day" tick={{ fill: "#8b9690", fontSize: 11.5 }} axisLine={false} tickLine={false} tickMargin={8} reversed />
-        <YAxis tick={{ fill: "#8b9690", fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} width={34} />
+        <YAxis
+          tick={{ fill: "#8b9690", fontSize: 11 }}
+          axisLine={false}
+          tickLine={false}
+          allowDecimals={false}
+          domain={[0, "dataMax"]}
+          tickCount={4}
+          width={34}
+        />
         <Tooltip
           contentStyle={tooltipStyle}
           formatter={(value: unknown) => [`${Array.isArray(value) ? value[0] : (value ?? 0)} موعد`, "المواعيد"]}
           labelStyle={{ color: "#66736d", fontWeight: 600, marginBottom: 4 }}
           cursor={{ fill: "rgba(14,94,87,.04)" }}
         />
-        <Bar dataKey="appointments" fill="#0e5e57" radius={[6, 6, 2, 2]} maxBarSize={26} />
+        <Bar dataKey="appointments" fill="#0e5e57" radius={[6, 6, 2, 2]} maxBarSize={26} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );

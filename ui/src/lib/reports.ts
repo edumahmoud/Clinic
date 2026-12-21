@@ -1,0 +1,176 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { LoadState } from "@/lib/visits";
+
+const get = async <T,>(path: string): Promise<T> => {
+  const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
+
+  if (!answer.ok) throw new Error(String(answer.status));
+
+  return (await answer.json()) as T;
+};
+
+export interface Member {
+  membershipId: string;
+  name: string;
+  email: string;
+  jobTitle: string | null;
+  specialty: string | null;
+  status: string;
+  roles: string[];
+  capabilities: string[];
+}
+
+interface ApiMember {
+  membership_id: string;
+  user: { name: string; email: string };
+  job_title: string | null;
+  specialty: string | null;
+  status: string;
+  roles: string[];
+  capabilities: string[];
+}
+
+/** The centre's team, exactly as the API names it. */
+export function useTeam(providerId: string | null): { members: Member[]; state: LoadState; forbidden: boolean } {
+  const [members, setMembers] = useState<Member[]>([]);
+  const [state, setState] = useState<LoadState>("idle");
+  const [forbidden, setForbidden] = useState(false);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "") {
+      setState("idle");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const body = await get<{ data?: ApiMember[] }>(`providers/${providerId}/members`);
+
+        if (!live) return;
+
+        setMembers(
+          (body.data ?? []).map((row) => ({
+            membershipId: row.membership_id,
+            name: row.user.name,
+            email: row.user.email,
+            jobTitle: row.job_title,
+            specialty: row.specialty,
+            status: row.status,
+            roles: row.roles ?? [],
+            capabilities: row.capabilities ?? [],
+          })),
+        );
+        setState("ready");
+      } catch (error) {
+        if (!live) return;
+
+        setMembers([]);
+        setForbidden(error instanceof Error && error.message === "403");
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [providerId]);
+
+  return { members, state, forbidden };
+}
+
+export interface ReportBundle {
+  appointments: { total: number; byStatus: Record<string, number>; byDay: Record<string, number> } | null;
+  rates: { noShowRate: number | null; cancellationRate: number | null; total: number } | null;
+  revenue: { currency: string; collected: number; refunded: number; net: number }[];
+}
+
+/** The provider's own reports for one range, from the same service the exports use. */
+export function useReports(
+  providerId: string | null,
+  from: string,
+  to: string,
+): { data: ReportBundle; state: LoadState; forbidden: boolean } {
+  const [data, setData] = useState<ReportBundle>({ appointments: null, rates: null, revenue: [] });
+  const [state, setState] = useState<LoadState>("idle");
+  const [forbidden, setForbidden] = useState(false);
+
+  useEffect(() => {
+    if (providerId === null || providerId === "") {
+      setState("idle");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const query = `from=${from}&to=${to}`;
+        const [appointments, rates, revenue] = await Promise.all([
+          get<{ totals?: { appointments?: number; by_status?: Record<string, number> }; by_day?: Record<string, number> }>(
+            `providers/${providerId}/reports/appointments?${query}`,
+          ),
+          get<{ counts?: Record<string, number>; no_show_rate?: number | null; cancellation_rate?: number | null }>(
+            `providers/${providerId}/reports/rates?${query}`,
+          ),
+          get<{ totals?: { currency?: string; collected_minor?: number; refunded_minor?: number; net_minor?: number }[] }>(
+            `providers/${providerId}/reports/revenue?${query}`,
+          ),
+        ]);
+
+        if (!live) return;
+
+        setData({
+          appointments: {
+            total: appointments.totals?.appointments ?? 0,
+            byStatus: appointments.totals?.by_status ?? {},
+            byDay: appointments.by_day ?? {},
+          },
+          rates: {
+            noShowRate: rates.no_show_rate ?? null,
+            cancellationRate: rates.cancellation_rate ?? null,
+            total: rates.counts?.total ?? 0,
+          },
+          revenue: (revenue.totals ?? []).map((row) => ({
+            currency: row.currency ?? "EGP",
+            collected: row.collected_minor ?? 0,
+            refunded: row.refunded_minor ?? 0,
+            net: row.net_minor ?? 0,
+          })),
+        });
+        setState("ready");
+      } catch (error) {
+        if (!live) return;
+
+        setForbidden(error instanceof Error && error.message === "403");
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [providerId, from, to]);
+
+  return { data, state, forbidden };
+}
+
+/** Today's money, in the currencies the ledger actually holds. */
+export function useLedgerToday(providerId: string | null): { rows: ReportBundle["revenue"]; state: LoadState; forbidden: boolean } {
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const { data, state, forbidden } = useReports(providerId, today, today);
+
+  return { rows: data.revenue, state, forbidden };
+}

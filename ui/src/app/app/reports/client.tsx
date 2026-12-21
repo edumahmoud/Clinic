@@ -1,221 +1,157 @@
 "use client";
 
-import {
-  ArrowDownRight,
-  CalendarRange,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  TrendingUp,
-  Users,
-} from "lucide-react";
+import { CalendarRange, TrendingUp, Users } from "lucide-react";
 import { useState } from "react";
-import { PageHeader, Progress, ReadOnlyBanner, ToneBadge } from "@/components/ui";
-import { useToast } from "@/components/toast";
+import { PageHeader, Progress } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { appointments, doctors, payments, revenueWeek } from "@/lib/data";
+import { useReports } from "@/lib/reports";
 import { money, percent } from "@/lib/format";
-import { RevenueAreaChart, WeekBars } from "@/components/charts";
+import { WeekBars } from "@/components/charts";
 
-const RANGES = ["اليوم", "آخر ٧ أيام", "آخر ٣٠ يومًا", "هذا الشهر"];
+const RANGES: { id: string; label: string; days: number }[] = [
+  { id: "today", label: "اليوم", days: 0 },
+  { id: "week", label: "آخر ٧ أيام", days: 6 },
+  { id: "month", label: "آخر ٣٠ يومًا", days: 29 },
+];
 
+const dayOffset = (days: number): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(
+    new Date(Date.now() - days * 86_400_000),
+  );
+
+/**
+ * The centre's own numbers.
+ *
+ * Every figure here comes from the provider's report endpoints - the same service the
+ * exports are built from - so this screen cannot disagree with a file taken from it.
+ */
 export default function ReportsPage() {
-  const { profile } = useSession();
-  const { toast } = useToast();
-  const [range, setRange] = useState("اليوم");
+  const { providerId } = useSession();
+  const [range, setRange] = useState("today");
+  const days = RANGES.find((item) => item.id === range)?.days ?? 0;
+  const { data, state, forbidden } = useReports(providerId, dayOffset(days), dayOffset(0));
 
-  if (!profile) return null;
+  const status = data.appointments?.byStatus ?? {};
+  const total = data.appointments?.total ?? 0;
+  const noShow = status.no_show ?? 0;
+  const cancelled = Object.entries(status)
+    .filter(([key]) => key.startsWith("cancelled"))
+    .reduce((sum, [, value]) => sum + value, 0);
 
-  const readOnly = profile.roles.includes("accountant");
-  const total = payments.filter((item) => item.state === "paid").reduce((sum, item) => sum + item.amountMinor, 0);
-  const noShow = appointments.filter((item) => item.status === "no_show").length;
-  const noShowRate = (noShow / appointments.length) * 100;
-  const avgTicket = total / Math.max(1, payments.filter((item) => item.state === "paid").length);
+  const byDay = Object.entries(data.appointments?.byDay ?? {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([day, count]) => ({ day: day.slice(5).replace("-", "/"), appointments: count }));
 
   return (
     <div className="page-enter">
       <PageHeader
         eyebrow="التقارير"
         title="تقارير المركز"
-        subtitle="أرقام المركز من نفس مصدر الشاشة — التصدير CSV وPDF من نفس الخدمة."
-        actions={
-          <>
-            <button type="button" onClick={() => toast("تصدير CSV", "ملف UTF-8 مع BOM لقراءة العربية.", "info")} className="btn btn-ghost">
-              <FileSpreadsheet size={16} /> CSV
-            </button>
-            <button type="button" onClick={() => toast("تصدير PDF", "تقرير منسق — Unicode محدود في PDF.", "info")} className="btn btn-primary">
-              <FileText size={16} /> PDF
-            </button>
-          </>
-        }
+        subtitle="الأرقام من تقارير المركز نفسها التي تُبنى منها ملفات التصدير."
       />
 
-      {readOnly ? <ReadOnlyBanner /> : null}
-
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         {RANGES.map((item) => (
           <button
-            key={item}
+            key={item.id}
             type="button"
-            onClick={() => setRange(item)}
-            className={`rounded-full px-4 py-2 text-[12.5px] font-semibold transition ${
-              range === item ? "bg-[#0e5e57] text-white" : "border border-[#e6ebe6] bg-white text-[#5c6a64] hover:bg-[#f0f5f1]"
-            }`}
+            onClick={() => setRange(item.id)}
+            className={
+              item.id === range
+                ? "rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white"
+                : "rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+            }
           >
-            {item}
+            {item.label}
           </button>
         ))}
-        <span className="ms-auto flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[11px] font-semibold text-[#66736d]">
-          <CalendarRange size={13} /> {range === "اليوم" ? "21 ديسمبر 2026" : range}
-        </span>
+        {state === "error" ? (
+          <span className="text-[11.5px] font-semibold text-[#a3432c]">
+            {forbidden ? "التقارير تُعرض لمن يملك صلاحية التقارير في المركز." : "تعذّر تحميل التقارير"}
+          </span>
+        ) : null}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          { label: "إجمالي الإيراد", value: money(total), sub: "بعد الخصم والاسترداد", icon: TrendingUp, tone: "#0e8a74" },
-          { label: "إجمالي المواعيد", value: String(appointments.length), sub: "في كل الفروع", icon: Users, tone: "#0e5e57" },
-          { label: "متوسط قيمة الزيارة", value: money(avgTicket), sub: "لكل دفعة محصّلة", icon: CalendarRange, tone: "#3a7fc1" },
-          { label: "نسبة عدم الحضور", value: percent(noShowRate), sub: `${noShow} من ${appointments.length}`, icon: ArrowDownRight, tone: "#dd6a56" },
-        ].map((item) => {
-          const Icon = item.icon;
+          { label: "المواعيد", value: state === "loading" ? "…" : String(total), icon: CalendarRange, tone: "#0e5e57", bg: "#eef6f2" },
+          { label: "مكتملة", value: String(status.completed ?? 0), icon: TrendingUp, tone: "#0e8a74", bg: "#eaf6f3" },
+          { label: "لم يحضر", value: String(noShow), icon: Users, tone: "#c98a24", bg: "#fbf1dd" },
+          { label: "ملغاة", value: String(cancelled), icon: Users, tone: "#dd6a56", bg: "#fcece8" },
+        ].map((card) => {
+          const Icon = card.icon;
+
           return (
-            <div key={item.label} className="panel p-4">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-[11.5px] font-semibold text-[#66736d]">{item.label}</p>
-                  <p className="mt-1.5 text-[23px] font-bold leading-none text-[#0b2321]">{item.value}</p>
-                  <p className="mt-1.5 text-[10.5px] text-[#8b9690]">{item.sub}</p>
-                </div>
-                <span className="grid size-9 place-items-center rounded-xl" style={{ background: `${item.tone}14`, color: item.tone }}>
-                  <Icon size={16} />
-                </span>
+            <div key={card.label} className="panel flex items-center gap-3 p-4">
+              <span className="grid size-11 place-items-center rounded-2xl" style={{ background: card.bg, color: card.tone }}>
+                <Icon size={19} />
+              </span>
+              <div>
+                <p className="text-[20px] font-bold leading-none text-[#0b2321]">{card.value}</p>
+                <p className="mt-1 text-[11px] font-semibold text-[#77837d]">{card.label}</p>
               </div>
             </div>
           );
         })}
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-12">
+      <div className="mt-4 grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-5 xl:col-span-7">
-          <div className="mb-3 flex items-center justify-between">
-            <div>
-              <h2 className="text-[16px] font-bold text-[#0b2321]">الإيراد خلال الفترة</h2>
-              <p className="mt-0.5 text-[11px] text-[#8b9690]">إجمالي القيود المؤكدة</p>
-            </div>
-            <ToneBadge tone="green">نمو 12%</ToneBadge>
-          </div>
-          <RevenueAreaChart data={revenueWeek} height={230} />
+          <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">المواعيد يومًا بيوم</h2>
+          {byDay.length === 0 ? (
+            <p className="py-8 text-center text-[13px] text-[#8b9690]">لا مواعيد في هذا النطاق.</p>
+          ) : (
+            <WeekBars data={byDay} />
+          )}
         </section>
 
         <section className="panel p-5 xl:col-span-5">
-          <h2 className="text-[16px] font-bold text-[#0b2321]">حجم المواعيد</h2>
-          <p className="mt-0.5 text-[11px] text-[#8b9690]">عدد الزيارات المسجلة يوميًا</p>
-          <div className="mt-3">
-            <WeekBars data={revenueWeek} height={230} />
-          </div>
-        </section>
-
-        <section className="panel p-5 xl:col-span-12">
-          <div className="mb-4 flex items-center justify-between">
+          <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">المعدلات</h2>
+          <div className="space-y-4">
             <div>
-              <h2 className="text-[16px] font-bold text-[#0b2321]">الأداء حسب الطبيب</h2>
-              <p className="mt-0.5 text-[11px] text-[#8b9690]">الزيارات، الالتزام، والإيراد</p>
-            </div>
-            <button type="button" onClick={() => toast("تم تنزيل التفاصيل", "CSV — الأداء حسب الطبيب.", "info")} className="btn btn-ghost btn-sm">
-              <Download size={14} /> تنزيل
-            </button>
-          </div>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>الطبيب</th>
-                  <th>التخصص</th>
-                  <th>المواعيد</th>
-                  <th>مكتملة</th>
-                  <th>الإيراد</th>
-                  <th>الالتزام</th>
-                  <th>التقييم</th>
-                </tr>
-              </thead>
-              <tbody>
-                {doctors.map((doctor) => {
-                  const list = appointments.filter((item) => item.doctorId === doctor.id);
-                  const done = list.filter((item) => item.status === "completed" || item.status === "in_progress").length;
-                  const revenue = list.reduce((sum, item) => sum + item.paidMinor, 0);
-                  return (
-                    <tr key={doctor.id}>
-                      <td className="text-[12.5px] font-bold text-[#26332e]">{doctor.name}</td>
-                      <td className="text-[11.5px] text-[#66736d]">{doctor.specialty}</td>
-                      <td className="text-[12.5px] font-semibold">{list.length}</td>
-                      <td className="text-[12.5px] font-semibold">{done}</td>
-                      <td className="text-[12.5px] font-bold text-[#0b2321]">{money(revenue)}</td>
-                      <td>
-                        <div className="flex items-center gap-2">
-                          <Progress value={list.length ? (done / list.length) * 100 : 0} tone="green" height={6} />
-                          <span className="w-9 text-[10.5px] font-semibold text-[#66736d]">
-                            {percent(list.length ? (done / list.length) * 100 : 0)}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className="text-[11.5px] font-bold text-[#c98a24]">{doctor.rating}</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-
-      <div className="mt-4 grid gap-4 xl:grid-cols-2">
-        <section className="panel p-5">
-          <h2 className="text-[16px] font-bold text-[#0b2321]">أسباب عدم الحضور</h2>
-          <div className="mt-4 space-y-3.5">
-            {[
-              { label: "المريض لم يحضر", value: 60, tone: "coral" },
-              { label: "ظرف طارئ", value: 25, tone: "amber" },
-              { label: "خطأ في الموعد", value: 15, tone: "sky" },
-            ].map((row) => (
-              <div key={row.label}>
-                <div className="mb-1.5 flex items-center justify-between text-[11.5px]">
-                  <span className="font-semibold text-[#4c5b55]">{row.label}</span>
-                  <span className="font-bold text-[#0b2321]">{row.value}%</span>
-                </div>
-                <Progress value={row.value} tone={row.tone} height={7} />
+              <div className="mb-1.5 flex items-center justify-between text-[12px]">
+                <span className="font-semibold text-[#4c5b55]">نسبة عدم الحضور</span>
+                <span className="font-bold text-[#0b2321]">
+                  {data.rates?.noShowRate === null || data.rates === null ? "—" : percent((data.rates.noShowRate ?? 0) * 100)}
+                </span>
               </div>
-            ))}
-          </div>
-        </section>
+              <Progress value={(data.rates?.noShowRate ?? 0) * 100} tone="amber" />
+              <p className="mt-1 text-[10.5px] text-[#8b9690]">لم يحضر ÷ (مكتملة + لم يحضر)</p>
+            </div>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-[12px]">
+                <span className="font-semibold text-[#4c5b55]">نسبة الإلغاء</span>
+                <span className="font-bold text-[#0b2321]">
+                  {data.rates === null ? "—" : percent((data.rates.cancellationRate ?? 0) * 100)}
+                </span>
+              </div>
+              <Progress value={(data.rates?.cancellationRate ?? 0) * 100} tone="violet" />
+              <p className="mt-1 text-[10.5px] text-[#8b9690]">الملغاة ÷ كل مواعيد النطاق</p>
+            </div>
 
-        <section className="panel p-5">
-          <h2 className="text-[16px] font-bold text-[#0b2321]">مصدر الحجوزات</h2>
-          <div className="mt-4 space-y-3">
-            {[
-              { label: "التطبيق", count: appointments.filter((item) => item.channel === "التطبيق").length, color: "#0e5e57" },
-              { label: "الاستقبال", count: appointments.filter((item) => item.channel === "الاستقبال").length, color: "#3a7fc1" },
-              { label: "الهاتف", count: 0, color: "#c98a24" },
-            ].map((row) => {
-              const pct = appointments.length ? (row.count / appointments.length) * 100 : 0;
-              return (
-                <div key={row.label} className="flex items-center gap-3">
-                  <span className="size-2.5 rounded-full" style={{ background: row.color }} />
-                  <span className="flex-1 text-[12px] font-semibold text-[#4c5b55]">{row.label}</span>
-                  <span className="text-[11px] text-[#8b9690]">{row.count} حجز</span>
-                  <div className="w-24">
-                    <Progress value={pct} tone="green" height={6} />
+            <div className="border-t border-[#eef2ee] pt-3">
+              <p className="mb-2 text-[12px] font-semibold text-[#4c5b55]">المال في النطاق</p>
+              {data.revenue.length === 0 ? (
+                <p className="text-[11.5px] text-[#8b9690]">لا حركة مالية مسجّلة.</p>
+              ) : (
+                data.revenue.map((row) => (
+                  <div key={row.currency} className="flex items-center justify-between text-[12px]">
+                    <span className="font-bold text-[#26332e]">{row.currency}</span>
+                    <span className="text-[#77837d]">
+                      محصّل {money(row.collected)} · صافي {money(row.net)}
+                    </span>
                   </div>
-                </div>
-              );
-            })}
+                ))
+              )}
+            </div>
           </div>
-          <p className="mt-4 rounded-xl bg-[#f5f8f5] p-3 text-[11px] leading-5 text-[#77837d]">
-            تقارير CSV تفتح العربية بشكل صحيح في Excel. PDF يقتصر على الحروف اللاتينية حاليًا.
-          </p>
         </section>
       </div>
+
+      <p className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
+        تصدير CSV/PDF موجود في الـAPI، لكن لم يُوصل بعد: مسار الوسيط في الواجهة يمرّر كل رد كـJSON، وملف
+        التصدير يحتاج تمريرًا بنوع المحتوى الأصلي.
+      </p>
     </div>
   );
 }

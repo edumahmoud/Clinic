@@ -403,3 +403,76 @@ export const shortDay = (day: string): string => {
 
   return `${Number(date)}/${Number(month)}`;
 };
+
+/** One row of `GET /providers/{provider}/patients`. */
+export interface PatientRow {
+  id: string;
+  name: string;
+  phone: string;
+  visits: number;
+}
+
+/**
+ * The centre's patients, searched on the server.
+ *
+ * The API answers one row per patient of this provider with how many appointments that
+ * patient has here; it does not carry a balance or a clinical record, and this hook does
+ * not invent either.
+ */
+export function useProviderPatients(
+  providerId: string | null,
+  query: string,
+): { patients: PatientRow[]; total: number; state: LoadState } {
+  const [patients, setPatients] = useState<PatientRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [state, setState] = useState<LoadState>("idle");
+
+  useEffect(() => {
+    if (providerId === null || providerId === "") {
+      setState("idle");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const search = query.trim() === "" ? "" : `&q=${encodeURIComponent(query.trim())}`;
+          const body = await get<{
+            data?: { patient_id: string; display_name: string; phone: string | null; appointment_count: number }[];
+            meta?: { total?: number };
+          }>(`providers/${providerId}/patients?per_page=100${search}`);
+
+          if (!live) return;
+
+          setPatients(
+            (body.data ?? []).map((row) => ({
+              id: row.patient_id,
+              name: row.display_name,
+              phone: row.phone ?? "",
+              visits: row.appointment_count,
+            })),
+          );
+          setTotal(body.meta?.total ?? (body.data ?? []).length);
+          setState("ready");
+        } catch {
+          if (!live) return;
+
+          setPatients([]);
+          setTotal(0);
+          setState("error");
+        }
+      })();
+    }, 250);
+
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [providerId, query]);
+
+  return { patients, total, state };
+}

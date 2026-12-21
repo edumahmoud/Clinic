@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Avatar, PageHeader, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
+import { Avatar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
 import { TODAY_LABEL } from "@/lib/data";
@@ -151,15 +151,7 @@ export default function DeskPage() {
               <h2 className="text-[16.5px] font-bold text-[#0b2321]">قائمة اليوم</h2>
               <span className="chip chip-gray">{filtered.length}</span>
             </div>
-            <div className="relative">
-              <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa59f]" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="ابحث عن مريض…"
-                className="input search-input h-9 w-[220px] text-[12px]"
-              />
-            </div>
+            <SearchInput value={query} onChange={setQuery} placeholder="ابحث عن مريض…" />
           </div>
 
           <Tabs

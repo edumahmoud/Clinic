@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Avatar, PageHeader, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
+import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
 
@@ -129,7 +129,7 @@ export default function AppointmentsPage() {
       </div>
 
       <div className="panel p-4 sm:p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="ابحث…" />}>
           <Tabs
             tabs={FILTERS.map((item) => ({
               id: item.id,
@@ -139,16 +139,7 @@ export default function AppointmentsPage() {
             value={filter}
             onChange={setFilter}
           />
-          <div className="relative">
-            <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa59f]" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="ابحث…"
-              className="input search-input h-9 w-[200px] text-[12px]"
-            />
-          </div>
-        </div>
+        </ListToolbar>
 
         <div className="mt-3 grid gap-2 lg:hidden">
           {filtered.map((item) => {
