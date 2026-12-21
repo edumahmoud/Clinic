@@ -42,7 +42,9 @@ export default function PlatformSettings() {
             <li key={gate.id} className="rounded-xl border border-[#e6ebe6] px-3 py-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <ToneBadge tone="gray">{gate.id}</ToneBadge>
-                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[#26332e]">{gate.name}</span>
+                <span className="min-w-0 flex-1 basis-full break-words text-[12.5px] font-semibold text-[#26332e] sm:basis-0 sm:truncate">
+                  {gate.name}
+                </span>
                 <ToneBadge tone={gate.enabled ? "green" : "amber"} dot>
                   {gate.enabled ? "مفتوحة" : "مغلقة"}
                 </ToneBadge>

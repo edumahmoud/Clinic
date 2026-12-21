@@ -1,7 +1,8 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { STATUS_LABEL, STATUS_TONE } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 
@@ -111,6 +112,13 @@ export function Modal({
   footer?: ReactNode;
   width?: string;
 }) {
+  // The sheet belongs to the window, not to the page it was opened from: inside a blurred
+  // or transformed wrapper it would anchor to that wrapper, open mid-page and leave the
+  // header undimmed. It is rendered into the document body instead.
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => setMounted(true), []);
+
   useEffect(() => {
     if (!open) return;
     const handler = (event: KeyboardEvent) => {
@@ -124,9 +132,9 @@ export function Modal({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true">
       <button
         type="button"
@@ -152,7 +160,8 @@ export function Modal({
         {children}
         {footer ? <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#eef2ee] pt-5">{footer}</div> : null}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

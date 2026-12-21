@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarPlus, Check, Search, UserRound } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
@@ -42,6 +42,23 @@ export default function BookPage() {
   const from = dayOffset(0);
   const to = dayOffset(13);
   const { slots, state: slotsState, reload: reloadSlots } = useOfferingSlots(offeringId, from, to);
+
+  // A link may name the service (`?offering=<id>`): the screen then opens on that
+  // service's branch, speciality and doctor with its times already asked for.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("offering");
+
+    if (wanted === null || wanted === "" || offeringId !== null) return;
+
+    const row = offerings.find((item) => item.id === wanted);
+
+    if (row === undefined) return;
+
+    setBranchId(row.branchId);
+    setSpecialtyName(row.doctorSpecialty);
+    setDoctorId(row.doctorId);
+    setOfferingId(row.id);
+  }, [offerings, offeringId]);
 
   const inBranch = useMemo(
     () => offerings.filter((row) => branchId === null || row.branchId === branchId),

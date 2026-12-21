@@ -96,7 +96,7 @@ export default function PlatformAudit() {
             {shown.map((entry) => (
               <li key={entry.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2">
                 <ToneBadge tone="gray">{ACTION_LABEL[entry.action] ?? entry.action}</ToneBadge>
-                <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[#26332e]">
+                <span className="min-w-0 flex-1 basis-full break-words text-[12.5px] font-semibold text-[#26332e] sm:basis-0 sm:truncate">
                   {entry.providerName ?? entry.providerId}
                 </span>
                 <span className="text-[11px] text-[#8b9690]">{ROLE_LABEL[entry.actorRole] ?? entry.actorRole}</span>

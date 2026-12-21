@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Avatar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
@@ -41,6 +41,14 @@ export default function DeskPage() {
   const [filter, setFilter] = useState<"all" | AppointmentStatus>("all");
   const [query, setQuery] = useState("");
   const [collecting, setCollecting] = useState<string | null>(null);
+
+  // A link can open the desk on one visit's collection (`?collect=<id>`): the phone line
+  // or the manager sends it to the desk, and the desk lands on the money it must take.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get("collect");
+
+    if (fromUrl !== null && fromUrl !== "") setCollecting(fromUrl);
+  }, []);
   const [method, setMethod] = useState<"cash" | "visa" | "wallet" | "instapay">("cash");
 
   const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId);
@@ -54,6 +62,10 @@ export default function DeskPage() {
       ),
     [visits, branchId],
   );
+
+  // A link may name a visit the desk's own day does not hold (another branch, another day):
+  // the sheet opens only for a visit this desk can see, never on a guessed row.
+  const collectVisit = collecting === null ? undefined : scoped.find((item) => item.id === collecting);
 
   if (!profile) return null;
 
@@ -329,9 +341,9 @@ export default function DeskPage() {
         </div>
       </div>
 
-      {collecting ? (
+      {collectVisit ? (
         <RecordMoney
-          visit={scoped.find((item) => item.id === collecting)!}
+          visit={collectVisit}
           providerId={providerId ?? ""}
           onClose={() => setCollecting(null)}
           onDone={() => {
