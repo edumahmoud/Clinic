@@ -88,12 +88,11 @@ bool isProviderRefusal(String? reason) {
 /// the number's.
 String codeNotSentSentence(BuildContext context, {String? reason}) {
   final l10n = L10n.of(context);
-  // The number is blamed only when the API says the number is the problem.
-  // Anything else — a provider refusal, a limit, or no word at all — is «could
-  // not send right now», with the door that works.
-  return numberIsUnreachable(reason)
-      ? l10n.t('auth.whatsappUnreachable')
-      : l10n.t('auth.codeNotSentNow');
+  final String? known = reason == null ? null : _reason(l10n, reason);
+  // A reason the app knows is said as it is. A reason it does not know is «could
+  // not send right now» with the door that works — never a verdict on a number
+  // the API did not mention.
+  return known ?? l10n.t('auth.codeNotSentNow');
 }
 
 /// Whether the API said the number itself cannot receive the message.
@@ -103,6 +102,7 @@ bool numberIsUnreachable(String? reason) {
   }
   final String text = reason.toLowerCase();
   for (final String mark in <String>[
+    'provider_number_unreachable',
     'number_not_on_whatsapp',
     'not_on_whatsapp',
     'number_invalid',
@@ -116,22 +116,57 @@ bool numberIsUnreachable(String? reason) {
   return false;
 }
 
-/// The API's machine-readable reasons the app has a sentence for.
+/// The API's own reasons, in the patient's language.
+///
+/// The API's set is closed on purpose (`CodeRefusal`): a `code_*` reason is a
+/// limit the platform keeps, a `provider_*` reason is the message provider's,
+/// and `delivery_unknown` is the API admitting it could not read the answer.
+/// The app translates each one as it is — it never invents a cause, and it never
+/// blames the number for something the provider did.
 String? _reason(L10n l10n, String reason) {
   switch (reason) {
     case 'phone_unverified':
     case 'phone_not_verified':
       return l10n.t('errors.phoneUnverified');
-    case 'credentials_invalid':
-      return l10n.t('auth.credentialsInvalid');
     case 'phone_invalid':
       return l10n.t('auth.phoneInvalid');
-    case 'too_many_attempts':
-      return l10n.t('common.tooManyTries');
+    case 'credentials_invalid':
+      return l10n.t('auth.credentialsInvalid');
     case 'account_inactive':
       return l10n.t('auth.accountInactive');
     case 'staff_account':
       return l10n.t('auth.staffAccount');
+    case 'too_many_attempts':
+      return l10n.t('common.tooManyTries');
+
+    // Ours: a limit this platform keeps, said plainly with what to do.
+    case 'code_recently_sent':
+      return l10n.t('auth.codeRecentlySent');
+    case 'code_limit_reached':
+      return l10n.t('auth.codeLimitReached');
+    case 'code_attempts_exhausted':
+      return l10n.t('auth.codeAttemptsExhausted');
+    case 'code_expired':
+      return l10n.t('auth.codeExpired');
+
+    // The provider's, and never the patient's number: the code could not be
+    // sent right now, and the password door is the way in.
+    case 'channel_disabled':
+      return l10n.t('auth.channelDisabled');
+    case 'provider_credit_exhausted':
+    case 'provider_rate_limited':
+    case 'provider_unavailable':
+    case 'provider_refused':
+    case 'code_not_sent':
+      return l10n.t('auth.codeNotSentNow');
+    case 'delivery_unknown':
+      return l10n.t('auth.codeDeliveryUnknown');
+
+    // The one case that is about the number, because the provider said so.
+    case 'provider_number_unreachable':
+    case 'whatsapp_unreachable':
+      return l10n.t('auth.whatsappUnreachable');
+
     case 'slot_taken':
     case 'slot_unavailable':
       return l10n.t('errors.slotTaken');

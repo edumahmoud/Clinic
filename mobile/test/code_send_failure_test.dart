@@ -46,7 +46,7 @@ void main() {
       (tester) async {
     final backend = FakeBackend()
       ..deliveryStatus = 'failed'
-      ..deliveryReason = 'FREE_TRIAL_EXHAUSTED';
+      ..deliveryReason = 'provider_credit_exhausted';
     await openSignIn(tester, backend);
     await askForCode(tester);
 
@@ -67,7 +67,7 @@ void main() {
       (tester) async {
     final backend = FakeBackend()
       ..deliveryStatus = 'failed'
-      ..deliveryReason = 'number_not_on_whatsapp';
+      ..deliveryReason = 'provider_number_unreachable';
     await openSignIn(tester, backend);
     await askForCode(tester);
 
@@ -81,7 +81,7 @@ void main() {
   testWidgets('the API reason is shown when it refuses the request itself', (
     tester,
   ) async {
-    final backend = FakeBackend()..refuseCodeWith = 'FREE_TRIAL_EXHAUSTED';
+    final backend = FakeBackend()..refuseCodeWith = 'provider_credit_exhausted';
     await openSignIn(tester, backend);
     await askForCode(tester);
 

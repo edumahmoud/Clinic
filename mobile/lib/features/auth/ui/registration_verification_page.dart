@@ -129,7 +129,9 @@ class _RegistrationVerificationPageState
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = L10n.of(context).t('auth.codeInvalid'));
+        // A resend that failed is not a wrong code: the API's own reason goes on
+        // screen, so a provider that refused says so and a limit says which.
+        setState(() => _error = describeFailure(context, error));
       }
     }
   }
