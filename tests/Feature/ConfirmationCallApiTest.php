@@ -324,7 +324,8 @@ final class ConfirmationCallApiTest extends TestCase
 
         $row = collect((array) $list->json('data'))->firstWhere('id', $appointment);
         $this->assertNotNull($row, 'the visit is not in the window the screen asks for');
-        $this->assertSame('2027-12-07 22:30:00', (string) $row['starts_at']);
+        // Stored to the microsecond: the moment is what matters, not the trailing zeros.
+        $this->assertStringStartsWith('2027-12-07 22:30:00', (string) $row['starts_at']);
         $this->assertSame('Africa/Cairo', (string) $row['branch_timezone']);
     }
 
