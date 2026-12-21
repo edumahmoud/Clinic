@@ -8,6 +8,7 @@ import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
 import { dayLabel, money, time12 } from "@/lib/format";
 import { CALL_CLAIM_CAPABILITIES } from "@/lib/permissions";
+import { callsCopy } from "@/lib/calls-copy";
 import { shiftDay, todayInBranch } from "@/lib/days";
 import { useDayVisits, type Visit } from "@/lib/visits";
 
@@ -64,7 +65,10 @@ export default function CallsPage() {
   // never sees an unclaimed visit, and has no button to press.
   const receptionView = !mayAct;
 
-  const day = pickedDay ?? (receptionView ? today : shiftDay(today, 1));
+  const copy = callsCopy(receptionView);
+  // The desk reads one day and one day only: the one it is standing in. Nothing on its
+  // screen can move it, so nothing in the navigation state decides it either.
+  const day = receptionView ? today : (pickedDay ?? shiftDay(today, 1));
   const setDay = setPickedDay;
   const { visits, state, reload } = useDayVisits(providerId, day, branchId, true);
 
@@ -156,15 +160,18 @@ export default function CallsPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow="الكول سنتر"
-        title="مكالمات الكول سنتر"
-        subtitle="حجوزات اليوم المختار من منتصف ليل الفرع: استلم المكالمة، ثم أكّد أو سجّل عدم التأكيد أو ألغِ."
-      />
+      <PageHeader eyebrow={copy.eyebrow} title={copy.title} subtitle={copy.subtitle} />
 
       {/* The day being worked. Tomorrow is where the list opens, because a booking
           taken today is usually for tomorrow - but the call centre also chases the
-          people who did not answer yesterday, so every day is one press away. */}
+          people who did not answer yesterday, so every day is one press away. The desk
+          has no such list to work: its day is the day it is standing in, and nothing on
+          its screen moves it. */}
+      {receptionView ? (
+        branchId === "" ? (
+          <p className="mb-3 text-[11.5px] font-semibold text-[#b8791a]">اختر فرعًا من الأعلى لعرض زياراته المؤكدة.</p>
+        ) : null
+      ) : (
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="inline-flex items-center gap-1 rounded-xl border border-[#e6ebe6] bg-white p-1">
           <button
@@ -219,17 +226,14 @@ export default function CallsPage() {
             className="bg-transparent text-[11.5px] font-semibold text-[#0b2321] outline-none"
           />
         </label>
-
-        {receptionView && branchId === "" ? (
-          <span className="text-[11.5px] font-semibold text-[#b8791a]">اختر فرعًا من الأعلى لعرض زياراته المؤكدة.</span>
-        ) : null}
       </div>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {receptionView ? (
           <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64]">
             <ListChecks size={13} />
-            مؤكدة في اليوم المختار
+            مؤكدة اليوم · {dayLabel(day)}
             <span className="rounded-md bg-[var(--brand-soft)] px-1.5 text-[11px] font-bold text-[var(--brand)]">{visible.length}</span>
           </span>
         ) : null}
@@ -354,9 +358,8 @@ export default function CallsPage() {
       </div>
 
       <p className="mt-4 rounded-xl border border-[#eef2ee] px-3 py-2 text-[11.5px] leading-5 text-[#8b9690]">
-        <PhoneCall size={12} className="me-1 inline" />
-        التأكيد وعدم التأكيد يسجّلان نتيجة المكالمة فقط، والوقت يبقى محجوزًا. الإلغاء وحده يعيد الوقت للمنصة.
-        واستلام المكالمة يجعل المريض في قائمتك وحدك، ويمنع زميلًا من القرار عليه في اللحظة نفسها.
+        {receptionView ? <CalendarDays size={12} className="me-1 inline" /> : <PhoneCall size={12} className="me-1 inline" />}
+        {copy.hint}
       </p>
     </div>
   );
