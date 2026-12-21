@@ -501,11 +501,11 @@ export default function DoctorsPage() {
                 return (
                   <div
                     key={label}
-                    className={`grid grid-cols-[84px_repeat(4,minmax(0,1fr))] items-center gap-2 px-3 py-1.5 ${
+                    className={`grid grid-cols-2 items-center gap-2 px-3 py-2 sm:grid-cols-[84px_repeat(4,minmax(0,1fr))] ${
                       weekday === 0 ? "" : "border-t border-[#eef2ee]"
                     }`}
                   >
-                    <label className="flex items-center gap-1.5 text-[12px] font-semibold text-[#0b2321]">
+                    <label className="col-span-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#0b2321] sm:col-span-1">
                       <input type="checkbox" checked={on} onChange={() => toggleDay(weekday)} />
                       {label}
                     </label>
@@ -515,7 +515,7 @@ export default function DoctorsPage() {
                           type="time"
                           dir="ltr"
                           aria-label={`${label} من`}
-                          className="input h-8 px-2 text-[12px]"
+                          className="input h-8 min-w-0 px-2 text-[12px]"
                           value={day.from}
                           onChange={(event) => editDay(weekday, { from: event.target.value })}
                         />
@@ -523,7 +523,7 @@ export default function DoctorsPage() {
                           type="time"
                           dir="ltr"
                           aria-label={`${label} إلى`}
-                          className="input h-8 px-2 text-[12px]"
+                          className="input h-8 min-w-0 px-2 text-[12px]"
                           value={day.to}
                           onChange={(event) => editDay(weekday, { to: event.target.value })}
                         />
@@ -531,7 +531,7 @@ export default function DoctorsPage() {
                           type="time"
                           dir="ltr"
                           aria-label={`${label} استراحة من`}
-                          className="input h-8 px-2 text-[12px]"
+                          className="input h-8 min-w-0 px-2 text-[12px]"
                           value={day.breakFrom ?? ""}
                           onChange={(event) =>
                             editDay(weekday, {
@@ -544,7 +544,7 @@ export default function DoctorsPage() {
                           type="time"
                           dir="ltr"
                           aria-label={`${label} استراحة إلى`}
-                          className="input h-8 px-2 text-[12px]"
+                          className="input h-8 min-w-0 px-2 text-[12px]"
                           value={day.breakTo ?? ""}
                           onChange={(event) =>
                             editDay(weekday, {
@@ -555,7 +555,7 @@ export default function DoctorsPage() {
                         />
                       </>
                     ) : (
-                      <span className="col-span-4 text-[11.5px] text-[#8b9690]">لا يعمل</span>
+                      <span className="col-span-2 text-[11.5px] text-[#8b9690] sm:col-span-4">لا يعمل</span>
                     )}
                   </div>
                 );
