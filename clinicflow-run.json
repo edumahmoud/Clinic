@@ -1,13 +1,13 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "",
-  "commit_message": "Remove the patch files from the root",
+  "patch_file": "ui1.patch",
+  "commit_message": "The Next app and the account photo join the api-only trunk",
   "push_branch": "",
-  "php_checks": false,
+  "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "sweep_patches": false,
+  "sweep_patches": true,
   "merge_main": false,
   "push_main": true,
-  "attempt": 366
+  "attempt": 367
 }
