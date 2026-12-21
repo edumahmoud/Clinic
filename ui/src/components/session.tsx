@@ -1,0 +1,190 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { Capability, RoleId, RoleProfile } from "@/lib/types";
+import { profileFor } from "@/lib/permissions";
+
+/** One row of `/me/memberships`: where the signed-in person works, and what they may do. */
+export interface Membership {
+  provider_id: string;
+  provider_name: string;
+  provider_status: string;
+  membership_id: string;
+  membership_status: string;
+  branch_id: string | null;
+  branch_name: string | null;
+  provider_wide: boolean;
+  roles: string[];
+  capabilities: string[];
+}
+
+interface SessionValue {
+  mounted: boolean;
+  signedIn: boolean;
+  role: RoleId | null;
+  profile: RoleProfile | null;
+  branchId: string;
+  memberships: Membership[];
+  providerName: string | null;
+  signIn: (email: string, password: string) => Promise<{ ok: boolean; reason?: string }>;
+  switchRole: (role: RoleId) => void;
+  setBranch: (id: string) => void;
+  logout: () => void;
+  reload: () => Promise<void>;
+}
+
+const SessionContext = createContext<SessionValue | null>(null);
+
+const BRANCH_KEY = "clinicflow.branch";
+
+/** The role a membership carries, in the order the app prefers to open a screen with. */
+const ROLE_ORDER: RoleId[] = ["provider_supervisor", "doctor", "booking_employee", "accountant"];
+
+const roleOf = (membership: Membership | undefined): RoleId | null => {
+  if (membership === undefined) return null;
+
+  for (const role of ROLE_ORDER) {
+    if (membership.roles.includes(role)) return role;
+  }
+
+  return null;
+};
+
+/**
+ * The session the API actually answered.
+ *
+ * Nothing here is invented: the cookie is set by `/api/session`, and every screen reads
+ * the memberships and capabilities the API returned for the signed-in account. The role
+ * picker in the shell switches between the memberships this account really holds.
+ */
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [mounted, setMounted] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [role, setRoleState] = useState<RoleId | null>(null);
+  const [branchId, setBranchState] = useState("");
+
+  const load = useCallback(async (): Promise<void> => {
+    const me = await fetch("/api/proxy/auth/me", { cache: "no-store" });
+    if (!me.ok) {
+      setSignedIn(false);
+      setMemberships([]);
+      setRoleState(null);
+
+      return;
+    }
+
+    const answer = (await fetch("/api/proxy/me/memberships", { cache: "no-store" })) as Response;
+    const body = answer.ok ? ((await answer.json()) as { data?: Membership[] }) : { data: [] };
+    const rows = (body.data ?? []).filter((row) => row.membership_status === "active");
+
+    setMemberships(rows);
+    setSignedIn(true);
+    setRoleState((current) => {
+      const active = rows.find((row) => row.roles.includes(current ?? "")) ?? rows[0];
+
+      return roleOf(active) ?? current;
+    });
+  }, []);
+
+  useEffect(() => {
+    const savedBranch = window.localStorage.getItem(BRANCH_KEY);
+    if (savedBranch !== null) setBranchState(savedBranch);
+
+    void load().finally(() => setMounted(true));
+  }, [load]);
+
+  const signIn = useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; reason?: string }> => {
+      const answer = await fetch("/api/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const body = (await answer.json().catch(() => ({}))) as { ok?: boolean; reason?: string };
+
+      if (!answer.ok || body.ok !== true) {
+        return { ok: false, reason: body.reason ?? "unreachable" };
+      }
+
+      await load();
+
+      return { ok: true };
+    },
+    [load],
+  );
+
+  const switchRole = useCallback(
+    (next: RoleId) => {
+      const membership = memberships.find((row) => row.roles.includes(next));
+
+      if (membership === undefined) return;
+
+      setRoleState(next);
+      setBranchState(membership.branch_id ?? "");
+      window.localStorage.setItem(BRANCH_KEY, membership.branch_id ?? "");
+    },
+    [memberships],
+  );
+
+  const setBranch = useCallback((id: string) => {
+    setBranchState(id);
+    window.localStorage.setItem(BRANCH_KEY, id);
+  }, []);
+
+  const logout = useCallback(() => {
+    void fetch("/api/session", { method: "DELETE" }).finally(() => {
+      setSignedIn(false);
+      setMemberships([]);
+      setRoleState(null);
+      window.localStorage.removeItem(BRANCH_KEY);
+      window.location.href = "/";
+    });
+  }, []);
+
+  const membership = memberships.find((row) => row.roles.includes(role ?? "")) ?? memberships[0];
+  const base = role === null ? null : profileFor(role);
+
+  // What the API says this membership may do, not what the demo profile assumed: a
+  // screen the API would refuse is a screen this person should not be offered.
+  const profile: RoleProfile | null =
+    base === null
+      ? null
+      : {
+          ...base,
+          capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>
+            ["finance", "collection", "clinical", "staff", "reports", "operations"].includes(cap),
+          ),
+        };
+
+  const value = useMemo<SessionValue>(
+    () => ({
+      mounted,
+      signedIn,
+      role,
+      profile,
+      branchId: branchId === "" ? (membership?.branch_id ?? "") : branchId,
+      memberships,
+      providerName: membership?.provider_name ?? null,
+      signIn,
+      switchRole,
+      setBranch,
+      logout,
+      reload: load,
+    }),
+    [mounted, signedIn, role, profile, branchId, membership, memberships, signIn, switchRole, setBranch, logout, load],
+  );
+
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession(): SessionValue {
+  const context = useContext(SessionContext);
+  if (!context) throw new Error("useSession must be used inside SessionProvider");
+
+  return context;
+}
+
+export function branchName(id: string): string {
+  return id === "" ? "كل الفروع" : id;
+}

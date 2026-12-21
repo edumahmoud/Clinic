@@ -1,0 +1,182 @@
+"use client";
+
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type { AppointmentStatus } from "@/lib/types";
+
+const tooltipStyle = {
+  borderRadius: 14,
+  border: "1px solid #e6ebe6",
+  boxShadow: "0 18px 40px -22px rgba(11,35,33,.4)",
+  fontFamily: "inherit",
+  fontSize: 12.5,
+  direction: "rtl" as const,
+};
+
+export function RevenueAreaChart({
+  data,
+  height = 210,
+}: {
+  data: { day: string; amount: number }[];
+  height?: number;
+}) {
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <AreaChart data={data} margin={{ top: 10, right: 6, left: -18, bottom: 0 }}>
+        <defs>
+          <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#14b8a6" stopOpacity={0.32} />
+            <stop offset="100%" stopColor="#14b8a6" stopOpacity={0.02} />
+          </linearGradient>
+          <linearGradient id="revStroke" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#14b8a6" />
+            <stop offset="100%" stopColor="#0e5e57" />
+          </linearGradient>
+        </defs>
+        <CartesianGrid stroke="#eef2ee" strokeDasharray="4 6" vertical={false} />
+        <XAxis
+          dataKey="day"
+          tick={{ fill: "#8b9690", fontSize: 11.5 }}
+          axisLine={false}
+          tickLine={false}
+          tickMargin={10}
+          reversed
+        />
+        <YAxis
+          tick={{ fill: "#8b9690", fontSize: 11.5 }}
+          axisLine={false}
+          tickLine={false}
+          tickFormatter={(value: number) => `${value / 1000}k`}
+          width={46}
+        />
+        <Tooltip
+          contentStyle={tooltipStyle}
+          formatter={(value: unknown) => [`${Number(Array.isArray(value) ? value[0] : (value ?? 0)).toLocaleString("ar-EG")} ج.م`, "الإيراد"]}
+          labelStyle={{ color: "#66736d", fontWeight: 600, marginBottom: 4 }}
+          cursor={{ stroke: "#c9d8d0", strokeDasharray: "3 3" }}
+        />
+        <Area
+          type="monotone"
+          dataKey="amount"
+          stroke="url(#revStroke)"
+          strokeWidth={2.5}
+          fill="url(#revFill)"
+          activeDot={{ r: 5, fill: "#0e5e57", stroke: "#fff", strokeWidth: 2 }}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function WeekBars({ data, height = 190 }: { data: { day: string; appointments: number }[]; height?: number }) {
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <BarChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }} barCategoryGap={14}>
+        <CartesianGrid stroke="#eef2ee" strokeDasharray="4 6" vertical={false} />
+        <XAxis dataKey="day" tick={{ fill: "#8b9690", fontSize: 11.5 }} axisLine={false} tickLine={false} tickMargin={8} reversed />
+        <YAxis tick={{ fill: "#8b9690", fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} width={34} />
+        <Tooltip
+          contentStyle={tooltipStyle}
+          formatter={(value: unknown) => [`${Array.isArray(value) ? value[0] : (value ?? 0)} موعد`, "المواعيد"]}
+          labelStyle={{ color: "#66736d", fontWeight: 600, marginBottom: 4 }}
+          cursor={{ fill: "rgba(14,94,87,.04)" }}
+        />
+        <Bar dataKey="appointments" fill="#0e5e57" radius={[6, 6, 2, 2]} maxBarSize={26} />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  confirmed: "#3a7fc1",
+  checked_in: "#6656c9",
+  in_progress: "#dd6a56",
+  completed: "#14b8a6",
+  pending_approval: "#c98a24",
+  no_show: "#9aa59f",
+};
+
+export function StatusDonut({
+  data,
+  total,
+  label,
+}: {
+  data: { status: AppointmentStatus; count: number }[];
+  total: number;
+  label: string;
+}) {
+  return (
+    <div className="flex items-center gap-6">
+      <div className="relative h-[150px] w-[150px] shrink-0">
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart>
+            <Pie
+              data={data.map((entry) => ({ name: entry.status, value: entry.count }))}
+              dataKey="value"
+              nameKey="name"
+              innerRadius={52}
+              outerRadius={68}
+              paddingAngle={3}
+              cornerRadius={5}
+              stroke="none"
+            >
+              {data.map((entry) => (
+                <Cell key={entry.status} fill={STATUS_COLORS[entry.status] ?? "#cbd5d1"} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ResponsiveContainer>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <p className="text-[25px] font-bold leading-none text-[#0b2321]">{total}</p>
+          <p className="mt-1 text-[11px] font-medium text-[#7c8a84]">{label}</p>
+        </div>
+      </div>
+      <ul className="flex min-w-0 flex-1 flex-col gap-2.5">
+        {data.map((entry) => (
+          <li key={entry.status} className="flex items-center gap-2.5 text-[12.5px]">
+            <span className="size-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLORS[entry.status] }} />
+            <span className="flex-1 text-[#4c5b55]">{entry.status === "pending_approval" ? "بانتظار الموافقة" : entry.status === "checked_in" ? "تم الحضور" : entry.status === "in_progress" ? "في العيادة" : entry.status === "completed" ? "مكتمل" : entry.status === "no_show" ? "لم يحضر" : "مؤكد"}</span>
+            <span className="font-bold text-[#0b2321]">{entry.count}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function MiniSpark({
+  values,
+  color = "#0e5e57",
+  width = 96,
+  height = 34,
+}: {
+  values: number[];
+  color?: string;
+  width?: number;
+  height?: number;
+}) {
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const range = max - min || 1;
+  const step = width / Math.max(1, values.length - 1);
+  const points = values
+    .map((value, index) => `${(index * step).toFixed(1)},${(height - 3 - ((value - min) / range) * (height - 8)).toFixed(1)}`)
+    .join(" ");
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="overflow-visible" aria-hidden>
+      <polyline points={points} fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}

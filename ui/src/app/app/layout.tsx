@@ -1,0 +1,88 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { Shell } from "@/components/shell";
+import { ForbiddenScreen } from "@/components/forbidden";
+import { useSession } from "@/components/session";
+import { canScreen, ROLE_LABEL, type ScreenKey } from "@/lib/permissions";
+
+const ROUTES: Record<string, ScreenKey> = {
+  "/app": "dashboard",
+  "/app/desk": "desk",
+  "/app/appointments": "appointments",
+  "/app/patients": "patients",
+  "/app/records": "records",
+  "/app/doctors": "doctors",
+  "/app/schedule": "schedule",
+  "/app/services": "services",
+  "/app/finance": "finance",
+  "/app/reports": "reports",
+  "/app/team": "team",
+  "/app/settings": "settings",
+  "/app/notifications": "notifications",
+  "/app/account": "account",
+};
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const { profile, mounted, signedIn } = useSession();
+
+  // No session, no dashboard: the API would refuse every call the screens make, so the
+  // person is sent to the door instead of being shown a shell full of refusals.
+  useEffect(() => {
+    if (mounted && !signedIn) router.replace("/");
+  }, [mounted, signedIn, router]);
+
+  const key = ROUTES[pathname];
+  const allowed = !key || !profile ? true : canScreen(profile, key);
+
+  if (mounted && profile && (profile.patient || profile.platform) && pathname.startsWith("/app")) {
+    return (
+      <Shell>
+        <ForbiddenScreen
+          title="هذا الدور لا يعمل داخل مركز طبي"
+          body={`${ROLE_LABEL[profile.id]} يملك نطاقًا مختلفًا عن شاشات المركز.`}
+          href={profile.patient ? "/patient" : "/platform"}
+          linkLabel={profile.patient ? "فتح بوابة المريض" : "الانتقال إلى إدارة المنصة"}
+        />
+      </Shell>
+    );
+  }
+
+  if (mounted && profile && !allowed) {
+    return (
+      <Shell>
+        <ForbiddenScreen
+          title="لا تملك صلاحية فتح هذه الشاشة"
+          body={`شاشة «${labelFor(key)}» تحتاج صلاحية إضافية. دورك الحالي: ${ROLE_LABEL[profile.id]}.`}
+          href="/app"
+          linkLabel="العودة إلى الرئيسية"
+        />
+      </Shell>
+    );
+  }
+
+  return <Shell>{children}</Shell>;
+}
+
+function labelFor(key?: ScreenKey): string {
+  const labels: Record<ScreenKey, string> = {
+    dashboard: "الرئيسية",
+    desk: "مكتب الاستقبال",
+    appointments: "المواعيد",
+    patients: "المرضى",
+    records: "السجلات الطبية",
+    doctors: "الأطباء",
+    schedule: "الجدول الأسبوعي",
+    services: "الخدمات والأسعار",
+    finance: "المالية والتحصيل",
+    reports: "التقارير",
+    team: "فريق العمل",
+    settings: "إعدادات المركز",
+    notifications: "الإشعارات",
+    account: "حسابي",
+  };
+  return key ? labels[key] : "الشاشة";
+}

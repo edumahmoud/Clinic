@@ -1,0 +1,255 @@
+"use client";
+
+import { X } from "lucide-react";
+import { useEffect, type ReactNode } from "react";
+import { STATUS_LABEL, STATUS_TONE } from "@/lib/format";
+import type { AppointmentStatus } from "@/lib/types";
+
+export function PageHeader({
+  title,
+  subtitle,
+  actions,
+  eyebrow,
+}: {
+  title: string;
+  subtitle?: string;
+  actions?: ReactNode;
+  eyebrow?: string;
+}) {
+  return (
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        {eyebrow ? <p className="section-label mb-1.5">{eyebrow}</p> : null}
+        <h1 className="text-[26px] font-bold leading-[1.25] tracking-[-0.01em] text-[#0b2321] sm:text-[30px]">
+          {title}
+        </h1>
+        {subtitle ? <p className="mt-1.5 max-w-[64ch] text-[14px] leading-6 text-[#66736d]">{subtitle}</p> : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2.5">{actions}</div> : null}
+    </div>
+  );
+}
+
+export function StatusBadge({ status, dot = true }: { status: AppointmentStatus; dot?: boolean }) {
+  const tone = STATUS_TONE[status];
+  return (
+    <span className={`badge badge-${tone}`}>
+      {dot ? <span className="size-1.5 rounded-full bg-current opacity-70" /> : null}
+      {STATUS_LABEL[status]}
+    </span>
+  );
+}
+
+export function ToneBadge({
+  tone,
+  children,
+  dot = false,
+}: {
+  tone: "green" | "amber" | "coral" | "sky" | "violet" | "gray" | "dark";
+  children: ReactNode;
+  dot?: boolean;
+}) {
+  return (
+    <span className={`badge badge-${tone}`}>
+      {dot ? <span className="size-1.5 rounded-full bg-current opacity-70" /> : null}
+      {children}
+    </span>
+  );
+}
+
+export function Avatar({
+  name,
+  color = "#0e5e57",
+  size = 40,
+  className = "",
+  initials,
+}: {
+  name: string;
+  color?: string;
+  size?: number;
+  className?: string;
+  initials?: string;
+}) {
+  const clean = name.replace(/^د\.\s*/, "");
+  const parts = clean.split(/\s+/).filter(Boolean);
+  const fallback =
+    parts.length > 1
+      ? (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")
+      : (parts[0]?.slice(0, 2) ?? "؟");
+  const letters = initials ?? fallback;
+  return (
+    <span
+      className={`inline-grid shrink-0 place-items-center rounded-full font-bold text-white ${className}`}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.34),
+        background: `linear-gradient(145deg, ${color}, ${color}cc)`,
+        boxShadow: `inset 0 1px 0 rgba(255,255,255,.22)`,
+      }}
+      aria-hidden
+    >
+      {letters}
+    </span>
+  );
+}
+
+export function Modal({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+  footer,
+  width = "max-w-[560px]",
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  width?: string;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handler);
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", handler);
+      document.body.style.overflow = "";
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6" role="dialog" aria-modal="true">
+      <button
+        type="button"
+        aria-label="إغلاق"
+        className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]"
+        onClick={onClose}
+      />
+      <div className={`relative z-10 w-full ${width} max-h-[92vh] overflow-y-auto rounded-t-[26px] bg-white p-6 shadow-[0_40px_90px_-30px_rgba(4,25,23,.55)] sm:rounded-[26px] sm:p-7`}>
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-[19px] font-bold text-[#0b2321]">{title}</h2>
+            {subtitle ? <p className="mt-1 text-[13px] leading-5 text-[#66736d]">{subtitle}</p> : null}
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6ebe6] text-[#66736d] transition hover:bg-[#f0f4f0]"
+            aria-label="إغلاق النافذة"
+          >
+            <X size={17} />
+          </button>
+        </div>
+        {children}
+        {footer ? <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#eef2ee] pt-5">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+export function Tabs({
+  tabs,
+  value,
+  onChange,
+}: {
+  tabs: { id: string; label: string; count?: number }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="flex w-full flex-wrap gap-1 rounded-2xl border border-[#e6ebe6] bg-white p-1">
+      {tabs.map((tab) => {
+        const active = tab.id === value;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => onChange(tab.id)}
+            className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition ${
+              active ? "bg-[#0e5e57] text-white shadow-sm" : "text-[#5c6a64] hover:bg-[#f0f5f1]"
+            }`}
+          >
+            {tab.label}
+            {typeof tab.count === "number" ? (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10.5px] ${
+                  active ? "bg-white/20 text-white" : "bg-[#eef2ee] text-[#66736d]"
+                }`}
+              >
+                {tab.count}
+              </span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  body,
+  action,
+}: {
+  icon: ReactNode;
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-[#eef6f2] text-[#0e5e57]">{icon}</div>
+      <p className="text-[15px] font-bold text-[#0b2321]">{title}</p>
+      <p className="mt-1 max-w-[40ch] text-[13px] leading-5 text-[#66736d]">{body}</p>
+      {action ? <div className="mt-4">{action}</div> : null}
+    </div>
+  );
+}
+
+export function Progress({ value, tone = "green", height = 8 }: { value: number; tone?: string; height?: number }) {
+  const colors: Record<string, string> = {
+    green: "linear-gradient(90deg,#14b8a6,#0e5e57)",
+    amber: "linear-gradient(90deg,#f0b429,#c98a24)",
+    coral: "linear-gradient(90deg,#ef8a72,#dd6a56)",
+    sky: "linear-gradient(90deg,#60a5df,#3a7fc1)",
+    violet: "linear-gradient(90deg,#8b7ae0,#6656c9)",
+  };
+  return (
+    <div className="w-full overflow-hidden rounded-full bg-[#eef2ee]" style={{ height }}>
+      <div
+        className="h-full rounded-full"
+        style={{ width: `${Math.min(100, Math.max(0, value))}%`, background: colors[tone] ?? colors.green }}
+      />
+    </div>
+  );
+}
+
+export function Divider({ className = "" }: { className?: string }) {
+  return <div className={`h-px w-full bg-[#eef2ee] ${className}`} />;
+}
+
+export function ReadOnlyBanner({ text }: { text?: string }) {
+  return (
+    <div className="mb-5 flex items-center gap-3 rounded-2xl border border-[#dce6f7] bg-[#f2f6fd] px-4 py-3">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-[#3a7fc1] shadow-sm">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <rect x="4" y="10" width="16" height="10" rx="2" />
+          <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        </svg>
+      </span>
+      <p className="text-[13px] font-semibold text-[#2b5c8a]">
+        {text ?? "وصول للقراءة فقط — هذا الدور لا يملك صلاحية تعديل أو تنفيذ إجراءات مالية."}
+      </p>
+    </div>
+  );
+}

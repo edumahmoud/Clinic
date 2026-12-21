@@ -1,0 +1,178 @@
+export type RoleId =
+  | "provider_supervisor"
+  | "doctor"
+  | "booking_employee"
+  | "accountant"
+  | "platform_admin"
+  | "patient";
+
+export type Capability =
+  | "finance"
+  | "collection"
+  | "clinical"
+  | "staff"
+  | "reports"
+  | "operations";
+
+export type AppointmentStatus =
+  | "pending_approval"
+  | "awaiting_payment"
+  | "confirmed"
+  | "checked_in"
+  | "in_progress"
+  | "completed"
+  | "cancelled"
+  | "no_show"
+  | "needs_reschedule";
+
+export type PaymentMethod = "cash" | "visa" | "wallet" | "instapay";
+
+export interface Branch {
+  id: string;
+  name: string;
+  short: string;
+  address: string;
+  timezone: string;
+}
+
+export interface Doctor {
+  id: string;
+  name: string;
+  nameEn: string;
+  specialty: string;
+  specialtyEn: string;
+  years: number;
+  rating: number;
+  reviews: number;
+  todayCount: number;
+  nextSlot: string;
+  branchId: string;
+  color: string;
+  initials: string;
+}
+
+export interface Service {
+  id: string;
+  name: string;
+  nameEn: string;
+  category: string;
+  duration: number;
+  priceMinor: number;
+  currency: string;
+  mode: "instant" | "approval";
+  policy: "pay_at_clinic" | "pay_online" | "mixed";
+  bookings: number;
+}
+
+export interface Patient {
+  id: string;
+  name: string;
+  phone: string;
+  age: number;
+  gender: "أنثى" | "ذكر";
+  lastVisit: string;
+  visits: number;
+  balanceMinor: number;
+  note?: string;
+}
+
+export interface Appointment {
+  id: string;
+  ref: string;
+  patientId: string;
+  doctorId: string;
+  serviceId: string;
+  branchId: string;
+  date: string;
+  time: string;
+  duration: number;
+  status: AppointmentStatus;
+  mode: "instant" | "approval";
+  amountMinor: number;
+  paidMinor: number;
+  channel: "التطبيق" | "الاستقبال" | "الهاتف";
+  phone: string;
+}
+
+export interface Payment {
+  id: string;
+  appointmentId: string;
+  patientId: string;
+  amountMinor: number;
+  method: PaymentMethod;
+  state: "paid" | "partially_paid" | "unpaid" | "refunded" | "void";
+  date: string;
+  time: string;
+  receipt: string;
+}
+
+export interface TeamMember {
+  id: string;
+  name: string;
+  role: RoleId;
+  capabilities: Capability[];
+  branchId: string | null;
+  status: "active" | "suspended";
+  email: string;
+  lastSeen: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  kind: "appointment" | "payment" | "staff" | "report" | "system";
+  title: string;
+  body: string;
+  time: string;
+  read: boolean;
+}
+
+export interface AuditEntry {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  time: string;
+  ip: string;
+}
+
+export interface MedicalRecord {
+  id: string;
+  patientId: string;
+  appointmentId: string;
+  doctorId: string;
+  diagnosis: string;
+  notes: string;
+  plan: string;
+  createdAt: string;
+  version: number;
+  sensitivity: "عادي" | "حساس";
+}
+
+export interface PlatformProvider {
+  id: string;
+  name: string;
+  type: "مركز طبي" | "مستشفى" | "عيادة";
+  status: "pending" | "active" | "suspended" | "closed";
+  branches: number;
+  doctors: number;
+  city: string;
+  submitted: string;
+  contact: string;
+  note: string;
+}
+
+export interface RoleProfile {
+  id: RoleId;
+  name: string;
+  title: string;
+  description: string;
+  email: string;
+  phone: string;
+  initials: string;
+  color: string;
+  roles: string[];
+  capabilities: Capability[];
+  readOnly: boolean;
+  platform: boolean;
+  patient: boolean;
+}
