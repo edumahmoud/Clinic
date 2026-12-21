@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -22,6 +23,9 @@ use InvalidArgumentException;
  */
 final class DoctorRegistration
 {
+    /** How many times a collided number is read again before the failure is reported. */
+    private const NUMBER_ATTEMPTS = 5;
+
     /**
      * @return array{id: string, verification_status: string}
      */
@@ -38,19 +42,41 @@ final class DoctorRegistration
 
         // The number people read in an address: small, sequential, unique. The UUID above
         // stays the key everything else uses.
-        $reference = ((int) DB::table('doctor_profiles')->max('reference')) + 1;
+        //
+        // Two registrations that read the same "next number" would collide, and the unique
+        // index would refuse one of them - a hire failing because somebody else was hired
+        // at the same moment. The index is the truth, so the loser reads the number again
+        // and tries once more; the loop is bounded because a collision that never clears is
+        // a real fault, not a race.
+        $attempt = 0;
 
-        DB::table('doctor_profiles')->insert([
-            'id' => $profileId,
-            'user_id' => $userId,
-            'reference' => $reference,
-            'license_number' => $licenseNumber,
-            'license_authority' => $licenseAuthority,
-            'verification_status' => 'verified',
-            'verified_at' => $now,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        while (true) {
+            $reference = ((int) DB::table('doctor_profiles')->max('reference')) + 1;
+
+            try {
+                DB::table('doctor_profiles')->insert([
+                    'id' => $profileId,
+                    'user_id' => $userId,
+                    'reference' => $reference,
+                    'license_number' => $licenseNumber,
+                    'license_authority' => $licenseAuthority,
+                    'verification_status' => 'verified',
+                    'verified_at' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                break;
+            } catch (QueryException $refused) {
+                $attempt++;
+
+                // Only the number's own key is worth another try: a repeated licence number
+                // is the caller's mistake and is answered as one.
+                if ($attempt >= self::NUMBER_ATTEMPTS || ! str_contains($refused->getMessage(), 'doctor_profiles_reference_unique')) {
+                    throw $refused;
+                }
+            }
+        }
 
         return [
             'id' => $profileId,
