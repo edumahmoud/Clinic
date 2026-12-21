@@ -250,6 +250,12 @@ than left promising something that does not happen.
   employee's own calls (`409 claim_required` when unclaimed, `403 not_your_call` when a
   colleague holds it), and a booking is decided once (`409 confirmation_already_decided`).
 - A cancellation releases the claim with the state.
+- The counters on the call screen are built from what the employee can see - the shared
+  pool and his own calls - so a row a colleague claimed is not counted in his totals.
+- A visit the ledger holds no obligation for shows no amount on either screen that lists
+  visits: the call list and the desk row say "بلا استحقاق" instead of printing a price.
+  Zero owed is read with the obligation beside it, because zero means paid, voided or
+  never billed, and only the obligation tells those apart.
 
 **What is still not built**
 

@@ -44,7 +44,11 @@ export default function CallsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | Visit["confirmation"]>("all");
 
-  const rows = visits.filter((visit) => (filter === "all" ? true : visit.confirmation === filter));
+  // What this employee can see at all: the shared pool and his own calls. A row a
+  // colleague claimed is not his to count either, so the counters and the chips are
+  // built from this list and never from the whole day.
+  const visible = visits.filter((visit) => !visit.hasOwner || visit.claimedByMe);
+  const rows = visible.filter((visit) => (filter === "all" ? true : visit.confirmation === filter));
 
   // Two lists, and nothing of a colleague's in either: the pool is what nobody holds, and
   // mine is what I hold. A row another employee claimed belongs to neither.
@@ -53,9 +57,9 @@ export default function CallsPage() {
   const others = rows.filter((visit) => visit.hasOwner && !visit.claimedByMe);
 
   const counts = {
-    booked: visits.filter((visit) => visit.confirmation === "booked").length,
-    confirmed: visits.filter((visit) => visit.confirmation === "confirmed").length,
-    not_confirmed: visits.filter((visit) => visit.confirmation === "not_confirmed").length,
+    booked: visible.filter((visit) => visit.confirmation === "booked").length,
+    confirmed: visible.filter((visit) => visit.confirmation === "confirmed").length,
+    not_confirmed: visible.filter((visit) => visit.confirmation === "not_confirmed").length,
   };
 
   const take = async (visit: Visit) => {
@@ -116,7 +120,7 @@ export default function CallsPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {([
-          ["all", `الكل (${visits.length})`],
+          ["all", `الكل (${visible.length})`],
           ["booked", `لم يُتصل (${counts.booked})`],
           ["confirmed", `مؤكد (${counts.confirmed})`],
           ["not_confirmed", `غير مؤكد (${counts.not_confirmed})`],
@@ -173,7 +177,16 @@ export default function CallsPage() {
                         <ToneBadge tone={CONFIRMATION_TONE[visit.confirmation]} dot>
                           {CONFIRMATION_LABEL[visit.confirmation]}
                         </ToneBadge>
-                        <span className="text-[11.5px] font-bold text-[#77837d]">{money(visit.amountMinor, visit.currency)}</span>
+                        {/* A price is a price the visit owes: a visit the ledger holds no
+                            obligation for has no amount to show, and saying one would
+                            invent a charge nobody billed. */}
+                        {visit.hasObligation ? (
+                          <span className="text-[11.5px] font-bold text-[#77837d]">{money(visit.amountMinor, visit.currency)}</span>
+                        ) : (
+                          <span className="rounded-md bg-[#f1f4f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#8b9690]">
+                            بلا استحقاق
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-[#eef2ee] pt-2.5">

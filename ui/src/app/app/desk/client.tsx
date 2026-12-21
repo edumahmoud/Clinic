@@ -205,16 +205,21 @@ export default function DeskPage() {
                       {item.serviceName} · {item.doctorName}
                     </p>
                     <p className={`mt-0.5 text-[10.5px] font-bold sm:hidden ${due > 0 ? "text-[#b8791a]" : "text-[#0e8a74]"}`}>
-                      {due > 0 ? `مستحق ${money(due)}` : "لا مستحق"}
+                      {!item.hasObligation ? "بلا استحقاق" : due > 0 ? `مستحق ${money(due)}` : "مسدد"}
                     </p>
                   </div>
                   <span className="hidden sm:block"><StatusBadge status={item.status} /></span>
                   <div className="hidden w-[70px] text-end sm:block">
-                    {due > 0 ? (
+                    {/* Zero owed means paid, voided, or never billed - three different
+                        facts. The obligation is what tells them apart, so the row reads
+                        "بلا استحقاق" when there is none rather than claiming it is paid. */}
+                    {!item.hasObligation ? (
+                      <span className="text-[10.5px] font-semibold text-[#8b9690]">بلا استحقاق</span>
+                    ) : due > 0 ? (
                       <span className="text-[11px] font-bold text-[#b8791a]">{money(due)}</span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#0e8a74]">
-                        <Check size={11} strokeWidth={3} /> لا مستحق
+                        <Check size={11} strokeWidth={3} /> مسدد
                       </span>
                     )}
                   </div>
@@ -317,7 +322,9 @@ export default function DeskPage() {
                         <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
                         <p className="truncate text-[10.5px] text-[#8b9690]">{item.doctorName} · {time12(item.time)}</p>
                       </div>
-                      <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
+                      {item.hasObligation ? (
+                        <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
+                      ) : null}
                     </div>
                     <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
                       الموافقة اليدوية لم تعد في المنتج: هذه الصفوف قديمة وتحتاج مراجعة من الاستقبال.
