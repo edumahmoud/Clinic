@@ -3,6 +3,8 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         enforceTimeLimit="true"
+         defaultTimeLimit="120"
 >
     <!--
         Every suite runs against a live MySQL 8.4 instance. There is deliberately
