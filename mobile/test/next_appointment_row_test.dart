@@ -96,9 +96,11 @@ void main() {
     await tester.drag(find.byType(PageView), const Offset(380, 0));
     await settle(tester);
 
-    // The second visit, and the first page is gone.
-    expect(onPage('د. عمر فتحي'), findsOneWidget);
-    expect(onPage('د. منى فؤاد'), findsNothing);
+    // The row settled on the second visit; the first card is only peeking at
+    // the edge now, which is the row saying there is more on either side.
+    final PageView view = tester.widget<PageView>(find.byType(PageView));
+    expect(view.controller?.page?.round(), 1);
+    expect(onPage('د. عمر فتحي'), findsWidgets);
   });
 
   testWidgets('one visit stays the single card it always was', (tester) async {
@@ -136,5 +138,138 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/81_next_appointment_row_ar.png'),
     );
+  });
+
+  testWidgets(
+    'only the next visit says «موعدك القادم», the rest say «لاحقاً»',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
+      final harness = Harness(backend: centreBackend(upcoming: 3));
+      await harness.signIn();
+      await harness.locale.setLocale(const Locale('ar'));
+
+      await tester.pumpWidget(harness.screen(const CenterHome()));
+      await settle(tester);
+
+      Finder onPage(String text) =>
+          find.descendant(of: find.byType(PageView), matching: find.text(text));
+
+      List<NextAppointmentCard> cards() => tester
+          .widgetList<NextAppointmentCard>(
+            find.descendant(
+              of: find.byType(PageView),
+              matching: find.byType(NextAppointmentCard),
+            ),
+          )
+          .toList();
+
+      // The nearest visit says «موعدك القادم»; every card behind it says
+      // «لاحقاً», whichever of them the patient swipes to.
+      expect(cards().first.headerLabel, 'موعدك القادم');
+      for (final NextAppointmentCard card in cards().skip(1)) {
+        expect(card.headerLabel, 'لاحقاً');
+      }
+      expect(onPage('لاحقاً'), findsWidgets);
+
+      await tester.drag(find.byType(PageView), const Offset(380, 0));
+      await settle(tester);
+
+      // Swiping to the second visit does not make it the next one: the first
+      // visit is still coming, so the label stays «لاحقاً».
+      expect(cards().first.headerLabel, 'موعدك القادم');
+      expect(cards()[1].headerLabel, 'لاحقاً');
+    },
+  );
+
+  testWidgets('the cards keep a gap, and every face shrinks with the swipe', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
+    final harness = Harness(backend: centreBackend(upcoming: 3));
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+
+    await tester.pumpWidget(harness.screen(const CenterHome()));
+    await settle(tester);
+
+    // A gap: the page is narrower than the row, so two cards never share an
+    // edge.
+    final double pageWidth = tester.getSize(find.byType(PageView)).width;
+    final double cardWidth = tester
+        .getSize(
+          find
+              .descendant(
+                of: find.byType(PageView),
+                matching: find.byType(NextAppointmentCard),
+              )
+              .first,
+        )
+        .width;
+    expect(cardWidth, lessThan(pageWidth - 8));
+
+    // Mid-swipe: every card is scaled by its distance from the middle, so the
+    // row moves as one. The card leaving and the card arriving are both part
+    // way through the same animation.
+    final TestGesture gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    for (int i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(25, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    final List<double> progress = <double>[
+      for (final NextAppointmentCard card
+          in tester.widgetList<NextAppointmentCard>(
+            find.descendant(
+              of: find.byType(PageView),
+              matching: find.byType(NextAppointmentCard),
+            ),
+          ))
+        card.swipeProgress ?? -1,
+    ];
+    // Two cards are in motion, and neither is sitting at rest.
+    expect(progress.where((double p) => p > 0 && p < 1).length, 2);
+
+    await gesture.up();
+    await settle(tester);
+  });
+
+  testWidgets('golden: the row mid-swipe', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
+    final harness = Harness(backend: centreBackend(upcoming: 3));
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+
+    await tester.pumpWidget(harness.screen(const CenterHome()));
+    await settle(tester);
+
+    final TestGesture gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    for (int i = 0; i < 6; i++) {
+      await gesture.moveBy(const Offset(25, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/82_next_appointment_row_mid_swipe_ar.png'),
+    );
+
+    await gesture.up();
+    await settle(tester);
   });
 }

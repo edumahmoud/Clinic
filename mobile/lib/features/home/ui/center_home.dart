@@ -1146,12 +1146,49 @@ class _NextAppointmentRow extends StatefulWidget {
   final void Function(AppointmentView view) onOpen;
   final String actionLabel;
 
+  /// «موعدك القادم» for the visit that is next, «لاحقاً» for the rest.
+  ///
+  /// The next one is read from the data - the earliest visit that is still
+  /// coming - not from the card's position in the row. When the first visit
+  /// ends or passes, the one behind it is the next by the same rule, and the
+  /// labels follow without anything being rebuilt by hand.
+  String labelFor(BuildContext context, AppointmentView view) {
+    final L10n l10n = L10n.of(context);
+    return view.appointment.id == nextId
+        ? l10n.t('home.nextAppointment')
+        : l10n.t('home.later');
+  }
+
+  /// The id of the next visit, worked out from the list itself.
+  String get nextId {
+    if (views.isEmpty) {
+      return '';
+    }
+    final DateTime now = DateTime.now();
+    AppointmentView? next;
+    for (final AppointmentView view in views) {
+      final Appointment visit = view.appointment;
+      // A visit that is over, cancelled or refused is not the next one, even
+      // if it is still the first row the API sent.
+      if (!visit.isLive || !visit.endsAt.isAfter(now)) {
+        continue;
+      }
+      if (next == null || visit.startsAt.isBefore(next.appointment.startsAt)) {
+        next = view;
+      }
+    }
+    return next?.appointment.id ?? '';
+  }
+
   @override
   State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
 }
 
 class _NextAppointmentRowState extends State<_NextAppointmentRow> {
-  final PageController _pages = PageController();
+  /// Less than a whole page, so the next card shows at the edge: the row says
+  /// "there is more" before it is touched, and the cards keep a gap between
+  /// them instead of sharing an edge.
+  final PageController _pages = PageController(viewportFraction: 0.9);
   int _page = 0;
 
   @override
@@ -1183,6 +1220,8 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
                         NextAppointmentCard(
                           view: view,
                           actionLabel: widget.actionLabel,
+                          headerLabel: widget.labelFor(context, view),
+                          swipeProgress: 0,
                         ),
                     ],
                   ),
@@ -1190,19 +1229,40 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
               ),
             ),
             Positioned.fill(
-              child: PageView.builder(
-                controller: _pages,
-                itemCount: widget.views.length,
-                onPageChanged: (int page) => setState(() => _page = page),
-                itemBuilder: (BuildContext context, int index) {
-                  final AppointmentView view = widget.views[index];
-                  return Align(
-                    alignment: Alignment.topCenter,
-                    child: NextAppointmentCard(
-                      view: view,
-                      actionLabel: widget.actionLabel,
-                      onOpen: () => widget.onOpen(view),
-                    ),
+              child: AnimatedBuilder(
+                animation: _pages,
+                builder: (BuildContext context, Widget? _) {
+                  // Where the row is between two pages, so each card knows how
+                  // far it is from the middle and can shrink by that much.
+                  final double at =
+                      (_pages.hasClients ? _pages.page : null) ??
+                      _page.toDouble();
+                  return PageView.builder(
+                    controller: _pages,
+                    itemCount: widget.views.length,
+                    onPageChanged: (int page) => setState(() => _page = page),
+                    itemBuilder: (BuildContext context, int index) {
+                      final AppointmentView view = widget.views[index];
+                      final double progress = (at - index).abs().clamp(
+                        0.0,
+                        1.0,
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xs,
+                        ),
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: NextAppointmentCard(
+                            view: view,
+                            actionLabel: widget.actionLabel,
+                            headerLabel: widget.labelFor(context, view),
+                            swipeProgress: progress,
+                            onOpen: () => widget.onOpen(view),
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),

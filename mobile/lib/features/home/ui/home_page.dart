@@ -284,11 +284,25 @@ class NextAppointmentCard extends StatefulWidget {
     required this.view,
     this.onOpen,
     this.actionLabel,
+    this.headerLabel,
+    this.swipeProgress,
     super.key,
   });
 
   final AppointmentView? view;
   final VoidCallback? onOpen;
+
+  /// What the card's header line says. The first visit in the row is the next
+  /// one; the ones after it say «لاحقاً».
+  final String? headerLabel;
+
+  /// How far this card is from the middle of its row: 0 in the middle, 1 a
+  /// whole page away. Given one, the card is drawn inside a row of cards: the
+  /// face sits inside the card instead of hanging over its edge, and it
+  /// shrinks with the swipe like every other card's. Null on a card that is
+  /// the only one on the page, where the face hangs over the edge and shrinks
+  /// as the page scrolls.
+  final double? swipeProgress;
 
   /// What the button inside the card says. A centre home opens the details; a
   /// marketplace home offers the reschedule it has always offered.
@@ -358,7 +372,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
   /// been laid out. Only the offset is kept, so nothing here is ever a frame
   /// behind the scroll.
   void _measure() {
-    if (_measuring) {
+    if (_measuring || widget.swipeProgress != null) {
       return;
     }
     _measuring = true;
@@ -389,6 +403,23 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
 
   bool _measuring = false;
 
+  /// The doctor's face in its white ring, at [size].
+  Widget _ringedFace(double size, AppointmentView view) => Container(
+    key: _faceKey,
+    padding: const EdgeInsets.all(2),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      shape: BoxShape.circle,
+    ),
+    child: DoctorAvatar(
+      name: view.doctorName ?? '',
+      id: view.doctorId,
+      gender: view.doctorGender,
+      photoUrl: view.doctorPhotoUrl,
+      size: size,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final AppointmentView? view = widget.view;
@@ -403,7 +434,9 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
       // coral: this is an invitation, not an appointment.
       return Container(
         width: double.infinity,
-        constraints: const BoxConstraints(minHeight: kNextAppointmentCardHeight),
+        constraints: const BoxConstraints(
+          minHeight: kNextAppointmentCardHeight,
+        ),
         padding: const EdgeInsets.all(AppSpacing.lg),
         decoration: BoxDecoration(
           color: AppColors.primarySoft,
@@ -477,7 +510,8 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
       // a fixed height here overflowed by six pixels at 390 wide.
       constraints: BoxConstraints(
         minHeight:
-            kNextAppointmentCardHeight + (hasFace ? kNextAppointmentHeaderDrop : 0),
+            kNextAppointmentCardHeight +
+            (hasFace ? kNextAppointmentHeaderDrop : 0),
       ),
       padding: EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -504,7 +538,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  l10n.t('home.nextAppointment'),
+                  widget.headerLabel ?? l10n.t('home.nextAppointment'),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xEBFFFFFF),
@@ -515,7 +549,8 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               // Room for the face that hangs over this corner: the picture is
               // drawn on the card's edge, so the header's own line stops
               // before it instead of running under it.
-              if (hasFace) SizedBox(width: kNextAppointmentFace + AppSpacing.sm),
+              if (hasFace)
+                SizedBox(width: kNextAppointmentFace + AppSpacing.sm),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
@@ -605,6 +640,28 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     // comes down to six tenths as the card goes under it, sliding with it so
     // no part of the picture is ever hidden behind the header. Both move with
     // the scroll position itself, so the change is continuous, not a step.
+    final double? progress = widget.swipeProgress;
+    if (progress != null) {
+      // In a row: the face sits inside the card, at the corner the header line
+      // already keeps clear for it, and shrinks with the swipe. Every card is
+      // drawn by this same branch, so the whole row moves as one.
+      final double p = progress.clamp(0.0, 1.0);
+      final double face = kNextAppointmentFace * (1 - 0.18 * p);
+      return Transform.scale(
+        scale: 1 - 0.03 * p,
+        child: Stack(
+          children: <Widget>[
+            card,
+            PositionedDirectional(
+              top: AppSpacing.sm,
+              end: AppSpacing.lg,
+              child: _ringedFace(face, view),
+            ),
+          ],
+        ),
+      );
+    }
+
     final double? contentTop = _contentTop;
     final ScrollPosition? position = _position;
     final double headerBottom =
@@ -639,21 +696,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
           PositionedDirectional(
             top: faceTop,
             end: AppSpacing.lg,
-            child: Container(
-              key: _faceKey,
-              padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: DoctorAvatar(
-                name: view.doctorName ?? '',
-                id: view.doctorId,
-                gender: view.doctorGender,
-                photoUrl: view.doctorPhotoUrl,
-                size: face,
-              ),
-            ),
+            child: _ringedFace(face, view),
           ),
         ],
       ),
