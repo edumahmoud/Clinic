@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "guard3.patch",
-  "commit_message": "The desk collects on the API again, and the web-only tests go",
+  "patch_file": "guard4.patch",
+  "commit_message": "Money audit rows, the doctor own-visits scope, and the last two web tests",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 348
+  "attempt": 349
 }
