@@ -156,6 +156,23 @@ class FakeBackend {
               'service_photo_url': 'services/svc1/photo?v=abc123',
             'branch_name': 'فرع مدينة نصر',
           },
+          if (siblingDoctor)
+            <String, dynamic>{
+              'id': 'off2',
+              'service_id': 'svc1',
+              'doctor_profile_id': 'doc2',
+              'branch_id': 'br1',
+              'booking_mode': 'instant',
+              'duration_minutes': 30,
+              'price_minor': 40000,
+              'currency': 'EGP',
+              'collection_policy': 'at_clinic',
+              'doctor_name': 'د. عمر فتحي',
+              'doctor_gender': 'male',
+              'doctor_specialty': 'علاج جذور',
+              'category': 'كشف',
+              'branch_name': 'فرع مدينة نصر',
+            },
         ],
       };
 
@@ -278,6 +295,11 @@ class FakeBackend {
 
   /// When set, the appointment comes back cancelled by the doctor's apology.
   bool doctorApology = false;
+
+  /// A second doctor who gives the same service, so "another doctor" has an
+  /// answer to point at. Off by default: every other test's catalogue keeps the
+  /// one doctor it expects.
+  bool siblingDoctor = false;
 
   /// The slot the last booking asked for.
   String? bookedSlotId;

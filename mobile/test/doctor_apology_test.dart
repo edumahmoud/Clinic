@@ -1,7 +1,8 @@
 import 'dart:io';
 
-import 'package:clinicflow/features/appointments/ui/alternatives_page.dart';
 import 'package:clinicflow/features/appointments/ui/booking_details_page.dart';
+import 'package:clinicflow/features/booking/ui/service_doctors_page.dart';
+import 'package:clinicflow/features/booking/ui/slot_picker_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,7 +48,11 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    final harness = Harness(backend: FakeBackend()..doctorApology = true);
+    final harness = Harness(
+      backend: FakeBackend()
+        ..doctorApology = true
+        ..siblingDoctor = true,
+    );
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
@@ -72,10 +77,12 @@ void main() {
     );
   });
 
-  testWidgets('the two ways to another time open the times offered', (
+  testWidgets('another doctor opens the doctors who give the same service', (
     tester,
   ) async {
-    final backend = FakeBackend()..doctorApology = true;
+    final backend = FakeBackend()
+      ..doctorApology = true
+      ..siblingDoctor = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar'));
@@ -93,15 +100,24 @@ void main() {
     await tester.tap(find.text('أقرب موعد عند طبيب آخر'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlternativesPage), findsOneWidget);
-    // Both lists, the one asked for first.
-    expect(find.text('د. يوسف فتحي'), findsOneWidget);
-    expect(find.text('د. منى فؤاد'), findsOneWidget);
-    expect(find.text('أقرب موعد عند طبيب آخر'), findsOneWidget);
-    expect(find.text('أقرب موعد عند نفس الطبيب'), findsOneWidget);
+    // The catalogue's other doctor for this service, with their own calendar.
+    expect(find.byType(ServiceDoctorsPage), findsOneWidget);
+    expect(find.text('د. عمر فتحي'), findsOneWidget);
+    // A flow that exists on the server: the availability route, not a
+    // per-appointment one that never shipped.
+    expect(
+      backend.requestedPaths.any(
+        (String p) => p.contains('/marketplace/offerings/off2/availability'),
+      ),
+      isTrue,
+    );
+    expect(
+      backend.requestedPaths.any((String p) => p.endsWith('/alternatives')),
+      isFalse,
+    );
   });
 
-  testWidgets('a booked alternative is handed to the API and confirmed', (
+  testWidgets('the same doctor opens the slot picker on this visit', (
     tester,
   ) async {
     final backend = FakeBackend()..doctorApology = true;
@@ -109,21 +125,26 @@ void main() {
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
-      harness.screen(const AlternativesPage(appointmentId: 'appt1')),
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('د. منى فؤاد'));
+    await tester.scrollUntilVisible(
+      find.text('أقرب موعد عند نفس الطبيب'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'احجز هذا الموعد'));
+    await tester.tap(find.text('أقرب موعد عند نفس الطبيب'));
     await tester.pumpAndSettle();
 
-    // The booking went through the API's own route, with the slot it offered.
-    expect(
-      backend.requestedPaths,
-      contains('POST /api/v1/appointments'),
+    // The reschedule flow the page already uses: this visit's own offering,
+    // and the availability the live API serves for it.
+    final SlotPickerPage picker = tester.widget<SlotPickerPage>(
+      find.byType(SlotPickerPage),
     );
-    expect(backend.bookedSlotId, 'alt-same-1');
+    expect(picker.offering.id, 'off1');
+    expect(picker.rescheduleFor?.id, 'appt1');
   });
 
   testWidgets('an appointment with no apology shows none of it', (tester) async {
@@ -139,36 +160,26 @@ void main() {
     expect(find.text('أقرب موعد عند نفس الطبيب'), findsNothing);
   });
 
-  testWidgets('a time taken between the list and the tap is said, then asked '
-      'for again', (tester) async {
-    final backend = FakeBackend()
-      ..doctorApology = true
-      ..alternativeTaken = true;
+  testWidgets('a centre with no other doctor for the service draws no second '
+      'button', (tester) async {
+    final backend = FakeBackend()..doctorApology = true;
     final harness = Harness(backend: backend);
     await harness.signIn();
     await harness.locale.setLocale(const Locale('ar'));
     await tester.pumpWidget(
-      harness.screen(const AlternativesPage(appointmentId: 'appt1')),
+      harness.screen(const BookingDetailsPage(appointmentId: 'appt1')),
     );
     await tester.pumpAndSettle();
 
-    final int before = backend.requestedPaths
-        .where((String p) => p.endsWith('/alternatives'))
-        .length;
-
-    await tester.tap(find.text('د. منى فؤاد'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'احجز هذا الموعد'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('تم حجز هذا الموعد قبلك. هذه أقرب المواعيد المتاحة.'), findsOneWidget);
-    // The list was asked for again, not left stale on screen.
-    expect(
-      backend.requestedPaths
-          .where((String p) => p.endsWith('/alternatives'))
-          .length,
-      before + 1,
+    // The button that would promise another doctor is not there when the
+    // catalogue has none: a button is only drawn when its answer exists.
+    await tester.scrollUntilVisible(
+      find.text('أقرب موعد عند نفس الطبيب'),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
-    expect(find.byType(AlternativesPage), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('أقرب موعد عند نفس الطبيب'), findsOneWidget);
+    expect(find.text('أقرب موعد عند طبيب آخر'), findsNothing);
   });
 }
