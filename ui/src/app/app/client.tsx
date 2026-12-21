@@ -278,152 +278,116 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
-      {/* KPI row */}
+      {/* KPI row: the title, the number, and the shape of the day. A second line of small
+          print under the figure is read by nobody, so the cards carry none. */}
       <div className={`grid grid-cols-2 gap-3 ${kpiCols}`}>
         {showVisitStats ? (
-          <div className="panel panel-hover p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#66736d]">{isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"}</p>
-                <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] sm:text-[32px] text-[#0b2321]">{number(scoped.length)}</p>
-                <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-[#77837d]">
-                  <span className="rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 font-bold text-[var(--brand)]">{number(confirmedCount)}</span>
-                  مؤكد · {number(noShow)} لم يحضر
-                </p>
-              </div>
-              <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
+          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#66736d]">{isDoctor ? "مرضاك اليوم" : "مواعيد اليوم"}</p>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
                 <CalendarPlus size={20} />
               </span>
             </div>
-            <div className="mt-4 flex gap-2">
+            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(scoped.length)}</p>
+            <div className="mt-auto pt-4">
               <MiniSpark values={weekSeries} color="var(--secondary)" width={120} />
-              <span className="hidden self-end text-[10.5px] text-[#9aa59f] sm:inline">آخر 7 أيام</span>
             </div>
           </div>
         ) : null}
 
         {showVisitStats ? (
-          <div className="panel panel-hover p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#66736d]">في الانتظار الآن</p>
-                <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] sm:text-[32px] text-[#0b2321]">{number(waiting)}</p>
-                <p className="mt-2 text-[11.5px] text-[#77837d]">{inProgress} في العيادة · {completed} مكتمل</p>
-              </div>
-              <span className="grid size-11 place-items-center rounded-2xl bg-[#f2effb] text-[#6656c9]">
+          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#66736d]">في الانتظار الآن</p>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#f2effb] text-[#6656c9]">
                 <Clock3 size={20} />
               </span>
             </div>
-            <div className="mt-4 flex items-center gap-2">
+            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(waiting)}</p>
+            <div className="mt-auto pt-4">
               <Progress value={(waiting / Math.max(1, scoped.length)) * 100} tone="violet" height={6} />
-              <span className="text-[10.5px] font-semibold text-[#6656c9]">{percent((waiting / Math.max(1, scoped.length)) * 100)}</span>
             </div>
           </div>
         ) : null}
 
         {showMoney ? (
-          <div className="panel panel-hover p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#66736d]">إيراد اليوم</p>
-                <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] sm:text-[32px] text-[#0b2321]">{money(revenue)}</p>
-                <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-[#77837d]">
-                  <TrendingUp size={13} className="text-[var(--brand)]" />
-                  من دفتر الحسابات · {paidCount} زيارة مسدَّدة · {owedCount} عليها مستحق
-                </p>
-              </div>
-              <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
+          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#66736d]">إيراد اليوم</p>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
                 <Banknote size={20} />
               </span>
             </div>
-            <div className="mt-4 flex gap-2">
+            <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{money(revenue)}</p>
+            <div className="mt-auto pt-4">
               <MiniSpark values={revenueSeries} color="var(--brand)" width={120} />
-              <span className="hidden self-end text-[10.5px] text-[#9aa59f] sm:inline">آخر 7 أيام</span>
             </div>
           </div>
         ) : null}
 
         {extraClinical ? (
-          <div className="panel panel-hover p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#66736d]">سجلات اليوم</p>
-                <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">
-                  {number(completed)}
-                </p>
-                <p className="mt-2 text-[11.5px] text-[#77837d]">زيارات مكتملة اليوم</p>
-              </div>
-              <span className="grid size-11 place-items-center rounded-2xl bg-[#fcece8] text-[#dd6a56]">
+          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#66736d]">سجلات اليوم</p>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fcece8] text-[#dd6a56]">
                 <FileHeart size={20} />
               </span>
             </div>
+            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(completed)}</p>
           </div>
         ) : null}
 
         {extraCollect ? (
-          <div className="panel panel-hover p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#66736d]">محصّل اليوم</p>
-                <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{money(revenue)}</p>
-                <p className="mt-2 text-[11.5px] text-[#77837d]">{paidCount} دفعات محصّلة</p>
-              </div>
-              <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
+          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#66736d]">محصّل اليوم</p>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
                 <Wallet size={20} />
               </span>
             </div>
+            <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{money(revenue)}</p>
           </div>
         ) : null}
 
         {isAccountant ? (
-          <div className="panel panel-hover p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#66736d]">إيصالات اليوم</p>
-                <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(paidCount)}</p>
-                <p className="mt-2 text-[11.5px] text-[#77837d]">نقدي وبطاقة ومحفظة</p>
-              </div>
-              <span className="grid size-11 place-items-center rounded-2xl bg-[#fcece8] text-[#dd6a56]">
+          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#66736d]">إيصالات اليوم</p>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fcece8] text-[#dd6a56]">
                 <Receipt size={20} />
               </span>
             </div>
+            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">{number(paidCount)}</p>
           </div>
         ) : null}
 
         {isAccountant ? (
-          <div className="panel panel-hover p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#66736d]">نسبة التحصيل</p>
-                <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">
-                  {percent((revenue / Math.max(1, revenue + pendingAmount)) * 100)}
-                </p>
-                <p className="mt-2 text-[11.5px] text-[#77837d]">من إجمالي المستحق</p>
-              </div>
-              <span className="grid size-11 place-items-center rounded-2xl bg-[#fbf1dd] text-[#c98a24]">
+          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#66736d]">نسبة التحصيل</p>
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fbf1dd] text-[#c98a24]">
                 <TrendingUp size={20} />
               </span>
             </div>
+            <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">
+              {percent((revenue / Math.max(1, revenue + pendingAmount)) * 100)}
+            </p>
           </div>
         ) : null}
 
         {showOps || showMoney ? (
-          <div className="panel panel-hover p-4 sm:p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-[12.5px] font-semibold text-[#66736d]">{isAccountant ? "مستحقات معلّقة" : "نسبة الالتزام"}</p>
-                <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] sm:text-[32px] text-[#0b2321]">
-                  {isAccountant ? money(pendingAmount) : percent(attendance)}
-                </p>
-                <p className="mt-2 text-[11.5px] text-[#77837d]">
-                  {isAccountant ? `${owedCount} موعدًا غير محصّل` : "حضور المواعيد المسجلة"}
-                </p>
-              </div>
-              <span className={`grid size-11 place-items-center rounded-2xl ${isAccountant ? "bg-[#fbf1dd] text-[#c98a24]" : "bg-[#fcece8] text-[#dd6a56]"}`}>
+          <div className="panel panel-hover flex flex-col p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[#66736d]">{isAccountant ? "مستحقات معلّقة" : "نسبة الالتزام"}</p>
+              <span className={`grid size-11 shrink-0 place-items-center rounded-2xl ${isAccountant ? "bg-[#fbf1dd] text-[#c98a24]" : "bg-[#fcece8] text-[#dd6a56]"}`}>
                 {isAccountant ? <Landmark size={20} /> : <UserCheck size={20} />}
               </span>
             </div>
-            <div className="mt-4">
+            <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">
+              {isAccountant ? money(pendingAmount) : percent(attendance)}
+            </p>
+            <div className="mt-auto pt-4">
               <Progress value={isAccountant ? 62 : attendance} tone={isAccountant ? "amber" : "green"} height={6} />
             </div>
           </div>
