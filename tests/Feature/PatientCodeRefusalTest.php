@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Auth\CodeRefusal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\TenantFixtures;
@@ -97,6 +98,10 @@ final class PatientCodeRefusalTest extends TestCase
     {
         Config::set('services.authevo.key', 'test-key');
 
+        // A client of this test's own: the accepting provider setUp registered answers
+        // first and would take the message this test needs refused.
+        Http::swap(new Factory);
+
         Http::fake([
             '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'FREE_TRIAL_EXHAUSTED']], 422),
         ]);
@@ -119,6 +124,8 @@ final class PatientCodeRefusalTest extends TestCase
     public function test_an_unknown_provider_refusal_says_provider_refused(): void
     {
         Config::set('services.authevo.key', 'test-key');
+
+        Http::swap(new Factory);
 
         Http::fake([
             '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'SOMETHING_NEW']], 500),
