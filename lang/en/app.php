@@ -521,6 +521,7 @@ return [
         'city' => 'City',
         'timezone' => 'Timezone',
         'name_ar' => 'Arabic name',
+        'slogan' => 'Slogan',
         'name_en' => 'English name',
         'duration' => 'Duration (minutes)',
         'logo_size' => 'Logo size',
