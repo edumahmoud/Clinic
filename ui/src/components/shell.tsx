@@ -11,7 +11,6 @@ import {
   PhoneCall,
   ChartNoAxesCombined,
   ChevronDown,
-  ChevronsUpDown,
   ClipboardList,
   FileHeart,
   Hospital,
@@ -85,14 +84,6 @@ const PLATFORM_NAV = [
   { href: "/platform/settings", label: "إعدادات المنصة", icon: Settings, exact: false },
 ];
 
-const ROLE_ORDER: RoleId[] = [
-  "provider_supervisor",
-  "doctor",
-  "booking_employee",
-  "accountant",
-  "platform_admin",
-  "patient",
-];
 
 function Brand({
   platform = false,
@@ -136,79 +127,6 @@ function Brand({
         <span className="block text-[11.5px] text-[#9dbcb5]">{subtitle}</span>
       </span>
     </Link>
-  );
-}
-
-function RoleSwitcher({
-  open,
-  onClose,
-  current,
-  onPick,
-}: {
-  open: boolean;
-  onClose: () => void;
-  current: RoleId;
-  onPick: (role: RoleId) => void;
-}) {
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="جرّب الواجهة بدور مختلف"
-      subtitle="كل دور يرى الشاشات والأزرار التي تسمح بها صلاحياته فقط — تمامًا كما في الـ Back-end."
-      width="max-w-[720px]"
-    >
-      <div className="grid gap-2.5 sm:grid-cols-2">
-        {ROLE_ORDER.map((roleId) => {
-          const profile = profileFor(roleId);
-          const active = roleId === current;
-          return (
-            <button
-              key={roleId}
-              type="button"
-              onClick={() => onPick(roleId)}
-              className={`group rounded-2xl border p-3.5 text-start transition ${
-                active
-                  ? "border-[var(--brand)] bg-[var(--brand-soft)] ring-2 ring-[var(--brand)]/10"
-                  : "border-[#e6ebe6] hover:border-[#c9d8d0] hover:bg-[#fafcf9]"
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <Avatar name={profile.title} color={profile.color} size={38} initials={initials(profile.title)} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-[14px] font-bold text-[#0b2321]">{profile.title}</p>
-                    {active ? (
-                      <span className="rounded-full bg-[var(--brand)] px-2 py-0.5 text-[10px] font-bold text-white">الحالي</span>
-                    ) : null}
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-[#66736d]">{profile.description}</p>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {profile.roles.includes("provider_supervisor") ? (
-                      <span className="chip chip-mint">كل الصلاحيات</span>
-                    ) : profile.capabilities.length > 0 ? (
-                      profile.capabilities.slice(0, 3).map((cap: Capability) => (
-                        <span key={cap} className="chip chip-gray">
-                          {CAPABILITY_LABEL[cap]}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="chip chip-gray">
-                        {profile.platform ? "نطاق المنصة" : profile.patient ? "سجل المريض" : "لا صلاحيات"}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-      <p className="mt-4 text-[11.5px] leading-5 text-[#8b9690]">
-        ملاحظة: هذا التبديل بين عضوياتك الحقيقية في المركز. الصلاحيات تُشتق من العضوية التي تختارها، في
-        قاعدة البيانات.
-      </p>
-    </Modal>
   );
 }
 
@@ -293,7 +211,7 @@ function ArrowUpRightIcon() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, role, switchRole, logout, branchId, setBranch, memberships, providerName, providerId, account } = useSession();
+  const { profile, logout, branchId, setBranch, memberships, providerName, providerId, account } = useSession();
   // The centre's own face, from its own record: what it is called, the colour it picked
   // and its logo. The deployment's name has no place inside a centre's workspace.
   const { branding } = useCentreBranding(providerId);
@@ -305,7 +223,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
     memberships.find((one) => one.branch_id === branchId)?.branch_name ??
     memberships.find((one) => one.branch_name !== null)?.branch_name ??
     "";
-  const [roleOpen, setRoleOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -397,12 +314,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const isPlatformRole = profile.platform;
   const isPatientRole = profile.patient;
 
-  const pickRole = (next: RoleId) => {
-    switchRole(next);
-    setRoleOpen(false);
-    if (next === "platform_admin") router.push("/platform");
-    else router.push("/app");
-  };
+
 
   return (
     <div className="min-h-screen bg-[#f5f7f3]">
@@ -478,10 +390,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-4 border-t border-white/10 pt-4">
-          <button
-            type="button"
-            onClick={() => setRoleOpen(true)}
-            className="w-full rounded-2xl border border-white/10 bg-white/[.06] p-3 text-start transition hover:bg-white/[.1]"
+          {/* Who is signed in, and the door to their own account. There is no preview of
+              another role: the account holds the roles it holds. */}
+          <Link
+            href={isPlatformRole ? "/platform/settings" : "/app/account"}
+            className="block w-full rounded-2xl border border-white/10 bg-white/[.06] p-3 text-start transition hover:bg-white/[.1]"
           >
             <span className="flex items-center gap-3">
               <Avatar name={profile.name} color={profile.color} size={38} initials={profile.initials} className="avatar-ring" />
@@ -489,10 +402,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <span className="block truncate text-[13px] font-bold text-white">{profile.name}</span>
                 <span className="mt-0.5 block text-[11px] text-[#9dbcb5]">{ROLE_LABEL[profile.id]}</span>
               </span>
-              <ChevronsUpDown size={15} className="text-[#9dbcb5]" />
             </span>
-            <span className="mt-2 block text-[10.5px] text-[#7f9c94]">تبديل العضوية</span>
-          </button>
+          </Link>
           <div className="mt-2 flex gap-2">
             <Link
               href={isPlatformRole ? "/platform/settings" : "/app/account"}
@@ -575,9 +486,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 );
               })}
           <div className="mt-auto pt-4">
-            <button type="button" onClick={() => { setRoleOpen(true); setMobileOpen(false); }} className="btn btn-soft w-full">
-              <ChevronsUpDown size={15} /> تبديل الدور
-            </button>
             <button type="button" onClick={() => { logout(); router.push("/"); }} className="btn btn-ghost mt-2 w-full">
               <LogOut size={15} /> تسجيل الخروج
             </button>
@@ -741,14 +649,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     </Link>
                     <button
                       type="button"
-                      onClick={() => { setAccountOpen(false); setRoleOpen(true); }}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold text-[#26332e] hover:bg-[#f3f7f3]"
-                    >
-                      <ChevronsUpDown size={15} />
-                      تبديل الدور
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => { setAccountOpen(false); logout(); router.push("/"); }}
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold text-[#a3432c] hover:bg-[#fdf1ee]"
                     >
@@ -784,7 +684,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
 
-      <RoleSwitcher open={roleOpen} onClose={() => setRoleOpen(false)} current={profile.id} onPick={pickRole} />
       <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} onNavigate={(href) => router.push(href)} />
     </div>
   );

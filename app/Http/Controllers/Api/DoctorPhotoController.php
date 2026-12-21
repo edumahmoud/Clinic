@@ -23,7 +23,11 @@ final class DoctorPhotoController extends Controller
 
         abort_if($userId === null, 404);
 
-        $row = DB::table('user_avatars')->where('user_id', (string) $userId)->first();
+        // The account's own upload writes `user_photos`; the centre's upload writes
+        // `user_avatars`. Either is this doctor's face, so both are read rather than
+        // leaving a doctor whose picture came through the app looking faceless here.
+        $row = DB::table('user_photos')->where('user_id', (string) $userId)->first()
+            ?? DB::table('user_avatars')->where('user_id', (string) $userId)->first();
 
         abort_if($row === null, 404);
 

@@ -39,10 +39,12 @@ use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderBroadcastController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
+use App\Http\Controllers\Api\ProviderDoctorPhotoController;
 use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
+use App\Http\Controllers\Api\ProviderServicePhotoController;
 use App\Http\Controllers\Api\ProviderStaffController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReportController;
@@ -270,6 +272,22 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('providers/{provider}', [ProviderController::class, 'update'])
                 ->middleware(['provider.staff', 'throttle:30,1'])
                 ->name('providers.update');
+            // A face for each doctor and a picture for each service: the supervisor sets
+            // them, because a doctor who has never signed in cannot set their own, and the
+            // patient choosing between two names is reading faces.
+            Route::post('providers/{provider}/doctors/{doctor}/photo', [ProviderDoctorPhotoController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.doctors.photo.store');
+            Route::delete('providers/{provider}/doctors/{doctor}/photo', [ProviderDoctorPhotoController::class, 'destroy'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.doctors.photo.destroy');
+            Route::post('providers/{provider}/services/{service}/photo', [ProviderServicePhotoController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.services.photo.store');
+            Route::delete('providers/{provider}/services/{service}/photo', [ProviderServicePhotoController::class, 'destroy'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.services.photo.destroy');
+
             Route::post('providers/{provider}/logo', [ProviderLogoController::class, 'store'])
                 ->middleware(['provider.staff', 'throttle:30,1'])
                 ->name('providers.logo.store');

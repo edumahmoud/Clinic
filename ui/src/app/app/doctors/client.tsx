@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, Plus, Stethoscope, UserPlus } from "lucide-react";
+import { CalendarDays, Clock, Plus, Sparkles, Stethoscope, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
@@ -43,6 +43,13 @@ export default function DoctorsPage() {
   const [specialty, setSpecialty] = useState("");
   const [syndicate, setSyndicate] = useState("");
   const [branch, setBranch] = useState("");
+  // The face and the services belong to the same step as the name: a doctor added here is
+  // ready to be booked, not a row that needs three more screens.
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const [serviceForm, setServiceForm] = useState({ open: false, nameAr: "", nameEn: "", duration: "30", price: "", photo: null as File | null });
+  const [serviceBusy, setServiceBusy] = useState(false);
 
   const [weekFor, setWeekFor] = useState<{ id: string; name: string } | null>(null);
   const [week, setWeek] = useState<DoctorWeek | null>(null);
@@ -76,6 +83,10 @@ export default function DoctorsPage() {
     setSpecialty("");
     setSyndicate("");
     setBranch("");
+    setPhoto(null);
+    setPhotoPreview(null);
+    setPicked({});
+    setServiceForm({ open: false, nameAr: "", nameEn: "", duration: "30", price: "", photo: null });
     setAdding(true);
   };
 
@@ -84,6 +95,22 @@ export default function DoctorsPage() {
 
     if (name.trim() === "" || email.trim() === "") {
       toast("ناقص", "اسم الطبيب وبريده مطلوبان.", "warning");
+
+      return;
+    }
+
+    // The app lists the doctors a patient can actually book: a doctor with no service is
+    // a row nobody can reach from the phone. So the step is not finished without one.
+    const chosen = Object.entries(picked).filter(([, price]) => price.trim() !== "");
+
+    if (chosen.length === 0) {
+      toast("اختر خدمة", "الطبيب يظهر في تطبيق المرضى بمجرد إضافته، ولا يُحجز إلا بخدمة. اختر خدمة واكتب سعرها.", "warning");
+
+      return;
+    }
+
+    if (chosen.some(([, price]) => !Number.isFinite(Number(price)) || Number(price) < 0)) {
+      toast("سعر غير صحيح", "اكتب سعرًا رقميًا لكل خدمة مختارة.", "warning");
 
       return;
     }
@@ -113,7 +140,16 @@ export default function DoctorsPage() {
         syndicate_number: syndicate.trim(),
         branch_id: branch === "" ? null : branch,
       });
-      toast("أُضيف الطبيب", name.trim(), "success");
+      // The doctor exists as a member. The rest of the step - the face and the services
+      // they offer - is written against the profile the API has just made, so the doctor
+      // is bookable when this form closes rather than after three more screens.
+      const added = await afterMember();
+
+      toast(
+        "أُضيف الطبيب",
+        added === "" ? name.trim() : `${name.trim()} — ${added}`,
+        added === "" ? "success" : "info",
+      );
       setAdding(false);
       reload();
     } catch {
@@ -125,6 +161,116 @@ export default function DoctorsPage() {
     } finally {
       setBusy(false);
     }
+  };
+
+  /**
+   * A new service in the catalogue, with its picture, from inside the doctor form.
+   *
+   * A centre whose first doctor has nothing to offer should not have to leave this screen
+   * to make the first service; the row it writes is the same one the services screen writes.
+   */
+  const createService = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    if (serviceForm.nameAr.trim() === "" || serviceForm.nameEn.trim() === "") {
+      toast("ناقص", "اسم الخدمة بالعربية والإنجليزية مطلوبان.", "warning");
+
+      return;
+    }
+
+    setServiceBusy(true);
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/services`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          service_code: `SVC-${Date.now().toString(36).toUpperCase()}`,
+          name_ar: serviceForm.nameAr.trim(),
+          name_en: serviceForm.nameEn.trim(),
+          default_duration_minutes: Math.max(5, Math.min(480, Number(serviceForm.duration) || 30)),
+        }),
+      });
+
+      const body = (await answer.json().catch(() => ({}))) as { service_id?: string; message?: string };
+
+      if (!answer.ok || typeof body.service_id !== "string") {
+        toast("لم تُضف الخدمة", body.message ?? "رفض الخادم الإضافة.", "warning");
+
+        return;
+      }
+
+      if (serviceForm.photo !== null) {
+        const form = new FormData();
+        form.append("photo", serviceForm.photo);
+        await fetch(`/api/proxy/providers/${providerId}/services/${body.service_id}/photo`, {
+          method: "POST",
+          body: form,
+        }).catch(() => null);
+      }
+
+      setPicked({ ...picked, [body.service_id]: serviceForm.price });
+      setServiceForm({ open: false, nameAr: "", nameEn: "", duration: "30", price: "", photo: null });
+      reload();
+      toast("أُضيفت الخدمة", "اخترناها لك في قائمة خدمات الطبيب — اكتب سعرها ثم أضف الطبيب.", "success");
+    } finally {
+      setServiceBusy(false);
+    }
+  };
+
+  /**
+   * The face and the services, once the member exists.
+   *
+   * Returns a sentence about anything the server refused, so the person is told which part
+   * did not land instead of a form that closed on a half-made doctor.
+   */
+  const afterMember = async (): Promise<string> => {
+    if (providerId === null) return "";
+
+    const catalogue = (await fetch(`/api/proxy/providers/${providerId}/catalogue`, { cache: "no-store" })
+      .then((answer) => (answer.ok ? answer.json() : null))
+      .catch(() => null)) as { doctors?: { id: string; name: string }[] } | null;
+
+    const doctor = (catalogue?.doctors ?? []).find((row) => row.name === name.trim());
+
+    if (doctor === undefined) return "";
+
+    const notes: string[] = [];
+
+    if (photo !== null) {
+      const form = new FormData();
+      form.append("photo", photo);
+
+      const answer = await fetch(`/api/proxy/providers/${providerId}/doctors/${doctor.id}/photo`, {
+        method: "POST",
+        body: form,
+      }).catch(() => null);
+
+      if (answer === null || !answer.ok) notes.push("الصورة لم تُرفع");
+    }
+
+    for (const [serviceId, price] of Object.entries(picked)) {
+      const service = data.services.find((row) => row.id === serviceId);
+      const amount = Number(price);
+
+      if (service === undefined || !Number.isFinite(amount) || amount < 0) continue;
+
+      const answer = await fetch(`/api/proxy/providers/${providerId}/offerings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          doctor_profile_id: doctor.id,
+          provider_service_id: serviceId,
+          branch_id: branch === "" ? null : branch,
+          booking_mode: "instant",
+          duration_minutes: service.durationMinutes,
+          price_minor: Math.round(amount * 100),
+        }),
+      }).catch(() => null);
+
+      if (answer === null || !answer.ok) notes.push(`خدمة «${service.nameAr}» لم تُسند`);
+    }
+
+    return notes.join(" · ");
   };
 
   const openWeek = async (doctor: { id: string; name: string }) => {
@@ -319,6 +465,35 @@ export default function DoctorsPage() {
         }
       >
         <div className="grid gap-3">
+          {/* The face first: it is what the patient sees in the app beside the name. */}
+          <div className="flex items-center gap-3">
+            <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#e6ebe6] bg-white">
+              {photoPreview === null ? (
+                <Stethoscope size={20} className="text-[#b3bdb7]" />
+              ) : (
+                <img src={photoPreview} alt="معاينة صورة الطبيب" className="size-14 object-cover" />
+              )}
+            </span>
+            <div className="min-w-0">
+              <label htmlFor="doctor-photo" className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]">
+                <input
+                  id="doctor-photo"
+                  className="hidden"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    setPhoto(file);
+                    setPhotoPreview(file === null ? null : URL.createObjectURL(file));
+                  }}
+                />
+                <Plus size={14} />
+                <span>{photo === null ? "صورة الطبيب" : "تغيير الصورة"}</span>
+              </label>
+              <p className="mt-1 text-[11px] text-[#9aa59f]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</p>
+            </div>
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="doctor-name">
@@ -417,9 +592,91 @@ export default function DoctorsPage() {
             </select>
           </div>
 
+          {/* The services, in the same step: a doctor with none cannot be booked and cannot
+              be given a week, and «أضف خدمة جديدة» is here whether or not the centre has any. */}
+          <div className="rounded-xl border border-[#e6ebe6] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <p className="text-[12.5px] font-bold text-[#26332e]">خدمات الطبيب</p>
+              <button
+                type="button"
+                onClick={() => setServiceForm({ ...serviceForm, open: !serviceForm.open })}
+                className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-soft)] px-2 py-1 text-[11.5px] font-bold text-[var(--brand-dark)]"
+              >
+                <Plus size={12} /> أضف خدمة جديدة
+              </button>
+            </div>
+
+            {data.services.length === 0 ? (
+              <p className="text-[11.5px] text-[#8b9690]">لا خدمات في كتالوج المركز بعد. أضف أول خدمة من هنا.</p>
+            ) : (
+              <div className="grid gap-1.5">
+                {data.services.map((service) => {
+                  const chosen = service.id in picked;
+                  return (
+                    <div key={service.id} className="flex items-center gap-2 rounded-lg border border-[#eef2ee] px-2 py-1.5">
+                      <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-[#f4f7f4]">
+                        {service.photoUrl === null ? (
+                          <Sparkles size={14} className="text-[#b3bdb7]" />
+                        ) : (
+                          <img src={`/api/proxy${service.photoUrl.replace(/^\/api\/v1/, "")}`} alt={service.nameAr} className="size-8 object-cover" />
+                        )}
+                      </span>
+                      <label className="flex min-w-0 flex-1 items-center gap-2">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-[var(--brand)]"
+                          checked={chosen}
+                          onChange={(event) => {
+                            const next = { ...picked };
+
+                            if (event.target.checked) next[service.id] = "";
+                            else delete next[service.id];
+
+                            setPicked(next);
+                          }}
+                        />
+                        <span className="truncate text-[12px] font-semibold text-[#26332e]">{service.nameAr}</span>
+                      </label>
+                      {chosen ? (
+                        <input
+                          className="input w-[92px] px-2 py-1 text-[12px]"
+                          inputMode="decimal"
+                          placeholder="السعر"
+                          value={picked[service.id] ?? ""}
+                          onChange={(event) => setPicked({ ...picked, [service.id]: event.target.value })}
+                        />
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {serviceForm.open ? (
+              <div className="mt-2 grid gap-2 rounded-lg bg-[#fafcf9] p-2.5">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input className="input" placeholder="اسم الخدمة بالعربية" value={serviceForm.nameAr} onChange={(event) => setServiceForm({ ...serviceForm, nameAr: event.target.value })} />
+                  <input className="input" dir="ltr" placeholder="Name in English" value={serviceForm.nameEn} onChange={(event) => setServiceForm({ ...serviceForm, nameEn: event.target.value })} />
+                </div>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  <input className="input" inputMode="numeric" placeholder="المدة (دقيقة)" value={serviceForm.duration} onChange={(event) => setServiceForm({ ...serviceForm, duration: event.target.value })} />
+                  <input className="input" inputMode="decimal" placeholder="السعر" value={serviceForm.price} onChange={(event) => setServiceForm({ ...serviceForm, price: event.target.value })} />
+                  <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-[#cfdad4] bg-white px-2 py-2 text-[11.5px] font-semibold text-[#26332e]">
+                    <input type="file" className="hidden" accept="image/png,image/jpeg,image/webp" onChange={(event) => setServiceForm({ ...serviceForm, photo: event.target.files?.[0] ?? null })} />
+                    <Plus size={12} />
+                    <span className="truncate">{serviceForm.photo === null ? "صورة الخدمة" : serviceForm.photo.name}</span>
+                  </label>
+                </div>
+                <button type="button" disabled={serviceBusy} onClick={() => void createService()} className="btn btn-soft btn-sm justify-self-start">
+                  {serviceBusy ? "جارٍ الإضافة…" : "أضف الخدمة للكتالوج"}
+                </button>
+              </div>
+            ) : null}
+          </div>
+
           <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
-            الطبيب يُضاف بعضوية في المركز بصلاحية السجلات الطبية. أسبوعه وخدماته تُضبط بعد الإضافة من زر «أسبوعه»
-            ومن شاشة الخدمات والأسعار.
+            الطبيب يُضاف بعضوية في المركز بصلاحية السجلات الطبية، ويظهر في تطبيق المرضى بمجرد إضافته. أسبوعه يُضبط بعد
+            الإضافة من زر «أسبوعه».
           </p>
         </div>
       </Modal>

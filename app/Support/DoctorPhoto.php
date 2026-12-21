@@ -27,7 +27,15 @@ final class DoctorPhoto
             return null;
         }
 
+        // The centre's upload keeps the checksum of the bytes; the account's own upload
+        // does not, so its version is the moment it was replaced. Either way the address
+        // changes when the picture does, which is the whole point of it.
         $checksum = DB::table('user_avatars')->where('user_id', $userId)->value('checksum');
+
+        if (! is_string($checksum)) {
+            $stamp = DB::table('user_photos')->where('user_id', $userId)->value('updated_at');
+            $checksum = is_string($stamp) ? hash('sha256', $stamp) : null;
+        }
 
         return is_string($checksum)
             ? route('doctors.photo.show', ['doctor' => $doctorProfileId, 'v' => substr($checksum, 0, 12)])
