@@ -451,10 +451,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                           <Link
                             key={item.key}
                             href={item.href}
-                            className={`group flex items-center gap-3 rounded-lg border-s-2 px-3 py-2.5 text-[13.5px] font-semibold transition ${
-                              active
-                                ? "border-[#8ee6d1] bg-white/[.14] text-white"
-                                : "border-transparent text-[#a9c4bd] hover:border-white/20 hover:bg-white/[.05] hover:text-white"
+                            className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-semibold transition ${
+                              active ? "bg-white/[.14] text-white" : "text-[#a9c4bd] hover:bg-white/[.05] hover:text-white"
                             }`}
                           >
                             <span className={`grid size-8 place-items-center rounded-lg transition ${active ? "bg-white/[.14] text-white" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
@@ -543,7 +541,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
                 const Icon = item.icon;
                 return (
-                  <Link key={item.href} href={item.href} className={`mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[14px] font-semibold ${active ? "bg-white/[.13] text-white" : "text-[#a9c4bd]"}`}>
+                  <Link key={item.href} href={item.href} className={`mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-semibold ${active ? "bg-white/[.14] text-white" : "text-[#a9c4bd]"}`}>
                     <Icon size={18} /> {item.label}
                   </Link>
                 );
@@ -564,8 +562,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
                         <Link
                           key={item.key}
                           href={item.href}
-                          className={`mb-1 flex items-center gap-3 rounded-lg border-s-2 px-3 py-2.5 text-[14px] font-semibold ${
-                            active ? "border-[#8ee6d1] bg-white/[.14] text-white" : "border-transparent text-[#a9c4bd]"
+                          className={`mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-semibold ${
+                            active ? "bg-white/[.14] text-white" : "text-[#a9c4bd]"
                           }`}
                         >
                           <Icon size={18} /> {item.label}
