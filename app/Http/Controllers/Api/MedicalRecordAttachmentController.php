@@ -91,7 +91,7 @@ final class MedicalRecordAttachmentController extends Controller
     {
         return $this->attempt(function () use ($provider, $record, $attachment): StreamedResponse {
             $file = $this->attachments->download($provider, $record, $attachment);
-            $disk = Storage::disk('local');
+            $disk = Storage::disk($file['disk']);
 
             return response()->streamDownload(function () use ($disk, $file): void {
                 $stream = $disk->readStream($file['path']);

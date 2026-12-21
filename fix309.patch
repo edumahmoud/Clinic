@@ -1,0 +1,296 @@
+diff --git a/lang/ar-EG/app.php b/lang/ar-EG/app.php
+index f265415..3514380 100644
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -223,6 +223,7 @@
+         'done' => 'تم',
+         'problem' => 'في مشكلة',
+     ],
++    'close' => 'إغلاق',
+     'slow_action' => 'الطلب خد وقت أطول من المتوقع. لو الشاشة ما اتغيّرتش، جرّب تاني.',
+     'roles' => [
+         'patient' => 'مريض',
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index eeb31d2..6008412 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -223,6 +223,7 @@
+         'done' => 'تم',
+         'problem' => 'في مشكلة',
+     ],
++    'close' => 'إغلاق',
+     'slow_action' => 'الطلب خد وقت أطول من المتوقع. لو الشاشة ما اتغيّرتش، جرّب تاني.',
+     'roles' => [
+         'patient' => 'مريض',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index d774c4f..8d4ac25 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -223,6 +223,7 @@
+         'done' => 'Done',
+         'problem' => 'Something went wrong',
+     ],
++    'close' => 'Close',
+     'slow_action' => 'This is taking longer than it should. If the screen has not changed, try again.',
+     'roles' => [
+         'patient' => 'Patient',
+diff --git a/public/css/clinicflow.css b/public/css/clinicflow.css
+index da306c3..298e50b 100644
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -405,9 +405,9 @@ .btn:active { transform: translateY(1px); }
+ .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+ .btn[disabled] { background: var(--line-2); color: var(--muted); border-color: var(--line); }
+ 
+-/* الزر أثناء الطلب: خيط دوّار، لون باهت، ولا يقبل لمسة ثانية */
++/* الزر أثناء الطلب: خيط دوّار ولون باهت. الضغطة بتوصل للزرار دايمًا */
+ .btn[data-busy="1"], .btn[aria-busy="true"] {
+-  cursor: progress; opacity: .72; pointer-events: none; transform: none;
++  cursor: progress; opacity: .72; transform: none;
+ }
+ .btn[data-busy="1"]::after, .btn[aria-busy="true"]::after {
+   content: ""; width: 14px; height: 14px; flex: 0 0 auto; margin-inline-start: var(--s2);
+diff --git a/public/js/clinicflow.js b/public/js/clinicflow.js
+index dc29f36..f0d70f4 100644
+--- a/public/js/clinicflow.js
++++ b/public/js/clinicflow.js
+@@ -1,91 +1,6 @@
+ (() => {
+   'use strict';
+ 
+-  const RELEASE_AFTER = 15000;
+-
+-  function lock(button) {
+-    if (!button || button.dataset.busy === '1') {
+-      return;
+-    }
+-
+-    button.dataset.busy = '1';
+-    button.setAttribute('aria-busy', 'true');
+-    button.dataset.releaseTimer = String(window.setTimeout(() => {
+-      // A press that never comes back must not spin for ever in silence: the button
+-      // comes back and the screen says the wait was longer than it should be.
+-      if (button.dataset.busy === '1') {
+-        dialog(document.body.dataset.slowMessage || '', true);
+-      }
+-
+-      unlock(button);
+-    }, RELEASE_AFTER));
+-
+-    // A submit button is never disabled here. A disabled button swallows the click that
+-    // follows the press, so the form would never submit and the screen would sit busy
+-    // until the timer gave up - which is exactly what a dead button looks like. The
+-    // busy state is the mark and the pointer-events rule in the stylesheet: the press
+-    // still reaches the form, and the second press is dropped by the guard below.
+-  }
+-
+-  function unlock(button) {
+-    if (!button) {
+-      return;
+-    }
+-
+-    window.clearTimeout(Number(button.dataset.releaseTimer || 0));
+-    delete button.dataset.releaseTimer;
+-    delete button.dataset.busy;
+-    delete button.dataset.sent;
+-    button.removeAttribute('aria-busy');
+-  }
+-
+-  function unlockAll(scope) {
+-    (scope || document).querySelectorAll('[data-busy]').forEach(unlock);
+-  }
+-
+-  // A thumb on a slow connection presses before the screen answers. The first press
+-  // locks the button; every press after it is dropped here, and the server drops it
+-  // again if it ever arrives.
+-  // Every button that talks to the server locks the same way: a form's submit, a
+-  // wire:click action, a wire:submit. One pattern on every screen, so a press never
+-  // looks ignored while the request is in the air.
+-  const GUARDED = '[data-guard], button[wire\\:click], button[wire\\:submit]';
+-
+-  document.addEventListener('pointerdown', (event) => {
+-    const button = event.target.closest(GUARDED);
+-
+-    if (!button || button.disabled) {
+-      return;
+-    }
+-
+-    if (button.dataset.busy === '1') {
+-      event.preventDefault();
+-      event.stopImmediatePropagation();
+-      return;
+-    }
+-
+-    lock(button);
+-  }, true);
+-
+-  document.addEventListener('click', (event) => {
+-    const button = event.target.closest(GUARDED);
+-
+-    // A second press while the first is still in the air is dropped here, whether the
+-    // button was disabled or only marked busy.
+-    if (button && button.dataset.busy === '1' && button.dataset.sent === '1') {
+-      event.preventDefault();
+-      event.stopImmediatePropagation();
+-
+-      return;
+-    }
+-
+-    if (button) {
+-      button.dataset.sent = '1';
+-    }
+-  }, true);
+-
+-  // Every press ends when the component answers: the button comes back whether the
+-  // work succeeded, was refused, or was itself the repeat.
+   // What the server said, said once more where the eye is: the component keeps its
+   // notice in the page, and the same words are shown once in a dialog.
+   const announced = new WeakMap();
+@@ -161,12 +76,8 @@
+   }
+ 
+   function watchCommits() {
+-    window.Livewire.hook('commit', ({ component, succeed, fail }) => {
+-      succeed(() => {
+-        unlockAll(component.el);
+-        announce(component.el);
+-      });
+-      fail(() => unlockAll(component.el));
++    window.Livewire.hook('commit', ({ component, succeed }) => {
++      succeed(() => announce(component.el));
+     });
+   }
+ 
+@@ -178,21 +89,6 @@
+     document.addEventListener('livewire:init', watchCommits);
+   }
+ 
+-  // A form that is not Livewire (sign out, language) still ends.
+-  document.addEventListener('submit', (event) => {
+-    const form = event.target;
+-
+-    if (!(form instanceof HTMLFormElement) || form.closest('[wire\\:id]')) {
+-      return;
+-    }
+-
+-    const button = form.querySelector(GUARDED);
+-
+-    if (button) {
+-      lock(button);
+-    }
+-  }, true);
+-
+   // The navigation drawer below 960px.
+   function toggleNav() {
+     const shell = document.querySelector('.shell');
+@@ -216,7 +112,6 @@
+ 
+   document.addEventListener('click', (event) => {
+     if (event.target.closest('[data-nav-toggle]') || event.target.closest('[data-nav-close]')) {
+-      event.preventDefault();
+       toggleNav();
+     }
+   });
+@@ -247,8 +142,6 @@
+       return;
+     }
+ 
+-    event.preventDefault();
+-
+     const collapsed = document.documentElement.getAttribute('data-nav') !== 'collapsed';
+ 
+     try {
+diff --git a/resources/views/components/layouts/app.blade.php b/resources/views/components/layouts/app.blade.php
+index 50870f1..0e13051 100644
+--- a/resources/views/components/layouts/app.blade.php
++++ b/resources/views/components/layouts/app.blade.php
+@@ -43,8 +43,7 @@
+     @endif
+     <link rel="manifest" href="{{ asset('manifest.json') }}">
+ </head>
+-<body class="app" data-slow-message="{{ __('app.slow_action') }}"
+-      data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
++<body class="app" data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
+     {{ $slot }}
+     {{-- What an action did, said once in the middle of the screen. --}}
+     <div class="dialog-backdrop" id="dialog" hidden>
+diff --git a/resources/views/components/layouts/guest.blade.php b/resources/views/components/layouts/guest.blade.php
+index 3103929..f18bf2b 100644
+--- a/resources/views/components/layouts/guest.blade.php
++++ b/resources/views/components/layouts/guest.blade.php
+@@ -16,8 +16,7 @@
+     @endif
+     <link rel="manifest" href="{{ asset('manifest.json') }}">
+ </head>
+-<body data-slow-message="{{ __('app.slow_action') }}"
+-      data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
++<body data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
+     {{ $slot }}
+     <div class="dialog-backdrop" id="dialog" hidden>
+         <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+diff --git a/tests/Feature/Web/ActionFeedbackTest.php b/tests/Feature/Web/ActionFeedbackTest.php
+index 48dcd10..a572181 100644
+--- a/tests/Feature/Web/ActionFeedbackTest.php
++++ b/tests/Feature/Web/ActionFeedbackTest.php
+@@ -12,33 +12,51 @@
+ use Tests\TestCase;
+ 
+ /**
+- * A press says it is working, and the screen says what happened.
++ * A press is never swallowed, and the screen says what happened.
+  *
+- * The lock and the toast are one script on every screen; what a test can hold is that
+- * the page carries the host they speak through, and that the server reports its own
+- * time so a slow screen can be diagnosed rather than guessed at.
++ * The guard on the press was removed: every attempt to mark a button busy around the
++ * request left screens where nothing answered at all. What a test can hold now is that
++ * the script cancels no press and hides no button, that the page still carries the host
++ * the answer is said in, and that the server reports its own time so a slow screen can
++ * be diagnosed rather than guessed at.
+  */
+ final class ActionFeedbackTest extends TestCase
+ {
+     use RefreshDatabase;
+     use TenantFixtures;
+ 
+-    public function test_the_sign_in_page_carries_the_dialog_host_and_the_slow_message(): void
++    public function test_the_sign_in_page_carries_the_dialog_host_and_its_close_word(): void
+     {
+         $this->get('/login')
+             ->assertOk()
+             ->assertSee('id="dialog"', false)
+-            ->assertSee('data-slow-message', false);
++            ->assertSee('data-dialog-close', false)
++            ->assertDontSee('app.close', false);
+     }
+ 
+-    public function test_the_script_never_disables_the_button_it_is_waiting_on(): void
++    public function test_the_script_never_swallows_a_press(): void
+     {
+         $script = (string) file_get_contents(public_path('js/clinicflow.js'));
+ 
+-        // A disabled submit button swallows the click that follows the press: the form
+-        // never submits and every screen looks dead. The busy state is drawn, not disabled.
++        // A press the script cancels is a screen that looks dead, and a button the
++        // script disables swallows the click that follows the press. Neither is here:
++        // the request runs, and the answer is what the person sees.
++        $this->assertStringNotContainsString('preventDefault', $script);
++        $this->assertStringNotContainsString('stopImmediatePropagation', $script);
+         $this->assertStringNotContainsString('.disabled = true', $script);
+-        $this->assertStringContainsString('pointer-events: none', (string) file_get_contents(public_path('css/clinicflow.css')));
++
++        // The busy mark used to take the pointer away from the button, so the click that
++        // follows the press never reached it and the screen did nothing at all.
++        $this->assertStringNotContainsString('pointer-events', (string) file_get_contents(public_path('css/clinicflow.css')));
++    }
++
++    public function test_the_dialog_close_word_exists_in_every_language(): void
++    {
++        foreach (['ar', 'ar-EG', 'en'] as $locale) {
++            app()->setLocale($locale);
++
++            $this->assertNotSame('app.close', __('app.close'), "Missing app.close in {$locale}.");
++        }
+     }
+ 
+     public function test_every_page_reports_its_own_time_and_query_count(): void

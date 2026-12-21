@@ -17,6 +17,13 @@ Schedule::command('bookings:release-expired-holds')
     ->everyMinute()
     ->withoutOverlapping();
 
+// The doors send their own codes, so anything still waiting here is a message a
+// request could not finish. This is the net under it, and the line that makes a delay
+// visible instead of silent.
+Schedule::command('deliveries:flush')
+    ->everyMinute()
+    ->withoutOverlapping();
+
 // Committed events become in-app notifications within a minute. The row is the
 // record of the change; this only decides when it is read out.
 Schedule::command('outbox:dispatch')
@@ -26,4 +33,11 @@ Schedule::command('outbox:dispatch')
 // A replayable key lives 90 days; after that the row is dead weight.
 Schedule::command('idempotency:prune')
     ->daily()
+    ->withoutOverlapping();
+
+// A patient hears about their visit before it happens: once a day before and once two
+// hours before, unless the centre chose another rhythm. The rows the command writes are
+// what keep it to once.
+Schedule::command('appointments:send-reminders')
+    ->everyMinute()
     ->withoutOverlapping();

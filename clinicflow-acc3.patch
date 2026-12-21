@@ -1,0 +1,120 @@
+diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
+index 7624bce..10b1dc3 100644
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -4,6 +4,7 @@
+ 
+ namespace App\Livewire;
+ 
++use App\Audit\AuditLog;
+ use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use App\Services\DoctorRegistration;
+@@ -216,7 +217,7 @@ public function addMember(ProviderStaff $staff): void
+         }
+ 
+         try {
+-            $staff->add($this->provider, (string) $user->id, [
++            $member = $staff->add($this->provider, (string) $user->id, [
+                 'email' => $email,
+                 'name' => $this->memberName,
+                 'password' => $this->memberPassword,
+@@ -237,6 +238,18 @@ public function addMember(ProviderStaff $staff): void
+             }
+         }
+ 
++        // The same trail the API writes: who created which account, and what it can do.
++        (new AuditLog)->record(
++            $this->provider,
++            (string) $user->id,
++            null,
++            'member.added',
++            'provider_membership',
++            (string) ($member['id'] ?? ''),
++            [],
++            $member,
++        );
++
+         $this->notice = __('app.admin.member_added');
+         $this->memberName = '';
+         $this->memberEmail = '';
+diff --git a/app/Livewire/Concerns/GuardsRepeatedSubmission.php b/app/Livewire/Concerns/GuardsRepeatedSubmission.php
+index 0345c5a..0f810a3 100644
+--- a/app/Livewire/Concerns/GuardsRepeatedSubmission.php
++++ b/app/Livewire/Concerns/GuardsRepeatedSubmission.php
+@@ -41,10 +41,10 @@ protected function claimOnce(string $action): bool
+         $actor = Auth::guard('web')->user();
+         $actorId = $actor === null ? null : (string) $actor->getAuthIdentifier();
+ 
+-        // The first press of a freshly rendered page has no token yet, and every press
+-        // from that page carries the same absence: it is one press, however many times
+-        // the browser sends it.
+-        $token = $this->submission === '' ? 'first-press' : $this->submission;
++        // A page that has not been answered yet presses under the component's own id:
++        // it is one page, so every press it sends is one press - and two pages opened
++        // by the same person are two different ids, never one claim.
++        $token = $this->submission === '' ? $this->getId() : $this->submission;
+         $key = SubmissionGuard::key($action, $actorId, $token);
+ 
+         if (! SubmissionGuard::claim($key, $action, $actorId)) {
+diff --git a/app/Services/ProviderStaff.php b/app/Services/ProviderStaff.php
+index 34cd00c..e5d56e1 100644
+--- a/app/Services/ProviderStaff.php
++++ b/app/Services/ProviderStaff.php
+@@ -4,7 +4,6 @@
+ 
+ namespace App\Services;
+ 
+-use App\Audit\AuditLog;
+ use App\Authorization\ProviderAccess;
+ use Illuminate\Database\Query\Builder;
+ use Illuminate\Database\QueryException;
+@@ -169,27 +168,7 @@ public function add(string $providerId, string $actorId, array $attributes): arr
+             return $membershipId;
+         });
+ 
+-        $member = $this->member($providerId, $membershipId);
+-
+-        // Who joined, as whom, and on whose word: the log answers the question after
+-        // the fact, including for a link that attached somebody who already existed.
+-        (new AuditLog)->record(
+-            $providerId,
+-            $actorId,
+-            null,
+-            'member.added',
+-            'provider_membership',
+-            $membershipId,
+-            [],
+-            [
+-                'user_id' => (string) DB::table('provider_memberships')
+-                    ->where('id', $membershipId)
+-                    ->value('user_id'),
+-                'role' => $role,
+-            ],
+-        );
+-
+-        return $member;
++        return $this->member($providerId, $membershipId);
+     }
+ 
+ 
+diff --git a/tests/Feature/ProviderStaffApiTest.php b/tests/Feature/ProviderStaffApiTest.php
+index 466d320..ec9247d 100644
+--- a/tests/Feature/ProviderStaffApiTest.php
++++ b/tests/Feature/ProviderStaffApiTest.php
+@@ -85,6 +85,7 @@ public function test_adding_a_doctor_makes_them_affiliated_with_the_provider():
+         $this->authenticate($supervisor);
+ 
+         $this->postJson('/api/v1/providers/'.$provider.'/members', [
++            'user_id' => $doctorUser,
+             'email' => $email,
+             'role' => 'doctor',
+             'branch_id' => $branch,
+@@ -110,6 +111,7 @@ public function test_a_supervisor_adds_a_member_and_changes_their_role(): void
+         $this->authenticate($supervisor);
+ 
+         $created = $this->postJson('/api/v1/providers/'.$provider.'/members', [
++            'user_id' => $employee,
+             'email' => $email,
+             'role' => 'booking_employee',
+             'capabilities' => ['collection'],

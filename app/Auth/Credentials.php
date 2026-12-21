@@ -26,7 +26,7 @@ final class Credentials
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages([
-                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.',
+                'email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($key)]),
             ])->status(429);
         }
 
@@ -36,13 +36,13 @@ final class Credentials
             RateLimiter::hit($key, 60);
 
             throw ValidationException::withMessages([
-                'email' => 'The provided credentials are incorrect.',
+                'email' => __('auth.failed'),
             ]);
         }
 
         if ($user->account_status !== 'active') {
             throw ValidationException::withMessages([
-                'email' => 'This account is not active.',
+                'email' => __('auth.inactive'),
             ])->status(403);
         }
 

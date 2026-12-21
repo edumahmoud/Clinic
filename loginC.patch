@@ -1,0 +1,39 @@
+diff --git a/resources/views/livewire/login.blade.php b/resources/views/livewire/login.blade.php
+index cc75178..4d9b494 100644
+--- a/resources/views/livewire/login.blade.php
++++ b/resources/views/livewire/login.blade.php
+@@ -2,7 +2,8 @@
+     $identity = \App\Support\Branding::signInIdentity();
+     $logo = $identity['url'];
+     $position = $identity['position'];
+-    $above = $logo !== null && $position !== 'inside_card';
++    // A centre with no logo still shows its name, in the same place the logo would sit.
++    $above = $position !== 'inside_card' && ($logo !== null || $identity['name'] !== null);
+ @endphp
+ 
+ <style>
+@@ -48,7 +49,9 @@
+ <div class="signin">
+     @if ($above)
+         <div class="signin-above {{ $position === 'top_right' ? 'is-right' : ($position === 'top_left' ? 'is-left' : '') }}">
+-            <img class="signin-logo logo-{{ $identity['size'] }}" src="{{ $logo }}" alt="{{ $identity['name'] ?? '' }}">
++            @if ($logo !== null)
++                <img class="signin-logo logo-{{ $identity['size'] }}" src="{{ $logo }}" alt="{{ $identity['name'] ?? '' }}">
++            @endif
+             @if ($identity['name'] !== null)
+                 <span class="signin-name">{{ $identity['name'] }}</span>
+                 <span class="signin-kind">{{ __('app.auth.system_kind') }}</span>
+@@ -57,9 +60,11 @@
+     @endif
+ 
+     <form class="signin-card" wire:submit="signIn" novalidate>
+-        @if ($logo !== null && $position === 'inside_card')
++        @if ($position === 'inside_card' && ($logo !== null || $identity['name'] !== null))
+             <div class="signin-inside">
+-                <img class="signin-logo logo-{{ $identity['size'] }}" src="{{ $logo }}" alt="{{ $identity['name'] ?? '' }}">
++                @if ($logo !== null)
++                    <img class="signin-logo logo-{{ $identity['size'] }}" src="{{ $logo }}" alt="{{ $identity['name'] ?? '' }}">
++                @endif
+                 @if ($identity['name'] !== null)
+                     <span class="signin-name">{{ $identity['name'] }}</span>
+                 @endif

@@ -40,7 +40,7 @@ final class AppointmentController extends Controller
         $slot = DB::table('appointment_slots')->where('id', $slotId)->first();
 
         if ($slot === null) {
-            throw new NotFoundHttpException('Slot not found.');
+            throw new NotFoundHttpException(__('errors.not_found.slot'));
         }
 
         /** @var array<string, mixed> $slotRow */
@@ -50,7 +50,7 @@ final class AppointmentController extends Controller
         $patient = DB::table('patients')->where('id', $patientId)->first();
 
         if ($patient === null) {
-            throw new NotFoundHttpException('Patient not found.');
+            throw new NotFoundHttpException(__('errors.not_found.patient'));
         }
 
         /** @var array<string, mixed> $patientRow */
@@ -133,7 +133,13 @@ final class AppointmentController extends Controller
             'status' => $result->status,
             'appointment_id' => $result->appointmentId,
             'booking_reference' => $result->reference,
+            // How the visit is paid for, and whether it has been. A cash booking is
+            // confirmed and unpaid at the same moment: the money is taken at the desk.
+            'payment_method' => $this->paymentMethod($result->appointmentId),
+            'payment_status' => $this->paymentStatus($result->appointmentId),
             'reason' => $result->reason,
+            // The app shows this sentence as it is, so the server owns the wording.
+            'message' => $result->message(),
             'replayed' => $result->replayed,
         ];
 
@@ -141,6 +147,34 @@ final class AppointmentController extends Controller
             array_filter($body, static fn (mixed $value): bool => $value !== null),
             $result->httpStatus(),
         );
+    }
+
+    private function paymentMethod(?string $appointmentId): ?string
+    {
+        $method = $this->obligation($appointmentId)['payment_method'] ?? null;
+
+        return is_string($method) ? $method : null;
+    }
+
+    private function paymentStatus(?string $appointmentId): ?string
+    {
+        $state = $this->obligation($appointmentId)['state'] ?? null;
+
+        return is_string($state) ? $state : null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function obligation(?string $appointmentId): array
+    {
+        if ($appointmentId === null || $appointmentId === '') {
+            return [];
+        }
+
+        $row = DB::table('payment_obligations')->where('appointment_id', $appointmentId)->first();
+
+        return $row === null ? [] : (array) $row;
     }
 
     private function user(object $request): User
@@ -161,7 +195,7 @@ final class AppointmentController extends Controller
         $record = DB::table('appointments')->where('id', $appointmentId)->first();
 
         if ($record === null) {
-            throw new NotFoundHttpException('Appointment not found.');
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
         }
 
         /** @var array<string, mixed> $row */

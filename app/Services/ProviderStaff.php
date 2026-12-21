@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Audit\AuditLog;
+use App\Authorization\AccessCache;
 use App\Authorization\ProviderAccess;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
@@ -23,12 +27,37 @@ final class ProviderStaff
     private const PROVIDER_WIDE = '00000000-0000-0000-0000-000000000000';
 
     /**
+     * What each role can actually open, when the caller names no grants of its own.
+     *
+     * A membership alone opens nothing: the desk asks for `operations` on the branch and
+     * the money inside it asks for `finance`, so a receptionist created without those
+     * grants holds an account that cannot sign in to any screen. The screen that hires
+     * somebody is about the person, not about a list of strings, so the defaults live
+     * here, where both doors (the screen and the API) meet.
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const DEFAULT_CAPABILITIES = [
+        'provider_supervisor' => [],
+        'booking_employee' => ['operations', 'finance'],
+        'doctor' => ['clinical'],
+    ];
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function members(string $providerId): array
     {
         $memberships = DB::table('provider_memberships as m')
             ->join('users as u', 'u.id', '=', 'm.user_id')
+            ->leftJoin('doctor_profiles as d', 'd.user_id', '=', 'm.user_id')
+            // A doctor's specialty is the clinic's own list, held on the affiliation:
+            // the team list names it next to the doctor, so it comes with the row.
+            ->leftJoin('doctor_affiliations as a', function ($join) use ($providerId): void {
+                $join->on('a.doctor_profile_id', '=', 'd.id')
+                    ->where('a.provider_id', '=', $providerId);
+            })
+            ->leftJoin('specialties as sp', 'sp.id', '=', 'a.specialty_id')
             ->where('m.provider_id', $providerId)
             ->orderBy('u.name')
             ->get([
@@ -39,6 +68,9 @@ final class ProviderStaff
                 'm.ends_at',
                 'u.name',
                 'u.email',
+                'd.license_number',
+                'm.job_title',
+                'sp.name as specialty',
             ]);
 
         $ids = $memberships->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
@@ -62,6 +94,9 @@ final class ProviderStaff
                     'name' => (string) $member['name'],
                     'email' => (string) $member['email'],
                 ],
+                'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
+                'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
+                'specialty' => $member['specialty'] === null ? null : (string) $member['specialty'],
                 'status' => (string) $member['status'],
                 'roles' => $roles[$id] ?? [],
                 'capabilities' => $capabilities[$id] ?? [],
@@ -72,19 +107,83 @@ final class ProviderStaff
     }
 
     /**
-     * @param  array{email?: string|null, user_id?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null}  $attributes
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, job_title?: string|null, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
      * @return array<string, mixed>
      */
     public function add(string $providerId, string $actorId, array $attributes): array
     {
-        $userId = $this->resolveUser($attributes);
         $branchId = $this->resolveBranch($providerId, $attributes['branch_id'] ?? null);
         $role = $attributes['role'];
-        $capabilities = array_values(array_unique($attributes['capabilities'] ?? []));
 
+        // The job title is what the clinic calls the post - reception, call centre, or a
+        // name of its own. The role stays one: what a person may do is the role's, and
+        // the title only says what they are called.
+        $jobTitle = $role === 'booking_employee'
+            ? trim((string) ($attributes['job_title'] ?? ''))
+            : '';
+
+        if ($role === 'booking_employee' && $jobTitle === '') {
+            $jobTitle = 'استقبال';
+        }
+        // The role's defaults are the supervisor's to hand out: a delegate holding only
+        // the `staff` capability hires the person, and the supervisor who delegated adds
+        // the grants. Applying the defaults for the delegate too would hand them
+        // authority the delegation never gave.
+        $isSupervisor = (new ProviderAccess($actorId))->hasRole($providerId, 'provider_supervisor');
+
+        $capabilities = array_values(array_unique(
+            $attributes['capabilities'] ?? ($isSupervisor ? self::DEFAULT_CAPABILITIES[$role] ?? [] : [])
+        ));
+
+        // What the caller may grant is decided before anything is written, and the
+        // account the grant would land on is created inside the same transaction: a
+        // delegate who may not grant this role cannot create the account that holds it,
+        // and a refused membership leaves no account behind.
         $this->assertActorMayGrant($providerId, $actorId, $role, $capabilities);
 
-        $membershipId = DB::transaction(function () use ($providerId, $actorId, $userId, $branchId, $role, $capabilities): string {
+        // Whether this request names the account it attaches, or is only an address that
+        // happens to match one.
+        $address = Str::lower(trim((string) ($attributes['email'] ?? '')));
+        $addressHasAccount = $address !== ''
+            && DB::table('users')->where('email', $address)->exists();
+        $linksExplicitly = isset($attributes['user_id']) || ! empty($attributes['confirm_link']);
+
+        // A delegate attaches an account that already exists. Only a supervisor may
+        // bring a new account into being, because the password of a new account is
+        // typed by the person creating it - which would let a delegate mint a login of
+        // their own and hand it authority.
+        if (! $isSupervisor && $this->wouldCreateAccount($attributes)) {
+            throw new StaffRefused('supervisor_required', 403);
+        }
+
+        // And nobody hands out authority they do not hold: a delegate may pass on only
+        // what they themselves have.
+        if (! $isSupervisor) {
+            $access = new ProviderAccess($actorId);
+
+            foreach ($capabilities as $capability) {
+                if (! $access->hasCapability($providerId, $capability)) {
+                    throw new StaffRefused('capability_not_held', 403);
+                }
+            }
+        }
+
+        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly, $jobTitle): string {
+            $userId = $this->resolveOrCreateUser($attributes);
+
+            // Nobody grants themselves anything, including by pointing a grant at the
+            // account they are already signed in as.
+            if ($userId === $actorId) {
+                throw new StaffRefused('self_change', 403);
+            }
+
+            // The administration registers people; it does not attach them. An address
+            // that already carries an account is somebody's login, so the hire stops
+            // here and says so rather than reusing a stranger's account.
+            if ($addressHasAccount && ! $linksExplicitly) {
+                throw new StaffRefused('email_taken', 409);
+            }
+
             $existing = DB::table('provider_memberships')
                 ->where('provider_id', $providerId)
                 ->where('user_id', $userId)
@@ -103,6 +202,7 @@ final class ProviderStaff
                 'provider_id' => $providerId,
                 'user_id' => $userId,
                 'status' => 'active',
+                'job_title' => $jobTitle === '' ? null : $jobTitle,
                 'starts_at' => $now,
                 'invited_by_user_id' => $actorId,
                 'created_at' => $now,
@@ -127,7 +227,7 @@ final class ProviderStaff
      * reactivated in place: the schema's unique key covers revoked rows too, so a
      * re-grant updates rather than inserts.
      *
-     * @param  array{role?: string|null, capabilities?: array<int, string>|null}  $attributes
+     * @param  array{role?: string|null, capabilities?: array<int, string>|null, name?: string|null, email?: string|null, license?: string|null}  $attributes
      * @return array<string, mixed>
      */
     public function update(string $providerId, string $membershipId, string $actorId, array $attributes): array
@@ -172,6 +272,12 @@ final class ProviderStaff
                 }
             }
 
+            $profile = array_intersect_key($attributes, array_flip(['name', 'email', 'license']));
+
+            if ($profile !== []) {
+                $this->updateProfile((string) $membership['user_id'], $profile);
+            }
+
             if ($capabilities !== null) {
                 DB::table('provider_capability_assignments')
                     ->where('provider_id', $providerId)
@@ -188,6 +294,117 @@ final class ProviderStaff
         });
 
         return $this->member($providerId, $membershipId);
+    }
+
+    /**
+     * The three fields a manager corrects on a person: the name the clinic calls them,
+     * the address they sign in with, and the syndicate number that makes a doctor one.
+     *
+     * An address is unique across accounts, so moving onto a used one is refused rather
+     * than merged: two people signing in as one account is not an edit. The syndicate
+     * number is only meaningful for someone who has a doctor profile, so correcting it on
+     * anyone else is refused instead of silently stored nowhere.
+     *
+     * @param  array{name?: string|null, email?: string|null, license?: string|null}  $profile
+     */
+    private function updateProfile(string $userId, array $profile): void
+    {
+        $update = [];
+
+        $name = isset($profile['name']) ? trim((string) $profile['name']) : null;
+
+        if ($name !== null && $name !== '') {
+            $update['name'] = $name;
+        }
+
+        $email = isset($profile['email']) ? Str::lower(trim((string) $profile['email'])) : null;
+
+        if ($email !== null && $email !== '') {
+            $taken = DB::table('users')
+                ->where('email', $email)
+                ->where('id', '<>', $userId)
+                ->exists();
+
+            if ($taken) {
+                throw new StaffRefused('email_taken', 409);
+            }
+
+            $update['email'] = $email;
+        }
+
+        if ($update !== []) {
+            $update['updated_at'] = now();
+
+            DB::table('users')->where('id', $userId)->update($update);
+        }
+
+        $license = isset($profile['license']) ? trim((string) $profile['license']) : null;
+
+        if ($license === null || $license === '') {
+            return;
+        }
+
+        if (DB::table('doctor_profiles')->where('user_id', $userId)->doesntExist()) {
+            throw new StaffRefused('license_not_doctor', 409);
+        }
+
+        $taken = DB::table('doctor_profiles')
+            ->where('license_number', $license)
+            ->where('user_id', '<>', $userId)
+            ->exists();
+
+        if ($taken) {
+            throw new StaffRefused('license_taken', 409);
+        }
+
+        DB::table('doctor_profiles')
+            ->where('user_id', $userId)
+            ->update(['license_number' => $license, 'updated_at' => now()]);
+    }
+
+    /**
+     * The visits a member still has ahead of them.
+     *
+     * This is what a manager has to see before suspending somebody: the visits stay
+     * confirmed, so the count and the dates are the decision, not a footnote.
+     *
+     * @return array<int, array{id: string, starts_at: string, patient: string}>
+     */
+    public function upcomingAppointments(string $providerId, string $membershipId): array
+    {
+        $userId = DB::table('provider_memberships')
+            ->where('provider_id', $providerId)
+            ->where('id', $membershipId)
+            ->value('user_id');
+
+        if ($userId === null) {
+            throw new StaffRefused('membership_not_found', 404);
+        }
+
+        $doctorProfileId = DB::table('doctor_profiles')
+            ->where('user_id', (string) $userId)
+            ->value('id');
+
+        if ($doctorProfileId === null) {
+            return [];
+        }
+
+        return DB::table('appointments as a')
+            ->leftJoin('patients as p', 'p.id', '=', 'a.patient_id')
+            ->leftJoin('users as u', 'u.id', '=', 'p.user_id')
+            ->where('a.provider_id', $providerId)
+            ->where('a.doctor_profile_id', (string) $doctorProfileId)
+            ->whereIn('a.status', ['pending_approval', 'awaiting_payment', 'confirmed', 'checked_in'])
+            ->where('a.starts_at', '>=', now())
+            ->orderBy('a.starts_at')
+            ->limit(50)
+            ->get(['a.id', 'a.starts_at', 'u.name as patient_name'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) $row->id,
+                'starts_at' => (string) $row->starts_at,
+                'patient' => (string) ($row->patient_name ?? ''),
+            ])
+            ->all();
     }
 
     /**
@@ -216,6 +433,23 @@ final class ProviderStaff
                 ->where('provider_id', $providerId)
                 ->where('id', $membershipId)
                 ->update(['status' => 'suspended', 'updated_at' => now()]);
+
+            // A suspended doctor must stop receiving new bookings, so the offerings they
+            // are sold through leave the marketplace with them. The visits already booked
+            // stay confirmed: they are the clinic's to move, not to erase.
+            $doctorProfileId = DB::table('doctor_profiles')
+                ->where('user_id', (string) $membership['user_id'])
+                ->value('id');
+
+            if ($doctorProfileId !== null) {
+                // `paused` is the schema's word for an offering that is not on sale but
+                // still holds its history; `retired` would read as deleted.
+                DB::table('doctor_service_branches')
+                    ->where('provider_id', $providerId)
+                    ->where('doctor_profile_id', (string) $doctorProfileId)
+                    ->where('status', 'active')
+                    ->update(['status' => 'paused', 'updated_at' => now()]);
+            }
         });
 
         return $this->member($providerId, $membershipId);
@@ -252,6 +486,80 @@ final class ProviderStaff
     }
 
     /**
+     * A temporary password the administration hands over in person.
+     *
+     * The manager reads it once and the account is held to the change screen at the
+     * next sign-in, exactly like a new hire, so the password that was read out loud is
+     * not the one the member keeps. Tokens issued under the old password are dropped:
+     * they belong to whoever held the password that just stopped working.
+     *
+     * The trail is written here rather than by the caller, because both doors into this
+     * operation (the screen and the API) must leave the same line behind.
+     *
+     * @return array{temporary_password: string, member: array<string, mixed>}
+     */
+    public function resetPassword(string $providerId, string $membershipId, string $actorId): array
+    {
+        $temporary = $this->temporaryPassword();
+
+        $userId = DB::transaction(function () use ($providerId, $membershipId, $actorId, $temporary): string {
+            $membership = $this->lockedMembership($providerId, $membershipId);
+
+            $this->assertActorMayTouchTarget($providerId, $actorId, $membershipId);
+
+            $userId = (string) $membership['user_id'];
+
+            DB::table('users')->where('id', $userId)->update([
+                'password' => Hash::make($temporary),
+                'password_change_required' => true,
+                'updated_at' => now(),
+            ]);
+
+            DB::table('personal_access_tokens')->where('tokenable_id', $userId)->delete();
+
+            return $userId;
+        });
+
+        (new AuditLog)->record(
+            $providerId,
+            $actorId,
+            null,
+            'member.password_reset',
+            'provider_membership',
+            $membershipId,
+            [],
+            ['user_id' => $userId, 'password_change_required' => true],
+        );
+
+        return [
+            'temporary_password' => $temporary,
+            'member' => $this->member($providerId, $membershipId),
+        ];
+    }
+
+    /**
+     * Twelve characters in three groups, from an alphabet with no look-alikes, so the
+     * password can be read out across a desk without a second question.
+     */
+    private function temporaryPassword(): string
+    {
+        $alphabet = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $groups = [];
+
+        for ($group = 0; $group < 3; $group++) {
+            $chunk = '';
+
+            for ($i = 0; $i < 4; $i++) {
+                $chunk .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+            }
+
+            $groups[] = $chunk;
+        }
+
+        return implode('-', $groups);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function member(string $providerId, string $membershipId): array
@@ -266,24 +574,95 @@ final class ProviderStaff
     }
 
     /**
-     * @param  array{email?: string|null, user_id?: string|null}  $attributes
+     * Whether this request would create an account rather than attach an existing one.
+     *
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null}  $attributes
      */
-    private function resolveUser(array $attributes): string
+    private function wouldCreateAccount(array $attributes): bool
     {
-        $query = DB::table('users')->select('id');
-
         if (isset($attributes['user_id'])) {
-            $id = $query->where('id', $attributes['user_id'])->value('id');
-        } else {
-            $email = Str::lower((string) ($attributes['email'] ?? ''));
-            $id = $query->where('email', $email)->value('id');
+            return false;
         }
 
-        if ($id === null) {
+        $email = Str::lower(trim((string) ($attributes['email'] ?? '')));
+
+        if ($email === '') {
+            return false;
+        }
+
+        return DB::table('users')->where('email', $email)->doesntExist();
+    }
+
+    /**
+     * The account a membership is written for: one that already exists, or one this
+     * call creates with the name and the temporary password the manager supplied.
+     *
+     * A manager hiring a receptionist or a doctor usually has no account to point at,
+     * so the address alone is enough when a name and a password come with it. The
+     * account is written with `password_change_required`, which holds it to the one
+     * screen that replaces that password: the manager knows it, and must not keep
+     * knowing it. Nothing here can grant platform authority - only a membership and
+     * its role are written.
+     *
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null}  $attributes
+     */
+    private function resolveOrCreateUser(array $attributes): string
+    {
+        if (isset($attributes['user_id'])) {
+            $id = DB::table('users')->where('id', (string) $attributes['user_id'])->value('id');
+
+            if ($id === null) {
+                throw new StaffRefused('user_not_found', 404);
+            }
+
+            return (string) $id;
+        }
+
+        $email = Str::lower(trim((string) ($attributes['email'] ?? '')));
+        $existing = DB::table('users')->where('email', $email)->value('id');
+
+        if ($existing !== null) {
+            return (string) $existing;
+        }
+
+        $name = trim((string) ($attributes['name'] ?? ''));
+        $password = (string) ($attributes['password'] ?? '');
+
+        // An address nobody holds is a new account only when the caller brings the
+        // name and the password that will carry it. Without them the address still
+        // resolves to nothing, and the invitation layer that would have carried it
+        // does not exist yet.
+        if ($name === '' || $password === '') {
             throw new StaffRefused('user_not_found', 404);
         }
 
-        return (string) $id;
+        $id = (string) Str::uuid();
+        $now = now();
+
+        // The number rides on the account unproved: the member proves it on the first
+        // sign-in, which is what `phone_verified_at` records.
+        $phone = $attributes['phone'] ?? null;
+
+        try {
+            DB::table('users')->insert([
+                'id' => $id,
+                'name' => $name,
+                'email' => $email,
+                'phone' => $phone,
+                'password' => Hash::make($password),
+                'account_status' => 'active',
+                'password_change_required' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        } catch (QueryException) {
+            // Two managers created the same address at once; the unique key refused
+            // the second write, and the second caller is told to look again rather
+            // than being handed somebody else's account silently.
+            throw new StaffRefused('email_taken', 409);
+        }
+
+        return $id;
     }
 
     private function resolveBranch(string $providerId, ?string $branchId): ?string
@@ -473,6 +852,8 @@ final class ProviderStaff
             return;
         }
 
+        app(AccessCache::class)->flush();
+
         DB::table('provider_role_assignments')->insert([
             'id' => (string) Str::uuid(),
             'provider_id' => $providerId,
@@ -518,6 +899,8 @@ final class ProviderStaff
 
                 continue;
             }
+
+            app(AccessCache::class)->flush();
 
             DB::table('provider_capability_assignments')->insert([
                 'id' => (string) Str::uuid(),

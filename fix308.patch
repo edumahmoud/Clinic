@@ -1,0 +1,63 @@
+diff --git a/app/Livewire/FirstSignIn.php b/app/Livewire/FirstSignIn.php
+index 5ebc03a..238bc76 100644
+--- a/app/Livewire/FirstSignIn.php
++++ b/app/Livewire/FirstSignIn.php
+@@ -192,10 +192,10 @@ public function render(): mixed
+     /**
+      * Whether this screen owes the number before the code.
+      *
+-     * The clinic makes the account, so a member may arrive with no number at all: on the
+-     * web the first sign-in asks for it, because a number that answers a code is what
+-     * proves the person holding the account is the person who was hired. The app's own
+-     * contract is unchanged: this is the web's step, not a new rule on the account.
++     * The clinic makes the account, so it can arrive with no number at all. On the web
++     * the first sign-in asks for it every time: a number that answers a code is what
++     * proves the person holding the account is the person who was hired. A patient never
++     * signs in here - the app is their door - so this can never hold a patient back.
+      */
+     private function owesNumber(User $user, AccountOnboarding $onboarding): bool
+     {
+@@ -203,20 +203,7 @@ private function owesNumber(User $user, AccountOnboarding $onboarding): bool
+             return true;
+         }
+ 
+-        if ((string) $user->phone !== '') {
+-            return false;
+-        }
+-
+-        $userId = (string) $user->id;
+-
+-        return DB::table('provider_memberships')
+-            ->where('user_id', $userId)
+-            ->where('status', 'active')
+-            ->exists()
+-            || DB::table('platform_role_assignments')
+-                ->where('user_id', $userId)
+-                ->where('status', 'active')
+-                ->exists();
++        return (string) $user->phone === '';
+     }
+ 
+     private function user(): User
+diff --git a/tests/Feature/Web/FirstSignInTest.php b/tests/Feature/Web/FirstSignInTest.php
+index 8aab75f..d885a45 100644
+--- a/tests/Feature/Web/FirstSignInTest.php
++++ b/tests/Feature/Web/FirstSignInTest.php
+@@ -103,13 +103,15 @@ public function test_the_password_step_is_refused_while_the_number_has_not_answe
+         $this->assertTrue(Hash::check(self::TEMPORARY, (string) $fresh->password));
+     }
+ 
+-    public function test_an_account_with_no_number_opens_on_the_password_step(): void
++    public function test_an_account_with_no_number_opens_on_the_number_step(): void
+     {
+         $user = $this->heldAccount(null);
+ 
+         $this->actingAs($user);
+ 
+-        Livewire::test(FirstSignIn::class)->assertSet('step', 'password');
++        // The number is the first step on the web even when the account carries none:
++        // the clinic made the account, so the number is the person's to give.
++        Livewire::test(FirstSignIn::class)->assertSet('step', 'phone');
+     }
+ 
+     public function test_a_member_with_no_number_is_asked_for_one_and_it_is_kept(): void

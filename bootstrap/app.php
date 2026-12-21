@@ -4,22 +4,34 @@ declare(strict_types=1);
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureGate;
+use App\Http\Middleware\EnsurePasswordIsFresh;
+use App\Http\Middleware\EnsurePhoneIsVerified;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureProviderAccess;
 use App\Http\Middleware\EnsureProviderAudit;
 use App\Http\Middleware\EnsureProviderCapability;
 use App\Http\Middleware\EnsureProviderReports;
 use App\Http\Middleware\EnsureProviderStaff;
+use App\Http\Middleware\FlushPendingDeliveries;
+use App\Http\Middleware\ResolveCentreSlug;
+use App\Http\Middleware\ServerTiming;
 use App\Http\Middleware\SetLocale;
+use App\Support\TrustedProxies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        // The API is served at /api/v1: the `api` prefix plus the `v1` group inside
+        // routes/api.php. Vercel is the one exception, and it says so itself: the
+        // platform rewrites /api/v1 to /v1 before the request reaches this application
+        // and sets VERCEL in the environment, so there the prefix is already gone.
         api: __DIR__.'/../routes/api.php',
+        apiPrefix: env('VERCEL') ? '' : 'api',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -29,25 +41,33 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         // The language the person chose in the session is the language of the page.
-        $middleware->web(append: [SetLocale::class]);
+        $middleware->web(append: [ResolveCentreSlug::class, SetLocale::class]);
+
+        // How long the request took and how much of it was the database, in the header
+        // the browser's network panel already reads.
+        $middleware->web(append: [ServerTiming::class]);
+
+        // The outbox is drained by an ordinary request when a message has waited past
+        // its grace period; the cron gets the first chance, this is the second.
+        $middleware->api(append: [FlushPendingDeliveries::class]);
 
         // Behind a load balancer the request's scheme and client address only arrive in
         // the forwarded headers, and a cookie that is not marked Secure in production is
         // a cookie a plain-http request can carry. Proxies are named explicitly: trusting
-        // every address would let any client claim any scheme.
-        $proxies = (string) env('TRUSTED_PROXIES', '');
+        // every address would let any client claim any scheme. On Vercel the platform is
+        // the only way in, so it is trusted by default there - see TrustedProxies.
+        $proxies = TrustedProxies::at(env('TRUSTED_PROXIES'), (bool) env('VERCEL'));
 
-        if (trim($proxies) !== '') {
-            $middleware->trustProxies(at: array_values(array_filter(array_map(
-                'trim',
-                explode(',', $proxies),
-            ))));
+        if ($proxies !== []) {
+            $middleware->trustProxies(at: $proxies);
         }
 
         // `account.active` is applied right after auth:sanctum on every authenticated
         // route, so the user is resolved before the account is checked.
         $middleware->alias([
             'account.active' => EnsureAccountIsActive::class,
+            'phone.verified' => EnsurePhoneIsVerified::class,
+            'password.fresh' => EnsurePasswordIsFresh::class,
             'provider.access' => EnsureProviderAccess::class,
             'provider.staff' => EnsureProviderStaff::class,
             'provider.capability' => EnsureProviderCapability::class,
@@ -61,4 +81,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson(),
         );
+
+        // One short line per failure, so a host that keeps only the end of a log still
+        // names the exception: the class, the message, and where it was thrown.
+        $exceptions->report(function (Throwable $error): void {
+            Log::error('FAIL '.get_class($error).': '.$error->getMessage().' @ '.$error->getFile().':'.$error->getLine());
+        });
     })->create();

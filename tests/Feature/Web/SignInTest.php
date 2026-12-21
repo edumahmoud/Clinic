@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
+use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
@@ -22,6 +23,7 @@ use Tests\TestCase;
 final class SignInTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantFixtures;
 
     public function test_a_valid_password_starts_the_session_and_opens_the_workspace(): void
     {
@@ -52,7 +54,7 @@ final class SignInTest extends TestCase
             ->set('email', 'nobody@example.test')
             ->set('password', 'not-the-password')
             ->call('signIn')
-            ->assertHasErrors(['email' => 'The provided credentials are incorrect.']);
+            ->assertHasErrors(['email' => __('auth.failed')]);
 
         $this->assertFalse(Auth::guard('web')->check());
     }
@@ -66,9 +68,45 @@ final class SignInTest extends TestCase
             ->set('email', 'desk@example.test')
             ->set('password', 'correct-horse-battery')
             ->call('signIn')
-            ->assertHasErrors(['email' => 'This account is not active.']);
+            ->assertHasErrors(['email' => __('auth.inactive')]);
 
         $this->assertFalse(Auth::guard('web')->check());
+    }
+
+    public function test_a_wrong_password_answers_in_arabic_and_in_english(): void
+    {
+        $this->makeAccount('desk@example.test', 'correct-horse-battery');
+
+        // The person picked Arabic, so the refusal is an Arabic sentence on an Arabic
+        // screen, not an English one left over from the framework.
+        app()->setLocale('ar');
+
+        Livewire::test(Login::class)
+            ->set('email', 'desk@example.test')
+            ->set('password', 'not-the-password')
+            ->call('signIn')
+            ->assertHasErrors(['email' => 'البريد الإلكتروني أو كلمة المرور غير صحيحة.']);
+
+        app()->setLocale('en');
+
+        Livewire::test(Login::class)
+            ->set('email', 'desk@example.test')
+            ->set('password', 'not-the-password')
+            ->call('signIn')
+            ->assertHasErrors(['email' => 'The provided credentials are incorrect.']);
+    }
+
+    public function test_an_empty_field_answers_in_the_language_the_person_picked(): void
+    {
+        // The framework's own rules speak the same language: no English "required"
+        // sentence lands on the Arabic screen.
+        app()->setLocale('ar');
+
+        Livewire::test(Login::class)
+            ->set('email', '')
+            ->set('password', '')
+            ->call('signIn')
+            ->assertHasErrors(['email' => 'البريد الإلكتروني مطلوب.']);
     }
 
     public function test_the_sign_in_screen_is_where_a_guest_is_sent(): void
@@ -91,13 +129,20 @@ final class SignInTest extends TestCase
         $this->get('/locale/fr')->assertNotFound();
     }
 
+    /**
+     * A team account: the web signs in the clinic's people, so the fixture is one.
+     */
     private function makeAccount(string $email, string $password): User
     {
-        return User::query()->create([
+        $user = User::query()->create([
             'name' => 'Front desk',
             'email' => $email,
             'password' => Hash::make($password),
             'account_status' => 'active',
         ]);
+
+        $this->makeMembership($this->makeProvider(), (string) $user->id);
+
+        return $user;
     }
 }

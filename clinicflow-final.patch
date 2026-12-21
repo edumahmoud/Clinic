@@ -1,0 +1,281 @@
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index 855abb0..ffed936 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -236,6 +236,9 @@ private function session(User $user, ?object $patient, int $status = 200): JsonR
+             'patient' => $patient === null ? null : [
+                 'id' => (string) $patient->id,
+                 'display_name' => (string) $patient->display_name,
++                // The account picture, so a signed-in app draws the face it already
++                // has instead of asking for the profile again.
++                'photo_url' => $this->photoUrl(((array) $patient)['photo_url'] ?? null),
+             ],
+         ], $status);
+     }
+@@ -245,6 +248,16 @@ private function session(User $user, ?object $patient, int $status = 200): JsonR
+      * says nothing about which part of a sign-in was wrong, and nothing about whether
+      * the number has an account.
+      */
++    /** The stored path as a URL the app can load, or null when there is no picture. */
++    private function photoUrl(mixed $path): ?string
++    {
++        if (! is_string($path) || $path === '') {
++            return null;
++        }
++
++        return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
++    }
++
+     private function messageFor(string $reason): string
+     {
+         return match ($reason) {
+diff --git a/app/Http/Controllers/Api/PatientProfileController.php b/app/Http/Controllers/Api/PatientProfileController.php
+index 08ce604..1b58407 100644
+--- a/app/Http/Controllers/Api/PatientProfileController.php
++++ b/app/Http/Controllers/Api/PatientProfileController.php
+@@ -155,7 +155,7 @@ public function uploadPhoto(Request $request): JsonResponse
+         }
+ 
+         $request->validate([
+-            'photo' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:4096'],
++            'photo' => ['required', 'image', 'mimes:jpeg,jpg,png,webp', 'max:2048'],
+         ]);
+ 
+         $file = $request->file('photo');
+@@ -190,6 +190,61 @@ public function uploadPhoto(Request $request): JsonResponse
+         return response()->json($this->payload($user->fresh() ?? $user, $fresh));
+     }
+ 
++    /**
++     * The app's own shape for the picture: `{photo_url}` and nothing else.
++     *
++     * The app posts one file and reads one field; the profile payload it also reads
++     * carries the same URL under `patient`.
++     */
++    public function storePhoto(Request $request): JsonResponse
++    {
++        $answer = $this->uploadPhoto($request);
++
++        return response()->json(['photo_url' => $answer->getData(true)['patient']['photo_url'] ?? null], $answer->getStatusCode());
++    }
++
++    /** Clearing is the same shape, with null: the app draws its own placeholder. */
++    public function destroyPhoto(Request $request): JsonResponse
++    {
++        $answer = $this->deletePhoto($request);
++
++        return response()->json(['photo_url' => null], $answer->getStatusCode());
++    }
++
++    /**
++     * Take the picture off the account.
++     *
++     * The app draws its own placeholder when the answer is null, so clearing is a
++     * successful answer and not an error: the row and the file both go.
++     */
++    public function deletePhoto(Request $request): JsonResponse
++    {
++        $user = $this->user($request);
++
++        $patient = $this->profiles->forUser((string) $user->id);
++
++        if ($patient === null) {
++            return response()->json(['reason' => 'patient_profile_not_found'], 404);
++        }
++
++        /** @var array<string, mixed> $row */
++        $row = (array) $patient;
++        $previous = $row['photo_url'] ?? null;
++
++        DB::table('patients')->where('id', (string) $row['id'])->update([
++            'photo_url' => null,
++            'updated_at' => now(),
++        ]);
++
++        if (is_string($previous) && $previous !== '' && ! str_starts_with($previous, 'http')) {
++            Storage::disk('public')->delete($previous);
++        }
++
++        $fresh = $this->profiles->forUser((string) $user->id);
++
++        return response()->json($this->payload($user->fresh() ?? $user, $fresh));
++    }
++
+     /**
+      * Prove the new number and move the login onto it.
+      */
+diff --git a/routes/api.php b/routes/api.php
+index a04f841..0604664 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -298,10 +298,14 @@
+         // The sign-in phone moves only after the new number proves itself: the request
+         // asks for a code, and this confirms it. The route carries the credential
+         // throttle because the code it accepts is a credential.
+-        // The account picture: the patient's own file, replaced rather than collected.
+-        Route::post('patient/profile/photo', [PatientProfileController::class, 'uploadPhoto'])
++        // The account picture: one route in, one shape out. The patient posts one file
++        // and reads `{photo_url}`; the same URL rides along in the profile payload.
++        Route::post('auth/patient/photo', [PatientProfileController::class, 'storePhoto'])
+             ->middleware('throttle:30,1')
+-            ->name('patient.profile.photo');
++            ->name('auth.patient.photo.store');
++
++        Route::delete('auth/patient/photo', [PatientProfileController::class, 'destroyPhoto'])
++            ->name('auth.patient.photo.destroy');
+ 
+         Route::post('patient/profile/phone', [PatientProfileController::class, 'confirmPhone'])
+             ->middleware('throttle:auth')
+diff --git a/scripts/smoke-journey/run.sh b/scripts/smoke-journey/run.sh
+index fc729d4..19e2008 100755
+--- a/scripts/smoke-journey/run.sh
++++ b/scripts/smoke-journey/run.sh
+@@ -263,6 +263,80 @@ field "counts" "$(printf '%s' "$BODY" | jq -c '.counts')"
+ field "no_show_rate" "$(jqf '.no_show_rate')"
+ field "cancellation_rate" "$(jqf '.cancellation_rate')"
+ 
++# --- the booking race -------------------------------------------------------------
++#
++# One slot, twenty callers, two doors: the patient's own token and the clinic's. They
++# are fired together, before any answer is read, so they meet at the same row. What
++# the run proves is the promise the product makes: exactly one of them gets the
++# appointment, every other one is told why, and the slot ends with one appointment.
++step "twenty callers race for one slot (patient app and front desk together)"
++call GET "/api/v1/marketplace/offerings/${OFFERING_ID}/availability?from=${FROM}&to=${TO}" "$PATIENT_TOKEN"
++RACE_SLOT="$(printf '%s' "$BODY" | jq -r --arg taken "$SLOT_ONE" '[.slots[] | select(.id != $taken)][0].id // empty')"
++field "slot under race" "$RACE_SLOT"
++
++if [ -n "$RACE_SLOT" ]; then
++  rm -f /tmp/race-*.json /tmp/race-*.status
++  for i in $(seq 1 20); do
++    if [ $((i % 2)) -eq 0 ]; then race_token="$PATIENT_TOKEN"; else race_token="$CLINIC_TOKEN"; fi
++    (
++      curl -sS -o "/tmp/race-${i}.json" -w '%{http_code}' -X POST "${BASE_URL}/api/v1/appointments" \
++        -H "Authorization: Bearer ${race_token}" -H 'Accept: application/json' \
++        -H 'Content-Type: application/json' \
++        -H "Idempotency-Key: race-${SUFFIX}-${i}" \
++        -d "{\"slot_id\":\"${RACE_SLOT}\",\"patient_id\":\"${PATIENT_ID}\"}" \
++        > "/tmp/race-${i}.status" 2>/dev/null
++    ) &
++  done
++  wait
++
++  RACE_OK=0
++  printf '   %-3s %-12s %-6s %-26s %s\n' "#" "source" "http" "reason" "appointment"
++  for i in $(seq 1 20); do
++    if [ $((i % 2)) -eq 0 ]; then race_source="patient-app"; else race_source="front-desk"; fi
++    race_http="$(cat "/tmp/race-${i}.status" 2>/dev/null || echo 000)"
++    race_reason="$(jq -r '.reason // "-"' "/tmp/race-${i}.json" 2>/dev/null || echo '-')"
++    race_id="$(jq -r '.appointment_id // "-"' "/tmp/race-${i}.json" 2>/dev/null || echo '-')"
++    if [ "$race_http" = "201" ] || [ "$race_http" = "200" ]; then RACE_OK=$((RACE_OK + 1)); fi
++    printf '   %-3s %-12s %-6s %-26s %s\n' "$i" "$race_source" "$race_http" "$race_reason" "$race_id"
++  done
++  field "callers that got an appointment" "$RACE_OK"
++
++  rm -f /tmp/same-*.json /tmp/same-*.status
++  for i in 1 2; do
++    (
++      curl -sS -o "/tmp/same-${i}.json" -w '%{http_code}' -X POST "${BASE_URL}/api/v1/appointments" \
++        -H "Authorization: Bearer ${PATIENT_TOKEN}" -H 'Accept: application/json' \
++        -H 'Content-Type: application/json' \
++        -H "Idempotency-Key: same-${SUFFIX}-${i}" \
++        -d "{\"slot_id\":\"${RACE_SLOT}\",\"patient_id\":\"${PATIENT_ID}\"}" \
++        > "/tmp/same-${i}.status" 2>/dev/null
++    ) &
++  done
++  wait
++
++  printf '   %-3s %-12s %-6s %-26s %s\n' "#" "same-phone" "http" "reason" "appointment"
++  for i in 1 2; do
++    printf '   %-3s %-12s %-6s %-26s %s\n' "$i" "same-phone" \
++      "$(cat "/tmp/same-${i}.status" 2>/dev/null || echo 000)" \
++      "$(jq -r '.reason // "-"' "/tmp/same-${i}.json" 2>/dev/null || echo '-')" \
++      "$(jq -r '.appointment_id // "-"' "/tmp/same-${i}.json" 2>/dev/null || echo '-')"
++  done
++
++  php -r '
++    require "vendor/autoload.php";
++    $app = require "bootstrap/app.php";
++    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
++    $slot = $argv[1];
++    $appointment = Illuminate\Support\Facades\DB::table("appointments")->where("slot_id", $slot)->value("id");
++    echo json_encode([
++      "appointments_for_slot" => Illuminate\Support\Facades\DB::table("appointments")->where("slot_id", $slot)->count(),
++      "live_reservations" => Illuminate\Support\Facades\DB::table("appointment_reservations")->where("slot_id", $slot)->whereIn("state", ["active_hold", "active_approval_request", "confirmed"])->count(),
++      "occupancy_blocks" => Illuminate\Support\Facades\DB::table("doctor_occupancy_blocks")->where("appointment_id", $appointment)->count(),
++      "slot_status" => Illuminate\Support\Facades\DB::table("appointment_slots")->where("id", $slot)->value("status"),
++    ], JSON_UNESCAPED_SLASHES), PHP_EOL;
++  ' "$RACE_SLOT" | sed 's/^/   rows: /'
++fi
++
+ printf '\n== SUMMARY\n'
+ field "steps" "$STEP"
+ field "unexpected statuses" "$FAILURES"
+diff --git a/tests/Feature/PatientServerFixesTest.php b/tests/Feature/PatientServerFixesTest.php
+index 4f67b80..e5ae6f2 100644
+--- a/tests/Feature/PatientServerFixesTest.php
++++ b/tests/Feature/PatientServerFixesTest.php
+@@ -170,7 +170,7 @@ public function test_the_patient_can_put_a_picture_on_the_account(): void
+         $this->makePatient($userId);
+         $this->authenticate($userId);
+ 
+-        $response = $this->post('/api/v1/patient/profile/photo', [
++        $response = $this->post('/api/v1/auth/patient/photo', [
+             'photo' => UploadedFile::fake()->image('me.jpg', 600, 600),
+         ], ['Accept' => 'application/json']);
+ 
+@@ -181,11 +181,43 @@ public function test_the_patient_can_put_a_picture_on_the_account(): void
+         $this->assertIsString($stored);
+         $this->assertStringStartsWith('patient-photos/', (string) $stored);
+         Storage::disk('public')->assertExists((string) $stored);
+-        $this->assertStringContainsString('/storage/'.$stored, (string) $response->json('patient.photo_url'));
++        $this->assertStringContainsString('/storage/'.$stored, (string) $response->json('photo_url'));
+ 
+         $this->getJson('/api/v1/patient/profile')
+             ->assertOk()
+-            ->assertJsonPath('patient.photo_url', $response->json('patient.photo_url'));
++            ->assertJsonPath('patient.photo_url', $response->json('photo_url'));
++    }
++
++    public function test_the_app_photo_route_uploads_and_clears_the_picture(): void
++    {
++        Storage::fake('public');
++
++        $userId = $this->makeUser();
++        $this->makePatient($userId);
++        $this->authenticate($userId);
++
++        $uploaded = $this->post('/api/v1/auth/patient/photo', [
++            'photo' => UploadedFile::fake()->image('face.png', 400, 400),
++        ], ['Accept' => 'application/json'])->assertOk();
++
++        // The app's contract: one field in, `{photo_url}` out.
++        $url = (string) $uploaded->json('photo_url');
++
++        $this->assertNotSame('', $url);
++
++        // Signing in answers with the picture field too, so a fresh account reads null
++        // rather than having to guess whether the field exists.
++        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01007654321'])->json('demo_code');
++        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01007654321', 'code' => $code])
++            ->assertOk()
++            ->assertJsonPath('patient.photo_url', null);
++
++        $cleared = $this->deleteJson('/api/v1/auth/patient/photo', [], ['Accept' => 'application/json'])
++            ->assertOk()
++            ->assertJsonPath('photo_url', null);
++
++        $this->assertNull($cleared->json('photo_url'));
++        $this->assertNull(DB::table('patients')->where('user_id', $userId)->value('photo_url'));
+     }
+ 
+     public function test_a_file_that_is_not_a_picture_is_refused(): void
+@@ -196,7 +228,7 @@ public function test_a_file_that_is_not_a_picture_is_refused(): void
+         $this->makePatient($userId);
+         $this->authenticate($userId);
+ 
+-        $this->post('/api/v1/patient/profile/photo', [
++        $this->post('/api/v1/auth/patient/photo', [
+             'photo' => UploadedFile::fake()->create('cv.pdf', 40, 'application/pdf'),
+         ], ['Accept' => 'application/json'])->assertStatus(422);
+     }

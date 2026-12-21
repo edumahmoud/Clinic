@@ -1,0 +1,1323 @@
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -398,16 +398,44 @@
+                 (new DoctorRegistration)->register($doctorUserId, $license);
+             }
+ 
+-            $specialtyId = $this->resolveSpecialty();
++            // The affiliation is recorded here rather than by the staff service: that
++            // service records it only for a profile that already exists, and the web
++            // flow registers the profile a line above. One place, one row.
++            $doctorProfileId = $doctorUserId === ''
++                ? null
++                : DB::table('doctor_profiles')->where('user_id', $doctorUserId)->value('id');
+ 
+-            if ($specialtyId !== null && $doctorUserId !== '') {
+-                $doctorProfileId = DB::table('doctor_profiles')->where('user_id', $doctorUserId)->value('id');
++            if (is_string($doctorProfileId)) {
++                $specialtyId = $this->resolveSpecialty();
++                $existing = DB::table('doctor_affiliations')
++                    ->where('provider_id', $this->provider)
++                    ->where('doctor_profile_id', $doctorProfileId)
++                    ->value('id');
++                $now = now();
+ 
+-                if (is_string($doctorProfileId)) {
++                if (is_string($existing)) {
+                     DB::table('doctor_affiliations')
+                         ->where('provider_id', $this->provider)
+-                        ->where('doctor_profile_id', $doctorProfileId)
+-                        ->update(['specialty_id' => $specialtyId, 'updated_at' => now()]);
++                        ->where('id', $existing)
++                        ->update([
++                            'status' => 'active',
++                            'verification_status' => 'verified',
++                            'specialty_id' => $specialtyId,
++                            'updated_at' => $now,
++                        ]);
++                } else {
++                    DB::table('doctor_affiliations')->insert([
++                        'id' => (string) Str::uuid(),
++                        'provider_id' => $this->provider,
++                        'doctor_profile_id' => $doctorProfileId,
++                        'branch_id' => null,
++                        'specialty_id' => $specialtyId,
++                        'status' => 'active',
++                        'verification_status' => 'verified',
++                        'starts_at' => $now,
++                        'created_at' => $now,
++                        'updated_at' => $now,
++                    ]);
+                 }
+             }
+         }
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -20,6 +20,7 @@
+ use App\Livewire\PlatformBootstrap;
+ use App\Livewire\ReceptionDesk;
+ use App\Livewire\ScheduleEditor;
++use App\Livewire\TreatmentPlanScreen;
+ use App\Livewire\WorkspaceHome;
+ use Illuminate\Support\Facades\Auth;
+ use Illuminate\Support\Facades\DB;
+@@ -121,6 +122,9 @@
+ 
+     Route::get('app/doctor/{provider}', DoctorPanel::class)->name('doctor.panel');
+ 
++    // The plan a doctor opens after the examination, for one patient.
++    Route::get('app/doctor/{provider}/patients/{patient}/plan', TreatmentPlanScreen::class)->name('doctor.plan');
++
+     // What a doctor did in a period: the doctor's own figures, and the manager's view of
+     // any doctor in the centre. One component, one query, the same numbers.
+     Route::get('app/stats/{provider}/{doctor?}', DoctorStatistics::class)->name('stats');
+--- a/app/Livewire/DoctorPanel.php
++++ b/app/Livewire/DoctorPanel.php
+@@ -55,6 +55,7 @@
+             ->limit(100)
+             ->get([
+                 'a.id',
++                'a.patient_id',
+                 'a.booking_reference',
+                 'a.status',
+                 'a.starts_at',
+@@ -72,6 +73,7 @@
+ 
+                 return [
+                     'id' => (string) $data['id'],
++                    'patient_id' => (string) $data['patient_id'],
+                     'reference' => (string) $data['booking_reference'],
+                     'status' => (string) $data['status'],
+                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
+--- a/resources/views/livewire/doctor-panel.blade.php
++++ b/resources/views/livewire/doctor-panel.blade.php
+@@ -72,6 +72,7 @@
+                                     </x-ui.badge>
+                                 </td>
+                                 <td class="cell-actions">
++                                    <a class="btn btn-secondary btn-sm" href="{{ route('doctor.plan', ['provider' => $provider, 'patient' => $appointment['patient_id']]) }}">{{ __('app.plan.open_for') }}</a>
+                                     @if ($appointment['status'] === 'completed')
+                                         <a class="btn btn-secondary btn-sm" href="{{ route('doctor.record', ['provider' => $provider, 'appointment' => $appointment['id']]) }}">{{ __('app.doctor.next_view') }}</a>
+                                     @elseif ($appointment['status'] === 'in_progress')
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -455,6 +455,60 @@
+         'entries' => 'عدد الحركات',
+         'empty' => 'لا توجد حركات مالية في هذه الفترة.',
+     ],
++    'plan' => [
++        'title' => 'خطة العلاج',
++        'hint' => 'الدكتور هو اللي بيفتح الخطة ويحدد بنودها بعد الكشف. مفيش موافقة من المريض.',
++        'one' => 'خطة',
++        'open' => 'افتح خطة',
++        'open_for' => 'خطة العلاج',
++        'opened' => 'اتفتحت الخطة.',
++        'empty' => 'مفيش خطة للمريض ده لسه.',
++        'no_items' => 'الخطة لسه من غير بنود.',
++        'no_open_plan' => 'افتح خطة الأول، وبعدها ضيف البنود.',
++        'add_item' => 'إضافة بند',
++        'item_added' => 'أُضيف البند.',
++        'item_saved' => 'اتحفظت حالة البند.',
++        'service' => 'الخدمة',
++        'pick_service' => 'اختر الخدمة',
++        'tooth' => 'السن أو المنطقة',
++        'price' => 'السعر',
++        'sessions' => 'الجلسات',
++        'item' => 'البند',
++        'pick_item' => 'اختر البند',
++        'link' => 'ربط',
++        'linked' => 'مرتبط ببند',
++        'visit_linked' => 'الزيارة اتربطت بالبند، من غير أي مبلغ جديد.',
++        'visits' => 'زيارات المريض',
++        'no_visits' => 'مفيش زيارات قادمة للمريض ده.',
++        'visit_date' => 'الزيارة',
++        'start' => 'ابدأ',
++        'finish' => 'خلّص',
++        'statuses' => [
++            'draft' => 'مسودة',
++            'active' => 'مفتوحة',
++            'completed' => 'مكتملة',
++            'cancelled' => 'ملغاة',
++        ],
++        'item_statuses' => [
++            'planned' => 'مخطط',
++            'in_progress' => 'جاري',
++            'completed' => 'تم',
++            'cancelled' => 'ملغي',
++        ],
++        'refusals' => [
++            'doctor_not_affiliated' => 'الدكتور ده مش تابع للمركز.',
++            'patient_not_found' => 'المريض غير موجود.',
++            'branch_not_found' => 'الفرع غير موجود.',
++            'plan_not_found' => 'الخطة غير موجودة.',
++            'plan_closed' => 'الخطة مقفولة، مينفعش نضيف بنود عليها.',
++            'service_not_found' => 'الخدمة غير موجودة.',
++            'item_not_found' => 'البند غير موجود.',
++            'item_status_unknown' => 'حالة البند غير معروفة.',
++            'plan_status_unknown' => 'حالة الخطة غير معروفة.',
++            'appointment_not_found' => 'الزيارة غير موجودة.',
++            'appointment_not_on_plan' => 'الزيارة دي لمريض أو دكتور تاني.',
++        ],
++    ],
+     'booking' => [
+         'how' => 'كيف يعمل الحجز؟',
+         'how_1' => 'اختر الخدمة والطبيب من الجدول.',
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -455,6 +455,60 @@
+         'entries' => 'عدد الحركات',
+         'empty' => 'لا توجد حركات مالية في هذه الفترة.',
+     ],
++    'plan' => [
++        'title' => 'خطة العلاج',
++        'hint' => 'الدكتور هو اللي بيفتح الخطة ويحدد بنودها بعد الكشف. مفيش موافقة من المريض.',
++        'one' => 'خطة',
++        'open' => 'افتح خطة',
++        'open_for' => 'خطة العلاج',
++        'opened' => 'الخطة اتفتحت.',
++        'empty' => 'المريض ده لسه ملهوش خطة.',
++        'no_items' => 'الخطة لسه فاضية.',
++        'no_open_plan' => 'افتح خطة الأول وبعدين ضيف البنود.',
++        'add_item' => 'إضافة بند',
++        'item_added' => 'أُضيف البند.',
++        'item_saved' => 'حالة البند اتغيرت.',
++        'service' => 'الخدمة',
++        'pick_service' => 'اختر الخدمة',
++        'tooth' => 'السن أو المنطقة',
++        'price' => 'السعر',
++        'sessions' => 'الجلسات',
++        'item' => 'البند',
++        'pick_item' => 'اختر البند',
++        'link' => 'ربط',
++        'linked' => 'مرتبط ببند',
++        'visit_linked' => 'الزيارة اتربطت بالبند، من غير أي مبلغ جديد.',
++        'visits' => 'زيارات المريض',
++        'no_visits' => 'مفيش زيارات قادمة للمريض ده.',
++        'visit_date' => 'الزيارة',
++        'start' => 'ابدأ',
++        'finish' => 'خلّص',
++        'statuses' => [
++            'draft' => 'مسودة',
++            'active' => 'مفتوحة',
++            'completed' => 'مكتملة',
++            'cancelled' => 'ملغاة',
++        ],
++        'item_statuses' => [
++            'planned' => 'مخطط',
++            'in_progress' => 'جاري',
++            'completed' => 'تم',
++            'cancelled' => 'ملغي',
++        ],
++        'refusals' => [
++            'doctor_not_affiliated' => 'الدكتور ده مش تابع للمركز.',
++            'patient_not_found' => 'المريض غير موجود.',
++            'branch_not_found' => 'الفرع غير موجود.',
++            'plan_not_found' => 'الخطة غير موجودة.',
++            'plan_closed' => 'الخطة مقفولة، مينفعش نضيف بنود عليها.',
++            'service_not_found' => 'الخدمة غير موجودة.',
++            'item_not_found' => 'البند غير موجود.',
++            'item_status_unknown' => 'حالة البند غير معروفة.',
++            'plan_status_unknown' => 'حالة الخطة غير معروفة.',
++            'appointment_not_found' => 'الزيارة غير موجودة.',
++            'appointment_not_on_plan' => 'الزيارة دي لمريض أو دكتور تاني.',
++        ],
++    ],
+     'booking' => [
+         'how' => 'الحجز بيمشي إزاي؟',
+         'how_1' => 'اختار الخدمة والدكتور من الجدول.',
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -451,6 +451,60 @@
+         'entries' => 'Entries',
+         'empty' => 'No ledger entries in this period.',
+     ],
++    'plan' => [
++        'title' => 'Treatment plan',
++        'hint' => 'The doctor opens the plan and sets its items after the examination. The patient agrees to nothing here.',
++        'one' => 'Plan',
++        'open' => 'Open a plan',
++        'open_for' => 'Treatment plan',
++        'opened' => 'The plan was opened.',
++        'empty' => 'This patient has no plan yet.',
++        'no_items' => 'The plan has no items yet.',
++        'no_open_plan' => 'Open a plan first, then add its items.',
++        'add_item' => 'Add an item',
++        'item_added' => 'The item was added.',
++        'item_saved' => 'The item was saved.',
++        'service' => 'Service',
++        'pick_service' => 'Pick a service',
++        'tooth' => 'Tooth or area',
++        'price' => 'Price',
++        'sessions' => 'Visits',
++        'item' => 'Item',
++        'pick_item' => 'Pick an item',
++        'link' => 'Link',
++        'linked' => 'Linked to an item',
++        'visit_linked' => 'The visit is linked to the item, with no new charge.',
++        'visits' => 'The patient visits',
++        'no_visits' => 'This patient has no upcoming visits.',
++        'visit_date' => 'Visit',
++        'start' => 'Start',
++        'finish' => 'Finish',
++        'statuses' => [
++            'draft' => 'Draft',
++            'active' => 'Open',
++            'completed' => 'Completed',
++            'cancelled' => 'Cancelled',
++        ],
++        'item_statuses' => [
++            'planned' => 'Planned',
++            'in_progress' => 'In progress',
++            'completed' => 'Done',
++            'cancelled' => 'Cancelled',
++        ],
++        'refusals' => [
++            'doctor_not_affiliated' => 'That doctor does not work at this clinic.',
++            'patient_not_found' => 'The patient was not found.',
++            'branch_not_found' => 'The branch was not found.',
++            'plan_not_found' => 'The plan was not found.',
++            'plan_closed' => 'The plan is closed, so no items can be added.',
++            'service_not_found' => 'The service was not found.',
++            'item_not_found' => 'The item was not found.',
++            'item_status_unknown' => 'That item state is not one we know.',
++            'plan_status_unknown' => 'That plan state is not one we know.',
++            'appointment_not_found' => 'The visit was not found.',
++            'appointment_not_on_plan' => 'That visit belongs to another patient or doctor.',
++        ],
++    ],
+     'booking' => [
+         'how' => 'How does booking work?',
+         'how_1' => 'Pick the service and the doctor from the table.',
+--- /dev/null
++++ b/database/migrations/2026_12_20_000058_create_treatment_plans.php
+@@ -0,0 +1,132 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * The plan a doctor opens after an examination, and the items that plan is made of.
++ *
++ * The item is the unit of sale: it carries the price agreed when it was added, the
++ * number of visits it takes, and its own state. A follow-up visit is an appointment
++ * pointed at an item (`appointments.plan_item_id`), which is why a session costs
++ * nothing of its own. A patient agrees to nothing here: the plan is the doctor's
++ * decision, and the patient sees it only when they have an account.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('treatment_plans', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->char('patient_id', 36);
++            $table->char('doctor_profile_id', 36);
++            $table->char('branch_id', 36)->nullable();
++            $table->string('status', 20)->default('active');
++            $table->char('opened_by_user_id', 36)->nullable();
++            $table->dateTime('opened_at', 6);
++            $table->string('notes', 500)->nullable();
++            $table->dateTime('created_at', 6)->nullable();
++            $table->dateTime('updated_at', 6)->nullable();
++
++            $table->unique(['provider_id', 'id'], 'treatment_plans_provider_id_id_unique');
++            $table->index(['provider_id', 'patient_id'], 'treatment_plans_patient_index');
++            $table->index(['provider_id', 'doctor_profile_id'], 'treatment_plans_doctor_index');
++
++            $table->foreign('provider_id', 'treatment_plans_provider_foreign')
++                ->references('id')
++                ->on('providers')
++                ->restrictOnDelete();
++            $table->foreign('patient_id', 'treatment_plans_patient_foreign')
++                ->references('id')
++                ->on('patients')
++                ->restrictOnDelete();
++            $table->foreign('doctor_profile_id', 'treatment_plans_doctor_foreign')
++                ->references('id')
++                ->on('doctor_profiles')
++                ->restrictOnDelete();
++            $table->foreign(['provider_id', 'branch_id'], 'treatment_plans_branch_foreign')
++                ->references(['provider_id', 'id'])
++                ->on('branches')
++                ->restrictOnDelete();
++            $table->foreign('opened_by_user_id', 'treatment_plans_opened_by_foreign')
++                ->references('id')
++                ->on('users')
++                ->restrictOnDelete();
++        });
++
++        DB::statement(
++            "ALTER TABLE `treatment_plans` ADD CONSTRAINT `treatment_plans_status_chk`
++             CHECK (`status` IN ('draft', 'active', 'completed', 'cancelled'))"
++        );
++
++        Schema::create('treatment_plan_items', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->char('plan_id', 36);
++            $table->char('provider_service_id', 36);
++            // Free text on purpose: a tooth number, a quadrant, or a sentence.
++            $table->string('tooth_area', 60)->nullable();
++            // The price agreed when the item was added, in integer minor units.
++            $table->bigInteger('price_minor');
++            $table->char('currency', 3)->default('EGP');
++            $table->unsignedSmallInteger('sessions')->default(1);
++            $table->string('status', 20)->default('planned');
++            $table->unsignedInteger('sort_order')->default(0);
++            $table->dateTime('created_at', 6)->nullable();
++            $table->dateTime('updated_at', 6)->nullable();
++
++            $table->unique(['provider_id', 'id'], 'treatment_plan_items_provider_id_id_unique');
++            $table->index(['provider_id', 'plan_id'], 'treatment_plan_items_plan_index');
++
++            $table->foreign(['provider_id', 'plan_id'], 'treatment_plan_items_plan_foreign')
++                ->references(['provider_id', 'id'])
++                ->on('treatment_plans')
++                ->cascadeOnDelete();
++            $table->foreign(['provider_id', 'provider_service_id'], 'treatment_plan_items_service_foreign')
++                ->references(['provider_id', 'id'])
++                ->on('provider_services')
++                ->restrictOnDelete();
++        });
++
++        DB::statement(
++            "ALTER TABLE `treatment_plan_items` ADD CONSTRAINT `treatment_plan_items_status_chk`
++             CHECK (`status` IN ('planned', 'in_progress', 'completed', 'cancelled'))"
++        );
++        DB::statement(
++            'ALTER TABLE `treatment_plan_items` ADD CONSTRAINT `treatment_plan_items_price_chk`
++             CHECK (`price_minor` >= 0 AND `currency` = UPPER(`currency`) AND CHAR_LENGTH(`currency`) = 3)'
++        );
++        DB::statement(
++            'ALTER TABLE `treatment_plan_items` ADD CONSTRAINT `treatment_plan_items_sessions_chk`
++             CHECK (`sessions` BETWEEN 1 AND 60)'
++        );
++
++        Schema::table('appointments', function (Blueprint $table): void {
++            // Nullable: a first visit belongs to no item, a follow-up session belongs
++            // to exactly one.
++            $table->char('plan_item_id', 36)->nullable()->after('offering_id');
++            $table->index(['provider_id', 'plan_item_id'], 'appointments_plan_item_index');
++            $table->foreign(['provider_id', 'plan_item_id'], 'appointments_plan_item_foreign')
++                ->references(['provider_id', 'id'])
++                ->on('treatment_plan_items')
++                ->restrictOnDelete();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('appointments', function (Blueprint $table): void {
++            $table->dropForeign('appointments_plan_item_foreign');
++            $table->dropIndex('appointments_plan_item_index');
++            $table->dropColumn('plan_item_id');
++        });
++
++        Schema::dropIfExists('treatment_plan_items');
++        Schema::dropIfExists('treatment_plans');
++    }
++};
+--- /dev/null
++++ b/app/Services/TreatmentPlans.php
+@@ -0,0 +1,209 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Services;
++
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use InvalidArgumentException;
++
++/**
++ * The doctor's treatment plan: opening one after an examination, adding the items it
++ * is made of, and pointing a follow-up visit at an item.
++ *
++ * The item is the unit of sale. Its price is copied from the centre's list price when
++ * the doctor does not set one, and it never changes afterwards: a session that adds
++ * work is a new item, not a rewritten one. Every write is scoped by provider id, so an
++ * id from another tenant is refused rather than honoured.
++ */
++final class TreatmentPlans
++{
++    /**
++     * @return string The plan id.
++     */
++    public function open(string $providerId, string $patientId, string $doctorProfileId, ?string $branchId, string $actorId, ?string $notes = null): string
++    {
++        $affiliated = DB::table('doctor_affiliations')
++            ->where('provider_id', $providerId)
++            ->where('doctor_profile_id', $doctorProfileId)
++            ->where('status', 'active')
++            ->exists();
++
++        if (! $affiliated) {
++            throw new InvalidArgumentException('doctor_not_affiliated');
++        }
++
++        if (! DB::table('patients')->where('id', $patientId)->exists()) {
++            throw new InvalidArgumentException('patient_not_found');
++        }
++
++        if ($branchId !== null) {
++            $branchExists = DB::table('branches')
++                ->where('provider_id', $providerId)
++                ->where('id', $branchId)
++                ->exists();
++
++            if (! $branchExists) {
++                throw new InvalidArgumentException('branch_not_found');
++            }
++        }
++
++        $id = (string) Str::uuid();
++        $now = now();
++
++        DB::table('treatment_plans')->insert([
++            'id' => $id,
++            'provider_id' => $providerId,
++            'patient_id' => $patientId,
++            'doctor_profile_id' => $doctorProfileId,
++            'branch_id' => $branchId,
++            'status' => 'active',
++            'opened_by_user_id' => $actorId,
++            'opened_at' => $now,
++            'notes' => $notes,
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        return $id;
++    }
++
++    /**
++     * @param  array<string, mixed>  $attributes
++     * @return string The item id.
++     */
++    public function addItem(string $providerId, string $planId, array $attributes): string
++    {
++        $planRow = DB::table('treatment_plans')
++            ->where('provider_id', $providerId)
++            ->where('id', $planId)
++            ->first(['id', 'status']);
++
++        if ($planRow === null) {
++            throw new InvalidArgumentException('plan_not_found');
++        }
++
++        /** @var array<string, mixed> $plan */
++        $plan = (array) $planRow;
++
++        if (in_array((string) $plan['status'], ['completed', 'cancelled'], true)) {
++            throw new InvalidArgumentException('plan_closed');
++        }
++
++        $serviceRow = DB::table('provider_services')
++            ->where('provider_id', $providerId)
++            ->where('id', (string) $attributes['provider_service_id'])
++            ->first(['id', 'list_price_minor', 'currency', 'default_sessions']);
++
++        if ($serviceRow === null) {
++            throw new InvalidArgumentException('service_not_found');
++        }
++
++        /** @var array<string, mixed> $service */
++        $service = (array) $serviceRow;
++
++        // The agreed price: what the doctor typed, else the centre's list price, else
++        // nothing owed. The number is fixed here and never follows the catalogue again.
++        $price = $attributes['price_minor'] ?? $service['list_price_minor'];
++        $sessions = $attributes['sessions'] ?? $service['default_sessions'];
++
++        $id = (string) Str::uuid();
++        $now = now();
++
++        DB::table('treatment_plan_items')->insert([
++            'id' => $id,
++            'provider_id' => $providerId,
++            'plan_id' => $planId,
++            'provider_service_id' => (string) $service['id'],
++            'tooth_area' => isset($attributes['tooth_area']) ? (string) $attributes['tooth_area'] : null,
++            'price_minor' => $price === null ? 0 : (int) $price,
++            'currency' => (string) ($service['currency'] ?? 'EGP'),
++            'sessions' => $sessions === null ? 1 : (int) $sessions,
++            'status' => 'planned',
++            'sort_order' => (int) DB::table('treatment_plan_items')->where('provider_id', $providerId)->where('plan_id', $planId)->count(),
++            'created_at' => $now,
++            'updated_at' => $now,
++        ]);
++
++        return $id;
++    }
++
++    public function setItemStatus(string $providerId, string $itemId, string $status): void
++    {
++        if (! in_array($status, ['planned', 'in_progress', 'completed', 'cancelled'], true)) {
++            throw new InvalidArgumentException('item_status_unknown');
++        }
++
++        $updated = DB::table('treatment_plan_items')
++            ->where('provider_id', $providerId)
++            ->where('id', $itemId)
++            ->update(['status' => $status, 'updated_at' => now()]);
++
++        if ($updated === 0) {
++            throw new InvalidArgumentException('item_not_found');
++        }
++    }
++
++    public function setStatus(string $providerId, string $planId, string $status): void
++    {
++        if (! in_array($status, ['draft', 'active', 'completed', 'cancelled'], true)) {
++            throw new InvalidArgumentException('plan_status_unknown');
++        }
++
++        $updated = DB::table('treatment_plans')
++            ->where('provider_id', $providerId)
++            ->where('id', $planId)
++            ->update(['status' => $status, 'updated_at' => now()]);
++
++        if ($updated === 0) {
++            throw new InvalidArgumentException('plan_not_found');
++        }
++    }
++
++    /**
++     * Points a visit at a plan item: the session is the item's, so it carries no price
++     * of its own and creates no new obligation.
++     */
++    public function attachAppointment(string $providerId, string $appointmentId, string $planItemId): void
++    {
++        $itemRow = DB::table('treatment_plan_items as i')
++            ->join('treatment_plans as p', function ($join): void {
++                $join->on('p.id', '=', 'i.plan_id')->on('p.provider_id', '=', 'i.provider_id');
++            })
++            ->where('i.provider_id', $providerId)
++            ->where('i.id', $planItemId)
++            ->first(['i.id', 'p.patient_id', 'p.doctor_profile_id']);
++
++        if ($itemRow === null) {
++            throw new InvalidArgumentException('item_not_found');
++        }
++
++        /** @var array<string, mixed> $item */
++        $item = (array) $itemRow;
++
++        $appointmentRow = DB::table('appointments')
++            ->where('provider_id', $providerId)
++            ->where('id', $appointmentId)
++            ->first(['id', 'patient_id', 'doctor_profile_id']);
++
++        if ($appointmentRow === null) {
++            throw new InvalidArgumentException('appointment_not_found');
++        }
++
++        /** @var array<string, mixed> $appointment */
++        $appointment = (array) $appointmentRow;
++
++        // A visit belongs to the item only when it is the same patient and the same
++        // doctor: the plan is theirs, and nobody else's session is charged to it.
++        if ((string) $appointment['patient_id'] !== (string) $item['patient_id']
++            || (string) $appointment['doctor_profile_id'] !== (string) $item['doctor_profile_id']) {
++            throw new InvalidArgumentException('appointment_not_on_plan');
++        }
++
++        DB::table('appointments')
++            ->where('provider_id', $providerId)
++            ->where('id', $appointmentId)
++            ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
++    }
++}
+--- /dev/null
++++ b/app/Livewire/TreatmentPlanScreen.php
+@@ -0,0 +1,358 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Livewire;
++
++use App\Models\User;
++use App\Services\TreatmentPlans;
++use App\Support\Display;
++use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Facades\DB;
++use InvalidArgumentException;
++use Livewire\Attributes\Layout;
++use Livewire\Component;
++
++/**
++ * The doctor's plan for one patient: what was decided after the examination, what each
++ * item costs, and which visit belongs to which item.
++ *
++ * The screen is the doctor's alone. It reads and writes through TreatmentPlans, so the
++ * price snapshot, the closed plan and the tenant scoping are the service's rules, not
++ * the screen's.
++ */
++#[Layout('components.layouts.app')]
++final class TreatmentPlanScreen extends Component
++{
++    public string $provider = '';
++
++    public string $patient = '';
++
++    public ?string $notice = null;
++
++    public ?string $refusal = null;
++
++    public string $itemServiceId = '';
++
++    public string $itemTooth = '';
++
++    public string $itemPrice = '';
++
++    public string $itemSessions = '';
++
++    /**
++     * Which item each visit is pointed at, keyed by appointment id.
++     *
++     * @var array<string, string>
++     */
++    public array $linkChoice = [];
++
++    public function mount(string $provider, string $patient): void
++    {
++        $this->provider = $provider;
++        $this->patient = $patient;
++
++        if ($this->doctorProfileId() === null) {
++            abort(403, 'doctor_profile_required');
++        }
++    }
++
++    public function openPlan(TreatmentPlans $plans): void
++    {
++        $this->notice = null;
++        $this->refusal = null;
++
++        $user = Auth::guard('web')->user();
++        $doctorId = $this->doctorProfileId();
++
++        if (! $user instanceof User || $doctorId === null) {
++            abort(403);
++        }
++
++        try {
++            $plans->open($this->provider, $this->patient, $doctorId, $this->branchId(), (string) $user->id);
++        } catch (InvalidArgumentException $refused) {
++            $this->refusal = __('app.plan.refusals.'.$refused->getMessage());
++
++            return;
++        }
++
++        $this->notice = __('app.plan.opened');
++    }
++
++    public function addItem(TreatmentPlans $plans): void
++    {
++        $this->notice = null;
++        $this->refusal = null;
++
++        $this->validate([
++            'itemServiceId' => ['required', 'string', 'uuid'],
++            'itemTooth' => ['nullable', 'string', 'max:60'],
++            'itemPrice' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
++            'itemSessions' => ['nullable', 'integer', 'min:1', 'max:60'],
++        ]);
++
++        $planId = $this->openPlanId();
++
++        if ($planId === null) {
++            $this->refusal = __('app.plan.no_open_plan');
++
++            return;
++        }
++
++        try {
++            $plans->addItem($this->provider, $planId, [
++                'provider_service_id' => $this->itemServiceId,
++                'tooth_area' => trim($this->itemTooth) === '' ? null : trim($this->itemTooth),
++                'price_minor' => trim($this->itemPrice) === '' ? null : (int) round(((float) $this->itemPrice) * 100),
++                'sessions' => trim($this->itemSessions) === '' ? null : (int) $this->itemSessions,
++            ]);
++        } catch (InvalidArgumentException $refused) {
++            $this->refusal = __('app.plan.refusals.'.$refused->getMessage());
++
++            return;
++        }
++
++        $this->notice = __('app.plan.item_added');
++        $this->itemServiceId = '';
++        $this->itemTooth = '';
++        $this->itemPrice = '';
++        $this->itemSessions = '';
++    }
++
++    public function setItemStatus(string $itemId, string $status, TreatmentPlans $plans): void
++    {
++        $this->notice = null;
++        $this->refusal = null;
++
++        try {
++            $plans->setItemStatus($this->provider, $itemId, $status);
++        } catch (InvalidArgumentException $refused) {
++            $this->refusal = __('app.plan.refusals.'.$refused->getMessage());
++
++            return;
++        }
++
++        $this->notice = __('app.plan.item_saved');
++    }
++
++    /**
++     * A follow-up visit is the item's session: the visit is pointed at the item, and no
++     * price is created for it.
++     */
++    public function linkAppointment(string $appointmentId, TreatmentPlans $plans): void
++    {
++        $this->notice = null;
++        $this->refusal = null;
++
++        $itemId = $this->linkChoice[$appointmentId] ?? '';
++
++        if (! is_string($itemId) || $itemId === '') {
++            $this->refusal = __('app.plan.pick_item');
++
++            return;
++        }
++
++        try {
++            $plans->attachAppointment($this->provider, $appointmentId, $itemId);
++        } catch (InvalidArgumentException $refused) {
++            $this->refusal = __('app.plan.refusals.'.$refused->getMessage());
++
++            return;
++        }
++
++        $this->notice = __('app.plan.visit_linked');
++    }
++
++    public function render(): mixed
++    {
++        $doctorId = $this->doctorProfileId();
++        $timezone = $this->branchTimezone();
++
++        $patientRow = DB::table('patients')->where('id', $this->patient)->first(['display_name', 'phone']);
++        /** @var array<string, mixed> $patient */
++        $patient = $patientRow === null ? [] : (array) $patientRow;
++
++        $planRows = DB::table('treatment_plans')
++            ->where('provider_id', $this->provider)
++            ->where('patient_id', $this->patient)
++            ->where('doctor_profile_id', (string) $doctorId)
++            ->orderByDesc('opened_at')
++            ->get(['id', 'status', 'opened_at', 'notes'])
++            ->all();
++
++        $plans = [];
++
++        foreach ($planRows as $planRow) {
++            /** @var array<string, mixed> $row */
++            $row = (array) $planRow;
++
++            $itemRows = DB::table('treatment_plan_items as i')
++                ->leftJoin('provider_services as s', 's.id', '=', 'i.provider_service_id')
++                ->where('i.provider_id', $this->provider)
++                ->where('i.plan_id', (string) $row['id'])
++                ->orderBy('i.sort_order')
++                ->get([
++                    'i.id',
++                    'i.tooth_area',
++                    'i.price_minor',
++                    'i.currency',
++                    'i.sessions',
++                    'i.status',
++                    's.name_ar as service_name',
++                ])
++                ->all();
++
++            $items = [];
++
++            foreach ($itemRows as $itemRow) {
++                /** @var array<string, mixed> $item */
++                $item = (array) $itemRow;
++
++                $items[] = [
++                    'id' => (string) $item['id'],
++                    'service' => $item['service_name'] === null ? '—' : (string) $item['service_name'],
++                    'tooth' => $item['tooth_area'] === null ? null : (string) $item['tooth_area'],
++                    'price' => number_format(((int) $item['price_minor']) / 100, 2).' '.((string) $item['currency']),
++                    'sessions' => (int) $item['sessions'],
++                    'status' => (string) $item['status'],
++                ];
++            }
++
++            $plans[] = [
++                'id' => (string) $row['id'],
++                'status' => (string) $row['status'],
++                'opened' => Display::date((string) $row['opened_at'], $timezone),
++                'notes' => $row['notes'] === null ? null : (string) $row['notes'],
++                'items' => $items,
++                'open' => in_array((string) $row['status'], ['draft', 'active'], true),
++            ];
++        }
++
++        $appointmentRows = DB::table('appointments')
++            ->where('provider_id', $this->provider)
++            ->where('patient_id', $this->patient)
++            ->where('doctor_profile_id', (string) $doctorId)
++            ->whereIn('status', ['confirmed', 'checked_in', 'in_progress'])
++            ->orderBy('starts_at')
++            ->limit(20)
++            ->get(['id', 'booking_reference', 'starts_at', 'plan_item_id'])
++            ->all();
++
++        $appointments = [];
++
++        foreach ($appointmentRows as $appointmentRow) {
++            /** @var array<string, mixed> $data */
++            $data = (array) $appointmentRow;
++
++            $appointments[] = [
++                'id' => (string) $data['id'],
++                'reference' => (string) $data['booking_reference'],
++                'date' => Display::date((string) $data['starts_at'], $timezone),
++                'item' => $data['plan_item_id'] === null ? null : (string) $data['plan_item_id'],
++            ];
++        }
++
++        $serviceRows = DB::table('provider_services')
++            ->where('provider_id', $this->provider)
++            ->where('status', 'active')
++            ->orderBy('name_ar')
++            ->get(['id', 'name_ar', 'kind', 'list_price_minor', 'default_sessions', 'currency'])
++            ->all();
++
++        $services = [];
++
++        foreach ($serviceRows as $serviceRow) {
++            /** @var array<string, mixed> $data */
++            $data = (array) $serviceRow;
++
++            $services[] = [
++                'id' => (string) $data['id'],
++                'name' => (string) $data['name_ar'],
++                'kind' => (string) $data['kind'],
++                'price' => $data['list_price_minor'] === null
++                    ? null
++                    : number_format(((int) $data['list_price_minor']) / 100, 2).' '.((string) $data['currency']),
++                'sessions' => $data['default_sessions'] === null ? null : (int) $data['default_sessions'],
++            ];
++        }
++
++        return view('livewire.treatment-plan-screen', [
++            'patientName' => (string) ($patient['display_name'] ?? '—'),
++            'plans' => $plans,
++            'appointments' => $appointments,
++            'services' => $services,
++        ]);
++    }
++
++    private function doctorProfileId(): ?string
++    {
++        $user = Auth::guard('web')->user();
++
++        if (! $user instanceof User) {
++            return null;
++        }
++
++        $id = DB::table('doctor_profiles')->where('user_id', (string) $user->id)->value('id');
++
++        return is_string($id) ? $id : null;
++    }
++
++    private function openPlanId(): ?string
++    {
++        $doctorId = $this->doctorProfileId();
++
++        if ($doctorId === null) {
++            return null;
++        }
++
++        $id = DB::table('treatment_plans')
++            ->where('provider_id', $this->provider)
++            ->where('patient_id', $this->patient)
++            ->where('doctor_profile_id', $doctorId)
++            ->whereIn('status', ['draft', 'active'])
++            ->orderByDesc('opened_at')
++            ->value('id');
++
++        return is_string($id) ? $id : null;
++    }
++
++    private function branchId(): ?string
++    {
++        $user = Auth::guard('web')->user();
++
++        if (! $user instanceof User) {
++            return null;
++        }
++
++        $doctorId = DB::table('doctor_profiles')->where('user_id', (string) $user->id)->value('id');
++
++        if (is_string($doctorId)) {
++            $branch = DB::table('doctor_affiliations')
++                ->where('provider_id', $this->provider)
++                ->where('doctor_profile_id', $doctorId)
++                ->value('branch_id');
++
++            if (is_string($branch)) {
++                return $branch;
++            }
++        }
++
++        $fallback = DB::table('branches')
++            ->where('provider_id', $this->provider)
++            ->orderBy('code')
++            ->value('id');
++
++        return is_string($fallback) ? $fallback : null;
++    }
++
++    private function branchTimezone(): string
++    {
++        $timezone = DB::table('branches')
++            ->where('provider_id', $this->provider)
++            ->orderBy('code')
++            ->value('timezone');
++
++        return is_string($timezone) && $timezone !== '' ? $timezone : 'Africa/Cairo';
++    }
++}
+--- /dev/null
++++ b/resources/views/livewire/treatment-plan-screen.blade.php
+@@ -0,0 +1,166 @@
++<div>
++    <x-shell
++        :provider="$provider"
++        :heading="__('app.plan.title')"
++        :sub="__('app.plan.hint')"
++    >
++        @if ($notice !== null)
++            <p class="alert" role="status">{{ $notice }}</p>
++        @endif
++
++        @if ($refusal !== null)
++            <p class="alert" role="alert">{{ $refusal }}</p>
++        @endif
++
++        <div class="card">
++            <div class="card-head"><h2>{{ $patientName }}</h2></div>
++            <div class="card-body">
++                <p class="muted small">{{ __('app.plan.hint') }}</p>
++                <div class="form-actions">
++                    <button data-guard class="btn btn-secondary btn-sm" type="button"
++                            wire:click="openPlan" wire:loading.attr="disabled">{{ __('app.plan.open') }}</button>
++                </div>
++            </div>
++        </div>
++
++        @forelse ($plans as $plan)
++            <div class="card" wire:key="plan-{{ $plan['id'] }}">
++                <div class="card-head">
++                    <h2>{{ __('app.plan.one') }} · {{ $plan['opened'] }}</h2>
++                    <x-ui.badge :variant="$plan['open'] ? 'info' : 'ok'">
++                        {{ __('app.plan.statuses.'.$plan['status']) }}
++                    </x-ui.badge>
++                </div>
++
++                @if ($plan['items'] === [])
++                    <div class="card-body"><p class="muted small">{{ __('app.plan.no_items') }}</p></div>
++                @else
++                    <div class="table-wrap"><table class="table">
++                        <thead>
++                            <tr>
++                                <th>{{ __('app.plan.service') }}</th>
++                                <th>{{ __('app.plan.tooth') }}</th>
++                                <th>{{ __('app.plan.price') }}</th>
++                                <th>{{ __('app.plan.sessions') }}</th>
++                                <th>{{ __('app.status') }}</th>
++                                <th class="cell-actions">{{ __('app.next_step') }}</th>
++                            </tr>
++                        </thead>
++                        <tbody>
++                            @foreach ($plan['items'] as $item)
++                                <tr wire:key="item-{{ $item['id'] }}">
++                                    <td>{{ $item['service'] }}</td>
++                                    <td>{{ $item['tooth'] ?? '—' }}</td>
++                                    <td class="num nowrap">{{ $item['price'] }}</td>
++                                    <td class="num">{{ $item['sessions'] }}</td>
++                                    <td>
++                                        <x-ui.badge variant="neutral">{{ __('app.plan.item_statuses.'.$item['status']) }}</x-ui.badge>
++                                    </td>
++                                    <td class="cell-actions">
++                                        @if ($item['status'] === 'planned')
++                                            <button class="btn btn-secondary btn-sm" type="button"
++                                                    wire:click="setItemStatus('{{ $item['id'] }}', 'in_progress')">{{ __('app.plan.start') }}</button>
++                                        @elseif ($item['status'] === 'in_progress')
++                                            <button class="btn btn-secondary btn-sm" type="button"
++                                                    wire:click="setItemStatus('{{ $item['id'] }}', 'completed')">{{ __('app.plan.finish') }}</button>
++                                        @else
++                                            <span class="muted">—</span>
++                                        @endif
++                                    </td>
++                                </tr>
++                            @endforeach
++                        </tbody>
++                    </table></div>
++                @endif
++
++                @if ($plan['open'])
++                    <form class="card-body" wire:submit="addItem" novalidate>
++                        <div class="form-grid">
++                            <div class="field @error('itemServiceId') has-error @enderror">
++                                <label for="itemServiceId">{{ __('app.plan.service') }}</label>
++                                <select id="itemServiceId" wire:model="itemServiceId">
++                                    <option value="">{{ __('app.plan.pick_service') }}</option>
++                                    @foreach ($services as $service)
++                                        <option value="{{ $service['id'] }}">{{ $service['name'] }}@if ($service['price'] !== null) — {{ $service['price'] }}@endif</option>
++                                    @endforeach
++                                </select>
++                                @error('itemServiceId') <span class="error">{{ $message }}</span> @enderror
++                            </div>
++                            <div class="field @error('itemTooth') has-error @enderror">
++                                <label for="itemTooth">{{ __('app.plan.tooth') }}</label>
++                                <input id="itemTooth" type="text" wire:model="itemTooth" maxlength="60">
++                                @error('itemTooth') <span class="error">{{ $message }}</span> @enderror
++                            </div>
++                            <div class="field @error('itemPrice') has-error @enderror">
++                                <label for="itemPrice">{{ __('app.plan.price') }}</label>
++                                <input id="itemPrice" type="number" step="0.01" min="0" wire:model="itemPrice">
++                                @error('itemPrice') <span class="error">{{ $message }}</span> @enderror
++                            </div>
++                            <div class="field @error('itemSessions') has-error @enderror">
++                                <label for="itemSessions">{{ __('app.plan.sessions') }}</label>
++                                <input id="itemSessions" type="number" min="1" max="60" wire:model="itemSessions">
++                                @error('itemSessions') <span class="error">{{ $message }}</span> @enderror
++                            </div>
++                        </div>
++                        <div class="form-actions">
++                            <button data-guard class="btn btn-secondary btn-sm" type="submit" wire:loading.attr="disabled">{{ __('app.plan.add_item') }}</button>
++                        </div>
++                    </form>
++                @endif
++            </div>
++        @empty
++            <div class="card">
++                <div class="card-body"><p class="muted">{{ __('app.plan.empty') }}</p></div>
++            </div>
++        @endforelse
++
++        <div class="card">
++            <div class="card-head"><h2>{{ __('app.plan.visits') }}</h2></div>
++
++            @if ($appointments === [])
++                <div class="card-body"><p class="muted small">{{ __('app.plan.no_visits') }}</p></div>
++            @else
++                <div class="table-wrap"><table class="table">
++                    <thead>
++                        <tr>
++                            <th>{{ __('app.plan.visit_date') }}</th>
++                            <th>{{ __('app.desk.reference') }}</th>
++                            <th>{{ __('app.plan.item') }}</th>
++                            <th class="cell-actions">{{ __('app.next_step') }}</th>
++                        </tr>
++                    </thead>
++                    <tbody>
++                        @foreach ($appointments as $appointment)
++                            <tr wire:key="visit-{{ $appointment['id'] }}">
++                                <td class="num nowrap">{{ $appointment['date'] }}</td>
++                                <td class="num nowrap"><span class="code">{{ $appointment['reference'] }}</span></td>
++                                <td>
++                                    @if ($appointment['item'] !== null)
++                                        <span class="muted small">{{ __('app.plan.linked') }}</span>
++                                    @else
++                                        <select wire:model="linkChoice.{{ $appointment['id'] }}">
++                                            <option value="">{{ __('app.plan.pick_item') }}</option>
++                                            @foreach ($plans as $plan)
++                                                @foreach ($plan['items'] as $item)
++                                                    <option value="{{ $item['id'] }}">{{ $item['service'] }}@if ($item['tooth'] !== null) · {{ $item['tooth'] }}@endif</option>
++                                                @endforeach
++                                            @endforeach
++                                        </select>
++                                    @endif
++                                </td>
++                                <td class="cell-actions">
++                                    @if ($appointment['item'] === null)
++                                        <button class="btn btn-secondary btn-sm" type="button"
++                                                wire:click="linkAppointment('{{ $appointment['id'] }}')">{{ __('app.plan.link') }}</button>
++                                    @else
++                                        <span class="muted">—</span>
++                                    @endif
++                                </td>
++                            </tr>
++                        @endforeach
++                    </tbody>
++                </table></div>
++            @endif
++        </div>
++    </x-shell>
++</div>
+--- /dev/null
++++ b/tests/Feature/Web/TreatmentPlanTest.php
+@@ -0,0 +1,153 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature\Web;
++
++use App\Livewire\TreatmentPlanScreen;
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The plan is the doctor's: they open it after the examination, set what each item
++ * costs once, and point a follow-up visit at the item it belongs to. A session carries
++ * no price of its own, and the patient approves nothing.
++ */
++final class TreatmentPlanTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    public function test_a_doctor_opens_a_plan_and_adds_a_priced_item(): void
++    {
++        $context = $this->context();
++
++        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
++            ->call('openPlan')
++            ->assertSee(__('app.plan.opened'))
++            ->set('itemServiceId', $context['service'])
++            ->set('itemTooth', 'ضرس 6')
++            ->call('addItem')
++            ->assertSee(__('app.plan.item_added'));
++
++        $plan = (array) DB::table('treatment_plans')->where('provider_id', $context['provider'])->first();
++
++        $this->assertNotEmpty($plan);
++        $this->assertSame('active', (string) $plan['status']);
++        $this->assertSame($context['doctor'], (string) $plan['doctor_profile_id']);
++        $this->assertSame($context['patient'], (string) $plan['patient_id']);
++
++        $item = (array) DB::table('treatment_plan_items')->where('provider_id', $context['provider'])->first();
++
++        $this->assertNotEmpty($item);
++        // The price and the visits are copied from the centre's service, once.
++        $this->assertSame(180000, (int) $item['price_minor']);
++        $this->assertSame(3, (int) $item['sessions']);
++        $this->assertSame('ضرس 6', (string) $item['tooth_area']);
++        $this->assertSame('planned', (string) $item['status']);
++    }
++
++    public function test_a_visit_is_pointed_at_an_item_and_carries_no_new_charge(): void
++    {
++        $context = $this->context();
++
++        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
++            ->call('openPlan')
++            ->set('itemServiceId', $context['service'])
++            ->call('addItem');
++
++        $item = (string) DB::table('treatment_plan_items')->where('provider_id', $context['provider'])->value('id');
++        $obligationsBefore = DB::table('payment_obligations')->count();
++
++        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
++            ->set('linkChoice.'.$context['appointment'], $item)
++            ->call('linkAppointment', $context['appointment'])
++            ->assertSee(__('app.plan.visit_linked'));
++
++        $appointment = (array) DB::table('appointments')->where('id', $context['appointment'])->first();
++
++        $this->assertSame($item, (string) $appointment['plan_item_id']);
++        // A session is the item's, so nothing new is owed for it.
++        $this->assertSame($obligationsBefore, DB::table('payment_obligations')->count());
++    }
++
++    public function test_a_visit_that_is_not_this_patients_is_refused(): void
++    {
++        $context = $this->context();
++        $otherPatient = $this->makePatient();
++        $other = $this->makeAppointment(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            $context['doctor'],
++            $otherPatient,
++            null,
++        );
++
++        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
++            ->call('openPlan')
++            ->set('itemServiceId', $context['service'])
++            ->call('addItem');
++
++        $item = (string) DB::table('treatment_plan_items')->where('provider_id', $context['provider'])->value('id');
++
++        Livewire::test(TreatmentPlanScreen::class, ['provider' => $context['provider'], 'patient' => $context['patient']])
++            ->set('linkChoice.'.$other, $item)
++            ->call('linkAppointment', $other)
++            ->assertSee(__('app.plan.refusals.appointment_not_on_plan'));
++
++        $this->assertNull(DB::table('appointments')->where('id', $other)->value('plan_item_id'));
++    }
++
++    public function test_only_a_doctor_opens_the_plan_screen(): void
++    {
++        $provider = $this->makeProvider();
++        $user = $this->makeUser();
++        $this->makeMembership($provider, $user);
++        $this->actingAs(User::query()->findOrFail($user));
++
++        $patient = $this->makePatient();
++
++        $this->get('/app/doctor/'.$provider.'/patients/'.$patient.'/plan')->assertForbidden();
++    }
++
++    /**
++     * @return array<string, string>
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $doctorUser = $this->makeUser();
++        $doctor = $this->makeDoctorProfile($doctorUser);
++        $this->makeAffiliation($provider, $doctor, $branch);
++
++        $service = $this->makeService($provider, 'ENDO');
++        DB::table('provider_services')->where('id', $service)->update([
++            'kind' => 'treatment',
++            'list_price_minor' => 180000,
++            'default_sessions' => 3,
++            'currency' => 'EGP',
++        ]);
++
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++        $patient = $this->makePatient();
++        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null);
++
++        $this->actingAs(User::query()->findOrFail($doctorUser));
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'doctor' => $doctor,
++            'service' => $service,
++            'offering' => $offering,
++            'patient' => $patient,
++            'appointment' => $appointment,
++        ];
++    }
++}

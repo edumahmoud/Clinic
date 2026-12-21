@@ -1,0 +1,12 @@
+--- a/tests/Feature/Web/ActionFeedbackTest.php
++++ b/tests/Feature/Web/ActionFeedbackTest.php
+@@ -63,7 +63,8 @@
+ 
+         $this->actingAs(User::query()->findOrFail($user));
+ 
+-        $this->get('/app/admin/'.$provider)
++        // The logo lives on the clinic's own details page now, not on the people screen.
++        $this->get('/app/settings')
+             ->assertOk()
+             ->assertSee('file-input', false)
+             ->assertSee('id="logo-file"', false)

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Authorization\AccessCache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -46,6 +47,8 @@ final class ProviderOnboarding
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
+
+            app(AccessCache::class)->flush();
 
             DB::table('provider_role_assignments')->insert([
                 'id' => (string) Str::uuid(),

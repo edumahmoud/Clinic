@@ -1,0 +1,48 @@
+  [32;1m✓[39;22m[90m [39m[90msecond connection waits for a locked row[39m[90m                            [39m [90m1.01s[39m  
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Web\ReceptionDeskTest[22m [90m>[39m the day boundary is the bra…   
+[39;1m  Expected: [39;22m[31m"en">\n[39m[39;1m
+  [39;22m[31m    [39m[31m<head>[39m[31m\n[39m[39;1m
+  [39;22m[31m        [39m[31m<meta charset="utf-8">[39m[31m\n[39m[39;1m
+  [39;22m[90m... (29 more lines)[39m[39;1m
+
+  To contain: [39;22m[32mCF-TLYH96[39m
+
+  at [32mvendor/livewire/livewire/src/Features/SupportTesting/MakesAssertions.php[39m:[32m14[39m
+     10▕ {
+     11▕     function assertSee($values, $escape = true, $stripInitialData = true)
+     12▕     {
+     13▕         foreach (Arr::wrap($values) as $value) {
+  ➜  14▕             PHPUnit::assertStringContainsString(
+     15▕                 $escape ? e($value): $value,
+     16▕                 $this->html($stripInitialData)
+     17▕             );
+     18▕         }
+
+      [2m+1 vendor frames [22m
+  [33m2   [39m[39;1mtests/Feature/Web/ReceptionDeskTest.php[39;22m:[39;1m158[39;22m
+
+
+  [90mTests:[39m    [31;1m1 failed[39;22m[90m,[39m[39m [39m[32;1m475 passed[39;22m[90m (2036 assertions)[39m
+  [90mDuration:[39m [39m18.64s[39m
+
+=== targeted rerun of the login suite ===
+
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PatientLoginApiTest[39m
+  [32;1m✓[39;22m[90m [39m[90ma code is issued for a local number and normalised[39m[90m                  [39m [90m3.08s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number outside the demo list is never answered with a code[39m[90m        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe right code signs the patient in and creates their record[39m[90m        [39m [90m0.03s[39m  
+  [32;1m✓[39;22m[90m [39m[90mthe token carries the patient ability and nothing more[39m[90m              [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma wrong code is refused and counted[39m[90m                                 [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code stops working after too many attempts[39m[90m                        [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90man expired code is refused[39m[90m                                          [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma code works once[39m[90m                                                   [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma number that is not a mobile is refused[39m[90m                            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma second code inside the cooldown is refused[39m[90m                        [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90mwrong guesses are budgeted per number across reissues[39m[90m               [39m [90m0.02s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma clinic account cannot sign in through the patient door[39m[90m            [39m [90m0.01s[39m  
+  [32;1m✓[39;22m[90m [39m[90ma suspended account is not reactivated by this door[39m[90m                 [39m [90m0.01s[39m  
+
+  [90mTests:[39m    [32;1m13 passed[39;22m[90m (51 assertions)[39m
+  [90mDuration:[39m [39m3.36s[39m
+

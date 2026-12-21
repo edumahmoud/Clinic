@@ -1,0 +1,77 @@
+diff --git a/tests/Feature/Web/OfferingLinkTest.php b/tests/Feature/Web/OfferingLinkTest.php
+index 01eb9b9..435bd04 100644
+--- a/tests/Feature/Web/OfferingLinkTest.php
++++ b/tests/Feature/Web/OfferingLinkTest.php
+@@ -129,17 +129,23 @@ public function test_the_screen_names_the_doctor_and_the_service_that_are_not_li
+     {
+         $context = $this->context();
+ 
+-        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider']])
+-            ->assertSee(__('app.admin.doctor_not_listed'))
++        // The team page names the doctor nothing is linked to.
++        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider'], 'section' => 'team'])
++            ->assertSee(__('app.admin.doctor_not_listed'));
++
++        // The services page names the service nobody offers.
++        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider'], 'section' => 'services'])
+             ->assertSee(__('app.admin.service_not_listed'));
+ 
+         // Once every service is linked, both notes are gone.
+-        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider']])
++        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider'], 'section' => 'team'])
+             ->set('offeringDoctor', $context['doctor'])
+             ->set('offeringBranch', $context['branch'])
+             ->set('offeringAllServices', true)
+             ->call('addOffering')
+-            ->assertDontSee(__('app.admin.doctor_not_listed'))
++            ->assertDontSee(__('app.admin.doctor_not_listed'));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $context['provider'], 'section' => 'services'])
+             ->assertDontSee(__('app.admin.service_not_listed'));
+     }
+ 
+diff --git a/tests/Feature/Web/TeamFilterTest.php b/tests/Feature/Web/TeamFilterTest.php
+index 1def31b..dda5836 100644
+--- a/tests/Feature/Web/TeamFilterTest.php
++++ b/tests/Feature/Web/TeamFilterTest.php
+@@ -33,25 +33,31 @@ public function test_the_manager_narrows_the_team_to_one_category(): void
+ 
+         $this->actingAs(User::query()->findOrFail($manager));
+ 
++        // The row is what the filter hides. The name alone is not enough to say so any
++        // more: the doctor picker on the same page lists every doctor by name, so the
++        // address - which only the row carries - is what the assertion reads.
+         Livewire::test(ClinicAdmin::class, ['provider' => $provider])
+-            ->assertSee('Dr Nour')
+-            ->assertSee('Sara Reception')
++            ->assertSee('dr-nour@example.test')
++            ->assertSee('sara-reception@example.test')
+             ->assertSee('تقويم')
+             ->set('teamFilter', 'doctor')
+-            ->assertSee('Dr Nour')
+-            ->assertDontSee('Sara Reception')
++            ->assertSee('dr-nour@example.test')
++            ->assertDontSee('sara-reception@example.test')
+             ->set('teamFilter', 'booking_employee')
+-            ->assertSee('Sara Reception')
+-            ->assertDontSee('Dr Nour')
++            ->assertSee('sara-reception@example.test')
++            ->assertDontSee('dr-nour@example.test')
+             ->set('teamFilter', 'all')
+-            ->assertSee('Dr Nour')
+-            ->assertSee('Sara Reception');
++            ->assertSee('dr-nour@example.test')
++            ->assertSee('sara-reception@example.test');
+     }
+ 
+     private function member(string $providerId, string $role, string $name): string
+     {
+         $userId = $this->makeUser();
+-        DB::table('users')->where('id', $userId)->update(['name' => $name]);
++        DB::table('users')->where('id', $userId)->update([
++            'name' => $name,
++            'email' => Str::slug($name).'@example.test',
++        ]);
+ 
+         $membershipId = $this->makeMembership($providerId, $userId);
+ 

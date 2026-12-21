@@ -1,0 +1,15 @@
+diff --git a/tests/Feature/PatientServerFixesTest.php b/tests/Feature/PatientServerFixesTest.php
+index e5ae6f2..eb87f38 100644
+--- a/tests/Feature/PatientServerFixesTest.php
++++ b/tests/Feature/PatientServerFixesTest.php
+@@ -207,8 +207,8 @@ public function test_the_app_photo_route_uploads_and_clears_the_picture(): void
+ 
+         // Signing in answers with the picture field too, so a fresh account reads null
+         // rather than having to guess whether the field exists.
+-        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01007654321'])->json('demo_code');
+-        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01007654321', 'code' => $code])
++        $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->json('demo_code');
++        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01001234567', 'code' => $code])
+             ->assertOk()
+             ->assertJsonPath('patient.photo_url', null);
+ 

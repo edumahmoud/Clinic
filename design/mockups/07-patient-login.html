@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow — دخول المرضى</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="auth">
+  <div class="auth-form">
+    <div class="auth-card">
+      <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+
+      <div>
+        <h1>دخول المرضى</h1>
+        <p class="sub">أدخل رقم موبايلك، ونرسل لك رمز تحقق من أربعة أرقام. لا تحتاج كلمة مرور.</p>
+      </div>
+
+      <div class="field">
+        <label for="phone">رقم الموبايل</label>
+        <input id="phone" type="tel" dir="ltr" placeholder="01xxxxxxxxx" value="0100 123 4567">
+        <span class="hint">الرقم نفسه الذي حجزت به من قبل، إن كان لديك حجز.</span>
+      </div>
+
+      <button class="btn btn-primary" type="button">إرسال رمز التحقق</button>
+
+      <div class="field">
+        <label for="code">رمز التحقق</label>
+        <input id="code" type="text" dir="ltr" inputmode="numeric" maxlength="4" placeholder="____">
+        <span class="hint">أُرسل الرمز إلى 0100 123 4567 · صالح 5 دقائق.</span>
+      </div>
+
+      <button class="btn btn-secondary" type="button">تأكيد الدخول</button>
+
+      <p class="auth-foot">بالدخول أنت توافق على استخدام رقمك لتأكيد المواعيد وتذكيرك بها.</p>
+    </div>
+  </div>
+
+  <aside class="auth-panel">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+    <div>
+      <p class="pitch">احجز موعدك في دقيقة، وتابعه من موبايلك حتى بعد الزيارة.</p>
+      <ul>
+        <li>— مواعيدك القادمة في مكان واحد</li>
+        <li>— تأكيد فوري ورقم حجز واضح</li>
+        <li>— تفاصيل الزيارة بعد انتهائها</li>
+      </ul>
+    </div>
+    <p style="color:#BFDCD8;font-size:13px;">مركز إتقان لطب الأسنان — فرع المهندسين</p>
+  </aside>
+</div>
+</body>
+</html>

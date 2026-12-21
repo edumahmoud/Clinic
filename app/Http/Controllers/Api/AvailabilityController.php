@@ -38,18 +38,18 @@ final class AvailabilityController extends Controller
 
         abort_if($from === null || $to === null, 422);
 
-        $slots = $availability->forOffering($provider, $request->offeringId(), $from, $to);
+        // The same answer the patient's side gives: every slot with its own state, the
+        // bookable ones in `slots` and the rest - booked, or unavailable and why - in
+        // `unavailable_slots`.
+        $times = $availability->timesFor($provider, $request->offeringId(), $from, $to);
 
         return response()->json([
             'offering_id' => $request->offeringId(),
             'timezone' => $timezone,
             'from' => $request->from(),
             'to' => $request->to(),
-            'slots' => $slots->map(static fn (array $slot): array => [
-                'id' => $slot['id'],
-                'starts_at' => $slot['starts_at'],
-                'ends_at' => $slot['ends_at'],
-            ])->values()->all(),
+            'slots' => $times->where('state', Availability::STATE_AVAILABLE)->values()->all(),
+            'unavailable_slots' => $times->where('state', '!=', Availability::STATE_AVAILABLE)->values()->all(),
         ]);
     }
 

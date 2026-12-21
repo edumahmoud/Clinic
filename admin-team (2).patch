@@ -1,0 +1,615 @@
+diff --git a/app/Http/Requests/UpdateProviderMemberRequest.php b/app/Http/Requests/UpdateProviderMemberRequest.php
+index eaabace..e3692b5 100644
+--- a/app/Http/Requests/UpdateProviderMemberRequest.php
++++ b/app/Http/Requests/UpdateProviderMemberRequest.php
+@@ -27,6 +27,9 @@ public function rules(): array
+             'role' => ['sometimes', Rule::in(['provider_supervisor', 'doctor', 'booking_employee'])],
+             'capabilities' => ['sometimes', 'array'],
+             'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
++            'name' => ['sometimes', 'string', 'min:2', 'max:255'],
++            'email' => ['sometimes', 'string', 'email:rfc', 'max:254'],
++            'license' => ['sometimes', 'nullable', 'string', 'digits_between:4,60'],
+         ];
+     }
+ }
+diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
+index aa6ec7e..9bb01e2 100644
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -84,9 +84,28 @@ final class ClinicAdmin extends Component
+ 
+     public ?string $refusal = null;
+ 
+-    /** The temporary password the manager just handed over; shown once, then dropped. */
++    /**
++     * The temporary password the manager just handed over; shown once, then dropped.
++     *
++     * @var array{membership_id: string, name: string, password: string}|null
++     */
+     public ?array $resetFor = null;
+ 
++    /** The member whose details are open for correction, and the values being edited. */
++    public ?string $editing = null;
++
++    #[Validate('required|string|min:2|max:255')]
++    public string $editName = '';
++
++    #[Validate('required|string|email:rfc|max:254')]
++    public string $editEmail = '';
++
++    #[Validate('nullable|string|digits_between:4,60')]
++    public string $editLicense = '';
++
++    /** The member whose suspension is waiting for a second click. */
++    public ?string $confirmingSuspend = null;
++
+     public function mount(string $provider): void
+     {
+         $this->provider = $provider;
+@@ -305,6 +324,197 @@ public function dismissReset(): void
+         $this->resetFor = null;
+     }
+ 
++    /**
++     * Opening a member for correction reads the row first, so the form starts from what
++     * the clinic has now rather than from what a stale page showed.
++     */
++    public function startEdit(string $membershipId, ProviderStaff $staff): void
++    {
++        $member = $staff->member($this->provider, $membershipId);
++
++        $this->notice = null;
++        $this->refusal = null;
++        $this->resetFor = null;
++        $this->confirmingSuspend = null;
++
++        $this->editing = $membershipId;
++        $this->editName = (string) ($member['user']['name'] ?? '');
++        $this->editEmail = (string) ($member['user']['email'] ?? '');
++        $this->editLicense = (string) ($member['license'] ?? '');
++    }
++
++    public function cancelEdit(): void
++    {
++        $this->editing = null;
++        $this->resetValidation();
++    }
++
++    public function saveEdit(ProviderStaff $staff): void
++    {
++        if (! $this->claimOnce('edit-member')) {
++            return;
++        }
++
++        $this->notice = null;
++        $this->refusal = null;
++        $this->resetFor = null;
++
++        if ($this->editing === null) {
++            return;
++        }
++
++        $this->validate([
++            'editName' => ['required', 'string', 'min:2', 'max:255'],
++            'editEmail' => ['required', 'string', 'email:rfc', 'max:254'],
++            'editLicense' => ['nullable', 'string', 'digits_between:4,60'],
++        ]);
++
++        $user = Auth::guard('web')->user();
++
++        if (! $user instanceof User) {
++            abort(403);
++        }
++
++        $before = $staff->member($this->provider, $this->editing);
++        $license = trim($this->editLicense);
++
++        try {
++            $staff->update($this->provider, $this->editing, (string) $user->id, [
++                'name' => $this->editName,
++                'email' => $this->editEmail,
++                'license' => $license === '' ? null : $license,
++            ]);
++        } catch (StaffRefused $refused) {
++            $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
++
++            return;
++        }
++
++        (new AuditLog)->record(
++            $this->provider,
++            (string) $user->id,
++            null,
++            'member.updated',
++            'provider_membership',
++            $this->editing,
++            ['user' => $before['user'] ?? [], 'license' => $before['license'] ?? null],
++            ['user' => ['name' => $this->editName, 'email' => Str::lower(trim($this->editEmail))], 'license' => $license === '' ? null : $license],
++        );
++
++        $this->editing = null;
++        $this->notice = __('app.admin.member_saved');
++    }
++
++    /**
++     * Suspension asks first: the second click is the manager saying they meant it.
++     */
++    public function askSuspend(string $membershipId): void
++    {
++        $this->notice = null;
++        $this->refusal = null;
++        $this->resetFor = null;
++        $this->editing = null;
++        $this->confirmingSuspend = $membershipId;
++    }
++
++    public function cancelSuspend(): void
++    {
++        $this->confirmingSuspend = null;
++    }
++
++    public function suspendMember(ProviderStaff $staff): void
++    {
++        if (! $this->claimOnce('suspend-member')) {
++            return;
++        }
++
++        $this->notice = null;
++        $this->refusal = null;
++        $this->resetFor = null;
++
++        $membershipId = $this->confirmingSuspend;
++        $this->confirmingSuspend = null;
++
++        if ($membershipId === null) {
++            return;
++        }
++
++        $user = Auth::guard('web')->user();
++
++        if (! $user instanceof User) {
++            abort(403);
++        }
++
++        $member = $staff->member($this->provider, $membershipId);
++
++        // Locking yourself out is not a step-down the screen takes for you: another
++        // supervisor does it, so the clinic always has someone who can undo it.
++        if ((string) ($member['user']['id'] ?? '') === (string) $user->id) {
++            $this->refusal = __('app.admin.member_refusals.self_suspend');
++
++            return;
++        }
++
++        try {
++            $staff->suspend($this->provider, $membershipId, (string) $user->id);
++        } catch (StaffRefused $refused) {
++            $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
++
++            return;
++        }
++
++        (new AuditLog)->record(
++            $this->provider,
++            (string) $user->id,
++            null,
++            'member.suspended',
++            'provider_membership',
++            $membershipId,
++            ['status' => 'active'],
++            ['status' => 'suspended'],
++        );
++
++        $this->notice = __('app.admin.member_suspended');
++    }
++
++    public function activateMember(string $membershipId, ProviderStaff $staff): void
++    {
++        if (! $this->claimOnce('activate-member-'.$membershipId)) {
++            return;
++        }
++
++        $this->notice = null;
++        $this->refusal = null;
++        $this->resetFor = null;
++
++        $user = Auth::guard('web')->user();
++
++        if (! $user instanceof User) {
++            abort(403);
++        }
++
++        try {
++            $staff->activate($this->provider, $membershipId, (string) $user->id);
++        } catch (StaffRefused $refused) {
++            $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
++
++            return;
++        }
++
++        (new AuditLog)->record(
++            $this->provider,
++            (string) $user->id,
++            null,
++            'member.activated',
++            'provider_membership',
++            $membershipId,
++            ['status' => 'suspended'],
++            ['status' => 'active'],
++        );
++
++        $this->notice = __('app.admin.member_activated');
++    }
++
+     public function saveLogo(): void
+     {
+         if (! $this->claimOnce('save-logo')) {
+diff --git a/app/Services/ProviderStaff.php b/app/Services/ProviderStaff.php
+index 02b7445..6c86682 100644
+--- a/app/Services/ProviderStaff.php
++++ b/app/Services/ProviderStaff.php
+@@ -32,6 +32,7 @@ public function members(string $providerId): array
+     {
+         $memberships = DB::table('provider_memberships as m')
+             ->join('users as u', 'u.id', '=', 'm.user_id')
++            ->leftJoin('doctor_profiles as d', 'd.user_id', '=', 'm.user_id')
+             ->where('m.provider_id', $providerId)
+             ->orderBy('u.name')
+             ->get([
+@@ -42,6 +43,7 @@ public function members(string $providerId): array
+                 'm.ends_at',
+                 'u.name',
+                 'u.email',
++                'd.license_number',
+             ]);
+ 
+         $ids = $memberships->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
+@@ -65,6 +67,7 @@ public function members(string $providerId): array
+                     'name' => (string) $member['name'],
+                     'email' => (string) $member['email'],
+                 ],
++                'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
+                 'status' => (string) $member['status'],
+                 'roles' => $roles[$id] ?? [],
+                 'capabilities' => $capabilities[$id] ?? [],
+@@ -222,6 +225,12 @@ public function update(string $providerId, string $membershipId, string $actorId
+                 }
+             }
+ 
++            $profile = array_intersect_key($attributes, array_flip(['name', 'email', 'license']));
++
++            if ($profile !== []) {
++                $this->updateProfile((string) $membership['user_id'], $profile);
++            }
++
+             if ($capabilities !== null) {
+                 DB::table('provider_capability_assignments')
+                     ->where('provider_id', $providerId)
+@@ -240,6 +249,72 @@ public function update(string $providerId, string $membershipId, string $actorId
+         return $this->member($providerId, $membershipId);
+     }
+ 
++    /**
++     * The three fields a manager corrects on a person: the name the clinic calls them,
++     * the address they sign in with, and the syndicate number that makes a doctor one.
++     *
++     * An address is unique across accounts, so moving onto a used one is refused rather
++     * than merged: two people signing in as one account is not an edit. The syndicate
++     * number is only meaningful for someone who has a doctor profile, so correcting it on
++     * anyone else is refused instead of silently stored nowhere.
++     *
++     * @param  array{name?: string|null, email?: string|null, license?: string|null}  $profile
++     */
++    private function updateProfile(string $userId, array $profile): void
++    {
++        $update = [];
++
++        $name = isset($profile['name']) ? trim((string) $profile['name']) : null;
++
++        if ($name !== null && $name !== '') {
++            $update['name'] = $name;
++        }
++
++        $email = isset($profile['email']) ? Str::lower(trim((string) $profile['email'])) : null;
++
++        if ($email !== null && $email !== '') {
++            $taken = DB::table('users')
++                ->where('email', $email)
++                ->where('id', '<>', $userId)
++                ->exists();
++
++            if ($taken) {
++                throw new StaffRefused('email_taken', 409);
++            }
++
++            $update['email'] = $email;
++        }
++
++        if ($update !== []) {
++            $update['updated_at'] = now();
++
++            DB::table('users')->where('id', $userId)->update($update);
++        }
++
++        $license = isset($profile['license']) ? trim((string) $profile['license']) : null;
++
++        if ($license === null || $license === '') {
++            return;
++        }
++
++        if (DB::table('doctor_profiles')->where('user_id', $userId)->doesntExist()) {
++            throw new StaffRefused('license_not_doctor', 409);
++        }
++
++        $taken = DB::table('doctor_profiles')
++            ->where('license_number', $license)
++            ->where('user_id', '<>', $userId)
++            ->exists();
++
++        if ($taken) {
++            throw new StaffRefused('license_taken', 409);
++        }
++
++        DB::table('doctor_profiles')
++            ->where('user_id', $userId)
++            ->update(['license_number' => $license, 'updated_at' => now()]);
++    }
++
+     /**
+      * Suspension takes effect on the next request: the membership status is what
+      * ProviderAccess resolves, so the same token that worked a moment ago now gets
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 8619498..5b6cde2 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -277,6 +277,8 @@
+             'branch_not_found' => 'الفرع غير موجود.',
+             'not_allowed_to_grant' => 'لا تملك صلاحية منح هذا الدور.',
+             'last_supervisor' => 'يجب أن يبقى مدير عيادة واحد على الأقل.',
++            'self_suspend' => 'مش هتعطّل حسابك بنفسك. عطّله من حساب مدير تاني.',
++            'license_not_doctor' => 'رقم النقابة بيتكتب للدكتور بس.',
+         ],
+         'actions' => 'إجراءات',
+         'reset_password' => 'إعادة تعيين كلمة المرور',
+@@ -284,6 +286,17 @@
+         'password_reset_for' => 'الباسورد المؤقت بتاع :name — بيتعرض مرة واحدة بس:',
+         'password_reset_once' => 'سلّمه للعضو بنفسك. أول دخول هيطلب منه يغيّره، ومش هيتعرض تاني هنا.',
+         'password_reset_done' => 'تمام، سجّلته',
++        'edit_member' => 'تعديل',
++        'edit_hint' => 'صحّح الاسم أو البريد أو رقم النقابة. البريد لازم يبقى لحساب واحد بس.',
++        'save_changes' => 'حفظ التعديل',
++        'cancel' => 'إلغاء',
++        'member_saved' => 'اتحفظت بيانات العضو.',
++        'suspend_member' => 'تعطيل',
++        'activate_member' => 'تفعيل',
++        'suspend_confirm' => 'تعطيل العضو ده هيقفل دخوله على المركز من أول طلب جديد. الأسماء والزيارات القديمة بتفضل زي ما هي. تكمل؟',
++        'suspend_yes' => 'أيوه، عطّله',
++        'member_suspended' => 'اتعطّل العضو.',
++        'member_activated' => 'اتفعّل العضو.',
+         'title' => 'إعداد العيادة',
+         'hint' => 'الفروع والخدمات التي تقدمها العيادة.',
+         'branches' => 'الفروع',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 76f6317..9e2d707 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -276,6 +276,8 @@
+             'branch_not_found' => 'The branch does not exist.',
+             'not_allowed_to_grant' => 'You may not grant that role.',
+             'last_supervisor' => 'At least one clinic manager must remain.',
++            'self_suspend' => 'You cannot suspend your own account. Ask another manager to do it.',
++            'license_not_doctor' => 'A syndicate number belongs to a doctor only.',
+         ],
+         'actions' => 'Actions',
+         'reset_password' => 'Reset password',
+@@ -283,6 +285,17 @@
+         'password_reset_for' => 'The temporary password for :name, shown once:',
+         'password_reset_once' => 'Hand it over in person. The member replaces it at first sign-in, and it is not shown here again.',
+         'password_reset_done' => 'Recorded',
++        'edit_member' => 'Edit',
++        'edit_hint' => 'Correct the name, the address or the syndicate number. An address belongs to one account only.',
++        'save_changes' => 'Save the change',
++        'cancel' => 'Cancel',
++        'member_saved' => 'The member is updated.',
++        'suspend_member' => 'Suspend',
++        'activate_member' => 'Activate',
++        'suspend_confirm' => 'Suspending this member closes their access to the centre on the next request. Names and past visits stay as they are. Go ahead?',
++        'suspend_yes' => 'Yes, suspend',
++        'member_suspended' => 'The member is suspended.',
++        'member_activated' => 'The member is active again.',
+         'title' => 'Clinic setup',
+         'hint' => 'The branches and services this clinic offers.',
+         'branches' => 'Branches',
+diff --git a/resources/views/livewire/clinic-admin.blade.php b/resources/views/livewire/clinic-admin.blade.php
+index 739ca44..c42776d 100644
+--- a/resources/views/livewire/clinic-admin.blade.php
++++ b/resources/views/livewire/clinic-admin.blade.php
+@@ -232,11 +232,28 @@
+                                     </x-ui.badge>
+                                 </td>
+                                 <td class="cell-actions">
+-                                    <button type="button" class="btn btn-sm btn-secondary" data-guard
+-                                            wire:click="resetMemberPassword('{{ $member['membership_id'] }}')"
+-                                            wire:loading.attr="disabled">
+-                                        {{ __('app.admin.reset_password') }}
+-                                    </button>
++                                    <span class="row wrap">
++                                        <button type="button" class="btn btn-sm btn-secondary"
++                                                wire:click="startEdit('{{ $member['membership_id'] }}')">
++                                            {{ __('app.admin.edit_member') }}
++                                        </button>
++                                        <button type="button" class="btn btn-sm btn-secondary" data-guard
++                                                wire:click="resetMemberPassword('{{ $member['membership_id'] }}')"
++                                                wire:loading.attr="disabled">
++                                            {{ __('app.admin.reset_password') }}
++                                        </button>
++                                        @if (($member['status'] ?? '') === 'active')
++                                            <button type="button" class="btn btn-sm btn-danger"
++                                                    wire:click="askSuspend('{{ $member['membership_id'] }}')">
++                                                {{ __('app.admin.suspend_member') }}
++                                            </button>
++                                        @else
++                                            <button type="button" class="btn btn-sm"
++                                                    wire:click="activateMember('{{ $member['membership_id'] }}')">
++                                                {{ __('app.admin.activate_member') }}
++                                            </button>
++                                        @endif
++                                    </span>
+                                 </td>
+                             </tr>
+                         @endforeach
+@@ -244,6 +261,47 @@
+                 </table></div>
+             @endif
+ 
++            @if ($editing !== null)
++                <form class="card-body" wire:submit="saveEdit" novalidate>
++                    <p class="muted small">{{ __('app.admin.edit_hint') }}</p>
++                    <div class="inline-form">
++                        <div class="field @error('editName') has-error @enderror">
++                            <label for="editName">{{ __('app.admin.name') }}</label>
++                            <input id="editName" type="text" wire:model="editName" autocomplete="off">
++                            @error('editName') <span class="error">{{ $message }}</span> @enderror
++                        </div>
++                        <div class="field @error('editEmail') has-error @enderror">
++                            <label for="editEmail">{{ __('app.admin.email') }}</label>
++                            <input id="editEmail" type="email" dir="ltr" wire:model="editEmail">
++                            @error('editEmail') <span class="error">{{ $message }}</span> @enderror
++                        </div>
++                        <div class="field @error('editLicense') has-error @enderror">
++                            <label for="editLicense">{{ __('app.admin.license_number') }}</label>
++                            <input id="editLicense" type="text" dir="ltr" wire:model="editLicense">
++                            @error('editLicense') <span class="error">{{ $message }}</span> @enderror
++                        </div>
++                        <button type="submit" class="btn" data-guard wire:target="saveEdit">{{ __('app.admin.save_changes') }}</button>
++                        <button type="button" class="btn btn-secondary" wire:click="cancelEdit">{{ __('app.admin.cancel') }}</button>
++                    </div>
++                </form>
++            @endif
++
++            @if ($confirmingSuspend !== null)
++                <div class="card-body">
++                    <div class="gate" role="alert">
++                        <div>
++                            <p>{{ __('app.admin.suspend_confirm') }}</p>
++                            <div class="row">
++                                <button type="button" class="btn btn-sm btn-danger" data-guard
++                                        wire:click="suspendMember">{{ __('app.admin.suspend_yes') }}</button>
++                                <button type="button" class="btn btn-sm btn-secondary"
++                                        wire:click="cancelSuspend">{{ __('app.admin.cancel') }}</button>
++                            </div>
++                        </div>
++                    </div>
++                </div>
++            @endif
++
+             @if ($resetFor !== null)
+                 <div class="card-body">
+                     <div class="notice" role="status">
+diff --git a/tests/Feature/Web/ClinicAdminTest.php b/tests/Feature/Web/ClinicAdminTest.php
+index 993247d..d5b6bcd 100644
+--- a/tests/Feature/Web/ClinicAdminTest.php
++++ b/tests/Feature/Web/ClinicAdminTest.php
+@@ -272,4 +272,102 @@ public function test_the_manager_resets_a_members_password_and_sees_it_once(): v
+         $screen->call('dismissReset')->assertSet('resetFor', null);
+     }
+ 
++
++    public function test_the_manager_corrects_a_members_name_address_and_syndicate_number(): void
++    {
++        $provider = $this->makeProvider();
++        $doctor = $this->makeUser();
++        $membershipId = $this->makeMembership($provider, $doctor);
++        $this->makeDoctorProfile($doctor);
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->call('startEdit', $membershipId)
++            ->set('editName', 'Doctor Corrected')
++            ->set('editEmail', 'doctor.corrected@clinic.test')
++            ->set('editLicense', '7654321')
++            ->call('saveEdit')
++            ->assertSet('refusal', null)
++            ->assertSet('editing', null)
++            ->assertSee(__('app.admin.member_saved'));
++
++        $row = (array) DB::table('users')->where('id', $doctor)->first();
++
++        $this->assertSame('Doctor Corrected', (string) $row['name']);
++        $this->assertSame('doctor.corrected@clinic.test', (string) $row['email']);
++        $this->assertSame(
++            '7654321',
++            (string) DB::table('doctor_profiles')->where('user_id', $doctor)->value('license_number'),
++        );
++        $this->assertSame(1, DB::table('provider_audit_log')->where('action', 'member.updated')->count());
++    }
++
++    public function test_an_address_held_by_another_account_is_refused_and_nothing_changes(): void
++    {
++        $provider = $this->makeProvider();
++        $member = $this->makeUser();
++        $membershipId = $this->makeMembership($provider, $member);
++        $other = $this->makeUser();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        $taken = (string) DB::table('users')->where('id', $other)->value('email');
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->call('startEdit', $membershipId)
++            ->set('editName', 'Someone Else')
++            ->set('editEmail', $taken)
++            ->call('saveEdit')
++            ->assertSee(__('app.admin.member_refusals.email_taken'));
++
++        $this->assertSame($taken, (string) DB::table('users')->where('id', $other)->value('email'));
++        $this->assertNotSame('Someone Else', (string) DB::table('users')->where('id', $member)->value('name'));
++    }
++
++    public function test_suspension_asks_first_then_closes_the_member(): void
++    {
++        $provider = $this->makeProvider();
++        $member = $this->makeUser();
++        $membershipId = $this->makeMembership($provider, $member);
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        $screen = Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->call('askSuspend', $membershipId)
++            ->assertSet('confirmingSuspend', $membershipId)
++            ->assertSee(__('app.admin.suspend_confirm'));
++
++        // Asking is not doing it.
++        $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
++
++        $screen->call('suspendMember')
++            ->assertSet('confirmingSuspend', null)
++            ->assertSee(__('app.admin.member_suspended'));
++
++        $this->assertSame('suspended', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
++        $this->assertSame(1, DB::table('provider_audit_log')->where('action', 'member.suspended')->count());
++
++        $screen->call('activateMember', $membershipId)
++            ->assertSee(__('app.admin.member_activated'));
++
++        $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $membershipId)->value('status'));
++    }
++
++    public function test_the_manager_cannot_suspend_themselves(): void
++    {
++        $provider = $this->makeProvider();
++        $supervisor = $this->supervisorFor($provider);
++        $this->actingAs(User::query()->findOrFail($supervisor));
++
++        $ownMembership = (string) DB::table('provider_memberships')
++            ->where('provider_id', $provider)
++            ->where('user_id', $supervisor)
++            ->value('id');
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->call('askSuspend', $ownMembership)
++            ->call('suspendMember')
++            ->assertSee(__('app.admin.member_refusals.self_suspend'));
++
++        $this->assertSame('active', (string) DB::table('provider_memberships')->where('id', $ownMembership)->value('status'));
++    }
++
+ }

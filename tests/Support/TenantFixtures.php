@@ -23,6 +23,10 @@ trait TenantFixtures
             'name' => 'Fixture User',
             'email' => Str::lower(Str::random(10)).'@example.test',
             'account_status' => 'active',
+            // A fixture account is a verified one: registration sets this column when
+            // the number's WhatsApp code comes back, and the booking and profile doors
+            // read it. A test that needs an unverified account clears it.
+            'phone_verified_at' => now(),
         ]);
 
         return $id;

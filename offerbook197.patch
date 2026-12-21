@@ -1,0 +1,18 @@
+diff --git a/tests/Feature/PriceOffersTest.php b/tests/Feature/PriceOffersTest.php
+index b5ce6f3..614ea8a 100644
+--- a/tests/Feature/PriceOffersTest.php
++++ b/tests/Feature/PriceOffersTest.php
+@@ -143,6 +143,12 @@ private function bookingContext(): array
+         $patientUser = $this->makeUser();
+         $patient = $this->makePatient($patientUser);
+ 
+-        return compact('provider', 'branch', 'patient', 'patientUser', 'slot');
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'patient' => $patient,
++            'patient_user' => $patientUser,
++            'slot' => $slot,
++        ];
+     }
+ }

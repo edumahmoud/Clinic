@@ -27,16 +27,21 @@ final class EndpointPerformanceTest extends TestCase
 
     /** What an endpoint may cost, in queries, at this data volume. */
     private const QUERY_CEILINGS = [
-        'appointments.list' => 16,
-        'appointments.search' => 14,
-        'appointments.book' => 60,
-        'medical_record.read' => 16,
-        'attachments.list' => 12,
-        'patients.list' => 12,
-        'reports.appointments' => 12,
-        'reports.revenue' => 12,
-        'audit_log.list' => 10,
-        'patient.appointments' => 10,
+        // One query above each measured cost: an ordinary request now asks the outbox
+        // whether a patient code has waited long enough to be sent, and that check is
+        // one statement. It is the price of a code leaving without the patient waiting
+        // on the provider, and it is paid by every request rather than by the ones that
+        // carry a code.
+        'appointments.list' => 17,
+        'appointments.search' => 15,
+        'appointments.book' => 61,
+        'medical_record.read' => 17,
+        'attachments.list' => 13,
+        'patients.list' => 13,
+        'reports.appointments' => 13,
+        'reports.revenue' => 13,
+        'audit_log.list' => 11,
+        'patient.appointments' => 11,
     ];
 
     /** The budget every endpoint is held to, in milliseconds. */

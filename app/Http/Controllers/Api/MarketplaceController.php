@@ -8,6 +8,9 @@ use App\Booking\BranchTime;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\MarketplaceAvailabilityRequest;
 use App\Scheduling\Availability;
+use App\Support\BranchProfile;
+use App\Support\Branding;
+use App\Support\ServicePhoto;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,10 +36,36 @@ final class MarketplaceController extends Controller
             ->orderBy('display_name')
             ->paginate($perPage);
 
+        // One query for every branch on the page, not one per clinic: a patient needs
+        // the street, the phone and the hours before they can go anywhere.
+        $providerIds = array_map(
+            static fn (object $row): string => (string) ((array) $row)['id'],
+            $page->items(),
+        );
+
+        $branchesByProvider = [];
+
+        if ($providerIds !== []) {
+            $branchRows = DB::table('branches')
+                ->whereIn('provider_id', $providerIds)
+                ->where('status', 'active')
+                ->orderBy('code')
+                ->get();
+
+            foreach ($branchRows as $branchRow) {
+                /** @var array<string, mixed> $branch */
+                $branch = (array) $branchRow;
+                $branchesByProvider[(string) $branch['provider_id']][] = BranchProfile::public($branchRow);
+            }
+        }
+
         return response()->json([
-            'data' => array_map(static function (object $row): array {
+            'data' => array_map(static function (object $row) use ($branchesByProvider): array {
                 /** @var array<string, mixed> $provider */
                 $provider = (array) $row;
+
+                $branches = $branchesByProvider[(string) $provider['id']] ?? [];
+                $nearest = $branches[0] ?? [];
 
                 return [
                     'id' => (string) $provider['id'],
@@ -44,6 +73,15 @@ final class MarketplaceController extends Controller
                     'provider_type' => (string) $provider['provider_type'],
                     'country_code' => (string) $provider['country_code'],
                     'default_currency' => (string) $provider['default_currency'],
+                    // The first branch answers the flat fields; the list carries all of
+                    // them, so a clinic with two doors is not flattened into one.
+                    'address' => $nearest['address'] ?? null,
+                    'phone' => $nearest['phone'] ?? null,
+                    'opening_hours' => $nearest['opening_hours'] ?? null,
+                    // The centre's own logo, versioned by its bytes, so the app draws the
+                    // clinic's mark without a second request to find out where it is.
+                    'logo_url' => Branding::logoUrl((string) $provider['id']),
+                    'branches' => $branches,
                 ];
             }, $page->items()),
             'meta' => [
@@ -59,47 +97,155 @@ final class MarketplaceController extends Controller
     {
         $this->assertActiveProvider($provider);
 
+        // The category a service sits in, by name: a patient reads «تقويم», not an id.
+        $categoryNames = DB::table('service_categories')
+            ->where('provider_id', $provider)
+            ->pluck('name', 'id');
+
+        // The chips themselves, in the order the clinic put them in. Sent with the
+        // services so the screen is one request: an app that has to fetch them
+        // separately ends up drawing only "all".
+        $categories = DB::table('service_categories')
+            ->where('provider_id', $provider)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get(['id', 'name', 'sort_order'])
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $category */
+                $category = (array) $row;
+
+                return [
+                    'id' => (string) $category['id'],
+                    'name' => (string) $category['name'],
+                    'sort_order' => (int) $category['sort_order'],
+                ];
+            })
+            ->values()
+            ->all();
+
+        // The category each service sits in, by id: an offering carries the chip it
+        // belongs to, so the app can filter without a second request.
+        $categoryByService = DB::table('provider_services')
+            ->where('provider_id', $provider)
+            ->pluck('category_id', 'id');
+
+        // Only a direct service is bookable from the marketplace: a treatment is reached
+        // through the doctor's plan, and a follow-up hangs off a visit that already exists.
         $services = DB::table('provider_services')
             ->where('provider_id', $provider)
             ->where('status', 'active')
+            ->where('kind', 'direct')
             ->orderBy('name_en')
             ->get()
-            ->map(static fn (object $row): array => [
-                'id' => (string) ((array) $row)['id'],
-                'name_ar' => (string) ((array) $row)['name_ar'],
-                'name_en' => (string) ((array) $row)['name_en'],
-                'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
-            ]);
+            ->map(static function (object $row) use ($categoryNames): array {
+                /** @var array<string, mixed> $service */
+                $service = (array) $row;
+                $categoryId = $service['category_id'] === null ? null : (string) $service['category_id'];
 
-        // Names, not just ids: a patient chooses a doctor by name, and the branch is
-        // where they will go. Neither is secret; the speciality is still open (Q-01).
-        $doctorNames = DB::table('doctor_profiles as d')
+                return [
+                    'id' => (string) $service['id'],
+                    'name_ar' => (string) $service['name_ar'],
+                    'name_en' => (string) $service['name_en'],
+                    'default_duration_minutes' => (int) $service['default_duration_minutes'],
+                    'category_id' => $categoryId,
+                    'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
+                    // Said out loud, so a client never has to infer it from the list it
+                    // happens to receive.
+                    'kind' => (string) $service['kind'],
+                    // The clinic's own picture for the service, or null when it has not
+                    // given one: the app draws its own shape then.
+                    'photo_url' => ServicePhoto::urlFor((string) $service['id']),
+                ];
+            });
+
+        // Names, not just ids: a patient chooses a doctor by name and by face, and the
+        // branch is where they will go. None of it is clinical.
+        $doctors = DB::table('doctor_profiles as d')
             ->join('users as u', 'u.id', '=', 'd.user_id')
             ->whereIn('d.id', DB::table('doctor_service_branches')
                 ->where('provider_id', $provider)
                 ->where('status', 'active')
                 ->pluck('doctor_profile_id'))
-            ->pluck('u.name', 'd.id');
+            ->get(['d.id', 'u.name', 'd.specialty', 'd.gender', 'd.bio', 'd.photo_url', 'd.card_color'])
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $doctor */
+                $doctor = (array) $row;
+                // One picture, two names: the app reads avatar_url, the web reads
+                // photo_url, and neither should have to know about the other.
+                $doctor['avatar_url'] = $doctor['photo_url'] ?? null;
 
-        $branchNames = DB::table('branches')
+                return $doctor;
+            })
+            ->keyBy('id');
+
+        // The speciality the clinic filed this doctor under. The affiliation is the row
+        // the manager typed when the doctor joined, so its name is what the patient
+        // reads; the profile's own `specialty` column is free text nobody fills.
+        /** @var array<string, string> $specialtyByDoctor */
+        $specialtyByDoctor = [];
+
+        $affiliationRows = DB::table('doctor_affiliations as a')
+            ->join('specialties as sp', 'sp.id', '=', 'a.specialty_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.status', 'active')
+            ->where('a.verification_status', 'verified')
+            ->orderBy('sp.sort_order')
+            ->orderBy('sp.name')
+            ->get(['a.doctor_profile_id', 'sp.name']);
+
+        foreach ($affiliationRows as $affiliationRow) {
+            /** @var array<string, mixed> $data */
+            $data = (array) $affiliationRow;
+            $specialtyByDoctor[(string) $data['doctor_profile_id']] ??= (string) $data['name'];
+        }
+
+        $branchRows = DB::table('branches')
             ->where('provider_id', $provider)
-            ->pluck('name', 'id');
+            ->get();
+
+        $branches = [];
+
+        foreach ($branchRows as $branchRow) {
+            /** @var array<string, mixed> $branch */
+            $branch = (array) $branchRow;
+            $branches[(string) $branch['id']] = BranchProfile::public($branchRow);
+        }
+
+        // A treatment is not sold from the list: a doctor opens it after an examination.
+        // Listing it here would offer a patient a button that the booking path refuses.
+        $directServices = DB::table('provider_services')
+            ->where('provider_id', $provider)
+            ->where('kind', 'direct')
+            ->pluck('id')
+            ->all();
 
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
             ->where('status', 'active')
+            ->whereIn('provider_service_id', $directServices)
             ->orderBy('created_at')
             ->get()
-            ->map(static function (object $row) use ($doctorNames, $branchNames): array {
+            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor): array {
                 /** @var array<string, mixed> $offering */
                 $offering = (array) $row;
 
                 $doctorId = (string) $offering['doctor_profile_id'];
                 $branchId = $offering['branch_id'] === null ? null : (string) $offering['branch_id'];
 
+                $serviceId = (string) $offering['provider_service_id'];
+                $categoryId = $categoryByService[$serviceId] ?? null;
+                $categoryId = $categoryId === null ? null : (string) $categoryId;
+
+                /** @var array<string, mixed>|null $doctor */
+                $doctor = $doctors[$doctorId] ?? null;
+
                 return [
                     'id' => (string) $offering['id'],
                     'service_id' => (string) $offering['provider_service_id'],
+                    'kind' => 'direct',
+                    'category_id' => $categoryId,
+                    'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
                     'doctor_profile_id' => (string) $offering['doctor_profile_id'],
                     'branch_id' => $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
                     'booking_mode' => (string) $offering['booking_mode'],
@@ -107,15 +253,132 @@ final class MarketplaceController extends Controller
                     'price_minor' => (int) $offering['price_minor'],
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
-                    'doctor_name' => $doctorNames[$doctorId] ?? null,
-                    'branch_name' => $branchId === null ? null : ($branchNames[$branchId] ?? null),
+                    'doctor_name' => $doctor['name'] ?? null,
+                    'doctor_specialty' => $specialtyByDoctor[$doctorId] ?? ($doctor['specialty'] ?? null),
+                    // A doctor who has not said is null, and the app draws letters.
+                    'doctor_gender' => $doctor['gender'] ?? null,
+                    'doctor_bio' => $doctor['bio'] ?? null,
+                    'doctor_photo_url' => $doctor['photo_url'] ?? null,
+                    'doctor_avatar_url' => $doctor['photo_url'] ?? null,
+                    'doctor_card_color' => $doctor['card_color'] ?? null,
+                    // The same doctor as one object, for a screen that lists doctors
+                    // rather than services: the app should not have to stitch the flat
+                    // keys back together.
+                    'doctor' => $doctor === null ? null : [
+                        'id' => (string) ($doctor['id'] ?? ''),
+                        'name' => $doctor['name'] ?? null,
+                        'specialty' => $specialtyByDoctor[$doctorId] ?? ($doctor['specialty'] ?? null),
+                        'gender' => $doctor['gender'] ?? null,
+                        'bio' => $doctor['bio'] ?? null,
+                        'photo_url' => $doctor['photo_url'] ?? null,
+                        'avatar_url' => $doctor['avatar_url'] ?? null,
+                        'card_color' => $doctor['card_color'] ?? null,
+                    ],
+                    // The picture the clinic gave the service, on the offering itself:
+                    // the card a patient taps is a service, and it should look like one.
+                    'service_photo_url' => ServicePhoto::urlFor($serviceId),
+                    'branch_name' => $branchId === null ? null : ($branches[$branchId]['name'] ?? null),
+                    'branch' => $branchId === null ? null : ($branches[$branchId] ?? null),
                 ];
             });
 
         return response()->json([
             'provider_id' => $provider,
+            'categories' => $categories,
             'services' => $services,
             'offerings' => $offerings,
+        ]);
+    }
+
+    /**
+     * The centre's categories, with how many services each one holds.
+     *
+     * A patient browses by category before choosing a service, so the count is part of
+     * the answer: an empty category is drawn differently, not hidden.
+     */
+    public function categories(string $provider): JsonResponse
+    {
+        $this->assertActiveProvider($provider);
+
+        $categories = DB::table('service_categories as c')
+            ->leftJoin('provider_services as s', function ($join): void {
+                $join->on('s.category_id', '=', 'c.id')->where('s.status', '=', 'active');
+            })
+            ->where('c.provider_id', $provider)
+            ->where('c.is_active', true)
+            ->groupBy('c.id', 'c.name', 'c.sort_order')
+            ->orderBy('c.sort_order')
+            ->orderBy('c.name')
+            ->get(['c.id', 'c.name', 'c.sort_order', DB::raw('COUNT(s.id) as services_count')]);
+
+        return response()->json([
+            'data' => $categories->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'services_count' => (int) ((array) $row)['services_count'],
+            ])->all(),
+        ]);
+    }
+
+    /**
+     * The centre's specialities, with the doctors behind each one.
+     *
+     * A patient picks a speciality before a doctor, so the count travels with the row:
+     * a speciality nobody practises is a door with nothing behind it. Only the centre's
+     * active specialities answer, and only an affiliation that is still active counts.
+     */
+    public function specialties(string $provider): JsonResponse
+    {
+        $this->assertActiveProvider($provider);
+
+        $rows = DB::table('specialties as sp')
+            ->leftJoin('doctor_affiliations as a', function ($join) use ($provider): void {
+                $join->on('a.specialty_id', '=', 'sp.id')
+                    ->where('a.provider_id', '=', $provider)
+                    ->where('a.status', '=', 'active')
+                    ->where('a.verification_status', '=', 'verified');
+            })
+            ->where('sp.provider_id', $provider)
+            ->where('sp.is_active', true)
+            ->groupBy('sp.id', 'sp.name', 'sp.sort_order')
+            ->orderBy('sp.sort_order')
+            ->orderBy('sp.name')
+            ->get([
+                'sp.id',
+                'sp.name',
+                'sp.sort_order',
+                DB::raw('COUNT(DISTINCT a.doctor_profile_id) as doctors_count'),
+            ]);
+
+        return response()->json([
+            'data' => $rows->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'doctors_count' => (int) ((array) $row)['doctors_count'],
+            ])->all(),
+        ]);
+    }
+
+    /**
+     * The branches of one centre, for the patient choosing where to go.
+     *
+     * Same shape as the catalogue's own branches answer, because it is the same branch:
+     * a patient reads the address, the phone and the hours, and nothing that belongs to
+     * the centre's staff.
+     */
+    public function branches(string $provider): JsonResponse
+    {
+        $this->assertActiveProvider($provider);
+
+        $rows = DB::table('branches')
+            ->where('provider_id', $provider)
+            ->orderBy('name')
+            ->get();
+
+        return response()->json([
+            'data' => $rows->map(static fn (object $row): array => BranchProfile::public($row))->all(),
         ]);
     }
 
@@ -127,7 +390,7 @@ final class MarketplaceController extends Controller
         $record = DB::table('doctor_service_branches')->where('id', $offering)->first();
 
         if ($record === null) {
-            throw new NotFoundHttpException('Offering not found.');
+            throw new NotFoundHttpException(__('errors.not_found.offering'));
         }
 
         /** @var array<string, mixed> $row */
@@ -155,13 +418,23 @@ final class MarketplaceController extends Controller
             ? null
             : DB::table('branches')->where('id', $branchId)->value('name');
 
-        $slots = $availability->forOffering($providerId, $offering, $from, $to)
-            ->map(static fn (array $slot): array => $slot + [
-                'branch_id' => $branchId,
-                'branch_name' => $branchName === null ? null : (string) $branchName,
-            ])
-            ->values()
-            ->all();
+        // Every slot the published week holds, each with its own state. `slots` stays the
+        // bookable ones so a client that only books keeps working; `unavailable_slots`
+        // carries the rest with the machine-readable reason, so nobody has to guess why
+        // a time cannot be taken.
+        $times = $availability->timesFor($providerId, $offering, $from, $to);
+
+        $place = static fn (array $slot): array => $slot + [
+            'branch_id' => $branchId,
+            'branch_name' => $branchName === null ? null : (string) $branchName,
+        ];
+
+        $slots = $times->where('state', Availability::STATE_AVAILABLE)->map($place)->values()->all();
+        $unavailable = $times->where('state', '!=', Availability::STATE_AVAILABLE)->map($place)->values()->all();
+
+        // The times a patient must not be offered, said as such: the booking screen
+        // draws them darkened, so a day that is full reads as full instead of empty.
+        $taken = $availability->takenFor($providerId, $offering, $from, $to)->values()->all();
 
         return response()->json([
             'offering_id' => $offering,
@@ -172,6 +445,8 @@ final class MarketplaceController extends Controller
             'from' => $request->from(),
             'to' => $request->to(),
             'slots' => $slots,
+            'taken' => $taken,
+            'unavailable_slots' => $unavailable,
         ]);
     }
 

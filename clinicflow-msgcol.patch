@@ -1,0 +1,28 @@
+diff --git a/scripts/booking-race/run.sh b/scripts/booking-race/run.sh
+index dd3fd98..0f26cb4 100755
+--- a/scripts/booking-race/run.sh
++++ b/scripts/booking-race/run.sh
+@@ -61,18 +61,21 @@ done
+ wait
+ 
+ WON=0
+-printf '   %-3s %-12s %-6s %-26s %s\n' "#" "source" "http" "reason" "appointment"
++printf '   %-3s %-12s %-6s %-26s %-40s %s\n' "#" "source" "http" "reason" "message (what the patient sees)" "appointment"
+ for i in $(seq 1 20); do
+   if [ $((i % 2)) -eq 0 ]; then source="patient-app"; else source="front-desk"; fi
+   if [ "$i" -le 2 ]; then source="same-phone"; fi
+ 
+   http="$(jq -r '.http // "?"' "/tmp/attempt-${i}.json" 2>/dev/null || echo '?')"
+   reason="$(jq -r '.reason // "-"' "/tmp/attempt-${i}.json" 2>/dev/null || echo '?')"
++  # The sentence the app puts on screen: the reason is for the logs, this is for the
++  # patient, and the proof is worth nothing if it shows only the internal word.
++  message="$(jq -r '.message // "-"' "/tmp/attempt-${i}.json" 2>/dev/null || echo '?')"
+   appointment="$(jq -r '.appointment // "-"' "/tmp/attempt-${i}.json" 2>/dev/null || echo '?')"
+ 
+   [ "$http" = "201" ] || [ "$http" = "200" ] && WON=$((WON + 1))
+ 
+-  printf '   %-3s %-12s %-6s %-26s %s\n' "$i" "$source" "$http" "$reason" "$appointment"
++  printf '   %-3s %-12s %-6s %-26s %-40s %s\n' "$i" "$source" "$http" "$reason" "$message" "$appointment"
+ done
+ 
+ printf '   callers that got an appointment: %s\n' "$WON"

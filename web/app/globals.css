@@ -1,0 +1,209 @@
+@import "tailwindcss";
+
+/* ClinicFlow design tokens.
+   Ported from the Flutter theme (lib/core/theme/app_theme.dart) so the web and the app
+   are the same product: same palette, same spacing scale, same radii, same typeface.
+   Every colour below is referenced through a semantic token; no component holds a hex. */
+
+@theme inline {
+  --font-sans: var(--font-plex-arabic), "Segoe UI", Tahoma, system-ui, sans-serif;
+
+  --color-canvas: var(--cf-canvas);
+  --color-surface: var(--cf-surface);
+  --color-surface-soft: var(--cf-surface-soft);
+  --color-ink: var(--cf-ink);
+  --color-ink-soft: var(--cf-ink-soft);
+  --color-ink-muted: var(--cf-ink-muted);
+  --color-line: var(--cf-line);
+  --color-line-soft: var(--cf-line-soft);
+
+  --color-brand: var(--cf-brand);
+  --color-brand-strong: var(--cf-brand-strong);
+  --color-brand-tint: var(--cf-brand-tint);
+  --color-on-brand: var(--cf-on-brand);
+  --color-select: var(--cf-select);
+  --color-on-select: var(--cf-on-select);
+  --color-select-tint: var(--cf-select-tint);
+  --color-select-ink: var(--cf-select-ink);
+
+  --color-ok: var(--cf-ok);
+  --color-ok-tint: var(--cf-ok-tint);
+  --color-warn: var(--cf-warn);
+  --color-warn-tint: var(--cf-warn-tint);
+  --color-danger: var(--cf-danger);
+  --color-danger-tint: var(--cf-danger-tint);
+  --color-info: var(--cf-info);
+  --color-info-tint: var(--cf-info-tint);
+
+  --radius-field: 10px;
+  --radius-card: 12px;
+  --radius-panel: 22px;
+
+  --shadow-card: 0 6px 14px -2px rgb(31 42 51 / 0.08);
+  --shadow-panel: 0 12px 28px -6px rgb(31 42 51 / 0.16);
+
+  --spacing-tap: 44px;
+}
+
+:root {
+  color-scheme: light;
+
+  --cf-canvas: #f7f9f9;
+  --cf-surface: #ffffff;
+  --cf-surface-soft: #fbfdfd;
+  --cf-ink: #1f2a33;
+  --cf-ink-soft: #4b5a66;
+  --cf-ink-muted: #5f6b76;
+  --cf-line: #cfe7e2;
+  --cf-line-soft: #e6f6f3;
+
+  --cf-brand: #c9452f;
+  --cf-brand-strong: #a83824;
+  --cf-brand-tint: #fdeeea;
+  --cf-on-brand: #ffffff;
+
+  /* The chosen slot and the chosen day: the product's secondary colour, teal green,
+     so a selection never reads as the brand red of the call to action. */
+  --cf-select: #0e7c70;
+  --cf-on-select: #ffffff;
+  /* The chosen slot and day are drawn light: a pale teal fill with the dark teal as
+     its text, so the selection reads as chosen without shouting over the coral. */
+  --cf-select-tint: #d9f2ee;
+  --cf-select-ink: #0b3f3a;
+
+  --cf-ok: #1f6b3f;
+  --cf-ok-tint: #e7f4ec;
+  --cf-warn: #8a5a00;
+  --cf-warn-tint: #fff6e5;
+  --cf-danger: #b42318;
+  --cf-danger-tint: #fef3f2;
+  --cf-info: #1f5f6b;
+  --cf-info-tint: #e6f4f6;
+}
+
+:root[data-accent="teal"] {
+  --cf-brand: #0e7c70;
+  --cf-select: #b4651b;
+  --cf-on-select: #ffffff;
+  --cf-select-tint: #fbeadb;
+  --cf-select-ink: #4a2a06;
+  --cf-brand-strong: #0a5f56;
+  --cf-brand-tint: #e3f4f1;
+}
+
+:root[data-accent="lime"] {
+  --cf-brand: #5c7a16;
+  --cf-select: #0e7c70;
+  --cf-on-select: #ffffff;
+  --cf-brand-strong: #486010;
+  --cf-brand-tint: #f1f7dd;
+}
+
+:root[data-accent="peach"] {
+  --cf-brand: #b4651b;
+  --cf-select: #5c7a16;
+  --cf-on-select: #ffffff;
+  --cf-select-tint: #eef4d8;
+  --cf-select-ink: #2b3a08;
+  --cf-brand-strong: #92500d;
+  --cf-brand-tint: #fceddd;
+}
+
+:root[data-accent="ink"] {
+  --cf-brand: #26333c;
+  --cf-select: #0e7c70;
+  --cf-on-select: #ffffff;
+  --cf-brand-strong: #16202a;
+  --cf-brand-tint: #e9eff3;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --cf-canvas: #0f1519;
+  --cf-surface: #16202a;
+  --cf-surface-soft: #1b2731;
+  --cf-ink: #e7edf0;
+  --cf-ink-soft: #c3cfd6;
+  --cf-ink-muted: #9aabb5;
+  --cf-line: #2b3a45;
+  --cf-line-soft: #22303a;
+
+  --cf-brand: #e8705a;
+  --cf-brand-strong: #f08a76;
+  --cf-brand-tint: #33231f;
+  --cf-on-brand: #1a1110;
+  --cf-select: #4fc3b4;
+  --cf-on-select: #06211d;
+  --cf-select-tint: #123c37;
+  --cf-select-ink: #c8f2ea;
+
+  --cf-ok: #7fd6a4;
+  --cf-ok-tint: #17301f;
+  --cf-warn: #f0c069;
+  --cf-warn-tint: #332815;
+  --cf-danger: #ff9b8f;
+  --cf-danger-tint: #371d1a;
+  --cf-info: #8fd0dc;
+  --cf-info-tint: #122b30;
+}
+
+:root[data-theme="dark"][data-accent="teal"] { --cf-select: #e9a75f; --cf-on-select: #221407; --cf-select-tint: #3a2712; --cf-select-ink: #f7d6ac; --cf-brand: #4fc3b4; --cf-brand-strong: #6ad3c5; --cf-brand-tint: #12312e; --cf-on-brand: #06211d; }
+:root[data-theme="dark"][data-accent="lime"] { --cf-select: #4fc3b4; --cf-on-select: #06211d; --cf-brand: #b6d264; --cf-brand-strong: #c8e07f; --cf-brand-tint: #262f14; --cf-on-brand: #17200a; }
+:root[data-theme="dark"][data-accent="peach"] { --cf-select: #b6d264; --cf-on-select: #17200a; --cf-select-tint: #2b3413; --cf-select-ink: #e0eeb8; --cf-brand: #e9a75f; --cf-brand-strong: #f2bb7f; --cf-brand-tint: #332415; --cf-on-brand: #221407; }
+:root[data-theme="dark"][data-accent="ink"] { --cf-select: #4fc3b4; --cf-on-select: #06211d; --cf-brand: #a9bcc7; --cf-brand-strong: #c2d2db; --cf-brand-tint: #1d2a33; --cf-on-brand: #101a21; }
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  background: var(--cf-canvas);
+  color: var(--cf-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--cf-brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::placeholder {
+  color: var(--cf-ink-muted);
+  opacity: 1;
+}
+
+/* A booking code or any Latin identifier inside an RTL line: its own left-to-right
+   island, so the dash does not move to the wrong end. */
+.ltr-island {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A booked time reads as struck through. Drawn as a rule so it survives the
+   inline-block isolation that the numeric island needs for LTR digits in RTL. */
+.slot-struck {
+  position: relative;
+}
+
+.slot-struck::after {
+  content: "";
+  position: absolute;
+  inset-inline: 4px;
+  top: 50%;
+  height: 1.5px;
+  border-radius: 1px;
+  background: var(--cf-ink-soft);
+  opacity: 0.8;
+  pointer-events: none;
+}

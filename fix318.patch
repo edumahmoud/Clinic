@@ -1,0 +1,42 @@
+diff --git a/app/Http/Controllers/Api/MarketplaceController.php b/app/Http/Controllers/Api/MarketplaceController.php
+index 6d2fb38..de01091 100644
+--- a/app/Http/Controllers/Api/MarketplaceController.php
++++ b/app/Http/Controllers/Api/MarketplaceController.php
+@@ -237,6 +237,9 @@ public function offerings(string $provider): JsonResponse
+                         'avatar_url' => $doctor['avatar_url'] ?? null,
+                         'card_color' => $doctor['card_color'] ?? null,
+                     ],
++                    // The picture the clinic gave the service, on the offering itself:
++                    // the card a patient taps is a service, and it should look like one.
++                    'service_photo_url' => ServicePhoto::urlFor($serviceId),
+                     'branch_name' => $branchId === null ? null : ($branches[$branchId]['name'] ?? null),
+                     'branch' => $branchId === null ? null : ($branches[$branchId] ?? null),
+                 ];
+diff --git a/tests/Feature/Web/ServicePhotoTest.php b/tests/Feature/Web/ServicePhotoTest.php
+index e3d57a6..17beb51 100644
+--- a/tests/Feature/Web/ServicePhotoTest.php
++++ b/tests/Feature/Web/ServicePhotoTest.php
+@@ -116,6 +116,12 @@ public function test_the_marketplace_returns_the_picture_the_clinic_saved(): voi
+ 
+         $this->assertIsString($photo);
+         $this->assertStringContainsString($context['service'], (string) $photo);
++
++        // The card a patient taps is the offering, so the offering carries it too.
++        /** @var array<int, array<string, mixed>> $offerings */
++        $offerings = (array) $response->json('offerings');
++        $this->assertNotSame([], $offerings);
++        $this->assertSame($photo, $offerings[0]['service_photo_url'] ?? null);
+     }
+ 
+     /**
+@@ -129,6 +135,10 @@ private function context(): array
+         $branch = $this->makeBranch($provider);
+         $service = $this->makeService($provider);
+ 
++        // One offering, so the marketplace has a card to carry the picture.
++        $doctor = $this->makeDoctorProfile($this->makeUser());
++        $this->makeOffering($provider, $branch, $doctor, $service);
++
+         $manager = $this->makeUser();
+         $membership = $this->makeMembership($provider, $manager);
+ 

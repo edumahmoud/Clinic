@@ -49,5 +49,9 @@
              has its own test that flips the flag back off. -->
         <env name="GATE_G05_CLINICAL_GOVERNANCE" value="true"/>
         <env name="GATE_G06_BOOKING_TRANSITIONS" value="true"/>
+        <!-- The demo path is the only way a test can read the sign-in code: the
+             service never returns one otherwise. Only these numbers answer. -->
+        <env name="PATIENT_LOGIN_DEMO" value="true"/>
+        <env name="PATIENT_LOGIN_DEMO_PHONES" value="+201001234567,+201112223344,+201000000001"/>
     </php>
 </phpunit>

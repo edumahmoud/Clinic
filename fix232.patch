@@ -1,0 +1,27 @@
+--- a/tests/Feature/Web/PlanMoneyTest.php
++++ b/tests/Feature/Web/PlanMoneyTest.php
+@@ -134,13 +134,18 @@
+             'to' => now()->addDay()->toDateString(),
+         ]);
+ 
+-        /** @var array<string, mixed> $totals */
+-        $totals = $report['totals'];
+-        $this->assertArrayHasKey('EGP', $totals);
++        /** @var array<int, array<string, mixed>> $totals */
++        $totals = (array) $report['totals'];
+ 
+-        /** @var array<string, mixed> $egp */
+-        $egp = $totals['EGP'];
+-        $this->assertSame(180000, (int) $egp['collected_minor']);
++        $collected = null;
++
++        foreach ($totals as $total) {
++            if ((string) $total['currency'] === 'EGP') {
++                $collected = (int) $total['collected_minor'];
++            }
++        }
++
++        $this->assertSame(180000, $collected);
+     }
+ 
+     private function visitObligation(string $provider, string $appointment, string $state): string

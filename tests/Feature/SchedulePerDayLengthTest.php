@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Scheduling\SlotGenerator;
+use App\Scheduling\VisitDuration;
+use App\Services\ProviderCatalogue;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * A day can be cut at its own length.
+ *
+ * The rule that says "Wednesday 09:00-17:00" may also say how long a visit is that day.
+ * A day that says nothing inherits the doctor's own consultation length, and the length a
+ * booking records is the same number the slot was cut to, so the desk never has to explain
+ * a 20-minute slot that became a 30-minute visit.
+ */
+final class SchedulePerDayLengthTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_rule_with_its_own_length_cuts_that_day_by_it(): void
+    {
+        [$provider, $offering, $branch] = $this->offeringWithADoctor(30);
+
+        $version = $this->publish($provider, $offering, [
+            // Monday says 20 minutes; Tuesday says nothing and inherits the doctor's 30.
+            ['weekday' => 1, 'local_start' => '09:00', 'local_end' => '10:00', 'duration_minutes' => 20],
+            ['weekday' => 2, 'local_start' => '09:00', 'local_end' => '10:00'],
+        ]);
+
+        app(SlotGenerator::class)->generate(
+            $provider,
+            $offering,
+            $version,
+            $branch,
+            CarbonImmutable::parse('2026-12-21'),
+            CarbonImmutable::parse('2026-12-22'),
+        );
+
+        $starts = DB::table('appointment_slots')
+            ->where('provider_id', $provider)
+            ->where('offering_id', $offering)
+            ->orderBy('starts_at')
+            ->pluck('starts_at')
+            ->map(static fn (mixed $value): string => CarbonImmutable::parse((string) $value, 'UTC')
+                ->setTimezone('Africa/Cairo')
+                ->format('Y-m-d H:i'))
+            ->all();
+
+        // 09:00, 09:20 and 09:40 on Monday; 09:00 and 09:30 on Tuesday.
+        $this->assertSame([
+            '2026-12-21 09:00',
+            '2026-12-21 09:20',
+            '2026-12-21 09:40',
+            '2026-12-22 09:00',
+            '2026-12-22 09:30',
+        ], $starts);
+    }
+
+    public function test_the_published_rule_keeps_the_length_it_was_given(): void
+    {
+        [$provider, $offering] = $this->offeringWithADoctor(30);
+
+        $version = $this->publish($provider, $offering, [
+            ['weekday' => 1, 'local_start' => '09:00', 'local_end' => '10:00', 'duration_minutes' => 20],
+            ['weekday' => 2, 'local_start' => '09:00', 'local_end' => '10:00'],
+        ]);
+
+        $scheduleId = (string) DB::table('doctor_schedules')
+            ->where('provider_id', $provider)
+            ->where('offering_id', $offering)
+            ->where('schedule_version', $version)
+            ->value('id');
+
+        $this->assertSame(20, (int) DB::table('doctor_schedule_rules')
+            ->where('schedule_id', $scheduleId)
+            ->where('weekday', 1)
+            ->value('duration_minutes'));
+
+        $this->assertNull(DB::table('doctor_schedule_rules')
+            ->where('schedule_id', $scheduleId)
+            ->where('weekday', 2)
+            ->value('duration_minutes'));
+    }
+
+    public function test_the_resolution_order_names_its_source(): void
+    {
+        $doctor = $this->makeDoctorProfile();
+        DB::table('doctor_profiles')->where('id', $doctor)->update(['consultation_duration_minutes' => 20]);
+
+        $duration = app(VisitDuration::class);
+
+        // The rule is asked first, and says so.
+        $this->assertSame(['minutes' => 15, 'source' => 'rule'], $duration->resolve($doctor, 30, 15));
+        // Without a rule, the doctor's own length.
+        $this->assertSame(['minutes' => 20, 'source' => 'doctor'], $duration->resolve($doctor, 30));
+        // Without a doctor's length, the service's.
+        DB::table('doctor_profiles')->where('id', $doctor)->update(['consultation_duration_minutes' => null]);
+        $this->assertSame(['minutes' => 45, 'source' => 'service'], $duration->resolve($doctor, 45));
+        // With nothing set anywhere, the deployment's default, said as such.
+        config(['clinic.default_visit_minutes' => 25]);
+        $this->assertSame(['minutes' => 25, 'source' => 'default'], $duration->resolve('', null));
+    }
+
+    /**
+     * A provider with one branch, one doctor, one service and one offering.
+     *
+     * @return array{0: string, 1: string, 2: string}
+     */
+    private function offeringWithADoctor(int $doctorMinutes): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $doctor = $this->makeDoctorProfile();
+        $service = $this->makeService($provider);
+
+        DB::table('doctor_profiles')->where('id', $doctor)->update(['consultation_duration_minutes' => $doctorMinutes]);
+
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        return [$provider, $offering, $branch];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rules
+     */
+    private function publish(string $provider, string $offering, array $rules): int
+    {
+        $before = (int) DB::table('doctor_schedules')
+            ->where('provider_id', $provider)
+            ->where('offering_id', $offering)
+            ->max('schedule_version');
+
+        app(ProviderCatalogue::class)->publishSchedule(
+            $provider,
+            $offering,
+            $this->makeUser(),
+            'Africa/Cairo',
+            $rules,
+        );
+
+        return $before + 1;
+    }
+}

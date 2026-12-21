@@ -1,0 +1,14 @@
+--- a/.github/workflows/apply-clinicflow-patch.yml
++++ b/.github/workflows/apply-clinicflow-patch.yml
+@@ -240,7 +240,10 @@
+           exit 1
+ 
+       - name: Write the diagnosis
+-        if: always()
++        # Only a red run needs the file kept: a green run's numbers are already in the
++        # results file that travels with the work commit, and every push costs a
++        # deployment, so a passing run leaves the branch alone.
++        if: failure()
+         run: |
+           set -uo pipefail
+           {

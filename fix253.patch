@@ -1,0 +1,25 @@
+--- a/resources/views/components/shell.blade.php
++++ b/resources/views/components/shell.blade.php
+@@ -91,7 +91,9 @@
+             @if ($patient && $user !== null)
+                 {{ $user->name }}
+             @else
+-                {{ $clinic }}@if ($branchName !== null && $clinic !== null) · {{ $branchName }}@endif
++                @if ($clinic !== null && $clinic !== '')
++                    {{ $clinic }}@if ($branchName !== null) · {{ $branchName }}@endif
++                @endif
+             @endif
+         </div>
+     </aside>
+--- a/tests/Feature/Web/BrandIsTheClinicTest.php
++++ b/tests/Feature/Web/BrandIsTheClinicTest.php
+@@ -27,7 +27,8 @@
+         $provider = $this->makeProvider();
+         $user = $this->supervisor($provider);
+ 
+-        DB::table('providers')->where('id', $provider)->update(['display_name' => null]);
++        // The column is not nullable: a centre with no name yet carries an empty one.
++        DB::table('providers')->where('id', $provider)->update(['display_name' => '']);
+ 
+         $this->actingAs(User::query()->findOrFail($user));
+ 

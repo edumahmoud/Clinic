@@ -1,0 +1,44 @@
+diff --git a/app/Http/Controllers/Api/MarketplaceController.php b/app/Http/Controllers/Api/MarketplaceController.php
+index 456bb0e..37802b6 100644
+--- a/app/Http/Controllers/Api/MarketplaceController.php
++++ b/app/Http/Controllers/Api/MarketplaceController.php
+@@ -119,6 +119,12 @@ public function offerings(string $provider): JsonResponse
+             ->values()
+             ->all();
+ 
++        // The category each service sits in, by id: an offering carries the chip it
++        // belongs to, so the app can filter without a second request.
++        $categoryByService = DB::table('provider_services')
++            ->where('provider_id', $provider)
++            ->pluck('category_id', 'id');
++
+         $services = DB::table('provider_services')
+             ->where('provider_id', $provider)
+             ->where('status', 'active')
+@@ -176,19 +182,25 @@ public function offerings(string $provider): JsonResponse
+             ->where('status', 'active')
+             ->orderBy('created_at')
+             ->get()
+-            ->map(static function (object $row) use ($doctors, $branches): array {
++            ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames): array {
+                 /** @var array<string, mixed> $offering */
+                 $offering = (array) $row;
+ 
+                 $doctorId = (string) $offering['doctor_profile_id'];
+                 $branchId = $offering['branch_id'] === null ? null : (string) $offering['branch_id'];
+ 
++                $serviceId = (string) $offering['provider_service_id'];
++                $categoryId = $categoryByService[$serviceId] ?? null;
++                $categoryId = $categoryId === null ? null : (string) $categoryId;
++
+                 /** @var array<string, mixed>|null $doctor */
+                 $doctor = $doctors[$doctorId] ?? null;
+ 
+                 return [
+                     'id' => (string) $offering['id'],
+                     'service_id' => (string) $offering['provider_service_id'],
++                    'category_id' => $categoryId,
++                    'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
+                     'doctor_profile_id' => (string) $offering['doctor_profile_id'],
+                     'branch_id' => $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
+                     'booking_mode' => (string) $offering['booking_mode'],

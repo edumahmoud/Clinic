@@ -1,0 +1,66 @@
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DeskBookingTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DoctorAvailabilityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\DoctorPanelTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\FinanceScreenTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\FirstSignInTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\JobTitleTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\LoginScreenTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\OfferingLinkTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\PatientSurfaceTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\PatientWebLoginTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\PlanMoneyTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\PlatformBootstrapTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ReceptionDeskTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\RepeatedSubmissionTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ScheduleEditorTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ServiceKindTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\ServicePhotoTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SettingsScreenTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SidebarCollapseTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SidebarIconsTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SignInTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\SingleClinicTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\StaffPresenceTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\TeamFilterTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\TreatmentPlanTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WebRoutesTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Web\WorkspaceTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderAccessTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\ProviderOnboardingTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SchedulingIntegrityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\SlotGenerationTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Database\TenancyIntegrityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\AtomicBookingTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
+  [90mTests:[39m    [32;1m713 passed[39;22m[90m (3004 assertions)[39m
+--- smoke ---
+      4   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      5   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      6   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      7   front-desk   409    deadlock                   الموعد اتاخد في نفس اللحظة، جرّب تاني. -
+      8   patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      9   front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      10  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      11  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      12  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      13  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      14  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      15  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      16  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      17  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      18  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      19  front-desk   409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      20  patient-app  409    slot_already_reserved      الميعاد ده اتحجز، اختار ميعاد تاني. -
+      callers that got an appointment: 1
+      rows: {"appointments_for_slot":1,"live_reservations":1,"occupancy_blocks":1,"slot_status":"held"}
+
+== SUMMARY
+   steps                  17
+   unexpected statuses    12
+   booking_reference      
+   provider_id            272bc7b8-ad12-4716-9505-b8893378aaa0

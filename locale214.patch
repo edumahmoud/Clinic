@@ -1,0 +1,57 @@
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -304,6 +304,7 @@
+         'member_created_hint' => 'The account was created with this temporary password; the member replaces it at first sign-in.',
+         'member_refusals' => [
+             'user_not_found' => 'No account with that email. Give a name and a password to create one.',
++            'license_taken' => 'That syndicate number already belongs to another doctor.',
+             'email_taken' => 'That address already belongs to an account, so a new one cannot be created with it.',
+             'membership_exists' => 'That member already exists.',
+             'self_change' => 'You may not change your own permissions.',
+--- a/tests/Feature/LocalesTest.php
++++ b/tests/Feature/LocalesTest.php
+@@ -61,4 +61,44 @@
+             $this->assertNotSame($standard, $egyptian, "{$key} is still the standard Arabic wording.");
+         }
+     }
++
++    public function test_every_locale_carries_the_same_keys(): void
++    {
++        /**
++         * @param  array<array-key, mixed>  $items
++         * @return array<int, string>
++         */
++        $flatten = static function (array $items, string $prefix = '') use (&$flatten): array {
++            $keys = [];
++
++            foreach ($items as $key => $value) {
++                $path = $prefix === '' ? (string) $key : $prefix.'.'.$key;
++
++                if (is_array($value)) {
++                    $keys = [...$keys, ...$flatten($value, $path)];
++
++                    continue;
++                }
++
++                $keys[] = $path;
++            }
++
++            return $keys;
++        };
++
++        /** @var array<string, mixed> $arabic */
++        $arabic = require lang_path('ar/app.php');
++        $base = $flatten($arabic);
++        sort($base);
++
++        foreach (['ar-EG', 'en'] as $locale) {
++            /** @var array<string, mixed> $items */
++            $items = require lang_path($locale.'/app.php');
++            $keys = $flatten($items);
++            sort($keys);
++
++            $this->assertSame([], array_values(array_diff($base, $keys)), $locale.' is missing app translation keys.');
++            $this->assertSame([], array_values(array_diff($keys, $base)), $locale.' has app translation keys the Arabic file lacks.');
++        }
++    }
+ }

@@ -1,0 +1,141 @@
+--- a/app/Livewire/WorkspaceHome.php
++++ b/app/Livewire/WorkspaceHome.php
+@@ -45,7 +45,11 @@
+             return;
+         }
+ 
+-        $this->redirect(CurrentClinic::homeFor((string) $user->id, $providerId));
++        // A member of staff lands here: this is their dashboard. A patient has no
++        // workspace, and their own visits are where they belong.
++        if (! (new \App\Authorization\ProviderAccess((string) $user->id))->isMember($providerId)) {
++            $this->redirect(route('patient.app'));
++        }
+     }
+ 
+     public function render(): mixed
+@@ -116,7 +120,39 @@
+             ])
+             ->all();
+ 
++        // Who works here, and how much of the team is actually on: the same rows the
++        // people screen reads, counted once for the dashboard.
++        $team = ['doctors' => ['total' => 0, 'active' => 0], 'staff' => ['total' => 0, 'active' => 0]];
++
++        if ($providerIds !== []) {
++            $rows = DB::table('provider_memberships as m')
++                ->join('provider_role_assignments as r', function ($join): void {
++                    $join->on('r.membership_id', '=', 'm.id')->on('r.provider_id', '=', 'm.provider_id');
++                })
++                ->whereIn('m.provider_id', $providerIds)
++                ->whereIn('r.role', ['doctor', 'booking_employee'])
++                ->where('r.status', 'active')
++                ->whereNull('r.revoked_at')
++                ->selectRaw('r.role as role, m.status as membership_status, count(distinct m.id) as people')
++                ->groupBy('r.role', 'm.status')
++                ->get();
++
++            foreach ($rows as $row) {
++                /** @var array<string, mixed> $data */
++                $data = (array) $row;
++                $key = (string) $data['role'] === 'doctor' ? 'doctors' : 'staff';
++                $count = (int) $data['people'];
++
++                $team[$key]['total'] += $count;
++
++                if ((string) $data['membership_status'] === 'active') {
++                    $team[$key]['active'] += $count;
++                }
++            }
++        }
++
+         return view('livewire.workspace-home', [
++            'team' => $team,
+             'cards' => $cards,
+             'stats' => $stats,
+             'latest' => $latest,
+--- a/resources/views/livewire/workspace-home.blade.php
++++ b/resources/views/livewire/workspace-home.blade.php
+@@ -25,6 +25,12 @@
+                 <x-ui.stat :label="__('app.today.done')" :value="\App\Support\Display::number($stats['done'])" :foot="__('app.today.done_foot')" />
+             </div>
+ 
++            {{-- The team at a glance: how many, and how many are working. --}}
++            <div class="stats">
++                <x-ui.stat :label="__('app.team_stats.doctors')" :value="\App\Support\Display::number($team['doctors']['total'])" :foot="__('app.team_stats.doctors_foot', ['active' => \App\Support\Display::number($team['doctors']['active'])])" />
++                <x-ui.stat :label="__('app.team_stats.staff')" :value="\App\Support\Display::number($team['staff']['total'])" :foot="__('app.team_stats.staff_foot', ['active' => \App\Support\Display::number($team['staff']['active'])])" />
++            </div>
++
+             <div class="split">
+                 <div class="stack">
+                     @foreach ($cards as $card)
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -171,6 +171,12 @@
+         'collapse' => 'اطوي القائمة',
+         'expand' => 'افرد القائمة',
+     ],
++    'team_stats' => [
++        'doctors' => 'الأطباء',
++        'doctors_foot' => 'منهم :active نشط',
++        'staff' => 'الموظفون',
++        'staff_foot' => 'منهم :active نشط',
++    ],
+     'roles' => [
+         'patient' => 'مريض',
+         'provider_supervisor' => 'مدير عيادة',
+--- a/lang/ar-EG/app.php
++++ b/lang/ar-EG/app.php
+@@ -171,6 +171,12 @@
+         'collapse' => 'اطوي القائمة',
+         'expand' => 'افرد القائمة',
+     ],
++    'team_stats' => [
++        'doctors' => 'الأطباء',
++        'doctors_foot' => 'منهم :active نشط',
++        'staff' => 'الموظفون',
++        'staff_foot' => 'منهم :active نشط',
++    ],
+     'roles' => [
+         'patient' => 'مريض',
+         'provider_supervisor' => 'مدير عيادة',
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -171,6 +171,12 @@
+         'collapse' => 'Collapse the menu',
+         'expand' => 'Expand the menu',
+     ],
++    'team_stats' => [
++        'doctors' => 'Doctors',
++        'doctors_foot' => ':active active',
++        'staff' => 'Staff',
++        'staff_foot' => ':active active',
++    ],
+     'roles' => [
+         'patient' => 'Patient',
+         'provider_supervisor' => 'Clinic manager',
+--- a/tests/Feature/Web/SingleClinicTest.php
++++ b/tests/Feature/Web/SingleClinicTest.php
+@@ -47,11 +47,11 @@
+ 
+         $this->actingAs(User::query()->findOrFail($user));
+ 
+-        // No list to choose from: the desk of the configured centre is the dashboard.
+-        $this->get('/app')->assertRedirect(route('desk', ['provider' => $provider, 'branch' => $branch]));
++        // The workspace is the dashboard: a member of staff stays here and reads it.
++        $this->get('/app')->assertOk();
+     }
+ 
+-    public function test_a_manager_lands_on_the_clinic_screen_of_that_centre(): void
++    public function test_a_manager_reads_the_dashboard_of_that_centre(): void
+     {
+         $provider = $this->makeProvider();
+         $user = $this->makeUser();
+@@ -73,7 +73,7 @@
+ 
+         $this->actingAs(User::query()->findOrFail($user));
+ 
+-        $this->get('/app')->assertRedirect(route('admin', ['provider' => $provider]));
++        $this->get('/app')->assertOk();
+     }
+ 
+     public function test_a_patient_lands_on_their_own_visits(): void

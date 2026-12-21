@@ -32,31 +32,120 @@ final class PaymentController extends Controller
     {
         $user = $this->user($request);
 
-        $record = DB::table('payment_obligations as obligations')
-            ->join('appointments as appointments', function ($join): void {
-                $join->on('appointments.id', '=', 'obligations.appointment_id')
-                    ->on('appointments.provider_id', '=', 'obligations.provider_id');
-            })
+        $visit = DB::table('appointments as appointments')
             ->join('patients as patients', 'patients.id', '=', 'appointments.patient_id')
-            ->where('obligations.appointment_id', $appointment)
+            ->where('appointments.id', $appointment)
             ->where('patients.user_id', (string) $user->id)
-            ->first(['obligations.*']);
+            ->first(['appointments.provider_id', 'appointments.plan_item_id']);
+
+        if ($visit === null) {
+            throw new NotFoundHttpException(__('errors.not_found.obligation'));
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $visit;
+        $providerId = (string) $row['provider_id'];
+        $planItemId = $row['plan_item_id'] === null ? null : (string) $row['plan_item_id'];
+
+        // The visit's own obligation first. A visit that belongs to a plan item is paid
+        // for through the item, so when the visit carries no obligation of its own the
+        // item's is the one the patient owes, and it is answered instead of "nothing".
+        $record = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('appointment_id', $appointment)
+            ->first();
+
+        if ($record === null && $planItemId !== null) {
+            $record = DB::table('payment_obligations')
+                ->where('provider_id', $providerId)
+                ->where('plan_item_id', $planItemId)
+                ->first();
+        }
 
         if ($record === null) {
+            throw new NotFoundHttpException(__('errors.not_found.obligation'));
+        }
+
+        /** @var array<string, mixed> $obligation */
+        $obligation = (array) $record;
+        $id = (string) $obligation['id'];
+
+        return response()->json([
+            'obligation' => [
+                'id' => $id,
+                'appointment_id' => $appointment,
+                'plan_item_id' => $obligation['plan_item_id'] === null ? null : (string) $obligation['plan_item_id'],
+                'amount_minor' => (int) $obligation['amount_minor'],
+                'paid_minor' => $this->obligations->netPaidFor($id),
+                'remaining_minor' => $this->obligations->outstanding($providerId, $id),
+                'currency' => (string) $obligation['currency'],
+                'collection_policy' => (string) $obligation['collection_policy'],
+                'state' => (string) $obligation['state'],
+            ],
+        ]);
+    }
+
+    /**
+     * The obligation of one appointment, as the desk reads it before it collects.
+     *
+     * The patient's own read answers only for their visit; this one answers for the
+     * clinic's staff, and only inside the branch their finance grant covers. Additive:
+     * the patient's route is untouched.
+     */
+    public function showForStaff(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $visit = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first(['branch_id', 'plan_item_id']);
+
+        if ($visit === null) {
             throw new NotFoundHttpException('Obligation not found.');
         }
 
         /** @var array<string, mixed> $row */
-        $row = (array) $record;
+        $row = (array) $visit;
+        $branchId = $row['branch_id'] === null ? null : (string) $row['branch_id'];
+        $planItemId = $row['plan_item_id'] === null ? null : (string) $row['plan_item_id'];
+
+        abort_unless(
+            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'finance', $branchId),
+            403,
+            'branch_scope_forbidden',
+        );
+
+        $record = DB::table('payment_obligations')
+            ->where('provider_id', $provider)
+            ->where('appointment_id', $appointment)
+            ->first();
+
+        if ($record === null && $planItemId !== null) {
+            $record = DB::table('payment_obligations')
+                ->where('provider_id', $provider)
+                ->where('plan_item_id', $planItemId)
+                ->first();
+        }
+
+        if ($record === null) {
+            return response()->json(['obligation' => null]);
+        }
+
+        /** @var array<string, mixed> $obligation */
+        $obligation = (array) $record;
+        $id = (string) $obligation['id'];
 
         return response()->json([
             'obligation' => [
-                'id' => (string) $row['id'],
-                'appointment_id' => (string) $row['appointment_id'],
-                'amount_minor' => (int) $row['amount_minor'],
-                'currency' => (string) $row['currency'],
-                'collection_policy' => (string) $row['collection_policy'],
-                'state' => (string) $row['state'],
+                'id' => $id,
+                'appointment_id' => $appointment,
+                'amount_minor' => (int) $obligation['amount_minor'],
+                'paid_minor' => $this->obligations->netPaidFor($id),
+                'remaining_minor' => $this->obligations->outstanding($provider, $id),
+                'currency' => (string) $obligation['currency'],
+                'collection_policy' => (string) $obligation['collection_policy'],
+                'state' => (string) $obligation['state'],
             ],
         ]);
     }
@@ -125,7 +214,7 @@ final class PaymentController extends Controller
             ->value('appointments.branch_id');
 
         if ($branchId === null) {
-            throw new NotFoundHttpException('Obligation not found.');
+            throw new NotFoundHttpException(__('errors.not_found.obligation'));
         }
 
         abort_unless(

@@ -1,0 +1,1750 @@
+﻿2026-12-20T23:18:21.9480702Z Current runner version: '2.338.2'
+2026-12-20T23:18:21.9507710Z ##[group]Runner Image Provisioner
+2026-12-20T23:18:21.9508909Z Hosted Compute Agent
+2026-12-20T23:18:21.9509572Z Version: 20261111.635
+2026-12-20T23:18:21.9510234Z Commit: b8a594ea514ff44cadb5342986c68b1eac6e22ed
+2026-12-20T23:18:21.9510962Z Build Date: 2026-11-11T01:49:01Z
+2026-12-20T23:18:21.9512171Z Worker ID: {1e299f84-64c9-4a7e-b286-8fa6414a1836}
+2026-12-20T23:18:21.9512894Z Region: eastus2
+2026-12-20T23:18:21.9513485Z Cloud: Azure
+2026-12-20T23:18:21.9514051Z ##[endgroup]
+2026-12-20T23:18:21.9515988Z ##[group]Operating System
+2026-12-20T23:18:21.9516822Z Ubuntu
+2026-12-20T23:18:21.9517351Z 24.04.5
+2026-12-20T23:18:21.9517895Z LTS
+2026-12-20T23:18:21.9518605Z ##[endgroup]
+2026-12-20T23:18:21.9519174Z ##[group]Runner Image
+2026-12-20T23:18:21.9520044Z Image: ubuntu-24.04
+2026-12-20T23:18:21.9520617Z Version: 20261129.29.1
+2026-12-20T23:18:21.9522166Z Included Software: https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md
+2026-12-20T23:18:21.9523769Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu24%2F20261129.29
+2026-12-20T23:18:21.9524845Z ##[endgroup]
+2026-12-20T23:18:21.9526011Z ##[group]GITHUB_TOKEN Permissions
+2026-12-20T23:18:21.9529233Z Contents: read
+2026-12-20T23:18:21.9529862Z Metadata: read
+2026-12-20T23:18:21.9530586Z Packages: read
+2026-12-20T23:18:21.9531186Z ##[endgroup]
+2026-12-20T23:18:21.9533694Z Secret source: Actions
+2026-12-20T23:18:21.9534796Z Cache mode: write
+2026-12-20T23:18:21.9535878Z Prepare workflow directory
+2026-12-20T23:18:21.9987369Z Prepare all required actions
+2026-12-20T23:18:22.0077681Z Getting action download info
+2026-12-20T23:18:22.2969123Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-20T23:18:22.4367676Z Download action repository 'shivammathur/setup-php@v2' (SHA:c91f2a269170e088f7ac26baf75b2ed61772ce8a)
+2026-12-20T23:18:22.6850276Z Complete job name: Tests on MySQL 8.4
+2026-12-20T23:18:22.7496776Z ##[group]Checking docker version
+2026-12-20T23:18:22.7511140Z ##[command]/usr/bin/docker version --format '{{.Server.APIVersion}}'
+2026-12-20T23:18:22.8277219Z '1.48'
+2026-12-20T23:18:22.8297621Z Docker daemon API version: '1.48'
+2026-12-20T23:18:22.8298827Z ##[command]/usr/bin/docker version --format '{{.Client.APIVersion}}'
+2026-12-20T23:18:22.8494770Z '1.48'
+2026-12-20T23:18:22.8513415Z Docker client API version: '1.48'
+2026-12-20T23:18:22.8519697Z ##[endgroup]
+2026-12-20T23:18:22.8522750Z ##[group]Clean up resources from previous jobs
+2026-12-20T23:18:22.8528734Z ##[command]/usr/bin/docker ps --all --quiet --no-trunc --filter "label=168400"
+2026-12-20T23:18:22.8717273Z ##[command]/usr/bin/docker network prune --force --filter "label=168400"
+2026-12-20T23:18:22.8881469Z ##[endgroup]
+2026-12-20T23:18:22.8882008Z ##[group]Create local container network
+2026-12-20T23:18:22.8893342Z ##[command]/usr/bin/docker network create --label 168400 github_network_ea1a120b8b93412895edef30dc4a3832
+2026-12-20T23:18:22.9513046Z d2d76692063291018d251a8ea48ffd0185939ed1e7fac7af9a2bc7566417ee37
+2026-12-20T23:18:22.9543371Z ##[endgroup]
+2026-12-20T23:18:22.9570077Z ##[group]Starting mysql service container
+2026-12-20T23:18:22.9593768Z ##[command]/usr/bin/docker pull mysql:8.4
+2026-12-20T23:18:23.2885010Z 8.4: Pulling from library/mysql
+2026-12-20T23:18:23.3702915Z 4eb041f1c0c8: Pulling fs layer
+2026-12-20T23:18:23.3705375Z 03d72ba1513a: Pulling fs layer
+2026-12-20T23:18:23.3706349Z 79bd3270d327: Pulling fs layer
+2026-12-20T23:18:23.3707270Z d0a06b14467a: Pulling fs layer
+2026-12-20T23:18:23.3708294Z e44a902851f9: Pulling fs layer
+2026-12-20T23:18:23.3709131Z 5732e5d6f134: Pulling fs layer
+2026-12-20T23:18:23.3709945Z 2e0bef96c96e: Pulling fs layer
+2026-12-20T23:18:23.3710760Z 54c9de00c3e5: Pulling fs layer
+2026-12-20T23:18:23.3711531Z 9994b4c57ac5: Pulling fs layer
+2026-12-20T23:18:23.3712022Z 6f8a7541e1c6: Pulling fs layer
+2026-12-20T23:18:23.3712495Z 2e0bef96c96e: Waiting
+2026-12-20T23:18:23.3712968Z 54c9de00c3e5: Waiting
+2026-12-20T23:18:23.3713718Z 9994b4c57ac5: Waiting
+2026-12-20T23:18:23.3714161Z 6f8a7541e1c6: Waiting
+2026-12-20T23:18:23.3714597Z d0a06b14467a: Waiting
+2026-12-20T23:18:23.3715019Z e44a902851f9: Waiting
+2026-12-20T23:18:23.3715453Z 5732e5d6f134: Waiting
+2026-12-20T23:18:23.4211053Z 03d72ba1513a: Verifying Checksum
+2026-12-20T23:18:23.4212276Z 03d72ba1513a: Download complete
+2026-12-20T23:18:23.4595557Z 79bd3270d327: Verifying Checksum
+2026-12-20T23:18:23.4597207Z 79bd3270d327: Download complete
+2026-12-20T23:18:23.5122409Z e44a902851f9: Verifying Checksum
+2026-12-20T23:18:23.5134425Z e44a902851f9: Download complete
+2026-12-20T23:18:23.5239362Z d0a06b14467a: Verifying Checksum
+2026-12-20T23:18:23.5241142Z d0a06b14467a: Download complete
+2026-12-20T23:18:23.5623870Z 5732e5d6f134: Verifying Checksum
+2026-12-20T23:18:23.5624983Z 5732e5d6f134: Download complete
+2026-12-20T23:18:23.5735930Z 4eb041f1c0c8: Verifying Checksum
+2026-12-20T23:18:23.5737668Z 4eb041f1c0c8: Download complete
+2026-12-20T23:18:23.6157674Z 54c9de00c3e5: Verifying Checksum
+2026-12-20T23:18:23.6160429Z 54c9de00c3e5: Download complete
+2026-12-20T23:18:23.6656492Z 6f8a7541e1c6: Verifying Checksum
+2026-12-20T23:18:23.6658887Z 6f8a7541e1c6: Download complete
+2026-12-20T23:18:23.7926756Z 2e0bef96c96e: Verifying Checksum
+2026-12-20T23:18:24.0943142Z 2e0bef96c96e: Download complete
+2026-12-20T23:18:24.0943930Z 9994b4c57ac5: Verifying Checksum
+2026-12-20T23:18:24.0945188Z 9994b4c57ac5: Download complete
+2026-12-20T23:18:24.9064885Z 4eb041f1c0c8: Pull complete
+2026-12-20T23:18:25.3994811Z 03d72ba1513a: Pull complete
+2026-12-20T23:18:25.4204455Z 79bd3270d327: Pull complete
+2026-12-20T23:18:25.6217538Z d0a06b14467a: Pull complete
+2026-12-20T23:18:25.6321576Z e44a902851f9: Pull complete
+2026-12-20T23:18:25.6416383Z 5732e5d6f134: Pull complete
+2026-12-20T23:18:26.4425407Z 2e0bef96c96e: Pull complete
+2026-12-20T23:18:26.4531509Z 54c9de00c3e5: Pull complete
+2026-12-20T23:18:34.7439123Z 9994b4c57ac5: Pull complete
+2026-12-20T23:18:34.7552756Z 6f8a7541e1c6: Pull complete
+2026-12-20T23:18:34.7594817Z Digest: sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac
+2026-12-20T23:18:34.7620019Z Status: Downloaded newer image for mysql:8.4
+2026-12-20T23:18:34.7621337Z docker.io/library/mysql:8.4
+2026-12-20T23:18:34.7693724Z ##[command]/usr/bin/docker create --name c8f8b15b74ab4c9fb97107ba0d345200_mysql84_c13f52 --label 168400 --network github_network_ea1a120b8b93412895edef30dc4a3832 --network-alias mysql -p 3306:3306 --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot" --health-interval=10s --health-timeout=5s --health-retries=12 -e "MYSQL_ROOT_PASSWORD=root" -e "MYSQL_DATABASE=clinicflow_test" -e "MYSQL_USER=clinicflow" -e "MYSQL_PASSWORD=clinicflow" -e GITHUB_ACTIONS=true -e CI=true mysql:8.4
+2026-12-20T23:18:34.7996817Z 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:18:34.8026038Z ##[command]/usr/bin/docker start 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:18:35.0346668Z 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:18:35.0387059Z ##[command]/usr/bin/docker ps --all --filter id=44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8 --filter status=running --no-trunc --format "{{.ID}} {{.Status}}"
+2026-12-20T23:18:35.0554261Z 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8 Up Less than a second (health: starting)
+2026-12-20T23:18:35.0581560Z ##[command]/usr/bin/docker port 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:18:35.0757167Z 3306/tcp -> 0.0.0.0:3306
+2026-12-20T23:18:35.0757743Z 3306/tcp -> [::]:3306
+2026-12-20T23:18:35.0812476Z ##[endgroup]
+2026-12-20T23:18:35.0821819Z ##[group]Waiting for all services to be ready
+2026-12-20T23:18:35.0835954Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:18:35.1008824Z starting
+2026-12-20T23:18:35.1035659Z mysql service is starting, waiting 2 seconds before checking again.
+2026-12-20T23:18:37.1046383Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:18:37.1209455Z starting
+2026-12-20T23:18:37.1225546Z mysql service is starting, waiting 3 seconds before checking again.
+2026-12-20T23:18:40.7900568Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:18:40.8046689Z starting
+2026-12-20T23:18:40.8064026Z mysql service is starting, waiting 8 seconds before checking again.
+2026-12-20T23:18:48.8362793Z ##[command]/usr/bin/docker inspect --format="{{if .Config.Healthcheck}}{{print .State.Health.Status}}{{end}}" 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:18:48.8516528Z healthy
+2026-12-20T23:18:48.8558630Z mysql service is healthy.
+2026-12-20T23:18:48.8559369Z ##[endgroup]
+2026-12-20T23:18:48.8952837Z ##[group]Run actions/checkout@v4
+2026-12-20T23:18:48.8953461Z with:
+2026-12-20T23:18:48.8953679Z   repository: edumahmoud/Clinic
+2026-12-20T23:18:48.8956352Z   token: ***
+2026-12-20T23:18:48.8956559Z   ssh-strict: true
+2026-12-20T23:18:48.8956762Z   ssh-user: git
+2026-12-20T23:18:48.8956967Z   persist-credentials: true
+2026-12-20T23:18:48.8957205Z   clean: true
+2026-12-20T23:18:48.8957411Z   sparse-checkout-cone-mode: true
+2026-12-20T23:18:48.8957679Z   fetch-depth: 1
+2026-12-20T23:18:48.8957873Z   fetch-tags: false
+2026-12-20T23:18:48.8958075Z   show-progress: true
+2026-12-20T23:18:48.8958605Z   lfs: false
+2026-12-20T23:18:48.8958793Z   submodules: false
+2026-12-20T23:18:48.8958998Z   set-safe-directory: true
+2026-12-20T23:18:48.8959248Z   allow-unsafe-pr-checkout: false
+2026-12-20T23:18:48.8959798Z env:
+2026-12-20T23:18:48.8959989Z   DB_CONNECTION: mysql
+2026-12-20T23:18:48.8960207Z   DB_HOST: 127.0.0.1
+2026-12-20T23:18:48.8960436Z   DB_PORT: 3306
+2026-12-20T23:18:48.8960694Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:18:48.8960935Z   DB_USERNAME: clinicflow
+2026-12-20T23:18:48.8961158Z   DB_PASSWORD: clinicflow
+2026-12-20T23:18:48.8961370Z ##[endgroup]
+2026-12-20T23:18:49.2226309Z Syncing repository: edumahmoud/Clinic
+2026-12-20T23:18:49.2228040Z ##[group]Getting Git version info
+2026-12-20T23:18:49.2228794Z Working directory is '/home/runner/work/Clinic/Clinic'
+2026-12-20T23:18:49.2229386Z [command]/usr/bin/git version
+2026-12-20T23:18:49.2340743Z git version 2.56.1
+2026-12-20T23:18:49.2363530Z ##[endgroup]
+2026-12-20T23:18:49.2379136Z Temporarily overriding HOME='/home/runner/work/_temp/0705ecc1-cf3b-4a51-86a7-ae86a2748ca0' before making global git config changes
+2026-12-20T23:18:49.2380522Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T23:18:49.2386579Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Clinic/Clinic
+2026-12-20T23:18:49.2450397Z Deleting the contents of '/home/runner/work/Clinic/Clinic'
+2026-12-20T23:18:49.2455873Z ##[group]Initializing the repository
+2026-12-20T23:18:49.2462585Z [command]/usr/bin/git init /home/runner/work/Clinic/Clinic
+2026-12-20T23:18:49.2598988Z hint: Using 'master' as the name for the initial branch. This default branch name
+2026-12-20T23:18:49.2599973Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+2026-12-20T23:18:49.2600846Z hint: to use in all of your new repositories, which will suppress this warning,
+2026-12-20T23:18:49.2601426Z hint: call:
+2026-12-20T23:18:49.2601617Z hint:
+2026-12-20T23:18:49.2601929Z hint: 	git config --global init.defaultBranch <name>
+2026-12-20T23:18:49.2602270Z hint:
+2026-12-20T23:18:49.2602573Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+2026-12-20T23:18:49.2603073Z hint: 'development'. The just-created branch can be renamed via this command:
+2026-12-20T23:18:49.2603456Z hint:
+2026-12-20T23:18:49.2603837Z hint: 	git branch -m <name>
+2026-12-20T23:18:49.2604368Z hint:
+2026-12-20T23:18:49.2604883Z hint: Disable this message with "git config set advice.defaultBranchName false"
+2026-12-20T23:18:49.2623481Z Initialized empty Git repository in /home/runner/work/Clinic/Clinic/.git/
+2026-12-20T23:18:49.2639947Z [command]/usr/bin/git remote add origin https://github.com/edumahmoud/Clinic
+2026-12-20T23:18:49.2716053Z ##[endgroup]
+2026-12-20T23:18:49.2716480Z ##[group]Disabling automatic garbage collection
+2026-12-20T23:18:49.2730171Z [command]/usr/bin/git config --local gc.auto 0
+2026-12-20T23:18:49.2771450Z ##[endgroup]
+2026-12-20T23:18:49.2771834Z ##[group]Setting up auth
+2026-12-20T23:18:49.2781650Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T23:18:49.2848034Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T23:18:49.3301043Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T23:18:49.3345666Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T23:18:49.3598059Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T23:18:49.3648874Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T23:18:49.3897434Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+2026-12-20T23:18:49.3950617Z ##[endgroup]
+2026-12-20T23:18:49.3951123Z ##[group]Fetching the repository
+2026-12-20T23:18:49.3964545Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +9ac960adc6065cef1ca491d18849fa60d67457ea:refs/remotes/origin/fix338
+2026-12-20T23:18:49.9908461Z From https://github.com/edumahmoud/Clinic
+2026-12-20T23:18:49.9909103Z  * [new ref]         9ac960adc6065cef1ca491d18849fa60d67457ea -> origin/fix338
+2026-12-20T23:18:49.9913600Z ##[endgroup]
+2026-12-20T23:18:49.9914220Z ##[group]Determining the checkout info
+2026-12-20T23:18:49.9916665Z ##[endgroup]
+2026-12-20T23:18:49.9922977Z [command]/usr/bin/git sparse-checkout disable
+2026-12-20T23:18:49.9995214Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+2026-12-20T23:18:50.0036689Z ##[group]Checking out the ref
+2026-12-20T23:18:50.0052377Z [command]/usr/bin/git checkout --progress --force -B fix338 refs/remotes/origin/fix338
+2026-12-20T23:18:50.0872744Z Switched to a new branch 'fix338'
+2026-12-20T23:18:50.0877717Z branch 'fix338' set up to track 'origin/fix338'.
+2026-12-20T23:18:50.0886983Z ##[endgroup]
+2026-12-20T23:18:50.0942742Z [command]/usr/bin/git log -1 --format=%H
+2026-12-20T23:18:50.0978751Z 9ac960adc6065cef1ca491d18849fa60d67457ea
+2026-12-20T23:18:50.1224810Z ##[group]Run shivammathur/setup-php@v2
+2026-12-20T23:18:50.1225134Z with:
+2026-12-20T23:18:50.1225331Z   php-version: 8.4
+2026-12-20T23:18:50.1225809Z   extensions: mbstring, pdo_mysql, sodium, intl, bcmath, ctype, curl, dom, fileinfo, filter, hash, openssl, tokenizer, xml
+2026-12-20T23:18:50.1226324Z   coverage: none
+2026-12-20T23:18:50.1226523Z   ini-file: production
+2026-12-20T23:18:50.1229416Z   github-token: ***
+2026-12-20T23:18:50.1229633Z env:
+2026-12-20T23:18:50.1229816Z   DB_CONNECTION: mysql
+2026-12-20T23:18:50.1230022Z   DB_HOST: 127.0.0.1
+2026-12-20T23:18:50.1230212Z   DB_PORT: 3306
+2026-12-20T23:18:50.1230409Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:18:50.1230646Z   DB_USERNAME: clinicflow
+2026-12-20T23:18:50.1230868Z   DB_PASSWORD: clinicflow
+2026-12-20T23:18:50.1231076Z ##[endgroup]
+2026-12-20T23:18:50.1681105Z [command]/usr/bin/bash /home/runner/work/_actions/shivammathur/setup-php/v2/src/scripts/run.sh
+2026-12-20T23:18:50.1832740Z 
+2026-12-20T23:18:50.1833963Z ==> Setup PHP
+2026-12-20T23:18:51.7325965Z ✓ PHP Installed PHP 8.4.29
+2026-12-20T23:18:51.7326759Z 
+2026-12-20T23:18:51.7327211Z ==> Setup Extensions
+2026-12-20T23:18:51.7856327Z ✓ mbstring Enabled
+2026-12-20T23:18:51.7874001Z ✓ pdo_mysql Enabled
+2026-12-20T23:18:51.7907673Z ✓ sodium Enabled
+2026-12-20T23:18:51.7940095Z ✓ intl Enabled
+2026-12-20T23:18:51.7971345Z ✓ bcmath Enabled
+2026-12-20T23:18:51.8003380Z ✓ ctype Enabled
+2026-12-20T23:18:51.8035685Z ✓ curl Enabled
+2026-12-20T23:18:51.8066858Z ✓ dom Enabled
+2026-12-20T23:18:51.8098863Z ✓ fileinfo Enabled
+2026-12-20T23:18:51.8130214Z ✓ filter Enabled
+2026-12-20T23:18:51.8162427Z ✓ hash Enabled
+2026-12-20T23:18:51.8193718Z ✓ openssl Enabled
+2026-12-20T23:18:51.8225901Z ✓ tokenizer Enabled
+2026-12-20T23:18:51.8257769Z ✓ xml Enabled
+2026-12-20T23:18:51.8258366Z 
+2026-12-20T23:18:51.8258647Z ==> Setup Tools
+2026-12-20T23:18:52.1463513Z ✓ composer Added composer 2.11.4
+2026-12-20T23:18:52.1464067Z 
+2026-12-20T23:18:52.1464337Z ==> Setup Coverage
+2026-12-20T23:18:52.3915446Z ✓ none Disabled Xdebug and PCOV
+2026-12-20T23:18:52.3915957Z 
+2026-12-20T23:18:52.3916231Z ==> Sponsor setup-php
+2026-12-20T23:18:52.3917184Z ✓ setup-php https://setup-php.com/sponsor
+2026-12-20T23:18:52.4032198Z ##[group]Run mysql -h 127.0.0.1 -P 3306 -uclinicflow -pclinicflow -e "SELECT VERSION() AS server_version;"
+2026-12-20T23:18:52.4033038Z mysql -h 127.0.0.1 -P 3306 -uclinicflow -pclinicflow -e "SELECT VERSION() AS server_version;"
+2026-12-20T23:18:52.4033720Z version=$(mysql -h 127.0.0.1 -P 3306 -uclinicflow -pclinicflow -N -B -e "SELECT VERSION();")
+2026-12-20T23:18:52.4034185Z case "$version" in
+2026-12-20T23:18:52.4034440Z   8.4.*) echo "MySQL $version" ;;
+2026-12-20T23:18:52.4034800Z   *) echo "Expected MySQL 8.4, got $version" >&2; exit 1 ;;
+2026-12-20T23:18:52.4035125Z esac
+2026-12-20T23:18:52.4084329Z shell: /usr/bin/bash -e {0}
+2026-12-20T23:18:52.4084594Z env:
+2026-12-20T23:18:52.4084784Z   DB_CONNECTION: mysql
+2026-12-20T23:18:52.4085008Z   DB_HOST: 127.0.0.1
+2026-12-20T23:18:52.4085204Z   DB_PORT: 3306
+2026-12-20T23:18:52.4085404Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:18:52.4085672Z   DB_USERNAME: clinicflow
+2026-12-20T23:18:52.4085890Z   DB_PASSWORD: clinicflow
+2026-12-20T23:18:52.4086112Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T23:18:52.4086362Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T23:18:52.4086588Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T23:18:52.4086787Z ##[endgroup]
+2026-12-20T23:18:52.5212590Z mysql: [Warning] Using a password on the command line interface can be insecure.
+2026-12-20T23:18:52.5594807Z server_version
+2026-12-20T23:18:52.5595085Z 8.4.13
+2026-12-20T23:18:52.5636259Z mysql: [Warning] Using a password on the command line interface can be insecure.
+2026-12-20T23:18:52.5896992Z MySQL 8.4.13
+2026-12-20T23:18:52.5939804Z ##[group]Run mysql -h 127.0.0.1 -P 3306 -uroot -proot -e 'SET GLOBAL log_bin_trust_function_creators = 1;'
+2026-12-20T23:18:52.5940571Z mysql -h 127.0.0.1 -P 3306 -uroot -proot -e 'SET GLOBAL log_bin_trust_function_creators = 1;'
+2026-12-20T23:18:52.5984908Z shell: /usr/bin/bash -e {0}
+2026-12-20T23:18:52.5985216Z env:
+2026-12-20T23:18:52.5985405Z   DB_CONNECTION: mysql
+2026-12-20T23:18:52.5985624Z   DB_HOST: 127.0.0.1
+2026-12-20T23:18:52.5985827Z   DB_PORT: 3306
+2026-12-20T23:18:52.5986226Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:18:52.5986469Z   DB_USERNAME: clinicflow
+2026-12-20T23:18:52.5986684Z   DB_PASSWORD: clinicflow
+2026-12-20T23:18:52.5986911Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T23:18:52.5987149Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T23:18:52.5987380Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T23:18:52.5987580Z ##[endgroup]
+2026-12-20T23:18:52.6084504Z mysql: [Warning] Using a password on the command line interface can be insecure.
+2026-12-20T23:18:52.6382689Z ##[group]Run composer install --prefer-dist --no-interaction --no-progress
+2026-12-20T23:18:52.6383288Z composer install --prefer-dist --no-interaction --no-progress
+2026-12-20T23:18:52.6427630Z shell: /usr/bin/bash -e {0}
+2026-12-20T23:18:52.6427890Z env:
+2026-12-20T23:18:52.6428079Z   DB_CONNECTION: mysql
+2026-12-20T23:18:52.6428505Z   DB_HOST: 127.0.0.1
+2026-12-20T23:18:52.6428707Z   DB_PORT: 3306
+2026-12-20T23:18:52.6428914Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:18:52.6429159Z   DB_USERNAME: clinicflow
+2026-12-20T23:18:52.6429395Z   DB_PASSWORD: clinicflow
+2026-12-20T23:18:52.6429614Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T23:18:52.6429847Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T23:18:52.6430070Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T23:18:52.6430270Z ##[endgroup]
+2026-12-20T23:18:52.8024809Z Installing dependencies from lock file (including require-dev)
+2026-12-20T23:18:52.8072623Z Verifying lock file contents can be installed on current platform.
+2026-12-20T23:18:53.1242781Z Package operations: 106 installs, 0 updates, 0 removals
+2026-12-20T23:18:53.1250458Z   - Downloading doctrine/inflector (2.1.1)
+2026-12-20T23:18:53.1254319Z   - Downloading doctrine/lexer (3.0.3)
+2026-12-20T23:18:53.1257668Z   - Downloading dragonmantank/cron-expression (v3.6.1)
+2026-12-20T23:18:53.1261467Z   - Downloading symfony/polyfill-mbstring (v1.44.1)
+2026-12-20T23:18:53.1264765Z   - Downloading symfony/polyfill-deepclone (v1.44.1)
+2026-12-20T23:18:53.1267688Z   - Downloading symfony/deprecation-contracts (v3.8.1)
+2026-12-20T23:18:53.1270809Z   - Downloading symfony/http-foundation (v8.2.2)
+2026-12-20T23:18:53.1274081Z   - Downloading fruitcake/php-cors (v1.4.0)
+2026-12-20T23:18:53.1277439Z   - Downloading symfony/polyfill-php82 (v1.43.0)
+2026-12-20T23:18:53.1281062Z   - Downloading symfony/polyfill-php80 (v1.43.0)
+2026-12-20T23:18:53.1285236Z   - Downloading psr/http-message (2.0)
+2026-12-20T23:18:53.1288617Z   - Downloading psr/http-factory (1.1.0)
+2026-12-20T23:18:53.1291897Z   - Downloading psr/http-client (1.0.3)
+2026-12-20T23:18:53.1294378Z   - Downloading guzzlehttp/psr7 (3.7.0)
+2026-12-20T23:18:53.1296408Z   - Downloading guzzlehttp/promises (3.2.0)
+2026-12-20T23:18:53.1298582Z   - Downloading guzzlehttp/guzzle (8.8.1)
+2026-12-20T23:18:53.1300777Z   - Downloading guzzlehttp/uri-template (v2.0.1)
+2026-12-20T23:18:53.1303386Z   - Downloading laravel/pint (v1.33.0)
+2026-12-20T23:18:53.1305390Z   - Downloading symfony/polyfill-intl-normalizer (v1.43.0)
+2026-12-20T23:18:53.1307170Z   - Downloading symfony/polyfill-intl-grapheme (v1.44.1)
+2026-12-20T23:18:53.1309587Z   - Downloading symfony/polyfill-ctype (v1.37.0)
+2026-12-20T23:18:53.1311244Z   - Downloading symfony/string (v8.2.2)
+2026-12-20T23:18:53.1313422Z   - Downloading psr/container (2.0.2)
+2026-12-20T23:18:53.1315567Z   - Downloading symfony/service-contracts (v3.8.1)
+2026-12-20T23:18:53.1317488Z   - Downloading symfony/polyfill-php85 (v1.44.0)
+2026-12-20T23:18:53.1319835Z   - Downloading symfony/console (v8.2.2)
+2026-12-20T23:18:53.1322276Z   - Downloading voku/portable-ascii (2.1.1)
+2026-12-20T23:18:53.1324789Z   - Downloading phpoption/phpoption (1.10.0)
+2026-12-20T23:18:53.1327229Z   - Downloading graham-campbell/result-type (v1.2.0)
+2026-12-20T23:18:53.1329914Z   - Downloading vlucas/phpdotenv (v5.8.1)
+2026-12-20T23:18:53.1331833Z   - Downloading symfony/css-selector (v8.2.1)
+2026-12-20T23:18:53.1334391Z   - Downloading tijsverkoyen/css-to-inline-styles (v2.4.0)
+2026-12-20T23:18:53.1336437Z   - Downloading symfony/var-dumper (v8.2.1)
+2026-12-20T23:18:53.1338275Z   - Downloading symfony/uid (v8.2.1)
+2026-12-20T23:18:53.1340598Z   - Downloading symfony/routing (v8.2.2)
+2026-12-20T23:18:53.1342397Z   - Downloading symfony/process (v8.2.2)
+2026-12-20T23:18:53.1344702Z   - Downloading symfony/polyfill-php86 (v1.44.1)
+2026-12-20T23:18:53.1346365Z   - Downloading symfony/polyfill-php84 (v1.43.0)
+2026-12-20T23:18:53.1380318Z   - Downloading symfony/polyfill-intl-idn (v1.43.0)
+2026-12-20T23:18:53.1381334Z   - Downloading symfony/mime (v8.2.2)
+2026-12-20T23:18:53.1381936Z   - Downloading psr/event-dispatcher (1.0.0)
+2026-12-20T23:18:53.1382611Z   - Downloading symfony/event-dispatcher-contracts (v3.8.1)
+2026-12-20T23:18:53.1383260Z   - Downloading symfony/event-dispatcher (v8.2.1)
+2026-12-20T23:18:53.1383817Z   - Downloading psr/log (3.0.2)
+2026-12-20T23:18:53.1384307Z   - Downloading egulias/email-validator (4.0.5)
+2026-12-20T23:18:53.1384880Z   - Downloading symfony/mailer (v8.2.2)
+2026-12-20T23:18:53.1385428Z   - Downloading symfony/error-handler (v8.2.2)
+2026-12-20T23:18:53.1385996Z   - Downloading symfony/http-kernel (v8.2.2)
+2026-12-20T23:18:53.1386523Z   - Downloading symfony/finder (v8.2.2)
+2026-12-20T23:18:53.1387039Z   - Downloading ramsey/collection (2.1.1)
+2026-12-20T23:18:53.1387553Z   - Downloading brick/math (1.0.0)
+2026-12-20T23:18:53.1388029Z   - Downloading ramsey/uuid (4.10.0)
+2026-12-20T23:18:53.1388994Z   - Downloading psr/simple-cache (3.0.0)
+2026-12-20T23:18:53.1389533Z   - Downloading nunomaduro/termwind (v2.4.1)
+2026-12-20T23:18:53.1390155Z   - Downloading symfony/translation-contracts (v3.8.1)
+2026-12-20T23:18:53.1390772Z   - Downloading symfony/translation (v8.2.2)
+2026-12-20T23:18:53.1391325Z   - Downloading symfony/polyfill-time (v1.42.0)
+2026-12-20T23:18:53.1391885Z   - Downloading psr/clock (1.0.0)
+2026-12-20T23:18:53.1392363Z   - Downloading symfony/clock (v8.2.0)
+2026-12-20T23:18:53.1392940Z   - Downloading carbonphp/carbon-doctrine-types (3.2.1)
+2026-12-20T23:18:53.1395091Z   - Downloading nesbot/carbon (3.16.0)
+2026-12-20T23:18:53.1397792Z   - Downloading monolog/monolog (3.14.0)
+2026-12-20T23:18:53.1400590Z   - Downloading league/uri-interfaces (7.10.1)
+2026-12-20T23:18:53.1402694Z   - Downloading league/uri (7.10.1)
+2026-12-20T23:18:53.1404920Z   - Downloading league/mime-type-detection (1.17.0)
+2026-12-20T23:18:53.1407134Z   - Downloading league/flysystem-local (3.35.3)
+2026-12-20T23:18:53.1408958Z   - Downloading league/flysystem (3.36.0)
+2026-12-20T23:18:53.1411389Z   - Downloading nette/utils (v4.1.6)
+2026-12-20T23:18:53.1413456Z   - Downloading nette/schema (v1.4.0)
+2026-12-20T23:18:53.1416239Z   - Downloading dflydev/dot-access-data (v3.0.3)
+2026-12-20T23:18:53.1418435Z   - Downloading league/config (v1.2.0)
+2026-12-20T23:18:53.1420841Z   - Downloading league/commonmark (2.10.15)
+2026-12-20T23:18:53.1422859Z   - Downloading laravel/serializable-closure (v2.2.0)
+2026-12-20T23:18:53.1425034Z   - Downloading laravel/prompts (v0.3.29)
+2026-12-20T23:18:53.1427135Z   - Downloading laravel/framework (v13.48.0)
+2026-12-20T23:18:53.1429468Z   - Downloading laravel/sanctum (v4.5.0)
+2026-12-20T23:18:53.1432055Z   - Downloading nikic/php-parser (v5.10.0)
+2026-12-20T23:18:53.1434529Z   - Downloading psy/psysh (v0.12.24)
+2026-12-20T23:18:53.1436666Z   - Downloading laravel/tinker (v3.2.0)
+2026-12-20T23:18:53.1439439Z   - Downloading livewire/livewire (v3.8.15)
+2026-12-20T23:18:53.1442033Z   - Downloading filp/whoops (2.19.5)
+2026-12-20T23:18:53.1444031Z   - Downloading nunomaduro/collision (v8.9.6)
+2026-12-20T23:18:53.1446699Z   - Downloading phpstan/phpstan (2.4.0)
+2026-12-20T23:18:53.1450022Z   - Downloading staabm/side-effects-detector (1.0.5)
+2026-12-20T23:18:53.1452595Z   - Downloading sebastian/version (6.0.2)
+2026-12-20T23:18:53.1454617Z   - Downloading sebastian/type (6.0.4)
+2026-12-20T23:18:53.1456833Z   - Downloading sebastian/recursion-context (7.0.1)
+2026-12-20T23:18:53.1458734Z   - Downloading sebastian/object-reflector (5.0.0)
+2026-12-20T23:18:53.1461019Z   - Downloading sebastian/object-enumerator (7.0.0)
+2026-12-20T23:18:53.1462672Z   - Downloading sebastian/global-state (8.0.3)
+2026-12-20T23:18:53.1465008Z   - Downloading sebastian/exporter (7.0.3)
+2026-12-20T23:18:53.1466970Z   - Downloading sebastian/environment (8.1.2)
+2026-12-20T23:18:53.1468760Z   - Downloading sebastian/diff (7.0.1)
+2026-12-20T23:18:53.1471086Z   - Downloading sebastian/comparator (7.1.9)
+2026-12-20T23:18:53.1472580Z   - Downloading sebastian/cli-parser (4.2.1)
+2026-12-20T23:18:53.1475336Z   - Downloading phpunit/php-timer (8.0.0)
+2026-12-20T23:18:53.1477618Z   - Downloading phpunit/php-text-template (5.0.1)
+2026-12-20T23:18:53.1479496Z   - Downloading phpunit/php-invoker (6.0.0)
+2026-12-20T23:18:53.1481718Z   - Downloading phpunit/php-file-iterator (6.0.2)
+2026-12-20T23:18:53.1484264Z   - Downloading theseer/tokenizer (2.0.1)
+2026-12-20T23:18:53.1486226Z   - Downloading sebastian/lines-of-code (4.0.1)
+2026-12-20T23:18:53.1488619Z   - Downloading sebastian/complexity (5.0.1)
+2026-12-20T23:18:53.1490294Z   - Downloading phpunit/php-code-coverage (12.5.10)
+2026-12-20T23:18:53.1493013Z   - Downloading phar-io/version (3.2.1)
+2026-12-20T23:18:53.1494863Z   - Downloading phar-io/manifest (2.0.4)
+2026-12-20T23:18:53.1497007Z   - Downloading phpunit/phpunit (12.5.50)
+2026-12-20T23:18:55.4853741Z   - Installing doctrine/inflector (2.1.1): Extracting archive
+2026-12-20T23:18:55.4874117Z   - Installing doctrine/lexer (3.0.3): Extracting archive
+2026-12-20T23:18:55.4880875Z   - Installing dragonmantank/cron-expression (v3.6.1): Extracting archive
+2026-12-20T23:18:55.4903126Z   - Installing symfony/polyfill-mbstring (v1.44.1): Extracting archive
+2026-12-20T23:18:55.4904008Z   - Installing symfony/polyfill-deepclone (v1.44.1): Extracting archive
+2026-12-20T23:18:55.4914745Z   - Installing symfony/deprecation-contracts (v3.8.1): Extracting archive
+2026-12-20T23:18:55.4921706Z   - Installing symfony/http-foundation (v8.2.2): Extracting archive
+2026-12-20T23:18:55.4939074Z   - Installing fruitcake/php-cors (v1.4.0): Extracting archive
+2026-12-20T23:18:55.4945990Z   - Installing symfony/polyfill-php82 (v1.43.0): Extracting archive
+2026-12-20T23:18:55.4954118Z   - Installing symfony/polyfill-php80 (v1.43.0): Extracting archive
+2026-12-20T23:18:55.4960893Z   - Installing psr/http-message (2.0): Extracting archive
+2026-12-20T23:18:55.4963556Z   - Installing psr/http-factory (1.1.0): Extracting archive
+2026-12-20T23:18:55.4966225Z   - Installing psr/http-client (1.0.3): Extracting archive
+2026-12-20T23:18:55.4977872Z   - Installing guzzlehttp/psr7 (3.7.0): Extracting archive
+2026-12-20T23:18:55.4978865Z   - Installing guzzlehttp/promises (3.2.0): Extracting archive
+2026-12-20T23:18:55.4979451Z   - Installing guzzlehttp/guzzle (8.8.1): Extracting archive
+2026-12-20T23:18:55.4980087Z   - Installing guzzlehttp/uri-template (v2.0.1): Extracting archive
+2026-12-20T23:18:55.4980888Z   - Installing laravel/pint (v1.33.0): Extracting archive
+2026-12-20T23:18:55.4981589Z   - Installing symfony/polyfill-intl-normalizer (v1.43.0): Extracting archive
+2026-12-20T23:18:55.5009114Z   - Installing symfony/polyfill-intl-grapheme (v1.44.1): Extracting archive
+2026-12-20T23:18:55.5017712Z   - Installing symfony/polyfill-ctype (v1.37.0): Extracting archive
+2026-12-20T23:18:55.5018982Z   - Installing symfony/string (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5019854Z   - Installing psr/container (2.0.2): Extracting archive
+2026-12-20T23:18:55.5020771Z   - Installing symfony/service-contracts (v3.8.1): Extracting archive
+2026-12-20T23:18:55.5021841Z   - Installing symfony/polyfill-php85 (v1.44.0): Extracting archive
+2026-12-20T23:18:55.5022739Z   - Installing symfony/console (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5023648Z   - Installing voku/portable-ascii (2.1.1): Extracting archive
+2026-12-20T23:18:55.5024628Z   - Installing phpoption/phpoption (1.10.0): Extracting archive
+2026-12-20T23:18:55.5025554Z   - Installing graham-campbell/result-type (v1.2.0): Extracting archive
+2026-12-20T23:18:55.5026532Z   - Installing vlucas/phpdotenv (v5.8.1): Extracting archive
+2026-12-20T23:18:55.5027385Z   - Installing symfony/css-selector (v8.2.1): Extracting archive
+2026-12-20T23:18:55.5028868Z   - Installing tijsverkoyen/css-to-inline-styles (v2.4.0): Extracting archive
+2026-12-20T23:18:55.5029951Z   - Installing symfony/var-dumper (v8.2.1): Extracting archive
+2026-12-20T23:18:55.5030814Z   - Installing symfony/uid (v8.2.1): Extracting archive
+2026-12-20T23:18:55.5062685Z   - Installing symfony/routing (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5071252Z   - Installing symfony/process (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5072091Z   - Installing symfony/polyfill-php86 (v1.44.1): Extracting archive
+2026-12-20T23:18:55.5072900Z   - Installing symfony/polyfill-php84 (v1.43.0): Extracting archive
+2026-12-20T23:18:55.5073714Z   - Installing symfony/polyfill-intl-idn (v1.43.0): Extracting archive
+2026-12-20T23:18:55.5074446Z   - Installing symfony/mime (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5075120Z   - Installing psr/event-dispatcher (1.0.0): Extracting archive
+2026-12-20T23:18:55.5089259Z   - Installing symfony/event-dispatcher-contracts (v3.8.1): Extracting archive
+2026-12-20T23:18:55.5119236Z   - Installing symfony/event-dispatcher (v8.2.1): Extracting archive
+2026-12-20T23:18:55.5128925Z   - Installing psr/log (3.0.2): Extracting archive
+2026-12-20T23:18:55.5129396Z   - Installing egulias/email-validator (4.0.5): Extracting archive
+2026-12-20T23:18:55.5129817Z   - Installing symfony/mailer (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5130230Z   - Installing symfony/error-handler (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5130646Z   - Installing symfony/http-kernel (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5131039Z   - Installing symfony/finder (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5131428Z   - Installing ramsey/collection (2.1.1): Extracting archive
+2026-12-20T23:18:55.5132063Z   - Installing brick/math (1.0.0): Extracting archive
+2026-12-20T23:18:55.5132661Z   - Installing ramsey/uuid (4.10.0): Extracting archive
+2026-12-20T23:18:55.5133286Z   - Installing psr/simple-cache (3.0.0): Extracting archive
+2026-12-20T23:18:55.5133970Z   - Installing nunomaduro/termwind (v2.4.1): Extracting archive
+2026-12-20T23:18:55.5134725Z   - Installing symfony/translation-contracts (v3.8.1): Extracting archive
+2026-12-20T23:18:55.5135475Z   - Installing symfony/translation (v8.2.2): Extracting archive
+2026-12-20T23:18:55.5136176Z   - Installing symfony/polyfill-time (v1.42.0): Extracting archive
+2026-12-20T23:18:55.5136760Z   - Installing psr/clock (1.0.0): Extracting archive
+2026-12-20T23:18:55.5137102Z   - Installing symfony/clock (v8.2.0): Extracting archive
+2026-12-20T23:18:55.5137512Z   - Installing carbonphp/carbon-doctrine-types (3.2.1): Extracting archive
+2026-12-20T23:18:55.5137933Z   - Installing nesbot/carbon (3.16.0): Extracting archive
+2026-12-20T23:18:55.5138647Z   - Installing monolog/monolog (3.14.0): Extracting archive
+2026-12-20T23:18:55.5139043Z   - Installing league/uri-interfaces (7.10.1): Extracting archive
+2026-12-20T23:18:55.5139414Z   - Installing league/uri (7.10.1): Extracting archive
+2026-12-20T23:18:55.5139816Z   - Installing league/mime-type-detection (1.17.0): Extracting archive
+2026-12-20T23:18:55.5140246Z   - Installing league/flysystem-local (3.35.3): Extracting archive
+2026-12-20T23:18:55.5140634Z   - Installing league/flysystem (3.36.0): Extracting archive
+2026-12-20T23:18:55.5148927Z   - Installing nette/utils (v4.1.6): Extracting archive
+2026-12-20T23:18:55.5168974Z   - Installing nette/schema (v1.4.0): Extracting archive
+2026-12-20T23:18:55.5169447Z   - Installing dflydev/dot-access-data (v3.0.3): Extracting archive
+2026-12-20T23:18:55.5169864Z   - Installing league/config (v1.2.0): Extracting archive
+2026-12-20T23:18:55.5170236Z   - Installing league/commonmark (2.10.15): Extracting archive
+2026-12-20T23:18:55.5170666Z   - Installing laravel/serializable-closure (v2.2.0): Extracting archive
+2026-12-20T23:18:55.5171093Z   - Installing laravel/prompts (v0.3.29): Extracting archive
+2026-12-20T23:18:55.5171734Z   - Installing laravel/framework (v13.48.0): Extracting archive
+2026-12-20T23:18:55.5172653Z   - Installing laravel/sanctum (v4.5.0): Extracting archive
+2026-12-20T23:18:55.5173330Z   - Installing nikic/php-parser (v5.10.0): Extracting archive
+2026-12-20T23:18:55.5173967Z   - Installing psy/psysh (v0.12.24): Extracting archive
+2026-12-20T23:18:55.5174624Z   - Installing laravel/tinker (v3.2.0): Extracting archive
+2026-12-20T23:18:55.5175304Z   - Installing livewire/livewire (v3.8.15): Extracting archive
+2026-12-20T23:18:55.5176121Z   - Installing filp/whoops (2.19.5): Extracting archive
+2026-12-20T23:18:55.5176778Z   - Installing nunomaduro/collision (v8.9.6): Extracting archive
+2026-12-20T23:18:55.5178731Z   - Installing phpstan/phpstan (2.4.0): Extracting archive
+2026-12-20T23:18:55.5179504Z   - Installing staabm/side-effects-detector (1.0.5): Extracting archive
+2026-12-20T23:18:55.5180287Z   - Installing sebastian/version (6.0.2): Extracting archive
+2026-12-20T23:18:55.5180835Z   - Installing sebastian/type (6.0.4): Extracting archive
+2026-12-20T23:18:55.5181739Z   - Installing sebastian/recursion-context (7.0.1): Extracting archive
+2026-12-20T23:18:55.5184423Z   - Installing sebastian/object-reflector (5.0.0): Extracting archive
+2026-12-20T23:18:55.5187081Z   - Installing sebastian/object-enumerator (7.0.0): Extracting archive
+2026-12-20T23:18:55.5190391Z   - Installing sebastian/global-state (8.0.3): Extracting archive
+2026-12-20T23:18:55.5193114Z   - Installing sebastian/exporter (7.0.3): Extracting archive
+2026-12-20T23:18:55.5195640Z   - Installing sebastian/environment (8.1.2): Extracting archive
+2026-12-20T23:18:55.5198688Z   - Installing sebastian/diff (7.0.1): Extracting archive
+2026-12-20T23:18:55.5201441Z   - Installing sebastian/comparator (7.1.9): Extracting archive
+2026-12-20T23:18:55.5204242Z   - Installing sebastian/cli-parser (4.2.1): Extracting archive
+2026-12-20T23:18:55.5207128Z   - Installing phpunit/php-timer (8.0.0): Extracting archive
+2026-12-20T23:18:55.5210020Z   - Installing phpunit/php-text-template (5.0.1): Extracting archive
+2026-12-20T23:18:55.5212727Z   - Installing phpunit/php-invoker (6.0.0): Extracting archive
+2026-12-20T23:18:55.5215399Z   - Installing phpunit/php-file-iterator (6.0.2): Extracting archive
+2026-12-20T23:18:55.5218081Z   - Installing theseer/tokenizer (2.0.1): Extracting archive
+2026-12-20T23:18:55.5221046Z   - Installing sebastian/lines-of-code (4.0.1): Extracting archive
+2026-12-20T23:18:55.5223728Z   - Installing sebastian/complexity (5.0.1): Extracting archive
+2026-12-20T23:18:55.5226394Z   - Installing phpunit/php-code-coverage (12.5.10): Extracting archive
+2026-12-20T23:18:55.5229320Z   - Installing phar-io/version (3.2.1): Extracting archive
+2026-12-20T23:18:55.5231722Z   - Installing phar-io/manifest (2.0.4): Extracting archive
+2026-12-20T23:18:55.5234363Z   - Installing phpunit/phpunit (12.5.50): Extracting archive
+2026-12-20T23:18:57.0272502Z Generating optimized autoload files
+2026-12-20T23:18:58.1897724Z > Illuminate\Foundation\ComposerScripts::postAutoloadDump
+2026-12-20T23:18:58.2061413Z > @php artisan package:discover --ansi
+2026-12-20T23:18:58.4057188Z 
+2026-12-20T23:18:58.4057995Z    INFO  Discovering packages.  
+2026-12-20T23:18:58.4058795Z 
+2026-12-20T23:18:58.4093307Z   laravel/sanctum ....................................................... DONE
+2026-12-20T23:18:58.4098628Z   laravel/tinker ........................................................ DONE
+2026-12-20T23:18:58.4103337Z   livewire/livewire ..................................................... DONE
+2026-12-20T23:18:58.4109029Z   nesbot/carbon ......................................................... DONE
+2026-12-20T23:18:58.4116637Z   nunomaduro/collision .................................................. DONE
+2026-12-20T23:18:58.4122563Z   nunomaduro/termwind ................................................... DONE
+2026-12-20T23:18:58.4125148Z 
+2026-12-20T23:18:58.4252693Z 81 packages you are using are looking for funding.
+2026-12-20T23:18:58.4253358Z Use the `composer fund` command to find out more!
+2026-12-20T23:18:58.4538734Z ##[group]Run cp .env.example .env
+2026-12-20T23:18:58.4539096Z cp .env.example .env
+2026-12-20T23:18:58.4539369Z php artisan key:generate --ansi
+2026-12-20T23:18:58.4582576Z shell: /usr/bin/bash -e {0}
+2026-12-20T23:18:58.4582823Z env:
+2026-12-20T23:18:58.4583012Z   DB_CONNECTION: mysql
+2026-12-20T23:18:58.4583233Z   DB_HOST: 127.0.0.1
+2026-12-20T23:18:58.4583435Z   DB_PORT: 3306
+2026-12-20T23:18:58.4583639Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:18:58.4583878Z   DB_USERNAME: clinicflow
+2026-12-20T23:18:58.4584103Z   DB_PASSWORD: clinicflow
+2026-12-20T23:18:58.4584325Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T23:18:58.4584562Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T23:18:58.4584791Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T23:18:58.4585001Z ##[endgroup]
+2026-12-20T23:18:58.6700277Z 
+2026-12-20T23:18:58.6700966Z    INFO  Application key set successfully.  
+2026-12-20T23:18:58.6701435Z 
+2026-12-20T23:18:58.6870954Z ##[group]Run ./vendor/bin/pint --test
+2026-12-20T23:18:58.6871553Z ./vendor/bin/pint --test
+2026-12-20T23:18:58.6937044Z shell: /usr/bin/bash -e {0}
+2026-12-20T23:18:58.6937470Z env:
+2026-12-20T23:18:58.6937779Z   DB_CONNECTION: mysql
+2026-12-20T23:18:58.6938333Z   DB_HOST: 127.0.0.1
+2026-12-20T23:18:58.6938691Z   DB_PORT: 3306
+2026-12-20T23:18:58.6939035Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:18:58.6939444Z   DB_USERNAME: clinicflow
+2026-12-20T23:18:58.6939832Z   DB_PASSWORD: clinicflow
+2026-12-20T23:18:58.6940217Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T23:18:58.6940622Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T23:18:58.6941017Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T23:18:58.6941371Z ##[endgroup]
+2026-12-20T23:18:59.0252087Z 
+2026-12-20T23:19:01.8256842Z   ............................................................................
+2026-12-20T23:19:04.1604182Z   ............................................................................
+2026-12-20T23:19:07.5411793Z   ............................................................................
+2026-12-20T23:19:08.7133416Z   ............................................................................
+2026-12-20T23:19:11.5859874Z   ............................................................................
+2026-12-20T23:19:14.7245858Z   ............................................................................
+2026-12-20T23:19:15.0447258Z   ...........
+2026-12-20T23:19:15.0447565Z 
+2026-12-20T23:19:15.0448441Z   ──────────────────────────────────────────────────────────────────── Laravel  
+2026-12-20T23:19:15.0449209Z     PASS   ......................................................... 467 files  
+2026-12-20T23:19:15.0449672Z 
+2026-12-20T23:19:15.0625596Z ##[group]Run ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+2026-12-20T23:19:15.0626169Z ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress
+2026-12-20T23:19:15.0668025Z shell: /usr/bin/bash -e {0}
+2026-12-20T23:19:15.0668686Z env:
+2026-12-20T23:19:15.0668881Z   DB_CONNECTION: mysql
+2026-12-20T23:19:15.0669106Z   DB_HOST: 127.0.0.1
+2026-12-20T23:19:15.0669312Z   DB_PORT: 3306
+2026-12-20T23:19:15.0669519Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:19:15.0669768Z   DB_USERNAME: clinicflow
+2026-12-20T23:19:15.0669997Z   DB_PASSWORD: clinicflow
+2026-12-20T23:19:15.0670220Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T23:19:15.0670482Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T23:19:15.0670710Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T23:19:15.0670919Z ##[endgroup]
+2026-12-20T23:19:15.9837302Z Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
+2026-12-20T23:19:21.5619808Z 
+2026-12-20T23:19:21.5626911Z  [OK] No errors                                                                 
+2026-12-20T23:19:21.5627469Z 
+2026-12-20T23:19:21.5929377Z ##[group]Run php artisan test --without-tty
+2026-12-20T23:19:21.5929812Z php artisan test --without-tty
+2026-12-20T23:19:21.5971030Z shell: /usr/bin/bash -e {0}
+2026-12-20T23:19:21.5971283Z env:
+2026-12-20T23:19:21.5971470Z   DB_CONNECTION: mysql
+2026-12-20T23:19:21.5971687Z   DB_HOST: 127.0.0.1
+2026-12-20T23:19:21.5971884Z   DB_PORT: 3306
+2026-12-20T23:19:21.5972087Z   DB_DATABASE: clinicflow_test
+2026-12-20T23:19:21.5972337Z   DB_USERNAME: clinicflow
+2026-12-20T23:19:21.5972559Z   DB_PASSWORD: clinicflow
+2026-12-20T23:19:21.5972776Z   COMPOSER_PROCESS_TIMEOUT: 0
+2026-12-20T23:19:21.5973011Z   COMPOSER_NO_INTERACTION: 1
+2026-12-20T23:19:21.5973237Z   COMPOSER_NO_AUDIT: 1
+2026-12-20T23:19:21.5973444Z ##[endgroup]
+2026-12-20T23:19:22.2168032Z 
+2026-12-20T23:19:22.2169482Z    PASS  Tests\Unit\DatabaseEngineConfigTest
+2026-12-20T23:19:22.2199579Z   ✓ mysql is the default connection and the guard accepts it             0.12s  
+2026-12-20T23:19:22.2203706Z   ✓ mysql connection pins innodb and utf8mb4                             0.01s  
+2026-12-20T23:19:22.2207578Z   ✓ guard refuses another engine                                         0.01s  
+2026-12-20T23:19:22.2237994Z 
+2026-12-20T23:19:22.2238608Z    PASS  Tests\Unit\DisplayTest
+2026-12-20T23:19:22.2241793Z   ✓ digits become arabic indic
+2026-12-20T23:19:22.2244742Z   ✓ money keeps two decimals in arabic digits
+2026-12-20T23:19:22.2247510Z   ✓ a date reads as a month name
+2026-12-20T23:19:22.2250633Z   ✓ a time range keeps its reading order
+2026-12-20T23:19:22.2253228Z   ✓ a date range prints start then end
+2026-12-20T23:19:29.0299491Z 
+2026-12-20T23:19:29.0300440Z    PASS  Tests\Feature\AccessFreshnessTest
+2026-12-20T23:19:29.0304912Z   ✓ taking a capability away is seen by the very next request            6.73s  
+2026-12-20T23:19:29.0310017Z   ✓ granting a capability works from the very first request              0.04s  
+2026-12-20T23:19:29.0313930Z   ✓ suspending the provider is seen by the very next request             0.04s  
+2026-12-20T23:19:29.3021224Z 
+2026-12-20T23:19:29.3022547Z    PASS  Tests\Feature\AccountOnboardingApiTest
+2026-12-20T23:19:29.3027394Z   ✓ a held account is told which step it owes and nothing else opens     0.04s  
+2026-12-20T23:19:29.3032757Z   ✓ the sign in answer names the step the account owes                   0.03s  
+2026-12-20T23:19:29.3037640Z   ✓ the password step refuses a number that has not answered             0.03s  
+2026-12-20T23:19:29.3041690Z   ✓ the code then the password releases the account                      0.06s  
+2026-12-20T23:19:29.3045318Z   ✓ a wrong code leaves the account held                                 0.03s  
+2026-12-20T23:19:29.3049995Z   ✓ an account with no number owes only the password                     0.03s  
+2026-12-20T23:19:29.3054728Z   ✓ the code door answers the same for a number with no account          0.02s  
+2026-12-20T23:19:29.3059354Z   ✓ a member hired with a number is created unverified                   0.04s  
+2026-12-20T23:19:29.5327892Z 
+2026-12-20T23:19:29.5329095Z    PASS  Tests\Feature\AccountPreferencesTest
+2026-12-20T23:19:29.5334269Z   ✓ an account that never chose reads the defaults the screens draw      0.02s  
+2026-12-20T23:19:29.5339187Z   ✓ a choice is saved and read back by the same account                  0.02s  
+2026-12-20T23:19:29.5344106Z   ✓ a partial choice leaves the others as they were                      0.02s  
+2026-12-20T23:19:29.5348827Z   ✓ an empty body changes nothing                                        0.02s  
+2026-12-20T23:19:29.5353702Z   ✓ a legacy value is read as the one the new screens speak              0.03s  
+2026-12-20T23:19:29.5358931Z   ✓ a value the screens cannot draw is refused and nothing is written    0.02s  
+2026-12-20T23:19:29.5363676Z   ✓ two accounts on the same clinic keep their own choices               0.03s  
+2026-12-20T23:19:29.5368585Z   ✓ the body cannot reach another account or the account status          0.02s  
+2026-12-20T23:19:29.5373448Z   ✓ a request without a session is refused                               0.01s  
+2026-12-20T23:19:29.5378075Z   ✓ a revoked token cannot change a choice                               0.02s  
+2026-12-20T23:19:29.6438560Z 
+2026-12-20T23:19:29.6439959Z    PASS  Tests\Feature\AccountantRoleTest
+2026-12-20T23:19:29.6444354Z   ✓ an accountant opens the money screen                                 0.06s  
+2026-12-20T23:19:29.6448642Z   ✓ an accountant cannot open the desk                                   0.03s  
+2026-12-20T23:19:29.6452900Z   ✓ a supervisor is not read only                                        0.02s  
+2026-12-20T23:19:30.3522947Z 
+2026-12-20T23:19:30.3524090Z    PASS  Tests\Feature\AppointmentLifecycleApiTest
+2026-12-20T23:19:30.3529140Z   ✓ a patient lists only their own appointments                          0.09s  
+2026-12-20T23:19:30.3534064Z   ✓ a patient reads their own appointment and not someone elses          0.07s  
+2026-12-20T23:19:30.3538348Z   ✓ the provider appointment list is closed to patients                  0.03s  
+2026-12-20T23:19:30.3542414Z   ✓ staff list appointments with a status filter                         0.08s  
+2026-12-20T23:19:30.3546293Z   ✓ approval is no longer an available action                            0.05s  
+2026-12-20T23:19:30.3550564Z   ✓ an illegal transition is a conflict                                  0.06s  
+2026-12-20T23:19:30.3567045Z   ✓ cancelling releases the slot and needs a reason                      0.06s  
+2026-12-20T23:19:30.3568935Z   ✓ a patient cannot check in their own appointment                      0.05s  
+2026-12-20T23:19:30.3572099Z   ✓ a member of another provider cannot change a status                  0.05s  
+2026-12-20T23:19:30.3573404Z   ✓ check in then start then complete                                    0.09s  
+2026-12-20T23:19:30.3574488Z   ✓ no show is only allowed after the appointment time                   0.07s  
+2026-12-20T23:19:30.4333611Z 
+2026-12-20T23:19:30.4334568Z    PASS  Tests\Feature\AppointmentRemindersTest
+2026-12-20T23:19:30.4339806Z   ✓ the day before reminder is sent once                                 0.03s  
+2026-12-20T23:19:30.4344099Z   ✓ a visit inside two hours gets the two hour reminder                  0.02s  
+2026-12-20T23:19:30.4348782Z   ✓ a centre that turned reminders off sends none                        0.02s  
+2026-12-20T23:19:30.4600713Z 
+2026-12-20T23:19:30.4601761Z    PASS  Tests\Feature\ArabicIsStandardTest
+2026-12-20T23:19:30.4606639Z   ✓ the arabic set carries no egyptian wording                           0.01s  
+2026-12-20T23:19:30.4611049Z   ✓ the egyptian locale is offered beside the standard one               0.01s  
+2026-12-20T23:19:30.6991284Z 
+2026-12-20T23:19:30.6992110Z    PASS  Tests\Feature\AuditLogApiTest
+2026-12-20T23:19:30.6999512Z   ✓ creating a branch is audited with its actor and entity               0.03s  
+2026-12-20T23:19:30.7009594Z   ✓ an update keeps the row before and after                             0.03s  
+2026-12-20T23:19:30.7011119Z   ✓ a staff change is audited with the grants it created                 0.04s  
+2026-12-20T23:19:30.7012642Z   ✓ the supervisor reads the trail newest first and can filter it        0.05s  
+2026-12-20T23:19:30.7016518Z   ✓ a staff member without the supervisor role cannot read the trail     0.03s  
+2026-12-20T23:19:30.7021230Z   ✓ another provider supervisor sees nothing here                        0.04s  
+2026-12-20T23:19:30.7025514Z   ✓ the log itself cannot be edited                                      0.03s  
+2026-12-20T23:19:30.9687945Z 
+2026-12-20T23:19:30.9689037Z    PASS  Tests\Feature\AuthTest
+2026-12-20T23:19:30.9694791Z   ✓ registration creates an active user and returns a token              0.03s  
+2026-12-20T23:19:30.9699010Z   ✓ registration rejects a short password                                0.02s  
+2026-12-20T23:19:30.9703620Z   ✓ login returns a token and records the sign in time                   0.02s  
+2026-12-20T23:19:30.9707596Z   ✓ login rejects wrong credentials                                      0.02s  
+2026-12-20T23:19:30.9711834Z   ✓ login is rate limited after five failures                            0.04s  
+2026-12-20T23:19:30.9715836Z   ✓ a token authenticates the me endpoint                                0.02s  
+2026-12-20T23:19:30.9719745Z   ✓ logout removes the token row                                         0.03s  
+2026-12-20T23:19:30.9724467Z   ✓ a revoked token no longer authenticates                              0.02s  
+2026-12-20T23:19:30.9728036Z   ✓ a member can read their provider                                     0.03s  
+2026-12-20T23:19:30.9732189Z   ✓ a user without a membership gets 403                                 0.02s  
+2026-12-20T23:19:30.9736430Z   ✓ a member of another provider gets 403                                0.03s  
+2026-12-20T23:19:31.6865680Z 
+2026-12-20T23:19:31.6866667Z    PASS  Tests\Feature\BookingApiTest
+2026-12-20T23:19:31.6871573Z   ✓ a member can list the provider catalogue                             0.04s  
+2026-12-20T23:19:31.6876090Z   ✓ the catalogue requires a token                                       0.02s  
+2026-12-20T23:19:31.6880568Z   ✓ a member of another provider cannot read the catalogue               0.03s  
+2026-12-20T23:19:31.6884748Z   ✓ availability returns open slots and rejects a bad range              0.05s  
+2026-12-20T23:19:31.6888857Z   ✓ a hour the doctor is already booked for is not offered under anothe… 0.04s  
+2026-12-20T23:19:31.6893042Z   ✓ a day the doctor capped is not offered once the cap is reached       0.04s  
+2026-12-20T23:19:31.6896876Z   ✓ every slot answers with its state and the reason it cannot be taken  0.04s  
+2026-12-20T23:19:31.6901419Z   ✓ a patient can book their own slot and replay the same key            0.06s  
+2026-12-20T23:19:31.6905390Z   ✓ a booking without an idempotency key is rejected                     0.03s  
+2026-12-20T23:19:31.6909303Z   ✓ a patient cannot book for someone else                               0.03s  
+2026-12-20T23:19:31.6913153Z   ✓ a second booking of the same slot is a conflict                      0.06s  
+2026-12-20T23:19:31.6916862Z   ✓ a patient can cancel their own appointment                           0.07s  
+2026-12-20T23:19:31.6921162Z   ✓ someone else cannot cancel an appointment                            0.05s  
+2026-12-20T23:19:31.6925125Z   ✓ a patient can reschedule and a taken slot is a conflict              0.11s  
+2026-12-20T23:19:31.6929410Z   ✓ the doctor schedule lists published versions only                    0.03s  
+2026-12-20T23:19:31.7944236Z 
+2026-12-20T23:19:31.7945215Z    PASS  Tests\Feature\BookingConfirmationTest
+2026-12-20T23:19:31.7950395Z   ✓ a confirmed booking carries the confirmation when the switch is on   0.05s  
+2026-12-20T23:19:31.7954573Z   ✓ nothing is written while the switch is off                           0.04s  
+2026-12-20T23:19:31.7958590Z   ✓ the whatsapp link carries an international number and the message    0.01s  
+2026-12-20T23:19:31.9253543Z 
+2026-12-20T23:19:31.9254433Z    PASS  Tests\Feature\BookingGuardsTest
+2026-12-20T23:19:31.9260025Z   ✓ a slot in the past cannot be booked                                  0.03s  
+2026-12-20T23:19:31.9265589Z   ✓ a payment larger than what is owed is refused                        0.04s  
+2026-12-20T23:19:31.9270671Z   ✓ a slot cannot be reopened inside a leave                             0.02s  
+2026-12-20T23:19:31.9275413Z   ✓ a patient who has already arrived cannot be rescheduled              0.04s  
+2026-12-20T23:19:32.2074587Z 
+2026-12-20T23:19:32.2075579Z    PASS  Tests\Feature\BranchScopeEnforcementTest
+2026-12-20T23:19:32.2081190Z   ✓ a branch grant cannot check in an appointment in another branch      0.06s  
+2026-12-20T23:19:32.2085278Z   ✓ a branch grant cannot issue a check in pass for another branch       0.05s  
+2026-12-20T23:19:32.2089535Z   ✓ a branch grant cannot take money for another branch                  0.05s  
+2026-12-20T23:19:32.2093809Z   ✓ a branch grant can work on its own branch                            0.06s  
+2026-12-20T23:19:32.2097659Z   ✓ a branch grant reads the patients of its own branch only             0.06s  
+2026-12-20T23:19:32.4055696Z 
+2026-12-20T23:19:32.4056720Z    PASS  Tests\Feature\BranchScopeTest
+2026-12-20T23:19:32.4062459Z   ✓ a branch scoped operations grant works on its branch only            0.06s  
+2026-12-20T23:19:32.4067358Z   ✓ a provider wide grant reads every branch                             0.04s  
+2026-12-20T23:19:32.4072755Z   ✓ a member without operations cannot book for a patient                0.04s  
+2026-12-20T23:19:32.4077440Z   ✓ a desk member with operations books for a patient                    0.05s  
+2026-12-20T23:19:32.8745035Z 
+2026-12-20T23:19:32.8745895Z    PASS  Tests\Feature\CashBookingTest
+2026-12-20T23:19:32.8751627Z   ✓ a cash booking is confirmed and owes the money at the desk           0.05s  
+2026-12-20T23:19:32.8755732Z   ✓ the patients own list says the visit is paid at the centre           0.06s  
+2026-12-20T23:19:32.8760926Z   ✓ the booking details carry the doctor and the same picture the card…  0.06s  
+2026-12-20T23:19:32.8764546Z   ✓ the visit carries the speciality the centre gave the doctor          0.06s  
+2026-12-20T23:19:32.8768882Z   ✓ a machine reference never reaches the patient as a reason            0.06s  
+2026-12-20T23:19:32.8773065Z   ✓ a reason a person wrote is returned as written                       0.06s  
+2026-12-20T23:19:32.8777042Z   ✓ the visit records the length its slot was cut to                     0.06s  
+2026-12-20T23:19:32.8782145Z   ✓ the visit keeps the service name it was booked under                 0.06s  
+2026-12-20T23:19:33.2765725Z 
+2026-12-20T23:19:33.2766713Z    PASS  Tests\Feature\CatalogueWriteApiTest
+2026-12-20T23:19:33.2772355Z   ✓ a supervisor builds the catalogue and generates slots                0.11s  
+2026-12-20T23:19:33.2776961Z   ✓ another provider and a plain member cannot write                     0.05s  
+2026-12-20T23:19:33.2781607Z   ✓ an offering cannot be built for a doctor who does not work there     0.04s  
+2026-12-20T23:19:33.2786881Z   ✓ bad input is refused                                                 0.04s  
+2026-12-20T23:19:33.2792035Z   ✓ an offering cannot collect online yet                                0.04s  
+2026-12-20T23:19:33.2796686Z   ✓ an offering cannot ask for approval any more                         0.04s  
+2026-12-20T23:19:33.2801863Z   ✓ the booking reference appears on every appointment response          0.09s  
+2026-12-20T23:19:33.5877948Z 
+2026-12-20T23:19:33.5879156Z    PASS  Tests\Feature\CentreSlugTest
+2026-12-20T23:19:33.5884859Z   ✓ the centre gets a readable address from its own name                 0.02s  
+2026-12-20T23:19:33.5889222Z   ✓ an address written before the slug still opens the screen            0.05s  
+2026-12-20T23:19:33.5893807Z   ✓ the readable address opens the screen                                0.04s  
+2026-12-20T23:19:33.5898913Z   ✓ the screen names the centre and never prints its identifier          0.04s  
+2026-12-20T23:19:33.5903683Z   ✓ a visit in an address is its reference and an old uuid still lands   0.06s  
+2026-12-20T23:19:33.5908585Z   ✓ a doctors week is addressed as the place it is                       0.07s  
+2026-12-20T23:19:33.5913409Z   ✓ an address naming no centre is not found                             0.03s  
+2026-12-20T23:19:34.0488933Z 
+2026-12-20T23:19:34.0489784Z    PASS  Tests\Feature\CheckInCodeTest
+2026-12-20T23:19:34.0495688Z   ✓ staff issue a pass for a confirmed appointment                       0.06s  
+2026-12-20T23:19:34.0500098Z   ✓ redeeming the pass checks the appointment in once                    0.07s  
+2026-12-20T23:19:34.0504044Z   ✓ an expired pass is refused                                           0.06s  
+2026-12-20T23:19:34.0508229Z   ✓ a code that was never issued is not found                            0.02s  
+2026-12-20T23:19:34.0512783Z   ✓ issuing a second pass closes the first                               0.07s  
+2026-12-20T23:19:34.0517014Z   ✓ a pass is only issued for a confirmed appointment                    0.05s  
+2026-12-20T23:19:34.0521663Z   ✓ a member of another provider cannot issue a pass                     0.07s  
+2026-12-20T23:19:34.0526190Z   ✓ a patient without an account cannot check in                         0.06s  
+2026-12-20T23:19:34.1592151Z 
+2026-12-20T23:19:34.1593065Z    PASS  Tests\Feature\CrossBranchRescheduleTest
+2026-12-20T23:19:34.1598383Z   ✓ a move between branches takes the destination branch and its own da… 0.07s  
+2026-12-20T23:19:34.1602980Z   ✓ a move into a slot whose offering belongs to another branch is refu… 0.04s  
+2026-12-20T23:19:34.5552754Z 
+2026-12-20T23:19:34.5554063Z    PASS  Tests\Feature\DailyAppointmentLimitTest
+2026-12-20T23:19:34.5559185Z   ✓ the third booking of the day is refused                              0.07s  
+2026-12-20T23:19:34.5564279Z   ✓ another day is not affected by a full day                            0.07s  
+2026-12-20T23:19:34.5569426Z   ✓ a cancelled appointment frees its place                              0.07s  
+2026-12-20T23:19:34.5573476Z   ✓ the day is the branch day not the utc day                            0.07s  
+2026-12-20T23:19:34.5578358Z   ✓ a doctor without a limit is not limited                              0.08s  
+2026-12-20T23:19:34.5583392Z   ✓ the doctor sets the limit through their own route                    0.03s  
+2026-12-20T23:19:34.6566380Z 
+2026-12-20T23:19:34.6567252Z    PASS  Tests\Feature\DoctorApologyTest
+2026-12-20T23:19:34.6572963Z   ✓ an apology cancels the visits inside the window and voids what they… 0.04s  
+2026-12-20T23:19:34.6577273Z   ✓ money already taken is named for the refund desk and never voided u… 0.04s  
+2026-12-20T23:19:34.6582506Z   ✓ an empty window is refused before anything is written                0.02s  
+2026-12-20T23:19:35.0270550Z 
+2026-12-20T23:19:35.0271430Z    PASS  Tests\Feature\DoctorAppointmentApiTest
+2026-12-20T23:19:35.0276669Z   ✓ a doctor lists only their own visits                                 0.03s  
+2026-12-20T23:19:35.0281577Z   ✓ the filters narrow the doctors list                                  0.04s  
+2026-12-20T23:19:35.0286422Z   ✓ a doctor confirms arrival on their own visit                         0.04s  
+2026-12-20T23:19:35.0290245Z   ✓ a doctor marks a past visit as a no show                             0.04s  
+2026-12-20T23:19:35.0294368Z   ✓ a visit that is not yet due cannot be marked a no show               0.03s  
+2026-12-20T23:19:35.0299229Z   ✓ another doctors visit is refused and never moved                     0.03s  
+2026-12-20T23:19:35.0302783Z   ✓ a role that is not a doctor is refused on both routes                0.04s  
+2026-12-20T23:19:35.0307209Z   ✓ only the two actions are accepted                                    0.03s  
+2026-12-20T23:19:35.0311548Z   ✓ the confirm route works with the public transition gate closed       0.04s  
+2026-12-20T23:19:35.0315901Z   ✓ a guest and an unknown appointment are refused                       0.03s  
+2026-12-20T23:19:35.3274666Z 
+2026-12-20T23:19:35.3275767Z    PASS  Tests\Feature\DoctorAvailabilityTest
+2026-12-20T23:19:35.3281472Z   ✓ the clinic sets the week and the slots follow it                     0.06s  
+2026-12-20T23:19:35.3286596Z   ✓ the doctor picks a card colour from the palette                      0.06s  
+2026-12-20T23:19:35.3292134Z   ✓ a colour outside the palette is refused                              0.03s  
+2026-12-20T23:19:35.3296681Z   ✓ a window that ends before it starts is refused                       0.03s  
+2026-12-20T23:19:35.3301743Z   ✓ the doctor cannot write their own week                               0.03s  
+2026-12-20T23:19:35.3306448Z   ✓ the desk cannot write a doctors week                                 0.03s  
+2026-12-20T23:19:35.3311730Z   ✓ the doctor can still read their week                                 0.05s  
+2026-12-20T23:19:35.5305709Z 
+2026-12-20T23:19:35.5306592Z    PASS  Tests\Feature\DoctorPhotoTest
+2026-12-20T23:19:35.5311838Z   ✓ a doctors picture reaches the profile the patient reads              0.08s  
+2026-12-20T23:19:35.5315947Z   ✓ removing the picture clears the profile and the route                0.06s  
+2026-12-20T23:19:35.5321585Z   ✓ a member who is not a doctor keeps their picture to themselves       0.04s  
+2026-12-20T23:19:35.5326583Z   ✓ the marketplace carries the centres logo                             0.03s  
+2026-12-20T23:19:35.7423916Z 
+2026-12-20T23:19:35.7424780Z    PASS  Tests\Feature\DoctorStatsTest
+2026-12-20T23:19:35.7430213Z   ✓ the report counts completed visits and confirmed money by service    0.03s  
+2026-12-20T23:19:35.7434468Z   ✓ a renamed service keeps the name the visit was booked under          0.02s  
+2026-12-20T23:19:35.7439292Z   ✓ a supervisor opens the screen and lands on the centre first doctor   0.05s  
+2026-12-20T23:19:35.7443513Z   ✓ the period is typed day first and read as a date                     0.07s  
+2026-12-20T23:19:35.7447818Z   ✓ a doctor sees their own figures and a stranger is refused            0.04s  
+2026-12-20T23:19:36.3772252Z 
+2026-12-20T23:19:36.3773186Z   endpoint                time(ms)  queries  ceiling
+2026-12-20T23:19:36.3773598Z   appointments.list          12.9       10       17
+2026-12-20T23:19:36.3773948Z   appointments.search         8.8        7       15
+2026-12-20T23:19:36.3774271Z   medical_record.read         6.8        9       17
+2026-12-20T23:19:36.3774595Z   attachments.list            9.3       13       13
+2026-12-20T23:19:36.3774910Z   patients.list               8.6        7       13
+2026-12-20T23:19:36.3775223Z   reports.appointments       10.3        8       13
+2026-12-20T23:19:36.3775557Z   reports.revenue             5.6        7       13
+2026-12-20T23:19:36.3775858Z   audit_log.list              5.5        7       11
+2026-12-20T23:19:36.3776166Z   appointments.book          25.6       46       61
+2026-12-20T23:19:36.3776468Z   patient.appointments        5.8        6       11
+2026-12-20T23:19:36.3978838Z 
+2026-12-20T23:19:36.3980021Z    PASS  Tests\Feature\EndpointPerformanceTest
+2026-12-20T23:19:36.3985836Z   ✓ the main endpoints stay within their budget                          0.65s  
+2026-12-20T23:19:36.4566637Z 
+2026-12-20T23:19:36.4567754Z    PASS  Tests\Feature\FeatureGateTest
+2026-12-20T23:19:36.4572792Z   ✓ every gate is closed by default                                      0.01s  
+2026-12-20T23:19:36.4577978Z   ✓ a closed gate refuses the request with a reason                      0.02s  
+2026-12-20T23:19:36.4582873Z   ✓ an open gate lets the request through                                0.01s  
+2026-12-20T23:19:36.4587393Z   ✓ an unknown gate is closed                                            0.01s  
+2026-12-20T23:19:36.6357442Z 
+2026-12-20T23:19:36.6358870Z    PASS  Tests\Feature\IdempotencyLifecycleTest
+2026-12-20T23:19:36.6364445Z   ✓ a live key replays the first result                                  0.04s  
+2026-12-20T23:19:36.6368952Z   ✓ an expired key can be used again                                     0.06s  
+2026-12-20T23:19:36.6373062Z   ✓ the prune command removes expired records only                       0.04s  
+2026-12-20T23:19:36.6377383Z   ✓ a retry that lost the race replays instead of answering 409          0.03s  
+2026-12-20T23:19:36.7898827Z 
+2026-12-20T23:19:36.7899831Z    PASS  Tests\Feature\LaunchGateRouteTest
+2026-12-20T23:19:36.7905290Z   ✓ both gates are open in this environment                              0.06s  
+2026-12-20T23:19:36.7910338Z   ✓ closing g06 refuses the appointment transition only                  0.05s  
+2026-12-20T23:19:36.7915103Z   ✓ closing g05 refuses writing a clinical note but not reading it       0.05s  
+2026-12-20T23:19:36.8928003Z 
+2026-12-20T23:19:36.8929238Z    PASS  Tests\Feature\LocalesTest
+2026-12-20T23:19:36.8934311Z   ✓ every supported locale resolves the screen words                     0.02s  
+2026-12-20T23:19:36.8938991Z   ✓ the three languages are the ones the switch offers                   0.01s  
+2026-12-20T23:19:36.8943997Z   ✓ the dialect is offered and reads right to left                       0.01s  
+2026-12-20T23:19:36.8948712Z   ✓ the arabic screens read right to left                                0.01s  
+2026-12-20T23:19:36.8953546Z   ✓ the english screens read left to right                               0.01s  
+2026-12-20T23:19:36.8958714Z   ✓ the switch remembers the choice and refuses a language it does not…  0.02s  
+2026-12-20T23:19:36.8963290Z   ✓ every locale carries the same keys                                   0.02s  
+2026-12-20T23:19:36.9142538Z 
+2026-12-20T23:19:36.9143341Z    PASS  Tests\Feature\LoginRootTest
+2026-12-20T23:19:36.9148607Z   ✓ the component is the screen and the form is inside it                0.02s  
+2026-12-20T23:19:37.3652843Z 
+2026-12-20T23:19:37.3653769Z    PASS  Tests\Feature\MarketplaceApiTest
+2026-12-20T23:19:37.3659172Z   ✓ a patient without membership sees providers and offerings            0.04s  
+2026-12-20T23:19:37.3664038Z   ✓ the marketplace names the doctor and the branch                      0.05s  
+2026-12-20T23:19:37.3668957Z   ✓ the marketplace requires a token                                     0.02s  
+2026-12-20T23:19:37.3674509Z   ✓ a suspended provider is not listed and its offerings are gone        0.04s  
+2026-12-20T23:19:37.3679561Z   ✓ availability is advisory and public to signed in patients            0.04s  
+2026-12-20T23:19:37.3684566Z   ✓ every booking returns a unique readable reference                    0.06s  
+2026-12-20T23:19:37.3690044Z   ✓ the booking api returns the reference                                0.05s  
+2026-12-20T23:19:37.3695164Z   ✓ the centre answers with its specialities and the doctors behind the… 0.03s  
+2026-12-20T23:19:37.3700618Z   ✓ an offering names the doctors speciality as the clinic wrote it      0.04s  
+2026-12-20T23:19:37.3705673Z   ✓ an offering without a speciality answers null                        0.03s  
+2026-12-20T23:19:37.3711166Z   ✓ a patient without a membership can read the centres branches         0.03s  
+2026-12-20T23:19:37.3716391Z   ✓ the branches of a centre need a token                                0.02s  
+2026-12-20T23:19:37.5070755Z 
+2026-12-20T23:19:37.5071613Z    PASS  Tests\Feature\MeMembershipApiTest
+2026-12-20T23:19:37.5076524Z   ✓ it returns the callers provider with roles and capabilities          0.03s  
+2026-12-20T23:19:37.5081557Z   ✓ a branch scoped grant carries its branch                             0.03s  
+2026-12-20T23:19:37.5085755Z   ✓ a suspended membership is listed without grants                      0.02s  
+2026-12-20T23:19:37.5090377Z   ✓ a user with no memberships gets an empty list                        0.02s  
+2026-12-20T23:19:37.5094633Z   ✓ it never returns another users memberships                           0.02s  
+2026-12-20T23:19:37.5098507Z   ✓ it requires a token                                                  0.01s  
+2026-12-20T23:19:37.6539419Z 
+2026-12-20T23:19:37.6540409Z    PASS  Tests\Feature\MedicalOrderApiTest
+2026-12-20T23:19:37.6545627Z   ✓ the doctor orders a test and the patient sees it                     0.05s  
+2026-12-20T23:19:37.6549772Z   ✓ an order the clinic hides stays out of the patient list              0.04s  
+2026-12-20T23:19:37.6554119Z   ✓ another patients visit answers 404 or 403                            0.03s  
+2026-12-20T23:19:37.6559043Z   ✓ an order needs a known type and a title                              0.03s  
+2026-12-20T23:19:38.2513194Z 
+2026-12-20T23:19:38.2514169Z    PASS  Tests\Feature\MedicalRecordApiTest
+2026-12-20T23:19:38.2519648Z   ✓ the appointment doctor writes the note and the patient reads it      0.04s  
+2026-12-20T23:19:38.2523488Z   ✓ a record needs a diagnosis or notes                                  0.04s  
+2026-12-20T23:19:38.2527736Z   ✓ only the appointment doctor writes the note                          0.03s  
+2026-12-20T23:19:38.2532183Z   ✓ the author corrects at any time and the chain keeps the original     0.05s  
+2026-12-20T23:19:38.2536551Z   ✓ only the author corrects the record                                  0.04s  
+2026-12-20T23:19:38.2540592Z   ✓ a patient cannot read another patients record                        0.04s  
+2026-12-20T23:19:38.2544518Z   ✓ staff read only with the clinical capability                         0.05s  
+2026-12-20T23:19:38.2548598Z   ✓ every read is logged without the clinical text                       0.05s  
+2026-12-20T23:19:38.2552823Z   ✓ a refused read is not logged as a read                               0.05s  
+2026-12-20T23:19:38.2556686Z   ✓ staff reads are logged as staff and the log cannot be edited         0.05s  
+2026-12-20T23:19:38.2561189Z   ✓ a correction corrects the newest record only                         0.05s  
+2026-12-20T23:19:38.2565117Z   ✓ the database refuses a forked chain                                  0.04s  
+2026-12-20T23:19:38.2569354Z   ✓ one original record per appointment and the row never changes        0.04s  
+2026-12-20T23:19:38.2573539Z   ✓ the database refuses a note by another doctor or for another patien… 0.02s  
+2026-12-20T23:19:38.7042604Z 
+2026-12-20T23:19:38.7043656Z    PASS  Tests\Feature\MedicalRecordAttachmentApiTest
+2026-12-20T23:19:38.7048812Z   ✓ the author uploads a pdf and gets a signed link                      0.05s  
+2026-12-20T23:19:38.7053826Z   ✓ a refused type never reaches the disk                                0.03s  
+2026-12-20T23:19:38.7057922Z   ✓ a file over the limit is refused                                     0.03s  
+2026-12-20T23:19:38.7063139Z   ✓ another doctor neither uploads nor reads                             0.04s  
+2026-12-20T23:19:38.7066973Z   ✓ the patient reads their own record attachments                       0.04s  
+2026-12-20T23:19:38.7071350Z   ✓ a stranger cannot read the attachments                               0.05s  
+2026-12-20T23:19:38.7075338Z   ✓ the author deletes an attachment and the bytes go                    0.05s  
+2026-12-20T23:19:38.7079684Z   ✓ a reader who is not the author cannot delete                         0.04s  
+2026-12-20T23:19:38.7083904Z   ✓ a link without a signature is refused                                0.04s  
+2026-12-20T23:19:38.7087944Z   ✓ reading an attachment is recorded in the access log                  0.04s  
+2026-12-20T23:19:38.7092085Z   ✓ deleting an attachment records who removed it                        0.04s  
+2026-12-20T23:19:39.1461238Z 
+2026-12-20T23:19:39.1462214Z    PASS  Tests\Feature\NotificationApiTest
+2026-12-20T23:19:39.1467337Z   ✓ a booking queues one event and the patient reads it                  0.07s  
+2026-12-20T23:19:39.1471968Z   ✓ a rolled back booking leaves no event                                0.05s  
+2026-12-20T23:19:39.1476536Z   ✓ dispatching twice delivers one notification                          0.06s  
+2026-12-20T23:19:39.1480526Z   ✓ a cancellation reaches the patient and the desk                      0.09s  
+2026-12-20T23:19:39.1484309Z   ✓ the inbox is the callers own and reading it is private               0.08s  
+2026-12-20T23:19:39.1488279Z   ✓ a recorded payment notifies the patient                              0.07s  
+2026-12-20T23:19:39.1492586Z   ✓ a sweep status maps to no event                                      0.01s  
+2026-12-20T23:19:39.1496432Z   ✓ the dispatcher is registered with the scheduler                      0.02s  
+2026-12-20T23:19:39.1925166Z 
+2026-12-20T23:19:39.1926084Z    PASS  Tests\Feature\NotificationBadgeTest
+2026-12-20T23:19:39.1932067Z   ✓ the badge counts only what is unread                                 0.05s  
+2026-12-20T23:19:39.2653472Z 
+2026-12-20T23:19:39.2654422Z    PASS  Tests\Feature\NotificationBroadcastTest
+2026-12-20T23:19:39.2659627Z   ✓ the staff audience reaches the desk and not the patients             0.02s  
+2026-12-20T23:19:39.2663889Z   ✓ a sent message is logged with its count                              0.03s  
+2026-12-20T23:19:39.2668007Z   ✓ the appointments audience takes only the visits in the range         0.02s  
+2026-12-20T23:19:39.3527392Z 
+2026-12-20T23:19:39.3528363Z    PASS  Tests\Feature\NotificationChannelTest
+2026-12-20T23:19:39.3534077Z   ✓ in app is written even when every other channel is off               0.02s  
+2026-12-20T23:19:39.3539008Z   ✓ email is sent and recorded when switched on                          0.02s  
+2026-12-20T23:19:39.3543671Z   ✓ sms goes through the configured gateway                              0.02s  
+2026-12-20T23:19:39.3548058Z   ✓ a recipient without a phone is recorded as failed not lost           0.02s  
+2026-12-20T23:19:39.3958271Z 
+2026-12-20T23:19:39.3959423Z    PASS  Tests\Feature\NotificationRecipientWindowTest
+2026-12-20T23:19:39.3964474Z   ✓ a delegate outside their window is not a recipient                   0.02s  
+2026-12-20T23:19:39.3969904Z   ✓ a suspended membership is not a recipient                            0.02s  
+2026-12-20T23:19:39.5701243Z 
+2026-12-20T23:19:39.5702117Z    PASS  Tests\Feature\NotificationsScreenTest
+2026-12-20T23:19:39.5707926Z   ✓ a patient reads their own inbox and marks it read                    0.05s  
+2026-12-20T23:19:39.5712581Z   ✓ only a supervisor reaches the composer                               0.04s  
+2026-12-20T23:19:39.5717263Z   ✓ the composer previews the audience before sending                    0.09s  
+2026-12-20T23:19:40.0413668Z 
+2026-12-20T23:19:40.0414662Z    PASS  Tests\Feature\OffersScreenTest
+2026-12-20T23:19:40.0420236Z   ✓ a supervisor creates an offer and it is logged                       0.12s  
+2026-12-20T23:19:40.0425858Z   ✓ pausing an offer leaves the past alone                               0.13s  
+2026-12-20T23:19:40.0430951Z   ✓ the dates are typed day first and stored as dates                    0.11s  
+2026-12-20T23:19:40.0435798Z   ✓ a date that is not a date is refused where it is typed               0.09s  
+2026-12-20T23:19:40.0440731Z   ✓ a member without the role is refused                                 0.02s  
+2026-12-20T23:19:41.3656752Z 
+2026-12-20T23:19:41.3657748Z    PASS  Tests\Feature\OnlinePaymentTest
+2026-12-20T23:19:41.3663520Z   ✓ the online routes are closed while the gate is closed                0.06s  
+2026-12-20T23:19:41.3668705Z   ✓ starting a payment returns a checkout link for what is owed          0.06s  
+2026-12-20T23:19:41.3673801Z   ✓ a signed success callback settles the obligation                     0.07s  
+2026-12-20T23:19:41.3678890Z   ✓ the same callback twice settles once                                 0.07s  
+2026-12-20T23:19:41.3683373Z   ✓ a callback with a wrong signature changes nothing                    0.06s  
+2026-12-20T23:19:41.3687918Z   ✓ a callback for another amount is refused                             0.06s  
+2026-12-20T23:19:41.3692707Z   ✓ a failed payment leaves the obligation unpaid                        0.06s  
+2026-12-20T23:19:41.3697589Z   ✓ a refund goes through the gateway and is recorded                    0.08s  
+2026-12-20T23:19:41.3702696Z   ✓ a callback for another gateway is not accepted                       0.06s  
+2026-12-20T23:19:41.3707370Z   ✓ a paid online booking confirms the appointment                       0.08s  
+2026-12-20T23:19:41.3712365Z   ✓ the sweep leaves a booking whose money arrived alone                 0.07s  
+2026-12-20T23:19:41.3717166Z   ✓ a payment that arrives after the hold is flagged for review          0.07s  
+2026-12-20T23:19:41.3722355Z   ✓ a refund without an idempotency key is refused                       0.05s  
+2026-12-20T23:19:41.3727173Z   ✓ a refund larger than what was paid never reaches the gateway         0.08s  
+2026-12-20T23:19:41.3732463Z   ✓ a retried refund is answered from the ledger without calling the ga… 0.09s  
+2026-12-20T23:19:41.3737203Z   ✓ a refund callback on the same transaction is not a duplicate         0.08s  
+2026-12-20T23:19:41.3742093Z   ✓ a webhook that died before finishing is applied by the next deliver… 0.07s  
+2026-12-20T23:19:41.3746722Z   ✓ a second click gets the live checkout instead of a second intent     0.07s  
+2026-12-20T23:19:41.3751425Z   ✓ a checkout older than the window is expired and replaced             0.07s  
+2026-12-20T23:19:41.4378654Z 
+2026-12-20T23:19:41.4379430Z    PASS  Tests\Feature\OutboxFailureTest
+2026-12-20T23:19:41.4384991Z   ✓ a failing event does not stop the batch                              0.03s  
+2026-12-20T23:19:41.4389452Z   ✓ an event is quarantined after the last attempt                       0.02s  
+2026-12-20T23:19:41.4393435Z   ✓ the command reports every outcome                                    0.02s  
+2026-12-20T23:19:41.5770457Z 
+2026-12-20T23:19:41.5771431Z    PASS  Tests\Feature\PasswordChangeApiTest
+2026-12-20T23:19:41.5776378Z   ✓ a temporary password holds the account until it is replaced          0.05s  
+2026-12-20T23:19:41.5780707Z   ✓ a normal account is not held                                         0.03s  
+2026-12-20T23:19:41.5784737Z   ✓ the new password must be long enough and different                   0.03s  
+2026-12-20T23:19:41.5789083Z   ✓ replacing the password ends the other sessions                       0.04s  
+2026-12-20T23:19:41.7363712Z 
+2026-12-20T23:19:41.7364724Z    PASS  Tests\Feature\PatientCancellationApiTest
+2026-12-20T23:19:41.7369249Z   ✓ a visit beyond the window is cancelled                               0.04s  
+2026-12-20T23:19:41.7373313Z   ✓ a visit inside six hours is refused                                  0.02s  
+2026-12-20T23:19:41.7377964Z   ✓ another patients visit is not found                                  0.02s  
+2026-12-20T23:19:41.7382562Z   ✓ cancelling voids what the patient still owes                         0.04s  
+2026-12-20T23:19:41.7386598Z   ✓ money already paid is left on the obligation for the refund desk     0.03s  
+2026-12-20T23:19:41.9583694Z 
+2026-12-20T23:19:41.9584817Z    PASS  Tests\Feature\PatientCodeDeliveryTimingTest
+2026-12-20T23:19:41.9590745Z   ✓ registering sends the code in the request that asked for it          0.05s  
+2026-12-20T23:19:41.9595628Z   ✓ a provider failure is answered with its reason                       0.02s  
+2026-12-20T23:19:41.9601222Z   ✓ the sign in code is sent by the request that asks for it             0.02s  
+2026-12-20T23:19:41.9606025Z   ✓ the flush sends what the request left waiting                        0.03s  
+2026-12-20T23:19:41.9611193Z   ✓ a second flush sends nothing again                                   0.04s  
+2026-12-20T23:19:41.9615943Z   ✓ the flush door is shut without the token                             0.01s  
+2026-12-20T23:19:41.9621383Z   ✓ the delivery status flushes what it reads                            0.03s  
+2026-12-20T23:19:41.9626311Z   ✓ a provider cooldown is not a failed code                             0.02s  
+2026-12-20T23:19:42.0692065Z 
+2026-12-20T23:19:42.0692967Z    PASS  Tests\Feature\PatientCodeLateFailureTest
+2026-12-20T23:19:42.0698702Z   ✓ the provider message id stays on the row after sending               0.03s  
+2026-12-20T23:19:42.0704100Z   ✓ a failure the provider announces later corrects the row              0.03s  
+2026-12-20T23:19:42.0709028Z   ✓ a fresh message is not asked about again                             0.03s  
+2026-12-20T23:19:42.0713979Z   ✓ polling the delivery id gets the providers latest word               0.03s  
+2026-12-20T23:19:42.4123930Z 
+2026-12-20T23:19:42.4124960Z    PASS  Tests\Feature\PatientLoginApiTest
+2026-12-20T23:19:42.4130834Z   ✓ a code is issued for a local number and normalised                   0.02s  
+2026-12-20T23:19:42.4135776Z   ✓ a number outside the demo list is never answered with a code         0.02s  
+2026-12-20T23:19:42.4141091Z   ✓ the right code signs the patient in and creates their record         0.03s  
+2026-12-20T23:19:42.4146603Z   ✓ the token carries the patient ability and nothing more               0.04s  
+2026-12-20T23:19:42.4151916Z   ✓ a wrong code is refused and counted                                  0.02s  
+2026-12-20T23:19:42.4156612Z   ✓ a code stops working after too many attempts                         0.03s  
+2026-12-20T23:19:42.4161707Z   ✓ an expired code is refused                                           0.02s  
+2026-12-20T23:19:42.4166297Z   ✓ a code works once                                                    0.03s  
+2026-12-20T23:19:42.4171439Z   ✓ a number that is not a mobile is refused                             0.01s  
+2026-12-20T23:19:42.4176132Z   ✓ a second code inside the cooldown is refused                         0.02s  
+2026-12-20T23:19:42.4181246Z   ✓ wrong guesses are budgeted per number across reissues                0.04s  
+2026-12-20T23:19:42.4185817Z   ✓ a clinic account cannot sign in through the patient door             0.02s  
+2026-12-20T23:19:42.4190856Z   ✓ a suspended account is not reactivated by this door                  0.02s  
+2026-12-20T23:19:42.6177419Z 
+2026-12-20T23:19:42.6178544Z    PASS  Tests\Feature\PatientPasswordLoginApiTest
+2026-12-20T23:19:42.6183626Z   ✓ the password chosen at registration signs the patient in             0.04s  
+2026-12-20T23:19:42.6188429Z   ✓ a wrong password and an unknown number answer the same way           0.03s  
+2026-12-20T23:19:42.6193092Z   ✓ a clinic account is refused at this door                             0.03s  
+2026-12-20T23:19:42.6197455Z   ✓ a platform account is refused at this door                           0.02s  
+2026-12-20T23:19:42.6202172Z   ✓ a suspended account is refused only after the password matches       0.02s  
+2026-12-20T23:19:42.6206292Z   ✓ attempts are limited for a number                                    0.04s  
+2026-12-20T23:19:42.6210731Z   ✓ an account with no password is refused                               0.02s  
+2026-12-20T23:19:42.8963296Z 
+2026-12-20T23:19:42.8964169Z    PASS  Tests\Feature\PatientProfileApiTest
+2026-12-20T23:19:42.8969957Z   ✓ a signed in patient reads their profile                              0.04s  
+2026-12-20T23:19:42.8974590Z   ✓ the name the date of birth and the email are saved                   0.04s  
+2026-12-20T23:19:42.8979847Z   ✓ a new phone is proved before it becomes the sign in number           0.06s  
+2026-12-20T23:19:42.8984607Z   ✓ a phone another user already has is refused                          0.04s  
+2026-12-20T23:19:42.8989520Z   ✓ an invalid phone and a future birth date are refused                 0.04s  
+2026-12-20T23:19:42.8994265Z   ✓ a patient without a record gets a not found and guests are refused   0.03s  
+2026-12-20T23:19:42.8999085Z   ✓ the birthdate the app sends is stored and counted                    0.04s  
+2026-12-20T23:19:43.0446341Z 
+2026-12-20T23:19:43.0447441Z    PASS  Tests\Feature\PatientRegistrationApiTest
+2026-12-20T23:19:43.0452329Z   ✓ registering starts with a code and creates nothing                   0.03s  
+2026-12-20T23:19:43.0456534Z   ✓ the code creates the account with a verified number                  0.03s  
+2026-12-20T23:19:43.0461684Z   ✓ a wrong code is refused and counted                                  0.03s  
+2026-12-20T23:19:43.0466312Z   ✓ the password must be confirmed on the server                         0.02s  
+2026-12-20T23:19:43.0471414Z   ✓ a number that already has an account is refused                      0.02s  
+2026-12-20T23:19:43.0475981Z   ✓ a birthdate in the future is refused                                 0.02s  
+2026-12-20T23:19:43.0480893Z   ✓ a birthdate older than a hundred and twenty years is refused         0.01s  
+2026-12-20T23:19:43.4343529Z 
+2026-12-20T23:19:43.4344374Z    PASS  Tests\Feature\PatientServerFixesTest
+2026-12-20T23:19:43.4350447Z   ✓ the offerings carry the categories and the doctor face               0.04s  
+2026-12-20T23:19:43.4355083Z   ✓ availability never offers a time that has passed                     0.04s  
+2026-12-20T23:19:43.4360353Z   ✓ a slot in the past is refused as bad input                           0.04s  
+2026-12-20T23:19:43.4364949Z   ✓ the booking door says in arabic that the number is not verified      0.03s  
+2026-12-20T23:19:43.4369546Z   ✓ signing in with a code marks the number verified                     0.03s  
+2026-12-20T23:19:43.4373966Z   ✓ a number a code already proved is marked verified                    0.02s  
+2026-12-20T23:19:43.4378668Z   ✓ the patient can put a picture on the account                         0.04s  
+2026-12-20T23:19:43.4383343Z   ✓ the url the upload returns actually serves the picture               0.05s  
+2026-12-20T23:19:43.4387699Z   ✓ the app photo route uploads and clears the picture                   0.05s  
+2026-12-20T23:19:43.4392581Z   ✓ a photo left on the old disk is never handed back as a dead url      0.04s  
+2026-12-20T23:19:43.4396576Z   ✓ a file that is not a picture is refused                              0.02s  
+2026-12-20T23:19:43.5486430Z 
+2026-12-20T23:19:43.5487377Z    PASS  Tests\Feature\PatientTreatmentPlanApiTest
+2026-12-20T23:19:43.5493328Z   ✓ the patient reads their plan with its items visits and money         0.04s  
+2026-12-20T23:19:43.5498681Z   ✓ the visit answers with the items obligation and its money            0.04s  
+2026-12-20T23:19:43.5503661Z   ✓ another patient reads nothing of it                                  0.04s  
+2026-12-20T23:19:44.2954130Z 
+2026-12-20T23:19:44.2955228Z    PASS  Tests\Feature\PaymentBeforeVisitTest
+2026-12-20T23:19:44.2961374Z   ✓ a visit does not start before the payment is recorded                0.09s  
+2026-12-20T23:19:44.2966715Z   ✓ a visit cannot be closed before it starts                            0.07s  
+2026-12-20T23:19:44.2972106Z   ✓ a visit with nothing to collect still starts                         0.03s  
+2026-12-20T23:19:44.2977217Z   ✓ the doctor sees an unpaid visit as not ready to start                0.06s  
+2026-12-20T23:19:44.2983518Z   ✓ the desk shows what is due and offers collection                     0.05s  
+2026-12-20T23:19:44.2988992Z   ✓ the desk collects the payment and the visit starts                   0.08s  
+2026-12-20T23:19:44.2993853Z   ✓ a second collection after a refund is recorded again                 0.07s  
+2026-12-20T23:19:44.2998756Z   ✓ a member without the finance grant cannot collect at the desk        0.05s  
+2026-12-20T23:19:44.3003586Z   ✓ the desk takes part of the amount with its own method and audits it  0.06s  
+2026-12-20T23:19:44.3008353Z   ✓ an amount over what is owed is refused and records nothing           0.06s  
+2026-12-20T23:19:44.3013011Z   ✓ the receipt is read from the ledger and prints what was collected    0.07s  
+2026-12-20T23:19:44.3017414Z   ✓ a member without the money grants cannot open the receipt            0.05s  
+2026-12-20T23:19:45.0080404Z 
+2026-12-20T23:19:45.0081516Z    PASS  Tests\Feature\PaymentObligationApiTest
+2026-12-20T23:19:45.0086853Z   ✓ a booking creates an obligation from the price snapshot              0.05s  
+2026-12-20T23:19:45.0092058Z   ✓ a later price change does not rewrite an existing obligation         0.06s  
+2026-12-20T23:19:45.0097066Z   ✓ a cash payment marks the obligation paid with one ledger entry       0.06s  
+2026-12-20T23:19:45.0101387Z   ✓ a refund marks the obligation refunded with a second entry           0.07s  
+2026-12-20T23:19:45.0105245Z   ✓ the same idempotency key does not record two payments                0.06s  
+2026-12-20T23:19:45.0109567Z   ✓ a patient cannot record a payment                                    0.04s  
+2026-12-20T23:19:45.0113243Z   ✓ a patient reads only their own obligation                            0.07s  
+2026-12-20T23:19:45.0117117Z   ✓ a partially paid obligation cannot be voided                         0.06s  
+2026-12-20T23:19:45.0121514Z   ✓ an unpaid obligation can be voided                                   0.05s  
+2026-12-20T23:19:45.0125268Z   ✓ the ledger refuses updates                                           0.06s  
+2026-12-20T23:19:45.0129441Z   ✓ a reschedule to another offering reopens the obligation at the new…  0.06s  
+2026-12-20T23:19:45.0133318Z   ✓ a reschedule to another offering is refused once money was taken     0.06s  
+2026-12-20T23:19:45.1338748Z 
+2026-12-20T23:19:45.1339975Z    PASS  Tests\Feature\PlatformAdminApiTest
+2026-12-20T23:19:45.1344411Z   ✓ a provider supervisor cannot activate their own provider             0.03s  
+2026-12-20T23:19:45.1348734Z   ✓ an expired grant is not platform authority                           0.02s  
+2026-12-20T23:19:45.1353012Z   ✓ a platform admin sees the queue and opens and closes a provider      0.05s  
+2026-12-20T23:19:45.1357138Z   ✓ an unknown provider or status is refused                             0.02s  
+2026-12-20T23:19:45.2311823Z 
+2026-12-20T23:19:45.2312713Z    PASS  Tests\Feature\PlatformAdminSeederTest
+2026-12-20T23:19:45.2316875Z   ✓ the seeder writes one administrator and running it again changes no… 0.03s  
+2026-12-20T23:19:45.2321747Z   ✓ nothing is seeded when the deployment has no credentials             0.02s  
+2026-12-20T23:19:45.2326033Z   ✓ the seeded administrator can reach the platform screen               0.03s  
+2026-12-20T23:19:45.2331092Z   ✓ an existing account keeps its password when the role is granted      0.02s  
+2026-12-20T23:19:45.3371195Z 
+2026-12-20T23:19:45.3372054Z    PASS  Tests\Feature\PriceOffersTest
+2026-12-20T23:19:45.3377252Z   ✓ a percentage offer takes its share of the price                      0.02s  
+2026-12-20T23:19:45.3382068Z   ✓ two offers never stack and the bigger one wins                       0.01s  
+2026-12-20T23:19:45.3386491Z   ✓ a paused or expired offer is not applied                             0.01s  
+2026-12-20T23:19:45.3391519Z   ✓ a discount never makes a visit free                                  0.01s  
+2026-12-20T23:19:45.3395850Z   ✓ a booking locks the discounted price and keeps the original          0.05s  
+2026-12-20T23:19:45.3568815Z 
+2026-12-20T23:19:45.3569590Z    PASS  Tests\Feature\ProductionHardeningTest
+2026-12-20T23:19:45.3570684Z   ✓ the public health page hides the server version in production        0.02s  
+2026-12-20T23:19:45.5811258Z 
+2026-12-20T23:19:45.5812377Z    PASS  Tests\Feature\ProfileApiTest
+2026-12-20T23:19:45.5817969Z   ✓ a patient profile is created once and read back                      0.03s  
+2026-12-20T23:19:45.5822687Z   ✓ a patient profile requires a display name                            0.03s  
+2026-12-20T23:19:45.5827665Z   ✓ a doctor profile is created validated and read back                  0.03s  
+2026-12-20T23:19:45.5832611Z   ✓ a licence number must be digits and unique                           0.03s  
+2026-12-20T23:19:45.5837256Z   ✓ the daily limit is updated within its range                          0.03s  
+2026-12-20T23:19:45.5842465Z   ✓ changing the daily limit is recorded at each clinic the doctor work… 0.03s  
+2026-12-20T23:19:45.5847047Z   ✓ one account never sees another profile                               0.03s  
+2026-12-20T23:19:45.5852251Z   ✓ the profile routes require a token                                   0.02s  
+2026-12-20T23:19:45.7757244Z 
+2026-12-20T23:19:45.7758651Z    PASS  Tests\Feature\ProviderAppointmentListApiTest
+2026-12-20T23:19:45.7764829Z   ✓ a row carries the names and the patient phone                        0.04s  
+2026-12-20T23:19:45.7769556Z   ✓ the phone falls back to the linked user                              0.04s  
+2026-12-20T23:19:45.7774797Z   ✓ the filters narrow the list                                          0.05s  
+2026-12-20T23:19:45.7779794Z   ✓ the search matches the patient name or the booking reference         0.04s  
+2026-12-20T23:19:45.7784617Z   ✓ a member of another provider never sees these rows                   0.03s  
+2026-12-20T23:19:46.0845885Z 
+2026-12-20T23:19:46.0846663Z    PASS  Tests\Feature\ProviderCapabilityTest
+2026-12-20T23:19:46.0852831Z   ✓ a booking employee cannot take payments or move appointments         0.06s  
+2026-12-20T23:19:46.0857390Z   ✓ a doctor cannot check a patient in without the operations capabilit… 0.05s  
+2026-12-20T23:19:46.0862026Z   ✓ the finance capability takes money but does not move appointments    0.06s  
+2026-12-20T23:19:46.0866458Z   ✓ the operations capability moves appointments but not money           0.06s  
+2026-12-20T23:19:46.0870960Z   ✓ the supervisor holds everything                                      0.08s  
+2026-12-20T23:19:46.1984533Z 
+2026-12-20T23:19:46.1985605Z    PASS  Tests\Feature\ProviderLogoTest
+2026-12-20T23:19:46.1991007Z   ✓ the manager uploads a logo and the url serves it                     0.10s  
+2026-12-20T23:19:46.1995277Z   ✓ a centre with no logo shows nothing                                  0.01s  
+2026-12-20T23:19:46.3498452Z 
+2026-12-20T23:19:46.3499382Z    PASS  Tests\Feature\ProviderPatientStoreTest
+2026-12-20T23:19:46.3504172Z   ✓ a patient of another clinic is not revealed by their phone           0.03s  
+2026-12-20T23:19:46.3508710Z   ✓ the link is written only after the desk confirms the person          0.04s  
+2026-12-20T23:19:46.3512618Z   ✓ a patient this clinic already knows is answered with their record    0.03s  
+2026-12-20T23:19:46.3516891Z   ✓ the desk registers a patient it has never seen                       0.02s  
+2026-12-20T23:19:46.3521440Z   ✓ a member without the operations grant cannot register anybody        0.02s  
+2026-12-20T23:19:47.0879171Z 
+2026-12-20T23:19:47.0880131Z    PASS  Tests\Feature\ProviderStaffApiTest
+2026-12-20T23:19:47.0884686Z   ✓ onboarding makes the first member a supervisor                       0.03s  
+2026-12-20T23:19:47.0888873Z   ✓ the staff routes are rate limited                                    0.19s  
+2026-12-20T23:19:47.0893000Z   ✓ adding a doctor makes them affiliated with the provider              0.04s  
+2026-12-20T23:19:47.0896771Z   ✓ a supervisor adds a member and changes their role                    0.05s  
+2026-12-20T23:19:47.0901002Z   ✓ suspending a member denies the next request                          0.07s  
+2026-12-20T23:19:47.0904802Z   ✓ a member without the supervisor role cannot manage staff             0.03s  
+2026-12-20T23:19:47.0908681Z   ✓ a supervisor cannot change their own role                            0.03s  
+2026-12-20T23:19:47.0912737Z   ✓ the last supervisor cannot be removed                                0.07s  
+2026-12-20T23:19:47.0916435Z   ✓ a supervisor cannot reach another provider                           0.04s  
+2026-12-20T23:19:47.0920912Z   ✓ an unknown email is rejected and a duplicate membership is a confli… 0.05s  
+2026-12-20T23:19:47.0924560Z   ✓ staff routes require a token                                         0.02s  
+2026-12-20T23:19:47.0928447Z   ✓ the staff capability delegates people management but not authority   0.07s  
+2026-12-20T23:19:47.0932643Z   ✓ a supervisor resets a members password and holds the account to the… 0.03s  
+2026-12-20T23:19:47.0936213Z   ✓ a plain member cannot reset a password                               0.02s  
+2026-12-20T23:19:47.3066215Z 
+2026-12-20T23:19:47.3067168Z    PASS  Tests\Feature\ProviderStatusApiTest
+2026-12-20T23:19:47.3072895Z   ✓ suspending a provider denies its staff on the next request           0.05s  
+2026-12-20T23:19:47.3077930Z   ✓ a pending provider still lets its staff configure it                 0.02s  
+2026-12-20T23:19:47.3083154Z   ✓ a booking on a suspended provider is refused with a reason           0.02s  
+2026-12-20T23:19:47.3087552Z   ✓ a booking on a pending provider is refused until the platform opens… 0.02s  
+2026-12-20T23:19:47.3091824Z   ✓ a booking into a closed branch is refused with a reason              0.02s  
+2026-12-20T23:19:47.3095777Z   ✓ a booking into a withdrawn offering is refused with a reason         0.02s  
+2026-12-20T23:19:47.3100064Z   ✓ an offering outside its effective window is refused                  0.02s  
+2026-12-20T23:19:47.3104043Z   ✓ an open provider branch and offering still book                      0.04s  
+2026-12-20T23:19:47.4692489Z 
+2026-12-20T23:19:47.4693372Z    PASS  Tests\Feature\PublicProfileFieldsTest
+2026-12-20T23:19:47.4698000Z   ✓ a branch answers with the street the phone the hours and the map     0.03s  
+2026-12-20T23:19:47.4702824Z   ✓ a branch whose hours are an object per day still answers             0.02s  
+2026-12-20T23:19:47.4707265Z   ✓ the doctor answers with the speciality the gender the bio and the p… 0.03s  
+2026-12-20T23:19:47.4712166Z   ✓ the card shows the speciality the centre gave the doctor             0.03s  
+2026-12-20T23:19:47.4716338Z   ✓ a doctor who has said nothing answers null and not a guess           0.03s  
+2026-12-20T23:19:47.4721007Z   ✓ the examination word leaves the service names                        0.02s  
+2026-12-20T23:19:47.4869040Z 
+2026-12-20T23:19:47.4869551Z    PASS  Tests\Feature\ReadinessTest
+2026-12-20T23:19:47.4874200Z   ✓ readiness endpoint reports a live mysql 84 connection                0.02s  
+2026-12-20T23:19:47.5795344Z 
+2026-12-20T23:19:47.5796109Z    PASS  Tests\Feature\ReceiptApiTest
+2026-12-20T23:19:47.5801706Z   ✓ a member with the finance grant reads the visit receipt              0.03s  
+2026-12-20T23:19:47.5806769Z   ✓ a member without the finance grant is refused                        0.03s  
+2026-12-20T23:19:47.5811407Z   ✓ a visit of another centre is not found                               0.03s  
+2026-12-20T23:19:47.5946291Z 
+2026-12-20T23:19:47.5946806Z    PASS  Tests\Feature\ReceiptLanguageTest
+2026-12-20T23:19:47.5951689Z   ✓ every receipt word exists in both languages                          0.01s  
+2026-12-20T23:19:47.9441686Z 
+2026-12-20T23:19:47.9442633Z    PASS  Tests\Feature\ReportApiTest
+2026-12-20T23:19:47.9450054Z   ✓ the appointment report counts every appointment by status and day    0.05s  
+2026-12-20T23:19:47.9452192Z   ✓ a late evening appointment belongs to its local day                  0.04s  
+2026-12-20T23:19:47.9456104Z   ✓ the revenue report comes from the ledger                             0.05s  
+2026-12-20T23:19:47.9460293Z   ✓ the rates are computed from the counts                               0.05s  
+2026-12-20T23:19:47.9464349Z   ✓ a member needs the reports capability and a patient is refused       0.06s  
+2026-12-20T23:19:47.9468360Z   ✓ another provider and a foreign branch are refused                    0.05s  
+2026-12-20T23:19:47.9472413Z   ✓ the range is required and must run forwards                          0.05s  
+2026-12-20T23:19:48.1019662Z 
+2026-12-20T23:19:48.1020603Z    PASS  Tests\Feature\ReportExportApiTest
+2026-12-20T23:19:48.1025507Z   ✓ the csv carries the report as utf8                                   0.03s  
+2026-12-20T23:19:48.1029338Z   ✓ the pdf is a real pdf file                                           0.03s  
+2026-12-20T23:19:48.1033664Z   ✓ every report can be exported                                         0.04s  
+2026-12-20T23:19:48.1037959Z   ✓ an unknown format is refused                                         0.03s  
+2026-12-20T23:19:48.1042521Z   ✓ a member without the reports capability cannot export                0.03s  
+2026-12-20T23:19:48.4853974Z 
+2026-12-20T23:19:48.4855059Z    PASS  Tests\Feature\RescheduleHistoryTest
+2026-12-20T23:19:48.4861014Z   ✓ a moved visit leaves the upcoming list and the new one takes its pl… 0.08s  
+2026-12-20T23:19:48.4865822Z   ✓ the history keeps the visit it left behind with its reason           0.08s  
+2026-12-20T23:19:48.4871256Z   ✓ the picture url a client is given is one it can call                 0.02s  
+2026-12-20T23:19:48.4876179Z   ✓ moving a visit twice still leaves one appointment to attend          0.11s  
+2026-12-20T23:19:48.4881181Z   ✓ the slot of a moved visit can be booked by someone else              0.09s  
+2026-12-20T23:19:48.5608566Z 
+2026-12-20T23:19:48.5609404Z    PASS  Tests\Feature\ResendWindowTest
+2026-12-20T23:19:48.5614159Z   ✓ the code door says how long until another message                    0.03s  
+2026-12-20T23:19:48.5619074Z   ✓ registering says how long until another message                      0.02s  
+2026-12-20T23:19:48.5623385Z   ✓ a second message inside the minute is refused and allowed after it   0.03s  
+2026-12-20T23:19:48.8677757Z 
+2026-12-20T23:19:48.8678952Z    PASS  Tests\Feature\ScheduleEditApiTest
+2026-12-20T23:19:48.8683676Z   ✓ a leave blocks the slots it covers                                   0.05s  
+2026-12-20T23:19:48.8687970Z   ✓ two leaves may not overlap                                           0.05s  
+2026-12-20T23:19:48.8692203Z   ✓ a leave may not strand a booked patient                              0.04s  
+2026-12-20T23:19:48.8696695Z   ✓ a slot is closed and reopened                                        0.05s  
+2026-12-20T23:19:48.8700705Z   ✓ a slot with an appointment is not edited                             0.03s  
+2026-12-20T23:19:48.8704720Z   ✓ a moved slot may not collide or land inside a leave                  0.05s  
+2026-12-20T23:19:48.8709042Z   ✓ a member without the staff role cannot edit                          0.04s  
+2026-12-20T23:19:49.0033618Z 
+2026-12-20T23:19:49.0034507Z    PASS  Tests\Feature\ScheduleIntegrityTest
+2026-12-20T23:19:49.0040069Z   ✓ regenerating does not reopen a slot that is no longer open           0.03s  
+2026-12-20T23:19:49.0044703Z   ✓ deleting a leave reopens the slots it blocked                        0.03s  
+2026-12-20T23:19:49.0049125Z   ✓ generation skips the doctors break                                   0.03s  
+2026-12-20T23:19:49.0054289Z   ✓ a leave is refused over a patient still holding the slot             0.03s  
+2026-12-20T23:19:49.0059065Z   ✓ creating a leave locks the doctors guard rows for every day it touc… 0.03s  
+2026-12-20T23:19:49.0744806Z 
+2026-12-20T23:19:49.0745685Z    PASS  Tests\Feature\SchedulePerDayLengthTest
+2026-12-20T23:19:49.0750988Z   ✓ a rule with its own length cuts that day by it                       0.03s  
+2026-12-20T23:19:49.0755579Z   ✓ the published rule keeps the length it was given                     0.02s  
+2026-12-20T23:19:49.0760154Z   ✓ the resolution order names its source                                0.02s  
+2026-12-20T23:19:49.1172076Z 
+2026-12-20T23:19:49.1172855Z    PASS  Tests\Feature\SchedulePreviewTest
+2026-12-20T23:19:49.1177877Z   ✓ a ten to five day at half an hour holds fourteen visits              0.01s  
+2026-12-20T23:19:49.1182081Z   ✓ the same day at an hour holds seven                                  0.01s  
+2026-12-20T23:19:49.1186349Z   ✓ a break takes its visits out of the count                            0.01s  
+2026-12-20T23:19:49.1191339Z   ✓ a day that ends before it starts holds nothing                       0.01s  
+2026-12-20T23:19:49.2449517Z 
+2026-12-20T23:19:49.2450496Z    PASS  Tests\Feature\ScheduleVersionTest
+2026-12-20T23:19:49.2455589Z   ✓ publishing a new week cancels the old weeks future slots             0.03s  
+2026-12-20T23:19:49.2459823Z   ✓ a slot with a patient on it is not cancelled by a new week           0.03s  
+2026-12-20T23:19:49.2463926Z   ✓ availability only offers the published week                          0.03s  
+2026-12-20T23:19:49.2468353Z   ✓ booking a retired weeks slot is refused                              0.03s  
+2026-12-20T23:19:49.8364662Z 
+2026-12-20T23:19:49.8365645Z    PASS  Tests\Feature\Security\SurfaceScopingTest
+2026-12-20T23:19:49.8370314Z   ✓ a doctor of another centre cannot open the plan screen               0.05s  
+2026-12-20T23:19:49.8374042Z   ✓ the plan screen does not draw a patient the centre never saw         0.05s  
+2026-12-20T23:19:49.8377806Z   ✓ a plan is not opened for a patient with no visit here                0.03s  
+2026-12-20T23:19:49.8382659Z   ✓ a doctor does not move another doctors item                          0.05s  
+2026-12-20T23:19:49.8386746Z   ✓ a visit that holds money is not moved onto an item                   0.04s  
+2026-12-20T23:19:49.8390718Z   ✓ a visit is linked to one item once                                   0.04s  
+2026-12-20T23:19:49.8394530Z   ✓ a cancelled item cannot be collected                                 0.04s  
+2026-12-20T23:19:49.8398813Z   ✓ the desk cannot pick a patient of another centre                     0.07s  
+2026-12-20T23:19:49.8402648Z   ✓ the booking page is the branch the member works at                   0.05s  
+2026-12-20T23:19:49.8406287Z   ✓ a treatment is not booked as a visit                                 0.03s  
+2026-12-20T23:19:49.8410442Z   ✓ the marketplace lists only what a patient may book                   0.03s  
+2026-12-20T23:19:49.8414050Z   ✓ an apology refuses an offering of another centre                     0.04s  
+2026-12-20T23:19:49.8417784Z   ✓ a branch manager sets that branch hours and no other                 0.07s  
+2026-12-20T23:19:49.8422340Z   ✓ a price is read exactly and never through a float                    0.01s  
+2026-12-20T23:19:49.9356089Z 
+2026-12-20T23:19:49.9357089Z    PASS  Tests\Feature\ServiceCategoriesTest
+2026-12-20T23:19:49.9363923Z   ✓ the marketplace lists the categories with their service counts       0.03s  
+2026-12-20T23:19:49.9367975Z   ✓ a service carries the name of its category                           0.03s  
+2026-12-20T23:19:49.9372715Z   ✓ the centre adds a category without a release                         0.04s  
+2026-12-20T23:19:50.2051213Z 
+2026-12-20T23:19:50.2052098Z    PASS  Tests\Feature\StaffAccountCreationTest
+2026-12-20T23:19:50.2057258Z   ✓ a supervisor creates the account and the membership in one step      0.04s  
+2026-12-20T23:19:50.2062185Z   ✓ the new member can sign in and is held to the password screen        0.05s  
+2026-12-20T23:19:50.2066822Z   ✓ an address that already has an account is refused not attached       0.03s  
+2026-12-20T23:19:50.2071864Z   ✓ a delegate cannot create a supervisor and leaves no account behind   0.03s  
+2026-12-20T23:19:50.2076372Z   ✓ the caller cannot grant themselves an account                        0.03s  
+2026-12-20T23:19:50.2081224Z   ✓ an address with no account and no password is still refused          0.03s  
+2026-12-20T23:19:50.2085830Z   ✓ a short temporary password is refused before anything is written     0.03s  
+2026-12-20T23:19:50.2090639Z   ✓ a new member is never a platform administrator                       0.04s  
+2026-12-20T23:19:50.3047901Z 
+2026-12-20T23:19:50.3048997Z    PASS  Tests\Feature\TokenLifecycleTest
+2026-12-20T23:19:50.3054398Z   ✓ an issued token expires after thirty days                            0.02s  
+2026-12-20T23:19:50.3058531Z   ✓ a suspended account stops working on the next request and loses its… 0.02s  
+2026-12-20T23:19:50.3063376Z   ✓ a closed account loses its tokens the moment the row changes         0.02s  
+2026-12-20T23:19:50.3067769Z   ✓ one suspended account does not touch another accounts token          0.02s  
+2026-12-20T23:19:50.3072390Z   ✓ signing out deletes only that token                                  0.02s  
+2026-12-20T23:19:50.3086190Z 
+2026-12-20T23:19:50.3086648Z    PASS  Tests\Feature\TrustedProxiesTest
+2026-12-20T23:19:50.3090219Z   ✓ a named proxy is the only one trusted
+2026-12-20T23:19:50.3093266Z   ✓ an explicit star is kept
+2026-12-20T23:19:50.3106030Z   ✓ the platform proxy is trusted when nothing is named
+2026-12-20T23:19:50.3106766Z   ✓ no proxy is trusted on a host that names none
+2026-12-20T23:19:50.3488648Z 
+2026-12-20T23:19:50.3489286Z    PASS  Tests\Feature\VisitDurationTest
+2026-12-20T23:19:50.3493824Z   ✓ the doctors own consultation time wins                               0.02s  
+2026-12-20T23:19:50.3497717Z   ✓ a doctor without a time falls back to the service                    0.01s  
+2026-12-20T23:19:50.3501896Z   ✓ neither set falls back to the configured default                     0.01s  
+2026-12-20T23:19:50.4507968Z 
+2026-12-20T23:19:50.4509063Z    FAIL  Tests\Feature\VisitScreenApiTest
+2026-12-20T23:19:50.4513872Z   ✓ the desk reads one visit of its own centre                           0.03s  
+2026-12-20T23:19:50.4518528Z   ✓ a member without the operations grant is refused                     0.04s  
+2026-12-20T23:19:50.4522937Z   ⨯ another centres visit is not found                                   0.03s  
+2026-12-20T23:19:50.4978280Z 
+2026-12-20T23:19:50.4979215Z    PASS  Tests\Feature\Web\AccessMemoTest
+2026-12-20T23:19:50.4984259Z   ✓ the workspace answers a person once                                  0.02s  
+2026-12-20T23:19:50.4989012Z   ✓ a grant check asks the database once                                 0.02s  
+2026-12-20T23:19:50.4993825Z   ✓ a write to the grants drops what the request knew                    0.01s  
+2026-12-20T23:19:50.8373445Z 
+2026-12-20T23:19:50.8374391Z    PASS  Tests\Feature\Web\AccountSettingsTest
+2026-12-20T23:19:50.8379144Z   ✓ the screen carries the name the picture the password and the look    0.03s  
+2026-12-20T23:19:50.8383309Z   ✓ the name the header carries is the one saved                         0.03s  
+2026-12-20T23:19:50.8387499Z   ✓ a wrong current password is refused and the stored one stands        0.04s  
+2026-12-20T23:19:50.8392022Z   ✓ the right current password changes it and drops the old tokens       0.05s  
+2026-12-20T23:19:50.8396578Z   ✓ the language is kept on the account and in the session               0.03s  
+2026-12-20T23:19:50.8400727Z   ✓ a language the screens are not written in is refused                 0.03s  
+2026-12-20T23:19:50.8404539Z   ✓ the look is kept on the account and drawn on the page                0.04s  
+2026-12-20T23:19:50.8408395Z   ✓ the picture is kept in the row and served to its owner               0.04s  
+2026-12-20T23:19:50.8412316Z   ✓ another account never gets this picture                              0.04s  
+2026-12-20T23:19:50.9444452Z 
+2026-12-20T23:19:50.9445725Z    PASS  Tests\Feature\Web\ActionFeedbackTest
+2026-12-20T23:19:50.9451027Z   ✓ the sign in page carries the dialog host and its close word          0.02s  
+2026-12-20T23:19:50.9455226Z   ✓ the script never swallows a press                                    0.01s  
+2026-12-20T23:19:50.9459168Z   ✓ the dialog close word exists in every language                       0.01s  
+2026-12-20T23:19:50.9463824Z   ✓ every page reports its own time and query count                      0.02s  
+2026-12-20T23:19:50.9467860Z   ✓ the clinic screen offers the logo as one button and a file name      0.05s  
+2026-12-20T23:19:51.0517212Z 
+2026-12-20T23:19:51.0518292Z    PASS  Tests\Feature\Web\BookingKindsTest
+2026-12-20T23:19:51.0523548Z   ✓ a treatment item is not on the public page                           0.04s  
+2026-12-20T23:19:51.0527770Z   ✓ a follow up is not sold on the public page either                    0.03s  
+2026-12-20T23:19:51.0531929Z   ✓ a direct service still opens its times                               0.03s  
+2026-12-20T23:19:51.4471361Z 
+2026-12-20T23:19:51.4472362Z    PASS  Tests\Feature\Web\BookingPageTest
+2026-12-20T23:19:51.4477276Z   ✓ a patient books a free slot and sees the reference                   0.08s  
+2026-12-20T23:19:51.4482385Z   ✓ a taken slot is refused and does not book a second time              0.12s  
+2026-12-20T23:19:51.4487203Z   ✓ a booked time stays on the page darkened and cannot be chosen        0.11s  
+2026-12-20T23:19:51.4492409Z   ✓ a time outside the doctors week is not on the page at all            0.05s  
+2026-12-20T23:19:51.4496951Z   ✓ a suspended clinic is not bookable                                   0.03s  
+2026-12-20T23:19:51.4890509Z 
+2026-12-20T23:19:51.4891241Z    PASS  Tests\Feature\Web\BrandIsTheClinicTest
+2026-12-20T23:19:51.4896283Z   ✓ a clinic with no logo and no name gets a clean sidebar               0.04s  
+2026-12-20T23:19:53.7364997Z 
+2026-12-20T23:19:53.7365868Z    PASS  Tests\Feature\Web\ClinicAdminTest
+2026-12-20T23:19:53.7372505Z   ✓ a supervisor adds a branch and a service                             0.20s  
+2026-12-20T23:19:53.7377009Z   ✓ a plain member cannot open the setup screen                          0.04s  
+2026-12-20T23:19:53.7382306Z   ✓ a duplicate branch code is refused without a second row              0.13s  
+2026-12-20T23:19:53.7386994Z   ✓ the administration creates the account with a temporary password     0.13s  
+2026-12-20T23:19:53.7392051Z   ✓ an address that already has an account stops the hire                0.12s  
+2026-12-20T23:19:53.7396795Z   ✓ a doctor arrives with a syndicate number and gets a profile          0.16s  
+2026-12-20T23:19:53.7401747Z   ✓ a syndicate number already held is refused                           0.28s  
+2026-12-20T23:19:53.7406471Z   ✓ the created account is recorded in the audit trail                   0.13s  
+2026-12-20T23:19:53.7411348Z   ✓ an address with no account is refused when no password is typed      0.10s  
+2026-12-20T23:19:53.7416164Z   ✓ the licence field is a doctors field and empties when the role chan… 0.09s  
+2026-12-20T23:19:53.7421097Z   ✓ the manager resets a members password and sees it once               0.08s  
+2026-12-20T23:19:53.7425700Z   ✓ the manager corrects a members name address and syndicate number     0.14s  
+2026-12-20T23:19:53.7430835Z   ✓ an address held by another account is refused and nothing changes    0.12s  
+2026-12-20T23:19:53.7435308Z   ✓ suspension asks first then closes the member                         0.11s  
+2026-12-20T23:19:53.7440363Z   ✓ the manager cannot suspend themselves                                0.07s  
+2026-12-20T23:19:53.7444936Z   ✓ a receptionist created from the screen can open the desk             0.13s  
+2026-12-20T23:19:53.7449730Z   ✓ suspending a doctor closes their offerings and asks the patient to…  0.10s  
+2026-12-20T23:19:53.7454347Z   ✓ the manager sets what a member may open                              0.10s  
+2026-12-20T23:19:54.1795971Z 
+2026-12-20T23:19:54.1796817Z    PASS  Tests\Feature\Web\DeskBookingTest
+2026-12-20T23:19:54.1803003Z   ✓ the desk books a visit for a patient at the counter                  0.12s  
+2026-12-20T23:19:54.1808404Z   ✓ a time the app takes goes grey and drops the desk pick               0.08s  
+2026-12-20T23:19:54.1813037Z   ✓ the screen repolls so a booking made elsewhere lands without a relo… 0.06s  
+2026-12-20T23:19:54.1818352Z   ✓ a member without the desk capability cannot open it                  0.04s  
+2026-12-20T23:19:54.1823120Z   ✓ a taken time is grey and never selectable                            0.05s  
+2026-12-20T23:19:54.1827703Z   ✓ a time outside the doctors week is not on the page                   0.05s  
+2026-12-20T23:19:54.1833207Z   ✓ booking without a patient or a time says what is missing             0.05s  
+2026-12-20T23:19:55.2407872Z 
+2026-12-20T23:19:55.2409094Z    PASS  Tests\Feature\Web\DoctorAvailabilityTest
+2026-12-20T23:19:55.2413806Z   ✓ a doctor reads their own week and does not write it                  0.20s  
+2026-12-20T23:19:55.2418828Z   ✓ the desk cannot open a doctors week                                  0.04s  
+2026-12-20T23:19:55.2423676Z   ✓ a member with the staff grant publishes any doctors week             0.15s  
+2026-12-20T23:19:55.2428629Z   ✓ a doctor cannot open another doctors week                            0.04s  
+2026-12-20T23:19:55.2433315Z   ✓ a doctor cannot publish another doctors week by naming it            0.14s  
+2026-12-20T23:19:55.2438473Z   ✓ a doctor cannot take a day off on another doctors week               0.10s  
+2026-12-20T23:19:55.2443116Z   ✓ the clinic manager still edits any doctors week                      0.14s  
+2026-12-20T23:19:55.2447670Z   ✓ the doctors screen lists only their own services                     0.04s  
+2026-12-20T23:19:55.2452721Z   ✓ a doctor records an apology and the visits inside it are cancelled   0.11s  
+2026-12-20T23:19:55.2457322Z   ✓ a doctor cannot apologise on another doctors offering                0.07s  
+2026-12-20T23:19:55.2462165Z   ✓ an account with no doctor profile has no diary                       0.03s  
+2026-12-20T23:19:55.6117381Z 
+2026-12-20T23:19:55.6118640Z    PASS  Tests\Feature\Web\DoctorPanelTest
+2026-12-20T23:19:55.6123447Z   ✓ a doctor sees only their own appointments                            0.05s  
+2026-12-20T23:19:55.6128725Z   ✓ a second save appends a correction instead of refusing               0.08s  
+2026-12-20T23:19:55.6132650Z   ✓ the doctor list leaves out a cancelled visit                         0.03s  
+2026-12-20T23:19:55.6136726Z   ✓ a doctor writes the note of their own visit                          0.06s  
+2026-12-20T23:19:55.6140869Z   ✓ a doctor cannot write another doctors visit                          0.07s  
+2026-12-20T23:19:55.6144674Z   ✓ the closed gate refuses the write the same way it refuses the api    0.05s  
+2026-12-20T23:19:55.6148491Z   ✓ a visit note is a 404 for anyone the visit is not theirs             0.03s  
+2026-12-20T23:19:55.7315351Z 
+2026-12-20T23:19:55.7316344Z    PASS  Tests\Feature\Web\FinanceScreenTest
+2026-12-20T23:19:55.7321273Z   ✓ it shows what the ledger collected                                   0.06s  
+2026-12-20T23:19:55.7325324Z   ✓ a member without the reports capability cannot open it               0.05s  
+2026-12-20T23:19:55.9126258Z 
+2026-12-20T23:19:55.9127337Z    PASS  Tests\Feature\Web\FirstSignInTest
+2026-12-20T23:19:55.9132889Z   ✓ the screen opens on the number and the password screen sends the me… 0.02s  
+2026-12-20T23:19:55.9137524Z   ✓ the code then the password releases the account                      0.04s  
+2026-12-20T23:19:55.9142666Z   ✓ the password step is refused while the number has not answered       0.03s  
+2026-12-20T23:19:55.9147473Z   ✓ an account with no number opens on the number step                   0.02s  
+2026-12-20T23:19:55.9152466Z   ✓ a member with no number is asked for one and it is kept              0.03s  
+2026-12-20T23:19:55.9156986Z   ✓ a number that is not a mobile is refused                             0.02s  
+2026-12-20T23:19:55.9161794Z   ✓ a released account is sent to the workspace                          0.02s  
+2026-12-20T23:19:56.2341594Z 
+2026-12-20T23:19:56.2342504Z    PASS  Tests\Feature\Web\JobTitleTest
+2026-12-20T23:19:56.2347436Z   ✓ the manager names the post when adding a booking employee            0.15s  
+2026-12-20T23:19:56.2352520Z   ✓ a booking employee without a title is on the desk                    0.15s  
+2026-12-20T23:19:56.2356501Z   ✓ the presence list carries the title                                  0.02s  
+2026-12-20T23:19:56.4571665Z 
+2026-12-20T23:19:56.4572535Z    PASS  Tests\Feature\Web\LoginScreenTest
+2026-12-20T23:19:56.4578436Z   ✓ the sign in page carries the centre logo and name                    0.02s  
+2026-12-20T23:19:56.4583173Z   ✓ a centre without a logo shows its name alone                         0.02s  
+2026-12-20T23:19:56.4587843Z   ✓ the english sign in page is left to right                            0.02s  
+2026-12-20T23:19:56.4592788Z   ✓ the manager saves the size and the place and the page follows        0.10s  
+2026-12-20T23:19:56.4597397Z   ✓ the sign in form opens without an error state                        0.02s  
+2026-12-20T23:19:56.4602093Z   ✓ a centre without a logo is not offered the settings                  0.05s  
+2026-12-20T23:19:57.2117805Z 
+2026-12-20T23:19:57.2118867Z    PASS  Tests\Feature\Web\OfferingLinkTest
+2026-12-20T23:19:57.2123689Z   ✓ a manager links a doctor to a service and the app lists it           0.13s  
+2026-12-20T23:19:57.2128939Z   ✓ the price the manager types is the price the patient sees            0.15s  
+2026-12-20T23:19:57.2133246Z   ✓ the whole branch switch links every service and links none twice     0.15s  
+2026-12-20T23:19:57.2137963Z   ✓ a doctor from another clinic cannot be linked                        0.12s  
+2026-12-20T23:19:57.2142563Z   ✓ the screen names the doctor and the service that are not linked      0.18s  
+2026-12-20T23:19:57.2146702Z   ✓ a plain member cannot open the setup screen                          0.03s  
+2026-12-20T23:19:57.2522392Z 
+2026-12-20T23:19:57.2523234Z    PASS  Tests\Feature\Web\PatientSurfaceTest
+2026-12-20T23:19:57.2528682Z   ✓ every patient path points at the app notice                          0.03s  
+2026-12-20T23:19:57.2533154Z   ✓ the notice is public and says where patients go                      0.01s  
+2026-12-20T23:19:57.3568797Z 
+2026-12-20T23:19:57.3569835Z    PASS  Tests\Feature\Web\PatientWebLoginTest
+2026-12-20T23:19:57.3574956Z   ✓ a patient account is refused with the app message                    0.03s  
+2026-12-20T23:19:57.3579770Z   ✓ a booking employee signs in                                          0.03s  
+2026-12-20T23:19:57.3584509Z   ✓ a doctor signs in                                                    0.03s  
+2026-12-20T23:19:57.3589426Z   ✓ a platform administrator signs in without a clinic                   0.02s  
+2026-12-20T23:19:57.7234382Z 
+2026-12-20T23:19:57.7235651Z    PASS  Tests\Feature\Web\PlanMoneyTest
+2026-12-20T23:19:57.7241528Z   ✓ adding an item opens its own obligation                              0.08s  
+2026-12-20T23:19:57.7245492Z   ✓ linking a visit withdraws the price it was booked with               0.11s  
+2026-12-20T23:19:57.7249660Z   ✓ a visit that was already paid keeps its obligation                   0.10s  
+2026-12-20T23:19:57.7254197Z   ✓ an item collection is revenue at the plans branch                    0.07s  
+2026-12-20T23:19:57.7782016Z 
+2026-12-20T23:19:57.7782859Z    PASS  Tests\Feature\Web\PlatformBootstrapTest
+2026-12-20T23:19:57.7787806Z   ✓ the screen creates the first platform admin and holds it to the pas… 0.03s  
+2026-12-20T23:19:57.7792538Z   ✓ the screen is gone once an administrator exists                      0.02s  
+2026-12-20T23:19:58.2158849Z 
+2026-12-20T23:19:58.2159671Z    PASS  Tests\Feature\Web\ReceptionDeskTest
+2026-12-20T23:19:58.2164741Z   ✓ the desk lists todays appointments for the branch                    0.04s  
+2026-12-20T23:19:58.2169540Z   ✓ a member without the operations grant cannot open the desk           0.03s  
+2026-12-20T23:19:58.2173899Z   ✓ checking in moves the appointment through the state machine          0.06s  
+2026-12-20T23:19:58.2178768Z   ✓ the receipt button waits for the patient to arrive                   0.06s  
+2026-12-20T23:19:58.2183005Z   ✓ the desk no longer prints the kill switch on the page                0.04s  
+2026-12-20T23:19:58.2187213Z   ✓ an action on an appointment in another branch is refused             0.06s  
+2026-12-20T23:19:58.2191794Z   ✓ the gate closes the actions the same way it closes the api           0.06s  
+2026-12-20T23:19:58.2196231Z   ✓ a visit whose time has passed leaves the desk list                   0.04s  
+2026-12-20T23:19:58.2201072Z   ✓ the day boundary is the branchs midnight and not utcs                0.04s  
+2026-12-20T23:19:58.7987842Z 
+2026-12-20T23:19:58.7988941Z    PASS  Tests\Feature\Web\RepeatedSubmissionTest
+2026-12-20T23:19:58.7995704Z   ✓ the same press is claimed once                                       0.02s  
+2026-12-20T23:19:58.8000492Z   ✓ a released claim may be claimed again                                0.01s  
+2026-12-20T23:19:58.8005228Z   ✓ a second press from the same page adds no second branch              0.15s  
+2026-12-20T23:19:58.8010326Z   ✓ the next deliberate press after an answer still writes               0.18s  
+2026-12-20T23:19:58.8014851Z   ✓ two different actions from the same page are two presses             0.21s  
+2026-12-20T23:19:59.5115526Z 
+2026-12-20T23:19:59.5116644Z    PASS  Tests\Feature\Web\ScheduleEditorTest
+2026-12-20T23:19:59.5123794Z   ✓ publishing a week opens the slots it describes                       0.17s  
+2026-12-20T23:19:59.5127863Z   ✓ a day off over a booked patient is refused                           0.10s  
+2026-12-20T23:19:59.5132667Z   ✓ the form opens on the week that is published now                     0.05s  
+2026-12-20T23:19:59.5136672Z   ✓ saving after opening keeps the week instead of emptying it           0.09s  
+2026-12-20T23:19:59.5140959Z   ✓ the whole doctor press publishes the same week to the other offerin… 0.16s  
+2026-12-20T23:19:59.5145023Z   ✓ a week that is already published is skipped not overwritten          0.15s  
+2026-12-20T23:20:00.2810302Z 
+2026-12-20T23:20:00.2817596Z    PASS  Tests\Feature\Web\ServiceKindTest
+2026-12-20T23:20:00.2818715Z   ✓ a service carries its kind price visits and description              0.20s  
+2026-12-20T23:20:00.2822042Z   ✓ a treatment item needs no price of its own                           0.16s  
+2026-12-20T23:20:00.2826445Z   ✓ a service refuses a kind nobody offers                               0.13s  
+2026-12-20T23:20:00.2830713Z   ✓ the centre names a speciality and a doctor carries it                0.28s  
+2026-12-20T23:20:00.7406127Z 
+2026-12-20T23:20:00.7406956Z    PASS  Tests\Feature\Web\ServicePhotoTest
+2026-12-20T23:20:00.7412325Z   ✓ a service picture is saved and served at its own url                 0.10s  
+2026-12-20T23:20:00.7417017Z   ✓ the add service form carries a picture                               0.15s  
+2026-12-20T23:20:00.7421961Z   ✓ a service from another clinic cannot take a picture                  0.10s  
+2026-12-20T23:20:00.7426732Z   ✓ the marketplace returns the picture the clinic saved                 0.11s  
+2026-12-20T23:20:01.1969174Z 
+2026-12-20T23:20:01.1969975Z    PASS  Tests\Feature\Web\SettingsScreenTest
+2026-12-20T23:20:01.1976407Z   ✓ the settings open on the clinic details                              0.04s  
+2026-12-20T23:20:01.1981505Z   ✓ the logo upload is one field that names the file inside it           0.04s  
+2026-12-20T23:20:01.1986554Z   ✓ each section shows its own card and no other                         0.12s  
+2026-12-20T23:20:01.1991352Z   ✓ the team page is the people screen and nothing else                  0.04s  
+2026-12-20T23:20:01.1995857Z   ✓ the old urls send the person to the pages that hold them             0.05s  
+2026-12-20T23:20:01.2000590Z   ✓ a plain member cannot open the settings                              0.03s  
+2026-12-20T23:20:01.2004908Z   ✓ the clinic saves its reminder hours in order                         0.13s  
+2026-12-20T23:20:01.2369747Z 
+2026-12-20T23:20:01.2370638Z    PASS  Tests\Feature\Web\SidebarCollapseTest
+2026-12-20T23:20:01.2376019Z   ✓ every screen carries the fold button and the state it keeps          0.04s  
+2026-12-20T23:20:01.3078433Z 
+2026-12-20T23:20:01.3079449Z    PASS  Tests\Feature\Web\SidebarIconsTest
+2026-12-20T23:20:01.3083953Z   ✓ every row draws an icon and keeps its label as a tooltip             0.04s  
+2026-12-20T23:20:01.3087943Z   ✓ the sidebar footer carries no centre name                            0.03s  
+2026-12-20T23:20:01.4909972Z 
+2026-12-20T23:20:01.4910814Z    PASS  Tests\Feature\Web\SignInTest
+2026-12-20T23:20:01.4915339Z   ✓ a valid password starts the session and opens the workspace          0.03s  
+2026-12-20T23:20:01.4921209Z   ✓ a wrong password is refused without saying whether the account exis… 0.04s  
+2026-12-20T23:20:01.4925940Z   ✓ an inactive account cannot sign in                                   0.03s  
+2026-12-20T23:20:01.4931092Z   ✓ a wrong password answers in arabic and in english                    0.03s  
+2026-12-20T23:20:01.4935794Z   ✓ an empty field answers in the language the person picked             0.02s  
+2026-12-20T23:20:01.4940897Z   ✓ the sign in screen is where a guest is sent                          0.02s  
+2026-12-20T23:20:01.4945486Z   ✓ the language switch is remembered                                    0.02s  
+2026-12-20T23:20:01.6112005Z 
+2026-12-20T23:20:01.6112861Z    PASS  Tests\Feature\Web\SingleClinicTest
+2026-12-20T23:20:01.6117968Z   ✓ the dashboard opens on the configured centre for its staff           0.04s  
+2026-12-20T23:20:01.6123054Z   ✓ a manager reads the dashboard of that centre                         0.03s  
+2026-12-20T23:20:01.6127732Z   ✓ a patient lands on their own visits                                  0.03s  
+2026-12-20T23:20:01.6133122Z   ✓ a deployment that names no centre keeps the workspace list           0.02s  
+2026-12-20T23:20:02.1322949Z 
+2026-12-20T23:20:02.1323840Z    PASS  Tests\Feature\Web\StaffPresenceTest
+2026-12-20T23:20:02.1329594Z   ✓ the manager sees the booking employee who is signed in               0.04s  
+2026-12-20T23:20:02.1333343Z   ✓ a booking employee who is not signed in is unavailable               0.04s  
+2026-12-20T23:20:02.1337499Z   ✓ a doctor inside their hours and signed in is active                  0.05s  
+2026-12-20T23:20:02.1341806Z   ✓ a doctor inside their hours and not signed in is absent              0.05s  
+2026-12-20T23:20:02.1345781Z   ✓ an apology wins over being absent                                    0.05s  
+2026-12-20T23:20:02.1350471Z   ✓ an apology that starts later does not turn the card yet              0.05s  
+2026-12-20T23:20:02.1354611Z   ✓ a doctor outside their hours is off duty                             0.05s  
+2026-12-20T23:20:02.1359296Z   ✓ a suspended account is not on the list                               0.04s  
+2026-12-20T23:20:02.1363673Z   ✓ a person who holds two team roles is one line                        0.03s  
+2026-12-20T23:20:02.1367260Z   ✓ the manager narrows the list by name and by role                     0.09s  
+2026-12-20T23:20:02.1371661Z   ✓ the desk employee does not get the list                              0.04s  
+2026-12-20T23:20:02.2373412Z 
+2026-12-20T23:20:02.2374313Z    PASS  Tests\Feature\Web\TeamFilterTest
+2026-12-20T23:20:02.2382040Z   ✓ the manager narrows the team to one category                         0.10s  
+2026-12-20T23:20:02.5683852Z 
+2026-12-20T23:20:02.5684948Z    PASS  Tests\Feature\Web\TreatmentPlanTest
+2026-12-20T23:20:02.5689933Z   ✓ a doctor opens a plan and adds a priced item                         0.08s  
+2026-12-20T23:20:02.5695300Z   ✓ a visit is pointed at an item and carries no new charge              0.11s  
+2026-12-20T23:20:02.5700920Z   ✓ a visit that is not this patients is refused                         0.11s  
+2026-12-20T23:20:02.5705536Z   ✓ only a doctor opens the plan screen                                  0.03s  
+2026-12-20T23:20:02.7434679Z 
+2026-12-20T23:20:02.7435507Z    PASS  Tests\Feature\Web\WebRoutesTest
+2026-12-20T23:20:02.7441628Z   ✓ every screen opens for the person whose grants cover it              0.12s  
+2026-12-20T23:20:02.7446291Z   ✓ a guest is sent to the sign in screen by every screen                0.03s  
+2026-12-20T23:20:02.7450875Z   ✓ signing out ends the session                                         0.02s  
+2026-12-20T23:20:02.8395076Z 
+2026-12-20T23:20:02.8396149Z    PASS  Tests\Feature\Web\WorkspaceTest
+2026-12-20T23:20:02.8401929Z   ✓ it lists the clinics and branches the caller belongs to              0.04s  
+2026-12-20T23:20:02.8406489Z   ✓ a person with no membership is told so                               0.02s  
+2026-12-20T23:20:02.8411390Z   ✓ the dashboard carries the numbers and not the desks own steps        0.04s  
+2026-12-20T23:20:02.9795333Z 
+2026-12-20T23:20:02.9796373Z    PASS  Tests\Database\BookingIntegrityTest
+2026-12-20T23:20:02.9802544Z   ✓ a slot cannot hold two live reservations                             0.03s  
+2026-12-20T23:20:02.9807756Z   ✓ a released reservation does not block the slot                       0.02s  
+2026-12-20T23:20:02.9812518Z   ✓ a hold without an expiry is refused                                  0.02s  
+2026-12-20T23:20:02.9817889Z   ✓ an appointment cannot use another tenants branch                     0.02s  
+2026-12-20T23:20:02.9823429Z   ✓ an unknown appointment status is refused                             0.02s  
+2026-12-20T23:20:02.9828546Z   ✓ an appointment cannot have two occupancy blocks                      0.02s  
+2026-12-20T23:20:02.9833548Z   ✓ a patient row can exist without a login                              0.01s  
+2026-12-20T23:20:03.0396614Z 
+2026-12-20T23:20:03.0397489Z    PASS  Tests\Database\DoctorRegistrationTest
+2026-12-20T23:20:03.0403237Z   ✓ registration activates the doctor immediately                        0.02s  
+2026-12-20T23:20:03.0408339Z   ✓ a non numeric licence number is refused                              0.01s  
+2026-12-20T23:20:03.0413030Z   ✓ the same licence number cannot be registered twice                   0.01s  
+2026-12-20T23:20:03.0417748Z   ✓ one user cannot hold two doctor profiles                             0.01s  
+2026-12-20T23:20:03.0692734Z 
+2026-12-20T23:20:03.0693485Z    PASS  Tests\Database\PersonalAccessTokenTest
+2026-12-20T23:20:03.0698670Z   ✓ a token can be issued and resolved for a uuid user                   0.02s  
+2026-12-20T23:20:03.0703352Z   ✓ the token table uses innodb                                          0.01s  
+2026-12-20T23:20:03.1727358Z 
+2026-12-20T23:20:03.1728435Z    PASS  Tests\Database\ProviderAccessTest
+2026-12-20T23:20:03.1733200Z   ✓ an active membership with a supervisor grant resolves                0.02s  
+2026-12-20T23:20:03.1737697Z   ✓ a membership in one provider grants nothing in another               0.02s  
+2026-12-20T23:20:03.1742220Z   ✓ an expired grant does not resolve                                    0.02s  
+2026-12-20T23:20:03.1746484Z   ✓ a revoked capability does not resolve                                0.02s  
+2026-12-20T23:20:03.1750825Z   ✓ a branch scoped grant only applies to that branch                    0.02s  
+2026-12-20T23:20:03.1755042Z   ✓ a suspended membership grants nothing                                0.01s  
+2026-12-20T23:20:03.2226417Z 
+2026-12-20T23:20:03.2227124Z    PASS  Tests\Database\ProviderOnboardingTest
+2026-12-20T23:20:03.2232677Z   ✓ registering a provider creates the provider membership and supervis… 0.02s  
+2026-12-20T23:20:03.2237334Z   ✓ the first supervisor cannot reach another providers data             0.02s  
+2026-12-20T23:20:03.2242238Z   ✓ a failed insert leaves no partial provider                           0.01s  
+2026-12-20T23:20:03.3621493Z 
+2026-12-20T23:20:03.3622348Z    PASS  Tests\Database\SchedulingIntegrityTest
+2026-12-20T23:20:03.3627436Z   ✓ the same slot cannot exist twice for an offering                     0.02s  
+2026-12-20T23:20:03.3632426Z   ✓ an offering cannot bind another tenants branch                       0.02s  
+2026-12-20T23:20:03.3637007Z   ✓ a slot cannot point at another tenants branch                        0.02s  
+2026-12-20T23:20:03.3642108Z   ✓ a schedule rule must end after it starts                             0.02s  
+2026-12-20T23:20:03.3646687Z   ✓ an unknown slot status is rejected                                   0.02s  
+2026-12-20T23:20:03.3651648Z   ✓ release one refuses a slot capacity above one                        0.02s  
+2026-12-20T23:20:03.3656207Z   ✓ a doctor can hold only one guard row per service date                0.02s  
+2026-12-20T23:20:03.3661407Z   ✓ a schedule version is unique per offering                            0.02s  
+2026-12-20T23:20:03.5216374Z 
+2026-12-20T23:20:03.5217299Z    PASS  Tests\Database\SlotGenerationTest
+2026-12-20T23:20:03.5222157Z   ✓ a full day is generated from the weekly rule                         0.03s  
+2026-12-20T23:20:03.5226376Z   ✓ a leave exception removes the day                                    0.02s  
+2026-12-20T23:20:03.5230752Z   ✓ an occupancy block removes the overlapping hour                      0.02s  
+2026-12-20T23:20:03.5234709Z   ✓ running generation twice does not duplicate slots                    0.03s  
+2026-12-20T23:20:03.5239315Z   ✓ a slot with a live reservation is not offered                        0.03s  
+2026-12-20T23:20:03.5243297Z   ✓ a slot keeps its local time across the dst change                    0.03s  
+2026-12-20T23:20:03.6470466Z 
+2026-12-20T23:20:03.6471355Z    PASS  Tests\Database\TenancyIntegrityTest
+2026-12-20T23:20:03.6475905Z   ✓ tenancy tables are innodb with utf8mb4                               0.02s  
+2026-12-20T23:20:03.6480296Z   ✓ role assignment cannot reference another tenants membership          0.01s  
+2026-12-20T23:20:03.6484474Z   ✓ role assignment cannot reference another tenants branch              0.01s  
+2026-12-20T23:20:03.6488559Z   ✓ branch code is unique inside a provider and reusable across provide… 0.01s  
+2026-12-20T23:20:03.6492835Z   ✓ role grant is unique per branch scope                                0.02s  
+2026-12-20T23:20:03.6497318Z   ✓ membership is unique per provider and user                           0.02s  
+2026-12-20T23:20:03.6501826Z   ✓ unknown role is rejected by the database                             0.01s  
+2026-12-20T23:20:03.6506034Z   ✓ upper case email is rejected                                         0.01s  
+2026-12-20T23:20:04.8521287Z 
+2026-12-20T23:20:04.8522160Z    PASS  Tests\Concurrency\AtomicBookingTest
+2026-12-20T23:20:04.8527763Z   ✓ an instant pay at clinic booking is confirmed                        0.04s  
+2026-12-20T23:20:04.8532037Z   ✓ the same idempotency key returns the same appointment                0.04s  
+2026-12-20T23:20:04.8536264Z   ✓ the same key with a different payload is refused                     0.04s  
+2026-12-20T23:20:04.8540879Z   ✓ a second booking for the same slot is refused                        0.04s  
+2026-12-20T23:20:04.8545216Z   ✓ a writer holding the guard row makes the booking lose cleanly        1.05s  
+2026-12-20T23:20:06.2825828Z 
+2026-12-20T23:20:06.2826634Z    PASS  Tests\Concurrency\BookingLifecycleTest
+2026-12-20T23:20:06.2832373Z   ✓ an expired hold returns the slot to availability                     0.07s  
+2026-12-20T23:20:06.2836888Z   ✓ the expiry sweep can run twice without double releasing              0.05s  
+2026-12-20T23:20:06.2841847Z   ✓ cancelling an appointment releases the slot and records who and why  0.07s  
+2026-12-20T23:20:06.2845947Z   ✓ a reschedule moves the appointment and frees the old slot            0.06s  
+2026-12-20T23:20:06.2850703Z   ✓ a reschedule to a booked slot is refused                             0.06s  
+2026-12-20T23:20:06.2854875Z   ✓ two reschedules for the same doctor do not deadlock                  1.08s  
+2026-12-20T23:20:06.2859716Z   ✓ the expiry sweep is registered with the scheduler                    0.01s  
+2026-12-20T23:20:06.2864332Z   ✓ appointment history is append only                                   0.04s  
+2026-12-20T23:20:07.3878529Z 
+2026-12-20T23:20:07.3879736Z    PASS  Tests\Concurrency\CrossBranchGuardTest
+2026-12-20T23:20:07.3884937Z   ✓ an overlapping booking in another timezone takes the same guard row  1.06s  
+2026-12-20T23:20:07.3890004Z   ✓ a booking holds both utc dates its interval touches                  0.04s  
+2026-12-20T23:20:08.4192568Z 
+2026-12-20T23:20:08.4193519Z    PASS  Tests\Concurrency\MySqlLockingContractTest
+2026-12-20T23:20:08.4199307Z   ✓ server contract is innodb repeatable read strict                     0.01s  
+2026-12-20T23:20:08.4203966Z   ✓ second connection waits for a locked row                             1.02s  
+2026-12-20T23:20:08.4209054Z   ────────────────────────────────────────────────────────────────────────────  
+2026-12-20T23:20:08.4214506Z    FAILED  Tests\Feature\VisitScreenApiTest > another centres visit is not f…   
+2026-12-20T23:20:08.4233744Z   Expected response status code [404] but received 403.
+2026-12-20T23:20:08.4234518Z Failed asserting that 403 is identical to 404.
+2026-12-20T23:20:08.4242174Z 
+2026-12-20T23:20:08.4242701Z   at tests/Feature/VisitScreenApiTest.php:63
+2026-12-20T23:20:08.4250326Z      59▕         $other = $this->context();
+2026-12-20T23:20:08.4250918Z      60▕         $this->actAsDesk($context);
+2026-12-20T23:20:08.4251536Z      61▕ 
+2026-12-20T23:20:08.4252361Z      62▕         $this->getJson('/api/v1/providers/'.$other['provider'].'/appointments/'.$other['appointment'])
+2026-12-20T23:20:08.4255571Z   ➜  63▕             ->assertNotFound();
+2026-12-20T23:20:08.4256105Z      64▕     }
+2026-12-20T23:20:08.4256456Z      65▕ 
+2026-12-20T23:20:08.4256763Z      66▕     /**
+2026-12-20T23:20:08.4257253Z      67▕      * @param  array<string, string>  $context
+2026-12-20T23:20:08.4257649Z 
+2026-12-20T23:20:08.4257726Z 
+2026-12-20T23:20:08.4259542Z   Tests:    1 failed, 763 passed (3215 assertions)
+2026-12-20T23:20:08.4260476Z   Duration: 46.54s
+2026-12-20T23:20:08.4260809Z 
+2026-12-20T23:20:08.4647955Z ##[error]Process completed with exit code 1.
+2026-12-20T23:20:08.4769892Z Post job cleanup.
+2026-12-20T23:20:08.5757576Z [command]/usr/bin/git version
+2026-12-20T23:20:08.5791139Z git version 2.56.1
+2026-12-20T23:20:08.5839001Z Temporarily overriding HOME='/home/runner/work/_temp/71182c08-41f6-4ea5-9c56-7770e326b752' before making global git config changes
+2026-12-20T23:20:08.5840321Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-20T23:20:08.5845979Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/Clinic/Clinic
+2026-12-20T23:20:08.5894426Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+2026-12-20T23:20:08.5939987Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+2026-12-20T23:20:08.6215990Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-20T23:20:08.6253756Z http.https://github.com/.extraheader
+2026-12-20T23:20:08.6269143Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+2026-12-20T23:20:08.6310016Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+2026-12-20T23:20:08.6610929Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-20T23:20:08.6664071Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+2026-12-20T23:20:08.7062523Z Print service container logs: c8f8b15b74ab4c9fb97107ba0d345200_mysql84_c13f52
+2026-12-20T23:20:08.7067042Z ##[command]/usr/bin/docker logs --details 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:20:08.7221538Z  2026-12-20 23:18:35+00:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.4.13.1-1.el9 started.
+2026-12-20T23:20:08.7224398Z  2026-12-20T23:18:35.499560Z 0 [System] [MY-015017] [Server] MySQL Server Initialization - start.
+2026-12-20T23:20:08.7225798Z  2026-12-20T23:18:35.500866Z 0 [System] [MY-013169] [Server] /usr/sbin/mysqld (mysqld 8.4.13) initializing of server in progress as process 80
+2026-12-20T23:20:08.7227146Z  2026-12-20T23:18:35.500868Z 0 [System] [MY-015150] [Server] Server version with update: '8.4.13.1'
+2026-12-20T23:20:08.7228394Z  2026-12-20T23:18:35.505563Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-20T23:20:08.7229445Z  2026-12-20T23:18:35.646507Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-20T23:20:08.7230909Z  2026-12-20T23:18:36.306660Z 6 [Warning] [MY-010453] [Server] root@localhost is created with an empty password ! Please consider switching off the --initialize-insecure option.
+2026-12-20T23:20:08.7232410Z  2026-12-20T23:18:38.275359Z 0 [System] [MY-015018] [Server] MySQL Server Initialization - end.
+2026-12-20T23:20:08.7232976Z  2026-12-20T23:18:38.313665Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-20T23:20:08.7233751Z  2026-12-20T23:18:38.543734Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.4.13) starting as process 121
+2026-12-20T23:20:08.7234531Z  2026-12-20T23:18:38.543738Z 0 [System] [MY-015150] [Server] Server version with update: '8.4.13.1'
+2026-12-20T23:20:08.7235235Z  2026-12-20T23:18:38.561366Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-20T23:20:08.7235921Z  2026-12-20T23:18:38.733578Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-20T23:20:08.7236613Z  2026-12-20T23:18:38.958073Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-20T23:20:08.7237559Z  2026-12-20T23:18:38.958103Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-20T23:20:08.7239233Z  2026-12-20T23:18:38.959784Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-20T23:20:08.7240516Z  2026-12-20T23:18:38.979325Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Socket: /var/run/mysqld/mysqlx.sock
+2026-12-20T23:20:08.7241726Z  2026-12-20T23:18:38.979454Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.13'  socket: '/var/run/mysqld/mysqld.sock'  port: 0  MySQL Community Server - GPL.
+2026-12-20T23:20:08.7243464Z  2026-12-20T23:18:40.384660Z 13 [System] [MY-013172] [Server] Received SHUTDOWN from user root. Shutting down mysqld (Version: 8.4.13).
+2026-12-20T23:20:08.7244478Z  2026-12-20T23:18:41.356748Z 0 [System] [MY-010910] [Server] /usr/sbin/mysqld: Shutdown complete (mysqld 8.4.13)  MySQL Community Server - GPL.
+2026-12-20T23:20:08.7245795Z  2026-12-20T23:18:41.356769Z 0 [System] [MY-015016] [Server] MySQL Server - end.
+2026-12-20T23:20:08.7246645Z  2026-12-20T23:18:41.403951Z 0 [System] [MY-015015] [Server] MySQL Server - start.
+2026-12-20T23:20:08.7247400Z  2026-12-20T23:18:41.633577Z 0 [System] [MY-010116] [Server] /usr/sbin/mysqld (mysqld 8.4.13) starting as process 1
+2026-12-20T23:20:08.7249600Z  2026-12-20T23:18:41.633580Z 0 [System] [MY-015150] [Server] Server version with update: '8.4.13.1'
+2026-12-20T23:20:08.7250707Z  2026-12-20T23:18:41.638544Z 1 [System] [MY-013576] [InnoDB] InnoDB initialization has started.
+2026-12-20T23:20:08.7251350Z  2026-12-20T23:18:41.787918Z 1 [System] [MY-013577] [InnoDB] InnoDB initialization has ended.
+2026-12-20T23:20:08.7252208Z  2026-12-20T23:18:41.986307Z 0 [Warning] [MY-010068] [Server] CA certificate ca.pem is self signed.
+2026-12-20T23:20:08.7253061Z  2026-12-20T23:18:41.986349Z 0 [System] [MY-013602] [Server] Channel mysql_main configured to support TLS. Encrypted connections are now supported for this channel.
+2026-12-20T23:20:08.7254267Z  2026-12-20T23:18:41.988054Z 0 [Warning] [MY-011810] [Server] Insecure configuration for --pid-file: Location '/var/run/mysqld' in the path is accessible to all OS users. Consider choosing a different directory.
+2026-12-20T23:20:08.7255441Z  2026-12-20T23:18:42.008554Z 0 [System] [MY-011323] [Server] X Plugin ready for connections. Bind-address: '::' port: 33060, socket: /var/run/mysqld/mysqlx.sock
+2026-12-20T23:20:08.7256571Z  2026-12-20T23:18:42.008650Z 0 [System] [MY-010931] [Server] /usr/sbin/mysqld: ready for connections. Version: '8.4.13'  socket: '/var/run/mysqld/mysqld.sock'  port: 3306  MySQL Community Server - GPL.
+2026-12-20T23:20:08.7257465Z  2026-12-20 23:18:35+00:00 [Note] [Entrypoint]: Switching to dedicated user 'mysql'
+2026-12-20T23:20:08.7258026Z  2026-12-20 23:18:35+00:00 [Note] [Entrypoint]: Entrypoint script for MySQL Server 8.4.13.1-1.el9 started.
+2026-12-20T23:20:08.7258904Z  2026-12-20 23:18:35+00:00 [Note] [Entrypoint]: Initializing database files
+2026-12-20T23:20:08.7259473Z  2026-12-20 23:18:38+00:00 [Note] [Entrypoint]: Database files initialized
+2026-12-20T23:20:08.7259913Z  2026-12-20 23:18:38+00:00 [Note] [Entrypoint]: Starting temporary server
+2026-12-20T23:20:08.7260328Z  2026-12-20 23:18:38+00:00 [Note] [Entrypoint]: Temporary server started.
+2026-12-20T23:20:08.7260747Z  '/var/lib/mysql/mysql.sock' -> '/var/run/mysqld/mysqld.sock'
+2026-12-20T23:20:08.7261181Z  2026-12-20 23:18:40+00:00 [Note] [Entrypoint]: Creating database clinicflow_test
+2026-12-20T23:20:08.7261624Z  2026-12-20 23:18:40+00:00 [Note] [Entrypoint]: Creating user clinicflow
+2026-12-20T23:20:08.7262147Z  2026-12-20 23:18:40+00:00 [Note] [Entrypoint]: Giving user clinicflow access to schema clinicflow_test
+2026-12-20T23:20:08.7262579Z  
+2026-12-20T23:20:08.7262836Z  2026-12-20 23:18:40+00:00 [Note] [Entrypoint]: Stopping temporary server
+2026-12-20T23:20:08.7263253Z  2026-12-20 23:18:41+00:00 [Note] [Entrypoint]: Temporary server stopped
+2026-12-20T23:20:08.7263575Z  
+2026-12-20T23:20:08.7263883Z  2026-12-20 23:18:41+00:00 [Note] [Entrypoint]: MySQL init process done. Ready for start up.
+2026-12-20T23:20:08.7264282Z  
+2026-12-20T23:20:08.7270346Z Stop and remove container: c8f8b15b74ab4c9fb97107ba0d345200_mysql84_c13f52
+2026-12-20T23:20:08.7275461Z ##[command]/usr/bin/docker rm --force 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:20:08.9492318Z 44cd485a493f88c7e4912b5cbbf74af15271e83e99f2f8103add53366af3ade8
+2026-12-20T23:20:08.9541187Z Remove container network: github_network_ea1a120b8b93412895edef30dc4a3832
+2026-12-20T23:20:08.9545975Z ##[command]/usr/bin/docker network rm github_network_ea1a120b8b93412895edef30dc4a3832
+2026-12-20T23:20:09.0436830Z github_network_ea1a120b8b93412895edef30dc4a3832
+2026-12-20T23:20:09.0527779Z Cleaning up orphan processes
+2026-12-20T23:20:09.0915178Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

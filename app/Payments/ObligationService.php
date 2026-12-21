@@ -39,6 +39,7 @@ final class ObligationService
         int $amountMinor,
         string $currency,
         string $collectionPolicy,
+        string $paymentMethod,
         string $actorUserId,
         ?string $correlationId = null,
     ): string {
@@ -52,6 +53,7 @@ final class ObligationService
             'amount_minor' => $amountMinor,
             'currency' => $currency,
             'collection_policy' => $collectionPolicy,
+            'payment_method' => $paymentMethod,
             'price_minor' => $amountMinor,
             'state' => 'unpaid',
             'created_at' => $now,
@@ -348,6 +350,27 @@ final class ObligationService
     public function netPaidFor(string $obligationId): int
     {
         return $this->netPaid($obligationId);
+    }
+
+    /**
+     * What is still owed on one obligation, in minor units.
+     *
+     * The amount snapshotted at booking minus what the ledger holds: the same
+     * arithmetic the payment cap uses, exposed so the desk can ask before it takes
+     * money and so the visit gate and the collection button agree.
+     */
+    public function outstanding(string $providerId, string $obligationId): int
+    {
+        $amount = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('id', $obligationId)
+            ->value('amount_minor');
+
+        if ($amount === null) {
+            return 0;
+        }
+
+        return max(0, (int) $amount - $this->netPaid($obligationId));
     }
 
     private function netPaid(string $obligationId): int

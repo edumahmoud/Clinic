@@ -8,6 +8,7 @@ use App\Booking\BookingService;
 use App\Livewire\FinanceScreen;
 use App\Models\User;
 use App\Payments\ObligationService;
+use App\Support\Display;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -35,7 +36,8 @@ final class FinanceScreenTest extends TestCase
         Livewire::test(FinanceScreen::class, ['provider' => $context['provider']])
             ->assertOk()
             ->assertSee('EGP')
-            ->assertSee('250.00');
+            // The screen prints money in Arabic-Indic digits, from one formatter.
+            ->assertSee(Display::money(25000));
     }
 
     public function test_a_member_without_the_reports_capability_cannot_open_it(): void

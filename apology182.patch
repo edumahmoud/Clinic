@@ -1,0 +1,322 @@
+diff --git a/app/Scheduling/DoctorApology.php b/app/Scheduling/DoctorApology.php
+new file mode 100644
+index 0000000..ee87a1b
+--- /dev/null
++++ b/app/Scheduling/DoctorApology.php
+@@ -0,0 +1,159 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Scheduling;
++
++use App\Audit\AuditLog;
++use App\Booking\AppointmentHistory;
++use App\Booking\BookingService;
++use App\Payments\ObligationService;
++use Carbon\CarbonImmutable;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * A doctor cannot work a window: part of a day, or the whole of it.
++ *
++ * An apology is not a leave with a nicer name. A leave is written before the diary has
++ * anyone in it, so it refuses when a patient is already booked. An apology is written
++ * after, and it has to answer for the people already holding those slots: each visit is
++ * cancelled on the clinic's account, whatever it still owes is voided so the patient is
++ * not chased for a visit that will not happen, and the whole thing is written to the
++ * audit trail with the window the doctor named.
++ *
++ * The order matters: the visits are answered for first, then the window closes. Writing
++ * the leave first would leave the visits stranded behind a closed diary, which is the
++ * one state nobody can clean up from the desk.
++ */
++final class DoctorApology
++{
++    /** Statuses that still hold a slot: a visit that was never cancelled. */
++    private const LIVE = ['confirmed', 'checked_in', 'in_progress', 'awaiting_payment', 'pending_approval'];
++
++    public function __construct(
++        private readonly ScheduleLeaves $leaves,
++        private readonly BookingService $bookings,
++        private readonly ObligationService $obligations,
++        private readonly AuditLog $audit,
++    ) {}
++
++    /**
++     * @return array{
++     *     leave: array<string, mixed>,
++     *     cancelled: array<int, string>,
++     *     voided: array<int, string>,
++     *     needs_refund: array<int, string>
++     * }
++     */
++    public function record(
++        string $providerId,
++        string $offeringId,
++        string $actorUserId,
++        string $actorRole,
++        CarbonImmutable $from,
++        CarbonImmutable $to,
++        ?string $reason,
++    ): array {
++        if ($to <= $from) {
++            throw new ScheduleRefused('apology_window_invalid', 422);
++        }
++
++        $cancelled = [];
++        $voided = [];
++        $needsRefund = [];
++
++        $appointments = DB::table('appointments')
++            ->where('provider_id', $providerId)
++            ->where('offering_id', $offeringId)
++            ->whereIn('status', self::LIVE)
++            ->where('starts_at', '<', $to->utc()->toDateTimeString())
++            ->where('ends_at', '>', $from->utc()->toDateTimeString())
++            ->orderBy('starts_at')
++            ->pluck('id')
++            ->all();
++
++        foreach ($appointments as $appointmentId) {
++            $id = (string) $appointmentId;
++
++            $result = $this->bookings->cancel(
++                $providerId,
++                $id,
++                $actorUserId,
++                AppointmentHistory::PROVIDER,
++                $reason ?? 'doctor_apology',
++            );
++
++            if ($result->status !== 'cancelled_by_provider') {
++                continue;
++            }
++
++            $cancelled[] = $id;
++
++            $obligations = DB::table('payment_obligations')
++                ->where('provider_id', $providerId)
++                ->where('appointment_id', $id)
++                ->get(['id', 'state'])
++                ->all();
++
++            foreach ($obligations as $obligation) {
++                /** @var array<string, mixed> $row */
++                $row = (array) $obligation;
++                $state = (string) $row['state'];
++
++                if ($state === 'void') {
++                    continue;
++                }
++
++                // Money already taken belongs to the patient until it is given back, so
++                // a paid visit is named for the refund desk instead of being voided
++                // under them.
++                if (in_array($state, ['paid', 'partially_paid'], true)) {
++                    $needsRefund[] = (string) $row['id'];
++
++                    continue;
++                }
++
++                $outcome = $this->obligations->void($providerId, (string) $row['id'], $actorUserId, $reason ?? 'doctor_apology');
++
++                if ($outcome->state === 'void') {
++                    $voided[] = (string) $row['id'];
++                }
++            }
++        }
++
++        // The window closes only after the people inside it have been answered for.
++        $leave = $this->leaves->create(
++            $providerId,
++            $offeringId,
++            $actorUserId,
++            $from,
++            $to,
++            $reason ?? 'doctor_apology',
++        );
++
++        $this->audit->record(
++            $providerId,
++            $actorUserId,
++            $actorRole,
++            'schedule.apology',
++            'schedule_exception',
++            (string) ($leave['id'] ?? ''),
++            [],
++            [
++                'from' => $from->utc()->toDateTimeString(),
++                'to' => $to->utc()->toDateTimeString(),
++                'cancelled' => $cancelled,
++                'voided' => $voided,
++                'needs_refund' => $needsRefund,
++                'reason' => $reason,
++            ],
++        );
++
++        return [
++            'leave' => $leave,
++            'cancelled' => $cancelled,
++            'voided' => $voided,
++            'needs_refund' => $needsRefund,
++        ];
++    }
++}
+diff --git a/tests/Feature/DoctorApologyTest.php b/tests/Feature/DoctorApologyTest.php
+new file mode 100644
+index 0000000..8247303
+--- /dev/null
++++ b/tests/Feature/DoctorApologyTest.php
+@@ -0,0 +1,151 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Scheduling\DoctorApology;
++use App\Scheduling\ScheduleRefused;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The doctor cannot work a window, and patients are already in it.
++ *
++ * The apology answers for them: the visits are cancelled on the clinic's account, what
++ * they still owe is voided, and the window closes only after that. Money the clinic has
++ * already taken is never voided under the patient; it is named for the refund desk.
++ */
++final class DoctorApologyTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    /**
++     * @return array{provider: string, branch: string, doctor: string, patient: string, offering: string}
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++        $patient = $this->makePatient();
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++
++        $this->makeSchedule($provider, $offering);
++
++        return compact('provider', 'branch', 'doctor', 'patient', 'offering');
++    }
++
++    private function visit(array $context, string $startsAt): string
++    {
++        return $this->makeAppointment(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            $context['doctor'],
++            $context['patient'],
++            null,
++            $startsAt,
++            CarbonImmutable::parse($startsAt)->addMinutes(30)->toDateTimeString(),
++        );
++    }
++
++    private function obligation(array $context, string $appointmentId, string $state, int $amount = 25000): string
++    {
++        $id = (string) Str::uuid();
++
++        DB::table('payment_obligations')->insert([
++            'id' => $id,
++            'provider_id' => $context['provider'],
++            'appointment_id' => $appointmentId,
++            'amount_minor' => $amount,
++            'price_minor' => $amount,
++            'currency' => 'EGP',
++            'state' => $state,
++            'collection_policy' => 'pay_at_desk',
++            'payment_method' => 'cash',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $id;
++    }
++
++    public function test_an_apology_cancels_the_visits_inside_the_window_and_voids_what_they_owe(): void
++    {
++        $context = $this->context();
++        $inside = $this->visit($context, '2027-06-10 10:00:00');
++        $outside = $this->visit($context, '2027-06-10 15:00:00');
++        $owed = $this->obligation($context, $inside, 'unpaid');
++
++        $result = app(DoctorApology::class)->record(
++            $context['provider'],
++            $context['offering'],
++            $this->makeUser(),
++            'provider_supervisor',
++            CarbonImmutable::parse('2027-06-10 09:00:00', 'UTC'),
++            CarbonImmutable::parse('2027-06-10 12:00:00', 'UTC'),
++            'ظرف طارئ',
++        );
++
++        $this->assertSame([$inside], $result['cancelled']);
++        $this->assertSame('cancelled_by_provider', (string) DB::table('appointments')->where('id', $inside)->value('status'));
++        $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $outside)->value('status'));
++        $this->assertSame('void', (string) DB::table('payment_obligations')->where('id', $owed)->value('state'));
++
++        // The window the doctor named is on the schedule, and the apology is on the trail.
++        $leave = DB::table('schedule_exceptions')->where('provider_id', $context['provider'])->where('exception_type', 'leave')->first();
++        $this->assertNotNull($leave);
++        $this->assertSame('2027-06-10 09:00:00', (string) $leave->starts_at);
++        $this->assertSame('2027-06-10 12:00:00', (string) $leave->ends_at);
++
++        $this->assertSame(1, DB::table('provider_audit_log')
++            ->where('provider_id', $context['provider'])
++            ->where('action', 'schedule.apology')
++            ->count());
++    }
++
++    public function test_money_already_taken_is_named_for_the_refund_desk_and_never_voided_under_the_patient(): void
++    {
++        $context = $this->context();
++        $visit = $this->visit($context, '2027-06-11 10:00:00');
++        $paid = $this->obligation($context, $visit, 'paid');
++
++        $result = app(DoctorApology::class)->record(
++            $context['provider'],
++            $context['offering'],
++            $this->makeUser(),
++            'provider_supervisor',
++            CarbonImmutable::parse('2027-06-11 09:00:00', 'UTC'),
++            CarbonImmutable::parse('2027-06-11 12:00:00', 'UTC'),
++            null,
++        );
++
++        $this->assertSame([$paid], $result['needs_refund']);
++        $this->assertSame([], $result['voided']);
++        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('id', $paid)->value('state'));
++    }
++
++    public function test_an_empty_window_is_refused_before_anything_is_written(): void
++    {
++        $context = $this->context();
++
++        $this->expectException(ScheduleRefused::class);
++
++        app(DoctorApology::class)->record(
++            $context['provider'],
++            $context['offering'],
++            $this->makeUser(),
++            'provider_supervisor',
++            CarbonImmutable::parse('2027-06-12 12:00:00', 'UTC'),
++            CarbonImmutable::parse('2027-06-12 09:00:00', 'UTC'),
++            null,
++        );
++    }
++}

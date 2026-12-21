@@ -36,6 +36,10 @@ final class ProviderCatalogue
             'code' => strtoupper((string) $attributes['code']),
             'name' => (string) $attributes['name'],
             'address_line' => $attributes['address_line'] ?? null,
+            'phone' => $attributes['phone'] ?? null,
+            'opening_hours' => isset($attributes['opening_hours'])
+                ? (string) json_encode($attributes['opening_hours'], JSON_UNESCAPED_UNICODE)
+                : null,
             'city' => $attributes['city'] ?? null,
             'country_code' => strtoupper((string) ($attributes['country_code'] ?? 'EG')),
             'timezone' => (string) ($attributes['timezone'] ?? 'Africa/Cairo'),
@@ -54,7 +58,13 @@ final class ProviderCatalogue
     {
         $this->requireBranch($providerId, $branchId);
 
-        $update = array_intersect_key($attributes, array_flip(['name', 'address_line', 'city', 'country_code', 'timezone', 'status']));
+        $update = array_intersect_key($attributes, array_flip(['name', 'address_line', 'phone', 'city', 'country_code', 'timezone', 'status']));
+
+        if (array_key_exists('opening_hours', $attributes)) {
+            $update['opening_hours'] = $attributes['opening_hours'] === null
+                ? null
+                : (string) json_encode($attributes['opening_hours'], JSON_UNESCAPED_UNICODE);
+        }
 
         if (isset($attributes['code'])) {
             $update['code'] = strtoupper((string) $attributes['code']);
@@ -70,6 +80,52 @@ final class ProviderCatalogue
     }
 
     /**
+     * A category the centre names itself, so a new speciality needs no release.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public function createCategory(string $providerId, array $attributes): string
+    {
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('service_categories')->insert([
+            'id' => $id,
+            'provider_id' => $providerId,
+            'name' => trim((string) $attributes['name']),
+            'sort_order' => (int) ($attributes['sort_order'] ?? 0),
+            'is_active' => (bool) ($attributes['is_active'] ?? true),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $id;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function updateCategory(string $providerId, string $categoryId, array $attributes): void
+    {
+        $update = array_intersect_key($attributes, array_flip(['name', 'sort_order', 'is_active']));
+
+        if ($update === []) {
+            return;
+        }
+
+        if (array_key_exists('name', $update)) {
+            $update['name'] = trim((string) $update['name']);
+        }
+
+        $update['updated_at'] = now();
+
+        DB::table('service_categories')
+            ->where('provider_id', $providerId)
+            ->where('id', $categoryId)
+            ->update($update);
+    }
+
+    /**
      * @param  array<string, mixed>  $attributes
      */
     public function createService(string $providerId, array $attributes): string
@@ -81,6 +137,13 @@ final class ProviderCatalogue
             'id' => $id,
             'provider_id' => $providerId,
             'service_code' => strtoupper((string) $attributes['service_code']),
+            'category_id' => $attributes['category_id'] ?? null,
+            // What the service is: asked for directly, opened by a doctor on a plan,
+            // or the optional follow-up charge.
+            'kind' => (string) ($attributes['kind'] ?? 'direct'),
+            'default_sessions' => isset($attributes['default_sessions']) ? (int) $attributes['default_sessions'] : null,
+            'list_price_minor' => isset($attributes['list_price_minor']) ? (int) $attributes['list_price_minor'] : null,
+            'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
             'name_ar' => (string) $attributes['name_ar'],
             'name_en' => (string) $attributes['name_en'],
             'description_ar' => $attributes['description_ar'] ?? null,
@@ -107,7 +170,12 @@ final class ProviderCatalogue
 
         $update = array_intersect_key($attributes, array_flip([
             'name_ar', 'name_en', 'description_ar', 'description_en', 'default_duration_minutes', 'status',
+            'kind', 'default_sessions', 'list_price_minor', 'currency',
         ]));
+
+        if (isset($update['currency'])) {
+            $update['currency'] = strtoupper((string) $update['currency']);
+        }
 
         if (isset($attributes['service_code'])) {
             $update['service_code'] = strtoupper((string) $attributes['service_code']);
@@ -139,6 +207,35 @@ final class ProviderCatalogue
         $this->requireDoctor($providerId, (string) $attributes['doctor_profile_id']);
         $this->refuseRetiredBookingMode($attributes['booking_mode'] ?? null);
         $this->refuseOnlineCollection($attributes['collection_policy'] ?? null);
+
+        // The same doctor, service and branch is one offering, however many times the
+        // catalogue is asked for it. A seeder that runs twice, a manager who presses the
+        // button twice, two workers racing: the unique key decides, and the row that
+        // already exists is the answer instead of a second copy of it.
+        $existing = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', (string) $attributes['doctor_profile_id'])
+            ->where('provider_service_id', (string) $attributes['provider_service_id'])
+            ->where('branch_id', $branchId)
+            ->value('id');
+
+        if (is_string($existing)) {
+            // The link is already there. Ticking it again with new numbers is how a
+            // manager brings a service back after switching it off, so the row takes
+            // the numbers it was just given and returns to active instead of staying
+            // dormant and answering with an id nothing visible changed.
+            DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $existing)->update([
+                'booking_mode' => (string) ($attributes['booking_mode'] ?? 'instant'),
+                'duration_minutes' => (int) $attributes['duration_minutes'],
+                'price_minor' => (int) $attributes['price_minor'],
+                'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
+                'collection_policy' => (string) ($attributes['collection_policy'] ?? 'pay_at_clinic'),
+                'status' => 'active',
+                'updated_at' => now(),
+            ]);
+
+            return $existing;
+        }
 
         $id = (string) Str::uuid();
         $now = now();
@@ -264,6 +361,11 @@ final class ProviderCatalogue
                     'local_end' => (string) $rule['local_end'],
                     'break_start' => $rule['break_start'] ?? null,
                     'break_end' => $rule['break_end'] ?? null,
+                    // Empty means this day inherits the doctor's length; a number is
+                    // the clinic saying this day is cut differently.
+                    'duration_minutes' => ($rule['duration_minutes'] ?? null) === null
+                        ? null
+                        : (int) $rule['duration_minutes'],
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);

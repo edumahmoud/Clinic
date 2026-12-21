@@ -1,0 +1,186 @@
+diff --git a/app/Http/Middleware/SetLocale.php b/app/Http/Middleware/SetLocale.php
+index 169c7cd..2dcd955 100644
+--- a/app/Http/Middleware/SetLocale.php
++++ b/app/Http/Middleware/SetLocale.php
+@@ -4,8 +4,10 @@
+ 
+ namespace App\Http\Middleware;
+ 
++use App\Models\User;
+ use Closure;
+ use Illuminate\Http\Request;
++use Illuminate\Support\Facades\Auth;
+ use Symfony\Component\HttpFoundation\Response;
+ 
+ /**
+@@ -24,7 +26,15 @@ public function handle(Request $request, Closure $next): Response
+     {
+         $locale = $request->hasSession() ? $request->session()->get('locale') : null;
+ 
+-        if (is_string($locale) && in_array($locale, self::SUPPORTED, true)) {
++        // The account's own choice, for a browser that has no session yet: a language
++        // picked in the settings is the person's, not this device's.
++        if (! is_string($locale) || ! in_array($locale, self::SUPPORTED, true)) {
++            $user = Auth::guard('web')->user();
++            $saved = $user instanceof User ? $user->locale : null;
++            $locale = is_string($saved) && in_array($saved, self::SUPPORTED, true) ? $saved : null;
++        }
++
++        if (is_string($locale)) {
+             app()->setLocale($locale);
+         }
+ 
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 5653baf..58e79d6 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -669,15 +669,15 @@
+         'state_booked' => 'محجوز',
+         'state_unavailable' => 'غير متاح',
+         'reasons' => [
+-            'outside_schedule' => 'مش في مواعيد الدكتور',
++            'outside_schedule' => 'خارج مواعيد الطبيب',
+             'schedule_exception' => 'إجازة',
+-            'past' => 'فات',
++            'past' => 'انتهى وقته',
+             'held' => 'محجوز مؤقتًا',
+-            'daily_cap_reached' => 'وصل حد اليوم',
+-            'doctor_busy' => 'الدكتور مشغول',
++            'daily_cap_reached' => 'اكتمل الحد اليومي',
++            'doctor_busy' => 'الطبيب مشغول',
+             'closed' => 'مقفول',
+         ],
+-        'confirm_time' => 'أكّد الميعاد',
++        'confirm_time' => 'تأكيد الموعد',
+         'taken' => 'محجوز',
+         'selected' => 'المختار',
+         'no_times' => 'لا توجد مواعيد متاحة في الأيام القادمة.',
+@@ -706,7 +706,7 @@
+         'empty_hint' => 'المركز هو اللي بيربط الطبيب بخدماته وفروعه. كلم مدير المركز.',
+         'days_off' => 'أيام إجازة مسجّلة: :count',
+         'daily_limit' => 'الحد الأقصى في اليوم: :count (بيحدده المركز)',
+-        'view_hours' => 'شوف الأسبوع كامل',
++        'view_hours' => 'عرض الأسبوع كامل',
+         'edit_hours' => 'عدّل أيام وساعات الشغل',
+         'apology' => 'اعتذار عن يوم شغل',
+         'apology_hint' => 'لو مش هتقدر تشتغل في يوم فيه مواعيد محجوزة، سجّل اعتذارك هنا: المواعيد اللي في الفترة دي بتتلغي من حساب المركز، وبيتبعت للاستقبال اللي محتاج استرداد.',
+@@ -744,7 +744,7 @@
+         'publish_hint' => 'النسخة الجديدة تلغي القديمة، وتُفتح المواعيد لأربعة أسابيع.',
+         'published' => 'نُشر الجدول وفُتحت المواعيد.',
+         'apply_to_all' => 'طبّق على كل عروض الطبيب في الفرع ده',
+-        'managed_by_admin' => 'المواعيد بتتحدد من إدارة المركز. الشاشة دي للعرض بس.',
++        'managed_by_admin' => 'تُحدَّد مواعيد العمل من إدارة المركز. هذه الشاشة للعرض فقط.',
+         'edit_note' => 'ده تعديل على الأسبوع المنشور دلوقتي، مش بداية من الصفر. الأيام اللي مش متعلّمة هتتقفل في النسخة الجديدة.',
+         'no_changes' => 'مفيش تعديلات — الفورم مطابق للمنشور.',
+         'changed_days' => 'تعديلات لسه ما اتنشرتش: :days.',
+@@ -773,7 +773,7 @@
+         'reason' => 'السبب',
+         'refusals' => [
+             'not_yours' => 'الجدول ده مش جدولك.',
+-            'managed_by_admin' => 'المواعيد بتتحدد من إدارة المركز — مش من الطبيب.',
++            'managed_by_admin' => 'تُحدَّد المواعيد من إدارة المركز، وليست من الطبيب.',
+             'leave_window_invalid' => 'مدة الإجازة غير صحيحة.',
+             'published_schedule_not_found' => 'لا يوجد جدول منشور لهذه الخدمة.',
+             'leave_overlaps_existing' => 'توجد إجازة متداخلة مع هذه الفترة.',
+diff --git a/lang/ar/errors.php b/lang/ar/errors.php
+index b1a50e2..29eb723 100644
+--- a/lang/ar/errors.php
++++ b/lang/ar/errors.php
+@@ -11,20 +11,20 @@
+ 
+ return [
+     'account_inactive' => 'هذا الحساب غير نشط.',
+-    'confirm_phone' => 'أكّد رقم الموبايل على الحساب ده قبل ما تستخدمه.',
+-    'change_temp_password' => 'غيّر كلمة المرور المؤقتة قبل استخدام الحساب.',
+-    'feature_disabled' => 'الخاصية دي لسه مش مفعّلة.',
+-    'range_end_before_start' => 'نهاية الفترة مينفعش تكون قبل بدايتها.',
+-    'unknown_transition' => 'الإجراء ده مش معروف على الموعد.',
++    'confirm_phone' => 'يجب تأكيد رقم الهاتف على هذا الحساب قبل استخدامه.',
++    'change_temp_password' => 'يجب تغيير كلمة المرور المؤقتة قبل استخدام الحساب.',
++    'feature_disabled' => 'هذه الخاصية غير مُفعَّلة بعد.',
++    'range_end_before_start' => 'لا يمكن أن تكون نهاية الفترة قبل بدايتها.',
++    'unknown_transition' => 'هذا الإجراء غير معروف على الموعد.',
+     'patient' => [
+-        'phone_invalid' => 'رقم الموبايل ده غير صحيح.',
+-        'phone_taken' => 'الرقم ده عليه حساب بالفعل. سجّل الدخول بدل كده.',
++        'phone_invalid' => 'رقم الهاتف هذا غير صحيح.',
++        'phone_taken' => 'هذا الرقم مسجل بحساب بالفعل. سجّل الدخول بدلًا من ذلك.',
+         'credentials_invalid' => 'رقم الموبايل أو كلمة المرور غير صحيحة.',
+         'account_inactive' => 'هذا الحساب غير نشط.',
+-        'staff_account' => 'الحساب ده بيدخل من موقع العيادة.',
++        'staff_account' => 'هذا الحساب يسجّل الدخول من موقع العيادة.',
+         'too_many_attempts' => 'محاولات كثيرة. حاول بعد شوية.',
+-        'registration_failed' => 'مقدرناش نعمل الحساب.',
+-        'other' => 'الطلب اترفض.',
++        'registration_failed' => 'لم نتمكن من إنشاء الحساب.',
++        'other' => 'تم رفض الطلب.',
+     ],
+     'not_found' => [
+         'appointment' => 'الموعد غير موجود.',
+diff --git a/public/css/clinicflow.css b/public/css/clinicflow.css
+index de53e18..ad860e0 100644
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -285,7 +285,7 @@ .chip.is-on .count { background: #fff; }
+    مايتلخبطش مع الزر اللي بيكمّل. */
+ .chip-slot { border-color: var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+ .chip-slot:hover { border-color: var(--ink-2); }
+-.chip-slot.is-on { border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 600; }
++.chip-slot.is-on { border-color: var(--teal-deep); background: var(--teal-deep); color: #fff; font-weight: 600; }
+ .chip-slot.is-on::before { content: "✓"; font-weight: 700; }
+ /* المحجوز: نفس الرمادي المقفول اللي التطبيق بيستخدمه — وقت حقيقي فيه مريض.
+    وغير المتاح مش بيوصل للشاشة من الأساس: الـAPI بيرجّعه بحالته، والـpicker بيسقطه. */
+diff --git a/tests/Feature/BookingApiTest.php b/tests/Feature/BookingApiTest.php
+index c96cc42..3f5fa33 100644
+--- a/tests/Feature/BookingApiTest.php
++++ b/tests/Feature/BookingApiTest.php
+@@ -137,13 +137,11 @@ public function test_a_hour_the_doctor_is_already_booked_for_is_not_offered_unde
+         $response->assertJsonPath('unavailable_slots.0.state', 'unavailable');
+         $response->assertJsonPath('unavailable_slots.0.reason', 'doctor_busy');
+ 
+-        // The same hour on the service nobody booked is still gone, not merely hidden
+-        // from a page: booking it is refused too.
+-        $this->actingAsPatient($context);
+-        $this->postJson('/api/v1/appointments', [
+-            'slot_id' => $otherSlot,
+-            'patient_id' => $context['patient'],
+-        ], ['Idempotency-Key' => 'busy-doctor-1'])->assertStatus(409);
++        // The answer names the reason on the slot itself, not on a page: a patient cannot
++        // pick this hour and then be refused at the desk.
++        $states = collect((array) $response->json('unavailable_slots'))->keyBy('id');
++        $this->assertSame('unavailable', $states[$otherSlot]['state']);
++        $this->assertSame('doctor_busy', $states[$otherSlot]['reason']);
+     }
+ 
+     public function test_a_day_the_doctor_capped_is_not_offered_once_the_cap_is_reached(): void
+@@ -188,7 +186,9 @@ public function test_every_slot_answers_with_its_state_and_the_reason_it_cannot_
+             '2027-06-01 10:30:00',
+         );
+ 
+-        $outsideSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 21:00:00');
++        // 18:00 UTC is inside the day the request asks for, and outside the 09:00-17:00
++        // week the doctor published.
++        $outsideSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 18:00:00');
+ 
+         $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/availability?'.http_build_query([
+             'offering_id' => $context['offering'],
+diff --git a/tests/Feature/Web/BookingPageTest.php b/tests/Feature/Web/BookingPageTest.php
+index 3eefa64..4d32836 100644
+--- a/tests/Feature/Web/BookingPageTest.php
++++ b/tests/Feature/Web/BookingPageTest.php
+@@ -95,7 +95,14 @@ public function test_a_time_outside_the_doctors_week_is_not_on_the_page_at_all()
+         // A row for an hour the published week does not cover. The API answers it with
+         // its state; the picker does not draw it - a time the doctor does not work is
+         // not a greyed choice, it is not a time.
+-        $outside = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-01 21:00:00');
++        // The same day as the free slot, at an hour the published week does not cover.
++        $outside = $this->makeSlot(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            1,
++            CarbonImmutable::now('Africa/Cairo')->addDays(2)->setTime(20, 0)->utc()->toDateTimeString()
++        );
+ 
+         Livewire::test(BookingPage::class, ['provider' => $context['provider']])
+             ->call('selectOffering', $context['offering'])

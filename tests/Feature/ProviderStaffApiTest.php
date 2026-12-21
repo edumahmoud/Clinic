@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -85,6 +86,7 @@ final class ProviderStaffApiTest extends TestCase
         $this->authenticate($supervisor);
 
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $doctorUser,
             'email' => $email,
             'role' => 'doctor',
             'branch_id' => $branch,
@@ -110,6 +112,7 @@ final class ProviderStaffApiTest extends TestCase
         $this->authenticate($supervisor);
 
         $created = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $employee,
             'email' => $email,
             'role' => 'booking_employee',
             'capabilities' => ['collection'],
@@ -280,17 +283,23 @@ final class ProviderStaffApiTest extends TestCase
 
         $this->authenticate($supervisor);
 
+        // An address nobody holds is not a member: creating one needs the name and the
+        // temporary password that would create the account, and neither came with this
+        // request. The refusal is the service's 404, not a validation rule that would
+        // have answered whether the address has an account (P23-08).
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
             'email' => 'nobody@example.test',
             'role' => 'doctor',
-        ])->assertUnprocessable();
+        ])->assertNotFound()->assertJsonPath('reason', 'user_not_found');
 
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $existing,
             'email' => $existingEmail,
             'role' => 'doctor',
         ])->assertCreated();
 
         $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'user_id' => $existing,
             'email' => $existingEmail,
             'role' => 'booking_employee',
         ])->assertStatus(409)->assertJsonPath('reason', 'membership_exists');
@@ -386,5 +395,40 @@ final class ProviderStaffApiTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         $this->withToken((string) $user->createToken('provider-staff-api-test')->plainTextToken);
+    }
+
+    public function test_a_supervisor_resets_a_members_password_and_holds_the_account_to_the_change_screen(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $member);
+
+        $this->authenticate($this->supervisorFor($provider));
+
+        $response = $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/reset-password');
+
+        $response->assertOk();
+        $response->assertJsonPath('data.membership_id', $membershipId);
+
+        $temporary = (string) $response->json('temporary_password');
+
+        $this->assertGreaterThanOrEqual(12, strlen($temporary));
+        $this->assertTrue(Hash::check($temporary, (string) DB::table('users')->where('id', $member)->value('password')));
+        $this->assertSame(1, (int) DB::table('users')->where('id', $member)->value('password_change_required'));
+        $this->assertSame(1, DB::table('provider_audit_log')->where('action', 'member.password_reset')->count());
+    }
+
+    public function test_a_plain_member_cannot_reset_a_password(): void
+    {
+        $provider = $this->makeProvider();
+        $member = $this->makeUser();
+        $membershipId = $this->makeMembership($provider, $member);
+
+        $this->authenticate($member);
+
+        $this->postJson('/api/v1/providers/'.$provider.'/members/'.$membershipId.'/reset-password')
+            ->assertForbidden();
+
+        $this->assertSame(0, DB::table('provider_audit_log')->where('action', 'member.password_reset')->count());
     }
 }

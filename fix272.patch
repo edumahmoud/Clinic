@@ -1,0 +1,23 @@
+--- a/resources/views/components/shell.blade.php
++++ b/resources/views/components/shell.blade.php
+@@ -31,7 +31,8 @@
+ 
+     $groups = $patient
+         ? ['daily' => __('app.patient.group')]
+-        : ['daily' => __('app.nav.group_daily'), 'admin' => __('app.nav.group_admin')];
++        // One flat list: the daily work carries no heading of its own any more.
++        : ['daily' => '', 'admin' => __('app.nav.group_admin')];
+     $crumbs = array_values(array_filter([$clinic, $branchName, $heading]));
+ 
+     // The badge is the same query the inbox runs, so the number and the screen agree.
+@@ -63,7 +64,9 @@
+             @foreach ($groups as $key => $label)
+                 @php($groupItems = $navItems[$key] ?? [])
+                 @if ($groupItems !== [])
+-                    <span class="nav-title">{{ $label }}</span>
++                    @if ($label !== '')
++                        <span class="nav-title">{{ $label }}</span>
++                    @endif
+                     @foreach ($groupItems as $item)
+                         @if (($item['children'] ?? []) === [])
+                             <a href="{{ $item['route'] }}" title="{{ $item['label'] }}"

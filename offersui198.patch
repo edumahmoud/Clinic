@@ -1,0 +1,584 @@
+diff --git a/app/Http/Controllers/ReceiptController.php b/app/Http/Controllers/ReceiptController.php
+index 2c580e3..5c9def4 100644
+--- a/app/Http/Controllers/ReceiptController.php
++++ b/app/Http/Controllers/ReceiptController.php
+@@ -136,6 +136,11 @@ public function show(Request $request, string $provider, string $appointment): R
+             'receiptNumber' => 'R-'.strtoupper(substr((string) $row['id'], 0, 8)),
+             'currency' => (string) ($obligationRow['currency'] ?? $row['currency']),
+             'amount' => $amount,
++            // What the visit would have cost and what the offer took off it, so the
++            // receipt shows the same numbers the patient was quoted.
++            'originalAmount' => (int) ($row['original_price_minor'] ?? $amount),
++            'discount' => (int) ($row['discount_minor'] ?? 0),
++            'offerLabel' => is_string($row['offer_label'] ?? null) ? (string) $row['offer_label'] : null,
+             'paid' => $paid,
+             'refunded' => $refunded,
+             'remaining' => max(0, $amount - ($paid - $refunded)),
+diff --git a/app/Livewire/OffersScreen.php b/app/Livewire/OffersScreen.php
+new file mode 100644
+index 0000000..319a3e0
+--- /dev/null
++++ b/app/Livewire/OffersScreen.php
+@@ -0,0 +1,183 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Livewire;
++
++use App\Audit\AuditLog;
++use App\Authorization\ProviderAccess;
++use App\Models\User;
++use App\Support\ShellContext;
++use Carbon\CarbonImmutable;
++use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Livewire\Attributes\Layout;
++use Livewire\Component;
++
++/**
++ * The manager's offers: what is discounted, for whom, and until when.
++ *
++ * An offer is a rule about future prices. It is created here and applied at booking,
++ * where the visit keeps the price it was sold for — so pausing an offer never rewrites
++ * a receipt, and the log says who made it and when.
++ */
++#[Layout('components.layouts.app')]
++final class OffersScreen extends Component
++{
++    public string $name = '';
++
++    /** percent | amount */
++    public string $kind = 'percent';
++
++    public string $percent = '10';
++
++    /** In whole pounds, converted to minor units on save. */
++    public string $amount = '';
++
++    /** all | service | doctor | branch */
++    public string $scope = 'all';
++
++    public string $service = '';
++
++    public string $doctor = '';
++
++    public string $branch = '';
++
++    public string $startsAt = '';
++
++    public string $endsAt = '';
++
++    public string $maxUses = '';
++
++    public ?string $notice = null;
++
++    public ?string $refusal = null;
++
++    public function mount(): void
++    {
++        $this->authorizeManager();
++        $this->startsAt = CarbonImmutable::now('Africa/Cairo')->toDateString();
++        $this->endsAt = CarbonImmutable::now('Africa/Cairo')->addMonth()->toDateString();
++    }
++
++    public function create(): void
++    {
++        $providerId = $this->authorizeManager();
++
++        $this->notice = null;
++        $this->refusal = null;
++
++        $this->validate([
++            'name' => ['required', 'string', 'max:120'],
++            'kind' => ['required', 'in:percent,amount'],
++            'percent' => ['required_if:kind,percent', 'nullable', 'integer', 'min:1', 'max:99'],
++            'amount' => ['required_if:kind,amount', 'nullable', 'numeric', 'min:1'],
++            'scope' => ['required', 'in:all,service,doctor,branch'],
++            'startsAt' => ['required', 'date'],
++            'endsAt' => ['required', 'date', 'after:startsAt'],
++            'maxUses' => ['nullable', 'integer', 'min:1'],
++        ]);
++
++        $id = (string) Str::uuid();
++
++        DB::table('price_offers')->insert([
++            'id' => $id,
++            'provider_id' => $providerId,
++            'name' => $this->name,
++            'kind' => $this->kind,
++            'percent_off' => $this->kind === 'percent' ? (int) $this->percent : null,
++            'amount_off_minor' => $this->kind === 'amount' ? (int) round(((float) $this->amount) * 100) : null,
++            'scope' => $this->scope,
++            'provider_service_id' => $this->scope === 'service' && $this->service !== '' ? $this->service : null,
++            'doctor_profile_id' => $this->scope === 'doctor' && $this->doctor !== '' ? $this->doctor : null,
++            'branch_id' => $this->scope === 'branch' && $this->branch !== '' ? $this->branch : null,
++            'starts_at' => CarbonImmutable::parse($this->startsAt, 'Africa/Cairo')->startOfDay()->utc()->toDateTimeString(),
++            'ends_at' => CarbonImmutable::parse($this->endsAt, 'Africa/Cairo')->endOfDay()->utc()->toDateTimeString(),
++            'max_uses' => $this->maxUses === '' ? null : (int) $this->maxUses,
++            'used_count' => 0,
++            'status' => 'active',
++            'created_by_user_id' => $this->userId(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        app(AuditLog::class)->record(
++            $providerId,
++            $this->userId(),
++            'provider_supervisor',
++            'pricing.offer_created',
++            'price_offer',
++            $id,
++            [],
++            ['name' => $this->name, 'kind' => $this->kind, 'scope' => $this->scope],
++        );
++
++        $this->notice = __('app.offers.created');
++        $this->name = '';
++        $this->amount = '';
++        $this->maxUses = '';
++    }
++
++    public function toggle(string $id): void
++    {
++        $providerId = $this->authorizeManager();
++
++        $status = DB::table('price_offers')->where('provider_id', $providerId)->where('id', $id)->value('status');
++
++        if (! is_string($status)) {
++            return;
++        }
++
++        $next = $status === 'active' ? 'paused' : 'active';
++
++        DB::table('price_offers')->where('provider_id', $providerId)->where('id', $id)
++            ->update(['status' => $next, 'updated_at' => now()]);
++    }
++
++    public function render(): mixed
++    {
++        $providerId = $this->authorizeManager();
++
++        return view('livewire.offers-screen', [
++            'offers' => DB::table('price_offers')
++                ->where('provider_id', $providerId)
++                ->orderByDesc('created_at')
++                ->limit(50)
++                ->get()
++                ->all(),
++            'services' => DB::table('provider_services')->where('provider_id', $providerId)->orderBy('name_ar')->get(['id', 'name_ar'])->all(),
++            'doctors' => DB::table('doctor_service_branches as o')
++                ->join('doctor_profiles as d', 'd.id', '=', 'o.doctor_profile_id')
++                ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
++                ->where('o.provider_id', $providerId)
++                ->distinct()
++                ->get(['d.id', 'u.name'])
++                ->all(),
++            'branches' => DB::table('branches')->where('provider_id', $providerId)->orderBy('code')->get(['id', 'name'])->all(),
++        ]);
++    }
++
++    private function authorizeManager(): string
++    {
++        $userId = $this->userId();
++        $providerId = ShellContext::defaultProvider($userId);
++
++        if ($providerId === null || ! (new ProviderAccess($userId))->hasRole($providerId, 'provider_supervisor')) {
++            abort(403);
++        }
++
++        return $providerId;
++    }
++
++    private function userId(): string
++    {
++        $user = Auth::guard('web')->user();
++
++        if (! $user instanceof User) {
++            abort(403);
++        }
++
++        return (string) $user->id;
++    }
++}
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index de3fde8..be0f1b5 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -568,6 +568,8 @@
+             'refund' => 'مرتجع',
+         ],
+         'printed_by' => 'طُبع بواسطة',
++        'before_discount' => 'السعر قبل الخصم',
++        'discount' => 'الخصم',
+         'print' => 'طباعة / حفظ PDF',
+         'back' => 'رجوع',
+     ],
+@@ -636,4 +638,32 @@
+             ],
+         ],
+     ],
++    'offers' => [
++        'title' => 'العروض والخصومات',
++        'sub' => 'خصم واحد بس بيتطبق على الزيارة، والأعلى قيمة هو اللي بيفوز.',
++        'created' => 'العرض اتعمل.',
++        'field_name' => 'اسم العرض (اللي المريض يشوفه)',
++        'field_kind' => 'نوع الخصم',
++        'field_percent' => 'النسبة %',
++        'field_amount' => 'المبلغ (جنيه)',
++        'field_scope' => 'ينطبق على',
++        'field_service' => 'الخدمة',
++        'field_doctor' => 'الدكتور',
++        'field_branch' => 'الفرع',
++        'field_from' => 'من',
++        'field_to' => 'إلى',
++        'field_max' => 'أقصى عدد استخدامات (اختياري)',
++        'create' => 'إضافة العرض',
++        'empty' => 'مفيش عروض لسه',
++        'col_name' => 'العرض',
++        'col_value' => 'الخصم',
++        'col_window' => 'الفترة',
++        'col_uses' => 'استُخدم',
++        'col_status' => 'الحالة',
++        'kinds' => ['percent' => 'نسبة مئوية', 'amount' => 'مبلغ ثابت'],
++        'scopes' => ['all' => 'كل الخدمات', 'service' => 'خدمة معينة', 'doctor' => 'دكتور معين', 'branch' => 'فرع معين'],
++        'statuses' => ['active' => 'مفعّل', 'paused' => 'موقوف'],
++        'percent_value' => 'خصم :value٪',
++        'amount_value' => 'خصم :value ج.م',
++    ],
+ ];
+diff --git a/lang/en/app.php b/lang/en/app.php
+index c05cdb1..bf19687 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -562,6 +562,8 @@
+             'refund' => 'Refund',
+         ],
+         'printed_by' => 'Printed by',
++        'before_discount' => 'Price before discount',
++        'discount' => 'Discount',
+         'print' => 'Print / save as PDF',
+         'back' => 'Back',
+     ],
+@@ -630,4 +632,32 @@
+             ],
+         ],
+     ],
++    'offers' => [
++        'title' => 'Offers and discounts',
++        'sub' => 'One offer applies to a visit, and the biggest one wins.',
++        'created' => 'The offer was created.',
++        'field_name' => 'Offer name (what the patient sees)',
++        'field_kind' => 'Discount kind',
++        'field_percent' => 'Percent',
++        'field_amount' => 'Amount (EGP)',
++        'field_scope' => 'Applies to',
++        'field_service' => 'Service',
++        'field_doctor' => 'Doctor',
++        'field_branch' => 'Branch',
++        'field_from' => 'From',
++        'field_to' => 'To',
++        'field_max' => 'Maximum uses (optional)',
++        'create' => 'Add the offer',
++        'empty' => 'No offers yet',
++        'col_name' => 'Offer',
++        'col_value' => 'Discount',
++        'col_window' => 'Window',
++        'col_uses' => 'Used',
++        'col_status' => 'Status',
++        'kinds' => ['percent' => 'Percentage', 'amount' => 'Fixed amount'],
++        'scopes' => ['all' => 'All services', 'service' => 'One service', 'doctor' => 'One doctor', 'branch' => 'One branch'],
++        'statuses' => ['active' => 'Active', 'paused' => 'Paused'],
++        'percent_value' => ':value% off',
++        'amount_value' => ':value off',
++    ],
+ ];
+diff --git a/resources/views/livewire/offers-screen.blade.php b/resources/views/livewire/offers-screen.blade.php
+new file mode 100644
+index 0000000..fe6c235
+--- /dev/null
++++ b/resources/views/livewire/offers-screen.blade.php
+@@ -0,0 +1,140 @@
++<div>
++    <x-shell :heading="__('app.offers.title')" :sub="__('app.offers.sub')">
++        <style>
++            .offer-card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 1px 3px rgba(20,16,14,.06); margin-bottom: 16px; }
++            .offer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
++            .offer-card .field { margin-bottom: 12px; }
++            .offer-card label { display: block; font-size: 13px; color: #6c6a70; margin-bottom: 6px; }
++            .offer-card input, .offer-card select { width: 100%; border: 1px solid #e3e0dd; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; background: #fcfbfa; }
++            .offer-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 14px; overflow: hidden; }
++            .offer-table th, .offer-table td { padding: 10px 12px; font-size: 13.5px; text-align: start; border-top: 1px solid #f0edeb; }
++            .offer-table thead th { background: #fbf9f7; color: #6c6a70; font-weight: 500; }
++            .offer-pill { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: #f1efec; color: #4a4744; }
++            .offer-pill.on { background: #e7f4ec; color: #1f6b3f; }
++            @media (max-width: 700px) {
++                .offer-card { padding: 14px; }
++                .offer-table th:nth-child(4), .offer-table td:nth-child(4) { display: none; }
++            }
++        </style>
++
++        @if ($notice !== null)<p class="notice">{{ $notice }}</p>@endif
++        @if ($refusal !== null)<p class="error">{{ $refusal }}</p>@endif
++
++        <form class="offer-card" wire:submit="create">
++            <div class="offer-grid">
++                <div class="field">
++                    <label for="name">{{ __('app.offers.field_name') }}</label>
++                    <input id="name" wire:model="name" maxlength="120">
++                    @error('name') <span class="error">{{ $message }}</span> @enderror
++                </div>
++                <div class="field">
++                    <label for="kind">{{ __('app.offers.field_kind') }}</label>
++                    <select id="kind" wire:model.live="kind">
++                        <option value="percent">{{ __('app.offers.kinds.percent') }}</option>
++                        <option value="amount">{{ __('app.offers.kinds.amount') }}</option>
++                    </select>
++                </div>
++                @if ($kind === 'percent')
++                    <div class="field">
++                        <label for="percent">{{ __('app.offers.field_percent') }}</label>
++                        <input id="percent" type="number" min="1" max="99" wire:model="percent">
++                    </div>
++                @else
++                    <div class="field">
++                        <label for="amount">{{ __('app.offers.field_amount') }}</label>
++                        <input id="amount" type="number" min="1" wire:model="amount">
++                    </div>
++                @endif
++                <div class="field">
++                    <label for="scope">{{ __('app.offers.field_scope') }}</label>
++                    <select id="scope" wire:model.live="scope">
++                        <option value="all">{{ __('app.offers.scopes.all') }}</option>
++                        <option value="service">{{ __('app.offers.scopes.service') }}</option>
++                        <option value="doctor">{{ __('app.offers.scopes.doctor') }}</option>
++                        <option value="branch">{{ __('app.offers.scopes.branch') }}</option>
++                    </select>
++                </div>
++                @if ($scope === 'service')
++                    <div class="field">
++                        <label for="service">{{ __('app.offers.field_service') }}</label>
++                        <select id="service" wire:model="service">
++                            @foreach ($services as $option)
++                                <option value="{{ $option->id }}">{{ $option->name_ar }}</option>
++                            @endforeach
++                        </select>
++                    </div>
++                @elseif ($scope === 'doctor')
++                    <div class="field">
++                        <label for="doctor">{{ __('app.offers.field_doctor') }}</label>
++                        <select id="doctor" wire:model="doctor">
++                            @foreach ($doctors as $option)
++                                <option value="{{ $option->id }}">{{ $option->name ?? '—' }}</option>
++                            @endforeach
++                        </select>
++                    </div>
++                @elseif ($scope === 'branch')
++                    <div class="field">
++                        <label for="branch">{{ __('app.offers.field_branch') }}</label>
++                        <select id="branch" wire:model="branch">
++                            @foreach ($branches as $option)
++                                <option value="{{ $option->id }}">{{ $option->name }}</option>
++                            @endforeach
++                        </select>
++                    </div>
++                @endif
++                <div class="field">
++                    <label for="starts">{{ __('app.offers.field_from') }}</label>
++                    <input id="starts" type="date" wire:model="startsAt">
++                </div>
++                <div class="field">
++                    <label for="ends">{{ __('app.offers.field_to') }}</label>
++                    <input id="ends" type="date" wire:model="endsAt">
++                </div>
++                <div class="field">
++                    <label for="max">{{ __('app.offers.field_max') }}</label>
++                    <input id="max" type="number" min="1" wire:model="maxUses">
++                </div>
++            </div>
++
++            <button type="submit" class="btn btn-primary" data-guard wire:target="create">{{ __('app.offers.create') }}</button>
++        </form>
++
++        @if ($offers === [])
++            <x-ui.empty icon="○" :title="__('app.offers.empty')" />
++        @else
++            <table class="offer-table">
++                <thead>
++                    <tr>
++                        <th>{{ __('app.offers.col_name') }}</th>
++                        <th>{{ __('app.offers.col_value') }}</th>
++                        <th>{{ __('app.offers.col_window') }}</th>
++                        <th>{{ __('app.offers.col_uses') }}</th>
++                        <th>{{ __('app.offers.col_status') }}</th>
++                    </tr>
++                </thead>
++                <tbody>
++                    @foreach ($offers as $offer)
++                        <tr wire:key="offer-{{ $offer->id }}">
++                            <td>{{ $offer->name }}</td>
++                            <td>
++                                @if ($offer->kind === 'percent')
++                                    {{ __('app.offers.percent_value', ['value' => $offer->percent_off]) }}
++                                @else
++                                    {{ __('app.offers.amount_value', ['value' => \App\Support\Display::money((int) $offer->amount_off_minor)]) }}
++                                @endif
++                            </td>
++                            <td>{{ \App\Support\Display::date((string) $offer->starts_at) }} — {{ \App\Support\Display::date((string) $offer->ends_at) }}</td>
++                            <td>{{ \App\Support\Display::number((int) $offer->used_count) }}{{ $offer->max_uses === null ? '' : ' / '.\App\Support\Display::number((int) $offer->max_uses) }}</td>
++                            <td>
++                                <button type="button" class="offer-pill {{ $offer->status === 'active' ? 'on' : '' }}"
++                                        wire:click="toggle('{{ $offer->id }}')" data-guard wire:target="toggle">
++                                    {{ __('app.offers.statuses.'.$offer->status) }}
++                                </button>
++                            </td>
++                        </tr>
++                    @endforeach
++                </tbody>
++            </table>
++        @endif
++    </x-shell>
++</div>
+diff --git a/resources/views/receipt.blade.php b/resources/views/receipt.blade.php
+index 9fa7a1f..7d1cea0 100644
+--- a/resources/views/receipt.blade.php
++++ b/resources/views/receipt.blade.php
+@@ -58,6 +58,10 @@
+     </table>
+ 
+     <table class="totals">
++        @if ($discount > 0)
++            <tr><td class="label">{{ __('app.receipt.before_discount') }}</td><td class="num">{{ number_format($originalAmount / 100, 2) }} {{ $currency }}</td></tr>
++            <tr><td class="label">{{ __('app.receipt.discount') }}{{ $offerLabel === null ? '' : ' — '.$offerLabel }}</td><td class="num">-{{ number_format($discount / 100, 2) }} {{ $currency }}</td></tr>
++        @endif
+         <tr><td class="label">{{ __('app.receipt.amount') }}</td><td class="num">{{ number_format($amount / 100, 2) }} {{ $currency }}</td></tr>
+         <tr><td class="label">{{ __('app.receipt.paid') }}</td><td class="num paid">{{ number_format($paid / 100, 2) }} {{ $currency }}</td></tr>
+         @if ($refunded > 0)
+diff --git a/routes/web.php b/routes/web.php
+index c36e59a..677d036 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -16,6 +16,7 @@
+ use App\Livewire\Login;
+ use App\Livewire\MedicalRecordScreen;
+ use App\Livewire\NotificationsScreen;
++use App\Livewire\OffersScreen;
+ use App\Livewire\PlatformBootstrap;
+ use App\Livewire\ReceptionDesk;
+ use App\Livewire\ScheduleEditor;
+@@ -125,6 +126,7 @@
+     Route::get('app/stats/{provider}/{doctor?}', DoctorStatistics::class)->name('stats');
+ 
+     // Everything the centre has told this person. The same inbox for every role.
++    Route::get('app/offers', OffersScreen::class)->name('offers');
+     Route::get('app/notifications', NotificationsScreen::class)->name('notifications');
+     Route::get('app/notifications/compose', BroadcastComposer::class)->name('notifications.compose');
+     Route::get('app/doctor/{provider}/appointments/{appointment}/record', MedicalRecordScreen::class)->name('doctor.record');
+diff --git a/tests/Feature/OffersScreenTest.php b/tests/Feature/OffersScreenTest.php
+new file mode 100644
+index 0000000..20a6238
+--- /dev/null
++++ b/tests/Feature/OffersScreenTest.php
+@@ -0,0 +1,100 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Livewire\Livewire;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The manager's offers screen: a supervisor makes one, everyone else is refused.
++ */
++final class OffersScreenTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    private function supervisor(string $providerId): string
++    {
++        $userId = $this->makeUser();
++        $membership = $this->makeMembership($providerId, $userId);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membership,
++            'role' => 'provider_supervisor',
++            'status' => 'active',
++            'starts_at' => now(),
++        ]);
++
++        return $userId;
++    }
++
++    public function test_a_supervisor_creates_an_offer_and_it_is_logged(): void
++    {
++        $provider = $this->makeProvider();
++        $userId = $this->supervisor($provider);
++
++        $this->actingAs(User::query()->findOrFail($userId));
++
++        Livewire::test(\App\Livewire\OffersScreen::class)
++            ->set('name', 'خصم ٢٠٪')
++            ->set('kind', 'percent')
++            ->set('percent', '20')
++            ->set('scope', 'all')
++            ->set('startsAt', '2027-01-01')
++            ->set('endsAt', '2027-01-31')
++            ->call('create')
++            ->assertOk();
++
++        $offer = DB::table('price_offers')->where('provider_id', $provider)->first();
++
++        $this->assertNotNull($offer);
++        $this->assertSame(20, (int) $offer->percent_off);
++        $this->assertSame('active', (string) $offer->status);
++
++        $this->assertSame(1, DB::table('provider_audit_log')
++            ->where('provider_id', $provider)
++            ->where('action', 'pricing.offer_created')
++            ->count());
++    }
++
++    public function test_pausing_an_offer_leaves_the_past_alone(): void
++    {
++        $provider = $this->makeProvider();
++        $userId = $this->supervisor($provider);
++        $this->actingAs(User::query()->findOrFail($userId));
++
++        Livewire::test(\App\Livewire\OffersScreen::class)
++            ->set('name', 'عرض')
++            ->set('kind', 'amount')
++            ->set('amount', '50')
++            ->set('startsAt', '2027-01-01')
++            ->set('endsAt', '2027-02-01')
++            ->call('create');
++
++        $offer = DB::table('price_offers')->where('provider_id', $provider)->first();
++
++        Livewire::test(\App\Livewire\OffersScreen::class)->call('toggle', (string) $offer->id);
++
++        $this->assertSame('paused', (string) DB::table('price_offers')->where('id', $offer->id)->value('status'));
++    }
++
++    public function test_a_member_without_the_role_is_refused(): void
++    {
++        $provider = $this->makeProvider();
++        $userId = $this->makeUser();
++        $this->makeMembership($provider, $userId);
++
++        $this->actingAs(User::query()->findOrFail($userId));
++
++        $this->get('/app/offers')->assertForbidden();
++    }
++}

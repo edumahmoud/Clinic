@@ -1,0 +1,87 @@
+diff --git a/app/Livewire/ReceptionDesk.php b/app/Livewire/ReceptionDesk.php
+index 873cd58..ceb117a 100644
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -360,6 +360,9 @@ public function render(): mixed
+                     'reference' => (string) $data['booking_reference'],
+                     'branch_id' => (string) $data['branch_id'],
+                     'status' => (string) $data['status'],
++                    // Arrived: the patient is in the building, so the visit has a
++                    // receipt to print. A booked visit has not happened yet.
++                    'arrived' => in_array((string) $data['status'], ['checked_in', 'in_progress', 'completed'], true),
+                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
+                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
+                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
+diff --git a/resources/views/livewire/reception-desk.blade.php b/resources/views/livewire/reception-desk.blade.php
+index 4d7349a..b412a97 100644
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -40,12 +40,6 @@
+                     </div>
+                 @endif
+ 
+-                @unless ($gateOpen)
+-                    <div class="card-body tight">
+-                        <p class="gate">{{ __('app.desk.gate_closed') }}</p>
+-                    </div>
+-                @endunless
+-
+                 @if ($appointments === [])
+                     <x-ui.empty
+                         icon="○"
+@@ -116,9 +110,14 @@
+                                         @endif
+ 
+                                         <span class="row" style="justify-content: flex-end;">
+-                                            <a class="btn btn-secondary btn-sm"
+-                                               href="{{ route('receipt.show', ['provider' => $provider, 'appointment' => $appointment['id']]) }}"
+-                                               target="_blank" rel="noopener">{{ __('app.receipt.title') }}</a>
++                                            {{-- A receipt is the record of a visit that happened: before the
++                                                 patient arrives there is nothing to print, so the button waits
++                                                 for the check-in. --}}
++                                            @if ($appointment['arrived'])
++                                                <a class="btn btn-secondary btn-sm"
++                                                   href="{{ route('receipt.show', ['provider' => $provider, 'appointment' => $appointment['id']]) }}"
++                                                   target="_blank" rel="noopener">{{ __('app.receipt.title') }}</a>
++                                            @endif
+ 
+                                             @if ($appointment['can_collect'])
+                                                 @if ($collecting === $appointment['id'])
+diff --git a/tests/Feature/Web/ReceptionDeskTest.php b/tests/Feature/Web/ReceptionDeskTest.php
+index 8f74024..b4ba87b 100644
+--- a/tests/Feature/Web/ReceptionDeskTest.php
++++ b/tests/Feature/Web/ReceptionDeskTest.php
+@@ -61,6 +61,33 @@ public function test_checking_in_moves_the_appointment_through_the_state_machine
+         $this->assertSame(1, DB::table('appointment_status_history')->where('appointment_id', $context['appointment'])->count());
+     }
+ 
++    public function test_the_receipt_button_waits_for_the_patient_to_arrive(): void
++    {
++        $context = $this->context();
++
++        // Booked, nobody at the desk yet: there is no visit to receipt.
++        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
++            ->assertOk()
++            ->assertDontSee(__('app.receipt.title'));
++
++        DB::table('appointments')->where('id', $context['appointment'])->update(['status' => 'checked_in']);
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
++            ->assertOk()
++            ->assertSee(__('app.receipt.title'));
++    }
++
++    public function test_the_desk_no_longer_prints_the_kill_switch_on_the_page(): void
++    {
++        $context = $this->context();
++
++        config(['gates.G-06.enabled' => false]);
++
++        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
++            ->assertOk()
++            ->assertDontSee(__('app.desk.gate_closed'));
++    }
++
+     public function test_an_action_on_an_appointment_in_another_branch_is_refused(): void
+     {
+         $context = $this->context();

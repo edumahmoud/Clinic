@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ProviderAccess;
+use App\Support\ProviderSlug;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -27,15 +28,18 @@ final class MedicalRecordAttachments
     /** @var array<int, string> */
     public const ALLOWED_MIME_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
-    private const DISK = 'local';
-
     private const LINK_MINUTES = 5;
+
+    /** Disks whose bytes survive the process that wrote them. */
+    private const DURABLE_DRIVERS = ['s3', 'sftp', 'ftp', 'scp'];
 
     /**
      * @return array<string, mixed>
      */
     public function store(string $providerId, string $recordId, string $actorId, UploadedFile $file): array
     {
+        $this->assertDurableStorage();
+
         $record = $this->record($providerId, $recordId);
 
         if ($this->author($record) !== $actorId) {
@@ -62,7 +66,7 @@ final class MedicalRecordAttachments
         };
         $path = sprintf('medical-records/%s/%s/%s.%s', $providerId, $recordId, $id, $extension);
 
-        Storage::disk(self::DISK)->put($path, (string) file_get_contents($file->getRealPath()));
+        Storage::disk($this->disk())->put($path, (string) file_get_contents($file->getRealPath()));
 
         DB::table('medical_record_attachments')->insert([
             'id' => $id,
@@ -72,7 +76,7 @@ final class MedicalRecordAttachments
             'filename' => mb_substr($file->getClientOriginalName(), 0, 255),
             'mime_type' => $mime,
             'byte_size' => $size,
-            'disk' => self::DISK,
+            'disk' => $this->disk(),
             'path' => $path,
             'checksum_sha256' => hash('sha256', (string) file_get_contents($file->getRealPath())),
             'uploaded_by_user_id' => $actorId,
@@ -133,7 +137,7 @@ final class MedicalRecordAttachments
     }
 
     /**
-     * @return array{path: string, filename: string, mime_type: string}
+     * @return array{path: string, disk: string, filename: string, mime_type: string}
      */
     public function download(string $providerId, string $recordId, string $attachmentId): array
     {
@@ -150,6 +154,7 @@ final class MedicalRecordAttachments
 
         return [
             'path' => $path,
+            'disk' => (string) $row['disk'],
             'filename' => (string) $row['filename'],
             'mime_type' => (string) $row['mime_type'],
         ];
@@ -198,12 +203,43 @@ final class MedicalRecordAttachments
         ];
     }
 
+    /**
+     * The disk the bytes live on.
+     *
+     * Configuration, not a constant: a deployment that keeps its files on object
+     * storage says so once, and nothing else in this class changes.
+     */
+    private function disk(): string
+    {
+        $disk = (string) config('medical.attachments_disk', 'local');
+
+        return $disk === '' ? 'local' : $disk;
+    }
+
+    /**
+     * A clinical document written to a filesystem that dies with the instance is a
+     * document the clinic has lost. In production the disk has to be one that keeps
+     * its bytes; everywhere else a local disk is the convenient answer.
+     */
+    private function assertDurableStorage(): void
+    {
+        if (! app()->isProduction()) {
+            return;
+        }
+
+        $driver = (string) config('filesystems.disks.'.$this->disk().'.driver', '');
+
+        if (! in_array($driver, self::DURABLE_DRIVERS, true)) {
+            throw new MedicalRefused('attachment_storage_not_durable', 503);
+        }
+    }
+
     private function signedUrl(string $providerId, string $recordId, string $attachmentId): string
     {
         return URL::temporarySignedRoute(
             'medical-records.attachments.download',
             now()->addMinutes(self::LINK_MINUTES),
-            ['provider' => $providerId, 'record' => $recordId, 'attachment' => $attachmentId],
+            ['provider' => ProviderSlug::of($providerId), 'record' => $recordId, 'attachment' => $attachmentId],
         );
     }
 

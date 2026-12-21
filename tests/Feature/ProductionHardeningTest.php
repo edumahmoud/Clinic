@@ -20,7 +20,7 @@ final class ProductionHardeningTest extends TestCase
     {
         $this->app->detectEnvironment(static fn (): string => 'production');
 
-        $response = $this->getJson('/');
+        $response = $this->getJson('/health');
 
         $response->assertOk()->assertJsonPath('status', 'ok');
         $this->assertArrayNotHasKey('server_version', (array) $response->json());

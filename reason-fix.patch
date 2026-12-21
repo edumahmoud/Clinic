@@ -1,0 +1,162 @@
+diff --git a/app/Booking/BookingService.php b/app/Booking/BookingService.php
+index 0eab113..daa42f3 100644
+--- a/app/Booking/BookingService.php
++++ b/app/Booking/BookingService.php
+@@ -792,7 +792,11 @@ public function reschedule(
+                     'rescheduled',
+                     $actorUserId,
+                     $actorRole,
+-                    'rescheduled_to:'.$newAppointmentId,
++                    // No machine text here: this row is read back to the patient as the
++                    // reason for the move. Which visit took this one's place is a fact
++                    // the row already carries - `appointments.rescheduled_from_id` on the
++                    // new visit - so the sentence stays empty unless a person writes one.
++                    null,
+                     $correlationId,
+                 );
+ 
+@@ -803,7 +807,7 @@ public function reschedule(
+                     $status,
+                     $actorUserId,
+                     $actorRole,
+-                    'rescheduled_from:'.$appointmentId,
++                    null,
+                     $correlationId,
+                 );
+ 
+diff --git a/app/Http/Controllers/Api/PatientAppointmentController.php b/app/Http/Controllers/Api/PatientAppointmentController.php
+index 3f32dff..3065daa 100644
+--- a/app/Http/Controllers/Api/PatientAppointmentController.php
++++ b/app/Http/Controllers/Api/PatientAppointmentController.php
+@@ -242,6 +242,31 @@ private function appointmentsWithRecord(array $appointmentIds): array
+         return $map;
+     }
+ 
++    /**
++     * The reason for a move, as a person would say it.
++     *
++     * Rows written before this was fixed carry a machine reference -
++     * `rescheduled_to:<uuid>` or `rescheduled_from:<uuid>` - and a patient reading the
++     * card must not be shown an identifier. Which visit replaced which is a field of its
++     * own (`replaced_by_id`), so the sentence is the person's words or nothing.
++     */
++    private function humanReason(mixed $reason): ?string
++    {
++        if (! is_string($reason)) {
++            return null;
++        }
++
++        $text = (string) preg_replace(
++            '/\brescheduled_(?:to|from):[0-9a-fA-F-]{8,}\b/u',
++            '',
++            $reason,
++        );
++
++        $text = trim($text, " \t\n\r\0\x0B:");
++
++        return $text === '' ? null : $text;
++    }
++
+     /**
+      * When each of these visits was moved, and why.
+      *
+@@ -266,7 +291,7 @@ private function rescheduleHistory(array $appointmentIds): array
+             // The last move wins: a visit that was moved twice reads as its latest move.
+             $map[(string) $row->appointment_id] = [
+                 'at' => (string) $row->occurred_at,
+-                'reason' => $row->reason === null ? null : (string) $row->reason,
++                'reason' => $this->humanReason($row->reason),
+             ];
+         }
+ 
+diff --git a/app/Services/ProviderStaff.php b/app/Services/ProviderStaff.php
+index 50ac79a..e54a5eb 100644
+--- a/app/Services/ProviderStaff.php
++++ b/app/Services/ProviderStaff.php
+@@ -95,7 +95,7 @@ public function members(string $providerId): array
+     }
+ 
+     /**
+-     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
++     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
+      * @return array<string, mixed>
+      */
+     public function add(string $providerId, string $actorId, array $attributes): array
+@@ -580,7 +580,7 @@ private function wouldCreateAccount(array $attributes): bool
+      * knowing it. Nothing here can grant platform authority - only a membership and
+      * its role are written.
+      *
+-     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null}  $attributes
++     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null}  $attributes
+      */
+     private function resolveOrCreateUser(array $attributes): string
+     {
+diff --git a/tests/Feature/CashBookingTest.php b/tests/Feature/CashBookingTest.php
+index 7aebccf..b2bc0ce 100644
+--- a/tests/Feature/CashBookingTest.php
++++ b/tests/Feature/CashBookingTest.php
+@@ -139,4 +139,64 @@ public function test_the_booking_details_carry_the_doctor_and_the_same_picture_t
+             ->assertOk()
+             ->assertJsonPath('data.0.doctor_photo_url', 'doctors/photo-1.jpg');
+     }
++
++    public function test_a_machine_reference_never_reaches_the_patient_as_a_reason(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $appointmentId = (string) $this->postJson(
++            '/api/v1/appointments',
++            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
++            ['Idempotency-Key' => 'reason-1'],
++        )->assertCreated()->json('appointment_id');
++
++        // A row written the old way: the identifier of the visit that replaced this one,
++        // inside the sentence the patient reads.
++        DB::table('appointment_status_history')->insert([
++            'id' => (string) \Illuminate\Support\Str::uuid(),
++            'provider_id' => $context['provider'],
++            'appointment_id' => $appointmentId,
++            'from_status' => 'confirmed',
++            'to_status' => 'rescheduled',
++            'reason' => 'rescheduled_to:'.(string) \Illuminate\Support\Str::uuid(),
++            'actor_role' => 'provider',
++            'occurred_at' => now(),
++            'created_at' => now(),
++        ]);
++
++        $reason = $this->getJson('/api/v1/me/appointments/'.$appointmentId)
++            ->assertOk()
++            ->json('appointment.reschedule_reason');
++
++        $this->assertNull($reason, 'A patient must never be shown an identifier as a reason.');
++    }
++
++    public function test_a_reason_a_person_wrote_is_returned_as_written(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $appointmentId = (string) $this->postJson(
++            '/api/v1/appointments',
++            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
++            ['Idempotency-Key' => 'reason-2'],
++        )->assertCreated()->json('appointment_id');
++
++        DB::table('appointment_status_history')->insert([
++            'id' => (string) \Illuminate\Support\Str::uuid(),
++            'provider_id' => $context['provider'],
++            'appointment_id' => $appointmentId,
++            'from_status' => 'confirmed',
++            'to_status' => 'rescheduled',
++            'reason' => 'الدكتور عنده عملية',
++            'actor_role' => 'provider',
++            'occurred_at' => now(),
++            'created_at' => now(),
++        ]);
++
++        $this->getJson('/api/v1/me/appointments/'.$appointmentId)
++            ->assertOk()
++            ->assertJsonPath('appointment.reschedule_reason', 'الدكتور عنده عملية');
++    }
+ }

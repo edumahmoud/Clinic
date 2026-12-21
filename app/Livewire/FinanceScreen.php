@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Reports\ProviderReports;
+use App\Support\Display;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -70,11 +71,33 @@ final class FinanceScreen extends Component
                 ->pluck('name', 'id')
                 ->all();
 
+        // The entries behind the totals, so the screen shows the ledger it reads.
+        $entries = DB::table('payment_transactions as t')
+            ->leftJoin('users as u', 'u.id', '=', 't.actor_user_id')
+            ->where('t.provider_id', $this->provider)
+            ->where('t.occurred_at', '>=', $this->from.' 00:00:00')
+            ->where('t.occurred_at', '<=', $this->to.' 23:59:59')
+            ->orderByDesc('t.occurred_at')
+            ->limit(10)
+            ->get(['t.type', 't.amount_minor', 't.currency', 't.occurred_at', 'u.name as actor_name'])
+            ->map(static fn (object $row): array => [
+                'time' => Display::dateTime((string) $row->occurred_at),
+                'type' => (string) $row->type,
+                'amount' => Display::money((int) $row->amount_minor),
+                'currency' => (string) $row->currency,
+                'actor' => $row->actor_name === null ? '—' : (string) $row->actor_name,
+            ])
+            ->all();
+
         return view('livewire.finance', [
             'totals' => $report['totals'],
             'rows' => $report['rows'],
             'range' => $report['range'],
+            // Read right to left, an unmarked "from – to" shows the end first; the
+            // formatter keeps the two dates in the order the sentence says them.
+            'rangeLabel' => Display::dateRange((string) $report['range']['from'], (string) $report['range']['to']),
             'branchNames' => $branchNames,
+            'entries' => $entries,
         ]);
     }
 }

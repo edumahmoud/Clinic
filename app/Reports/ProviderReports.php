@@ -76,13 +76,39 @@ final class ProviderReports
         ksort($byDay);
         ksort($byDoctor);
 
+        // How many visits were paid for and how many are still owed, counted from the
+        // obligation each visit carries: a report never treats an unpaid visit as money,
+        // and a visit with no obligation at all is `unbilled` rather than owing.
+        $byPaymentState = [];
+        $paymentRows = $this->appointmentRows($providerId, $filters)
+            ->leftJoin('payment_obligations as po', function ($join): void {
+                $join->on('po.appointment_id', '=', 'appointments.id')
+                    ->on('po.provider_id', '=', 'appointments.provider_id');
+            })
+            ->selectRaw("coalesce(po.state, 'unbilled') as payment_state")
+            ->selectRaw('count(distinct appointments.id) as appointments')
+            ->groupByRaw("coalesce(po.state, 'unbilled')")
+            ->get();
+
+        foreach ($paymentRows as $paymentRow) {
+            /** @var array<string, mixed> $paymentCell */
+            $paymentCell = (array) $paymentRow;
+            $byPaymentState[(string) $paymentCell['payment_state']] = (int) $paymentCell['appointments'];
+        }
+
+        ksort($byPaymentState);
+
         return [
             'range' => $this->range($filters, $timezones),
             'filters' => [
                 'branch_id' => $filters['branch_id'] ?? null,
                 'doctor_profile_id' => $filters['doctor_profile_id'] ?? null,
             ],
-            'totals' => ['appointments' => $total, 'by_status' => $byStatus],
+            'totals' => [
+                'appointments' => $total,
+                'by_status' => $byStatus,
+                'by_payment_state' => $byPaymentState,
+            ],
             'by_day' => $byDay,
             'by_doctor' => $byDoctor,
             'rows' => array_values($cells),
@@ -105,23 +131,31 @@ final class ProviderReports
             ->join('payment_obligations as o', function ($join): void {
                 $join->on('o.id', '=', 't.obligation_id')->on('o.provider_id', '=', 't.provider_id');
             })
-            ->join('appointments as a', function ($join): void {
+            // Money may sit on a visit or on a plan item: the item's branch is the
+            // plan's, so a collection is counted at the branch that made it either way.
+            ->leftJoin('appointments as a', function ($join): void {
                 $join->on('a.id', '=', 'o.appointment_id')->on('a.provider_id', '=', 'o.provider_id');
+            })
+            ->leftJoin('treatment_plan_items as pi', function ($join): void {
+                $join->on('pi.id', '=', 'o.plan_item_id')->on('pi.provider_id', '=', 'o.provider_id');
+            })
+            ->leftJoin('treatment_plans as tp', function ($join): void {
+                $join->on('tp.id', '=', 'pi.plan_id')->on('tp.provider_id', '=', 'pi.provider_id');
             })
             ->where('t.provider_id', $providerId)
             ->where('t.occurred_at', '>=', $fromUtc)
             ->where('t.occurred_at', '<', $toUtc)
             ->when(
                 isset($filters['branch_id']),
-                static fn (Builder $query): Builder => $query->where('a.branch_id', $filters['branch_id'])
+                static fn (Builder $query): Builder => $query->whereRaw('coalesce(a.branch_id, tp.branch_id) = ?', [$filters['branch_id']])
             )
             ->selectRaw("date_format(t.occurred_at, '%Y-%m-%d %H') as utc_hour")
-            ->selectRaw('a.branch_id')
+            ->selectRaw('coalesce(a.branch_id, tp.branch_id) as branch_id')
             ->selectRaw('t.currency')
             ->selectRaw('t.type')
             ->selectRaw('sum(t.amount_minor) as amount')
             ->selectRaw('count(*) as entries')
-            ->groupByRaw("date_format(t.occurred_at, '%Y-%m-%d %H'), a.branch_id, t.currency, t.type")
+            ->groupByRaw("date_format(t.occurred_at, '%Y-%m-%d %H'), coalesce(a.branch_id, tp.branch_id), t.currency, t.type")
             ->get();
 
         $periods = [];
@@ -334,17 +368,19 @@ final class ProviderReports
     {
         [$fromUtc, $toUtc] = $this->utcBounds($filters);
 
+        // Every column is qualified: the report queries join the ledger onto this table,
+        // and a bare `provider_id` is ambiguous the moment a second table has one.
         return DB::table('appointments')
-            ->where('provider_id', $providerId)
-            ->where('starts_at', '>=', $fromUtc)
-            ->where('starts_at', '<', $toUtc)
+            ->where('appointments.provider_id', $providerId)
+            ->where('appointments.starts_at', '>=', $fromUtc)
+            ->where('appointments.starts_at', '<', $toUtc)
             ->when(
                 isset($filters['branch_id']),
-                static fn (Builder $query): Builder => $query->where('branch_id', $filters['branch_id'])
+                static fn (Builder $query): Builder => $query->where('appointments.branch_id', $filters['branch_id'])
             )
             ->when(
                 isset($filters['doctor_profile_id']),
-                static fn (Builder $query): Builder => $query->where('doctor_profile_id', $filters['doctor_profile_id'])
+                static fn (Builder $query): Builder => $query->where('appointments.doctor_profile_id', $filters['doctor_profile_id'])
             );
     }
 }

@@ -1,60 +1,144 @@
 <div>
-    <div class="card">
-        <h1>{{ __('app.workspace') }}</h1>
-        <p class="muted">{{ __('app.workspace_hint') }}</p>
+    <x-shell
+        :heading="__('app.workspace')"
+        :sub="__('app.workspace_hint')"
+    >
+        <x-slot:actions>
+            @if ($deskRoute !== null)
+                <a class="btn btn-primary" href="{{ $deskRoute }}">{{ __('app.open_desk') }}</a>
+            @endif
+        </x-slot:actions>
 
-        @if ($entries === [])
-            <p class="empty">{{ __('app.no_workspace') }}</p>
+        @if ($cards === [])
+            <div class="card">
+                <x-ui.empty
+                    icon="!"
+                    :title="__('app.no_workspace')"
+                    :text="__('app.auth.need_account')"
+                />
+            </div>
         @else
-            <table>
-                <thead>
-                    <tr>
-                        <th>{{ __('app.provider') }}</th>
-                        <th>{{ __('app.branch') }}</th>
-                        <th>{{ __('app.role') }}</th>
-                        <th>{{ __('app.status') }}</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($entries as $entry)
-                        <tr wire:key="entry-{{ $entry['membership_id'] }}-{{ $entry['branch_id'] ?? 'all' }}">
-                            <td>{{ $entry['provider_name'] }}</td>
-                            <td>{{ $entry['branch_name'] ?? __('app.all_branches') }}</td>
-                            <td>
-                                @foreach ($entry['roles'] as $role)
-                                    <span class="badge">{{ __('app.roles.'.$role) }}</span>
+            <div class="stats">
+                <x-ui.stat :label="__('app.today.appointments')" :value="\App\Support\Display::number($stats['today'])" :foot="__('app.today.appointments_foot')" />
+                <x-ui.stat :label="__('app.today.waiting')" :value="\App\Support\Display::number($stats['waiting'])" :foot="__('app.today.waiting_foot')" />
+                <x-ui.stat :label="__('app.today.notes')" :value="\App\Support\Display::number($stats['notes'])" :foot="__('app.today.notes_foot')" />
+                <x-ui.stat :label="__('app.today.done')" :value="\App\Support\Display::number($stats['done'])" :foot="__('app.today.done_foot')" />
+            </div>
+
+            {{-- The team at a glance: how many, and how many are working. --}}
+            <div class="stats">
+                <x-ui.stat :label="__('app.team_stats.doctors')" :value="\App\Support\Display::number($team['doctors']['total'])" :foot="__('app.team_stats.doctors_foot', ['active' => \App\Support\Display::number($team['doctors']['active'])])" />
+                <x-ui.stat :label="__('app.team_stats.staff')" :value="\App\Support\Display::number($team['staff']['total'])" :foot="__('app.team_stats.staff_foot', ['active' => \App\Support\Display::number($team['staff']['active'])])" />
+            </div>
+
+            <div class="split">
+                <div class="stack">
+                    @foreach ($cards as $card)
+                        <article class="card workspace-card" wire:key="card-{{ $card['key'] }}">
+                            <div class="top">
+                                <span class="mark">{{ mb_substr($card['provider_name'], 0, 1) }}</span>
+                                <div>
+                                    <h2>{{ $card['provider_name'] }}</h2>
+                                    <p class="meta">
+                                        {{ $card['branch_name'] ?? __('app.all_branches') }}
+                                        @if ($card['place'] !== null) · {{ $card['place'] }} @endif
+                                    </p>
+                                </div>
+                                <span style="margin-inline-start:auto;">
+                                    <x-ui.badge :variant="$card['status'] === 'active' ? 'ok' : 'warn'">
+                                        {{ __('app.statuses.'.$card['status']) }}
+                                    </x-ui.badge>
+                                </span>
+                            </div>
+
+                            <div class="row wrap">
+                                @foreach ($card['roles'] as $role)
+                                    <span class="chip">{{ __('app.roles.'.$role) }}</span>
                                 @endforeach
-                            </td>
-                            <td>
-                                <span class="badge">{{ __('app.statuses.'.$entry['membership_status']) }}</span>
-                            </td>
-                            <td class="row">
-                                @if (in_array('operations', $entry['capabilities'], true) || in_array('provider_supervisor', $entry['roles'], true))
-                                    <a href="{{ route('desk', ['provider' => $entry['provider_id'], 'branch' => $entry['branch_id']]) }}">
-                                        {{ __('app.open_desk') }}
-                                    </a>
+                            </div>
+
+                            <div class="row wrap">
+                                @if (in_array('operations', $card['capabilities'], true) || in_array('provider_supervisor', $card['roles'], true))
+                                    <a class="btn btn-primary btn-sm" href="{{ $card['desk_route'] }}">{{ __('app.open_desk') }}</a>
                                 @endif
-                                @if (in_array('doctor', $entry['roles'], true))
-                                    <a href="{{ route('doctor.panel', ['provider' => $entry['provider_id']]) }}">
-                                        {{ __('app.doctor.title') }}
-                                    </a>
+                                @if (in_array('provider_supervisor', $card['roles'], true))
+                                    <a class="btn btn-secondary btn-sm" href="{{ $card['admin_route'] }}">{{ __('app.admin.title') }}</a>
                                 @endif
-                                @if (in_array('provider_supervisor', $entry['roles'], true))
-                                    <a href="{{ route('admin', ['provider' => $entry['provider_id']]) }}">
-                                        {{ __('app.admin.title') }}
-                                    </a>
+                                @if (in_array('doctor', $card['roles'], true))
+                                    <a class="btn btn-secondary btn-sm" href="{{ $card['doctor_route'] }}">{{ __('app.doctor.title') }}</a>
                                 @endif
-                                @if (in_array('reports', $entry['capabilities'], true) || in_array('finance', $entry['capabilities'], true) || in_array('provider_supervisor', $entry['roles'], true))
-                                    <a href="{{ route('finance', ['provider' => $entry['provider_id'], 'branch' => $entry['branch_id']]) }}">
-                                        {{ __('app.finance.title') }}
-                                    </a>
+                                @if (in_array('reports', $card['capabilities'], true) || in_array('finance', $card['capabilities'], true) || in_array('provider_supervisor', $card['roles'], true))
+                                    <a class="btn btn-secondary btn-sm" href="{{ $card['finance_route'] }}">{{ __('app.finance.title') }}</a>
                                 @endif
-                            </td>
-                        </tr>
+                            </div>
+                        </article>
                     @endforeach
-                </tbody>
-            </table>
+                </div>
+
+                <aside class="stack">
+                    <div class="card">
+                        <div class="card-head"><h2>{{ __('app.next_steps.title') }}</h2></div>
+                        <div class="card-body">
+                            @if ($nextSteps === [])
+                                <p class="muted small">{{ __('app.next_steps.done') }}</p>
+                            @else
+                                <div class="next-list">
+                                    @foreach ($nextSteps as $step)
+                                        <div class="next-item">
+                                            <span class="n">{{ \App\Support\Display::number($loop->iteration) }}</span>
+                                            <div>
+                                                <p>{{ $step['title'] }}</p>
+                                                <small>{{ $step['note'] }}</small>
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+                            <div style="margin-top: var(--s4);">
+                                <a class="btn btn-ghost btn-sm" href="{{ $cards[0]['admin_route'] }}">{{ __('app.next_steps.open_admin') }} ←</a>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+            </div>
+
+            <div class="card">
+                <div class="card-head">
+                    <h2>{{ __('app.today.latest') }}</h2>
+                </div>
+
+                @if ($latest === [])
+                    <div class="card-body">
+                        <p class="muted small">{{ __('app.today.latest_empty') }}</p>
+                    </div>
+                @else
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>{{ __('app.desk.time') }}</th>
+                                <th>{{ __('app.today.event') }}</th>
+                                <th>{{ __('app.desk.branch') }}</th>
+                                <th>{{ __('app.today.by') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($latest as $row)
+                                <tr wire:key="latest-{{ $loop->index }}">
+                                    <td class="num nowrap">{{ $row['time'] }}</td>
+                                    <td>
+                                        {{ __('app.appointment_status.'.$row['status']) }}
+                                        @if ($row['patient'] !== null)
+                                            — {{ $row['patient'] }}
+                                        @endif
+                                    </td>
+                                    <td>{{ $row['branch'] ?? '—' }}</td>
+                                    <td>{{ $row['actor'] ?? '—' }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @endif
+            </div>
         @endif
-    </div>
+    </x-shell>
 </div>

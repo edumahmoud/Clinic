@@ -1,0 +1,182 @@
+diff --git a/app/Livewire/ClinicAdmin.php b/app/Livewire/ClinicAdmin.php
+index 57f9a43..0c04d07 100644
+--- a/app/Livewire/ClinicAdmin.php
++++ b/app/Livewire/ClinicAdmin.php
+@@ -104,6 +104,14 @@ final class ClinicAdmin extends Component
+     #[Validate('nullable|string|digits_between:4,60')]
+     public string $editLicense = '';
+ 
++    /**
++     * What this member may open, as the manager sets it. The service decides whether the
++     * manager may hand any of it out; the screen only shows the list.
++     *
++     * @var array<int, string>
++     */
++    public array $editCapabilities = [];
++
+     /** The member whose suspension is waiting for a second click. */
+     public ?string $confirmingSuspend = null;
+ 
+@@ -350,11 +358,13 @@ public function startEdit(string $membershipId, ProviderStaff $staff): void
+         $this->editName = (string) ($member['user']['name'] ?? '');
+         $this->editEmail = (string) ($member['user']['email'] ?? '');
+         $this->editLicense = (string) ($member['license'] ?? '');
++        $this->editCapabilities = array_values(array_map('strval', (array) ($member['capabilities'] ?? [])));
+     }
+ 
+     public function cancelEdit(): void
+     {
+         $this->editing = null;
++        $this->editCapabilities = [];
+         $this->resetValidation();
+     }
+ 
+@@ -387,12 +397,22 @@ public function saveEdit(ProviderStaff $staff): void
+         $before = $staff->member($this->provider, $this->editing);
+         $license = trim($this->editLicense);
+ 
++        // Your own grants are not yours to change: the service refuses it, so the screen
++        // does not send them and a manager can still correct their own name.
++        $isSelf = (string) ($before['user']['id'] ?? '') === (string) $user->id;
++
++        $attributes = [
++            'name' => $this->editName,
++            'email' => $this->editEmail,
++            'license' => $license === '' ? null : $license,
++        ];
++
++        if (! $isSelf) {
++            $attributes['capabilities'] = array_values(array_unique($this->editCapabilities));
++        }
++
+         try {
+-            $staff->update($this->provider, $this->editing, (string) $user->id, [
+-                'name' => $this->editName,
+-                'email' => $this->editEmail,
+-                'license' => $license === '' ? null : $license,
+-            ]);
++            $staff->update($this->provider, $this->editing, (string) $user->id, $attributes);
+         } catch (StaffRefused $refused) {
+             $this->refusal = __('app.admin.member_refusals.'.$refused->reason);
+ 
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index f86db99..cae6436 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -48,6 +48,14 @@
+         'by' => 'بواسطة',
+         'patient' => 'المريض',
+     ],
++    'capabilities' => [
++        'operations' => 'الاستقبال والجدول',
++        'finance' => 'التحصيل',
++        'clinical' => 'السجل الطبي',
++        'staff' => 'إدارة الفريق',
++        'reports' => 'التقارير',
++        'collection' => 'التحصيل المالي',
++    ],
+     'platform_bootstrap' => [
+         'title' => 'أول حساب للمنصة',
+         'hint' => 'الحساب الأول لمدير المنصة. الصفحة دي بتقفل نفسها أول ما يبقى فيه مدير منصة.',
+@@ -300,6 +308,7 @@
+         'password_reset_once' => 'سلّمه للعضو بنفسك. أول دخول هيطلب منه يغيّره، ومش هيتعرض تاني هنا.',
+         'password_reset_done' => 'تمام، سجّلته',
+         'edit_member' => 'تعديل',
++        'capabilities' => 'الصلاحيات',
+         'edit_hint' => 'صحّح الاسم أو البريد أو رقم النقابة. البريد لازم يبقى لحساب واحد بس.',
+         'save_changes' => 'حفظ التعديل',
+         'cancel' => 'إلغاء',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index a1f2f2f..c0064dd 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -48,6 +48,14 @@
+         'by' => 'By',
+         'patient' => 'Patient',
+     ],
++    'capabilities' => [
++        'operations' => 'Desk and schedule',
++        'finance' => 'Taking money',
++        'clinical' => 'Medical record',
++        'staff' => 'Managing the team',
++        'reports' => 'Reports',
++        'collection' => 'Financial collection',
++    ],
+     'platform_bootstrap' => [
+         'title' => 'The first platform account',
+         'hint' => 'The first platform administrator. This page closes itself as soon as one exists.',
+@@ -299,6 +307,7 @@
+         'password_reset_once' => 'Hand it over in person. The member replaces it at first sign-in, and it is not shown here again.',
+         'password_reset_done' => 'Recorded',
+         'edit_member' => 'Edit',
++        'capabilities' => 'Permissions',
+         'edit_hint' => 'Correct the name, the address or the syndicate number. An address belongs to one account only.',
+         'save_changes' => 'Save the change',
+         'cancel' => 'Cancel',
+diff --git a/resources/views/livewire/clinic-admin.blade.php b/resources/views/livewire/clinic-admin.blade.php
+index 27214b5..4b1d1f2 100644
+--- a/resources/views/livewire/clinic-admin.blade.php
++++ b/resources/views/livewire/clinic-admin.blade.php
+@@ -224,6 +224,9 @@
+                                         @foreach (($member['roles'] ?? []) as $role)
+                                             <span class="chip">{{ __('app.roles.'.$role) }}</span>
+                                         @endforeach
++                                        @foreach (($member['capabilities'] ?? []) as $capability)
++                                            <span class="chip">{{ __('app.capabilities.'.$capability) }}</span>
++                                        @endforeach
+                                     </span>
+                                 </td>
+                                 <td>
+@@ -280,6 +283,17 @@
+                             <input id="editLicense" type="text" dir="ltr" wire:model="editLicense">
+                             @error('editLicense') <span class="error">{{ $message }}</span> @enderror
+                         </div>
++                        <div class="field">
++                            <label>{{ __('app.admin.capabilities') }}</label>
++                            <span class="row wrap">
++                                @foreach (['operations', 'finance', 'collection', 'clinical', 'reports', 'staff'] as $capability)
++                                    <label class="chip" style="cursor:pointer;">
++                                        <input type="checkbox" value="{{ $capability }}" wire:model="editCapabilities">
++                                        {{ __('app.capabilities.'.$capability) }}
++                                    </label>
++                                @endforeach
++                            </span>
++                        </div>
+                         <button type="submit" class="btn" data-guard wire:target="saveEdit">{{ __('app.admin.save_changes') }}</button>
+                         <button type="button" class="btn btn-secondary" wire:click="cancelEdit">{{ __('app.admin.cancel') }}</button>
+                     </div>
+diff --git a/tests/Feature/Web/ClinicAdminTest.php b/tests/Feature/Web/ClinicAdminTest.php
+index 0938259..72a2f64 100644
+--- a/tests/Feature/Web/ClinicAdminTest.php
++++ b/tests/Feature/Web/ClinicAdminTest.php
+@@ -427,4 +427,30 @@ public function test_suspending_a_doctor_closes_their_offerings_and_asks_the_pat
+         $this->assertSame('confirmed', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+         $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.needs_reschedule')->count());
+     }
++
++    public function test_the_manager_sets_what_a_member_may_open(): void
++    {
++        $provider = $this->makeProvider();
++        $member = $this->makeUser();
++        $membershipId = $this->makeMembership($provider, $member);
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            ->call('startEdit', $membershipId)
++            ->set('editCapabilities', ['operations', 'collection'])
++            ->call('saveEdit')
++            ->assertSet('refusal', null)
++            ->assertSee(__('app.admin.member_saved'));
++
++        $capabilities = DB::table('provider_capability_assignments')
++            ->where('membership_id', $membershipId)
++            ->where('status', 'active')
++            ->pluck('capability')
++            ->all();
++
++        sort($capabilities);
++
++        $this->assertSame(['collection', 'operations'], $capabilities);
++    }
++
+ }

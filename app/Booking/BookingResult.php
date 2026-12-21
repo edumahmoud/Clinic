@@ -28,6 +28,26 @@ final readonly class BookingResult
         'no_show',
     ];
 
+    /**
+     * The refusals a patient can act on.
+     *
+     * The words live in the language files, not here: the app, the web and the desk all
+     * read the same key, and the patient reads فصحى or the dialect they chose.
+     */
+    private const SPOKEN = [
+        'slot_in_the_past',
+        'slot_already_reserved',
+        'slot_not_open',
+        'slot_not_found',
+        'doctor_busy',
+        'lock_wait_timeout',
+        'deadlock',
+        'daily_limit_reached',
+        'offering_not_found',
+        'offering_not_bookable',
+        'service_requires_doctor',
+    ];
+
     public function __construct(
         public string $status,
         public ?string $appointmentId = null,
@@ -42,10 +62,25 @@ final readonly class BookingResult
         return in_array($this->status, self::SUCCESS_STATUSES, true);
     }
 
+    /** What the app shows under the refusal, when the reason has words. */
+    public function message(): ?string
+    {
+        if ($this->reason === null || ! in_array($this->reason, self::SPOKEN, true)) {
+            return null;
+        }
+
+        $key = 'app.booking.refusals.'.$this->reason;
+        $said = __($key);
+
+        return $said === $key ? null : $said;
+    }
+
     public function httpStatus(): int
     {
         if (! $this->isSuccess()) {
-            return 409;
+            // A slot whose time has passed is the caller sending a stale time, not a
+            // race with another booking: 422 says "your input is wrong", not "try again".
+            return $this->reason === 'slot_in_the_past' ? 422 : 409;
         }
 
         if ($this->replayed || ! $this->created) {

@@ -1,0 +1,43 @@
+diff --git a/app/Support/ShellContext.php b/app/Support/ShellContext.php
+index 907a3ff..438d7da 100644
+--- a/app/Support/ShellContext.php
++++ b/app/Support/ShellContext.php
+@@ -152,7 +152,8 @@ public static function nav(string $userId, ?string $providerId, ?string $branchI
+             // under anything else, and no URL carries the clinic's id.
+             $admin[] = [
+                 'label' => __('app.nav.settings_clinic'),
+-                'icon' => 'clinic',
++                // Sliders: the clinic's settings, drawn the way a setting is drawn.
++                'icon' => 'settings',
+                 'route' => route('settings'),
+                 'active' => request()->routeIs('settings'),
+             ];
+diff --git a/tests/Feature/Web/ClinicAdminTest.php b/tests/Feature/Web/ClinicAdminTest.php
+index aefb459..22b9dc5 100644
+--- a/tests/Feature/Web/ClinicAdminTest.php
++++ b/tests/Feature/Web/ClinicAdminTest.php
+@@ -228,6 +228,24 @@ public function test_an_address_with_no_account_is_refused_when_no_password_is_t
+         $this->assertSame(0, DB::table('users')->where('email', 'nobody@example.test')->count());
+     }
+ 
++    public function test_the_licence_field_is_a_doctors_field_and_empties_when_the_role_changes(): void
++    {
++        $provider = $this->makeProvider();
++        $this->actingAs(User::query()->findOrFail($this->supervisorFor($provider)));
++
++        Livewire::test(ClinicAdmin::class, ['provider' => $provider])
++            // A doctor is asked for the licence the clinic registers them under.
++            ->set('memberRole', 'doctor')
++            ->assertSee('id="memberLicense"', false)
++            ->set('memberLicense', '123456')
++            ->assertSet('memberLicense', '123456')
++            // A receptionist is not: the field goes, and the number typed for the
++            // doctor does not travel with the role.
++            ->set('memberRole', 'booking_employee')
++            ->assertDontSee('id="memberLicense"', false)
++            ->assertSet('memberLicense', '');
++    }
++
+     private function supervisorFor(string $providerId): string
+     {
+         $userId = $this->makeUser();

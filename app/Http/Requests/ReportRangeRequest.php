@@ -45,7 +45,7 @@ final class ReportRangeRequest extends FormRequest
                 $to = (string) $this->input('to', '');
 
                 if ($from !== '' && $to !== '' && $to < $from) {
-                    $validator->errors()->add('to', 'The end of the range cannot be before its start.');
+                    $validator->errors()->add('to', __('errors.range_end_before_start'));
                 }
             },
         ];

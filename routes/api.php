@@ -2,31 +2,47 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\AccountOnboardingController;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CheckInController;
+use App\Http\Controllers\Api\DoctorAppointmentController;
+use App\Http\Controllers\Api\DoctorAvailabilityController;
+use App\Http\Controllers\Api\DoctorPhotoController;
+use App\Http\Controllers\Api\Internal\DeliveryFlushController;
 use App\Http\Controllers\Api\MarketplaceController;
+use App\Http\Controllers\Api\MedicalOrderController;
 use App\Http\Controllers\Api\MedicalRecordAttachmentController;
 use App\Http\Controllers\Api\MedicalRecordController;
+use App\Http\Controllers\Api\MeDoctorDiaryController;
 use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
+use App\Http\Controllers\Api\PatientAuthController;
+use App\Http\Controllers\Api\PatientProfileController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ProviderAppointmentController;
+use App\Http\Controllers\Api\ProviderBroadcastController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
+use App\Http\Controllers\Api\ProviderLogoController;
+use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
 use App\Http\Controllers\Api\ProviderStaffController;
+use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\ScheduleEditController;
+use App\Http\Controllers\Api\ServicePhotoController;
+use App\Http\Controllers\Api\TreatmentPlanController;
+use App\Http\Middleware\ResolveCentreSlug;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -36,16 +52,62 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::prefix('v1')->group(function (): void {
+    // The outbox is drained from outside any patient's request: the platform's cron
+    // calls this every minute with the shared token. No session, no bearer of a user.
+    Route::match(['get', 'post'], 'internal/deliveries/flush', DeliveryFlushController::class)
+        ->name('internal.deliveries.flush');
+
     Route::middleware('throttle:auth')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('auth/token', [AuthController::class, 'token'])->name('auth.token');
+
+        // Patients sign in with their phone and a one-time code: no password exists
+        // for a patient account, and the token this returns is the same one every
+        // other route accepts.
+        Route::post('auth/patient/code', [PatientAuthController::class, 'requestCode'])->name('auth.patient.code');
+        Route::post('auth/patient/verify', [PatientAuthController::class, 'verifyCode'])->name('auth.patient.verify');
+
+        // What became of a code the client was told to expect, by the id it was given.
+        Route::get('auth/patient/delivery-status', [PatientAuthController::class, 'deliveryStatus'])
+            ->name('auth.patient.delivery-status');
+
+        // A patient creates their own account: a name, a number and a password. This
+        // is the one door that answers whether a number is already registered, so it
+        // carries a tighter limit of its own on top of the group's.
+        // Registering is two steps: the number asks for a code, and the code creates
+        // the account. The first step is the one that answers whether a number is
+        // already registered, so it carries a tighter limit of its own on top of the
+        // group's; the second proves the number before anything is written.
+        Route::post('auth/patient/register', [PatientAuthController::class, 'register'])
+            ->middleware('throttle:patient-register')
+            ->name('auth.patient.register');
+        Route::post('auth/patient/register/verify', [PatientAuthController::class, 'registerVerify'])
+            ->middleware('throttle:patient-register')
+            ->name('auth.patient.register.verify');
+
+        // The first sign-in of an account somebody else created: the number proves
+        // itself, then the holder sets a password of their own. The account stays held
+        // on this flow until both are done, which `password.fresh` enforces below.
+        // The group's own limit is enough: the code itself is rate-limited per number
+        // inside PatientLogin, which is the count that matters here.
+        Route::post('auth/onboarding/code', [AccountOnboardingController::class, 'requestCode'])
+            ->name('auth.onboarding.code');
+        Route::post('auth/onboarding/verify', [AccountOnboardingController::class, 'verify'])
+            ->name('auth.onboarding.verify');
+
+        // The same account, back again with the password it chose. No email is
+        // involved: a patient's identity is the number the clinic will call.
+        Route::post('auth/patient/login', [PatientAuthController::class, 'passwordLogin'])
+            ->name('auth.patient.login');
     });
 
     // A signed link is the whole authorisation for this one route: it is minted for a
     // reader who may already see the record, and it expires in minutes.
+    // The link names the centre by its slug; the controller reads the id, so the slug
+    // is resolved on this route alone rather than across the whole API.
     Route::get('providers/{provider}/medical-records/{record}/attachments/{attachment}/download', [MedicalRecordAttachmentController::class, 'download'])
-        ->middleware('signed')
+        ->middleware(['signed', ResolveCentreSlug::class])
         ->name('medical-records.attachments.download');
 
     // Redeeming a QR pass. The pass is the credential: it belongs to one appointment,
@@ -58,13 +120,56 @@ Route::prefix('v1')->group(function (): void {
     // The gateway's callback. It carries no session and no token: the signature over
     // the body is what authenticates it, and it is checked before anything is read.
     // Not gated: closing G-01 must not strand a payment that was already started.
+    // A patient's picture. Public because an image widget loads a URL without a token:
+    // the URL carries the patient's own unguessable id and answers with the picture and
+    // nothing else. It is served by the application, not by the host's file path, so it
+    // answers the same on every deployment.
+    // The centre's logo: one public URL, versioned by the bytes, so every surface that
+    // draws the logo draws the current one.
+    Route::get('providers/{provider}/logo', [ProviderLogoController::class, 'show'])
+        ->name('providers.logo.show');
+
+    // A doctor's face, for the patient choosing them: public and versioned by the bytes,
+    // the same shape as the centre's logo, because the marketplace draws it before a
+    // patient signs in.
+    Route::get('doctors/{doctor}/photo', [DoctorPhotoController::class, 'show'])
+        ->middleware('throttle:120,1')
+        ->name('doctors.photo.show');
+
+    // A service's picture, for the same reason and in the same shape: public, because an
+    // image loads before anyone signs in, and versioned by the bytes so a changed picture
+    // is a changed address.
+    Route::get('services/{service}/photo', [ServicePhotoController::class, 'show'])
+        ->middleware('throttle:120,1')
+        ->name('services.photo.show');
+
+    Route::get('patients/{patient}/photo', [PatientProfileController::class, 'showPhoto'])
+        ->middleware('throttle:120,1')
+        ->name('patients.photo.show');
+
     Route::post('payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])
         ->middleware('throttle:120,1')
         ->name('payments.webhook');
 
+    // The step that sets the password is reachable while the account is held - it is
+    // the way out of the hold - and it is the only route outside `password.fresh` that
+    // is. It enforces the steps it still owes for itself.
     Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
+        Route::post('auth/onboarding/password', [AccountOnboardingController::class, 'setPassword'])
+            ->name('auth.onboarding.password');
+    });
+
+    // `password.fresh` holds an account created with an administrator's temporary
+    // password to the one route that replaces it; every other route in this group
+    // answers 403 until it is. The route that clears it, the two that end or describe
+    // the session, are exempt by name inside the middleware.
+    Route::middleware(['auth:sanctum', 'account.active', 'password.fresh'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
+        Route::patch('auth/me/preferences', [AuthController::class, 'updatePreferences'])
+            ->middleware('throttle:30,1')
+            ->name('auth.me.preferences.update');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        Route::post('auth/password', [AuthController::class, 'changePassword'])->name('auth.password');
 
         // Platform operations: an account-level grant, never a provider membership.
         Route::middleware('platform.admin')->prefix('platform')->group(function (): void {
@@ -81,15 +186,65 @@ Route::prefix('v1')->group(function (): void {
 
         Route::middleware('provider.access')->group(function (): void {
             Route::get('providers/{provider}', [ProviderController::class, 'show'])->name('providers.show');
+            // The centre's own settings: its name and its logo. Supervisor only, and additive -
+            // the public logo read above is what every surface draws.
+            Route::patch('providers/{provider}', [ProviderController::class, 'update'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.update');
+            Route::post('providers/{provider}/logo', [ProviderLogoController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.logo.store');
+
+            // The centre's price offers: the same rules the clinic's own screen applies, said once
+            // more for the web. Supervisor only, and every write is audited.
+            Route::get('providers/{provider}/offers', [ProviderOffersController::class, 'index'])
+                ->middleware('provider.staff')
+                ->name('providers.offers.index');
+            Route::post('providers/{provider}/offers', [ProviderOffersController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.offers.store');
+            Route::patch('providers/{provider}/offers/{offer}', [ProviderOffersController::class, 'update'])
+                ->middleware(['provider.staff', 'throttle:30,1'])
+                ->name('providers.offers.update');
+
+            // A message the centre writes to an audience it chooses. The count is answered first,
+            // so the sender confirms how many people the message reaches before it is sent.
+            Route::get('providers/{provider}/broadcast/audience', [ProviderBroadcastController::class, 'audience'])
+                ->middleware('provider.staff')
+                ->name('providers.broadcast.audience');
+            Route::post('providers/{provider}/broadcast', [ProviderBroadcastController::class, 'store'])
+                ->middleware(['provider.staff', 'throttle:10,1'])
+                ->name('providers.broadcast.store');
+
             Route::get('providers/{provider}/services', [CatalogueController::class, 'index'])
                 ->name('providers.services.index');
             Route::get('providers/{provider}/doctors/{doctor}/schedule', [ScheduleController::class, 'show'])
                 ->name('providers.doctors.schedule');
+
+            // The doctor's week as the clinic reads it: which days, which window on each,
+            // and how long a visit is. The same rules the slots are generated from.
+            Route::get('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'show'])
+                ->name('providers.doctors.availability.show');
+            // Writing a doctor's week is the clinic's work, not the doctor's: the same
+            // `staff` door the publish route keeps. Reading stays open to the member.
+            Route::put('providers/{provider}/doctors/{doctor}/availability', [DoctorAvailabilityController::class, 'update'])
+                ->middleware(['provider.capability:staff', 'throttle:30,1'])
+                ->name('providers.doctors.availability.update');
             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
                 ->name('providers.availability');
             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])
                 ->middleware('provider.capability:operations')
                 ->name('providers.appointments.index');
+            // One visit, for the screen behind a row on the desk's list.
+            // The branch rule lives in the controller, because the grant that opens a
+            // visit is the one on that visit's own branch, not a provider-wide one.
+            Route::get('providers/{provider}/appointments/{appointment}', [ProviderAppointmentController::class, 'show'])
+                ->name('providers.appointments.show');
+            // What the desk owes the visit, read before it collects: the amount, what is
+            // already paid, and what is left. Additive; the patient's own read is separate.
+            Route::get('providers/{provider}/appointments/{appointment}/obligation', [PaymentController::class, 'showForStaff'])
+                ->middleware('provider.capability:finance')
+                ->name('providers.appointments.obligation');
             Route::post('providers/{provider}/obligations/{obligation}/payments', [PaymentController::class, 'pay'])
                 ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.payments');
@@ -128,9 +283,22 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.medical-record.store');
             Route::get('providers/{provider}/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForStaff'])
                 ->name('providers.medical-record.show');
+
+            // What the doctor asked the patient to do next: a lab test, an image, a
+            // procedure. Written by the visit's doctor or the clinical capability, read
+            // by the same people, and the patient reads the visible ones.
+            Route::get('providers/{provider}/appointments/{appointment}/orders', [MedicalOrderController::class, 'index'])
+                ->name('providers.medical-orders.index');
+            Route::post('providers/{provider}/appointments/{appointment}/orders', [MedicalOrderController::class, 'store'])
+                ->name('providers.medical-orders.store');
             Route::post('providers/{provider}/medical-records/{record}/corrections', [MedicalRecordController::class, 'correct'])
                 ->middleware('gate:G-05')
                 ->name('providers.medical-record.correct');
+
+            // The receipt for one visit: the same numbers the counter prints, for the
+            // app that draws its own. Money is the gate, on the visit's branch.
+            Route::get('providers/{provider}/appointments/{appointment}/receipt', [ReceiptController::class, 'show'])
+                ->name('providers.receipt.show');
 
             // Attachments: the author uploads and deletes, readers read, and the bytes
             // leave through a signed link that expires in minutes.
@@ -165,6 +333,15 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/branches', [ProviderCatalogueController::class, 'indexBranches'])
                 ->name('providers.branches.index');
 
+            // One answer for the app's screens: services, categories, specialities,
+            // doctors and branches together, so a screen is one request.
+            Route::get('providers/{provider}/catalogue', [ProviderCatalogueController::class, 'catalogue'])
+                ->name('providers.catalogue.show');
+
+            // The centre's own categories, with how many services sit in each.
+            Route::get('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'indexCategories'])
+                ->name('providers.service-categories.index');
+
             Route::middleware('provider.audit')->group(function (): void {
                 Route::get('providers/{provider}/audit-log', [AuditLogController::class, 'index'])
                     ->name('providers.audit-log');
@@ -175,6 +352,10 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.branches.store');
                 Route::patch('providers/{provider}/branches/{branch}', [ProviderCatalogueController::class, 'updateBranch'])
                     ->name('providers.branches.update');
+                Route::post('providers/{provider}/service-categories', [ProviderCatalogueController::class, 'storeCategory'])
+                    ->name('providers.service-categories.store');
+                Route::patch('providers/{provider}/service-categories/{category}', [ProviderCatalogueController::class, 'updateCategory'])
+                    ->name('providers.service-categories.update');
                 Route::post('providers/{provider}/services', [ProviderCatalogueController::class, 'storeService'])
                     ->name('providers.services.store');
                 Route::patch('providers/{provider}/services/{service}', [ProviderCatalogueController::class, 'updateService'])
@@ -198,6 +379,18 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('provider.capability:operations')
                 ->name('providers.patients.index');
 
+            // A walk-in the centre has never seen: the desk registers the record, then
+            // books the visit on it. The record carries no login, so the patient can
+            // claim it later from the app; the staff member is the recorded actor.
+            Route::post('providers/{provider}/patients', [ProviderPatientController::class, 'store'])
+                ->middleware(['provider.capability:operations', 'throttle:30,1'])
+                ->name('providers.patients.store');
+
+            // The explicit link: the desk has checked who the person is, and says so.
+            Route::post('providers/{provider}/patients/link', [ProviderPatientController::class, 'link'])
+                ->middleware(['provider.capability:operations', 'throttle:30,1'])
+                ->name('providers.patients.link');
+
             // Staff management: supervisor only, on top of active membership, and rate
             // limited because adding a member answers whether an address has an account
             // (P23-08): a throttle is the interim bound until invitations exist.
@@ -212,6 +405,8 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.members.suspend');
                 Route::post('providers/{provider}/members/{membership}/activate', [ProviderStaffController::class, 'activate'])
                     ->name('providers.members.activate');
+                Route::post('providers/{provider}/members/{membership}/reset-password', [ProviderStaffController::class, 'resetPassword'])
+                    ->name('providers.members.reset-password');
             });
         });
 
@@ -220,6 +415,17 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers', [MarketplaceController::class, 'providers'])->name('marketplace.providers');
             Route::get('providers/{provider}/offerings', [MarketplaceController::class, 'offerings'])
                 ->name('marketplace.offerings');
+            Route::get('providers/{provider}/categories', [MarketplaceController::class, 'categories'])
+                ->name('marketplace.categories');
+            // The centre's specialities, with the doctors behind each one: a patient picks
+            // a speciality before a doctor, and the count is what makes a list a choice.
+            Route::get('providers/{provider}/specialties', [MarketplaceController::class, 'specialties'])
+                ->name('marketplace.specialties');
+            // The branches a patient picks between before booking. The catalogue's own
+            // branches route needs a membership in the centre, which a patient has not
+            // got: this is the same shape for the person booking.
+            Route::get('providers/{provider}/branches', [MarketplaceController::class, 'branches'])
+                ->name('marketplace.branches');
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
         });
@@ -228,13 +434,56 @@ Route::prefix('v1')->group(function (): void {
         // needs to open the right dashboard.
         Route::get('me/memberships', [MeMembershipController::class, 'index'])->name('me.memberships.index');
 
+        // The patient's own profile for the mobile app: read it, and update the name,
+        // the sign-in phone, the date of birth and the email.
+        Route::get('patient/profile', [PatientProfileController::class, 'show'])->name('patient.profile.show');
+        Route::patch('patient/profile', [PatientProfileController::class, 'update'])->name('patient.profile.update');
+
+        // The sign-in phone moves only after the new number proves itself: the request
+        // asks for a code, and this confirms it. The route carries the credential
+        // throttle because the code it accepts is a credential.
+        // The account picture: one route in, one shape out. The patient posts one file
+        // and reads `{photo_url}`; the same URL rides along in the profile payload.
+        Route::post('auth/patient/photo', [PatientProfileController::class, 'storePhoto'])
+            ->middleware('throttle:30,1')
+            ->name('auth.patient.photo.store');
+
+        Route::delete('auth/patient/photo', [PatientProfileController::class, 'destroyPhoto'])
+            ->name('auth.patient.photo.destroy');
+
+        Route::post('patient/profile/phone', [PatientProfileController::class, 'confirmPhone'])
+            ->middleware('throttle:auth')
+            ->name('patient.profile.phone');
+
         // The caller's own patient and doctor records: a booking needs a patient id
         // and an offering needs a doctor profile.
         Route::get('me/patient', [ProfileController::class, 'showPatient'])->name('me.patient.show');
-        Route::post('me/patient', [ProfileController::class, 'storePatient'])->name('me.patient.store');
+        Route::post('me/patient', [ProfileController::class, 'storePatient'])
+            ->middleware('phone.verified')
+            ->name('me.patient.store');
         Route::get('me/doctor', [ProfileController::class, 'showDoctor'])->name('me.doctor.show');
         Route::post('me/doctor', [ProfileController::class, 'storeDoctor'])->name('me.doctor.store');
         Route::patch('me/doctor', [ProfileController::class, 'updateDoctor'])->name('me.doctor.update');
+
+        // The doctor's own day on the mobile app: their visits only, and the two
+        // decisions they make on one (arrival or no-show). The scope is the doctor's
+        // own profile. This route does not carry gate:G-06: it moves nothing through
+        // the payment transition - arrival and no-show are not the visit's start, and
+        // the money is the desk's business - so closing the desk's transitions must
+        // not close the doctor's own day.
+        Route::get('me/doctor/appointments', [DoctorAppointmentController::class, 'index'])
+            ->name('me.doctor.appointments.index');
+        Route::post('me/doctor/appointments/{appointment}/confirm', [DoctorAppointmentController::class, 'confirm'])
+            ->name('me.doctor.appointments.confirm');
+
+        // The doctor's own diary: the week the clinic published, read-only, and the one
+        // scheduling decision that stays with the doctor - the apology. It answers for the
+        // visits already inside the window through the same service the clinic's screen uses.
+        Route::get('me/doctor/diary', [MeDoctorDiaryController::class, 'show'])
+            ->name('me.doctor.diary');
+        Route::post('me/doctor/offerings/{offering}/apology', [MeDoctorDiaryController::class, 'apologise'])
+            ->middleware('throttle:30,1')
+            ->name('me.doctor.apology');
 
         // The signed-in user's own inbox.
         Route::get('me/notifications', [NotificationController::class, 'index'])->name('me.notifications.index');
@@ -246,10 +495,18 @@ Route::prefix('v1')->group(function (): void {
         Route::get('me/appointments', [PatientAppointmentController::class, 'index'])->name('me.appointments.index');
         Route::get('me/appointments/{appointment}', [PatientAppointmentController::class, 'show'])
             ->name('me.appointments.show');
+        Route::post('me/appointments/{appointment}/cancel', [PatientAppointmentController::class, 'cancel'])
+            ->name('me.appointments.cancel');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
             ->name('me.appointments.obligation');
+        // The plan the doctor wrote for this patient: the items, the visits booked
+        // against them, and what each one costs and still owes. Read-only.
+        Route::get('me/treatment-plans', [TreatmentPlanController::class, 'index'])
+            ->name('me.treatment-plans.index');
         Route::get('me/appointments/{appointment}/medical-record', [MedicalRecordController::class, 'showForPatient'])
             ->name('me.appointments.medical-record');
+        Route::get('me/appointments/{appointment}/orders', [MedicalOrderController::class, 'forPatient'])
+            ->name('me.appointments.orders');
 
         // A patient reads the attachments of their own record through their own
         // appointment: no provider membership is involved.
@@ -259,7 +516,9 @@ Route::prefix('v1')->group(function (): void {
         // Booking routes carry the provider inside the slot or the appointment, not
         // in the URL: the patient on the record has no provider membership, and the
         // controller authorises either that patient or an active member.
-        Route::middleware('throttle:bookings')->group(function (): void {
+        // Booking and the profile it books with both need a number that proved
+        // itself: registration sets phone_verified_at when the WhatsApp code comes back.
+        Route::middleware(['throttle:bookings', 'phone.verified'])->group(function (): void {
             Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
             Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
                 ->name('appointments.cancel');

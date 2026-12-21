@@ -1,0 +1,131 @@
+diff --git a/public/css/clinicflow.css b/public/css/clinicflow.css
+index dd93874..b8cd406 100644
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -371,6 +371,10 @@ @media (max-width: 960px) {
+   }
+ 
+   .topbar { padding: 0 var(--s4); gap: var(--s3); }
++  /* The crumbs were squeezing the actions into two lines on a phone. The current
++     screen is what the person needs to read; the trail above it can wait. */
++  .crumbs .sep, .crumbs .crumb-muted { display: none; }
++  .topbar-right { gap: var(--s2); }
+   .content { padding: var(--s4); gap: var(--s4); }
+   .split, .grid-2, .stats, .form-grid, .auth { grid-template-columns: 1fr; }
+   .form-grid .span-2, .modal-body .span-2 { grid-column: span 1; }
+@@ -406,3 +410,24 @@ @media (pointer: coarse) {
+   .btn, .btn-sm { height: var(--tap); }
+   .nav a { padding: 12px var(--s3); }
+ }
++
++/* A phone gets a card per row, not a table that scrolls sideways.
++   The column that matters is the one that ends up off-screen, so at 640 the row itself
++   becomes the card and each cell carries its own heading. */
++@media (max-width: 640px) {
++  .table-wrap { overflow-x: visible; }
++  .table-wrap .table { min-width: 0; }
++  .table thead { display: none; }
++  .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
++  .table tbody tr { padding: 12px 0; border-bottom: 1px solid var(--line-2); }
++  .table tbody tr:last-child { border-bottom: 0; }
++  .table td { border: 0; padding: 3px var(--s4); text-align: start; }
++  .table td[data-label]::before {
++    content: attr(data-label);
++    display: block;
++    color: var(--muted);
++    font-size: var(--t-xs);
++    margin-bottom: 2px;
++  }
++  .table .cell-actions { text-align: start; padding-top: 8px; }
++}
+diff --git a/resources/views/livewire/clinic-admin.blade.php b/resources/views/livewire/clinic-admin.blade.php
+index eccea56..2ee267d 100644
+--- a/resources/views/livewire/clinic-admin.blade.php
++++ b/resources/views/livewire/clinic-admin.blade.php
+@@ -69,10 +69,10 @@
+                     <tbody>
+                         @foreach ($branches as $branch)
+                             <tr wire:key="branch-{{ $branch['id'] }}">
+-                                <td>{{ $branch['code'] }}</td>
+-                                <td>{{ $branch['name'] }}</td>
+-                                <td>{{ $branch['city'] ?? '—' }}</td>
+-                                <td>{{ $branch['timezone'] }}</td>
++                                <td data-label="{{ __('app.admin.code') }}">{{ $branch['code'] }}</td>
++                                <td data-label="{{ __('app.branch') }}">{{ $branch['name'] }}</td>
++                                <td data-label="{{ __('app.admin.city') }}">{{ $branch['city'] ?? '—' }}</td>
++                                <td data-label="{{ __('app.admin.timezone') }}">{{ $branch['timezone'] }}</td>
+                                 <td>
+                                     <x-ui.badge :variant="$branch['status'] === 'active' ? 'ok' : 'neutral'">
+                                         {{ __('app.statuses.'.$branch['status']) }}
+@@ -132,10 +132,10 @@
+                     <tbody>
+                         @foreach ($services as $service)
+                             <tr wire:key="service-{{ $service['id'] }}">
+-                                <td>{{ $service['code'] }}</td>
+-                                <td>{{ $service['name_ar'] }}</td>
+-                                <td>{{ $service['name_en'] }}</td>
+-                                <td class="num">{{ $service['duration'] }}</td>
++                                <td data-label="{{ __('app.admin.code') }}">{{ $service['code'] }}</td>
++                                <td data-label="{{ __('app.admin.name_ar') }}">{{ $service['name_ar'] }}</td>
++                                <td data-label="{{ __('app.admin.name_en') }}">{{ $service['name_en'] }}</td>
++                                <td class="num" data-label="{{ __('app.admin.duration') }}">{{ $service['duration'] }}</td>
+                                 <td>
+                                     <x-ui.badge :variant="$service['status'] === 'active' ? 'ok' : 'neutral'">
+                                         {{ __('app.statuses.'.$service['status']) }}
+diff --git a/resources/views/livewire/finance.blade.php b/resources/views/livewire/finance.blade.php
+index ec3c9c0..4bf177b 100644
+--- a/resources/views/livewire/finance.blade.php
++++ b/resources/views/livewire/finance.blade.php
+@@ -53,11 +53,11 @@
+                     <tbody>
+                         @foreach ($totals as $total)
+                             <tr wire:key="total-{{ $total['currency'] }}">
+-                                <td>{{ $total['currency'] }}</td>
+-                                <td class="money">{{ \App\Support\Display::money($total['collected_minor']) }}</td>
+-                                <td class="money">{{ \App\Support\Display::money($total['refunded_minor']) }}</td>
+-                                <td class="money"><strong>{{ \App\Support\Display::money($total['net_minor']) }}</strong></td>
+-                                <td class="num">{{ \App\Support\Display::number($total['entries']) }}</td>
++                                <td data-label="{{ __('app.finance.currency') }}">{{ $total['currency'] }}</td>
++                                <td class="money" data-label="{{ __('app.finance.collected') }}">{{ \App\Support\Display::money($total['collected_minor']) }}</td>
++                                <td class="money" data-label="{{ __('app.finance.refunded') }}">{{ \App\Support\Display::money($total['refunded_minor']) }}</td>
++                                <td class="money" data-label="{{ __('app.finance.net') }}"><strong>{{ \App\Support\Display::money($total['net_minor']) }}</strong></td>
++                                <td class="num" data-label="{{ __('app.finance.entries') }}">{{ \App\Support\Display::number($total['entries']) }}</td>
+                             </tr>
+                         @endforeach
+                     </tbody>
+diff --git a/resources/views/livewire/reception-desk.blade.php b/resources/views/livewire/reception-desk.blade.php
+index b412a97..2d761ad 100644
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -68,18 +68,18 @@
+                         <tbody>
+                             @foreach ($appointments as $appointment)
+                                 <tr wire:key="appointment-{{ $appointment['id'] }}">
+-                                    <td class="num nowrap">{{ $appointment['time'] }}</td>
++                                    <td class="num nowrap" data-label="{{ __('app.time') }}">{{ $appointment['time'] }}</td>
+                                     <td>
+                                         {{ $appointment['patient_name'] }}
+                                         @if (($appointment['service_name'] ?? null) !== null)
+                                             <small class="muted">{{ $appointment['service_name'] }}@if (($appointment['category_name'] ?? null) !== null) · {{ $appointment['category_name'] }}@endif</small>
+                                         @endif
+                                     </td>
+-                                    <td>{{ $appointment['doctor_name'] }}</td>
++                                    <td data-label="{{ __('app.doctor') }}">{{ $appointment['doctor_name'] }}</td>
+                                     @if ($branch === null)
+-                                        <td>{{ $appointment['branch_name'] }}</td>
++                                        <td data-label="{{ __('app.branch') }}">{{ $appointment['branch_name'] }}</td>
+                                     @endif
+-                                    <td class="num nowrap"><span class="code">{{ $appointment['reference'] }}</span></td>
++                                    <td class="num nowrap" data-label="{{ __('app.desk.reference') }}"><span class="code">{{ $appointment['reference'] }}</span></td>
+                                     <td>
+                                         <x-ui.badge :variant="match ($appointment['status']) {
+                                             'confirmed' => 'info',
+@@ -90,7 +90,7 @@
+                                             {{ __('app.appointment_status.'.$appointment['status']) }}
+                                         </x-ui.badge>
+                                     </td>
+-                                    <td class="cell-actions">
++                                    <td class="cell-actions" data-label="{{ __('app.next_step') }}">
+                                         @if ($appointment['payment_state'] !== null && ! in_array($appointment['payment_state'], ['paid', 'void'], true))
+                                             <span class="who" style="text-align: end; margin-bottom: 6px;">
+                                                 <strong>{{ __('app.desk.due') }} <span class="num">{{ $appointment['amount_due'] }}</span></strong>

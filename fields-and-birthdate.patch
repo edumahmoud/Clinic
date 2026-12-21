@@ -1,0 +1,319 @@
+diff --git a/app/Http/Controllers/Api/PatientAppointmentController.php b/app/Http/Controllers/Api/PatientAppointmentController.php
+index 35b57ee..984f2c2 100644
+--- a/app/Http/Controllers/Api/PatientAppointmentController.php
++++ b/app/Http/Controllers/Api/PatientAppointmentController.php
+@@ -151,6 +151,11 @@ public function show(Request $request, string $appointment): JsonResponse
+      * @param  array<string, mixed>  $row
+      * @return array<string, mixed>
+      */
++    /**
++     * @param  array<string, mixed>  $row
++     * @param  array<string, true>  $withRecord
++     * @param  array<string, array{at: string, reason: string|null}>  $history
++     */
+     private function present(array $row, array $withRecord = [], array $history = []): array
+     {
+         $id = (string) $row['id'];
+diff --git a/app/Auth/PatientRegistration.php b/app/Auth/PatientRegistration.php
+index 9ed9c89..a773669 100644
+--- a/app/Auth/PatientRegistration.php
++++ b/app/Auth/PatientRegistration.php
+@@ -42,7 +42,7 @@ public function __construct(
+      *
+      * @throws PatientLoginRefused
+      */
+-    public function start(string $name, string $phone, string $password, ?string $ip = null): array
++    public function start(string $name, string $phone, string $password, ?string $ip = null, ?string $birthdate = null): array
+     {
+         $normalized = $this->codes->normalize($phone);
+ 
+@@ -82,6 +82,7 @@ public function start(string $name, string $phone, string $password, ?string $ip
+             'id' => $intentId,
+             'phone' => $normalized,
+             'name' => $name,
++            'birthdate' => $birthdate,
+             'password_hash' => bcrypt($password),
+             'code_hash' => $this->codes->hash($code),
+             'attempts' => 0,
+@@ -184,6 +185,7 @@ public function verify(string $phone, string $code): array
+                     'id' => (string) Str::uuid(),
+                     'user_id' => (string) $user->id,
+                     'display_name' => (string) $row['name'],
++                    'birthdate' => $row['birthdate'] === null ? null : (string) $row['birthdate'],
+                     'phone' => $normalized,
+                     'locale' => 'ar',
+                     'status' => 'active',
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index ef22771..02e5d4f 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -102,6 +102,14 @@ public function register(Request $request, PatientRegistration $registration): J
+             'name' => ['required', 'string', 'min:2', 'max:255'],
+             'phone' => ['required', 'string', 'max:20'],
+             'password' => ['required', 'string', Password::min(12), 'confirmed'],
++            // The date is required at sign-up, and the window is the one a clinic can
++            // act on: today or earlier, and not more than a hundred and twenty years back.
++            'birthdate' => [
++                'required',
++                'date_format:Y-m-d',
++                'before_or_equal:today',
++                'after_or_equal:'.now()->subYears(120)->format('Y-m-d'),
++            ],
+         ]);
+ 
+         try {
+@@ -110,6 +118,7 @@ public function register(Request $request, PatientRegistration $registration): J
+                 (string) $data['phone'],
+                 (string) $data['password'],
+                 $request->ip(),
++                (string) $data['birthdate'],
+             );
+         } catch (PatientLoginRefused $refused) {
+             return $this->refused($refused);
+@@ -243,6 +252,8 @@ private function session(User $user, ?object $patient, int $status = 200): JsonR
+             'patient' => $patient === null ? null : [
+                 'id' => (string) $patient->id,
+                 'display_name' => (string) $patient->display_name,
++                'birthdate' => $this->birthdate(((array) $patient)['birthdate'] ?? null),
++                'age' => $this->age(((array) $patient)['birthdate'] ?? null),
+                 // The account picture, so a signed-in app draws the face it already has
+                 // instead of asking the profile for it again.
+                 'photo_url' => $this->photoUrl(((array) $patient)['photo_url'] ?? null),
+@@ -255,6 +266,25 @@ private function session(User $user, ?object $patient, int $status = 200): JsonR
+      * says nothing about which part of a sign-in was wrong, and nothing about whether
+      * the number has an account.
+      */
++    /** The stored date, as the one shape the app parses. */
++    private function birthdate(mixed $value): ?string
++    {
++        return is_string($value) && $value !== '' ? substr($value, 0, 10) : null;
++    }
++
++    /**
++     * Age in whole years, counted from the date itself so the birthday is the day it
++     * changes and not the first of January.
++     */
++    private function age(mixed $value): ?int
++    {
++        if (! is_string($value) || $value === '') {
++            return null;
++        }
++
++        return (int) \Carbon\Carbon::parse($value)->age;
++    }
++
+     /** The stored path as a URL the app can load, or null when there is no picture. */
+     private function photoUrl(mixed $path): ?string
+     {
+diff --git a/app/Http/Controllers/Api/ProfileController.php b/app/Http/Controllers/Api/ProfileController.php
+index 61ddd72..7c9213e 100644
+--- a/app/Http/Controllers/Api/ProfileController.php
++++ b/app/Http/Controllers/Api/ProfileController.php
+@@ -36,6 +36,8 @@ public function showPatient(Request $request): JsonResponse
+             'patient' => [
+                 'id' => (string) $row['id'],
+                 'display_name' => (string) $row['display_name'],
++                'birthdate' => $this->birthdate($row['birthdate'] ?? null),
++                'age' => $this->age($row['birthdate'] ?? null),
+                 'phone' => $row['phone'],
+                 'locale' => (string) $row['locale'],
+                 'status' => (string) $row['status'],
+@@ -44,6 +46,20 @@ public function showPatient(Request $request): JsonResponse
+         ]);
+     }
+ 
++    private function birthdate(mixed $value): ?string
++    {
++        return is_string($value) && $value !== '' ? substr($value, 0, 10) : null;
++    }
++
++    private function age(mixed $value): ?int
++    {
++        if (! is_string($value) || $value === '') {
++            return null;
++        }
++
++        return (int) \Carbon\Carbon::parse($value)->age;
++    }
++
+     /** The stored path as a URL the app can load, or null when there is no picture. */
+     private function photoUrl(mixed $path): ?string
+     {
+@@ -68,6 +84,12 @@ public function storePatient(Request $request): JsonResponse
+             'display_name' => ['required', 'string', 'max:255'],
+             'phone' => ['nullable', 'string', 'max:20'],
+             'locale' => ['nullable', 'string', 'max:10'],
++            'birthdate' => [
++                'nullable',
++                'date_format:Y-m-d',
++                'before_or_equal:today',
++                'after_or_equal:'.now()->subYears(120)->format('Y-m-d'),
++            ],
+         ]);
+ 
+         $id = (string) Str::uuid();
+@@ -77,6 +99,7 @@ public function storePatient(Request $request): JsonResponse
+             'id' => $id,
+             'user_id' => $userId,
+             'display_name' => (string) $data['display_name'],
++            'birthdate' => $data['birthdate'] ?? null,
+             'phone' => $data['phone'] ?? null,
+             'locale' => (string) ($data['locale'] ?? 'ar'),
+             'status' => 'active',
+diff --git a/database/migrations/2026_12_20_000048_add_birthdate_to_patients.php b/database/migrations/2026_12_20_000048_add_birthdate_to_patients.php
+new file mode 100644
+index 0000000..71644f5
+--- /dev/null
++++ b/database/migrations/2026_12_20_000048_add_birthdate_to_patients.php
+@@ -0,0 +1,39 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * The patient's date of birth, and the same field on the registration intent so the
++ * answer given at sign-up survives the wait for the code.
++ *
++ * Only the date is stored. Age is derived wherever it is shown, so nobody has to sweep
++ * the table on a birthday.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('patients', function (Blueprint $table): void {
++            $table->date('birthdate')->nullable()->after('display_name');
++        });
++
++        Schema::table('patient_registration_intents', function (Blueprint $table): void {
++            $table->date('birthdate')->nullable()->after('name');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('patients', function (Blueprint $table): void {
++            $table->dropColumn('birthdate');
++        });
++
++        Schema::table('patient_registration_intents', function (Blueprint $table): void {
++            $table->dropColumn('birthdate');
++        });
++    }
++};
+diff --git a/tests/Feature/PatientCodeDeliveryTimingTest.php b/tests/Feature/PatientCodeDeliveryTimingTest.php
+index 922ef30..c243450 100644
+--- a/tests/Feature/PatientCodeDeliveryTimingTest.php
++++ b/tests/Feature/PatientCodeDeliveryTimingTest.php
+@@ -57,6 +57,7 @@ public function test_registering_sends_the_code_in_the_request_that_asked_for_it
+             'phone' => '01001234567',
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ]);
+ 
+         $response->assertAccepted()
+@@ -85,6 +86,7 @@ public function test_a_provider_failure_is_answered_with_its_reason(): void
+             'phone' => '01001234567',
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ]);
+ 
+         // The answer is the failure, not a hopeful "sent".
+@@ -122,6 +124,7 @@ public function test_the_flush_sends_what_the_request_left_waiting(): void
+             'phone' => '01001234567',
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ])->assertAccepted();
+ 
+         // The shape a request that died leaves behind: the message written, nothing
+@@ -147,6 +150,7 @@ public function test_a_second_flush_sends_nothing_again(): void
+             'phone' => '01001234567',
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ])->assertAccepted();
+ 
+         $this->leaveOneWaiting('+201001234567');
+@@ -179,6 +183,7 @@ public function test_the_delivery_status_flushes_what_it_reads(): void
+             'phone' => '01001234567',
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ])->assertAccepted()->json('delivery_id');
+ 
+         // The code went out with the registration itself, so the poll confirms it
+diff --git a/tests/Feature/PatientCodeLateFailureTest.php b/tests/Feature/PatientCodeLateFailureTest.php
+index a22f5d9..cac97f1 100644
+--- a/tests/Feature/PatientCodeLateFailureTest.php
++++ b/tests/Feature/PatientCodeLateFailureTest.php
+@@ -123,6 +123,7 @@ private function register(): TestResponse
+             'phone' => '01001234567',
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ])->assertAccepted();
+     }
+ 
+diff --git a/tests/Feature/PatientPasswordLoginApiTest.php b/tests/Feature/PatientPasswordLoginApiTest.php
+index 5077c58..5389311 100644
+--- a/tests/Feature/PatientPasswordLoginApiTest.php
++++ b/tests/Feature/PatientPasswordLoginApiTest.php
+@@ -37,6 +37,7 @@ private function register(string $phone = '0100 123 4567'): TestResponse
+             'phone' => $phone,
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ])->assertAccepted();
+ 
+         return $this->postJson('/api/v1/auth/patient/register/verify', [
+diff --git a/tests/Feature/PatientRegistrationApiTest.php b/tests/Feature/PatientRegistrationApiTest.php
+index 3dbe660..de81393 100644
+--- a/tests/Feature/PatientRegistrationApiTest.php
++++ b/tests/Feature/PatientRegistrationApiTest.php
+@@ -37,6 +37,7 @@ private function start(array $overrides = []): TestResponse
+             'phone' => '0100 123 4567',
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ], $overrides));
+     }
+ 
+@@ -121,4 +122,19 @@ public function test_a_number_that_already_has_an_account_is_refused(): void
+ 
+         $this->assertSame(0, DB::table('patient_registration_intents')->count());
+     }
++
++    public function test_a_birthdate_in_the_future_is_refused(): void
++    {
++        $this->register(['birthdate' => now()->addDay()->format('Y-m-d')])
++            ->assertStatus(422)
++            ->assertJsonValidationErrors('birthdate');
++    }
++
++    public function test_a_birthdate_older_than_a_hundred_and_twenty_years_is_refused(): void
++    {
++        $this->register(['birthdate' => now()->subYears(121)->format('Y-m-d')])
++            ->assertStatus(422)
++            ->assertJsonValidationErrors('birthdate');
++    }
++
+ }
+diff --git a/tests/Feature/ResendWindowTest.php b/tests/Feature/ResendWindowTest.php
+index 168406a..41166ee 100644
+--- a/tests/Feature/ResendWindowTest.php
++++ b/tests/Feature/ResendWindowTest.php
+@@ -49,6 +49,7 @@ public function test_registering_says_how_long_until_another_message(): void
+             'phone' => '01001234567',
+             'password' => self::PASSWORD,
+             'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
+         ])->assertAccepted()->assertJsonPath('resend_after', 60);
+     }
+ 

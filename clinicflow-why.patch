@@ -1,0 +1,268 @@
+diff --git a/app/Http/Controllers/Api/DoctorAppointmentController.php b/app/Http/Controllers/Api/DoctorAppointmentController.php
+index 4342480..17d9208 100644
+--- a/app/Http/Controllers/Api/DoctorAppointmentController.php
++++ b/app/Http/Controllers/Api/DoctorAppointmentController.php
+@@ -45,6 +45,7 @@ public function index(Request $request): JsonResponse
+             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
++            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+             ->where('a.doctor_profile_id', $profileId)
+             ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
+             ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
+@@ -63,6 +64,9 @@ public function index(Request $request): JsonResponse
+                 'b.name as branch_name',
+                 's.name_ar as service_name',
+                 's.name_en as service_name_en',
++                'c.name as category_name',
++                'a.price_minor',
++                'a.currency',
+                 // The money side of the same visit, read the way the desk reads it:
+                 // one subquery per row, so an appointment with no obligation (or one
+                 // whose charge was voided) still appears once.
+@@ -85,6 +89,9 @@ public function index(Request $request): JsonResponse
+                 'status' => $status,
+                 'patient_name' => $row->patient_name ?? $row->patient_user_name,
+                 'service_name' => $row->service_name ?? $row->service_name_en,
++                'category' => $row->category_name,
++                'price_minor' => (int) $row->price_minor,
++                'currency' => (string) $row->currency,
+                 'branch_name' => $row->branch_name,
+                 'can_confirm' => in_array($status, ['confirmed'], true),
+                 'payment_state' => $paymentState,
+diff --git a/app/Http/Controllers/Api/PatientAppointmentController.php b/app/Http/Controllers/Api/PatientAppointmentController.php
+index a64c67d..7089c80 100644
+--- a/app/Http/Controllers/Api/PatientAppointmentController.php
++++ b/app/Http/Controllers/Api/PatientAppointmentController.php
+@@ -76,9 +76,17 @@ public function show(Request $request, string $appointment): JsonResponse
+ 
+         $record = DB::table('appointments as appointments')
+             ->join('patients as patients', 'patients.id', '=', 'appointments.patient_id')
++            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'appointments.offering_id')
++            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
++            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+             ->where('appointments.id', $appointment)
+             ->where('patients.user_id', (string) $user->id)
+-            ->first(['appointments.*']);
++            ->first([
++                'appointments.*',
++                's.name_ar as service_name_ar',
++                's.name_en as service_name_en',
++                'c.name as category_name',
++            ]);
+ 
+         if ($record === null) {
+             throw new NotFoundHttpException('Appointment not found.');
+@@ -105,6 +113,8 @@ private function present(array $row): array
+             'duration_minutes' => (int) $row['duration_minutes'],
+             'price_minor' => (int) $row['price_minor'],
+             'currency' => (string) $row['currency'],
++            'service_name' => ($row['service_name_ar'] ?? null) === null ? ($row['service_name_en'] ?? null) : (string) $row['service_name_ar'],
++            'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
+             'rescheduled_from_id' => $row['rescheduled_from_id'] === null ? null : (string) $row['rescheduled_from_id'],
+             'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
+         ];
+diff --git a/app/Http/Controllers/Api/ProviderAppointmentController.php b/app/Http/Controllers/Api/ProviderAppointmentController.php
+index ea3e123..3da7e4b 100644
+--- a/app/Http/Controllers/Api/ProviderAppointmentController.php
++++ b/app/Http/Controllers/Api/ProviderAppointmentController.php
+@@ -62,6 +62,7 @@ public function index(Request $request, string $provider): JsonResponse
+             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+             ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+             ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
++            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+             ->where('a.provider_id', $provider)
+             ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
+             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
+@@ -86,6 +87,10 @@ public function index(Request $request, string $provider): JsonResponse
+                 'b.name as branch_name',
+                 's.name_ar as service_name_ar',
+                 's.name_en as service_name_en',
++                // «جاي ليه»: the service, the category it sits in, and the price the
++                // visit was booked at - the price on the row, not today's catalogue.
++                's.category_id as category_id',
++                'c.name as category_name',
+                 // What is owed on the visit, for the desk that collects before the
+                 // doctor starts: one subquery, so a row never multiplies.
+                 DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
+@@ -176,6 +181,11 @@ private function present(array $row): array
+             'service_name' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
+             'service_name_ar' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
+             'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
++            'category_id' => ($row['category_id'] ?? null) === null ? null : (string) $row['category_id'],
++            'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
++            'price_minor' => (int) $row['price_minor'],
++            'currency' => (string) $row['currency'],
++            'duration_minutes' => (int) $row['duration_minutes'],
+             // G-06: the visit does not start until this says the money is in.
+             'payment_state' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
+         ];
+diff --git a/app/Livewire/DoctorPanel.php b/app/Livewire/DoctorPanel.php
+index a6c1d1b..b29a7c6 100644
+--- a/app/Livewire/DoctorPanel.php
++++ b/app/Livewire/DoctorPanel.php
+@@ -43,6 +43,9 @@ public function render(): mixed
+         $appointments = DB::table('appointments as a')
+             ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
++            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
++            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
++            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+             ->where('a.provider_id', $this->provider)
+             ->where('a.doctor_profile_id', $doctorId)
+             ->where('a.starts_at', '>=', $from->toDateTimeString())
+@@ -58,6 +61,8 @@ public function render(): mixed
+                 'a.ends_at',
+                 'pt.display_name as patient_name',
+                 'b.name as branch_name',
++                's.name_ar as service_name',
++                'c.name as category_name',
+             ])
+             ->map(static function (object $row) use ($timezone): array {
+                 /** @var array<string, mixed> $data */
+@@ -71,6 +76,8 @@ public function render(): mixed
+                     'status' => (string) $data['status'],
+                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
+                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
++                    'service_name' => $data['service_name'] === null ? null : (string) $data['service_name'],
++                    'category_name' => $data['category_name'] === null ? null : (string) $data['category_name'],
+                     'date' => Display::date((string) $data['starts_at'], $timezone),
+                     'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
+                 ];
+diff --git a/app/Livewire/ReceptionDesk.php b/app/Livewire/ReceptionDesk.php
+index a493abb..5b3350a 100644
+--- a/app/Livewire/ReceptionDesk.php
++++ b/app/Livewire/ReceptionDesk.php
+@@ -209,6 +209,9 @@ public function render(): mixed
+             ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
+             ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+             ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
++            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
++            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
++            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+             ->where('a.provider_id', $this->provider)
+             ->when($this->branch !== null, fn ($query) => $query->where('a.branch_id', $this->branch))
+             ->where('a.starts_at', '>=', $dayStart->utc()->toDateTimeString())
+@@ -224,6 +227,11 @@ public function render(): mixed
+                 'pt.display_name as patient_name',
+                 'du.name as doctor_name',
+                 'b.name as branch_name',
++                // «جاي ليه»: the desk hands the patient to the doctor knowing what the
++                // visit is for, not only who is coming.
++                's.name_ar as service_name',
++                'c.name as category_name',
++                'a.price_minor',
+             ])
+             ->map(static function (object $row) use ($timezone): array {
+                 /** @var array<string, mixed> $data */
+@@ -239,6 +247,9 @@ public function render(): mixed
+                     'patient_name' => $data['patient_name'] === null ? '—' : (string) $data['patient_name'],
+                     'doctor_name' => $data['doctor_name'] === null ? '—' : (string) $data['doctor_name'],
+                     'branch_name' => $data['branch_name'] === null ? '—' : (string) $data['branch_name'],
++                    // «جاي ليه»: the service, and the category it sits in.
++                    'service_name' => $data['service_name'] === null ? null : (string) $data['service_name'],
++                    'category_name' => $data['category_name'] === null ? null : (string) $data['category_name'],
+                     'time' => Display::timeRange($startsAt->format('H:i'), $endsAt->format('H:i')),
+                     // Whether this visit's time is behind the desk: such a row is not
+                     // work still waiting, and it leaves the working list below.
+diff --git a/database/migrations/2026_12_19_000035_rename_the_centre.php b/database/migrations/2026_12_19_000035_rename_the_centre.php
+new file mode 100644
+index 0000000..6e09556
+--- /dev/null
++++ b/database/migrations/2026_12_19_000035_rename_the_centre.php
+@@ -0,0 +1,30 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * The centre is «مركز إتقان لطب الأسنان», not «مركز إتقان لطب الأسنان».
++ *
++ * A name in the seed is a name for new installations only; the rows already stored keep
++ * the name they were created with until something changes them, and a patient reading a
++ * booking confirmation should see the clinic's real name.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        DB::table('providers')
++            ->where('display_name', 'مركز إتقان لطب الأسنان')
++            ->update(['display_name' => 'مركز إتقان لطب الأسنان', 'legal_name' => 'مركز إتقان لطب الأسنان']);
++    }
++
++    public function down(): void
++    {
++        DB::table('providers')
++            ->where('display_name', 'مركز إتقان لطب الأسنان')
++            ->update(['display_name' => 'مركز إتقان لطب الأسنان', 'legal_name' => 'مركز إتقان لطب الأسنان']);
++    }
++};
+diff --git a/database/seeders/ClinicSeeder.php b/database/seeders/ClinicSeeder.php
+index 0fd5b8f..de2c679 100644
+--- a/database/seeders/ClinicSeeder.php
++++ b/database/seeders/ClinicSeeder.php
+@@ -10,7 +10,7 @@
+ use Illuminate\Support\Str;
+ 
+ /**
+- * The one centre a deployment serves: مركز إتقان لطب الأسنان.
++ * The one centre a deployment serves: مركز إتقان لطب الأسنان.
+  *
+  * A single clinic, one branch, a manager and a receptionist, two doctors with their
+  * services, a published week and its slots, and a handful of today's appointments so
+@@ -117,7 +117,7 @@ public function run(): void
+ 
+     private function provider(): string
+     {
+-        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
++        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
+ 
+         if (is_string($existing)) {
+             return $existing;
+@@ -128,8 +128,8 @@ private function provider(): string
+         DB::table('providers')->insert([
+             'id' => $id,
+             'provider_type' => 'clinic',
+-            'legal_name' => 'مركز إتقان لطب الأسنان',
+-            'display_name' => 'مركز إتقان لطب الأسنان',
++            'legal_name' => 'مركز إتقان لطب الأسنان',
++            'display_name' => 'مركز إتقان لطب الأسنان',
+             'country_code' => 'EG',
+             'default_currency' => 'EGP',
+             'status' => 'active',
+diff --git a/resources/views/livewire/doctor-panel.blade.php b/resources/views/livewire/doctor-panel.blade.php
+index 6378900..d3df0d6 100644
+--- a/resources/views/livewire/doctor-panel.blade.php
++++ b/resources/views/livewire/doctor-panel.blade.php
+@@ -53,7 +53,12 @@
+                             <tr wire:key="doctor-appointment-{{ $appointment['id'] }}">
+                                 <td class="num nowrap">{{ $appointment['date'] }}</td>
+                                 <td class="num nowrap">{{ $appointment['time'] }}</td>
+-                                <td>{{ $appointment['patient_name'] }}</td>
++                                <td>
++                                    {{ $appointment['patient_name'] }}
++                                    @if (($appointment['service_name'] ?? null) !== null)
++                                        <small class="muted">{{ $appointment['service_name'] }}@if (($appointment['category_name'] ?? null) !== null) · {{ $appointment['category_name'] }}@endif</small>
++                                    @endif
++                                </td>
+                                 <td>{{ $appointment['branch_name'] }}</td>
+                                 <td class="num nowrap">{{ $appointment['reference'] }}</td>
+                                 <td>
+diff --git a/resources/views/livewire/reception-desk.blade.php b/resources/views/livewire/reception-desk.blade.php
+index 9b7655a..76756cf 100644
+--- a/resources/views/livewire/reception-desk.blade.php
++++ b/resources/views/livewire/reception-desk.blade.php
+@@ -77,6 +77,9 @@
+                                     <td class="num nowrap">{{ $appointment['time'] }}</td>
+                                     <td>
+                                         {{ $appointment['patient_name'] }}
++                                        @if (($appointment['service_name'] ?? null) !== null)
++                                            <small class="muted">{{ $appointment['service_name'] }}@if (($appointment['category_name'] ?? null) !== null) · {{ $appointment['category_name'] }}@endif</small>
++                                        @endif
+                                     </td>
+                                     <td>{{ $appointment['doctor_name'] }}</td>
+                                     @if ($branch === null)

@@ -43,6 +43,26 @@ final class WorkspaceTest extends TestCase
         $this->get('/app')->assertOk()->assertSee(__('app.no_workspace'));
     }
 
+    public function test_the_dashboard_carries_the_numbers_and_not_the_desks_own_steps(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $user = $this->makeUser();
+        $membership = $this->makeMembership($provider, $user);
+        $this->grantOperations($provider, $membership, $branch);
+
+        $this->actingAs(User::query()->findOrFail($user));
+
+        // The dashboard shows the day's totals and the team. The desk's own steps belong
+        // to the desk, and a section is not drawn on top of another section's page.
+        $this->get('/app')
+            ->assertOk()
+            ->assertSee(__('app.today.appointments'))
+            ->assertSee(__('app.team_stats.doctors'))
+            ->assertSee(__('app.team_stats.staff'))
+            ->assertDontSee(__('app.desk.progress'));
+    }
+
     private function grantOperations(string $providerId, string $membershipId, string $branchId): void
     {
         DB::table('provider_capability_assignments')->insert([

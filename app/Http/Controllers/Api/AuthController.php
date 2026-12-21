@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Auth\AccountOnboarding;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -27,6 +29,8 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 final class AuthController extends Controller
 {
+    public function __construct(private readonly AccountOnboarding $onboarding) {}
+
     public function register(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -60,12 +64,13 @@ final class AuthController extends Controller
     public function token(Request $request): JsonResponse
     {
         $user = $this->attempt($request);
-        $token = $user->createToken('api')->plainTextToken;
+        $next = $this->onboarding->nextStep($user);
 
         return response()->json([
             'user' => $this->payload($user),
-            'token' => $token,
+            'token' => $this->mint($user, $next),
             'token_type' => 'Bearer',
+            'next' => $next,
         ]);
     }
 
@@ -75,7 +80,33 @@ final class AuthController extends Controller
 
         abort_unless($user instanceof User, 401);
 
-        return response()->json(['user' => $this->payload($user)]);
+        return response()->json(['user' => $this->payload($user) + ['preferences' => $this->preferences($user)]]);
+    }
+
+    public function updatePreferences(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $changes = $request->validate([
+            'locale' => ['sometimes', 'required', 'in:ar,en'],
+            'theme' => ['sometimes', 'required', 'in:light,dark'],
+            'accent' => ['sometimes', 'required', 'in:brand,teal,lime,peach,ink'],
+        ]);
+
+        $user->forceFill($changes)->save();
+
+        return response()->json(['preferences' => $this->preferences($user)]);
+    }
+
+    /** @return array{locale: string, theme: string, accent: string} */
+    private function preferences(User $user): array
+    {
+        return [
+            'locale' => $user->locale === 'en' ? 'en' : 'ar',
+            'theme' => $user->theme === 'dark' ? 'dark' : 'light',
+            'accent' => in_array($user->accent, ['brand', 'teal', 'lime', 'peach', 'ink'], true) ? (string) $user->accent : 'brand',
+        ];
     }
 
     public function logout(Request $request): JsonResponse
@@ -115,6 +146,59 @@ final class AuthController extends Controller
         return response()->json(['status' => 'signed_out']);
     }
 
+    /**
+     * Replacing the password an administrator set.
+     *
+     * The current password is required even though the caller is already signed in:
+     * the point of this route is that the person holding a temporary password proves
+     * they know it and then replaces it with one only they know. Every other token on
+     * the account ends with the password it was issued under; the caller keeps the one
+     * it presented, so it is not signed out of the session it is using.
+     */
+    public function changePassword(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        $data = $request->validate([
+            'current_password' => ['required', 'string'],
+            'password' => ['required', 'string', Password::min(12), 'different:current_password'],
+        ]);
+
+        if ($user->password === null || Hash::check((string) $data['current_password'], (string) $user->password) === false) {
+            throw ValidationException::withMessages(['current_password' => __('auth.password')]);
+        }
+
+        // The temporary password is half of the first sign-in, not all of it: an account
+        // that has not proved its number is sent back to that step, even here.
+        if ($this->onboarding->owesPhone($user)) {
+            return response()->json([
+                'reason' => 'phone_unverified',
+                'next' => AccountOnboarding::PHONE,
+                'message' => __('errors.confirm_phone'),
+            ], 403);
+        }
+
+        $user->forceFill([
+            'password' => Hash::make((string) $data['password']),
+            'password_change_required' => false,
+        ])->save();
+
+        $presented = $request->bearerToken();
+        $keepId = $presented === null ? 0 : (int) explode('|', $presented, 2)[0];
+
+        $tokens = DB::table('personal_access_tokens')->where('tokenable_id', (string) $user->id);
+
+        if ($keepId > 0) {
+            $tokens->where('id', '<>', $keepId);
+        }
+
+        $tokens->delete();
+
+        return response()->json(['status' => 'password_changed']);
+    }
+
     private function attempt(Request $request): User
     {
         $data = $request->validate([
@@ -126,7 +210,7 @@ final class AuthController extends Controller
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages([
-                'email' => 'Too many attempts. Try again in '.RateLimiter::availableIn($key).' seconds.',
+                'email' => __('auth.throttle', ['seconds' => RateLimiter::availableIn($key)]),
             ])->status(429);
         }
 
@@ -136,13 +220,13 @@ final class AuthController extends Controller
             RateLimiter::hit($key, 60);
 
             throw ValidationException::withMessages([
-                'email' => 'The provided credentials are incorrect.',
+                'email' => __('auth.failed'),
             ]);
         }
 
         if ($user->account_status !== 'active') {
             throw ValidationException::withMessages([
-                'email' => 'This account is not active.',
+                'email' => __('auth.inactive'),
             ])->status(403);
         }
 
@@ -164,11 +248,31 @@ final class AuthController extends Controller
             $request->session()->regenerate();
         }
 
+        $next = $this->onboarding->nextStep($user);
+
         return response()->json([
             'user' => $this->payload($user),
-            'token' => $user->createToken('api')->plainTextToken,
+            'token' => $this->mint($user, $next),
             'token_type' => 'Bearer',
+            'next' => $next,
         ], $status);
+    }
+
+    /**
+     * The token this sign-in earns.
+     *
+     * An account still owing its first sign-in gets a token for that flow alone: the
+     * password step is the only route it opens, and the response says which step is
+     * left. Every other route answers with that same step until the account is
+     * released, so a client cannot walk past it.
+     */
+    private function mint(User $user, ?string $next): string
+    {
+        if ($next === null) {
+            return $user->createToken('api')->plainTextToken;
+        }
+
+        return $user->createToken('account-onboarding', ['onboarding'])->plainTextToken;
     }
 
     /**
@@ -182,7 +286,11 @@ final class AuthController extends Controller
             'email' => $user->email,
             'phone' => $user->phone,
             'account_status' => $user->account_status,
+            'password_change_required' => (bool) $user->password_change_required,
             'last_authenticated_at' => $user->last_authenticated_at?->toIso8601String(),
+            // An account-level grant, not a membership: the platform screens are the only
+            // ones that open without a clinic behind them.
+            'platform_admin' => Gate::forUser($user)->allows('platform_admin'),
         ];
     }
 }

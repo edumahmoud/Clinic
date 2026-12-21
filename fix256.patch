@@ -1,0 +1,18 @@
+--- a/tests/Feature/ProviderLogoTest.php
++++ b/tests/Feature/ProviderLogoTest.php
+@@ -48,11 +48,13 @@
+         $this->assertSame('image/png', $response->headers->get('Content-Type'));
+     }
+ 
+-    public function test_a_centre_with_no_logo_gets_the_shipped_one(): void
++    public function test_a_centre_with_no_logo_shows_nothing(): void
+     {
+         $provider = $this->makeProvider();
+ 
+-        $this->assertStringContainsString(Branding::DEFAULT_LOGO, Branding::logoUrl($provider));
++        // Nothing ships with the app any more: a centre without an upload shows
++        // no logo at all, so no screen can put a picture there that it did not choose.
++        $this->assertNull(Branding::logoUrl($provider));
+     }
+ 
+     /** A real one-pixel PNG, so the upload passes the `image` rule without GD. */

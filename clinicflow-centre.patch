@@ -1,0 +1,585 @@
+diff --git a/.env.example b/.env.example
+index eedb627..5fe0efd 100644
+--- a/.env.example
++++ b/.env.example
+@@ -162,7 +162,7 @@ AUTHEVO_LANGUAGE=ar
+ # One centre per deployment: the dashboard opens on this provider and the web surface
+ # carries no clinic list. Leave it empty to keep the workspace list (development).
+ CLINIC_PROVIDER_ID=
+-CLINIC_NAME="عيادة النور"
++CLINIC_NAME="مركز إتقان لطب الأسنان"
+ # The temporary password the seeded accounts carry.
+ CLINIC_SEED_PASSWORD=
+ 
+diff --git a/.env.local.example b/.env.local.example
+index 6239297..de83664 100644
+--- a/.env.local.example
++++ b/.env.local.example
+@@ -137,11 +137,11 @@ AUTHEVO_LANGUAGE=ar
+ 
+ # ---------------------------------------------------------------------------
+ # المركز الواحد اللي النسخة دي بتخدمه.
+-# السيد بيعمل عيادة النور، وسكربت setup-local.ps1 بيكتب الـid هنا أوتوماتيك بعد السيد.
++# السيد بيعمل مركز إتقان لطب الأسنان، وسكربت setup-local.ps1 بيكتب الـid هنا أوتوماتيك بعد السيد.
+ # لو القيمة دي فاضية، مساحة العمل بترجع تعرض قايمة العيادات بدل ما تفتح على المركز.
+ # ---------------------------------------------------------------------------
+ CLINIC_PROVIDER_ID=
+-CLINIC_NAME="عيادة النور"
++CLINIC_NAME="مركز إتقان لطب الأسنان"
+ 
+ # باسورد الحسابات اللي السيد بيعملها. لو فاضي بيستخدم ClinicFlow!2026،
+ # والحسابات دي بتُطلب منها تغيير الباسورد أول دخول.
+diff --git a/README-LOCAL.md b/README-LOCAL.md
+index 2803ebf..c735de5 100644
+--- a/README-LOCAL.md
++++ b/README-LOCAL.md
+@@ -1,7 +1,7 @@
+ # تشغيل ClinicFlow على جهازك (ويندوز، من غير Docker)
+ 
+ الدليل ده بيوصلك لسايت شغال على جهازك، وفيه مركز واحد جاهز تستخدمه من أول لحظة:
+-**عيادة النور** — فرع واحد، دكتورين، خدمتين (كشف ومتابعة)، أسبوع عمل كامل بمواعيده،
++**مركز إتقان لطب الأسنان** — فرع واحد، دكتورين، خدمتين (كشف ومتابعة)، أسبوع عمل كامل بمواعيده،
+ وثلاث زيارات النهاردة عشان شاشة الاستقبال تبقى فيها حاجة.
+ 
+ مش محتاج Docker ولا WSL. برنامجين بس، والاتنين مجانيين.
+@@ -76,7 +76,7 @@ ## 3) سطر واحد يجهّز كل حاجة
+ 3. ينسخ `.env.local.example` إلى `.env` (لو `.env` موجود، بيحدّث بيانات الداتابيز فيه بس).
+ 4. يولّد `APP_KEY` لو فاضي.
+ 5. ينشئ قاعدتي البيانات `clinicflow` و `clinicflow_test` بالـcollation الصح.
+-6. `php artisan migrate` ثم `php artisan db:seed` (عيادة النور وحسابات الدخول)،
++6. `php artisan migrate` ثم `php artisan db:seed` (مركز إتقان لطب الأسنان وحسابات الدخول)،
+    وبعدها يقرأ رقم المركز من الداتابيز ويكتبه في `CLINIC_PROVIDER_ID` جوه `.env`.
+ 7. يفتح السايت: `herd link` لو Herd موجود، وإلا `php artisan serve`.
+ 
+diff --git a/app/Console/Commands/DemoSeed.php b/app/Console/Commands/DemoSeed.php
+index d2682f2..ca37770 100644
+--- a/app/Console/Commands/DemoSeed.php
++++ b/app/Console/Commands/DemoSeed.php
+@@ -48,7 +48,7 @@ public function handle(): int
+                 'id' => $providerId,
+                 'provider_type' => 'clinic',
+                 'legal_name' => self::PROVIDER_CODE,
+-                'display_name' => 'عيادة النور — Al Nour Clinic',
++                'display_name' => 'مركز إتقان لطب الأسنان — Al Nour Clinic',
+                 'country_code' => 'EG',
+                 'default_currency' => 'EGP',
+                 'status' => 'active',
+diff --git a/clinicflow-async.patch b/clinicflow-async.patch
+index 7bb3d5a..e395c26 100644
+--- a/clinicflow-async.patch
++++ b/clinicflow-async.patch
+@@ -3,7 +3,7 @@ index 85f5fca..8ddd4bd 100644
+ --- a/.env.example
+ +++ b/.env.example
+ @@ -165,3 +165,12 @@ CLINIC_PROVIDER_ID=
+- CLINIC_NAME="عيادة النور"
++ CLINIC_NAME="مركز إتقان لطب الأسنان"
+  # The temporary password the seeded accounts carry.
+  CLINIC_SEED_PASSWORD=
+ +
+diff --git a/clinicflow-mob-01.patch b/clinicflow-mob-01.patch
+index a28fe07..d14a0f0 100644
+--- a/clinicflow-mob-01.patch
++++ b/clinicflow-mob-01.patch
+@@ -351,7 +351,7 @@ index 0000000..bd41ea1
+ +```bash
+ +tools/build_center.sh \
+ +  --provider d5eb2c1a-3d0f-4217-81fd-cd028ebe1760 \
+-+  --name "عيادة النور" \
+++  --name "مركز إتقان لطب الأسنان" \
+ +  --icon centers/nour/icon.png \
+ +  --package com.clinicflow.nour
+ +```
+diff --git a/clinicflow-why.patch b/clinicflow-why.patch
+index aaeb17d..c3a1ceb 100644
+--- a/clinicflow-why.patch
++++ b/clinicflow-why.patch
+@@ -179,7 +179,7 @@ index 0000000..6e09556
+ +use Illuminate\Support\Facades\DB;
+ +
+ +/**
+-+ * The centre is «مركز نعمة لطب الأسنان», not «عيادة النور».
+++ * The centre is «مركز إتقان لطب الأسنان», not «مركز إتقان لطب الأسنان».
+ + *
+ + * A name in the seed is a name for new installations only; the rows already stored keep
+ + * the name they were created with until something changes them, and a patient reading a
+@@ -190,15 +190,15 @@ index 0000000..6e09556
+ +    public function up(): void
+ +    {
+ +        DB::table('providers')
+-+            ->where('display_name', 'عيادة النور')
+-+            ->update(['display_name' => 'مركز نعمة لطب الأسنان', 'legal_name' => 'مركز نعمة لطب الأسنان']);
+++            ->where('display_name', 'مركز إتقان لطب الأسنان')
+++            ->update(['display_name' => 'مركز إتقان لطب الأسنان', 'legal_name' => 'مركز إتقان لطب الأسنان']);
+ +    }
+ +
+ +    public function down(): void
+ +    {
+ +        DB::table('providers')
+-+            ->where('display_name', 'مركز نعمة لطب الأسنان')
+-+            ->update(['display_name' => 'عيادة النور', 'legal_name' => 'عيادة النور']);
+++            ->where('display_name', 'مركز إتقان لطب الأسنان')
+++            ->update(['display_name' => 'مركز إتقان لطب الأسنان', 'legal_name' => 'مركز إتقان لطب الأسنان']);
+ +    }
+ +};
+ diff --git a/database/seeders/ClinicSeeder.php b/database/seeders/ClinicSeeder.php
+@@ -209,8 +209,8 @@ index 0fd5b8f..de2c679 100644
+  use Illuminate\Support\Str;
+  
+  /**
+-- * The one centre a deployment serves: عيادة النور.
+-+ * The one centre a deployment serves: مركز نعمة لطب الأسنان.
++- * The one centre a deployment serves: مركز إتقان لطب الأسنان.
+++ * The one centre a deployment serves: مركز إتقان لطب الأسنان.
+   *
+   * A single clinic, one branch, a manager and a receptionist, two doctors with their
+   * services, a published week and its slots, and a handful of today's appointments so
+@@ -218,8 +218,8 @@ index 0fd5b8f..de2c679 100644
+  
+      private function provider(): string
+      {
+--        $existing = DB::table('providers')->where('display_name', 'عيادة النور')->value('id');
+-+        $existing = DB::table('providers')->where('display_name', 'مركز نعمة لطب الأسنان')->value('id');
++-        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
+++        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
+  
+          if (is_string($existing)) {
+              return $existing;
+@@ -227,10 +227,10 @@ index 0fd5b8f..de2c679 100644
+          DB::table('providers')->insert([
+              'id' => $id,
+              'provider_type' => 'clinic',
+--            'legal_name' => 'عيادة النور',
+--            'display_name' => 'عيادة النور',
+-+            'legal_name' => 'مركز نعمة لطب الأسنان',
+-+            'display_name' => 'مركز نعمة لطب الأسنان',
++-            'legal_name' => 'مركز إتقان لطب الأسنان',
++-            'display_name' => 'مركز إتقان لطب الأسنان',
+++            'legal_name' => 'مركز إتقان لطب الأسنان',
+++            'display_name' => 'مركز إتقان لطب الأسنان',
+              'country_code' => 'EG',
+              'default_currency' => 'EGP',
+              'status' => 'active',
+diff --git a/config/clinic.php b/config/clinic.php
+index 0eb3978..64457fa 100644
+--- a/config/clinic.php
++++ b/config/clinic.php
+@@ -16,6 +16,8 @@
+     // which is what a development database without a seeded centre needs.
+     'provider_id' => env('CLINIC_PROVIDER_ID', env('PROVIDER_ID')),
+ 
+-    // What the sign-in screen and the shell call it.
+-    'name' => env('CLINIC_NAME', 'عيادة النور'),
++    // What the sign-in screen calls the centre before anybody has signed in. The
++    // centre's own row is the authority everywhere behind the door; this is the one
++    // name a guest page can read without a session, so it is configuration, not code.
++    'name' => env('CLINIC_NAME', 'مركز إتقان لطب الأسنان'),
+ ];
+diff --git a/database/migrations/2026_12_19_000035_rename_the_centre.php b/database/migrations/2026_12_19_000035_rename_the_centre.php
+index 6e09556..e9498b1 100644
+--- a/database/migrations/2026_12_19_000035_rename_the_centre.php
++++ b/database/migrations/2026_12_19_000035_rename_the_centre.php
+@@ -6,7 +6,7 @@
+ use Illuminate\Support\Facades\DB;
+ 
+ /**
+- * The centre is «مركز نعمة لطب الأسنان», not «عيادة النور».
++ * The centre is «مركز إتقان لطب الأسنان», not «مركز إتقان لطب الأسنان».
+  *
+  * A name in the seed is a name for new installations only; the rows already stored keep
+  * the name they were created with until something changes them, and a patient reading a
+@@ -14,17 +14,31 @@
+  */
+ return new class extends Migration
+ {
++    /**
++     * The centre this deployment serves is the one CLINIC_PROVIDER_ID names, and its
++     * name is CLINIC_NAME. Written this way so no centre's name lives in the code: a
++     * deployment that serves a different centre changes configuration, not a migration.
++     */
+     public function up(): void
+     {
+-        DB::table('providers')
+-            ->where('display_name', 'عيادة النور')
+-            ->update(['display_name' => 'مركز نعمة لطب الأسنان', 'legal_name' => 'مركز نعمة لطب الأسنان']);
++        $this->rename((string) config('clinic.name'));
+     }
+ 
+     public function down(): void
+     {
++        // A name is not a schema.
++    }
++
++    private function rename(string $name): void
++    {
++        $providerId = config('clinic.provider_id');
++
++        if (! is_string($providerId) || $providerId === '' || trim($name) === '') {
++            return;
++        }
++
+         DB::table('providers')
+-            ->where('display_name', 'مركز نعمة لطب الأسنان')
+-            ->update(['display_name' => 'عيادة النور', 'legal_name' => 'عيادة النور']);
++            ->where('id', $providerId)
++            ->update(['display_name' => $name, 'legal_name' => $name, 'updated_at' => now()]);
+     }
+ };
+diff --git a/database/migrations/2026_12_20_000043_name_the_centre_from_its_own_settings.php b/database/migrations/2026_12_20_000043_name_the_centre_from_its_own_settings.php
+new file mode 100644
+index 0000000..1205c72
+--- /dev/null
++++ b/database/migrations/2026_12_20_000043_name_the_centre_from_its_own_settings.php
+@@ -0,0 +1,49 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * The centre a deployment serves is named by that deployment.
++ *
++ * Every screen behind the sign-in reads the centre's own row, so the row is what this
++ * migration corrects: the provider this deployment is configured for takes the name
++ * from CLINIC_NAME, and nothing else in the codebase carries a centre's name at all.
++ * It is idempotent - a database that already says the right thing is left alone.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        $this->name((string) config('clinic.name'));
++    }
++
++    public function down(): void
++    {
++        // A name is not a schema: there is nothing to undo, and putting the old one back
++        // would be inventing a fact.
++    }
++
++    private function name(string $name): void
++    {
++        $providerId = config('clinic.provider_id');
++
++        if (! is_string($providerId) || $providerId === '' || trim($name) === '') {
++            return;
++        }
++
++        DB::table('providers')
++            ->where('id', $providerId)
++            ->where(function ($query) use ($name): void {
++                $query->where('display_name', '!=', $name)
++                    ->orWhere('legal_name', '!=', $name);
++            })
++            ->update([
++                'display_name' => $name,
++                'legal_name' => $name,
++                'updated_at' => now(),
++            ]);
++    }
++};
+diff --git a/database/seeders/ClinicSeeder.php b/database/seeders/ClinicSeeder.php
+index de2c679..1405275 100644
+--- a/database/seeders/ClinicSeeder.php
++++ b/database/seeders/ClinicSeeder.php
+@@ -10,7 +10,7 @@
+ use Illuminate\Support\Str;
+ 
+ /**
+- * The one centre a deployment serves: مركز نعمة لطب الأسنان.
++ * The one centre a deployment serves: مركز إتقان لطب الأسنان.
+  *
+  * A single clinic, one branch, a manager and a receptionist, two doctors with their
+  * services, a published week and its slots, and a handful of today's appointments so
+@@ -117,7 +117,7 @@ public function run(): void
+ 
+     private function provider(): string
+     {
+-        $existing = DB::table('providers')->where('display_name', 'مركز نعمة لطب الأسنان')->value('id');
++        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
+ 
+         if (is_string($existing)) {
+             return $existing;
+@@ -128,8 +128,8 @@ private function provider(): string
+         DB::table('providers')->insert([
+             'id' => $id,
+             'provider_type' => 'clinic',
+-            'legal_name' => 'مركز نعمة لطب الأسنان',
+-            'display_name' => 'مركز نعمة لطب الأسنان',
++            'legal_name' => 'مركز إتقان لطب الأسنان',
++            'display_name' => 'مركز إتقان لطب الأسنان',
+             'country_code' => 'EG',
+             'default_currency' => 'EGP',
+             'status' => 'active',
+diff --git a/database/seeders/DatabaseSeeder.php b/database/seeders/DatabaseSeeder.php
+index be880c5..039a203 100644
+--- a/database/seeders/DatabaseSeeder.php
++++ b/database/seeders/DatabaseSeeder.php
+@@ -9,7 +9,7 @@
+ /**
+  * What a deployment seeds by default.
+  *
+- * The product is one centre per deployment, so the seed is that centre: عيادة النور
++ * The product is one centre per deployment, so the seed is that centre: مركز إتقان لطب الأسنان
+  * with its branch, its manager and receptionist, its doctors and their services, a
+  * published week and today's visits. The platform administrator is seeded too, but it
+  * is an internal account: the web surface has no platform layer to sign in to.
+diff --git a/deploy/seed-demo.sh b/deploy/seed-demo.sh
+index e6c1e92..dad6b4c 100644
+--- a/deploy/seed-demo.sh
++++ b/deploy/seed-demo.sh
+@@ -66,7 +66,7 @@ call POST /api/v1/me/patient "$PAT3_TOKEN" '{"display_name":"منى فؤاد"}'
+ PAT3_ID="$(jqf '.patient.id // empty')"; note "patient3" "$STATUS"
+ 
+ step "clinic (the admin account owns it, so it holds the manager membership)"
+-call POST /api/v1/providers "$ADMIN_TOKEN" '{"provider_type":"clinic","legal_name":"عيادة النور الطبية","display_name":"عيادة النور","country_code":"EG","default_currency":"EGP"}'
++call POST /api/v1/providers "$ADMIN_TOKEN" '{"provider_type":"clinic","legal_name":"مركز إتقان لطب الأسنان الطبية","display_name":"مركز إتقان لطب الأسنان","country_code":"EG","default_currency":"EGP"}'
+ PROVIDER_ID="$(jqf '.provider.id // empty')"; note "provider" "$STATUS $PROVIDER_ID"
+ note "membership role" "$(jqf '.membership.role')"
+ call POST "/api/v1/providers/${PROVIDER_ID}/status" "$ADMIN_TOKEN" '{"status":"active"}'
+diff --git a/design/mockups/01-login.html b/design/mockups/01-login.html
+index 8881229..603400f 100644
+--- a/design/mockups/01-login.html
++++ b/design/mockups/01-login.html
+@@ -48,7 +48,7 @@ <h1>تسجيل الدخول</h1>
+         <li>— مالية تقرأ من دفتر الحركات نفسه</li>
+       </ul>
+     </div>
+-    <p style="color:#BFDCD8;font-size:13px;">عيادة النور — فرع المهندسين</p>
++    <p style="color:#BFDCD8;font-size:13px;">مركز إتقان لطب الأسنان — فرع المهندسين</p>
+   </aside>
+ </div>
+ </body>
+diff --git a/design/mockups/02-workspace.html b/design/mockups/02-workspace.html
+index b45629a..a80b0f4 100644
+--- a/design/mockups/02-workspace.html
++++ b/design/mockups/02-workspace.html
+@@ -20,18 +20,18 @@
+       <a href="#"><span class="dot"></span> الفريق</a>
+       <a href="#"><span class="dot"></span> المالية</a>
+     </nav>
+-    <div class="sidebar-foot">عيادة النور · فرع المهندسين</div>
++    <div class="sidebar-foot">مركز إتقان لطب الأسنان · فرع المهندسين</div>
+   </aside>
+ 
+   <div class="main">
+     <header class="topbar">
+       <div class="crumbs">
+-        <span>عيادة النور</span><span class="sep">/</span>
++        <span>مركز إتقان لطب الأسنان</span><span class="sep">/</span>
+         <span>فرع المهندسين</span><span class="sep">/</span>
+         <strong>مساحة العمل</strong>
+       </div>
+       <div class="topbar-right">
+-        <span class="context-chip">عيادة النور — فرع المهندسين</span>
++        <span class="context-chip">مركز إتقان لطب الأسنان — فرع المهندسين</span>
+         <div class="lang"><a class="is-on" href="#">العربية</a><a href="03-reception-en.html">English</a></div>
+         <div class="user">
+           <span class="avatar">م</span>
+@@ -64,7 +64,7 @@ <h1>مساحة العمل</h1>
+             <div class="top">
+               <span class="mark">ن</span>
+               <div>
+-                <h2>عيادة النور</h2>
++                <h2>مركز إتقان لطب الأسنان</h2>
+                 <p class="meta">فرع المهندسين · القاهرة · Africa/Cairo</p>
+               </div>
+               <span class="badge badge-ok" style="margin-inline-start:auto;">نشط</span>
+@@ -84,7 +84,7 @@ <h2>عيادة النور</h2>
+             <div class="top">
+               <span class="mark">ن</span>
+               <div>
+-                <h2>عيادة النور</h2>
++                <h2>مركز إتقان لطب الأسنان</h2>
+                 <p class="meta">فرع المعادي · القاهرة · Africa/Cairo</p>
+               </div>
+               <span class="badge badge-ok" style="margin-inline-start:auto;">نشط</span>
+diff --git a/design/mockups/03-reception.html b/design/mockups/03-reception.html
+index 9973d6f..e7a9766 100644
+--- a/design/mockups/03-reception.html
++++ b/design/mockups/03-reception.html
+@@ -20,18 +20,18 @@
+       <a href="#"><span class="dot"></span> الفريق</a>
+       <a href="#"><span class="dot"></span> المالية</a>
+     </nav>
+-    <div class="sidebar-foot">عيادة النور · فرع المهندسين</div>
++    <div class="sidebar-foot">مركز إتقان لطب الأسنان · فرع المهندسين</div>
+   </aside>
+ 
+   <div class="main">
+     <header class="topbar">
+       <div class="crumbs">
+-        <span>عيادة النور</span><span class="sep">/</span>
++        <span>مركز إتقان لطب الأسنان</span><span class="sep">/</span>
+         <span>فرع المهندسين</span><span class="sep">/</span>
+         <strong>استقبال اليوم</strong>
+       </div>
+       <div class="topbar-right">
+-        <span class="context-chip">عيادة النور — فرع المهندسين</span>
++        <span class="context-chip">مركز إتقان لطب الأسنان — فرع المهندسين</span>
+         <div class="lang"><a class="is-on" href="#">العربية</a><a href="03-reception-en.html">English</a></div>
+         <div class="user">
+           <span class="avatar">ك</span>
+diff --git a/design/mockups/04-doctor.html b/design/mockups/04-doctor.html
+index 925610c..ba97c62 100644
+--- a/design/mockups/04-doctor.html
++++ b/design/mockups/04-doctor.html
+@@ -20,18 +20,18 @@
+       <a href="#"><span class="dot"></span> الفريق</a>
+       <a href="#"><span class="dot"></span> المالية</a>
+     </nav>
+-    <div class="sidebar-foot">عيادة النور · فرع المهندسين</div>
++    <div class="sidebar-foot">مركز إتقان لطب الأسنان · فرع المهندسين</div>
+   </aside>
+ 
+   <div class="main">
+     <header class="topbar">
+       <div class="crumbs">
+-        <span>عيادة النور</span><span class="sep">/</span>
++        <span>مركز إتقان لطب الأسنان</span><span class="sep">/</span>
+         <span>فرع المهندسين</span><span class="sep">/</span>
+         <strong>مواعيدي</strong>
+       </div>
+       <div class="topbar-right">
+-        <span class="context-chip">عيادة النور — فرع المهندسين</span>
++        <span class="context-chip">مركز إتقان لطب الأسنان — فرع المهندسين</span>
+         <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+         <div class="user">
+           <span class="avatar">أ</span>
+diff --git a/design/mockups/05-clinic-setup.html b/design/mockups/05-clinic-setup.html
+index 625082b..f80c7b3 100644
+--- a/design/mockups/05-clinic-setup.html
++++ b/design/mockups/05-clinic-setup.html
+@@ -20,18 +20,18 @@
+       <a href="#"><span class="dot"></span> الفريق</a>
+       <a href="#"><span class="dot"></span> المالية</a>
+     </nav>
+-    <div class="sidebar-foot">عيادة النور · فرع المهندسين</div>
++    <div class="sidebar-foot">مركز إتقان لطب الأسنان · فرع المهندسين</div>
+   </aside>
+ 
+   <div class="main">
+     <header class="topbar">
+       <div class="crumbs">
+-        <span>عيادة النور</span><span class="sep">/</span>
++        <span>مركز إتقان لطب الأسنان</span><span class="sep">/</span>
+         <span>الإدارة</span><span class="sep">/</span>
+         <strong>إعداد العيادة</strong>
+       </div>
+       <div class="topbar-right">
+-        <span class="context-chip">عيادة النور — فرع المهندسين</span>
++        <span class="context-chip">مركز إتقان لطب الأسنان — فرع المهندسين</span>
+         <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+         <div class="user">
+           <span class="avatar">م</span>
+diff --git a/design/mockups/07-patient-login.html b/design/mockups/07-patient-login.html
+index a506a99..cdcfe0f 100644
+--- a/design/mockups/07-patient-login.html
++++ b/design/mockups/07-patient-login.html
+@@ -47,7 +47,7 @@ <h1>دخول المرضى</h1>
+         <li>— تفاصيل الزيارة بعد انتهائها</li>
+       </ul>
+     </div>
+-    <p style="color:#BFDCD8;font-size:13px;">عيادة النور — فرع المهندسين</p>
++    <p style="color:#BFDCD8;font-size:13px;">مركز إتقان لطب الأسنان — فرع المهندسين</p>
+   </aside>
+ </div>
+ </body>
+diff --git a/design/mockups/08-patient-book.html b/design/mockups/08-patient-book.html
+index 5947676..f3b2255 100644
+--- a/design/mockups/08-patient-book.html
++++ b/design/mockups/08-patient-book.html
+@@ -21,9 +21,9 @@
+ 
+   <div class="main">
+     <header class="topbar">
+-      <div class="crumbs"><span>عيادة النور</span><span class="sep">/</span><strong>احجز زيارة</strong></div>
++      <div class="crumbs"><span>مركز إتقان لطب الأسنان</span><span class="sep">/</span><strong>احجز زيارة</strong></div>
+       <div class="topbar-right">
+-        <span class="context-chip">عيادة النور — فرع المهندسين</span>
++        <span class="context-chip">مركز إتقان لطب الأسنان — فرع المهندسين</span>
+         <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+         <div class="user"><span class="avatar">م</span><span class="user-meta"><strong>محمود رمضان</strong><small>مريض</small></span></div>
+       </div>
+diff --git a/design/mockups/09-patient-confirm.html b/design/mockups/09-patient-confirm.html
+index 135e62d..293a30b 100644
+--- a/design/mockups/09-patient-confirm.html
++++ b/design/mockups/09-patient-confirm.html
+@@ -21,9 +21,9 @@
+ 
+   <div class="main">
+     <header class="topbar">
+-      <div class="crumbs"><span>عيادة النور</span><span class="sep">/</span><span>احجز زيارة</span><span class="sep">/</span><strong>تأكيد الحجز</strong></div>
++      <div class="crumbs"><span>مركز إتقان لطب الأسنان</span><span class="sep">/</span><span>احجز زيارة</span><span class="sep">/</span><strong>تأكيد الحجز</strong></div>
+       <div class="topbar-right">
+-        <span class="context-chip">عيادة النور — فرع المهندسين</span>
++        <span class="context-chip">مركز إتقان لطب الأسنان — فرع المهندسين</span>
+         <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+         <div class="user"><span class="avatar">م</span><span class="user-meta"><strong>محمود رمضان</strong><small>مريض</small></span></div>
+       </div>
+diff --git a/design/mockups/10-patient-appointments.html b/design/mockups/10-patient-appointments.html
+index be701ab..4992c08 100644
+--- a/design/mockups/10-patient-appointments.html
++++ b/design/mockups/10-patient-appointments.html
+@@ -21,7 +21,7 @@
+ 
+   <div class="main">
+     <header class="topbar">
+-      <div class="crumbs"><span>عيادة النور</span><span class="sep">/</span><strong>مواعيدي</strong></div>
++      <div class="crumbs"><span>مركز إتقان لطب الأسنان</span><span class="sep">/</span><strong>مواعيدي</strong></div>
+       <div class="topbar-right">
+         <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+         <div class="user"><span class="avatar">م</span><span class="user-meta"><strong>محمود رمضان</strong><small>مريض</small></span></div>
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index ef1bff6..57c5ef3 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -62,7 +62,7 @@
+         'point_1' => 'مواعيدك القادمة في مكان واحد',
+         'point_2' => 'تأكيد فوري ورقم حجز واضح',
+         'point_3' => 'تفاصيل الزيارة بعد انتهائها',
+-        'panel_foot' => 'عيادة النور — فرع المهندسين',
++        'panel_foot' => 'مركز إتقان لطب الأسنان — نظام إدارة المركز',
+         'phone_invalid' => 'رقم الموبايل غير صحيح. اكتبه بالصيغة 01xxxxxxxxx.',
+         'code_invalid' => 'الرمز غير صحيح أو انتهت صلاحيته. اطلب رمزًا جديدًا.',
+         'group' => 'حسابي',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index d268aab..e65981a 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -62,7 +62,7 @@
+         'point_1' => 'Your coming visits in one place',
+         'point_2' => 'Instant confirmation and a clear reference',
+         'point_3' => 'The visit details once it is done',
+-        'panel_foot' => 'Al Noor Clinic — Mohandessin branch',
++        'panel_foot' => 'Itqan Dental Centre — centre management',
+         'phone_invalid' => 'That mobile number is not valid. Use the form 01xxxxxxxxx.',
+         'code_invalid' => 'That code is wrong or expired. Request a new one.',
+         'group' => 'My account',
+diff --git a/resources/views/livewire/patient/login.blade.php b/resources/views/livewire/patient/login.blade.php
+index f48da57..137e15d 100644
+--- a/resources/views/livewire/patient/login.blade.php
++++ b/resources/views/livewire/patient/login.blade.php
+@@ -61,6 +61,6 @@
+                 <li>— {{ __('app.patient.point_3') }}</li>
+             </ul>
+         </div>
+-        <p style="color:#BFDCD8;font-size:13px;">{{ __('app.patient.panel_foot') }}</p>
++        <p style="color:#BFDCD8;font-size:13px;">{{ config('clinic.name') }}</p>
+     </aside>
+ </div>
+diff --git a/setup-local.ps1 b/setup-local.ps1
+index 570ac23..61af7e4 100644
+--- a/setup-local.ps1
++++ b/setup-local.ps1
+@@ -140,7 +140,7 @@ if ($SkipSeed) {
+ } else {
+     & php artisan db:seed --force
+     if ($LASTEXITCODE -ne 0) { Die 'db:seed فشل. شوف الرسالة فوق.' }
+-    Ok 'عيادة النور وحسابات الدخول اتحمّلوا'
++    Ok 'مركز إتقان لطب الأسنان وحسابات الدخول اتحمّلوا'
+ }
+ 
+ # المركز الواحد: التطبيق بيفتح على العيادة اللي في CLINIC_PROVIDER_ID، والـid

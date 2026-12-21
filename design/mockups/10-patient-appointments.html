@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClinicFlow — مواعيدي</title>
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="app">
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">C</span><span class="brand-name">ClinicFlow</span></div>
+    <nav class="nav">
+      <span class="nav-title">حسابي</span>
+      <a class="is-active" href="10-patient-appointments.html"><span class="dot"></span> مواعيدي</a>
+      <a href="08-patient-book.html"><span class="dot"></span> احجز زيارة</a>
+      <a href="#"><span class="dot"></span> ملفي</a>
+    </nav>
+    <div class="sidebar-foot">محمود رمضان · <span dir="ltr">0100 123 4567</span></div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="crumbs"><span>مركز إتقان لطب الأسنان</span><span class="sep">/</span><strong>مواعيدي</strong></div>
+      <div class="topbar-right">
+        <div class="lang"><a class="is-on" href="#">العربية</a><a href="#">English</a></div>
+        <div class="user"><span class="avatar">م</span><span class="user-meta"><strong>محمود رمضان</strong><small>مريض</small></span></div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div class="titles">
+          <h1>مواعيدي</h1>
+          <span class="sub">موعدك القادم أولًا، ثم المواعيد المنتهية وتفاصيل كل زيارة.</span>
+        </div>
+        <div class="actions"><a class="btn btn-primary" href="08-patient-book.html">احجز زيارة جديدة</a></div>
+      </div>
+
+      <div class="chips">
+        <span class="chip is-on">القادمة <span class="count">1</span></span>
+        <span class="chip">المنتهية <span class="count">2</span></span>
+        <span class="chip">الملغاة <span class="count">0</span></span>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>الموعد القادم</h2></div>
+        <table class="table">
+          <thead>
+            <tr><th>اليوم</th><th>الوقت</th><th>الطبيب</th><th>الفرع</th><th>رقم الحجز</th><th>الحالة</th><th>الخطوة التالية</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">2026-12-24</td>
+              <td class="num">11:00 – 11:30</td>
+              <td>د. أحمد فتحي</td>
+              <td>فرع المهندسين</td>
+              <td class="num">CF-PVZR9S</td>
+              <td><span class="badge badge-ok">مؤكد</span></td>
+              <td style="text-align:end;"><button class="btn btn-secondary btn-sm" type="button">تفاصيل الزيارة</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <div class="card-head"><h2>المنتهية</h2></div>
+          <table class="table">
+            <thead><tr><th>اليوم</th><th>الوقت</th><th>الطبيب</th><th>الفرع</th><th>رقم الحجز</th><th>الحالة</th><th>الخطوة التالية</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="num">2026-12-19</td>
+                <td class="num">11:30 – 11:00</td>
+                <td>د. أحمد فتحي</td>
+                <td>فرع المهندسين</td>
+                <td class="num">CF-CK7844</td>
+                <td><span class="badge badge-neutral">منتهية</span></td>
+                <td style="text-align:end;"><button class="btn btn-ghost btn-sm" type="button">تفاصيل الزيارة</button></td>
+              </tr>
+              <tr>
+                <td class="num">2026-11-02</td>
+                <td class="num">16:30 – 16:00</td>
+                <td>د. سارة منصور</td>
+                <td>فرع المعادي</td>
+                <td class="num">CF-8H2Q1M</td>
+                <td><span class="badge badge-neutral">منتهية</span></td>
+                <td style="text-align:end;"><button class="btn btn-ghost btn-sm" type="button">تفاصيل الزيارة</button></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <aside class="stack">
+          <div class="card">
+            <div class="card-head"><h2>تفاصيل الزيارة</h2></div>
+            <div class="card-body">
+              <dl class="record" style="grid-template-columns:96px 1fr;">
+                <dt>الطبيب</dt><dd>د. أحمد فتحي</dd>
+                <dt>الفرع</dt><dd>فرع المهندسين · الجيزة</dd>
+                <dt>الوقت</dt><dd class="num">2026-12-24 · 11:00</dd>
+                <dt>رقم الحجز</dt><dd class="num">CF-PVZR9S</dd>
+                <dt>السعر</dt><dd class="money">200.00 EGP</dd>
+              </dl>
+              <div class="form-actions">
+                <button class="btn btn-secondary btn-sm" type="button">إلغاء الموعد</button>
+              </div>
+              <p class="muted small">الإلغاء متاح قبل الموعد بـ 6 ساعات. بعدها يُرجى الاتصال بالعيادة.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+  </div>
+</div>
+</body>
+</html>

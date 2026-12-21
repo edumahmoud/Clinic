@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Booking;
 
+use App\Payments\ObligationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -80,6 +81,15 @@ final class AppointmentLifecycle
                     return new BookingResult('conflict', null, 'transition_not_allowed');
                 }
 
+                // G-06, decided by the owner on 19 December 2026: collection first.
+                // A visit starts only after the desk has recorded the payment for it,
+                // so the doctor never begins work the clinic has not been paid for.
+                // The ledger decides, not a column someone can set: the obligation's
+                // state is derived from the transactions that were actually recorded.
+                if ($action === 'start' && ! $this->hasCollected($providerId, $appointmentId)) {
+                    return new BookingResult('conflict', null, 'payment_not_collected');
+                }
+
                 $startsAt = CarbonImmutable::parse((string) $current['starts_at'], 'UTC');
 
                 if ($action === 'no-show') {
@@ -136,6 +146,45 @@ final class AppointmentLifecycle
 
             throw $exception;
         }
+    }
+
+    /**
+     * Whether the money for this visit is in.
+     *
+     * The obligation's amount was snapshotted at booking and the transactions are the
+     * only record of what was taken and given back, so the answer is the same one the
+     * finance screen shows. A visit with nothing owed passes: a booking whose price is
+     * zero, a row written before obligations existed, and a charge the clinic voided
+     * all have no money left to collect, and refusing them would close a door with
+     * nothing behind it.
+     */
+    private function hasCollected(string $providerId, string $appointmentId): bool
+    {
+        $obligation = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('appointment_id', $appointmentId)
+            ->orderByDesc('created_at')
+            ->first(['id', 'state', 'amount_minor']);
+
+        if ($obligation === null) {
+            return true;
+        }
+
+        if ((string) $obligation->state === 'void') {
+            return true;
+        }
+
+        $taken = (int) DB::table('payment_transactions')
+            ->where('obligation_id', (string) $obligation->id)
+            ->where('type', ObligationService::PAYMENT)
+            ->sum('amount_minor');
+
+        $givenBack = (int) DB::table('payment_transactions')
+            ->where('obligation_id', (string) $obligation->id)
+            ->where('type', ObligationService::REFUND)
+            ->sum('amount_minor');
+
+        return $taken - $givenBack >= (int) $obligation->amount_minor;
     }
 
     /**

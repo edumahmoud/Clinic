@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace App\Booking;
 
 use App\Payments\ObligationService;
+use App\Pricing\Offers;
+use App\Scheduling\VisitDuration;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
@@ -120,6 +124,24 @@ final class BookingService
                 $offeringRow = (array) $offering;
                 $doctorId = (string) $offeringRow['doctor_profile_id'];
 
+                // A treatment is reached through the doctor's plan, never through the
+                // booking page: a slot on a treatment service is not a visit a patient
+                // can buy here, so it is refused with a reason the app can say.
+                $serviceKind = DB::table('provider_services')
+                    ->where('provider_id', $providerId)
+                    ->where('id', (string) $offeringRow['provider_service_id'])
+                    ->value('kind');
+
+                if (is_string($serviceKind) && $serviceKind !== 'direct') {
+                    // A treatment is opened by the doctor after the examination, so the
+                    // app sends the patient to the doctor instead of a checkout.
+                    return new BookingResult(
+                        'conflict',
+                        null,
+                        $serviceKind === 'treatment' ? 'service_requires_doctor' : 'offering_not_bookable',
+                    );
+                }
+
                 // A suspended provider, a closed branch or a withdrawn offering is a
                 // conflict a patient can read, not a slot that happens to be taken.
                 $blocked = $this->tenantBlockReason($providerId, $branchId, $offeringId);
@@ -215,6 +237,20 @@ final class BookingService
                 $reference = BookingReference::generate();
                 $now = now();
 
+                // What this visit costs, decided here and never again: the catalogue
+                // price, and the one offer that applies to it. The visit carries both
+                // numbers so a receipt can say what came off and why.
+                $originalPrice = (int) $offeringRow['price_minor'];
+                $offer = app(Offers::class)->best(
+                    $providerId,
+                    $originalPrice,
+                    isset($offeringRow['provider_service_id']) ? (string) $offeringRow['provider_service_id'] : null,
+                    $doctorId,
+                    $branchId,
+                    $now instanceof Carbon ? $now->toImmutable()->utc() : CarbonImmutable::now('UTC'),
+                );
+                $price = $offer === null ? $originalPrice : (int) $offer['final_minor'];
+
                 DB::table('appointments')->insert([
                     'id' => $appointmentId,
                     'booking_reference' => $reference,
@@ -228,8 +264,24 @@ final class BookingService
                     'booking_channel' => $channel,
                     'starts_at' => $startsAt->toDateTimeString(),
                     'ends_at' => $endsAt->toDateTimeString(),
-                    'duration_minutes' => (int) $offeringRow['duration_minutes'],
-                    'price_minor' => (int) $offeringRow['price_minor'],
+                    // The same length the slot was cut to: the rule for that weekday,
+                    // then the doctor's own consultation time, then the service's, then
+                    // the deployment's default. A visit that says 30 while its slot was
+                    // 20 is a lie the desk has to explain.
+                    'duration_minutes' => app(VisitDuration::class)->resolve(
+                        (string) ($offeringRow['doctor_profile_id'] ?? ''),
+                        $offeringRow['duration_minutes'] ?? null,
+                        $this->ruleDurationFor($providerId, $offeringId, $startsAt),
+                    )['minutes'],
+                    // What the service was called the day it was booked. A rename later
+                    // changes the catalogue, not the history.
+                    'service_name_snapshot' => $this->serviceSnapshot($providerId, $offeringId),
+                    'service_category_snapshot' => $this->categorySnapshot($providerId, $offeringId),
+                    'price_minor' => $price,
+                    'original_price_minor' => $originalPrice,
+                    'discount_minor' => $offer === null ? 0 : (int) $offer['discount_minor'],
+                    'offer_id' => $offer === null ? null : $offer['id'],
+                    'offer_label' => $offer === null ? null : $offer['label'],
                     'currency' => (string) $offeringRow['currency'],
                     'status' => $status,
                     'actor_user_id' => $actorUserId,
@@ -280,15 +332,23 @@ final class BookingService
 
                 // What the patient owes, snapshotted from the offering as it is now:
                 // a later price change must never rewrite this row.
+                // How it is paid, decided once, here: an offering that demands an
+                // online payment is paid online, and everything else is paid at the
+                // centre. Nothing waits on a gateway for the cash case.
                 ObligationService::createForAppointment(
                     $providerId,
                     $appointmentId,
-                    (int) $offeringRow['price_minor'],
+                    $price,
                     (string) $offeringRow['currency'],
                     $collectionPolicy,
+                    $collectionPolicy === 'online_required' ? 'online' : 'cash',
                     $actorUserId,
                     $keyHash,
                 );
+
+                if ($offer !== null) {
+                    app(Offers::class)->markUsed($offer['id']);
+                }
 
                 // An expired record for this key would block the insert on the unique
                 // key, so it goes first.
@@ -762,6 +822,7 @@ final class BookingService
                         (int) $offeringRow['price_minor'],
                         (string) $offeringRow['currency'],
                         (string) $offeringRow['collection_policy'],
+                        (string) $offeringRow['collection_policy'] === 'online_required' ? 'online' : 'cash',
                         $actorUserId,
                         $correlationId,
                     );
@@ -786,7 +847,11 @@ final class BookingService
                     'rescheduled',
                     $actorUserId,
                     $actorRole,
-                    'rescheduled_to:'.$newAppointmentId,
+                    // No machine text here: this row is read back to the patient as the
+                    // reason for the move. Which visit took this one's place is a fact
+                    // the row already carries - `appointments.rescheduled_from_id` on the
+                    // new visit - so the sentence stays empty unless a person writes one.
+                    null,
                     $correlationId,
                 );
 
@@ -797,7 +862,7 @@ final class BookingService
                     $status,
                     $actorUserId,
                     $actorRole,
-                    'rescheduled_from:'.$appointmentId,
+                    null,
                     $correlationId,
                 );
 
@@ -983,6 +1048,15 @@ final class BookingService
         };
 
         if ($reason !== null) {
+            // The client gets words it can act on; the log keeps which of the two it
+            // was, because "someone else got there first" and a deadlock are the same
+            // answer to a patient and different answers to whoever runs the clinic.
+            Log::info('booking lost a lock race', [
+                'reason' => $reason,
+                'driver_code' => $code,
+                'actor' => $actorUserId,
+            ]);
+
             return new BookingResult('conflict', null, $reason);
         }
 
@@ -1024,5 +1098,69 @@ final class BookingService
             false,
             is_string($reference) ? $reference : null,
         );
+    }
+
+    /** The service's name as the catalogue has it right now, or null when it is gone. */
+    /**
+     * The length the published rule for this slot's weekday names, if it names one.
+     *
+     * The rule is read through the published schedule the slot came from, in the
+     * schedule's own timezone, because "Wednesday" is the clinic's Wednesday and not the
+     * UTC Wednesday the instant happens to fall on.
+     */
+    private function ruleDurationFor(string $providerId, string $offeringId, CarbonImmutable $startsAt): ?int
+    {
+        $schedule = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('status', 'published')
+            ->orderByDesc('schedule_version')
+            ->first(['id', 'timezone']);
+
+        if ($schedule === null) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $schedule;
+
+        $weekday = $startsAt->setTimezone((string) ($row['timezone'] ?? 'Africa/Cairo'))->dayOfWeek;
+
+        $minutes = DB::table('doctor_schedule_rules')
+            ->where('provider_id', $providerId)
+            ->where('schedule_id', (string) $row['id'])
+            ->where('weekday', $weekday)
+            ->orderBy('local_start')
+            ->value('duration_minutes');
+
+        return $minutes === null ? null : (int) $minutes;
+    }
+
+    private function serviceSnapshot(string $providerId, string $offeringId): ?string
+    {
+        $name = DB::table('doctor_service_branches as o')
+            ->join('provider_services as s', function ($join): void {
+                $join->on('s.id', '=', 'o.provider_service_id')->on('s.provider_id', '=', 'o.provider_id');
+            })
+            ->where('o.provider_id', $providerId)
+            ->where('o.id', $offeringId)
+            ->value('s.name_ar');
+
+        return $name === null ? null : (string) $name;
+    }
+
+    /** The category the service sat in at that moment, or null when it has none. */
+    private function categorySnapshot(string $providerId, string $offeringId): ?string
+    {
+        $name = DB::table('doctor_service_branches as o')
+            ->join('provider_services as s', function ($join): void {
+                $join->on('s.id', '=', 'o.provider_service_id')->on('s.provider_id', '=', 'o.provider_id');
+            })
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+            ->where('o.provider_id', $providerId)
+            ->where('o.id', $offeringId)
+            ->value('c.name');
+
+        return $name === null ? null : (string) $name;
     }
 }

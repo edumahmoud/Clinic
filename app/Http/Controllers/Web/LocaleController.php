@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 final class LocaleController extends Controller
 {
     /** @var array<int, string> */
-    public const SUPPORTED = ['ar', 'en'];
+    public const SUPPORTED = ['ar', 'ar-EG', 'en'];
 
     public function __invoke(Request $request, string $locale): RedirectResponse
     {

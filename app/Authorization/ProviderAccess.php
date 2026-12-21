@@ -25,18 +25,29 @@ final class ProviderAccess
     /** Provider states that deny every member, whatever their grants say. */
     private const BLOCKED_PROVIDER_STATUSES = ['suspended', 'closed'];
 
-    public function __construct(private readonly string $userId) {}
+    private readonly AccessCache $cache;
+
+    public function __construct(private readonly string $userId)
+    {
+        $this->cache = AccessCache::for(request());
+    }
 
     /**
      * @return array{roles: array<int, string>, capabilities: array<int, string>}
      */
     public function grantsFor(string $providerId, ?string $branchId = null): array
     {
-        if ($this->hasActiveMembership($providerId) === false) {
-            return ['roles' => [], 'capabilities' => []];
+        $key = $this->userId.'|'.$providerId.'|'.($branchId ?? '');
+
+        if (isset($this->cache->grants[$key])) {
+            return $this->cache->grants[$key];
         }
 
-        return [
+        if ($this->hasActiveMembership($providerId) === false) {
+            return $this->cache->grants[$key] = ['roles' => [], 'capabilities' => []];
+        }
+
+        return $this->cache->grants[$key] = [
             'roles' => $this->activeGrants($providerId, 'provider_role_assignments', 'role', $branchId),
             'capabilities' => $this->activeGrants($providerId, 'provider_capability_assignments', 'capability', $branchId),
         ];
@@ -93,6 +104,22 @@ final class ProviderAccess
         return $this->hasCapability($providerId, $capability, $branchId);
     }
 
+    /**
+     * A role that reads the centre and never writes it.
+     *
+     * The accountant opens the money — the ledger, the reports, the receipts — and is
+     * refused every action that moves it. Naming the role here keeps that rule in one
+     * place instead of in each screen that happens to have a button.
+     */
+    public function isReadOnly(string $providerId): bool
+    {
+        if ($this->hasRole($providerId, 'provider_supervisor')) {
+            return false;
+        }
+
+        return $this->hasRole($providerId, 'accountant');
+    }
+
     public function isMember(string $providerId): bool
     {
         return $this->hasActiveMembership($providerId);
@@ -103,9 +130,13 @@ final class ProviderAccess
      */
     public function providerStatus(string $providerId): ?string
     {
+        if (array_key_exists($providerId, $this->cache->providerStatus)) {
+            return $this->cache->providerStatus[$providerId];
+        }
+
         $status = DB::table('providers')->where('id', $providerId)->value('status');
 
-        return $status === null ? null : (string) $status;
+        return $this->cache->providerStatus[$providerId] = $status === null ? null : (string) $status;
     }
 
     /**
@@ -122,11 +153,17 @@ final class ProviderAccess
 
     private function hasActiveMembership(string $providerId): bool
     {
-        if ($this->providerIsBlocked($providerId)) {
-            return false;
+        $key = $this->userId.'|'.$providerId;
+
+        if (isset($this->cache->memberships[$key])) {
+            return $this->cache->memberships[$key];
         }
 
-        return $this->effectiveQuery('provider_memberships', $providerId)
+        if ($this->providerIsBlocked($providerId)) {
+            return $this->cache->memberships[$key] = false;
+        }
+
+        return $this->cache->memberships[$key] = $this->effectiveQuery('provider_memberships', $providerId)
             ->where('user_id', $this->userId)
             ->exists();
     }

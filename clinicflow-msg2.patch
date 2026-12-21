@@ -1,0 +1,27 @@
+diff --git a/scripts/booking-race/attempt.php b/scripts/booking-race/attempt.php
+index 41eb60d..fe341a6 100644
+--- a/scripts/booking-race/attempt.php
++++ b/scripts/booking-race/attempt.php
+@@ -30,6 +30,9 @@
+     echo json_encode([
+         'status' => $result->status,
+         'reason' => $result->reason,
++        // The same sentence the API puts in its body, so the proof shows what the
++        // patient reads and not only the word meant for the logs.
++        'message' => $result->message(),
+         'http' => $result->httpStatus(),
+         'appointment' => $result->appointmentId,
+     ], JSON_THROW_ON_ERROR), PHP_EOL;
+diff --git a/scripts/booking-race/run.sh b/scripts/booking-race/run.sh
+index 0f26cb4..319a04f 100755
+--- a/scripts/booking-race/run.sh
++++ b/scripts/booking-race/run.sh
+@@ -61,7 +61,7 @@ done
+ wait
+ 
+ WON=0
+-printf '   %-3s %-12s %-6s %-26s %-40s %s\n' "#" "source" "http" "reason" "message (what the patient sees)" "appointment"
++printf '   %-3s %-12s %-6s %-26s %-40s %s\n' "#" "source" "http" "reason" "message (the sentence the API returns)" "appointment"
+ for i in $(seq 1 20); do
+   if [ $((i % 2)) -eq 0 ]; then source="patient-app"; else source="front-desk"; fi
+   if [ "$i" -le 2 ]; then source="same-phone"; fi

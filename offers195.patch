@@ -1,0 +1,302 @@
+diff --git a/app/Pricing/Offers.php b/app/Pricing/Offers.php
+new file mode 100644
+index 0000000..e78b523
+--- /dev/null
++++ b/app/Pricing/Offers.php
+@@ -0,0 +1,115 @@
++<?php
++
++declare(strict_types=1);
++
++namespace App\Pricing;
++
++use Carbon\CarbonImmutable;
++use Illuminate\Support\Facades\DB;
++
++/**
++ * Which offer a price gets, if any.
++ *
++ * One offer applies and never two: offers are a discount, not a stack. When several are
++ * live for the same visit, the one that takes the most off the price wins.
++ */
++final class Offers
++{
++    /**
++     * The best offer for one price, and what it takes off.
++     *
++     * @return array{id: string, label: string, discount_minor: int, final_minor: int}|null
++     */
++    public function best(
++        string $providerId,
++        int $priceMinor,
++        ?string $serviceId = null,
++        ?string $doctorId = null,
++        ?string $branchId = null,
++        ?CarbonImmutable $at = null,
++    ): ?array {
++        if ($priceMinor <= 0) {
++            return null;
++        }
++
++        $now = ($at ?? CarbonImmutable::now('UTC'))->utc()->toDateTimeString();
++
++        $rows = DB::table('price_offers')
++            ->where('provider_id', $providerId)
++            ->where('status', 'active')
++            ->where('starts_at', '<=', $now)
++            ->where('ends_at', '>', $now)
++            ->where(function ($query): void {
++                $query->whereNull('max_uses')->orWhereColumn('used_count', '<', 'max_uses');
++            })
++            ->where(function ($query) use ($serviceId, $doctorId, $branchId): void {
++                $query->where('scope', 'all');
++
++                if ($serviceId !== null) {
++                    $query->orWhere(function ($inner) use ($serviceId): void {
++                        $inner->where('scope', 'service')->where('provider_service_id', $serviceId);
++                    });
++                }
++
++                if ($doctorId !== null) {
++                    $query->orWhere(function ($inner) use ($doctorId): void {
++                        $inner->where('scope', 'doctor')->where('doctor_profile_id', $doctorId);
++                    });
++                }
++
++                if ($branchId !== null) {
++                    $query->orWhere(function ($inner) use ($branchId): void {
++                        $inner->where('scope', 'branch')->where('branch_id', $branchId);
++                    });
++                }
++            })
++            ->get(['id', 'name', 'kind', 'percent_off', 'amount_off_minor'])
++            ->all();
++
++        $best = null;
++
++        foreach ($rows as $row) {
++            /** @var array<string, mixed> $offer */
++            $offer = (array) $row;
++            $discount = $this->discountFor($offer, $priceMinor);
++
++            if ($discount <= 0) {
++                continue;
++            }
++
++            if ($best === null || $discount > $best['discount_minor']) {
++                $best = [
++                    'id' => (string) $offer['id'],
++                    'label' => (string) $offer['name'],
++                    'discount_minor' => $discount,
++                    'final_minor' => $priceMinor - $discount,
++                ];
++            }
++        }
++
++        return $best;
++    }
++
++    /**
++     * @param  array<string, mixed>  $offer
++     */
++    public function discountFor(array $offer, int $priceMinor): int
++    {
++        $kind = (string) ($offer['kind'] ?? '');
++
++        $discount = match ($kind) {
++            'percent' => intdiv($priceMinor * max(0, min(100, (int) ($offer['percent_off'] ?? 0))), 100),
++            'amount' => max(0, (int) ($offer['amount_off_minor'] ?? 0)),
++            default => 0,
++        };
++
++        // A discount never makes a visit free by accident: it stops one unit short of
++        // the price, so the ledger always has a positive amount to record.
++        return max(0, min($discount, $priceMinor - 1));
++    }
++
++    public function markUsed(string $offerId): void
++    {
++        DB::table('price_offers')->where('id', $offerId)->increment('used_count', 1, ['updated_at' => now()]);
++    }
++}
+diff --git a/database/migrations/2026_12_20_000055_create_price_offers.php b/database/migrations/2026_12_20_000055_create_price_offers.php
+new file mode 100644
+index 0000000..2e9204d
+--- /dev/null
++++ b/database/migrations/2026_12_20_000055_create_price_offers.php
+@@ -0,0 +1,71 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * An offer on the price: a percentage or a fixed amount, aimed at a service, a doctor,
++ * a branch or the whole centre, for a window of time.
++ *
++ * The appointment keeps what it was sold for. A discount is applied once, at booking,
++ * and written into the visit: the offer is a rule about the future, and the visit is a
++ * fact about the past, so changing an offer never rewrites a receipt.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('price_offers', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->string('name', 120);
++            // percent | amount
++            $table->string('kind', 10);
++            // A percentage of the price, or a fixed amount off it, in minor units.
++            $table->unsignedInteger('percent_off')->nullable();
++            $table->bigInteger('amount_off_minor')->nullable();
++            // all | service | doctor | branch
++            $table->string('scope', 10)->default('all');
++            $table->char('provider_service_id', 36)->nullable();
++            $table->char('doctor_profile_id', 36)->nullable();
++            $table->char('branch_id', 36)->nullable();
++            $table->dateTime('starts_at', 6);
++            $table->dateTime('ends_at', 6);
++            // How many visits may use it; null means no ceiling.
++            $table->unsignedInteger('max_uses')->nullable();
++            $table->unsignedInteger('used_count')->default(0);
++            // active | paused
++            $table->string('status', 20)->default('active');
++            $table->char('created_by_user_id', 36)->nullable();
++            $table->dateTime('created_at', 6)->nullable();
++            $table->dateTime('updated_at', 6)->nullable();
++
++            $table->index(['provider_id', 'status', 'starts_at'], 'price_offers_window_index');
++
++            $table->foreign('provider_id', 'price_offers_provider_foreign')
++                ->references('id')
++                ->on('providers')
++                ->cascadeOnDelete();
++        });
++
++        Schema::table('appointments', function (Blueprint $table): void {
++            // What the visit would have cost, what came off it, and which offer did it.
++            $table->bigInteger('original_price_minor')->nullable()->after('price_minor');
++            $table->bigInteger('discount_minor')->nullable()->after('original_price_minor');
++            $table->char('offer_id', 36)->nullable()->after('discount_minor');
++            $table->string('offer_label', 160)->nullable()->after('offer_id');
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::table('appointments', function (Blueprint $table): void {
++            $table->dropColumn(['original_price_minor', 'discount_minor', 'offer_id', 'offer_label']);
++        });
++
++        Schema::dropIfExists('price_offers');
++    }
++};
+diff --git a/tests/Feature/PriceOffersTest.php b/tests/Feature/PriceOffersTest.php
+new file mode 100644
+index 0000000..3440af1
+--- /dev/null
++++ b/tests/Feature/PriceOffersTest.php
+@@ -0,0 +1,98 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Pricing\Offers;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * One offer per price, the biggest one, and only inside its window.
++ */
++final class PriceOffersTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    /**
++     * @param  array<string, mixed>  $overrides
++     */
++    private function offer(string $providerId, array $overrides = []): string
++    {
++        $id = (string) Str::uuid();
++
++        DB::table('price_offers')->insert(array_merge([
++            'id' => $id,
++            'provider_id' => $providerId,
++            'name' => 'خصم ٢٠٪',
++            'kind' => 'percent',
++            'percent_off' => 20,
++            'amount_off_minor' => null,
++            'scope' => 'all',
++            'starts_at' => CarbonImmutable::now('UTC')->subDay()->toDateTimeString(),
++            'ends_at' => CarbonImmutable::now('UTC')->addMonth()->toDateTimeString(),
++            'used_count' => 0,
++            'status' => 'active',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ], $overrides));
++
++        return $id;
++    }
++
++    public function test_a_percentage_offer_takes_its_share_of_the_price(): void
++    {
++        $provider = $this->makeProvider();
++        $id = $this->offer($provider);
++
++        $best = app(Offers::class)->best($provider, 25000);
++
++        $this->assertNotNull($best);
++        $this->assertSame($id, $best['id']);
++        $this->assertSame(5000, $best['discount_minor']);
++        $this->assertSame(20000, $best['final_minor']);
++    }
++
++    public function test_two_offers_never_stack_and_the_bigger_one_wins(): void
++    {
++        $provider = $this->makeProvider();
++        $this->offer($provider, ['name' => 'خصم ١٠٪', 'percent_off' => 10]);
++        $bigger = $this->offer($provider, ['name' => 'خصم ٥٠ جنيه', 'kind' => 'amount', 'percent_off' => null, 'amount_off_minor' => 5000]);
++
++        $best = app(Offers::class)->best($provider, 25000);
++
++        $this->assertSame($bigger, $best['id']);
++        $this->assertSame(5000, $best['discount_minor']);
++        $this->assertSame(20000, $best['final_minor']);
++    }
++
++    public function test_a_paused_or_expired_offer_is_not_applied(): void
++    {
++        $provider = $this->makeProvider();
++        $this->offer($provider, ['status' => 'paused']);
++        $this->offer($provider, [
++            'name' => 'قديم',
++            'starts_at' => CarbonImmutable::now('UTC')->subMonths(3)->toDateTimeString(),
++            'ends_at' => CarbonImmutable::now('UTC')->subMonths(2)->toDateTimeString(),
++        ]);
++
++        $this->assertNull(app(Offers::class)->best($provider, 25000));
++    }
++
++    public function test_a_discount_never_makes_a_visit_free(): void
++    {
++        $provider = $this->makeProvider();
++        $this->offer($provider, ['kind' => 'amount', 'percent_off' => null, 'amount_off_minor' => 100000]);
++
++        $best = app(Offers::class)->best($provider, 25000);
++
++        $this->assertSame(24999, $best['discount_minor']);
++        $this->assertSame(1, $best['final_minor']);
++    }
++}

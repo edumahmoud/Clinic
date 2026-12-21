@@ -55,10 +55,13 @@ return [
 
     'G-06' => [
         'name' => 'Appointment and payment transition',
-        // Same terms as G-05: the decision is recorded, the default stays closed, and the
-        // environment that wants the routes opens the gate explicitly.
+        // Decided by the owner on 19 December 2026: collection first. The order is
+        // check-in, collect, start, note, close, and AppointmentLifecycle enforces it -
+        // a visit does not start until the ledger says the money for it is in. The
+        // switch stays as a kill switch for the transition routes; it is no longer an
+        // open question, so docs/execution/OPEN_GATES.md no longer lists it.
         'enabled' => env('GATE_G06_BOOKING_TRANSITIONS', false),
-        'message' => 'Booking transitions are not enabled: the appointment/payment truth table still needs the owner to confirm payment-first approval behaviour.',
+        'message' => 'Booking transitions are not enabled in this environment: the appointment/payment order is decided (the payment is collected before the visit starts) and this deployment has closed the routes.',
     ],
 
     'G-07' => [

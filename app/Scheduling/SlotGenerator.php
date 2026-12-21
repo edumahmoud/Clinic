@@ -26,6 +26,54 @@ use Illuminate\Support\Str;
 final class SlotGenerator
 {
     /**
+     * How many visits a day's window yields at a given visit length.
+     *
+     * This is the generator's own arithmetic — the same step, the same break that is a
+     * hole in the window rather than a separate exception — so the number a manager sees
+     * before saving is the number the week will actually hold.
+     */
+    public static function countForDay(
+        string $start,
+        string $end,
+        ?string $breakStart,
+        ?string $breakEnd,
+        int $durationMinutes,
+    ): int {
+        $duration = max(5, $durationMinutes);
+        $open = self::minutesOfDay($start);
+        $close = self::minutesOfDay($end);
+
+        if ($close <= $open) {
+            return 0;
+        }
+
+        $breakFrom = $breakStart === null ? null : self::minutesOfDay($breakStart);
+        $breakTo = $breakEnd === null ? null : self::minutesOfDay($breakEnd);
+
+        $count = 0;
+
+        for ($at = $open; $at + $duration <= $close; $at += $duration) {
+            if ($breakFrom !== null && $breakTo !== null
+                && $at < $breakTo && $at + $duration > $breakFrom) {
+                continue;
+            }
+
+            $count++;
+        }
+
+        return $count;
+    }
+
+    private static function minutesOfDay(string $time): int
+    {
+        $parts = explode(':', $time);
+
+        // A validated time always has both halves; only the minute keeps a fallback, for a
+        // value that reaches this from a row rather than from the form.
+        return ((int) $parts[0] * 60) + (int) ($parts[1] ?? 0);
+    }
+
+    /**
      * @return int number of slots written or refreshed
      */
     public function generate(
@@ -63,7 +111,15 @@ final class SlotGenerator
 
         /** @var array<string, mixed> $offeringRow */
         $offeringRow = (array) $offering;
-        $duration = max(5, (int) ($offeringRow['duration_minutes'] ?? 30));
+
+        // A visit is the doctor's length, not the service's: the same consultation is
+        // the same minutes under every service name. A rule that names its own length
+        // overrides both, for that weekday only. VisitDuration is the one place that
+        // order lives, so the generator cannot drift from the length a booking records.
+        $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
+
+        $offeringDuration = app(VisitDuration::class)
+            ->resolve($doctorId, $offeringRow['duration_minutes'] ?? null)['minutes'];
 
         $rules = DB::table('doctor_schedule_rules')
             ->where('provider_id', $providerId)
@@ -74,7 +130,6 @@ final class SlotGenerator
             return 0;
         }
 
-        $doctorId = (string) ($offeringRow['doctor_profile_id'] ?? '');
         $exceptions = $this->exceptions($providerId, $scheduleId);
         $occupancy = $this->occupancy($doctorId);
 
@@ -102,6 +157,16 @@ final class SlotGenerator
                 $breakEnd = ($ruleRow['break_end'] ?? null) === null
                     ? null
                     : $this->atLocalTime($localDate, (string) $ruleRow['break_end'], $timezone);
+
+                // The rule's own number wins for this day: a Wednesday of fillings is
+                // not a Wednesday of examinations.
+                $ruleDuration = ($ruleRow['duration_minutes'] ?? null) === null
+                    ? null
+                    : (int) $ruleRow['duration_minutes'];
+
+                $duration = $ruleDuration === null
+                    ? $offeringDuration
+                    : app(VisitDuration::class)->resolve($doctorId, $offeringRow['duration_minutes'] ?? null, $ruleDuration)['minutes'];
 
                 for ($start = $windowStart; $start->addMinutes($duration)->lessThanOrEqualTo($windowEnd); $start = $start->addMinutes($duration)) {
                     $end = $start->addMinutes($duration);

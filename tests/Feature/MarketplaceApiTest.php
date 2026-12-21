@@ -8,6 +8,7 @@ use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -158,6 +159,85 @@ final class MarketplaceApiTest extends TestCase
         $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $response->json('booking_reference'));
     }
 
+    public function test_the_centre_answers_with_its_specialities_and_the_doctors_behind_them(): void
+    {
+        $context = $this->context();
+
+        $specialty = (string) Str::uuid();
+        DB::table('specialties')->insert([
+            'id' => $specialty,
+            'provider_id' => $context['provider'],
+            'name' => 'تقويم',
+            'sort_order' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('specialties')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'name' => 'تخصص مقفول',
+            'sort_order' => 1,
+            'is_active' => false,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('doctor_affiliations')
+            ->where('provider_id', $context['provider'])
+            ->where('doctor_profile_id', $context['doctor'])
+            ->update(['specialty_id' => $specialty]);
+
+        $this->authenticate($this->makeUser());
+
+        $response = $this->getJson('/api/v1/marketplace/providers/'.$context['provider'].'/specialties');
+
+        $response->assertOk();
+        // The inactive one is not a door a patient can walk through.
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('data.0.name', 'تقويم');
+        $response->assertJsonPath('data.0.doctors_count', 1);
+    }
+
+    public function test_an_offering_names_the_doctors_speciality_as_the_clinic_wrote_it(): void
+    {
+        $context = $this->context();
+
+        $specialty = (string) Str::uuid();
+        DB::table('specialties')->insert([
+            'id' => $specialty,
+            'provider_id' => $context['provider'],
+            'name' => 'تقويم',
+            'sort_order' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->makeAffiliation($context['provider'], $context['doctor']);
+        DB::table('doctor_affiliations')
+            ->where('provider_id', $context['provider'])
+            ->where('doctor_profile_id', $context['doctor'])
+            ->update(['specialty_id' => $specialty]);
+
+        $this->authenticate($this->makeUser());
+
+        $offerings = $this->getJson('/api/v1/marketplace/providers/'.$context['provider'].'/offerings');
+
+        $offerings->assertOk();
+        $offerings->assertJsonPath('offerings.0.doctor_specialty', 'تقويم');
+    }
+
+    public function test_an_offering_without_a_speciality_answers_null(): void
+    {
+        $context = $this->context();
+        $this->authenticate($this->makeUser());
+
+        $offerings = $this->getJson('/api/v1/marketplace/providers/'.$context['provider'].'/offerings');
+
+        $offerings->assertOk();
+        $offerings->assertJsonPath('offerings.0.doctor_specialty', null);
+    }
+
     /**
      * @return array{provider: string, branch: string, doctor: string, offering: string, slot: string, patient: string, member: string}
      */
@@ -186,5 +266,29 @@ final class MarketplaceApiTest extends TestCase
         $user = User::query()->findOrFail($userId);
 
         $this->withToken((string) $user->createToken('marketplace-api-test')->plainTextToken);
+    }
+
+    public function test_a_patient_without_a_membership_can_read_the_centres_branches(): void
+    {
+        $provider = $this->makeProvider();
+        $this->makeBranch($provider, 'MAIN');
+        $this->makeBranch($provider, 'SECOND');
+
+        // A patient: a token, and no membership anywhere.
+        $this->authenticate($this->makeUser());
+
+        $response = $this->getJson('/api/v1/marketplace/providers/'.$provider.'/branches');
+
+        $response->assertOk();
+        $response->assertJsonCount(2, 'data');
+        $response->assertJsonStructure(['data' => [['id', 'name', 'address', 'phone', 'opening_hours', 'timezone']]]);
+    }
+
+    public function test_the_branches_of_a_centre_need_a_token(): void
+    {
+        $provider = $this->makeProvider();
+        $this->makeBranch($provider);
+
+        $this->getJson('/api/v1/marketplace/providers/'.$provider.'/branches')->assertUnauthorized();
     }
 }

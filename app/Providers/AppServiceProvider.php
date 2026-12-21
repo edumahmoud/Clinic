@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Authorization\ProviderAccess;
+use App\Membership\Workspace;
 use App\Models\User;
 use App\Support\DatabaseEngineGuard;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -20,11 +22,22 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // What a request learns about who may do what, and where they work, is asked
+        // once and kept for that request only: the gates, the middleware, the shell and
+        // the component all read the same answers instead of running the same queries.
+        $this->app->scoped(Workspace::class, static fn (): Workspace => new Workspace);
     }
 
     public function boot(): void
     {
+        // Every URL this application generates is https in production, including the
+        // redirect a browser gets for "/". The proxy in front of the app terminates
+        // TLS, and a scheme guessed from the forwarded headers is a guess we do not
+        // need to make.
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');
+        }
+
         DatabaseEngineGuard::assertMysqlIsTheDefault();
 
         // Lazy loading and silently discarded attributes hide bugs; fail loudly
@@ -89,11 +102,14 @@ class AppServiceProvider extends ServiceProvider
                 ->exists();
         });
 
-        // Reports: a member holding the `reports` capability, or the supervisor.
+        // Reports: a member holding the `reports` capability, the supervisor, or the
+        // accountant. The accountant is a reading role: it opens the money and never
+        // touches it, so it is named here and nowhere a write is authorised.
         Gate::define('provider_reports', function (User $user, string $providerId): bool {
             $access = new ProviderAccess($user->id);
 
             return $access->hasRole($providerId, 'provider_supervisor')
+                || $access->hasRole($providerId, 'accountant')
                 || $access->hasCapability($providerId, 'reports');
         });
 
@@ -114,8 +130,19 @@ class AppServiceProvider extends ServiceProvider
 
         // Credential attempts are limited per client address; the controller
         // adds a tighter per-email limit on top of this.
+        // The ceiling comes from configuration so a demo period can raise it and put it
+        // back; the key and the counter are unchanged, so the budgets stay per address.
         RateLimiter::for('auth', function (Request $request): Limit {
-            return Limit::perMinute(10)->by((string) $request->ip());
+            return Limit::perMinute(max(1, (int) config('throttles.auth_per_minute', 10)))
+                ->by((string) $request->ip());
+        });
+
+        // Self-registration is the one credential door that answers whether a number
+        // already has an account, so it is bounded tightly per client address: an
+        // attacker who wants to sweep a range of numbers pays fifteen minutes per five.
+        RateLimiter::for('patient-register', function (Request $request): Limit {
+            return Limit::perMinutes(15, max(1, (int) config('throttles.patient_register_per_hour', 5)))
+                ->by((string) $request->ip());
         });
 
         // Booking writes are per-user, not per-address: a whole clinic shares one

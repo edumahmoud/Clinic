@@ -54,15 +54,7 @@ final class ProviderAppointmentController extends Controller
         // the identifiers: a row of UUIDs cannot be read at a counter. The joins are
         // left joins on the same provider's own rows; the money columns are not read
         // here, so this cannot disagree with the ledger.
-        $page = DB::table('appointments as a')
-            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
-            ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
-            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
-            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
-            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
-            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
-            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
-            ->where('a.provider_id', $provider)
+        $page = $this->visitQuery($provider)
             ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
             ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
@@ -78,15 +70,6 @@ final class ProviderAppointmentController extends Controller
                 });
             })
             ->orderBy('a.starts_at')
-            ->select([
-                'a.*',
-                'pt.display_name as patient_name',
-                DB::raw('COALESCE(pt.phone, pu.phone) as patient_phone'),
-                'du.name as doctor_name',
-                'b.name as branch_name',
-                's.name_ar as service_name_ar',
-                's.name_en as service_name_en',
-            ])
             ->paginate($perPage);
 
         return response()->json([
@@ -110,7 +93,7 @@ final class ProviderAppointmentController extends Controller
             ->value('branch_id');
 
         if ($branchId === null && ! DB::table('appointments')->where('provider_id', $provider)->where('id', $appointment)->exists()) {
-            throw new NotFoundHttpException('Appointment not found.');
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
         }
 
         // The branch that matters is the appointment's, not the one the client named.
@@ -131,6 +114,72 @@ final class ProviderAppointmentController extends Controller
         );
 
         return $this->respond($result);
+    }
+
+    /**
+     * One visit of this centre, read the way the list reads it.
+     *
+     * The desk opens a visit from its row, so the row and the screen behind it must say
+     * the same things: the same joins, the same columns, the same names.
+     */
+    public function show(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $row = $this->visitQuery($provider)->where('a.id', $appointment)->first();
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+
+        // The branch that matters is the visit's, exactly as on the list.
+        abort_unless(
+            (new ProviderAccess((string) $user->id))->mayActOnBranch(
+                $provider,
+                'operations',
+                isset($visit['branch_id']) ? (string) $visit['branch_id'] : null,
+            ),
+            403,
+            'branch_scope_forbidden',
+        );
+
+        return response()->json(['data' => $this->present($visit)]);
+    }
+
+    private function visitQuery(string $provider): Builder
+    {
+        return DB::table('appointments as a')
+            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+            ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
+            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->join('providers as pr', 'pr.id', '=', 'a.provider_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+            ->where('a.provider_id', $provider)
+            ->select([
+                'a.*',
+                'pt.display_name as patient_name',
+                DB::raw('COALESCE(pt.phone, pu.phone) as patient_phone'),
+                'du.name as doctor_name',
+                'b.name as branch_name',
+                'b.timezone as branch_timezone',
+                'pr.country_code',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+                // «جاي ليه»: the service, the category it sits in, and the price the
+                // visit was booked at - the price on the row, not today's catalogue.
+                's.category_id as category_id',
+                'c.name as category_name',
+                // What is owed on the visit, for the desk that collects before the
+                // doctor starts: one subquery, so a row never multiplies.
+                DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
+            ]);
     }
 
     private function respond(BookingResult $result): JsonResponse
@@ -170,9 +219,18 @@ final class ProviderAppointmentController extends Controller
             'patient_phone' => $row['patient_phone'] === null ? null : (string) $row['patient_phone'],
             'doctor_name' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
             'branch_name' => $row['branch_name'] === null ? null : (string) $row['branch_name'],
+            'branch_timezone' => $row['branch_timezone'] === null ? null : (string) $row['branch_timezone'],
+            'country_code' => (string) $row['country_code'],
             'service_name' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_ar' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
+            'category_id' => ($row['category_id'] ?? null) === null ? null : (string) $row['category_id'],
+            'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
+            'price_minor' => (int) $row['price_minor'],
+            'currency' => (string) $row['currency'],
+            'duration_minutes' => (int) $row['duration_minutes'],
+            // G-06: the visit does not start until this says the money is in.
+            'payment_state' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
         ];
     }
 

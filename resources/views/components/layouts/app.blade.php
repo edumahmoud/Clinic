@@ -1,69 +1,59 @@
 @php($locale = app()->getLocale())
+@php($cssVersion = @md5_file(public_path('css/clinicflow.css')) ?: '1')
+@php($actor = auth()->user())
+{{-- The look the person chose on their account, drawn on the page before it paints. --}}
+@php($theme = $actor instanceof \App\Models\User ? $actor->theme : null)
+@php($accent = $actor instanceof \App\Models\User ? $actor->accent : null)
+{{-- The look is written out here as attributes rather than as directives: a directive
+     butted against a quote is not a directive the compiler reads the way it looks. --}}
+@php($look = '')
+@php($look .= $theme !== null && $theme !== '' ? ' data-theme="'.e($theme).'"' : '')
+@php($look .= $accent !== null && $accent !== '' ? ' data-accent="'.e($accent).'"' : '')
 <!DOCTYPE html>
-<html lang="{{ $locale }}" dir="{{ $locale === 'ar' ? 'rtl' : 'ltr' }}">
+<html lang="{{ $locale }}" dir="{{ str_starts_with($locale, 'ar') ? 'rtl' : 'ltr' }}"{!! $look !!}>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title ?? __('app.name') }}</title>
-    <style>
-        :root { --ink: #12232e; --muted: #5b6b76; --line: #d8e0e6; --brand: #0f766e; --bg: #f5f8f9; }
-        * { box-sizing: border-box; }
-        body { margin: 0; background: var(--bg); color: var(--ink);
-            font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", system-ui, sans-serif; line-height: 1.5; }
-        header { background: #fff; border-bottom: 1px solid var(--line); padding: .75rem 1.25rem;
-            display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
-        header .brand { font-weight: 700; color: var(--brand); }
-        header nav { display: flex; gap: .75rem; margin-inline-start: auto; align-items: center; }
-        header a { color: var(--ink); text-decoration: none; }
-        header a:hover { color: var(--brand); }
-        main { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-        .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; }
-        .card + .card { margin-top: 1rem; }
-        h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
-        h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
-        .muted { color: var(--muted); margin: 0 0 1rem; }
-        label { display: block; margin: .75rem 0 .25rem; font-size: .9rem; }
-        input, select { width: 100%; padding: .55rem .65rem; border: 1px solid var(--line);
-            border-radius: 8px; font: inherit; background: #fff; }
-        button { margin-top: 1rem; padding: .6rem 1rem; border: 0; border-radius: 8px;
-            background: var(--brand); color: #fff; font: inherit; cursor: pointer; }
-        button[disabled] { opacity: .6; cursor: progress; }
-        button.secondary { background: #fff; color: var(--ink); border: 1px solid var(--line); }
-        .error { display: block; color: #b42318; font-size: .85rem; margin-top: .25rem; }
-        table { width: 100%; border-collapse: collapse; background: #fff; }
-        th, td { text-align: start; padding: .6rem .5rem; border-bottom: 1px solid var(--line); font-size: .95rem; }
-        th { color: var(--muted); font-weight: 600; }
-        .badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .8rem;
-            background: #eef4f5; color: var(--brand); }
-        .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
-        .actions form { display: inline; }
-        .actions button { margin: 0 .25rem 0 0; padding: .35rem .7rem; font-size: .85rem; }
-        .empty { color: var(--muted); padding: 1rem 0; }
-        input.time { text-align: center; font-variant-numeric: tabular-nums; }
-    </style>
+    <title>{{ $title ?? '' }}</title>
+    {{-- The app's own typeface, so the web and the app read the same. --}}
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="{{ asset('css/clinicflow.css') }}?v={{ $cssVersion }}">
+    @php($jsVersion = @md5_file(public_path('js/clinicflow.js')) ?: '1')
+    <script src="{{ asset('js/clinicflow.js') }}?v={{ $jsVersion }}" defer></script>
+    {{-- The icon is the same file the screens show, so a centre that uploads a logo
+         changes its favicon and its launcher icon with it. --}}
+    @php($brandIcon = \App\Support\Branding::iconUrl())
+    {{-- The folded sidebar is applied before the first paint, so a page the person
+         left folded does not flash open on the way in. --}}
+    <script>
+        try {
+            if (window.localStorage.getItem('clinicflow-nav') === 'collapsed') {
+                document.documentElement.setAttribute('data-nav', 'collapsed');
+            }
+        } catch (error) {
+            // No storage: the sidebar simply opens expanded.
+        }
+    </script>
+    @if ($brandIcon !== null)
+        <link rel="icon" href="{{ $brandIcon }}">
+        <link rel="apple-touch-icon" href="{{ $brandIcon }}">
+    @endif
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
 </head>
-<body>
-    <header>
-        <span class="brand">{{ __('app.name') }}</span>
-        <nav>
-            @auth
-                <a href="{{ route('app.home') }}">{{ __('app.workspace') }}</a>
-                <a href="{{ route('locale.switch', $locale === 'ar' ? 'en' : 'ar') }}">
-                    {{ $locale === 'ar' ? 'English' : 'العربية' }}
-                </a>
-                <form method="post" action="{{ route('logout') }}">
-                    @csrf
-                    <button type="submit" class="secondary">{{ __('app.sign_out') }}</button>
-                </form>
-            @else
-                <a href="{{ route('locale.switch', $locale === 'ar' ? 'en' : 'ar') }}">
-                    {{ $locale === 'ar' ? 'English' : 'العربية' }}
-                </a>
-            @endauth
-        </nav>
-    </header>
-    <main>
-        {{ $slot }}
-    </main>
+<body class="app" data-dialog-ok="{{ __('app.dialog.done') }}" data-dialog-error="{{ __('app.dialog.problem') }}">
+    {{ $slot }}
+    {{-- What an action did, said once in the middle of the screen. --}}
+    <div class="dialog-backdrop" id="dialog" hidden>
+        <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+            <div class="dialog-head"><h2 id="dialog-title"></h2></div>
+            <div class="dialog-body" id="dialog-text"></div>
+            <div class="dialog-foot">
+                <button type="button" class="btn" data-dialog-close>{{ __('app.close') }}</button>
+            </div>
+        </div>
+    </div>
 </body>
 </html>

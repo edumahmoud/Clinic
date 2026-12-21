@@ -1,0 +1,74 @@
+# ---------------------------------------------------------------------------
+# ClinicFlow — the local stack in containers (optional).
+#
+# The supported local path is the Windows one in README-LOCAL.md (Herd + MySQL).
+# This file is the same stack without installing PHP or MySQL on the machine:
+# PHP 8.4 + Apache for Laravel, MySQL 8.4 for the database, the data in a named
+# volume, and migrate + seed on first start.
+#
+#   docker compose up -d          -> http://localhost:8080
+#   docker compose down           -> stop (the database volume stays)
+#   docker compose down -v        -> stop and drop the data
+#
+# It does not touch the Vercel deployment: vercel.json and api/index.php are not
+# used here, and the image is built from docker/local.Dockerfile, never from a
+# Dockerfile in the repository root.
+# ---------------------------------------------------------------------------
+name: clinicflow
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-clinicflow-root}
+      MYSQL_DATABASE: clinicflow
+      MYSQL_USER: clinicflow
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-clinicflow}
+    command:
+      # The schema creates triggers, and MySQL refuses that for a non-root user
+      # while binary logging is on (it is on by default in 8.4). CI does the same.
+      - --log-bin-trust-function-creators=1
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro
+    ports:
+      # 3307 on the host so a local MySQL on 3306 keeps working.
+      - "${CF_DB_PORT:-3307}:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-clinicflow-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/local.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # These win over the .env file: Laravel's dotenv never overwrites a variable
+      # that is already set in the environment.
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_DATABASE: clinicflow
+      DB_USERNAME: clinicflow
+      DB_PASSWORD: ${MYSQL_PASSWORD:-clinicflow}
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: http://localhost:8080
+      PATIENT_LOGIN_DEMO: "true"
+      PATIENT_LOGIN_DEMO_PHONES: +201000000201,+201000000202,+201000000203
+      PLATFORM_ADMIN_EMAIL: admin@clinicflow.local
+      PLATFORM_ADMIN_PASSWORD: ClinicFlow2026!
+    ports:
+      - "${CF_APP_PORT:-8080}:80"
+
+volumes:
+  db-data:

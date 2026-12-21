@@ -8,6 +8,7 @@ use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\ProviderCatalogue;
+use App\Support\BranchProfile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,9 @@ final class ProviderCatalogueController extends Controller
             'code' => ['required', 'string', 'max:40'],
             'name' => ['required', 'string', 'max:255'],
             'address_line' => ['nullable', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'opening_hours' => ['nullable', 'array'],
+            'opening_hours.*' => ['nullable', 'string', 'max:64'],
             'city' => ['nullable', 'string', 'max:120'],
             'country_code' => ['nullable', 'string', 'size:2'],
             'timezone' => ['nullable', 'string', 'max:64'],
@@ -55,6 +59,9 @@ final class ProviderCatalogueController extends Controller
             'code' => ['sometimes', 'string', 'max:40'],
             'name' => ['sometimes', 'string', 'max:255'],
             'address_line' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'opening_hours' => ['sometimes', 'nullable', 'array'],
+            'opening_hours.*' => ['sometimes', 'nullable', 'string', 'max:64'],
             'city' => ['sometimes', 'nullable', 'string', 'max:120'],
             'country_code' => ['sometimes', 'string', 'size:2'],
             'timezone' => ['sometimes', 'string', 'max:64'],
@@ -78,6 +85,7 @@ final class ProviderCatalogueController extends Controller
     {
         $data = $request->validate([
             'service_code' => ['required', 'string', 'max:40'],
+            'category_id' => ['nullable', 'uuid'],
             'name_ar' => ['required', 'string', 'max:255'],
             'name_en' => ['required', 'string', 'max:255'],
             'description_ar' => ['nullable', 'string', 'max:2000'],
@@ -99,6 +107,7 @@ final class ProviderCatalogueController extends Controller
     {
         $data = $request->validate([
             'service_code' => ['sometimes', 'string', 'max:40'],
+            'category_id' => ['sometimes', 'nullable', 'uuid'],
             'name_ar' => ['sometimes', 'string', 'max:255'],
             'name_en' => ['sometimes', 'string', 'max:255'],
             'description_ar' => ['sometimes', 'nullable', 'string', 'max:2000'],
@@ -187,6 +196,8 @@ final class ProviderCatalogueController extends Controller
             'rules.*.local_end' => ['required', 'date_format:H:i'],
             'rules.*.break_start' => ['nullable', 'date_format:H:i'],
             'rules.*.break_end' => ['nullable', 'date_format:H:i'],
+            // A day may name its own visit length. Empty means it inherits the doctor's.
+            'rules.*.duration_minutes' => ['nullable', 'integer', 'between:5,240'],
         ]);
 
         /** @var array<int, array<string, mixed>> $rules */
@@ -277,9 +288,111 @@ final class ProviderCatalogueController extends Controller
         $branches = DB::table('branches')
             ->where('provider_id', $provider)
             ->orderBy('code')
-            ->get(['id', 'code', 'name', 'city', 'timezone', 'status']);
+            ->get(['id', 'code', 'name', 'address_line', 'city', 'phone', 'opening_hours', 'latitude', 'longitude', 'timezone', 'status']);
 
-        return response()->json(['data' => $branches]);
+        return response()->json([
+            'data' => $branches->map(static fn (object $row): array => BranchProfile::public($row))->all(),
+        ]);
+    }
+
+    /**
+     * Everything the app's screens read about a centre in one answer.
+     *
+     * The screens ask once: services, their categories, the specialities a doctor can be
+     * filed under, the doctors who work here and the branches. Each part is the same
+     * answer its own endpoint gives, so the app and a single-purpose client can never
+     * disagree about a row.
+     */
+    public function catalogue(string $provider): JsonResponse
+    {
+        $branches = $this->indexBranches($provider)->getData(true);
+        $categories = $this->indexCategories($provider)->getData(true);
+        $specialties = app(MarketplaceController::class)->specialties($provider)->getData(true);
+        $services = app(CatalogueController::class)->index($provider)->getData(true);
+
+        $doctors = DB::table('doctor_affiliations as a')
+            ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->join('users as u', 'u.id', '=', 'd.user_id')
+            ->where('a.provider_id', $provider)
+            ->where('a.status', 'active')
+            ->orderBy('u.name')
+            ->get(['d.id', 'u.name'])
+            ->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'specialty' => null,
+            ])
+            ->all();
+
+        return response()->json([
+            'services' => $services['services'] ?? [],
+            'categories' => $categories['data'] ?? [],
+            'specialties' => $specialties['data'] ?? [],
+            'doctors' => $doctors,
+            'branches' => $branches['data'] ?? [],
+        ]);
+    }
+
+    public function indexCategories(string $provider): JsonResponse
+    {
+        $categories = DB::table('service_categories as c')
+            ->leftJoin('provider_services as s', function ($join): void {
+                $join->on('s.category_id', '=', 'c.id')->where('s.status', '=', 'active');
+            })
+            ->where('c.provider_id', $provider)
+            ->where('c.is_active', true)
+            ->groupBy('c.id', 'c.name', 'c.sort_order')
+            ->orderBy('c.sort_order')
+            ->orderBy('c.name')
+            ->get([
+                'c.id',
+                'c.name',
+                'c.sort_order',
+                DB::raw('COUNT(s.id) as services_count'),
+            ]);
+
+        return response()->json([
+            'data' => $categories->map(static fn (object $row): array => [
+                'id' => (string) ((array) $row)['id'],
+                'name' => (string) ((array) $row)['name'],
+                'sort_order' => (int) ((array) $row)['sort_order'],
+                'services_count' => (int) ((array) $row)['services_count'],
+            ])->all(),
+        ]);
+    }
+
+    public function storeCategory(Request $request, string $provider): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        return $this->attempt(function () use ($request, $provider, $data): JsonResponse {
+            $categoryId = $this->catalogue->createCategory($provider, $data);
+
+            $this->audit($request, $provider, 'service_category.created', 'service_category', $categoryId, [], $data);
+
+            return response()->json(['category_id' => $categoryId], 201);
+        });
+    }
+
+    public function updateCategory(Request $request, string $provider, string $category): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:120'],
+            'sort_order' => ['sometimes', 'integer', 'min:0', 'max:1000'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        return $this->attempt(function () use ($request, $provider, $category, $data): JsonResponse {
+            $this->catalogue->updateCategory($provider, $category, $data);
+
+            $this->audit($request, $provider, 'service_category.updated', 'service_category', $category, [], $data);
+
+            return response()->json(['category_id' => $category, 'updated' => true]);
+        });
     }
 
     private function attempt(callable $work): JsonResponse

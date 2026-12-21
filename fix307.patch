@@ -1,0 +1,138 @@
+diff --git a/app/Auth/AccountOnboarding.php b/app/Auth/AccountOnboarding.php
+index 87747b3..900de21 100644
+--- a/app/Auth/AccountOnboarding.php
++++ b/app/Auth/AccountOnboarding.php
+@@ -52,34 +52,9 @@ public function owesPhone(User $user): bool
+     {
+         $phone = $user->phone;
+ 
+-        if (! is_string($phone) || $phone === '') {
+-            // A member of the clinic's team owes the number itself: the account was made
+-            // by somebody else, and a number that answers is what proves the person
+-            // holding it is the person who was hired.
+-            return $this->isTeamMember($user);
+-        }
+-
+-        return $user->phone_verified_at === null;
++        return is_string($phone) && $phone !== '' && $user->phone_verified_at === null;
+     }
+ 
+-    /** Whether this account works for a clinic, or runs the platform. */
+-    private function isTeamMember(User $user): bool
+-    {
+-        $userId = (string) $user->id;
+-
+-        if (DB::table('provider_memberships')
+-            ->where('user_id', $userId)
+-            ->where('status', 'active')
+-            ->exists()
+-        ) {
+-            return true;
+-        }
+-
+-        return DB::table('platform_role_assignments')
+-            ->where('user_id', $userId)
+-            ->where('status', 'active')
+-            ->exists();
+-    }
+ 
+     /**
+      * Take the password the holder chose, and end every token issued under the old one.
+diff --git a/app/Livewire/FirstSignIn.php b/app/Livewire/FirstSignIn.php
+index 820bc50..5ebc03a 100644
+--- a/app/Livewire/FirstSignIn.php
++++ b/app/Livewire/FirstSignIn.php
+@@ -11,6 +11,7 @@
+ use App\Livewire\Concerns\GuardsRepeatedSubmission;
+ use App\Models\User;
+ use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Facades\DB;
+ use Livewire\Attributes\Layout;
+ use Livewire\Component;
+ use Throwable;
+@@ -55,7 +56,7 @@ public function mount(AccountOnboarding $onboarding): void
+         }
+ 
+         $this->phone = (string) $user->phone;
+-        $this->step = $onboarding->owesPhone($user) ? AccountOnboarding::PHONE : AccountOnboarding::PASSWORD;
++        $this->step = $this->owesNumber($user, $onboarding) ? AccountOnboarding::PHONE : AccountOnboarding::PASSWORD;
+     }
+ 
+     public function sendCode(PatientLogin $login, AccountOnboarding $onboarding): void
+@@ -69,7 +70,7 @@ public function sendCode(PatientLogin $login, AccountOnboarding $onboarding): vo
+ 
+         $user = $this->user();
+ 
+-        if (! $onboarding->owesPhone($user)) {
++        if (! $this->owesNumber($user, $onboarding)) {
+             $this->step = AccountOnboarding::PASSWORD;
+ 
+             return;
+@@ -130,7 +131,7 @@ public function confirmCode(PatientLogin $login, AccountOnboarding $onboarding):
+ 
+         $user = $this->user();
+ 
+-        if (! $onboarding->owesPhone($user)) {
++        if (! $this->owesNumber($user, $onboarding)) {
+             $this->step = AccountOnboarding::PASSWORD;
+ 
+             return;
+@@ -163,7 +164,7 @@ public function savePassword(AccountOnboarding $onboarding): void
+         $user->refresh();
+ 
+         // The step this screen may not skip, enforced here rather than in the markup.
+-        if ($onboarding->owesPhone($user)) {
++        if ($this->owesNumber($user, $onboarding)) {
+             $this->step = AccountOnboarding::PHONE;
+             $this->refusal = __('app.first_sign_in.phone_first');
+ 
+@@ -188,6 +189,36 @@ public function render(): mixed
+         return view('livewire.first-sign-in');
+     }
+ 
++    /**
++     * Whether this screen owes the number before the code.
++     *
++     * The clinic makes the account, so a member may arrive with no number at all: on the
++     * web the first sign-in asks for it, because a number that answers a code is what
++     * proves the person holding the account is the person who was hired. The app's own
++     * contract is unchanged: this is the web's step, not a new rule on the account.
++     */
++    private function owesNumber(User $user, AccountOnboarding $onboarding): bool
++    {
++        if ($onboarding->owesPhone($user)) {
++            return true;
++        }
++
++        if ((string) $user->phone !== '') {
++            return false;
++        }
++
++        $userId = (string) $user->id;
++
++        return DB::table('provider_memberships')
++            ->where('user_id', $userId)
++            ->where('status', 'active')
++            ->exists()
++            || DB::table('platform_role_assignments')
++                ->where('user_id', $userId)
++                ->where('status', 'active')
++                ->exists();
++    }
++
+     private function user(): User
+     {
+         $user = Auth::guard('web')->user();
+diff --git a/tests/Feature/DoctorPhotoTest.php b/tests/Feature/DoctorPhotoTest.php
+index af75fa6..f1afd83 100644
+--- a/tests/Feature/DoctorPhotoTest.php
++++ b/tests/Feature/DoctorPhotoTest.php
+@@ -95,6 +95,8 @@ public function test_the_marketplace_carries_the_centres_logo(): void
+             'updated_at' => now(),
+         ]);
+ 
++        $this->actingAs(User::query()->findOrFail($this->makeUser()), 'sanctum');
++
+         $response = $this->getJson('/api/v1/marketplace/providers')->assertOk();
+ 
+         $row = collect($response->json('data'))->firstWhere('id', $provider);

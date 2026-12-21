@@ -1,0 +1,20 @@
+diff --git a/app/Livewire/BroadcastComposer.php b/app/Livewire/BroadcastComposer.php
+index 5d341ae..eab68fa 100644
+--- a/app/Livewire/BroadcastComposer.php
++++ b/app/Livewire/BroadcastComposer.php
+@@ -101,9 +101,13 @@ public function render(): mixed
+         return view('livewire.broadcast-composer', [
+             'audiences' => Broadcast::AUDIENCES,
+             'branches' => DB::table('branches')->where('provider_id', $providerId)->orderBy('code')->get(['id', 'name'])->all(),
+-            'doctors' => DB::table('doctor_profiles as d')
++            // A doctor belongs to a centre through the services it offers there, so the
++            // list is the centre's own offerings and not a column on the doctor.
++            'doctors' => DB::table('doctor_service_branches as o')
++                ->join('doctor_profiles as d', 'd.id', '=', 'o.doctor_profile_id')
+                 ->leftJoin('users as u', 'u.id', '=', 'd.user_id')
+-                ->where('d.provider_id', $providerId)
++                ->where('o.provider_id', $providerId)
++                ->distinct()
+                 ->orderBy('u.name')
+                 ->get(['d.id', 'u.name'])
+                 ->all(),

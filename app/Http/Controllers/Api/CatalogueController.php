@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\ServicePhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -30,6 +31,7 @@ final class CatalogueController extends Controller
                 'name_ar' => (string) ((array) $row)['name_ar'],
                 'name_en' => (string) ((array) $row)['name_en'],
                 'default_duration_minutes' => (int) ((array) $row)['default_duration_minutes'],
+                'photo_url' => ServicePhoto::urlFor((string) ((array) $row)['id']),
             ]);
 
         $offerings = DB::table('doctor_service_branches')

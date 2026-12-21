@@ -1,0 +1,49 @@
+diff --git a/app/Http/Controllers/ReceiptController.php b/app/Http/Controllers/ReceiptController.php
+index eb8643e..a7ea38c 100644
+--- a/app/Http/Controllers/ReceiptController.php
++++ b/app/Http/Controllers/ReceiptController.php
+@@ -36,6 +36,19 @@ public function show(Request $request, string $provider, string $appointment): R
+             abort(403);
+         }
+ 
++        $access = new ProviderAccess((string) $user->id);
++        $branchId = DB::table('appointments')
++            ->where('provider_id', $provider)
++            ->where('id', $appointment)
++            ->value('branch_id');
++
++        if (
++            ! $access->hasCapability($provider, 'finance')
++            && (! is_string($branchId) || ! $access->mayActOnBranch($provider, 'operations', $branchId))
++        ) {
++            abort(403);
++        }
++
+         $record = DB::table('appointments as a')
+             ->join('providers as p', 'p.id', '=', 'a.provider_id')
+             ->join('branches as b', function ($join): void {
+@@ -50,7 +63,7 @@ public function show(Request $request, string $provider, string $appointment): R
+             ->where('a.id', $appointment)
+             ->first([
+                 'a.*',
+-                'p.name as provider_name',
++                'p.display_name as provider_name',
+                 'b.name as branch_name',
+                 'b.city as branch_city',
+                 'pa.display_name as patient_name',
+@@ -66,15 +79,6 @@ public function show(Request $request, string $provider, string $appointment): R
+         /** @var array<string, mixed> $row */
+         $row = (array) $record;
+ 
+-        $access = new ProviderAccess((string) $user->id);
+-
+-        if (
+-            ! $access->hasCapability($provider, 'finance')
+-            && ! $access->mayActOnBranch($provider, 'operations', (string) $row['branch_id'])
+-        ) {
+-            abort(403);
+-        }
+-
+         $obligation = DB::table('payment_obligations')
+             ->where('provider_id', $provider)
+             ->where('appointment_id', $appointment)

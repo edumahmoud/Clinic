@@ -4,21 +4,64 @@ declare(strict_types=1);
 
 namespace App\Scheduling;
 
+use App\Booking\BranchTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reads bookable availability for one offering in one time window.
+ * What one offering's slots are, and why.
  *
- * One query, no per-slot lookups: the slots are filtered by status and by the
- * absence of a live reservation in a single statement, so a hundred slots cost the
- * same as one. Times are returned in UTC; the caller formats them in the branch
- * timezone for display.
+ * Every slot the published week holds is answered with a state of its own - available,
+ * booked, or unavailable with a reason - so no screen and no client has to guess why a
+ * time cannot be taken. The rules are the booking path's own, read from the doctor's
+ * schedule: a slot outside the week the clinic published, inside a leave or apology,
+ * in the past, held by another patient, blocked by the doctor being busy elsewhere, or
+ * on a day that has reached the doctor's cap is never offered, and it says which of
+ * those it is.
+ *
+ * The answer is computed here rather than left to the caller: the API and the booking
+ * picker read the same function, so a page can never promise a time the desk refuses.
  */
 final class Availability
 {
+    public const STATE_AVAILABLE = 'available';
+
+    public const STATE_BOOKED = 'booked';
+
+    public const STATE_UNAVAILABLE = 'unavailable';
+
+    /** A reason code travels with every unavailable slot; the client shows its own words. */
+    public const REASON_OUTSIDE_SCHEDULE = 'outside_schedule';
+
+    public const REASON_SCHEDULE_EXCEPTION = 'schedule_exception';
+
+    public const REASON_PAST = 'past';
+
+    public const REASON_HELD = 'held';
+
+    public const REASON_DAILY_CAP = 'daily_cap_reached';
+
+    public const REASON_DOCTOR_BUSY = 'doctor_busy';
+
+    public const REASON_CLOSED = 'closed';
+
+    /** Appointment statuses that hold a slot. */
+    private const LIVE_APPOINTMENT_STATUSES = [
+        'pending_approval',
+        'awaiting_payment',
+        'confirmed',
+        'checked_in',
+        'in_progress',
+        'completed',
+    ];
+
+    /** Reservation states that hold a slot. */
+    private const BLOCKING_RESERVATIONS = ['active_hold', 'active_approval_request', 'confirmed'];
+
     /**
+     * The slots that can still be booked: what the booking path will accept.
+     *
      * @return Collection<int, array{id: string, starts_at: string, ends_at: string}>
      */
     public function forOffering(
@@ -27,49 +70,420 @@ final class Availability
         CarbonImmutable $fromUtc,
         CarbonImmutable $toUtc
     ): Collection {
+        return $this->timesFor($providerId, $offeringId, $fromUtc, $toUtc)
+            ->where('state', self::STATE_AVAILABLE)
+            ->map(static fn (array $slot): array => [
+                'id' => $slot['id'],
+                'starts_at' => $slot['starts_at'],
+                'ends_at' => $slot['ends_at'],
+            ])
+            ->values();
+    }
+
+    /**
+     * Every slot the published week holds in the window, each with its own state.
+     *
+     * @return Collection<int, array{id: string, starts_at: string, ends_at: string, state: string, reason: string|null}>
+     */
+    public function timesFor(
+        string $providerId,
+        string $offeringId,
+        CarbonImmutable $fromUtc,
+        CarbonImmutable $toUtc
+    ): Collection {
+        $schedule = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('status', 'published')
+            ->orderByDesc('schedule_version')
+            ->first();
+
+        // No published week means the clinic has not said when this doctor works, so
+        // there is nothing to offer - and nothing to explain either.
+        if ($schedule === null) {
+            return collect();
+        }
+
+        /** @var array<string, mixed> $scheduleRow */
+        $scheduleRow = (array) $schedule;
+        $scheduleId = (string) $scheduleRow['id'];
+        $version = (int) $scheduleRow['schedule_version'];
+        $timezone = (string) ($scheduleRow['timezone'] ?? 'Africa/Cairo');
+
+        $rows = DB::table('appointment_slots')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('schedule_version', $version)
+            ->whereBetween('starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
+            ->orderBy('starts_at')
+            ->get(['id', 'starts_at', 'ends_at', 'status']);
+
+        if ($rows->isEmpty()) {
+            return collect();
+        }
+
+        /** @var array<int, string> $slotIds */
+        $slotIds = $rows->map(static fn (object $row): string => (string) ((array) $row)['id'])->all();
+
+        $booked = array_flip(DB::table('appointments')
+            ->whereIn('slot_id', $slotIds)
+            ->whereIn('status', self::LIVE_APPOINTMENT_STATUSES)
+            ->pluck('slot_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
+
+        $held = array_flip(DB::table('appointment_reservations')
+            ->whereIn('slot_id', $slotIds)
+            ->whereIn('state', self::BLOCKING_RESERVATIONS)
+            ->pluck('slot_id')
+            ->map(static fn (mixed $id): string => (string) $id)
+            ->all());
+
+        $rules = $this->rules($scheduleId);
+        $exceptions = $this->exceptions($providerId, $scheduleId);
+        $occupancy = $this->occupancy($providerId, $offeringId, $fromUtc, $toUtc);
+        $fullDays = $this->daysAtCap($providerId, $offeringId, $timezone, $fromUtc, $toUtc);
+
+        $now = CarbonImmutable::now('UTC');
+
+        return $rows->map(function (object $row) use (
+            $booked,
+            $held,
+            $rules,
+            $exceptions,
+            $occupancy,
+            $fullDays,
+            $timezone,
+            $now
+        ): array {
+            /** @var array<string, mixed> $data */
+            $data = (array) $row;
+            $id = (string) $data['id'];
+            $start = CarbonImmutable::parse((string) $data['starts_at'], 'UTC');
+            $end = CarbonImmutable::parse((string) $data['ends_at'], 'UTC');
+
+            [$state, $reason] = $this->stateOf($id, $start, $end, (string) $data['status'], $booked, $held, $rules, $exceptions, $occupancy, $fullDays, $timezone, $now);
+
+            return [
+                'id' => $id,
+                'starts_at' => (string) $data['starts_at'],
+                'ends_at' => (string) $data['ends_at'],
+                'state' => $state,
+                'reason' => $reason,
+            ];
+        });
+    }
+
+    /**
+     * One slot's answer. The order matters: a booked hour is booked whatever else is
+     * true of it, and a reason a person can act on comes before one they cannot.
+     *
+     * @param  array<string, int>  $booked
+     * @param  array<string, int>  $held
+     * @param  array<int, array{weekday: int, from: int, to: int, break_from: int|null, break_to: int|null}>  $rules
+     * @param  array<int, array{start: CarbonImmutable, end: CarbonImmutable}>  $exceptions
+     * @param  array<int, array{start: CarbonImmutable, end: CarbonImmutable}>  $occupancy
+     * @param  array<string, true>  $fullDays
+     * @return array{0: string, 1: string|null}
+     */
+    private function stateOf(
+        string $id,
+        CarbonImmutable $start,
+        CarbonImmutable $end,
+        string $status,
+        array $booked,
+        array $held,
+        array $rules,
+        array $exceptions,
+        array $occupancy,
+        array $fullDays,
+        string $timezone,
+        CarbonImmutable $now
+    ): array {
+        if (isset($booked[$id])) {
+            return [self::STATE_BOOKED, null];
+        }
+
+        if ($start->lessThanOrEqualTo($now)) {
+            return [self::STATE_UNAVAILABLE, self::REASON_PAST];
+        }
+
+        if (isset($held[$id])) {
+            return [self::STATE_UNAVAILABLE, self::REASON_HELD];
+        }
+
+        // The doctor's own week: a row that the published rules do not cover is not a
+        // time the doctor works, whoever wrote the row.
+        if (! $this->insideRules($start, $end, $rules, $timezone)) {
+            return [self::STATE_UNAVAILABLE, self::REASON_OUTSIDE_SCHEDULE];
+        }
+
+        foreach ($exceptions as $exception) {
+            if ($start->lessThan($exception['end']) && $end->greaterThan($exception['start'])) {
+                return [self::STATE_UNAVAILABLE, self::REASON_SCHEDULE_EXCEPTION];
+            }
+        }
+
+        foreach ($occupancy as $block) {
+            if ($start->lessThan($block['end']) && $end->greaterThan($block['start'])) {
+                return [self::STATE_UNAVAILABLE, self::REASON_DOCTOR_BUSY];
+            }
+        }
+
+        if ($status !== 'open') {
+            return [self::STATE_UNAVAILABLE, self::REASON_CLOSED];
+        }
+
+        $day = $start->setTimezone($timezone)->format('Y-m-d');
+
+        if (isset($fullDays[$day])) {
+            return [self::STATE_UNAVAILABLE, self::REASON_DAILY_CAP];
+        }
+
+        return [self::STATE_AVAILABLE, null];
+    }
+
+    /**
+     * Does this slot sit inside one of the published week's windows, clear of its break?
+     *
+     * @param  array<int, array{weekday: int, from: int, to: int, break_from: int|null, break_to: int|null}>  $rules
+     */
+    private function insideRules(CarbonImmutable $start, CarbonImmutable $end, array $rules, string $timezone): bool
+    {
+        // A published week always carries its windows - the catalogue refuses to publish
+        // an empty one - so this only answers for a schedule written by hand, where
+        // nothing contradicts the row.
+        if ($rules === []) {
+            return true;
+        }
+
+        $localStart = $start->setTimezone($timezone);
+        $localEnd = $end->setTimezone($timezone);
+        $weekday = (int) $localStart->dayOfWeek;
+        $from = $localStart->hour * 60 + $localStart->minute;
+        $to = $localEnd->hour * 60 + $localEnd->minute;
+
+        foreach ($rules as $rule) {
+            if ($rule['weekday'] !== $weekday) {
+                continue;
+            }
+
+            if ($from < $rule['from'] || $to > $rule['to']) {
+                continue;
+            }
+
+            $breakFrom = $rule['break_from'];
+            $breakTo = $rule['break_to'];
+
+            if ($breakFrom !== null && $breakTo !== null && $from < $breakTo && $to > $breakFrom) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * The published week's windows, in minutes of the day.
+     *
+     * @return array<int, array{weekday: int, from: int, to: int, break_from: int|null, break_to: int|null}>
+     */
+    private function rules(string $scheduleId): array
+    {
+        return DB::table('doctor_schedule_rules')
+            ->where('schedule_id', $scheduleId)
+            ->get(['weekday', 'local_start', 'local_end', 'break_start', 'break_end'])
+            ->map(static function (object $rule): array {
+                /** @var array<string, mixed> $row */
+                $row = (array) $rule;
+
+                return [
+                    'weekday' => (int) $row['weekday'],
+                    'from' => self::minutesOfDay((string) $row['local_start']),
+                    'to' => self::minutesOfDay((string) $row['local_end']),
+                    'break_from' => $row['break_start'] === null ? null : self::minutesOfDay((string) $row['break_start']),
+                    'break_to' => $row['break_end'] === null ? null : self::minutesOfDay((string) $row['break_end']),
+                ];
+            })
+            ->all();
+    }
+
+    private static function minutesOfDay(string $time): int
+    {
+        $parts = explode(':', substr($time, 0, 5));
+
+        return ((int) $parts[0] * 60) + (int) ($parts[1] ?? 0);
+    }
+
+    /**
+     * The days off the clinic recorded: a leave, a closure, a holiday, or a doctor's
+     * apology. All of them are the same answer to a patient.
+     *
+     * @return array<int, array{start: CarbonImmutable, end: CarbonImmutable}>
+     */
+    private function exceptions(string $providerId, string $scheduleId): array
+    {
+        return DB::table('schedule_exceptions')
+            ->where('provider_id', $providerId)
+            ->where('schedule_id', $scheduleId)
+            ->where('approval_state', 'approved')
+            ->whereIn('exception_type', ['leave', 'closure', 'holiday'])
+            ->get(['starts_at', 'ends_at'])
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+
+                return [
+                    'start' => CarbonImmutable::parse((string) $data['starts_at'], 'UTC'),
+                    'end' => CarbonImmutable::parse((string) $data['ends_at'], 'UTC'),
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * Hours the doctor is busy somewhere else, so the week still holds a row but the
+     * doctor does not.
+     *
+     * @return array<int, array{start: CarbonImmutable, end: CarbonImmutable}>
+     */
+    private function occupancy(
+        string $providerId,
+        string $offeringId,
+        CarbonImmutable $fromUtc,
+        CarbonImmutable $toUtc
+    ): array {
+        $doctorId = DB::table('doctor_service_branches')
+            ->where('id', $offeringId)
+            ->value('doctor_profile_id');
+
+        if (! is_string($doctorId) || $doctorId === '') {
+            return [];
+        }
+
+        return DB::table('doctor_occupancy_blocks')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorId)
+            ->where('status', 'active')
+            ->where('occupied_start', '<', $toUtc->utc()->toDateTimeString())
+            ->where('occupied_end', '>', $fromUtc->utc()->toDateTimeString())
+            ->get(['occupied_start', 'occupied_end'])
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $data */
+                $data = (array) $row;
+
+                return [
+                    'start' => CarbonImmutable::parse((string) $data['occupied_start'], 'UTC'),
+                    'end' => CarbonImmutable::parse((string) $data['occupied_end'], 'UTC'),
+                ];
+            })
+            ->all();
+    }
+
+    /**
+     * The local days that have already taken as many visits as the doctor allows.
+     *
+     * @return array<string, true>
+     */
+    private function daysAtCap(
+        string $providerId,
+        string $offeringId,
+        string $timezone,
+        CarbonImmutable $fromUtc,
+        CarbonImmutable $toUtc
+    ): array {
+        $offering = DB::table('doctor_service_branches')
+            ->where('id', $offeringId)
+            ->first(['doctor_profile_id', 'branch_id']);
+
+        if ($offering === null) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $offeringRow */
+        $offeringRow = (array) $offering;
+        $doctorId = (string) $offeringRow['doctor_profile_id'];
+
+        $limit = DB::table('doctor_profiles')
+            ->where('id', $doctorId)
+            ->value('daily_appointment_limit');
+
+        if ($limit === null || (int) $limit <= 0) {
+            return [];
+        }
+
+        // The day the cap is measured in is the branch's day, the same one the booking
+        // path uses when it refuses the visit.
+        $branchTimezone = BranchTime::timezone($providerId, (string) ($offeringRow['branch_id'] ?? ''));
+        $zone = $branchTimezone !== '' ? $branchTimezone : $timezone;
+
+        $counted = [];
+
+        $bookedStarts = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorId)
+            ->whereIn('status', self::LIVE_APPOINTMENT_STATUSES)
+            ->where('starts_at', '>=', $fromUtc->utc()->toDateTimeString())
+            ->where('starts_at', '<=', $toUtc->utc()->toDateTimeString())
+            ->pluck('starts_at');
+
+        foreach ($bookedStarts as $startsAt) {
+            $day = CarbonImmutable::parse((string) $startsAt, 'UTC')->setTimezone($zone)->format('Y-m-d');
+            $counted[$day] = ($counted[$day] ?? 0) + 1;
+        }
+
+        $full = [];
+
+        foreach ($counted as $day => $count) {
+            if ($count >= (int) $limit) {
+                $full[$day] = true;
+            }
+        }
+
+        return $full;
+    }
+
+    /**
+     * The slots a patient must not be offered, with the reason: a time somebody holds
+     * or has booked, a slot closed by hand, and a time the doctor's leave covers. The
+     * booking screen draws these darkened, so a day reads as busy instead of empty.
+     *
+     * @return Collection<int, array{id: string, starts_at: string, ends_at: string, state: string}>
+     */
+    public function takenFor(
+        string $providerId,
+        string $offeringId,
+        CarbonImmutable $fromUtc,
+        CarbonImmutable $toUtc
+    ): Collection {
         return DB::table('appointment_slots as slots')
             ->where('slots.provider_id', $providerId)
             ->where('slots.offering_id', $offeringId)
-            ->where('slots.status', 'open')
-            // A slot belongs to one schedule version, and only the published version is
-            // the doctor's current working week. A retired version's slots are history.
-            ->whereExists(function ($query): void {
-                $query->select(DB::raw('1'))
-                    ->from('doctor_schedules as current')
-                    ->whereColumn('current.provider_id', 'slots.provider_id')
-                    ->whereColumn('current.offering_id', 'slots.offering_id')
-                    ->whereColumn('current.schedule_version', 'slots.schedule_version')
-                    ->where('current.status', 'published');
-            })
+            ->where('slots.starts_at', '>', CarbonImmutable::now('UTC')->toDateTimeString())
             ->whereBetween('slots.starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
-            ->whereNotExists(function ($query): void {
-                $query->select(DB::raw('1'))
-                    ->from('appointment_reservations as reservations')
-                    ->whereColumn('reservations.slot_id', 'slots.id')
-                    ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
-            })
-            // A leave, closure or holiday blocks the slot even when nothing is booked
-            // in it: the doctor is not working, so the slot is not bookable.
-            ->whereNotExists(function ($query): void {
-                $query->select(DB::raw('1'))
-                    ->from('schedule_exceptions as ex')
-                    ->join('doctor_schedules as sch', function ($join): void {
-                        $join->on('sch.id', '=', 'ex.schedule_id')
-                            ->on('sch.provider_id', '=', 'ex.provider_id');
-                    })
-                    ->whereColumn('sch.offering_id', 'slots.offering_id')
-                    ->whereColumn('sch.schedule_version', 'slots.schedule_version')
-                    ->where('ex.approval_state', 'approved')
-                    ->whereIn('ex.exception_type', ['leave', 'closure', 'holiday'])
-                    ->whereColumn('ex.starts_at', '<', 'slots.ends_at')
-                    ->whereColumn('ex.ends_at', '>', 'slots.starts_at');
+            ->where(function ($query): void {
+                $query->whereIn('slots.status', ['held', 'booked', 'blocked'])
+                    ->orWhereExists(function ($sub): void {
+                        $sub->select(DB::raw('1'))
+                            ->from('appointment_reservations as reservations')
+                            ->whereColumn('reservations.slot_id', 'slots.id')
+                            ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
+                    });
             })
             ->orderBy('slots.starts_at')
             ->get()
-            ->map(fn (object $row): array => [
-                'id' => (string) ((array) $row)['id'],
-                'starts_at' => (string) ((array) $row)['starts_at'],
-                'ends_at' => (string) ((array) $row)['ends_at'],
-            ]);
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $slot */
+                $slot = (array) $row;
+
+                return [
+                    'id' => (string) $slot['id'],
+                    'starts_at' => (string) $slot['starts_at'],
+                    'ends_at' => (string) $slot['ends_at'],
+                    'state' => $slot['status'] === 'blocked' ? 'closed' : 'booked',
+                ];
+            });
     }
 }

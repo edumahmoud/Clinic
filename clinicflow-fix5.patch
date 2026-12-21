@@ -1,0 +1,330 @@
+diff --git a/tests/Concurrency/BookingRaceTest.php b/tests/Concurrency/BookingRaceTest.php
+new file mode 100644
+index 0000000..2fe9efc
+--- /dev/null
++++ b/tests/Concurrency/BookingRaceTest.php
+@@ -0,0 +1,212 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Concurrency;
++
++use Illuminate\Foundation\Testing\DatabaseMigrations;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * Twenty callers, one slot: the patient's app, the clinic's reception and the call
++ * centre all reach the same row at the same moment.
++ *
++ * Every attempt runs in its own process with its own database connection, so this is
++ * the real race and not a simulation of it. What the database and the booking service
++ * promise is that exactly one of them gets the appointment, and the rest are told why
++ * they did not - with no second appointment, no second occupancy block and no second
++ * live reservation left behind.
++ */
++final class BookingRaceTest extends TestCase
++{
++    use DatabaseMigrations;
++    use TenantFixtures;
++
++    private const RACERS = 20;
++
++    public function test_twenty_callers_race_for_one_slot_and_exactly_one_wins(): void
++    {
++        $context = $this->context();
++        $results = $this->race($context);
++
++        $winners = array_values(array_filter($results, static fn (array $row): bool => in_array($row['status'], ['confirmed', 'pending_approval', 'awaiting_payment'], true)));
++
++        fwrite(STDOUT, PHP_EOL.'=== booking race: '.self::RACERS.' simultaneous callers, one slot ==='.PHP_EOL);
++        foreach ($results as $index => $row) {
++            fwrite(STDOUT, sprintf(
++                "  %2d  %-18s %-24s http %d%s",
++                $index + 1,
++                $row['status'],
++                (string) ($row['reason'] ?? '-'),
++                (int) $row['http'],
++                PHP_EOL,
++            ));
++        }
++        fwrite(STDOUT, sprintf(
++            '  winners: %d   appointments: %d   reservations: %d   occupancy: %d%s',
++            count($winners),
++            DB::table('appointments')->count(),
++            DB::table('appointment_reservations')->count(),
++            DB::table('doctor_occupancy_blocks')->count(),
++            PHP_EOL,
++        ));
++
++        $this->assertCount(1, $winners);
++        $this->assertSame(1, DB::table('appointments')->count());
++        $this->assertSame(1, DB::table('appointment_reservations')->count());
++        $this->assertSame(1, DB::table('doctor_occupancy_blocks')->count());
++        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
++    }
++
++    public function test_a_patient_and_the_front_desk_racing_end_with_one_appointment(): void
++    {
++        $context = $this->context();
++
++        // Two attempts only: the patient's own token path and a member of staff booking
++        // on their behalf. Same slot, same second.
++        $results = $this->race($context, 2, [$context['patient'], $context['second_patient']]);
++
++        fwrite(STDOUT, PHP_EOL.'=== patient vs front desk ==='.PHP_EOL);
++        foreach ($results as $index => $row) {
++            fwrite(STDOUT, sprintf("  %d  %-18s %-24s http %d%s", $index + 1, $row['status'], (string) ($row['reason'] ?? '-'), (int) $row['http'], PHP_EOL));
++        }
++
++        $winners = array_filter($results, static fn (array $row): bool => in_array($row['status'], ['confirmed', 'pending_approval', 'awaiting_payment'], true));
++
++        $this->assertCount(1, $winners);
++        $this->assertSame(1, DB::table('appointments')->count());
++    }
++
++    public function test_the_same_person_booking_twice_gets_one_appointment(): void
++    {
++        $context = $this->context();
++
++        // The same patient, two devices, the same slot: one appointment, and the second
++        // attempt is told the slot is taken rather than being given a duplicate.
++        $results = $this->race($context, 2, [$context['patient'], $context['patient']]);
++
++        fwrite(STDOUT, PHP_EOL.'=== same patient, two devices ==='.PHP_EOL);
++        foreach ($results as $index => $row) {
++            fwrite(STDOUT, sprintf("  %d  %-18s %-24s http %d%s", $index + 1, $row['status'], (string) ($row['reason'] ?? '-'), (int) $row['http'], PHP_EOL));
++        }
++
++        $winners = array_filter($results, static fn (array $row): bool => in_array($row['status'], ['confirmed', 'pending_approval', 'awaiting_payment'], true));
++
++        $this->assertCount(1, $winners);
++        $this->assertSame(1, DB::table('appointments')->count());
++    }
++
++    /**
++     * Start every attempt before reading any answer, so they meet at the row together.
++     *
++     * @param  array<string, string>  $context
++     * @param  list<string>|null  $patients  one patient per racer, when it matters
++     * @return list<array<string, mixed>>
++     */
++    private function race(array $context, int $racers = self::RACERS, ?array $patients = null): array
++    {
++        $processes = [];
++        $commands = [];
++
++        for ($index = 0; $index < $racers; $index++) {
++            $patient = $patients[$index] ?? $this->makePatient();
++            $actor = $index % 2 === 0 ? $context['member'] : $this->makeUser();
++            $role = $index % 2 === 0 ? 'provider' : 'patient';
++
++            $command = [
++                PHP_BINARY,
++                __DIR__.'/booking_race_worker.php',
++                $context['provider'],
++                $context['slot'],
++                $patient,
++                $actor,
++                $role,
++                (string) Str::uuid(),
++            ];
++
++            $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
++            $process = proc_open($command, $descriptors, $pipes, base_path(), $this->childEnvironment());
++
++            if (! is_resource($process)) {
++                $this->fail('A racer could not be started.');
++            }
++
++            $processes[$index] = ['process' => $process, 'pipes' => $pipes];
++        }
++
++        $results = [];
++
++        foreach ($processes as $index => $entry) {
++            $stdout = (string) stream_get_contents($entry['pipes'][1]);
++            $stderr = (string) stream_get_contents($entry['pipes'][2]);
++            fclose($entry['pipes'][1]);
++            fclose($entry['pipes'][2]);
++            proc_close($entry['process']);
++
++            $decoded = json_decode(trim($stdout), true);
++
++            if (! is_array($decoded)) {
++                $this->fail('Racer '.$index.' answered nothing readable. stdout: '.$stdout.' stderr: '.$stderr);
++            }
++
++            $results[] = $decoded;
++        }
++
++        return $results;
++    }
++
++    /**
++     * The environment a child needs to reach the same database as the test.
++     *
++     * @return array<string, string>
++     */
++    private function childEnvironment(): array
++    {
++        $environment = [];
++
++        foreach (getenv() as $key => $value) {
++            if (is_string($value)) {
++                $environment[$key] = $value;
++            }
++        }
++
++        foreach (['DB_CONNECTION', 'DB_HOST', 'DB_PORT', 'DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'APP_KEY', 'APP_ENV'] as $key) {
++            $value = $_ENV[$key] ?? $_SERVER[$key] ?? getenv($key);
++
++            if (is_string($value) && $value !== '') {
++                $environment[$key] = $value;
++            }
++        }
++
++        $environment['APP_ENV'] = 'testing';
++
++        return $environment;
++    }
++
++    /**
++     * @return array{provider: string, branch: string, doctor: string, offering: string, slot: string, patient: string, second_patient: string, member: string}
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++        $this->makeSchedule($provider, $offering, 1);
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'doctor' => $doctor,
++            'offering' => $offering,
++            'slot' => $this->makeSlot($provider, $branch, $offering, 1, now()->addDays(2)->format('Y-m-d').' 09:00:00'),
++            'patient' => $this->makePatient(),
++            'second_patient' => $this->makePatient(),
++            'member' => $this->makeUser(),
++        ];
++    }
++}
+diff --git a/tests/Concurrency/booking_race_worker.php b/tests/Concurrency/booking_race_worker.php
+new file mode 100644
+index 0000000..c83629a
+--- /dev/null
++++ b/tests/Concurrency/booking_race_worker.php
+@@ -0,0 +1,48 @@
++<?php
++
++declare(strict_types=1);
++
++/**
++ * One booking attempt, in its own process.
++ *
++ * The race these tests are about happens between separate requests, so the attempt has
++ * to be a separate process too: a booking made inside the test's own process would
++ * share its connection and prove nothing about two callers meeting at the same row.
++ *
++ * Arguments: provider, slot, patient, actor, actor role, idempotency key.
++ * Output: one JSON line with what the booking answered.
++ */
++
++use App\Booking\BookingService;
++
++require __DIR__.'/../../vendor/autoload.php';
++
++/** @var \Illuminate\Foundation\Application $app */
++$app = require __DIR__.'/../../bootstrap/app.php';
++
++$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
++
++$provider = (string) ($argv[1] ?? '');
++$slot = (string) ($argv[2] ?? '');
++$patient = (string) ($argv[3] ?? '');
++$actor = (string) ($argv[4] ?? '');
++$role = (string) ($argv[5] ?? 'patient');
++$key = (string) ($argv[6] ?? '');
++
++try {
++    $result = (new BookingService)->book($provider, $slot, $patient, $actor, $key, 'api', $role);
++
++    echo json_encode([
++        'status' => $result->status,
++        'reason' => $result->reason,
++        'http' => $result->httpStatus(),
++        'appointment' => $result->appointmentId,
++    ], JSON_THROW_ON_ERROR).PHP_EOL;
++} catch (Throwable $exception) {
++    echo json_encode([
++        'status' => 'threw',
++        'reason' => $exception::class.': '.$exception->getMessage(),
++        'http' => 0,
++        'appointment' => null,
++    ], JSON_THROW_ON_ERROR).PHP_EOL;
++}
+diff --git a/tests/Feature/PatientCodeLateFailureTest.php b/tests/Feature/PatientCodeLateFailureTest.php
+index c79a969..b384876 100644
+--- a/tests/Feature/PatientCodeLateFailureTest.php
++++ b/tests/Feature/PatientCodeLateFailureTest.php
+@@ -26,6 +26,9 @@ final class PatientCodeLateFailureTest extends TestCase
+ 
+     private const TOKEN = 'flush-token-for-tests';
+ 
++    /** What the provider currently says about a message it already accepted. */
++    private ?array $providerState = null;
++
+     protected function setUp(): void
+     {
+         parent::setUp();
+@@ -134,17 +137,33 @@ private function register(): \Illuminate\Testing\TestResponse
+         ])->assertAccepted();
+     }
+ 
+-    /** The provider accepts the message, and says whatever the caller asks for later. */
++    /**
++     * The provider accepts the message, and answers about it with whatever the test
++     * has set at that moment. The fake is installed once: a second `Http::fake` would
++     * be queued behind the first, so the test moves the answer instead of re-faking.
++     */
+     private function fakeProvider(string $status): void
+     {
+-        Http::fake([
+-            '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
+-            '*/v1/otp/status/*' => Http::response([
+-                'data' => [
+-                    'status' => $status,
+-                    'error' => $status === 'failed' ? ['code' => 'not_on_whatsapp'] : null,
+-                ],
+-            ], 200),
+-        ]);
++        if ($this->providerState === null) {
++            $this->providerState = ['status' => $status];
++
++            Http::fake([
++                '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
++                '*/v1/otp/status/*' => function () {
++                    $current = (string) ($this->providerState['status'] ?? 'sent');
++
++                    return Http::response([
++                        'data' => [
++                            'status' => $current,
++                            'error' => $current === 'failed' ? ['code' => 'not_on_whatsapp'] : null,
++                        ],
++                    ], 200);
++                },
++            ]);
++
++            return;
++        }
++
++        $this->providerState['status'] = $status;
+     }
+ }

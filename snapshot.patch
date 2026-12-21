@@ -1,0 +1,194 @@
+diff --git a/app/Booking/BookingService.php b/app/Booking/BookingService.php
+index b4d4cd8..50a435a 100644
+--- a/app/Booking/BookingService.php
++++ b/app/Booking/BookingService.php
+@@ -237,6 +237,10 @@ public function book(
+                         (string) ($offeringRow['doctor_profile_id'] ?? ''),
+                         $offeringRow['duration_minutes'] ?? null,
+                     ),
++                    // What the service was called the day it was booked. A rename later
++                    // changes the catalogue, not the history.
++                    'service_name_snapshot' => $this->serviceSnapshot($providerId, $offeringId),
++                    'service_category_snapshot' => $this->categorySnapshot($providerId, $offeringId),
+                     'price_minor' => (int) $offeringRow['price_minor'],
+                     'currency' => (string) $offeringRow['currency'],
+                     'status' => $status,
+@@ -1051,4 +1055,33 @@ private function findIdempotentResult(string $actorUserId, string $keyHash, stri
+             is_string($reference) ? $reference : null,
+         );
+     }
++
++    /** The service's name as the catalogue has it right now, or null when it is gone. */
++    private function serviceSnapshot(string $providerId, string $offeringId): ?string
++    {
++        $name = DB::table('doctor_service_branches as o')
++            ->join('provider_services as s', function ($join): void {
++                $join->on('s.id', '=', 'o.provider_service_id')->on('s.provider_id', '=', 'o.provider_id');
++            })
++            ->where('o.provider_id', $providerId)
++            ->where('o.id', $offeringId)
++            ->value('s.name_ar');
++
++        return $name === null ? null : (string) $name;
++    }
++
++    /** The category the service sat in at that moment, or null when it has none. */
++    private function categorySnapshot(string $providerId, string $offeringId): ?string
++    {
++        $name = DB::table('doctor_service_branches as o')
++            ->join('provider_services as s', function ($join): void {
++                $join->on('s.id', '=', 'o.provider_service_id')->on('s.provider_id', '=', 'o.provider_id');
++            })
++            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
++            ->where('o.provider_id', $providerId)
++            ->where('o.id', $offeringId)
++            ->value('c.name');
++
++        return $name === null ? null : (string) $name;
++    }
+ }
+diff --git a/app/Http/Controllers/Api/PatientAppointmentController.php b/app/Http/Controllers/Api/PatientAppointmentController.php
+index 3065daa..b658d64 100644
+--- a/app/Http/Controllers/Api/PatientAppointmentController.php
++++ b/app/Http/Controllers/Api/PatientAppointmentController.php
+@@ -182,8 +182,12 @@ private function present(array $row, array $withRecord = [], array $history = []
+             'duration_minutes' => (int) $row['duration_minutes'],
+             'price_minor' => (int) $row['price_minor'],
+             'currency' => (string) $row['currency'],
+-            'service_name' => ($row['service_name_ar'] ?? null) === null ? ($row['service_name_en'] ?? null) : (string) $row['service_name_ar'],
+-            'category' => ($row['category_name'] ?? null) === null ? null : (string) $row['category_name'],
++            // What the visit was for, as it was called when it was booked: a rename in
++            // the catalogue must not rewrite a card the patient already has.
++            'service_name' => $this->snapshot($row, 'service_name_snapshot')
++                ?? (($row['service_name_ar'] ?? null) === null ? ($row['service_name_en'] ?? null) : (string) $row['service_name_ar']),
++            'category' => $this->snapshot($row, 'service_category_snapshot')
++                ?? (($row['category_name'] ?? null) === null ? null : (string) $row['category_name']),
+             'rescheduled_from_id' => $row['rescheduled_from_id'] === null ? null : (string) $row['rescheduled_from_id'],
+             'booking_reference' => $row['booking_reference'] === null ? null : (string) $row['booking_reference'],
+             // Cash at the centre unless the visit was sold as an online payment. The
+@@ -345,4 +349,16 @@ private function user(Request $request): User
+ 
+         return $user;
+     }
++
++    /**
++     * A value written down at booking time, or null when the row predates the snapshot.
++     *
++     * @param  array<string, mixed>  $row
++     */
++    private function snapshot(array $row, string $key): ?string
++    {
++        $value = $row[$key] ?? null;
++
++        return is_string($value) && $value !== '' ? $value : null;
++    }
+ }
+diff --git a/app/Http/Controllers/ReceiptController.php b/app/Http/Controllers/ReceiptController.php
+index a7ea38c..d96c280 100644
+--- a/app/Http/Controllers/ReceiptController.php
++++ b/app/Http/Controllers/ReceiptController.php
+@@ -127,9 +127,11 @@ public function show(Request $request, string $provider, string $appointment): R
+             'branchCity' => $row['branch_city'] === null ? null : (string) $row['branch_city'],
+             'patientName' => $row['patient_name'] === null ? null : (string) $row['patient_name'],
+             'doctorName' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
+-            'serviceName' => $row['service_name_ar'] === null
+-                ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
+-                : (string) $row['service_name_ar'],
++            'serviceName' => is_string($row['service_name_snapshot'] ?? null) && $row['service_name_snapshot'] !== ''
++                ? (string) $row['service_name_snapshot']
++                : ($row['service_name_ar'] === null
++                    ? ($row['service_name_en'] === null ? null : (string) $row['service_name_en'])
++                    : (string) $row['service_name_ar']),
+             'startsAt' => (string) $row['starts_at'],
+             'bookingReference' => $row['booking_reference'] === null ? (string) $row['id'] : (string) $row['booking_reference'],
+             'receiptNumber' => 'R-'.strtoupper(substr((string) $row['id'], 0, 8)),
+diff --git a/database/migrations/2026_12_20_000051_add_service_snapshot_to_appointments.php b/database/migrations/2026_12_20_000051_add_service_snapshot_to_appointments.php
+new file mode 100644
+index 0000000..0947505
+--- /dev/null
++++ b/database/migrations/2026_12_20_000051_add_service_snapshot_to_appointments.php
+@@ -0,0 +1,44 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * The service a visit was for, written down at booking time.
++ *
++ * A clinic renames a service and moves it between categories; the report for last March
++ * must keep saying what it said then. The two columns are the answer: the name and the
++ * category as they were the moment the visit was booked, and the older rows are filled
++ * once, from what they point at today.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::table('appointments', function (Blueprint $table): void {
++            $table->string('service_name_snapshot', 255)->nullable()->after('offering_id');
++            $table->string('service_category_snapshot', 255)->nullable()->after('service_name_snapshot');
++        });
++
++        DB::statement(
++            'UPDATE appointments a
++             JOIN doctor_service_branches o ON o.id = a.offering_id AND o.provider_id = a.provider_id
++             JOIN provider_services s ON s.id = o.provider_service_id AND s.provider_id = a.provider_id
++             LEFT JOIN service_categories c ON c.id = s.category_id
++             SET a.service_name_snapshot = COALESCE(s.name_ar, s.name_en),
++                 a.service_category_snapshot = c.name
++             WHERE a.service_name_snapshot IS NULL'
++        );
++    }
++
++    public function down(): void
++    {
++        Schema::table('appointments', function (Blueprint $table): void {
++            $table->dropColumn(['service_name_snapshot', 'service_category_snapshot']);
++        });
++    }
++};
+diff --git a/tests/Feature/CashBookingTest.php b/tests/Feature/CashBookingTest.php
+index 93df75e..137a126 100644
+--- a/tests/Feature/CashBookingTest.php
++++ b/tests/Feature/CashBookingTest.php
+@@ -234,4 +234,35 @@ public function test_the_visit_records_the_length_its_slot_was_cut_to(): void
+             ->assertOk()
+             ->assertJsonPath('appointment.duration_minutes', $recorded);
+     }
++
++    public function test_the_visit_keeps_the_service_name_it_was_booked_under(): void
++    {
++        $context = $this->context();
++        $this->actingAsPatient($context);
++
++        $before = (string) DB::table('provider_services as s')
++            ->join('doctor_service_branches as o', 'o.provider_service_id', '=', 's.id')
++            ->where('o.id', $context['offering'])
++            ->value('s.name_ar');
++
++        $appointmentId = (string) $this->postJson(
++            '/api/v1/appointments',
++            ['slot_id' => $context['slot'], 'patient_id' => $context['patient']],
++            ['Idempotency-Key' => 'snapshot-1'],
++        )->assertCreated()->json('appointment_id');
++
++        // The clinic renames the service after the visit was booked.
++        DB::table('provider_services')
++            ->whereIn('id', DB::table('doctor_service_branches')->where('id', $context['offering'])->pluck('provider_service_id'))
++            ->update(['name_ar' => 'كشف أسنان (الاسم الجديد)']);
++
++        $this->getJson('/api/v1/me/appointments/'.$appointmentId)
++            ->assertOk()
++            ->assertJsonPath('appointment.service_name', $before);
++
++        $this->assertSame(
++            $before,
++            (string) DB::table('appointments')->where('id', $appointmentId)->value('service_name_snapshot'),
++        );
++    }
+ }

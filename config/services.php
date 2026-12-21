@@ -22,6 +22,15 @@ return [
         'key' => env('RESEND_API_KEY'),
     ],
 
+    // WhatsApp one-time codes for patient sign-in. The key is a live secret key
+    // (sk_…) from the Authevo dashboard; with no key set, no code is delivered and
+    // the API answers sent=false rather than pretending.
+    'authevo' => [
+        'key' => env('AUTHEVO_API_KEY'),
+        'base_url' => env('AUTHEVO_BASE_URL', 'https://api.authevo.dev'),
+        'language' => env('AUTHEVO_LANGUAGE', 'ar'),
+    ],
+
     'ses' => [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),

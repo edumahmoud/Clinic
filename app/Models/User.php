@@ -22,11 +22,15 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $phone
  * @property string|null $password
  * @property string $account_status
+ * @property string|null $locale
+ * @property string|null $theme
+ * @property string|null $accent
+ * @property bool $password_change_required
  * @property Carbon|null $last_authenticated_at
  * @property Carbon|null $email_verified_at
  * @property Carbon|null $phone_verified_at
  */
-#[Fillable(['name', 'email', 'phone', 'password', 'account_status'])]
+#[Fillable(['name', 'email', 'phone', 'phone_verified_at', 'password', 'account_status'])]
 #[Hidden(['password', 'remember_token'])]
 final class User extends Authenticatable
 {
@@ -44,6 +48,7 @@ final class User extends Authenticatable
             'phone_verified_at' => 'datetime',
             'last_authenticated_at' => 'datetime',
             'password' => 'hashed',
+            'password_change_required' => 'boolean',
         ];
     }
 

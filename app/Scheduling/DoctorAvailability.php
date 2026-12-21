@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Scheduling;
+
+use App\Booking\BranchTime;
+use App\Services\ProviderCatalogue;
+use App\Support\CardPalette;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * When a doctor works, in the one shape the clinic and the app both read.
+ *
+ * A doctor works on some weekdays, inside a window on each of them, for one length of
+ * visit. The window is stored per offering (an offering is a doctor in a branch with a
+ * service), so saving here writes the same week to every offering that doctor has in
+ * that branch: one answer for the doctor, not a different week per service.
+ *
+ * A save publishes a new schedule version and materialises the slots it describes, so
+ * the change is visible to patients immediately rather than at the next generation.
+ */
+final class DoctorAvailability
+{
+    /** How far ahead slots are materialised after a change. */
+    private const GENERATE_DAYS = 30;
+
+    public function __construct(private readonly ProviderCatalogue $catalogue) {}
+
+    /**
+     * @return array{
+     *     doctor_profile_id: string,
+     *     consultation_duration_minutes: int,
+     *     card_color: string|null,
+     *     branches: list<array{branch_id: string, branch_name: string, days: list<array<string, mixed>>}>
+     * }
+     */
+    public function read(string $providerId, string $doctorId): array
+    {
+        $doctor = DB::table('doctor_profiles')->where('id', $doctorId)->first();
+
+        if ($doctor === null) {
+            abort(404);
+        }
+
+        /** @var array<string, mixed> $doctorRow */
+        $doctorRow = (array) $doctor;
+
+        $branches = [];
+
+        $offerings = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorId)
+            ->where('status', 'active')
+            ->whereNotNull('branch_id')
+            ->orderBy('created_at')
+            ->get(['id', 'branch_id']);
+
+        foreach ($offerings as $offering) {
+            /** @var array<string, mixed> $offeringRow */
+            $offeringRow = (array) $offering;
+            $branchId = (string) $offeringRow['branch_id'];
+
+            if (isset($branches[$branchId])) {
+                continue;
+            }
+
+            $branches[$branchId] = [
+                'branch_id' => $branchId,
+                'branch_name' => (string) (DB::table('branches')->where('id', $branchId)->value('name') ?? ''),
+                'days' => $this->daysOf($providerId, (string) $offeringRow['id']),
+            ];
+        }
+
+        $cardColor = $doctorRow['card_color'] ?? null;
+
+        return [
+            'doctor_profile_id' => $doctorId,
+            'consultation_duration_minutes' => (int) ($doctorRow['consultation_duration_minutes'] ?? 30),
+            // Null is an answer: the doctor has not chosen, and the app draws its own.
+            'card_color' => is_string($cardColor) && $cardColor !== '' ? $cardColor : null,
+            'branches' => array_values($branches),
+        ];
+    }
+
+    /**
+     * Write one branch's week for this doctor, and materialise the slots it describes.
+     *
+     * @param  list<array<string, mixed>>  $days
+     * @return array{offerings: int, slots_written: int, version_of_first_offering: int|null}
+     */
+    public function save(
+        string $providerId,
+        string $doctorId,
+        string $branchId,
+        string $actorId,
+        ?int $durationMinutes,
+        array $days,
+        ?string $cardColor = null
+    ): array {
+        if ($days === []) {
+            throw new InvalidArgumentException('availability_needs_days');
+        }
+
+        $offerings = DB::table('doctor_service_branches')
+            ->where('provider_id', $providerId)
+            ->where('doctor_profile_id', $doctorId)
+            ->where('branch_id', $branchId)
+            ->where('status', 'active')
+            ->pluck('id');
+
+        if ($offerings->isEmpty()) {
+            throw new InvalidArgumentException('doctor_has_no_offering_in_that_branch');
+        }
+
+        $doctorChanges = [];
+
+        if ($durationMinutes !== null) {
+            $doctorChanges['consultation_duration_minutes'] = $durationMinutes;
+        }
+
+        if ($cardColor !== null) {
+            // The palette is the only set of colours a card may wear.
+            $doctorChanges['card_color'] = CardPalette::normalize($cardColor);
+        }
+
+        if ($doctorChanges !== []) {
+            DB::table('doctor_profiles')->where('id', $doctorId)->update([
+                ...$doctorChanges,
+                'updated_at' => now(),
+            ]);
+        }
+
+        $timezone = BranchTime::timezone($providerId, $branchId);
+        $rules = $this->rules($days);
+
+        $written = 0;
+        $firstVersion = null;
+
+        $from = CarbonImmutable::now($timezone)->startOfDay()->utc();
+        $to = CarbonImmutable::now($timezone)->addDays(self::GENERATE_DAYS)->endOfDay()->utc();
+
+        foreach ($offerings as $offeringId) {
+            $published = $this->catalogue->publishSchedule($providerId, (string) $offeringId, $actorId, $timezone, $rules);
+            $firstVersion ??= $published['version'];
+
+            $generated = $this->catalogue->generateSlots(
+                $providerId,
+                (string) $offeringId,
+                $from->toDateTimeString(),
+                $to->toDateTimeString(),
+            );
+
+            $written += $generated['slots_written'];
+        }
+
+        return [
+            'offerings' => $offerings->count(),
+            'slots_written' => $written,
+            'version_of_first_offering' => $firstVersion,
+        ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function daysOf(string $providerId, string $offeringId): array
+    {
+        $schedule = DB::table('doctor_schedules')
+            ->where('provider_id', $providerId)
+            ->where('offering_id', $offeringId)
+            ->where('status', 'published')
+            ->orderByDesc('schedule_version')
+            ->first();
+
+        if ($schedule === null) {
+            return [];
+        }
+
+        /** @var array<string, mixed> $scheduleRow */
+        $scheduleRow = (array) $schedule;
+
+        return DB::table('doctor_schedule_rules')
+            ->where('provider_id', $providerId)
+            ->where('schedule_id', (string) $scheduleRow['id'])
+            ->orderBy('weekday')
+            ->orderBy('local_start')
+            ->get()
+            ->map(static function (object $rule): array {
+                /** @var array<string, mixed> $row */
+                $row = (array) $rule;
+
+                return [
+                    'weekday' => (int) $row['weekday'],
+                    'from' => substr((string) $row['local_start'], 0, 5),
+                    'to' => substr((string) $row['local_end'], 0, 5),
+                    'break_from' => $row['break_start'] === null ? null : substr((string) $row['break_start'], 0, 5),
+                    'break_to' => $row['break_end'] === null ? null : substr((string) $row['break_end'], 0, 5),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $days
+     * @return list<array<string, mixed>>
+     */
+    private function rules(array $days): array
+    {
+        $rules = [];
+
+        foreach ($days as $day) {
+            $rules[] = [
+                'weekday' => (int) $day['weekday'],
+                'local_start' => $this->time((string) $day['from']),
+                'local_end' => $this->time((string) $day['to']),
+                'break_start' => isset($day['break_from']) && $day['break_from'] !== '' ? $this->time((string) $day['break_from']) : null,
+                'break_end' => isset($day['break_to']) && $day['break_to'] !== '' ? $this->time((string) $day['break_to']) : null,
+            ];
+        }
+
+        return $rules;
+    }
+
+    /** "09:00" is stored as a time, not as a string a database has to guess at. */
+    private function time(string $value): string
+    {
+        return strlen($value) === 5 ? $value.':00' : $value;
+    }
+}
