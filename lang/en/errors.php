@@ -18,6 +18,7 @@ return [
     'unknown_transition' => 'Unknown appointment transition.',
     'patient' => [
         'phone_invalid' => 'That mobile number is not valid.',
+        'phone_not_registered' => 'This number is not registered. Sign up first.',
         'phone_taken' => 'That mobile number already has an account. Sign in instead.',
         'credentials_invalid' => 'The mobile number or the password is incorrect.',
         'account_inactive' => 'This account is not active.',

@@ -107,6 +107,8 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
     public function test_the_sign_in_code_is_sent_by_the_request_that_asks_for_it(): void
     {
+        $this->makeRegisteredPatient('+201001234567');
+
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
             ->assertOk()
             ->assertJsonPath('sent', true);
@@ -234,6 +236,8 @@ final class PatientCodeDeliveryTimingTest extends TestCase
 
             return Http::response(['error' => ['code' => 'RATE_LIMIT_EXCEEDED']], 429);
         });
+
+        $this->makeRegisteredPatient('+201001234567');
 
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
 

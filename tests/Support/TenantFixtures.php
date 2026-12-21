@@ -33,6 +33,29 @@ trait TenantFixtures
         return $id;
     }
 
+    /**
+     * A registered patient account holding this number, as registering leaves one.
+     *
+     * The sign-in door signs an account in and never opens one, so a test that walks
+     * that door starts from an account that already exists.
+     */
+    protected function makeRegisteredPatient(string $phone, bool $verified = true): string
+    {
+        $id = (string) Str::uuid();
+
+        DB::table('users')->insert([
+            'id' => $id,
+            'name' => 'مريض مسجل',
+            'phone' => $phone,
+            'phone_verified_at' => $verified ? now() : null,
+            'account_status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $id;
+    }
+
     protected function makeProvider(): string
     {
         $id = (string) Str::uuid();

@@ -39,6 +39,9 @@ final class PatientLogin
     /** The code that proves the number on an account somebody else created. */
     public const ONBOARDING = 'account_onboarding';
 
+    /** The answer for a number no account holds: registering is the door for that. */
+    public const PHONE_NOT_REGISTERED = 'phone_not_registered';
+
     /** A local or international Egyptian number, normalised to E.164. */
     public function normalize(string $phone): ?string
     {
@@ -73,11 +76,19 @@ final class PatientLogin
      *
      * @return array{code: string, delivery_id: ?string, expires_at: string, request_id: string, deliverable: bool, sent: bool}
      *
-     * @throws PatientLoginRefused when the number is asking too often
+     * @throws PatientLoginRefused when the number is asking too often, or when no account holds it
      */
     public function issue(string $phone): array
     {
         $this->guardRequestRate(self::SIGN_IN.':'.$phone);
+
+        // Registering is the only door that creates a patient account. A number no
+        // account holds is told so in a sentence it can act on, and nothing is written
+        // for it: no account, no patient record, and no message spent on a code that
+        // would have signed it into an account invented behind its back.
+        if (! $this->isRegistered($phone)) {
+            throw new PatientLoginRefused(self::PHONE_NOT_REGISTERED, 422);
+        }
 
         $deliverable = $this->mayUsePatientDoor($phone);
         $code = $this->generateCode();
@@ -142,6 +153,12 @@ final class PatientLogin
     public function verify(string $phone, string $code): ?User
     {
         $this->guardVerifyRate(self::SIGN_IN.':'.$phone);
+
+        // The same rule as issuing: this door signs an account in, it never opens one.
+        // A code stored before the rule existed is not a reason to invent the account.
+        if (! $this->isRegistered($phone)) {
+            throw new PatientLoginRefused(self::PHONE_NOT_REGISTERED, 422);
+        }
 
         $row = $this->openCode($phone, self::SIGN_IN, null);
 
@@ -439,31 +456,36 @@ final class PatientLogin
             ->exists() === false;
     }
 
+    /**
+     * The account this number belongs to, or null when none does.
+     *
+     * There is no branch here that creates one: an account comes from registering, and
+     * a sign-in that finds nothing to sign into is a refusal, not a sign-up.
+     */
     private function userFor(string $phone): ?User
     {
         $existing = User::query()->where('phone', $phone)->first();
 
-        if ($existing !== null) {
-            // A suspended or closed account stays closed. This door does not reopen it.
-            if ($existing->account_status !== 'active') {
-                return null;
-            }
-
-            if ($existing->phone_verified_at === null) {
-                $existing->forceFill(['phone_verified_at' => now()])->save();
-            }
-
-            return $existing;
+        if ($existing === null) {
+            return null;
         }
 
-        $tail = substr($phone, -4);
+        // A suspended or closed account stays closed. This door does not reopen it.
+        if ($existing->account_status !== 'active') {
+            return null;
+        }
 
-        return User::query()->create([
-            'name' => 'مريض '.$tail,
-            'phone' => $phone,
-            'phone_verified_at' => now(),
-            'account_status' => 'active',
-        ]);
+        if ($existing->phone_verified_at === null) {
+            $existing->forceFill(['phone_verified_at' => now()])->save();
+        }
+
+        return $existing;
+    }
+
+    /** Whether an account already holds this number. */
+    public function isRegistered(string $phone): bool
+    {
+        return DB::table('users')->where('phone', $phone)->exists();
     }
 
     /**

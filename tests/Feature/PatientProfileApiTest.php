@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
@@ -18,10 +19,14 @@ use Tests\TestCase;
 final class PatientProfileApiTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantFixtures;
 
     /** A signed-in patient with their token and patient record. */
     private function signIn(string $phone = '01001234567'): array
     {
+        // Signing in signs an account in; registering is what makes one.
+        $this->makeRegisteredPatient('+20'.substr($phone, 1));
+
         $code = $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone])->json('demo_code');
 
         $response = $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => $code]);

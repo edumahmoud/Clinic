@@ -26,6 +26,15 @@ final class PatientLoginApiTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Signing in needs an account to sign into: registering is what makes one, and
+        // this door answers a number no account holds with a refusal instead.
+        $this->makeRegisteredPatient('+201001234567');
+    }
+
     private function requestCode(string $phone): TestResponse
     {
         return $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone]);
@@ -56,6 +65,8 @@ final class PatientLoginApiTest extends TestCase
 
     public function test_a_number_outside_the_demo_list_is_never_answered_with_a_code(): void
     {
+        $this->makeRegisteredPatient('+201009998877');
+
         $this->requestCode('01009998877')
             ->assertOk()
             ->assertJsonMissingPath('code')

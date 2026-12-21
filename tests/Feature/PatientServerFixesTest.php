@@ -125,6 +125,10 @@ final class PatientServerFixesTest extends TestCase
     {
         $phone = '01001234567';
 
+        // An account that exists and has not proved its number yet: the code is what
+        // proves it, and it is not what creates the account.
+        $this->makeRegisteredPatient('+201001234567', verified: false);
+
         $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone])->assertOk()->json('demo_code');
 
         $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => $code])->assertOk();
@@ -235,6 +239,8 @@ final class PatientServerFixesTest extends TestCase
 
         // Signing in answers with the picture field too, so a fresh account reads null
         // rather than having to guess whether the field exists.
+        $this->makeRegisteredPatient('+201001234567');
+
         $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->json('demo_code');
         $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01001234567', 'code' => $code])
             ->assertOk()

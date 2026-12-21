@@ -8,6 +8,7 @@ use App\Auth\CodeRefusal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
+use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
@@ -21,6 +22,7 @@ use Tests\TestCase;
 final class PatientCodeRefusalTest extends TestCase
 {
     use RefreshDatabase;
+    use TenantFixtures;
 
     public function test_an_invalid_number_says_phone_invalid(): void
     {
@@ -31,6 +33,8 @@ final class PatientCodeRefusalTest extends TestCase
 
     public function test_a_second_request_inside_the_cooldown_says_code_recently_sent(): void
     {
+        $this->makeRegisteredPatient('+201555000111');
+
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000111'])->assertOk();
 
         $again = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000111']);
@@ -56,6 +60,8 @@ final class PatientCodeRefusalTest extends TestCase
         // sits in front of the hourly limit, so the clock is moved past it between
         // requests - otherwise the test would only ever see the cooldown.
         $perHour = max(1, (int) config('throttles.patient_codes_per_hour', 5));
+
+        $this->makeRegisteredPatient('+201555000222');
 
         for ($i = 0; $i < $perHour + 1; $i++) {
             $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000222']);
@@ -84,6 +90,8 @@ final class PatientCodeRefusalTest extends TestCase
             '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'FREE_TRIAL_EXHAUSTED']], 422),
         ]);
 
+        $this->makeRegisteredPatient('+201555000333');
+
         $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000333']);
 
         // The number is fine and the account may exist: what failed is the clinic's
@@ -104,6 +112,8 @@ final class PatientCodeRefusalTest extends TestCase
             '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'SOMETHING_NEW']], 500),
         ]);
 
+        $this->makeRegisteredPatient('+201555000444');
+
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000444'])
             ->assertOk()
             ->assertJsonPath('sent', false)
@@ -115,6 +125,8 @@ final class PatientCodeRefusalTest extends TestCase
     public function test_no_provider_configured_says_channel_disabled(): void
     {
         Config::set('services.authevo.key', '');
+
+        $this->makeRegisteredPatient('+201555000555');
 
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000555'])
             ->assertOk()
@@ -130,6 +142,8 @@ final class PatientCodeRefusalTest extends TestCase
         Http::fake([
             '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
         ]);
+
+        $this->makeRegisteredPatient('+201555000666');
 
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000666'])
             ->assertOk()

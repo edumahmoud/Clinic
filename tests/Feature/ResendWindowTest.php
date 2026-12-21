@@ -37,6 +37,8 @@ final class ResendWindowTest extends TestCase
 
     public function test_the_code_door_says_how_long_until_another_message(): void
     {
+        $this->makeRegisteredPatient('+201001234567');
+
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
             ->assertOk()
             ->assertJsonPath('resend_after', 60);
@@ -55,6 +57,8 @@ final class ResendWindowTest extends TestCase
 
     public function test_a_second_message_inside_the_minute_is_refused_and_allowed_after_it(): void
     {
+        $this->makeRegisteredPatient('+201001234567');
+
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
 
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])

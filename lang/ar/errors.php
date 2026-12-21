@@ -18,6 +18,7 @@ return [
     'unknown_transition' => 'هذا الإجراء غير معروف على الموعد.',
     'patient' => [
         'phone_invalid' => 'رقم الهاتف هذا غير صحيح.',
+        'phone_not_registered' => 'الرقم ده مش مسجل. سجّل الأول.',
         'phone_taken' => 'هذا الرقم مسجل بحساب بالفعل. سجّل الدخول بدلًا من ذلك.',
         'credentials_invalid' => 'رقم الموبايل أو كلمة المرور غير صحيحة.',
         'account_inactive' => 'هذا الحساب غير نشط.',

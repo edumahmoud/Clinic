@@ -292,11 +292,6 @@ final class PatientAuthController extends Controller
         ], $status);
     }
 
-    /**
-     * A sentence for the client, next to the machine-readable reason. The sentence
-     * says nothing about which part of a sign-in was wrong, and nothing about whether
-     * the number has an account.
-     */
     /** The stored date, as the one shape the app parses. */
     private function birthdate(mixed $value): ?string
     {
@@ -326,10 +321,19 @@ final class PatientAuthController extends Controller
         return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
     }
 
+    /**
+     * The sentence a client shows for a refusal.
+     *
+     * Every reason in the sign-in path has one, because a screen that only knows the
+     * request failed invents the rest: the patient is told what to do next instead.
+     */
     private function messageFor(string $reason): string
     {
         return match ($reason) {
             'phone_invalid' => __('errors.patient.phone_invalid'),
+            // No account holds this number, and this door does not open one: the
+            // patient is sent to registering rather than left to guess.
+            'phone_not_registered' => __('errors.patient.phone_not_registered'),
             'phone_taken' => __('errors.patient.phone_taken'),
             'credentials_invalid' => __('errors.patient.credentials_invalid'),
             'account_inactive' => __('errors.patient.account_inactive'),
