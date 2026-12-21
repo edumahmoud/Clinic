@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
+import { proxied } from "@/lib/url";
 import { branchName, useSession } from "@/components/session";
 import { RecordMoney } from "@/components/money";
 import { canCollect } from "@/lib/permissions";
@@ -127,7 +128,7 @@ export default function DeskPage() {
             {centreMark(branding.name)}
           </span>
         ) : (
-          <img src={branding.logoUrl} alt={branding.name ?? ""} className="size-11 rounded-xl object-contain" />
+          <img src={proxied(branding.logoUrl) ?? ""} alt={branding.name ?? ""} className="size-11 rounded-xl object-contain" />
         )}
         <div>
           <p className="text-[15px] font-bold text-[#0b2321]">{branding.name ?? ""}</p>

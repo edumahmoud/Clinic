@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useInbox } from "@/lib/centre";
 import {
   CAPABILITY_LABEL,
@@ -48,6 +48,7 @@ import { branchName, useSession } from "@/components/session";
 import { centreMark, initials, setActiveCurrency } from "@/lib/format";
 import { brandVariables } from "@/lib/palette";
 import { sessionGate } from "@/lib/gate";
+import { proxied } from "@/lib/url";
 import { Avatar, Modal, ToneBadge } from "@/components/ui";
 
 const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
@@ -104,7 +105,7 @@ function Brand({
         </span>
       ) : (
         <img
-          src={logoUrl}
+          src={proxied(logoUrl) ?? ""}
           alt={name ?? ""}
           className="size-11 shrink-0 rounded-[14px] bg-white/10 object-contain"
           onError={(event) => {
@@ -235,6 +236,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  // The two menus and the elements they hang from, so a click anywhere else closes them.
+  const accountMenu = useRef<HTMLDivElement | null>(null);
+  const notifMenu = useRef<HTMLDivElement | null>(null);
 
 
   const platform = pathname.startsWith("/platform");
@@ -303,7 +307,43 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMobileOpen(false);
     setNotifOpen(false);
+    setAccountOpen(false);
   }, [pathname]);
+
+  // A menu closes when the person looks away from it: a click or a tap anywhere else, or
+  // Escape. A menu that stays open until its own button is pressed again sits on top of
+  // the page underneath it.
+  useEffect(() => {
+    if (!accountOpen && !notifOpen) return;
+
+    const away = (event: MouseEvent | TouchEvent): void => {
+      const target = event.target as Node | null;
+
+      if (target === null) return;
+      if (accountOpen && accountMenu.current?.contains(target) === true) return;
+      if (notifOpen && notifMenu.current?.contains(target) === true) return;
+
+      setAccountOpen(false);
+      setNotifOpen(false);
+    };
+
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+
+      setAccountOpen(false);
+      setNotifOpen(false);
+    };
+
+    document.addEventListener("mousedown", away);
+    document.addEventListener("touchstart", away);
+    document.addEventListener("keydown", escape);
+
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("touchstart", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [accountOpen, notifOpen]);
 
   // Waiting is not signed out: while the session is still answering, the shell holds a
   // quiet placeholder. Only an answer of "no session" draws the door.
@@ -345,7 +385,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-[#f5f7f3]">
       {/* desktop sidebar */}
       <aside
-        className={`sidebar-bg fixed inset-y-0 right-0 z-40 hidden w-[272px] flex-col overflow-y-auto px-4 py-5 lg:flex ${
+        className={`sidebar-bg hide-scrollbar fixed inset-y-0 right-0 z-40 hidden w-[272px] flex-col overflow-y-auto px-4 py-5 lg:flex ${
           platform ? "accent-violet" : ""
         }`}
       >
@@ -360,7 +400,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
           ) : (
             <img
-              src={branding.logoUrl}
+              src={proxied(branding.logoUrl) ?? ""}
               alt={branding.name ?? ""}
               className="size-12 rounded-2xl bg-white object-contain p-1"
             />
@@ -460,9 +500,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <div className="mt-2 flex gap-2">
+            {/* The centre's second colour, on the two doors at the foot of the sidebar: the
+                pair read as the block's actions rather than as two more nav items. */}
             <Link
               href={isPlatformRole ? "/platform/settings" : "/app/account"}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 px-2 py-2 text-[11.5px] font-semibold text-[#a9c4bd] transition hover:bg-white/[.06] hover:text-white"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--secondary)] px-2 py-2 text-[11.5px] font-bold text-[var(--secondary-on)] transition hover:brightness-110"
             >
               <UserRound size={14} /> حسابي
             </Link>
@@ -472,7 +514,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 logout();
                 router.push("/");
               }}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/10 px-2 py-2 text-[11.5px] font-semibold text-[#a9c4bd] transition hover:bg-white/[.06] hover:text-white"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--secondary)] px-2 py-2 text-[11.5px] font-bold text-[var(--secondary-on)] transition hover:brightness-110"
             >
               <LogOut size={14} /> خروج
             </button>
@@ -489,7 +531,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           onClick={() => setMobileOpen(false)}
         />
         <aside
-          className={`sidebar-bg absolute inset-y-0 right-0 flex w-[280px] flex-col overflow-y-auto px-4 py-5 transition-transform duration-300 ${
+          className={`sidebar-bg hide-scrollbar absolute inset-y-0 right-0 flex w-[280px] flex-col overflow-y-auto px-4 py-5 transition-transform duration-300 ${
             mobileOpen ? "translate-x-0" : "translate-x-full"
           }`}
         >
@@ -514,7 +556,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               ) : (
                 <img
-                  src={branding.logoUrl}
+                  src={proxied(branding.logoUrl) ?? ""}
                   alt={branding.name ?? ""}
                   className="size-12 rounded-2xl bg-white object-contain p-1"
                 />
@@ -635,7 +677,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className="flex-1" />
 
             <div className="flex shrink-0 items-center gap-2">
-            <div className="relative">
+            <div className="relative" ref={notifMenu}>
                 <button
                   type="button"
                   onClick={() => setNotifOpen((value) => !value)}
@@ -678,7 +720,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 ) : null}
               </div>
 
-              <div className="relative">
+              <div className="relative" ref={accountMenu}>
                 <button
                   type="button"
                   onClick={() => setAccountOpen((value) => !value)}
