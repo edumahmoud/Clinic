@@ -123,15 +123,23 @@ export function CentreStartForm({ locale }: { locale: Locale }) {
         </span>
       </label>
 
-      <label>
+      {/* The picker is the screen's own, in the screen's own words: a browser's native
+          file control speaks the browser's language, not the centre's. */}
+      <div className="field">
         <span>{t('start.logo')}</span>
-        <input
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
-        />
+        <label className="file-pick" htmlFor="centre-logo">
+          <input
+            id="centre-logo"
+            className="file-hidden"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
+          />
+          <span className="btn">{t('start.logoChoose')}</span>
+          <span className="file-name ltr">{logo === null ? t('start.logoNone') : logo.name}</span>
+        </label>
         <span className="sub">{t('start.logoNote')}</span>
-      </label>
+      </div>
 
       <div className="door-split">
         <label>

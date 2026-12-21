@@ -530,3 +530,10 @@ a.kpi:hover{border-color:var(--teal-edge)}
   .menu-pop{inset-inline-start:0;inset-inline-end:auto;max-width:min(300px,90vw)}
 }
 .day-row input.clock{text-align:center;font-variant-numeric:tabular-nums}
+
+/* A file picker in the screen's own words, not the browser's. */
+.field > span:first-child{font-size:12px;color:var(--ink2);font-weight:500}
+.file-pick{display:flex;align-items:center;gap:10px;cursor:pointer}
+.file-pick .btn{height:38px;border-radius:11px;padding:0 14px;flex:0 0 auto}
+.file-hidden{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.file-name{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}

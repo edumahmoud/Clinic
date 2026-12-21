@@ -692,7 +692,9 @@
       "hospital": "Hospital",
       "lab": "Laboratory"
     },
-    "logo": "Centre logo"
+    "logo": "Centre logo",
+    "logoChoose": "Choose an image",
+    "logoNone": "No file chosen"
   },
   "doctor": {
     "title": "Doctor working days",

@@ -36,13 +36,16 @@ final class SchedulePerDayLengthTest extends TestCase
             ['weekday' => 2, 'local_start' => '09:00', 'local_end' => '10:00'],
         ]);
 
+        // A week that is always ahead of the clock: the generator only writes slots the
+        // desk can still sell, so a window built from today would lose its morning the
+        // moment the suite runs after nine. The week is fixed, the answer is fixed.
         app(SlotGenerator::class)->generate(
             $provider,
             $offering,
             $version,
             $branch,
-            CarbonImmutable::parse('2026-12-28'),
-            CarbonImmutable::parse('2026-12-29'),
+            CarbonImmutable::parse('2027-03-01'),
+            CarbonImmutable::parse('2027-03-02'),
         );
 
         $starts = DB::table('appointment_slots')
@@ -57,11 +60,11 @@ final class SchedulePerDayLengthTest extends TestCase
 
         // 09:00, 09:20 and 09:40 on Monday; 09:00 and 09:30 on Tuesday.
         $this->assertSame([
-            '2026-12-28 09:00',
-            '2026-12-28 09:20',
-            '2026-12-28 09:40',
-            '2026-12-29 09:00',
-            '2026-12-29 09:30',
+            '2027-03-01 09:00',
+            '2027-03-01 09:20',
+            '2027-03-01 09:40',
+            '2027-03-02 09:00',
+            '2027-03-02 09:30',
         ], $starts);
     }
 
