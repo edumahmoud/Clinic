@@ -33,8 +33,6 @@ export function LoginForm({ locale }: { locale: Locale }) {
         return failure.step === 'phone' ? t('login.reason.onboardingPhone') : t('login.reason.onboarding');
       case 'invalid':
         return t('login.reason.invalid');
-      case 'code_not_sent':
-        return t('login.reason.codeNotSent');
       default:
         return t('login.reason.unreachable');
     }

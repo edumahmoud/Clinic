@@ -271,8 +271,7 @@
       "onboarding": "This account must change its temporary password before it can be used.",
       "onboardingPhone": "This account must confirm its phone number before it can be used.",
       "invalid": "Enter the email and the password.",
-      "unreachable": "The server did not answer. Try again.",
-      "codeNotSent": "The code was not sent. Press Sign in again to resend it; if it keeps failing, ask your centre admin."
+      "unreachable": "The server did not answer. Try again."
     }
   },
   "finance": {
