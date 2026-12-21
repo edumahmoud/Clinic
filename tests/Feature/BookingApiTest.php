@@ -402,6 +402,58 @@ final class BookingApiTest extends TestCase
         ];
     }
 
+    public function test_only_the_booking_grant_books_for_a_patient(): void
+    {
+        $context = $this->context();
+
+        // The desk holds operations and the supervisor holds the role: neither of them
+        // books, because the grant is the rule and the role is not.
+        $deskUser = $this->makeUser();
+        $deskMembership = $this->makeMembership($context['provider'], $deskUser);
+        $this->makeCapabilityGrant($context['provider'], $deskMembership, 'operations');
+        $this->authenticate($deskUser);
+
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'desk-without-booking'])->assertForbidden();
+
+        // The phone line holds the grant, and the same call goes through.
+        $callCenter = $this->makeUser();
+        $callCenterMembership = $this->makeMembership($context['provider'], $callCenter);
+        $this->makeCapabilityGrant($context['provider'], $callCenterMembership, 'booking');
+        $this->authenticate($callCenter);
+
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'call-center-booking'])->assertCreated();
+    }
+
+    public function test_the_supervisor_does_not_book_by_role(): void
+    {
+        $context = $this->context();
+
+        $supervisor = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $supervisor);
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->authenticate($supervisor);
+
+        $this->postJson('/api/v1/appointments', [
+            'slot_id' => $context['slot'],
+            'patient_id' => $context['patient'],
+        ], ['Idempotency-Key' => 'supervisor-without-booking'])->assertForbidden();
+    }
+
     /**
      * @param  array<string, string>  $context
      */

@@ -125,7 +125,10 @@ final class BranchScopeTest extends TestCase
 
         $receptionist = $this->makeUser();
         $membershipId = $this->makeMembership($provider, $receptionist);
+        // Booking belongs to the `booking` grant; the desk's `operations` is what it
+        // works the day with, not what it books with.
         $this->makeCapabilityGrant($provider, $membershipId, 'operations');
+        $this->makeCapabilityGrant($provider, $membershipId, 'booking');
         $this->authenticate($receptionist);
 
         $this->postJson('/api/v1/appointments', [

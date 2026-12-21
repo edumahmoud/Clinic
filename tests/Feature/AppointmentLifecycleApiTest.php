@@ -334,6 +334,9 @@ final class AppointmentLifecycleApiTest extends TestCase
     {
         $membershipId = $this->makeMembership($context['provider'], $context['member']);
         $this->makeCapabilityGrant($context['provider'], $membershipId, 'operations');
+        // Cancelling and rescheduling a booking belong to the grant that makes one:
+        // the phone line moves what the phone line booked.
+        $this->makeCapabilityGrant($context['provider'], $membershipId, 'booking');
         $this->authenticate($context['member']);
     }
 

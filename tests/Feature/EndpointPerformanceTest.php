@@ -179,6 +179,9 @@ final class EndpointPerformanceTest extends TestCase
         $this->makeCapabilityGrant($provider, $membership, 'finance');
         $this->makeCapabilityGrant($provider, $membership, 'clinical');
         $this->makeCapabilityGrant($provider, $membership, 'reports');
+        // The budget covers the booking call too, so this member holds the grant that
+        // makes one.
+        $this->makeCapabilityGrant($provider, $membership, 'booking');
 
         // The audit trail is the supervisor's, so the member measuring it is one.
         DB::table('provider_role_assignments')->insert([
