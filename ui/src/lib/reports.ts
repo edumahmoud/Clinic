@@ -17,6 +17,7 @@ export interface Member {
   email: string;
   jobTitle: string | null;
   specialty: string | null;
+  photoUrl: string | null;
   status: string;
   roles: string[];
   capabilities: string[];
@@ -27,6 +28,7 @@ interface ApiMember {
   user: { name: string; email: string };
   job_title: string | null;
   specialty: string | null;
+  photo_url?: string | null;
   status: string;
   roles: string[];
   capabilities: string[];
@@ -67,6 +69,7 @@ export function useTeam(providerId: string | null): {
             email: row.user.email,
             jobTitle: row.job_title,
             specialty: row.specialty,
+            photoUrl: row.photo_url ?? null,
             status: row.status,
             roles: row.roles ?? [],
             capabilities: row.capabilities ?? [],

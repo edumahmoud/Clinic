@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Audit\AuditLog;
 use App\Authorization\AccessCache;
 use App\Authorization\ProviderAccess;
+use App\Support\DoctorPhoto;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -132,6 +133,11 @@ final class ProviderStaff
                 'doctor_profile_id' => $member['doctor_profile_id'] === null ? null : (string) $member['doctor_profile_id'],
                 'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
                 'specialty' => $member['specialty'] === null ? null : (string) $member['specialty'],
+                // The doctor's face, from the same place the catalogue reads it: a
+                // member list without it drew initials where a photograph exists.
+                'photo_url' => $member['doctor_profile_id'] === null
+                    ? null
+                    : DoctorPhoto::urlFor((string) $member['doctor_profile_id']),
                 'status' => (string) $member['status'],
                 'roles' => $roles[$id] ?? [],
                 'capabilities' => $capabilities[$id] ?? [],
@@ -143,7 +149,7 @@ final class ProviderStaff
     }
 
     /**
-     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, job_title?: string|null, preset?: string|null, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null}  $attributes
+     * @param  array{email?: string|null, user_id?: string|null, name?: string|null, password?: string|null, phone?: string|null, role: string, job_title?: string|null, preset?: string|null, capabilities?: array<int, string>, branch_id?: string|null, confirm_link?: bool|null, specialty_id?: string|null}  $attributes
      * @return array<string, mixed>
      */
     public function add(string $providerId, string $actorId, array $attributes): array
@@ -276,6 +282,10 @@ final class ProviderStaff
      * @param  array{role?: string|null, capabilities?: array<int, string>|null, name?: string|null, email?: string|null, license?: string|null}  $attributes
      * @return array<string, mixed>
      */
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
     public function update(string $providerId, string $membershipId, string $actorId, array $attributes): array
     {
         DB::transaction(function () use ($providerId, $membershipId, $actorId, $attributes): void {
@@ -315,6 +325,25 @@ final class ProviderStaff
 
                 if ($role === 'doctor') {
                     $this->recordAffiliation($providerId, (string) $membership['user_id'], null);
+                }
+            }
+
+            // The clinic's own speciality, on the affiliation the catalogue reads. It is
+            // the doctor's field, not the membership's, so it is written where the doctor
+            // is filed rather than on the member row.
+            if (array_key_exists('specialty_id', $attributes)) {
+                $profileId = DB::table('doctor_profiles')
+                    ->where('user_id', (string) $membership['user_id'])
+                    ->value('id');
+
+                if (is_string($profileId)) {
+                    DB::table('doctor_affiliations')
+                        ->where('provider_id', $providerId)
+                        ->where('doctor_profile_id', $profileId)
+                        ->update([
+                            'specialty_id' => $attributes['specialty_id'] === null ? null : (string) $attributes['specialty_id'],
+                            'updated_at' => now(),
+                        ]);
                 }
             }
 

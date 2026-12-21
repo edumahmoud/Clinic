@@ -1,11 +1,13 @@
 "use client";
 
-import { ClipboardList, Pencil, Tag } from "lucide-react";
-import { useState } from "react";
+import { ClipboardList, ImagePlus, Pencil, Plus, Tag } from "lucide-react";
+import { useEffect, useState } from "react";
 import { EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
-import { updateOffering, useCatalogue, type CatalogueOffering } from "@/lib/centre";
+import { send, updateOffering, useCatalogue, type CatalogueOffering } from "@/lib/centre";
+import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
+import { proxied } from "@/lib/url";
 import { money } from "@/lib/format";
 import { canCapability } from "@/lib/permissions";
 
@@ -44,9 +46,155 @@ export default function ServicesPage() {
   const [policy, setPolicy] = useState("pay_at_clinic");
   const [busy, setBusy] = useState(false);
 
+  // Adding a service: the catalogue row, its picture, and the price it is booked at.
+  const [adding, setAdding] = useState(false);
+  const [serviceForm, setServiceForm] = useState({
+    code: "",
+    nameAr: "",
+    nameEn: "",
+    descriptionAr: "",
+    descriptionEn: "",
+    duration: "30",
+    status: "active",
+    category: "",
+    price: "",
+    doctor: "",
+    branch: "",
+    photo: null as File | null,
+  });
+  const [serviceErrors, setServiceErrors] = useState<Record<string, string>>({});
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
+
+  // The centre's own categories, for the service form. Read when the form opens rather
+  // than with the page: the list is only needed by the person adding a service.
+  useEffect(() => {
+    if (!adding || providerId === null) return;
+
+    let live = true;
+
+    void fetch(`/api/proxy/providers/${providerId}/categories`, { cache: "no-store" })
+      .then((answer) => (answer.ok ? answer.json() : { data: [] }))
+      .then((body: { data?: { id: string; name: string }[] }) => {
+        if (live) setCategories(body.data ?? []);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      live = false;
+    };
+  }, [adding, providerId]);
+
   // Prices are the centre's commercial terms: the supervisor sets them, and the staff
   // grant is what the API asks for from anybody else.
   const canPrice = profile !== null && !profile.readOnly && (profile.roles.includes("provider_supervisor") || canCapability(profile, "staff"));
+
+  const openAdd = (): void => {
+    setServiceForm({
+      code: "",
+      nameAr: "",
+      nameEn: "",
+      descriptionAr: "",
+      descriptionEn: "",
+      duration: "30",
+      status: "active",
+      category: "",
+      price: "",
+      // A price belongs to a doctor's offering; with one doctor there is no question to ask.
+      doctor: data.doctors.length === 1 ? data.doctors[0].id : "",
+      branch: "",
+      photo: null,
+    });
+    setServiceErrors({});
+    setAdding(true);
+  };
+
+  const addService = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    const errors: Record<string, string> = {};
+
+    if (serviceForm.nameAr.trim() === "") errors.name_ar = "اسم الخدمة بالعربية مطلوب.";
+    if (serviceForm.nameEn.trim() === "") errors.name_en = "اسم الخدمة بالإنجليزية مطلوب.";
+
+    const minutes = Number(serviceForm.duration);
+    if (!Number.isFinite(minutes) || minutes < 5 || minutes > 240) errors.default_duration_minutes = "المدة بين ٥ و٢٤٠ دقيقة.";
+
+    const price = serviceForm.price.trim() === "" ? null : Number(serviceForm.price);
+    if (price !== null && (!Number.isFinite(price) || price < 0)) errors.price = "اكتب سعرًا رقميًا.";
+    if (price !== null && serviceForm.doctor === "") errors.doctor = "اختر الطبيب الذي يُقدّم الخدمة، فالسعر سعره.";
+
+    if (Object.keys(errors).length > 0) {
+      setServiceErrors(errors);
+
+      return;
+    }
+
+    setServiceErrors({});
+    setBusy(true);
+
+    try {
+      const created = (await send(`providers/${providerId}/services`, "POST", {
+        // The code is the clinic's own short name for the service; one is made from the
+        // clock when the manager leaves it empty, so the row is never refused for it.
+        service_code:
+          serviceForm.code.trim() === ""
+            ? `SVC-${Date.now().toString().slice(-6)}`
+            : serviceForm.code.trim().toUpperCase(),
+        name_ar: serviceForm.nameAr.trim(),
+        name_en: serviceForm.nameEn.trim(),
+        description_ar: serviceForm.descriptionAr.trim() === "" ? null : serviceForm.descriptionAr.trim(),
+        description_en: serviceForm.descriptionEn.trim() === "" ? null : serviceForm.descriptionEn.trim(),
+        category_id: serviceForm.category === "" ? null : serviceForm.category,
+        default_duration_minutes: Math.round(minutes),
+        status: serviceForm.status === "active" ? "active" : "inactive",
+      })) as { service_id?: string };
+
+      const serviceId = created.service_id ?? "";
+
+      if (serviceId === "") throw new Error("service_not_created");
+
+      if (serviceForm.photo !== null) {
+        const form = new FormData();
+        form.append("photo", serviceForm.photo);
+
+        await fetch(`/api/proxy/providers/${providerId}/services/${serviceId}/photo`, { method: "POST", body: form }).catch(
+          () => null,
+        );
+      }
+
+      if (price !== null) {
+        await send(`providers/${providerId}/offerings`, "POST", {
+          doctor_profile_id: serviceForm.doctor,
+          provider_service_id: serviceId,
+          branch_id: serviceForm.branch === "" ? null : serviceForm.branch,
+          booking_mode: "instant",
+          duration_minutes: Math.round(minutes),
+          price_minor: Math.round(price * 100),
+        });
+      }
+
+      const currency = data.offerings[0]?.currency ?? "EGP";
+
+      toast(
+        "أُضيفت الخدمة",
+        price === null ? serviceForm.nameAr.trim() : `${serviceForm.nameAr.trim()} — ${money(Math.round(price * 100), currency)}`,
+        "success",
+      );
+      setAdding(false);
+      reload();
+    } catch (error) {
+      const refused = fieldErrorsFrom(error);
+
+      if (Object.keys(refused).length > 0) {
+        setServiceErrors(refused);
+        toast("لم تُضف الخدمة", "راجع الحقول المعلَّمة أدناه.", "warning");
+      } else {
+        toast("لم تُضف الخدمة", refusalMessage(error) ?? "تعذّر الحفظ. حاول مرة أخرى.", "warning");
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const doctorName = (id: string) => data.doctors.find((doctor) => doctor.id === id)?.name ?? "طبيب";
   const branchName = (id: string | null) =>
@@ -135,6 +283,11 @@ export default function ServicesPage() {
               {state === "loading" ? "جارٍ التحميل…" : `${services.length} معروضة`}
             </span>
           </h2>
+          {canPrice ? (
+            <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
+              <Plus size={14} /> إضافة خدمة
+            </button>
+          ) : null}
         </ListToolbar>
 
         {state === "error" ? (
@@ -200,6 +353,237 @@ export default function ServicesPage() {
           </div>
         )}
       </div>
+
+      <Modal
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="خدمة جديدة"
+        subtitle="الخدمة تُكتب في كتالوج المركز باسمها ومدتها وصورتها، وسعرها يُكتب على عرض الطبيب الذي يقدّمها."
+        footer={
+          <>
+            <button type="button" onClick={() => setAdding(false)} className="btn btn-soft btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={busy} onClick={() => void addService()} className="btn btn-primary btn-sm">
+              {busy ? "جارٍ الحفظ…" : "أضف الخدمة"}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="service-code">
+                رمز الخدمة (اختياري)
+              </label>
+              <input
+                id="service-code"
+                dir="ltr"
+                className="input"
+                placeholder="يُولَّد تلقائيًا"
+                value={serviceForm.code}
+                onChange={(event) => setServiceForm({ ...serviceForm, code: event.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="service-category">
+                التصنيف (اختياري)
+              </label>
+              <select
+                id="service-category"
+                className="input"
+                value={serviceForm.category}
+                onChange={(event) => setServiceForm({ ...serviceForm, category: event.target.value })}
+              >
+                <option value="">بلا تصنيف</option>
+                {categories.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {one.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="service-name-ar">
+                الاسم بالعربية
+              </label>
+              <input
+                id="service-name-ar"
+                className="input"
+                aria-invalid={serviceErrors.name_ar !== undefined}
+                value={serviceForm.nameAr}
+                onChange={(event) => setServiceForm({ ...serviceForm, nameAr: event.target.value })}
+              />
+              {serviceErrors.name_ar === undefined ? null : (
+                <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.name_ar}</p>
+              )}
+            </div>
+            <div>
+              <label className="label" htmlFor="service-name-en">
+                الاسم بالإنجليزية
+              </label>
+              <input
+                id="service-name-en"
+                dir="ltr"
+                className="input"
+                aria-invalid={serviceErrors.name_en !== undefined}
+                value={serviceForm.nameEn}
+                onChange={(event) => setServiceForm({ ...serviceForm, nameEn: event.target.value })}
+              />
+              {serviceErrors.name_en === undefined ? null : (
+                <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.name_en}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="service-description-ar">
+                وصف بالعربية (اختياري)
+              </label>
+              <input
+                id="service-description-ar"
+                className="input"
+                value={serviceForm.descriptionAr}
+                onChange={(event) => setServiceForm({ ...serviceForm, descriptionAr: event.target.value })}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="service-description-en">
+                وصف بالإنجليزية (اختياري)
+              </label>
+              <input
+                id="service-description-en"
+                dir="ltr"
+                className="input"
+                value={serviceForm.descriptionEn}
+                onChange={(event) => setServiceForm({ ...serviceForm, descriptionEn: event.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label className="label" htmlFor="service-duration">
+                المدة (دقيقة)
+              </label>
+              <input
+                id="service-duration"
+                className="input"
+                inputMode="numeric"
+                aria-invalid={serviceErrors.default_duration_minutes !== undefined}
+                value={serviceForm.duration}
+                onChange={(event) => setServiceForm({ ...serviceForm, duration: event.target.value })}
+              />
+              {serviceErrors.default_duration_minutes === undefined ? null : (
+                <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.default_duration_minutes}</p>
+              )}
+            </div>
+            <div>
+              <label className="label" htmlFor="service-price">
+                السعر
+              </label>
+              <input
+                id="service-price"
+                className="input"
+                inputMode="decimal"
+                placeholder="اختياري"
+                aria-invalid={serviceErrors.price !== undefined}
+                value={serviceForm.price}
+                onChange={(event) => setServiceForm({ ...serviceForm, price: event.target.value })}
+              />
+              {serviceErrors.price === undefined ? null : <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.price}</p>}
+            </div>
+            <div>
+              <label className="label" htmlFor="service-status">
+                الحالة
+              </label>
+              <select
+                id="service-status"
+                className="input"
+                value={serviceForm.status}
+                onChange={(event) => setServiceForm({ ...serviceForm, status: event.target.value })}
+              >
+                <option value="active">مفعّلة</option>
+                <option value="inactive">موقوفة</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="service-doctor">
+                الطبيب الذي يقدّمها
+              </label>
+              <select
+                id="service-doctor"
+                className="input"
+                aria-invalid={serviceErrors.doctor !== undefined}
+                value={serviceForm.doctor}
+                onChange={(event) => setServiceForm({ ...serviceForm, doctor: event.target.value })}
+              >
+                <option value="">اختر الطبيب</option>
+                {data.doctors.map((doctor) => (
+                  <option key={doctor.id} value={doctor.id}>
+                    {doctor.name}
+                  </option>
+                ))}
+              </select>
+              {serviceErrors.doctor === undefined ? (
+                <p className="mt-1 text-[11px] text-[#9aa59f]">السعر سعر الطبيب: يُكتب على عرضه في الفرع.</p>
+              ) : (
+                <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.doctor}</p>
+              )}
+            </div>
+            <div>
+              <label className="label" htmlFor="service-branch">
+                الفرع (اختياري)
+              </label>
+              <select
+                id="service-branch"
+                className="input"
+                value={serviceForm.branch}
+                onChange={(event) => setServiceForm({ ...serviceForm, branch: event.target.value })}
+              >
+                <option value="">كل الفروع</option>
+                {data.branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branch.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#e6ebe6] bg-white">
+              {serviceForm.photo === null ? (
+                <ImagePlus size={18} className="text-[#b3bdb7]" />
+              ) : (
+                <img src={URL.createObjectURL(serviceForm.photo)} alt="معاينة صورة الخدمة" className="size-12 object-cover" />
+              )}
+            </span>
+            <label
+              htmlFor="service-photo"
+              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
+            >
+              <input
+                id="service-photo"
+                className="hidden"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                onChange={(event) => setServiceForm({ ...serviceForm, photo: event.target.files?.[0] ?? null })}
+              />
+              <ImagePlus size={14} />
+              <span>{serviceForm.photo === null ? "صورة الخدمة" : "تغيير الصورة"}</span>
+            </label>
+            <span className="text-[11px] text-[#9aa59f]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={editing !== null}

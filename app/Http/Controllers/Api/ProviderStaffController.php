@@ -42,11 +42,18 @@ final class ProviderStaffController extends Controller
         $actor = $this->user($request);
 
         return $this->attempt(function () use ($request, $provider, $actor): JsonResponse {
-            $member = $this->staff->add($provider, $actor, $request->validated());
+            $added = $this->staff->add($provider, $actor, $request->validated());
+            $membershipId = $this->idOf($added);
 
             $this->recordDoctor($provider, $request);
 
-            $this->audit($request, $provider, 'member.added', 'provider_membership', $this->idOf($member), [], $member);
+            // The answer is the member as it stands after the doctor's own row exists: a
+            // caller that has just hired a doctor needs the profile id to hang the face
+            // and the services on, and matching the doctor by name afterwards is a guess
+            // that silently loses the upload when two doctors share a name.
+            $member = $this->memberRow($provider, $membershipId) ?? $added;
+
+            $this->audit($request, $provider, 'member.added', 'provider_membership', $membershipId, [], $member);
 
             return response()->json($member, 201);
         });
@@ -327,6 +334,25 @@ final class ProviderStaffController extends Controller
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+    }
+
+    /**
+     * One member, as the team list reads it.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function memberRow(string $provider, string $membershipId): ?array
+    {
+        foreach ($this->staff->members($provider) as $member) {
+            /** @var array<string, mixed> $row */
+            $row = (array) $member;
+
+            if (($row['membership_id'] ?? null) === $membershipId) {
+                return $row;
+            }
+        }
+
+        return null;
     }
 
     private function attempt(callable $work): JsonResponse

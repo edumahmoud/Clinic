@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, Plus, Sparkles, Stethoscope, UserPlus } from "lucide-react";
+import { Pencil, CalendarDays, Clock, Plus, Sparkles, Stethoscope, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
@@ -8,7 +8,7 @@ import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useCatalogue, useMarketCatalogue } from "@/lib/centre";
 import { money } from "@/lib/format";
-import { addMember } from "@/lib/team";
+import { addMember, updateMember } from "@/lib/team";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { proxied } from "@/lib/url";
@@ -54,8 +54,21 @@ export default function DoctorsPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
-  const [serviceForm, setServiceForm] = useState({ open: false, nameAr: "", nameEn: "", duration: "30", price: "", photo: null as File | null });
-  const [serviceBusy, setServiceBusy] = useState(false);
+
+  // Editing a doctor: the member row behind the card, its fields, and the face.
+  const [editing, setEditing] = useState<{
+    membershipId: string;
+    doctorId: string;
+    name: string;
+    email: string;
+    license: string;
+    specialty: string;
+    photoUrl: string | null;
+  } | null>(null);
+  const [editPhoto, setEditPhoto] = useState<File | null>(null);
+  const [editRemovePhoto, setEditRemovePhoto] = useState(false);
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
+  const [editBusy, setEditBusy] = useState(false);
 
   const [weekFor, setWeekFor] = useState<{ id: string; name: string } | null>(null);
   const [week, setWeek] = useState<DoctorWeek | null>(null);
@@ -92,7 +105,6 @@ export default function DoctorsPage() {
     setPhoto(null);
     setPhotoPreview(null);
     setPicked({});
-    setServiceForm({ open: false, nameAr: "", nameEn: "", duration: "30", price: "", photo: null });
     setFieldErrors({});
     setAdding(true);
   };
@@ -147,7 +159,7 @@ export default function DoctorsPage() {
     setFieldErrors({});
     setBusy(true);
     try {
-      await addMember(providerId, {
+      const created = (await addMember(providerId, {
         email: email.trim(),
         name: name.trim(),
         password: password === "" ? undefined : password,
@@ -157,14 +169,19 @@ export default function DoctorsPage() {
         specialty_id: specialty === "" ? null : specialty,
         syndicate_number: syndicate.trim(),
         branch_id: branch === "" ? null : branch,
-      });
+      })) as { doctor_profile_id?: string | null };
+
+      // The profile the face and the services hang on comes back with the member: the
+      // doctor exists the moment this route answers, so nothing here has to guess which
+      // catalogue row is the one just added.
+      const profileId = created.doctor_profile_id ?? "";
       // The doctor exists as a member. The rest of the step - the face and the services
       // they offer - is written against the profile the API has just made, so the doctor
       // is bookable when this form closes rather than after three more screens.
-      const added = await afterMember();
+      const added = await afterMember(profileId);
 
       toast(
-        "أُضيف الطبيب",
+        added === "" ? "أُضيف الطبيب" : "أُضيف الطبيب، وبعض الخطوات لم تكتمل",
         added === "" ? name.trim() : `${name.trim()} — ${added}`,
         added === "" ? "success" : "info",
       );
@@ -192,70 +209,10 @@ export default function DoctorsPage() {
    * A centre whose first doctor has nothing to offer should not have to leave this screen
    * to make the first service; the row it writes is the same one the services screen writes.
    */
-  const createService = async (): Promise<void> => {
-    if (providerId === null) return;
+  const afterMember = async (doctorProfileId: string): Promise<string> => {
+    if (providerId === null || doctorProfileId === "") return "";
 
-    if (serviceForm.nameAr.trim() === "" || serviceForm.nameEn.trim() === "") {
-      toast("ناقص", "اسم الخدمة بالعربية والإنجليزية مطلوبان.", "warning");
-
-      return;
-    }
-
-    setServiceBusy(true);
-    try {
-      const answer = await fetch(`/api/proxy/providers/${providerId}/services`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          service_code: `SVC-${Date.now().toString(36).toUpperCase()}`,
-          name_ar: serviceForm.nameAr.trim(),
-          name_en: serviceForm.nameEn.trim(),
-          default_duration_minutes: Math.max(5, Math.min(480, Number(serviceForm.duration) || 30)),
-        }),
-      });
-
-      const body = (await answer.json().catch(() => ({}))) as { service_id?: string; message?: string };
-
-      if (!answer.ok || typeof body.service_id !== "string") {
-        toast("لم تُضف الخدمة", body.message ?? "رفض الخادم الإضافة.", "warning");
-
-        return;
-      }
-
-      if (serviceForm.photo !== null) {
-        const form = new FormData();
-        form.append("photo", serviceForm.photo);
-        await fetch(`/api/proxy/providers/${providerId}/services/${body.service_id}/photo`, {
-          method: "POST",
-          body: form,
-        }).catch(() => null);
-      }
-
-      setPicked({ ...picked, [body.service_id]: serviceForm.price });
-      setServiceForm({ open: false, nameAr: "", nameEn: "", duration: "30", price: "", photo: null });
-      reload();
-      toast("أُضيفت الخدمة", "اخترناها لك في قائمة خدمات الطبيب — اكتب سعرها ثم أضف الطبيب.", "success");
-    } finally {
-      setServiceBusy(false);
-    }
-  };
-
-  /**
-   * The face and the services, once the member exists.
-   *
-   * Returns a sentence about anything the server refused, so the person is told which part
-   * did not land instead of a form that closed on a half-made doctor.
-   */
-  const afterMember = async (): Promise<string> => {
-    if (providerId === null) return "";
-
-    const catalogue = (await fetch(`/api/proxy/providers/${providerId}/catalogue`, { cache: "no-store" })
-      .then((answer) => (answer.ok ? answer.json() : null))
-      .catch(() => null)) as { doctors?: { id: string; name: string }[] } | null;
-
-    const doctor = (catalogue?.doctors ?? []).find((row) => row.name === name.trim());
-
-    if (doctor === undefined) return "";
+    const doctor = { id: doctorProfileId };
 
     const notes: string[] = [];
 
@@ -294,6 +251,118 @@ export default function DoctorsPage() {
     }
 
     return notes.join(" · ");
+  };
+
+  /**
+   * Opening a doctor for editing.
+   *
+   * The card is a catalogue row; the fields the clinic edits are the member's (name,
+   * address, licence) and the affiliation's (speciality). The membership id is what the
+   * patch needs, so it is read from the team list by the doctor's profile.
+   */
+  const openEdit = async (doctor: {
+    id: string;
+    name: string;
+    specialty: string | null;
+    license: string | null;
+    photoUrl: string | null;
+  }): Promise<void> => {
+    if (providerId === null) return;
+
+    const members = (await fetch(`/api/proxy/providers/${providerId}/members`, { cache: "no-store" })
+      .then((answer) => (answer.ok ? answer.json() : null))
+      .catch(() => null)) as {
+      data?: {
+        membership_id: string;
+        doctor_profile_id: string | null;
+        license: string | null;
+        user: { name: string; email: string };
+      }[];
+    } | null;
+
+    const member = (members?.data ?? []).find((row) => row.doctor_profile_id === doctor.id);
+
+    if (member === undefined) {
+      toast("تعذّر فتح الطبيب", "لم نجد عضويته في المركز. حدّث الصفحة وحاول مرة أخرى.", "warning");
+
+      return;
+    }
+
+    setEditPhoto(null);
+    setEditRemovePhoto(false);
+    setEditErrors({});
+    setEditing({
+      membershipId: member.membership_id,
+      doctorId: doctor.id,
+      name: member.user.name,
+      email: member.user.email,
+      license: member.license ?? doctor.license ?? "",
+      specialty: specialties.find((one) => one.name === doctor.specialty)?.id ?? "",
+      photoUrl: doctor.photoUrl,
+    });
+  };
+
+  const saveEdit = async (): Promise<void> => {
+    if (providerId === null || editing === null) return;
+
+    const errors: Record<string, string> = {};
+
+    if (editing.name.trim() === "") errors.name = "اسم الطبيب مطلوب.";
+    if (editing.email.trim() === "") errors.email = "بريد الطبيب مطلوب.";
+    if (editing.license.trim() !== "" && !/^\d{4,60}$/.test(editing.license.trim())) {
+      errors.license = "رقم النقابة من ٤ إلى ٦٠ رقمًا.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setEditErrors(errors);
+
+      return;
+    }
+
+    setEditErrors({});
+    setEditBusy(true);
+
+    try {
+      await updateMember(providerId, editing.membershipId, {
+        name: editing.name.trim(),
+        email: editing.email.trim(),
+        license: editing.license.trim() === "" ? undefined : editing.license.trim(),
+        specialty_id: editing.specialty === "" ? null : editing.specialty,
+      });
+
+      if (editPhoto !== null) {
+        const form = new FormData();
+        form.append("photo", editPhoto);
+
+        const answer = await fetch(`/api/proxy/providers/${providerId}/doctors/${editing.doctorId}/photo`, {
+          method: "POST",
+          body: form,
+        }).catch(() => null);
+
+        if (answer === null || !answer.ok) throw new Error("photo_not_saved");
+      }
+
+      if (editRemovePhoto) {
+        await fetch(`/api/proxy/providers/${providerId}/doctors/${editing.doctorId}/photo`, { method: "DELETE" }).catch(
+          () => null,
+        );
+      }
+
+      toast("حُفظ الطبيب", `${editing.name.trim()} — التغييرات ظاهرة الآن`, "success");
+      setEditing(null);
+      reload();
+    } catch (error) {
+      const refused = fieldErrorsFrom(error);
+
+      if (Object.keys(refused).length > 0) {
+        setEditErrors(refused);
+        toast("لم يُحفظ", "راجع الحقول المعلَّمة أدناه.", "warning");
+      } else {
+        toast("لم يُحفظ", refusalMessage(error) ?? "تعذّر الحفظ. حاول مرة أخرى.", "warning");
+      }
+    } finally {
+      setEditBusy(false);
+    }
   };
 
   const openWeek = async (doctor: { id: string; name: string }) => {
@@ -430,7 +499,7 @@ export default function DoctorsPage() {
             {shown.map((doctor) => (
               <div key={doctor.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                 <div className="flex items-start gap-3">
-                  <Avatar name={doctor.name} color="var(--brand)" size={42} />
+                  <Avatar name={doctor.name} color="var(--brand)" size={42} photoUrl={proxied(doctor.photoUrl)} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{doctor.name}</p>
                     <p className="mt-0.5 text-[11.5px] text-[#77837d]">
@@ -448,6 +517,14 @@ export default function DoctorsPage() {
                     {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
                   </span>
                   <div className="flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void openEdit(doctor)}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
+                    >
+                      <Pencil size={13} />
+                      تعديل
+                    </button>
                     <button
                       type="button"
                       onClick={() => void openWeek(doctor)}
@@ -470,6 +547,138 @@ export default function DoctorsPage() {
           </div>
         )}
       </div>
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={`تعديل ${editing?.name ?? ""}`}
+        subtitle="ما يُحفظ هنا يُكتب على العضو وعلى ملف الطبيب، ويظهر في الكتالوج بعد الحفظ."
+        footer={
+          <>
+            <button type="button" onClick={() => setEditing(null)} className="btn btn-soft btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={editBusy} onClick={() => void saveEdit()} className="btn btn-primary btn-sm">
+              {editBusy ? "جارٍ الحفظ…" : "احفظ التعديل"}
+            </button>
+          </>
+        }
+      >
+        {editing === null ? null : (
+          <div className="grid gap-3">
+            <div className="flex items-center gap-3">
+              <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#e6ebe6] bg-white">
+                {editPhoto !== null ? (
+                  <img src={URL.createObjectURL(editPhoto)} alt="معاينة صورة الطبيب" className="size-14 object-cover" />
+                ) : editRemovePhoto || editing.photoUrl === null ? (
+                  <Stethoscope size={20} className="text-[#b3bdb7]" />
+                ) : (
+                  <img src={proxied(editing.photoUrl) ?? ""} alt={editing.name} className="size-14 object-cover" />
+                )}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <label
+                  htmlFor="edit-doctor-photo"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
+                >
+                  <input
+                    id="edit-doctor-photo"
+                    className="hidden"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(event) => {
+                      setEditPhoto(event.target.files?.[0] ?? null);
+                      setEditRemovePhoto(false);
+                    }}
+                  />
+                  <Plus size={14} />
+                  <span>{editing.photoUrl === null ? "أضف صورة" : "تغيير الصورة"}</span>
+                </label>
+                {editing.photoUrl === null ? null : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditPhoto(null);
+                      setEditRemovePhoto(true);
+                    }}
+                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#a3432c]"
+                  >
+                    إزالة الصورة
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="edit-doctor-name">
+                  الاسم
+                </label>
+                <input
+                  id="edit-doctor-name"
+                  className="input"
+                  aria-invalid={editErrors.name !== undefined}
+                  value={editing.name}
+                  onChange={(event) => setEditing({ ...editing, name: event.target.value })}
+                />
+                {editErrors.name === undefined ? null : <p className="mt-1 text-[11px] text-[#a3432c]">{editErrors.name}</p>}
+              </div>
+              <div>
+                <label className="label" htmlFor="edit-doctor-email">
+                  البريد
+                </label>
+                <input
+                  id="edit-doctor-email"
+                  dir="ltr"
+                  className="input"
+                  aria-invalid={editErrors.email !== undefined}
+                  value={editing.email}
+                  onChange={(event) => setEditing({ ...editing, email: event.target.value })}
+                />
+                {editErrors.email === undefined ? null : <p className="mt-1 text-[11px] text-[#a3432c]">{editErrors.email}</p>}
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="edit-doctor-license">
+                  رقم النقابة
+                </label>
+                <input
+                  id="edit-doctor-license"
+                  dir="ltr"
+                  inputMode="numeric"
+                  className="input"
+                  aria-invalid={editErrors.license !== undefined}
+                  value={editing.license}
+                  onChange={(event) => setEditing({ ...editing, license: event.target.value })}
+                />
+                {editErrors.license === undefined ? null : (
+                  <p className="mt-1 text-[11px] text-[#a3432c]">{editErrors.license}</p>
+                )}
+              </div>
+              <div>
+                <label className="label" htmlFor="edit-doctor-specialty">
+                  التخصص
+                </label>
+                <select
+                  id="edit-doctor-specialty"
+                  className="input"
+                  value={editing.specialty}
+                  onChange={(event) => setEditing({ ...editing, specialty: event.target.value })}
+                >
+                  <option value="">بلا تخصص مسجّل</option>
+                  {specialties.map((one) => (
+                    <option key={one.id} value={one.id}>
+                      {one.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={adding}
@@ -647,15 +856,14 @@ export default function DoctorsPage() {
           {/* The services, in the same step: a doctor with none cannot be booked and cannot
               be given a week, and «أضف خدمة جديدة» is here whether or not the centre has any. */}
           <div className="rounded-xl border border-[#e6ebe6] p-3">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="text-[12.5px] font-bold text-[#26332e]">خدمات الطبيب</p>
-              <button
-                type="button"
-                onClick={() => setServiceForm({ ...serviceForm, open: !serviceForm.open })}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[12.5px] font-bold text-[#26332e]">خدمات الطبيب وأسعارها</p>
+              <Link
+                href="/app/services"
                 className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand-soft)] px-2 py-1 text-[11.5px] font-bold text-[var(--brand-dark)]"
               >
-                <Plus size={12} /> أضف خدمة جديدة
-              </button>
+                <Plus size={12} /> خدمة غير موجودة؟ أضفها من الخدمات والأسعار
+              </Link>
             </div>
 
             {data.services.length === 0 ? (
@@ -727,26 +935,6 @@ export default function DoctorsPage() {
               </div>
             )}
 
-            {serviceForm.open ? (
-              <div className="mt-2 grid gap-2 rounded-lg bg-[#fafcf9] p-2.5">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <input className="input" placeholder="اسم الخدمة بالعربية" value={serviceForm.nameAr} onChange={(event) => setServiceForm({ ...serviceForm, nameAr: event.target.value })} />
-                  <input className="input" dir="ltr" placeholder="Name in English" value={serviceForm.nameEn} onChange={(event) => setServiceForm({ ...serviceForm, nameEn: event.target.value })} />
-                </div>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <input className="input" inputMode="numeric" placeholder="المدة (دقيقة)" value={serviceForm.duration} onChange={(event) => setServiceForm({ ...serviceForm, duration: event.target.value })} />
-                  <input className="input" inputMode="decimal" placeholder="السعر" value={serviceForm.price} onChange={(event) => setServiceForm({ ...serviceForm, price: event.target.value })} />
-                  <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-[#cfdad4] bg-white px-2 py-2 text-[11.5px] font-semibold text-[#26332e]">
-                    <input type="file" className="hidden" accept="image/png,image/jpeg,image/webp" onChange={(event) => setServiceForm({ ...serviceForm, photo: event.target.files?.[0] ?? null })} />
-                    <Plus size={12} />
-                    <span className="truncate">{serviceForm.photo === null ? "صورة الخدمة" : serviceForm.photo.name}</span>
-                  </label>
-                </div>
-                <button type="button" disabled={serviceBusy} onClick={() => void createService()} className="btn btn-soft btn-sm justify-self-start">
-                  {serviceBusy ? "جارٍ الإضافة…" : "أضف الخدمة للكتالوج"}
-                </button>
-              </div>
-            ) : null}
           </div>
 
           <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">

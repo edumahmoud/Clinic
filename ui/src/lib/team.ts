@@ -51,7 +51,14 @@ export const addMember = async (providerId: string, body: AddMemberBody): Promis
 export const updateMember = async (
   providerId: string,
   membershipId: string,
-  body: { role?: string; capabilities?: Capability[]; name?: string; email?: string },
+  body: {
+    role?: string;
+    capabilities?: Capability[];
+    name?: string;
+    email?: string;
+    license?: string;
+    specialty_id?: string | null;
+  },
 ): Promise<unknown> => send(`providers/${providerId}/members/${membershipId}`, "PATCH", body);
 
 export const setMemberStatus = async (

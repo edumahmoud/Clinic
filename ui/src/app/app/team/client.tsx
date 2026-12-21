@@ -8,6 +8,7 @@ import { useToast } from "@/components/toast";
 import { useMarketCatalogue } from "@/lib/centre";
 import { useTeam, type Member } from "@/lib/reports";
 import { normalisePhone } from "@/lib/phone";
+import { proxied } from "@/lib/url";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { addMember, CAPABILITIES, setMemberStatus, updateMember, type Capability } from "@/lib/team";
 
@@ -215,7 +216,7 @@ export default function TeamPage() {
         ) : (
           shown.map((member) => (
             <div key={member.membershipId} className="flex flex-wrap items-center gap-3 p-3">
-              <Avatar name={member.name} size={38} />
+              <Avatar name={member.name} size={38} photoUrl={proxied(member.photoUrl)} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-[13px] font-bold text-[#0b2321]">
                   {member.name}

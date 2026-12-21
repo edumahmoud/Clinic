@@ -168,6 +168,107 @@ final class WritePathPersistenceTest extends TestCase
         // patient app carries.
         $this->get("/api/v1/doctors/{$doctorProfile}/photo")->assertOk();
 
+        // The screens draw the face from these two reads: the team list and the
+        // catalogue. A list without the address drew initials where a photograph exists.
+        $members = $this->getJson("/api/v1/providers/{$provider}/members")->assertOk()->json('data');
+        $memberPhoto = null;
+
+        foreach ((array) $members as $member) {
+            if (((array) $member)['doctor_profile_id'] === $doctorProfile) {
+                $memberPhoto = ((array) $member)['photo_url'];
+            }
+        }
+
+        fwrite(STDOUT, "\n  [db] member photo_url               members payload          ".json_encode(['photo_url' => $memberPhoto]));
+
+        $this->assertIsString($memberPhoto);
+        $this->assertStringContainsString('/doctors/'.$doctorProfile.'/photo', $memberPhoto);
+
+        $catalogue = $this->getJson("/api/v1/providers/{$provider}/catalogue")->assertOk()->json('doctors');
+        $cataloguePhoto = null;
+
+        foreach ((array) $catalogue as $row) {
+            if (((array) $row)['id'] === $doctorProfile) {
+                $cataloguePhoto = ((array) $row)['photo_url'];
+            }
+        }
+
+        $this->assertIsString($cataloguePhoto);
+        $this->assertStringContainsString('/doctors/'.$doctorProfile.'/photo', $cataloguePhoto);
+
+        // Editing the doctor: the name, the licence and the speciality are written on
+        // the member and on the doctor's own row, and the screens read them back.
+        $specialty = (string) Str::uuid();
+        DB::table('specialties')->insert([
+            'id' => $specialty,
+            'provider_id' => $provider,
+            'name' => 'تقويم الأسنان',
+            'sort_order' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->show('before: doctor', 'users', ['id' => $doctorUser], ['name']);
+
+        $this->patchJson("/api/v1/providers/{$provider}/members/{$membership}", [
+            'name' => 'د. سلمى فؤاد علي',
+            'license' => '44556677',
+            'specialty_id' => $specialty,
+        ])->assertOk();
+
+        $this->assertSame('د. سلمى فؤاد علي', $this->show('after: doctor', 'users', ['id' => $doctorUser], ['name'])['name']);
+        $this->assertSame('44556677', $this->show('after: doctor licence', 'doctor_profiles', ['id' => $doctorProfile], ['license_number'])['license_number']);
+        $this->assertSame(
+            $specialty,
+            $this->show('after: doctor specialty', 'doctor_affiliations', ['provider_id' => $provider, 'doctor_profile_id' => $doctorProfile], ['specialty_id'])['specialty_id'],
+        );
+
+        // Reopening the doctor reads the change from the same two lists the screen uses.
+        $reopened = $this->getJson("/api/v1/providers/{$provider}/members")->assertOk()->json('data');
+        $name = null;
+
+        foreach ((array) $reopened as $member) {
+            if (((array) $member)['membership_id'] === $membership) {
+                $name = ((array) $member)['user']['name'];
+            }
+        }
+
+        $this->assertSame('د. سلمى فؤاد علي', $name);
+
+        $afterEdit = $this->getJson("/api/v1/providers/{$provider}/catalogue")->assertOk()->json('doctors');
+        $specialtyName = null;
+
+        foreach ((array) $afterEdit as $row) {
+            if (((array) $row)['id'] === $doctorProfile) {
+                $specialtyName = ((array) $row)['specialty'];
+            }
+        }
+
+        fwrite(STDOUT, "\n  [db] reopened doctor                catalogue                ".json_encode(['specialty' => $specialtyName], JSON_UNESCAPED_UNICODE));
+        $this->assertSame('تقويم الأسنان', $specialtyName);
+
+        // The service the clinic made for this doctor prices him: the chain the services
+        // screen writes is the one the patient app reads.
+        $this->postJson("/api/v1/providers/{$provider}/offerings", [
+            'doctor_profile_id' => $doctorProfile,
+            'provider_service_id' => $service,
+            'branch_id' => null,
+            'booking_mode' => 'instant',
+            'duration_minutes' => 30,
+            'price_minor' => 45000,
+        ])->assertCreated();
+
+        $offering = DB::table('doctor_service_branches')
+            ->where('provider_id', $provider)
+            ->where('provider_service_id', $service)
+            ->where('doctor_profile_id', $doctorProfile)
+            ->first(['price_minor', 'currency']);
+
+        fwrite(STDOUT, "\n  [db] service price                  doctor_service_branches ".json_encode($offering === null ? ['row' => null] : (array) $offering));
+        $this->assertNotNull($offering);
+        $this->assertSame(45000, (int) ((array) $offering)['price_minor']);
+
         // A service with its own picture.
         $service = (string) $this->postJson("/api/v1/providers/{$provider}/services", [
             'service_code' => 'clean', 'name_ar' => 'تنظيف الأسنان', 'name_en' => 'Cleaning', 'default_duration_minutes' => 30,

@@ -30,6 +30,8 @@ final class UpdateProviderMemberRequest extends FormRequest
             'name' => ['sometimes', 'string', 'min:2', 'max:255'],
             'email' => ['sometimes', 'string', 'email:rfc', 'max:254'],
             'license' => ['sometimes', 'nullable', 'string', 'digits_between:4,60'],
+            // The clinic's own speciality list; null files the doctor under none.
+            'specialty_id' => ['sometimes', 'nullable', 'uuid', 'exists:specialties,id'],
         ];
     }
 }
