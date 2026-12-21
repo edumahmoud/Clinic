@@ -8,6 +8,7 @@ use App\Auth\AccountOnboarding;
 use App\Auth\LoginRefused;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\PlatformAdminGrant;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,13 +61,23 @@ final class AuthController extends Controller
                 'password' => ['required', 'string', Password::min(12)],
             ]);
 
-            return User::query()->create([
+            $founder = User::query()->create([
                 'name' => $data['name'],
                 'email' => Str::lower($data['email']),
                 'phone' => $data['phone'] ?? null,
                 'password' => Hash::make($data['password']),
                 'account_status' => 'active',
             ]);
+
+            // The first account of a deployment is the platform's administrator, and it
+            // is granted here rather than left to an operator: without the row there is
+            // no administrator at all, the platform screens refuse everyone, and the
+            // centre this account opens is born `pending` with nobody able to approve it.
+            // Same transaction as the account: a founder without the grant is not a state
+            // this deployment can end up in.
+            app(PlatformAdminGrant::class)->grant((string) $founder->id);
+
+            return $founder;
         });
 
         if (! $created instanceof User) {

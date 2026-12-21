@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Services\PlatformAdminGrant;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -32,37 +32,7 @@ final class GrantPlatformAdmin extends Command
             return self::FAILURE;
         }
 
-        $existing = DB::table('platform_role_assignments')
-            ->where('user_id', $user->id)
-            ->where('role', 'platform_admin')
-            ->first();
-
-        $now = now();
-
-        if ($existing !== null) {
-            DB::table('platform_role_assignments')
-                ->where('id', (string) ((array) $existing)['id'])
-                ->update([
-                    'status' => 'active',
-                    'revoked_at' => null,
-                    'ends_at' => null,
-                    'updated_at' => $now,
-                ]);
-
-            $this->info('Platform admin grant reactivated for '.$email);
-
-            return self::SUCCESS;
-        }
-
-        DB::table('platform_role_assignments')->insert([
-            'id' => (string) Str::uuid(),
-            'user_id' => $user->id,
-            'role' => 'platform_admin',
-            'status' => 'active',
-            'starts_at' => $now,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
+        app(PlatformAdminGrant::class)->grant((string) $user->id);
 
         $this->info('Platform admin granted to '.$email);
 
