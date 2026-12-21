@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Payments\ObligationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -465,6 +466,57 @@ final class WritePathPersistenceTest extends TestCase
         // request is what the screen makes.
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/auth/me/phone')->assertOk()->assertJsonPath('phone', self::PATIENT);
+    }
+
+    public function test_a_visit_can_exist_before_its_price_does(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $this->makeAffiliation($provider, $doctor);
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $patient = $this->makePatient();
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null, '2027-03-01 09:00:00');
+
+        // The visit is real and its price is not: the obligation carries no amount.
+        $obligation = ObligationService::createForAppointment(
+            $provider,
+            $appointment,
+            null,
+            'EGP',
+            'pay_at_clinic',
+            'cash',
+            $this->supervisorFor($provider),
+        );
+
+        $row = DB::table('payment_obligations')->where('id', $obligation)->first(['amount_minor', 'price_minor', 'state']);
+
+        fwrite(STDOUT, "\n  [db] obligation without amount      payment_obligations      ".json_encode($row === null ? ['row' => null] : (array) $row));
+
+        $this->assertNotNull($row);
+        $this->assertNull(((array) $row)['amount_minor']);
+        $this->assertNull(((array) $row)['price_minor']);
+        $this->assertSame('unpaid', (string) ((array) $row)['state']);
+
+        // Nothing can be collected against a price nobody has set.
+        $this->authenticate($this->supervisorFor($provider));
+
+        $refused = $this->postJson("/api/v1/providers/{$provider}/obligations/{$obligation}/payments", [
+            'amount_minor' => 10000,
+            'method' => 'cash',
+            'idempotency_key' => (string) Str::uuid(),
+        ]);
+
+        fwrite(STDOUT, "\n  [db] paying it early                payment_obligations      ".json_encode([
+            'status' => $refused->status(),
+            'reason' => $refused->json('reason'),
+            'amount_minor' => DB::table('payment_obligations')->where('id', $obligation)->value('amount_minor'),
+        ]));
+
+        $this->assertNotSame(200, $refused->status());
+        $this->assertNull(DB::table('payment_obligations')->where('id', $obligation)->value('amount_minor'));
     }
 
     private function makeUnverifiedUser(): string

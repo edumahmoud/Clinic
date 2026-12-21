@@ -8,7 +8,7 @@ import { useToast } from "@/components/toast";
 import { RecordMoney } from "@/components/money";
 import { useLedgerToday } from "@/lib/reports";
 import { useTodayVisits, type Visit } from "@/lib/visits";
-import { money, time12 } from "@/lib/format";
+import { dueLabel, money, time12 } from "@/lib/format";
 
 /**
  * Today's money, from the ledger the reports read.
@@ -34,8 +34,10 @@ export default function FinancePage() {
       profile.capabilities.includes("finance") ||
       profile.capabilities.includes("collection"));
 
-  const owed = visits.filter((visit) => visit.dueMinor > 0);
-  const owedTotal = owed.reduce((sum, visit) => sum + visit.dueMinor, 0);
+  // Only decided dues: a visit whose price is not set yet is not an amount owed.
+  const owed = visits.filter((visit) => visit.dueMinor !== null && visit.dueMinor > 0);
+  const owedTotal = owed.reduce((sum, visit) => sum + (visit.dueMinor ?? 0), 0);
+  const undetermined = visits.filter((visit) => visit.dueMinor === null).length;
 
   return (
     <div className="page-enter">
@@ -132,7 +134,7 @@ export default function FinancePage() {
                   {visit.serviceName} · {visit.doctorName} · {visit.ref}
                 </p>
               </div>
-              <span className="text-[12px] font-bold text-[#b8791a]">{money(visit.dueMinor)}</span>
+              <span className="text-[12px] font-bold text-[#b8791a]">{dueLabel(visit.dueMinor)}</span>
               {canRecord ? (
                 <button
                   type="button"

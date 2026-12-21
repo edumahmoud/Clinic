@@ -19,6 +19,11 @@ export function money(minor: number, currency?: string): string {
   return formatMoney(minor, currency ?? "");
 }
 
+/** A due that may not be set yet: null reads «يُحدد لاحقاً», never a zero. */
+export function dueLabel(minor: number | null, currency?: string): string {
+  return minor === null ? "يُحدد لاحقاً" : formatMoney(minor, currency ?? "");
+}
+
 /** A price that may not be set yet: null reads «يُحدد لاحقاً», never a zero. */
 export function price(minor: number | null, currency?: string): string {
   return priceLabel(minor, currency ?? "");

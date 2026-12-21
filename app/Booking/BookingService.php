@@ -289,8 +289,12 @@ final class BookingService
                 // What this visit costs, decided here and never again: the catalogue
                 // price, and the one offer that applies to it. The visit carries both
                 // numbers so a receipt can say what came off and why.
-                $originalPrice = (int) $offeringRow['price_minor'];
-                $offer = app(Offers::class)->best(
+                // A price nobody has set yet stays absent through the booking: the visit
+                // is real, the amount is settled at the desk when the patient arrives.
+                $originalPrice = $offeringRow['price_minor'] === null ? null : (int) $offeringRow['price_minor'];
+                // An offer is a discount off a price; with no price there is nothing to
+                // discount, and the amount waits for the desk.
+                $offer = $originalPrice === null ? null : app(Offers::class)->best(
                     $providerId,
                     $originalPrice,
                     isset($offeringRow['provider_service_id']) ? (string) $offeringRow['provider_service_id'] : null,

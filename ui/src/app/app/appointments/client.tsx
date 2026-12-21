@@ -22,7 +22,7 @@ import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
 
 import { canTransition } from "@/lib/permissions";
-import { end12, money, time12 } from "@/lib/format";
+import { dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, useTodayVisits, type Visit } from "@/lib/visits";
 
 /**
@@ -44,7 +44,7 @@ const exportCsv = (rows: Visit[]): void => {
         row.time,
         row.status,
         String(row.amountMinor / 100),
-        String(row.dueMinor / 100),
+        row.dueMinor === null ? "يُحدد لاحقاً" : String(row.dueMinor / 100),
       ]
         .map((value) => cell(value))
         .join(","),
@@ -168,7 +168,9 @@ export default function AppointmentsPage() {
                 </p>
                 <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
                   <span className="text-[12.5px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
-                  {due > 0 ? (
+                  {due === null ? (
+                    <span className="text-[10.5px] font-semibold text-[#8b9690]">يُحدد لاحقاً</span>
+                  ) : due > 0 ? (
                     <span className="text-[10.5px] font-bold text-[#b8791a]">مستحق {money(due)}</span>
                   ) : (
                     <span className="text-[10.5px] font-semibold text-[var(--brand)]">لا مستحق</span>
@@ -231,7 +233,9 @@ export default function AppointmentsPage() {
                     </td>
                     <td>
                       <p className="text-[12.5px] font-bold text-[#0b2321]">{money(item.amountMinor)}</p>
-                      {item.dueMinor > 0 ? (
+                      {item.dueMinor === null ? (
+                        <p className="mt-0.5 text-[10.5px] text-[#8b9690]">يُحدد لاحقاً</p>
+                      ) : item.dueMinor > 0 ? (
                         <p className="mt-0.5 text-[10.5px] text-[#b8791a]">مستحق {money(item.dueMinor)}</p>
                       ) : (
                         <p className="mt-0.5 text-[10.5px] text-[var(--brand)]">لا مستحق</p>
@@ -364,7 +368,7 @@ function AppointmentDrawer({
             </div>
             <div className="mt-2 flex items-center justify-between">
               <span className="text-[12px] text-[#66736d]">المستحق على الزيارة</span>
-              <span className="text-[13px] font-semibold text-[var(--brand)]">{money(appointment.dueMinor)}</span>
+              <span className="text-[13px] font-semibold text-[var(--brand)]">{dueLabel(appointment.dueMinor)}</span>
             </div>
             <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
               المحصّل فعليًا يُقرأ من دفتر الحسابات في شاشة المالية، لا من هذه الزيارة.

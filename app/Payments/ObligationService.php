@@ -32,12 +32,14 @@ final class ObligationService
      * Snapshot what the patient owes, at booking time.
      *
      * The amount and the collection terms are copied from the offering as it was
-     * when the appointment was made: a later price change never rewrites history.
+     * when the appointment was made: a later price change never rewrites history. An
+     * offering whose price nobody has set yet produces an obligation with no amount -
+     * not a zero, which would say the visit is free.
      */
     public static function createForAppointment(
         string $providerId,
         string $appointmentId,
-        int $amountMinor,
+        ?int $amountMinor,
         string $currency,
         string $collectionPolicy,
         string $paymentMethod,
@@ -149,6 +151,12 @@ final class ObligationService
                 // costs is not a bigger payment, it is a mistake, and the ledger should say
                 // so rather than report the obligation paid with a surplus inside it.
                 if ($type === self::PAYMENT) {
+                    // No amount yet: the desk sets what the visit costs before taking
+                    // money for it, so there is nothing to pay against until then.
+                    if ($row['amount_minor'] === null) {
+                        return new PaymentOutcome('conflict', $obligationId, 'price_undetermined');
+                    }
+
                     $outstanding = (int) $row['amount_minor'] - $this->netPaid($obligationId);
 
                     if ($amountMinor > $outstanding) {

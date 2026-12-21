@@ -21,7 +21,7 @@ final class VisitActions
 {
     /**
      * @param  array<string, mixed>  $row  the visit row: status, branch_id, starts_at
-     * @param  array{obligation_id: string|null, amount_due_minor: int, collected: bool}  $money
+     * @param  array{obligation_id: string|null, amount_due_minor: int|null, collected: bool}  $money
      * @param  array{doctor_profile_id: string|null}  $actor  the caller's own doctor profile, if any
      * @return array<string, bool>
      */
@@ -70,7 +70,7 @@ final class VisitActions
             'no_show' => $desk
                 && AppointmentTransitions::target('no-show', $status) !== null
                 && self::pastGrace($row),
-            'collect' => $finance && $money['amount_due_minor'] > 0,
+            'collect' => $finance && ($money['amount_due_minor'] ?? 0) > 0,
             'receipt' => $finance,
             // The three buttons of the confirmation call. Cancelling is the booking
             // route's own cancel, offered here so the screen has all three together.

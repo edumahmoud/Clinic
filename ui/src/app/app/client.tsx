@@ -31,7 +31,7 @@ import { MiniSpark, RevenueAreaChart, StatusDonut, WeekBars } from "@/components
 import { useSession, branchName } from "@/components/session";
 import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
-import { currencyLabel, end12, money, number, percent, time12 } from "@/lib/format";
+import { currencyLabel, dueLabel, end12, money, number, percent, time12 } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import {
   lastSevenDays,
@@ -126,7 +126,9 @@ export default function DashboardPage() {
   // Collected money comes from the ledger, what is still owed from the visit's own
   // obligation. A visit's row cannot tell a paid visit from a voided or unbilled one.
   const revenue = todayMoney.net;
-  const pendingAmount = scoped.reduce((sum, item) => sum + item.dueMinor, 0);
+  // Only decided dues are summed: a visit whose price is not set yet owes nothing yet.
+  const pendingAmount = scoped.reduce((sum, item) => sum + (item.dueMinor ?? 0), 0);
+  const undetermined = scoped.filter((item) => item.dueMinor === null).length;
   const attendance = scoped.length ? ((scoped.length - scoped.filter((item) => item.status === "no_show").length) / scoped.length) * 100 : 0;
   const approvals = scoped.filter((item) => item.status === "pending_approval");
   const confirmedCount = scoped.filter((item) => item.status === "confirmed").length;
@@ -135,7 +137,7 @@ export default function DashboardPage() {
   const weekSeries = days.map((day) => weekCounts.byDay[day] ?? 0);
   const revenueSeries = days.map((day) => weekRevenue.byDay[day] ?? 0);
   const paidCount = scoped.filter((item) => item.hasObligation && item.dueMinor === 0).length;
-  const owedCount = scoped.filter((item) => item.dueMinor > 0).length;
+  const owedCount = scoped.filter((item) => item.dueMinor !== null && item.dueMinor > 0).length;
 
   // The audit trail is the supervisor's: the API's `provider_audit` gate asks for that
   // role and nothing else.
@@ -252,7 +254,7 @@ export default function DashboardPage() {
       return;
     }
     if (key === "collect") {
-      const due = scoped.find((item) => item.dueMinor > 0);
+      const due = scoped.find((item) => item.dueMinor !== null && item.dueMinor > 0);
       if (due) setCollecting(due);
       else toast("لا توجد مستحقات", "كل مدفوعات اليوم محصّلة.", "info");
       return;
@@ -532,7 +534,11 @@ export default function DashboardPage() {
                     <StatusBadge status={item.status} />
                   </div>
                   <div className="order-6 shrink-0 text-end sm:order-none sm:w-[70px] xl:w-[80px]">
-                    {due > 0 ? (
+                    {due === null ? (
+                      // The desk has not set this visit's price: nothing owed, nothing
+                      // settled, and the row says so rather than claiming a zero.
+                      <span className="text-[11px] font-medium text-[#8b9690]">يُحدد لاحقاً</span>
+                    ) : due > 0 ? (
                       // The amount is a figure, not a warning: it is said in the row's own
                       // ink, and only the buttons carry the second colour.
                       <span className="text-[12.5px] font-bold text-[#1d2b27]">{money(due)}</span>
@@ -581,7 +587,7 @@ export default function DashboardPage() {
                         <Check size={14} /> إنهاء
                       </button>
                     ) : null}
-                    {canCollect(profile) && due > 0 && item.status !== "pending_approval" ? (
+                    {canCollect(profile) && due !== null && due > 0 && item.status !== "pending_approval" ? (
                       <button type="button" onClick={() => setCollecting(item)} className="btn btn-ghost btn-sm">
                         تحصيل
                       </button>
@@ -819,7 +825,7 @@ function CollectModal({ appointment, onClose }: { appointment: Visit; onClose: (
         <div className="rounded-2xl bg-[#f5f8f5] p-4">
           <div className="flex items-center justify-between">
             <span className="text-[12px] text-[#66736d]">المستحق</span>
-            <span className="text-[24px] font-bold text-[#0b2321]">{money(due)}</span>
+            <span className="text-[24px] font-bold text-[#0b2321]">{dueLabel(due)}</span>
           </div>
           <div className="mt-1 flex items-center justify-between text-[11px] text-[#8b9690]">
             <span>سعر الخدمة {money(appointment.amountMinor)}</span>

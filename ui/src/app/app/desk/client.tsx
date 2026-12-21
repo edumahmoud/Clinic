@@ -221,8 +221,14 @@ export default function DeskPage() {
                     <p className="mt-0.5 truncate text-[11px] text-[#77837d]">
                       {item.serviceName} · {item.doctorName}
                     </p>
-                    <p className={`mt-0.5 text-[10.5px] font-bold sm:hidden ${due > 0 ? "text-[#b8791a]" : "text-[var(--brand)]"}`}>
-                      {!item.hasObligation ? "بلا استحقاق" : due > 0 ? `مستحق ${money(due)}` : "مسدد"}
+                    <p className={`mt-0.5 text-[10.5px] font-bold sm:hidden ${due !== null && due > 0 ? "text-[#b8791a]" : "text-[var(--brand)]"}`}>
+                      {!item.hasObligation
+                        ? "بلا استحقاق"
+                        : due === null
+                          ? "يُحدد لاحقاً"
+                          : due > 0
+                            ? `مستحق ${money(due)}`
+                            : "مسدد"}
                     </p>
                   </div>
                   <span className="hidden sm:block"><StatusBadge status={item.status} /></span>
@@ -232,6 +238,8 @@ export default function DeskPage() {
                         "بلا استحقاق" when there is none rather than claiming it is paid. */}
                     {!item.hasObligation ? (
                       <span className="text-[10.5px] font-semibold text-[#8b9690]">بلا استحقاق</span>
+                    ) : due === null ? (
+                      <span className="text-[10.5px] font-semibold text-[#8b9690]">يُحدد لاحقاً</span>
                     ) : due > 0 ? (
                       <span className="text-[11px] font-bold text-[#b8791a]">{money(due)}</span>
                     ) : (
@@ -251,7 +259,7 @@ export default function DeskPage() {
                         <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-primary btn-sm">
                           <Stethoscope size={14} /> بدء
                         </button>
-                        {canCollect(profile) && due > 0 ? (
+                        {canCollect(profile) && due !== null && due > 0 ? (
                           <button type="button" onClick={() => setCollecting(item.id)} className="btn btn-ghost btn-sm">
                             <Wallet size={14} /> تحصيل
                           </button>

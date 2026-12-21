@@ -39,8 +39,13 @@ export interface Visit {
    * Zero means one of three things - paid, voided, or never billed - so the screens
    * must not read it as "collected". Money collected is read from the ledger report,
    * never from a price minus a remainder.
+   *
+   * Null is a fourth thing: the price has not been set yet, so nothing is owed *and*
+   * nothing has been settled. It is not zero.
    */
-  dueMinor: number;
+  dueMinor: number | null;
+  /** True when the desk has not set this visit's price yet. */
+  priceUndetermined: boolean;
   hasObligation: boolean;
   currency: string;
   obligationId: string | null;
@@ -69,7 +74,7 @@ interface ApiVisit {
   duration_minutes: number;
   booking_reference: string | null;
   price_minor: number;
-  amount_due_minor: number;
+  amount_due_minor: number | null;
   currency: string;
   obligation_id: string | null;
 }
@@ -146,7 +151,9 @@ const mapVisit = (row: ApiVisit): Visit => {
     claimedByMe: row.confirmation_claimed_by_me === true,
     hasOwner: typeof row.confirmation_owner_user_id === "string" && row.confirmation_owner_user_id !== "",
     amountMinor: row.price_minor,
-    dueMinor: Math.max(0, row.amount_due_minor),
+    // Null is "the desk has not set the price yet": not a due, and never a zero.
+    dueMinor: row.amount_due_minor === null ? null : Math.max(0, row.amount_due_minor),
+    priceUndetermined: row.amount_due_minor === null,
     hasObligation: row.obligation_id !== null,
     currency: row.currency,
     obligationId: row.obligation_id,

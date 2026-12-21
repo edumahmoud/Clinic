@@ -526,7 +526,7 @@ final class ProviderAppointmentController extends Controller
      * rule use, so a row, its screen and its transitions cannot disagree.
      *
      * @param  array<int, string>  $appointmentIds
-     * @return array<string, array{obligation_id: string|null, amount_due_minor: int, collected: bool}>
+     * @return array<string, array{obligation_id: string|null, amount_due_minor: int|null, collected: bool}>
      */
     private function moneyFor(string $providerId, array $appointmentIds): array
     {
@@ -585,14 +585,16 @@ final class ProviderAppointmentController extends Controller
             }
 
             $id = (string) $obligation->id;
-            $amount = (int) $obligation->amount_minor;
+            // No amount yet: the visit exists and its price is settled at the desk. Null
+            // travels as null so the screen can say «يُحدد لاحقاً» instead of a zero.
+            $amount = $obligation->amount_minor === null ? null : (int) $obligation->amount_minor;
             $paid = $net[$id] ?? 0;
             $void = (string) $obligation->state === 'void';
 
             $money[$appointmentId] = [
                 'obligation_id' => $id,
-                'amount_due_minor' => $void ? 0 : max(0, $amount - $paid),
-                'collected' => $void || $paid >= $amount,
+                'amount_due_minor' => $void ? 0 : ($amount === null ? null : max(0, $amount - $paid)),
+                'collected' => $void || ($amount !== null && $paid >= $amount),
             ];
         }
 
