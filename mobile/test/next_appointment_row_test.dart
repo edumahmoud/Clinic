@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clinicflow/core/config.dart';
+import 'package:clinicflow/core/widgets/doctor_avatar.dart';
 import 'package:clinicflow/features/home/ui/center_home.dart';
 import 'package:clinicflow/features/home/ui/home_page.dart';
 import 'package:flutter/material.dart';
@@ -167,25 +168,19 @@ void main() {
           )
           .toList();
 
-      // The nearest visit says «موعدك القادم»; every card behind it says
-      // «لاحقاً», whichever of them the patient swipes to.
+      // The nearest visit says «موعدك القادم».
       expect(cards().first.headerLabel, 'موعدك القادم');
-      for (final NextAppointmentCard card in cards().skip(1)) {
-        expect(card.headerLabel, 'لاحقاً');
-      }
-      expect(onPage('لاحقاً'), findsWidgets);
 
       await tester.drag(find.byType(PageView), const Offset(380, 0));
       await settle(tester);
 
       // Swiping to the second visit does not make it the next one: the first
-      // visit is still coming, so the label stays «لاحقاً».
-      expect(cards().first.headerLabel, 'موعدك القادم');
-      expect(cards()[1].headerLabel, 'لاحقاً');
+      // visit is still coming, so the card on screen says «لاحقاً».
+      expect(cards().first.headerLabel, 'لاحقاً');
     },
   );
 
-  testWidgets('the cards keep a gap, and every face shrinks with the swipe', (
+  testWidgets('the card keeps its width, and the gap comes from the page', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -200,9 +195,8 @@ void main() {
     await tester.pumpWidget(harness.screen(const CenterHome()));
     await settle(tester);
 
-    // A gap: the page is narrower than the row, so two cards never share an
-    // edge.
-    final double pageWidth = tester.getSize(find.byType(PageView)).width;
+    // The card is as wide as the page's own margin leaves it - the width it
+    // had when it was the only card - and the gap comes from the page inset.
     final double cardWidth = tester
         .getSize(
           find
@@ -213,34 +207,26 @@ void main() {
               .first,
         )
         .width;
-    expect(cardWidth, lessThan(pageWidth - 8));
+    expect(cardWidth, 390 - 2 * 16 - 2 * 4);
 
-    // Mid-swipe: every card is scaled by its distance from the middle, so the
-    // row moves as one. The card leaving and the card arriving are both part
-    // way through the same animation.
-    final TestGesture gesture = await tester.startGesture(
-      tester.getCenter(find.byType(PageView)),
-    );
-    for (int i = 0; i < 6; i++) {
-      await gesture.moveBy(const Offset(25, 0));
-      await tester.pump(const Duration(milliseconds: 16));
-    }
+    final double pageWidth = tester.getSize(find.byType(PageView)).width;
+    expect(pageWidth - cardWidth, greaterThanOrEqualTo(2 * 4));
 
-    final List<double> progress = <double>[
-      for (final NextAppointmentCard card
-          in tester.widgetList<NextAppointmentCard>(
-            find.descendant(
-              of: find.byType(PageView),
-              matching: find.byType(NextAppointmentCard),
-            ),
-          ))
-        card.swipeProgress ?? -1,
-    ];
-    // Two cards are in motion, and neither is sitting at rest.
-    expect(progress.where((double p) => p > 0 && p < 1).length, 2);
-
-    await gesture.up();
+    // The face still shrinks with the page's own scroll, as it did alone.
+    double faceSize() => tester
+        .widget<DoctorAvatar>(
+          find
+              .descendant(
+                of: find.byType(PageView),
+                matching: find.byType(DoctorAvatar),
+              )
+              .first,
+        )
+        .size;
+    final double atRest = faceSize();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -60));
     await settle(tester);
+    expect(faceSize(), lessThan(atRest));
   });
 
   testWidgets('golden: the row mid-swipe', (tester) async {

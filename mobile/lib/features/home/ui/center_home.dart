@@ -1185,10 +1185,10 @@ class _NextAppointmentRow extends StatefulWidget {
 }
 
 class _NextAppointmentRowState extends State<_NextAppointmentRow> {
-  /// Less than a whole page, so the next card shows at the edge: the row says
-  /// "there is more" before it is touched, and the cards keep a gap between
-  /// them instead of sharing an edge.
-  final PageController _pages = PageController(viewportFraction: 0.9);
+  /// A whole page per card: the card keeps the width it has on its own, and
+  /// the gap between two cards comes from the page's inset, not from making
+  /// the card smaller.
+  final PageController _pages = PageController();
   int _page = 0;
 
   @override
@@ -1224,7 +1224,6 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
                           view: view,
                           actionLabel: widget.actionLabel,
                           headerLabel: widget.labelFor(context, view),
-                          swipeProgress: 0,
                           scrollPosition: pageScroll,
                         ),
                     ],
@@ -1233,24 +1232,14 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
               ),
             ),
             Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _pages,
-                builder: (BuildContext context, Widget? _) {
-                  // Where the row is between two pages, so each card knows how
-                  // far it is from the middle and can shrink by that much.
-                  final double at =
-                      (_pages.hasClients ? _pages.page : null) ??
-                      _page.toDouble();
+              child: Builder(
+                builder: (BuildContext context) {
                   return PageView.builder(
                     controller: _pages,
                     itemCount: widget.views.length,
                     onPageChanged: (int page) => setState(() => _page = page),
                     itemBuilder: (BuildContext context, int index) {
                       final AppointmentView view = widget.views[index];
-                      final double progress = (at - index).abs().clamp(
-                        0.0,
-                        1.0,
-                      );
                       return Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.xs,
@@ -1261,7 +1250,6 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
                             view: view,
                             actionLabel: widget.actionLabel,
                             headerLabel: widget.labelFor(context, view),
-                            swipeProgress: progress,
                             scrollPosition: pageScroll,
                             onOpen: () => widget.onOpen(view),
                           ),

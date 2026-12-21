@@ -292,7 +292,6 @@ class NextAppointmentCard extends StatefulWidget {
     this.onOpen,
     this.actionLabel,
     this.headerLabel,
-    this.swipeProgress,
     this.scrollPosition,
     super.key,
   });
@@ -303,12 +302,6 @@ class NextAppointmentCard extends StatefulWidget {
   /// What the card's header line says. The first visit in the row is the next
   /// one; the ones after it say «لاحقاً».
   final String? headerLabel;
-
-  /// How far this card is from the middle of its row: 0 in the middle, 1 a
-  /// whole page away. The card's face is multiplied by it, so the row's swipe
-  /// and the page's scroll add up in one picture. Null on a card that is the
-  /// only one on the page.
-  final double? swipeProgress;
 
   /// The page's own scroll, when the card sits inside something that scrolls
   /// sideways too (the row): the nearest scrollable there is the row itself,
@@ -669,34 +662,25 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     final double close = line.isFinite
         ? ((line + reach) / reach).clamp(0.0, 1.0)
         : 0.0;
-    // The page's scroll sets the face's size; the row's swipe takes a little
-    // more off it, so a card on its way out of the row is smaller than the one
-    // arriving. One number, one picture - the two never fight.
-    final double swipe = (widget.swipeProgress ?? 0).clamp(0.0, 1.0);
-    final double face =
-        kNextAppointmentFace * (1 - 0.4 * close) * (1 - 0.1 * swipe);
+    final double face = kNextAppointmentFace * (1 - 0.4 * close);
     // At the end of the shrink the picture is the size the card carries it at,
     // and it sits inside the card's own edge, not over it: from there it is
     // part of the card and goes under the header with the rest of the page.
     final double faceTop = -kNextAppointmentFaceOverhang * (1 - close);
 
-    return Transform.scale(
-      // Only inside the row: a card that is alone on the page does not move.
-      scale: widget.swipeProgress == null ? 1 : 1 - 0.03 * swipe,
-      child: Padding(
-        key: _cardKey,
-        padding: const EdgeInsets.only(top: kNextAppointmentFaceOverhang),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: <Widget>[
-            card,
-            PositionedDirectional(
-              top: faceTop,
-              end: AppSpacing.lg,
-              child: _ringedFace(face, view),
-            ),
-          ],
-        ),
+    return Padding(
+      key: _cardKey,
+      padding: const EdgeInsets.only(top: kNextAppointmentFaceOverhang),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          card,
+          PositionedDirectional(
+            top: faceTop,
+            end: AppSpacing.lg,
+            child: _ringedFace(face, view),
+          ),
+        ],
       ),
     );
   }
