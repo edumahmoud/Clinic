@@ -670,10 +670,18 @@ Route::prefix('v1')->group(function (): void {
         // itself: registration sets phone_verified_at when the WhatsApp code comes back.
         Route::middleware(['throttle:bookings', 'phone.verified'])->group(function (): void {
             Route::post('appointments', [AppointmentController::class, 'store'])->name('appointments.store');
-            Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
-                ->name('appointments.cancel');
             Route::post('appointments/{appointment}/reschedule', [AppointmentController::class, 'reschedule'])
                 ->name('appointments.reschedule');
+        });
+
+        // Cancelling is not booking. The number's proof is what a booking needs; letting
+        // a slot go does not, and the person on the phone giving it up is a member of
+        // staff whose account may have no patient number at all. Who may cancel is the
+        // controller's decision: the patient on the record, or a member holding the
+        // booking grant for the visit's own branch.
+        Route::middleware(['throttle:bookings'])->group(function (): void {
+            Route::post('appointments/{appointment}/cancel', [AppointmentController::class, 'cancel'])
+                ->name('appointments.cancel');
         });
     });
 });

@@ -77,6 +77,16 @@ final class ProviderAppointmentController extends Controller
             || $access->hasCapability($provider, 'booking')
             || $scopedToSelf;
 
+        // A call is one employee's from the moment they take it, and the rule lives
+        // here rather than in the browser: someone whose only way into this list is the
+        // phone line reads the pool and their own calls, and a row a colleague already
+        // took never reaches them at all. The desk keeps the whole day - it has to know
+        // who is calling whom - so this narrows the booking grant alone.
+        $bookingOnly = ! $isSupervisor
+            && ! $scopedToSelf
+            && ! $access->hasCapabilityOnAnyBranch($provider, 'operations')
+            && $access->hasCapabilityOnAnyBranch($provider, 'booking');
+
         if (! $providerWide && (! is_string($branch) || $branch === '')) {
             return response()->json(['reason' => 'branch_scope_required'], 403);
         }
@@ -126,6 +136,15 @@ final class ProviderAppointmentController extends Controller
             ->when(
                 is_string($owner) && $owner === 'none',
                 static fn (Builder $query): Builder => $query->whereNull('a.confirmation_owner_user_id')
+            )
+            // The pool plus my own calls. Not a filter the client may drop: a colleague's
+            // call is not in this employee's answer, whatever the query string says.
+            ->when(
+                $bookingOnly,
+                static fn (Builder $query): Builder => $query->where(function (Builder $inner) use ($user): void {
+                    $inner->whereNull('a.confirmation_owner_user_id')
+                        ->orWhere('a.confirmation_owner_user_id', (string) $user->id);
+                })
             )
             ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
             ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))

@@ -82,11 +82,15 @@ final class AppointmentController extends Controller
         /** @var array<string, mixed> $row */
         $row = $this->appointment($appointment);
 
+        // A supervisor runs the centre and may end a visit on its behalf; booking one is
+        // the phone line's grant alone, which is why the wider rule is asked for here
+        // and nowhere else.
         $actorRole = $this->actorRole(
             $user,
             (string) $row['provider_id'],
             $this->patientUserId((string) $row['patient_id']),
             (string) $row['branch_id'],
+            true,
         );
 
         $result = $this->bookings->cancel(
@@ -217,8 +221,13 @@ final class AppointmentController extends Controller
      * The patient on the record may act for themselves; anyone else must be an
      * active member of the provider that owns the appointment.
      */
-    private function actorRole(User $user, string $providerId, ?string $patientUserId, string $branchId): string
-    {
+    private function actorRole(
+        User $user,
+        string $providerId,
+        ?string $patientUserId,
+        string $branchId,
+        bool $allowSupervisor = false,
+    ): string {
         if ($patientUserId !== null && $patientUserId === (string) $user->id) {
             return AppointmentHistory::PATIENT;
         }
@@ -232,11 +241,11 @@ final class AppointmentController extends Controller
         // `operations` does not carry it, and neither does the supervisor's role, whose
         // "everything by role" is exactly what this rule must not inherit. The grant is
         // per member and per branch, like every other capability.
-        abort_unless(
-            $access->hasCapability($providerId, 'booking', $branchId),
-            403,
-            'booking_capability_required',
-        );
+        $may = $allowSupervisor
+            ? $access->mayActOnBranch($providerId, 'booking', $branchId)
+            : $access->hasCapability($providerId, 'booking', $branchId);
+
+        abort_unless($may, 403, 'booking_capability_required');
 
         return AppointmentHistory::PROVIDER;
     }

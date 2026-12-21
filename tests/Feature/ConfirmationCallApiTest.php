@@ -243,6 +243,106 @@ final class ConfirmationCallApiTest extends TestCase
         );
     }
 
+    public function test_a_staff_cancel_needs_no_verified_phone(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+
+        // The number's proof belongs to the patient's own registration. A member the
+        // centre invited has an account and a grant, and may let a slot go without one.
+        DB::table('users')->where('id', $employee)->update(['phone_verified_at' => null]);
+        $this->authenticate($employee);
+
+        $this->postJson('/api/v1/appointments/'.$context['appointment'].'/cancel', ['reason' => 'patient cancelled on the phone'])
+            ->assertOk();
+
+        $this->assertSame(
+            'cancelled',
+            (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'),
+        );
+    }
+
+    public function test_a_supervisor_can_cancel_from_the_centre(): void
+    {
+        $context = $this->context();
+        $supervisor = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $supervisor);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'branch_id' => null,
+            'status' => 'active',
+            'starts_at' => now(),
+            'ends_at' => null,
+        ]);
+
+        $this->authenticate($supervisor);
+
+        $this->postJson('/api/v1/appointments/'.$context['appointment'].'/cancel', ['reason' => 'the centre is closing early'])
+            ->assertOk();
+    }
+
+    public function test_the_desk_cannot_cancel_a_visit(): void
+    {
+        $context = $this->context();
+        $desk = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $desk);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'operations');
+
+        $this->authenticate($desk);
+
+        // Ending a visit belongs to the phone line, and to the supervisor above it: the
+        // desk's own grant does not carry it, and no verified number makes it carry it.
+        $this->postJson('/api/v1/appointments/'.$context['appointment'].'/cancel', ['reason' => 'desk changed its mind'])
+            ->assertStatus(403);
+    }
+
+    public function test_the_default_list_hides_a_colleagues_claimed_call(): void
+    {
+        $context = $this->context();
+        $first = $this->makeCallCenterEmployee($context);
+        $second = $this->makeCallCenterEmployee($context);
+
+        $this->authenticate($first);
+        $this->claim($context)->assertOk();
+
+        // The second employee asks for the day with no filter at all: the row the first
+        // one took is not in the answer, rather than in it and hidden by the screen.
+        $this->authenticate($second);
+        $plain = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments');
+        $plain->assertOk();
+        $this->assertSame(0, count((array) $plain->json('data')));
+
+        // The employee who took the call still reads it, and reads it as theirs.
+        $this->authenticate($first);
+        $owned = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments');
+        $owned->assertOk();
+        $owned->assertJsonPath('data.0.confirmation_claimed_by_me', true);
+    }
+
+    public function test_the_desk_still_reads_a_call_another_employee_took(): void
+    {
+        $context = $this->context();
+        $first = $this->makeCallCenterEmployee($context);
+
+        $this->authenticate($first);
+        $this->claim($context)->assertOk();
+
+        // The desk has to know who is calling whom, so its list keeps the whole day.
+        $desk = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $desk);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'operations');
+        $this->authenticate($desk);
+
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments')
+            ->assertOk()
+            ->assertJsonPath('data.0.confirmation_claimed_by_me', false)
+            ->assertJsonPath('data.0.confirmation_state', 'booked');
+    }
+
     /**
      * @param  array<string, string>  $context
      */
