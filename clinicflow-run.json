@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "apionly1.patch",
-  "commit_message": "Livewire is gone: Laravel is the API, the screens are the clients",
+  "patch_file": "guard2.patch",
+  "commit_message": "Close the provider-path booking hole, align the cancel contract, and repair the api-only tests",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 346
+  "attempt": 347
 }
