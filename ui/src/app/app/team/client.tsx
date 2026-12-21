@@ -1,6 +1,6 @@
 "use client";
 
-import { Mail, ShieldCheck, Stethoscope, UserMinus, UserPlus, Users } from "lucide-react";
+import { Mail, Phone, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Avatar, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -18,6 +18,25 @@ const ROLE_LABEL: Record<string, string> = {
   booking_employee: "استقبال",
   accountant: "محاسب",
 };
+
+/**
+ * What the centre calls each post.
+ *
+ * The desk and the call centre hold one role underneath, and are two jobs on the screen:
+ * two rows in the list of permissions, two sets of grants, and two answers to "who is
+ * this?" on a member's row.
+ */
+const POST_LABEL: Record<string, string> = {
+  supervisor: "مدير المركز",
+  reception: "استقبال",
+  call_center: "كول سنتر",
+  doctor: "طبيب",
+  accountant: "محاسب",
+};
+
+/** What a member is, in one word: the doctor's specialty, or the post they were hired into. */
+const postLabel = (member: Member): string =>
+  member.specialty ?? POST_LABEL[member.post] ?? ROLE_LABEL[member.roles[0] ?? ""] ?? "—";
 
 /** The posts a manager hires for, each with the grants the post usually carries. */
 const POSTS: { key: string; label: string; role: string; preset: string; grants: Capability[] }[] = [
@@ -93,17 +112,17 @@ export default function TeamPage() {
     setRoleDefaults(body.roles ?? {});
   };
 
-  const saveRole = async (role: string): Promise<void> => {
+  const saveRole = async (post: string): Promise<void> => {
     if (providerId === null || roleDefaults === null) return;
 
     setRolesBusy(true);
     setRolesError(null);
 
     try {
-      const answer = await fetch(`/api/proxy/providers/${providerId}/roles/${role}/capabilities`, {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/roles/${post}/capabilities`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ capabilities: roleDefaults[role] ?? [] }),
+        body: JSON.stringify({ capabilities: roleDefaults[post] ?? [] }),
       }).catch(() => null);
 
       if (answer === null || !answer.ok) {
@@ -112,21 +131,28 @@ export default function TeamPage() {
         return;
       }
 
-      toast("حُفظت صلاحيات الدور", ROLE_LABEL[role] ?? role, "success");
+      toast("حُفظت صلاحيات الوظيفة", POST_LABEL[post] ?? post, "success");
       reload();
     } finally {
       setRolesBusy(false);
     }
   };
 
-  const [editRole, setEditRole] = useState("booking_employee");
+  const [editPost, setEditPost] = useState("reception");
   const [editGrants, setEditGrants] = useState<Capability[]>([]);
+  const [roleFilter, setRoleFilter] = useState("all");
 
   const needle = query.trim();
-  const shown =
-    needle === ""
-      ? members
-      : members.filter((member) => `${member.name} ${member.email} ${member.jobTitle ?? ""}`.includes(needle));
+  const shown = members.filter((member) => {
+    if (roleFilter !== "all" && member.post !== roleFilter) return false;
+
+    if (needle === "") return true;
+
+    return `${member.name} ${member.email} ${member.phone ?? ""} ${member.jobTitle ?? ""} ${postLabel(member)}`.includes(needle);
+  });
+
+  // Only the jobs this centre actually has, in the order a centre hires them.
+  const postsPresent = POSTS.map((one) => one.key).filter((key) => members.some((member) => member.post === key));
 
   const openAdd = () => {
     setName("");
@@ -141,7 +167,7 @@ export default function TeamPage() {
   };
 
   const openEdit = (member: Member) => {
-    setEditRole(member.roles[0] ?? "booking_employee");
+    setEditPost(member.post);
     setEditGrants(member.capabilities.filter((one): one is Capability => CAPABILITIES.some((cap) => cap.key === one)));
     setEditing(member);
   };
@@ -212,8 +238,14 @@ export default function TeamPage() {
 
     setBusy(true);
     try {
-      await updateMember(providerId, editing.membershipId, { role: editRole, capabilities: editGrants });
-      toast("حُفظت الصلاحيات", `${editing.name} · ${editGrants.length} صلاحية`, "success");
+      const chosen = POSTS.find((one) => one.key === editPost) ?? POSTS[0];
+
+      await updateMember(providerId, editing.membershipId, {
+        role: chosen.role,
+        post: chosen.key,
+        capabilities: editGrants,
+      });
+      toast("حُفظت الإعدادات", `${editing.name} · ${chosen.label}`, "success");
       setEditing(null);
       reload();
     } catch {
@@ -247,7 +279,7 @@ export default function TeamPage() {
         actions={
           <>
             <button type="button" onClick={() => void openRoles()} className="btn btn-soft btn-sm">
-              صلاحيات الأدوار
+              صلاحيات الوظائف
             </button>
             <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
               <UserPlus size={14} />
@@ -272,7 +304,23 @@ export default function TeamPage() {
         ) : null}
       </div>
 
-      <ListToolbar>
+      <ListToolbar
+        search={
+          <select
+            aria-label="تصفية بالوظيفة"
+            value={roleFilter}
+            onChange={(event) => setRoleFilter(event.target.value)}
+            className="h-9 w-full rounded-xl border border-[#e6ebe6] bg-white px-3 text-[12.5px] font-semibold text-[#5c6a64] outline-none sm:w-auto"
+          >
+            <option value="all">كل الوظائف</option>
+            {postsPresent.map((key) => (
+              <option key={key} value={key}>
+                {POST_LABEL[key]}
+              </option>
+            ))}
+          </select>
+        }
+      >
         <SearchInput value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد…" />
       </ListToolbar>
 
@@ -283,44 +331,41 @@ export default function TeamPage() {
           <p className="py-8 text-center text-[13px] text-[#8b9690]">لا أعضاء بهذا البحث.</p>
         ) : (
           shown.map((member) => (
-            <div key={member.membershipId} className="flex flex-wrap items-center gap-3 p-3">
+            // The whole row is the way into the member: their settings, their permissions
+            // and the switch that stops them all live in the panel it opens.
+            <div
+              key={member.membershipId}
+              role="button"
+              tabIndex={0}
+              onClick={() => openEdit(member)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+
+                event.preventDefault();
+                openEdit(member);
+              }}
+              className="flex cursor-pointer items-center gap-3 p-3 transition hover:bg-[#f5f8f5] focus-visible:bg-[#f5f8f5] focus-visible:outline-none"
+            >
               <Avatar name={member.name} size={38} photoUrl={proxied(member.photoUrl)} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-[13px] font-bold text-[#0b2321]">
                   {member.name}
                   {member.status !== "active" ? <ToneBadge tone="amber">موقوف</ToneBadge> : null}
                 </p>
-                <p className="truncate text-[11px] text-[#8b9690]" dir="ltr">
-                  <Mail size={10} className="me-1 inline" />
-                  {member.email}
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-[#8b9690]">
+                  <span className="truncate" dir="ltr">
+                    <Mail size={10} className="me-1 inline" />
+                    {member.email}
+                  </span>
+                  {member.phone === null ? null : (
+                    <span className="truncate" dir="ltr">
+                      <Phone size={10} className="me-1 inline" />
+                      {member.phone}
+                    </span>
+                  )}
                 </p>
               </div>
-              <ToneBadge tone="gray">{ROLE_LABEL[member.roles[0] ?? ""] ?? member.roles[0] ?? "—"}</ToneBadge>
-              {member.jobTitle === null ? null : <ToneBadge tone="gray">{member.jobTitle}</ToneBadge>}
-              {member.specialty === null ? null : (
-                <ToneBadge tone="green">
-                  <Stethoscope size={10} className="me-1 inline" />
-                  {member.specialty}
-                </ToneBadge>
-              )}
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand)]">
-                <ShieldCheck size={11} />
-                {member.capabilities.length} صلاحية
-              </span>
-              <div className="flex gap-1.5">
-                <button type="button" onClick={() => openEdit(member)} className="btn btn-soft btn-sm">
-                  الصلاحيات
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void toggleStatus(member)}
-                  className="btn btn-soft btn-sm"
-                >
-                  <UserMinus size={12} />
-                  {member.status === "active" ? "إيقاف" : "تفعيل"}
-                </button>
-              </div>
+              <ToneBadge tone="gray">{postLabel(member)}</ToneBadge>
             </div>
           ))
         )}
@@ -329,8 +374,8 @@ export default function TeamPage() {
       <Modal
         open={rolesOpen}
         onClose={() => setRolesOpen(false)}
-        title="صلاحيات الأدوار"
-        subtitle="ما يفتحه كل دور في المركز. الحفظ هنا يغيّر ما يحمله كل من يحمل هذا الدور، ويُسجَّل في سجل التدقيق."
+        title="صلاحيات الوظائف"
+        subtitle="ما تفتحه كل وظيفة في المركز. الحفظ هنا يغيّر ما يحمله كل من يعمل بها، ويُسجَّل في سجل التدقيق."
         footer={
           <button type="button" onClick={() => setRolesOpen(false)} className="btn btn-soft btn-sm">
             إغلاق
@@ -344,14 +389,14 @@ export default function TeamPage() {
             {rolesError === null ? null : (
               <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]">{rolesError}</p>
             )}
-            {Object.entries(roleDefaults).map(([role, caps]) => (
-              <div key={role} className="rounded-xl border border-[#e6ebe6] p-3">
+            {Object.entries(roleDefaults).map(([post, caps]) => (
+              <div key={post} className="rounded-xl border border-[#e6ebe6] p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-[12.5px] font-bold text-[#26332e]">{ROLE_LABEL[role] ?? role}</p>
+                  <p className="text-[12.5px] font-bold text-[#26332e]">{POST_LABEL[post] ?? post}</p>
                   <button
                     type="button"
                     disabled={rolesBusy}
-                    onClick={() => void saveRole(role)}
+                    onClick={() => void saveRole(post)}
                     className="rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
                   >
                     احفظ
@@ -368,7 +413,7 @@ export default function TeamPage() {
                         onClick={() =>
                           setRoleDefaults({
                             ...roleDefaults,
-                            [role]: held ? caps.filter((one) => one !== cap.key) : [...caps, cap.key],
+                            [post]: held ? caps.filter((one) => one !== cap.key) : [...caps, cap.key],
                           })
                         }
                         className={
@@ -382,7 +427,7 @@ export default function TeamPage() {
                     );
                   })}
                 </div>
-                {role === "provider_supervisor" ? (
+                {post === "supervisor" ? (
                   <p className="mt-1.5 text-[10.5px] text-[#8b9690]">مدير المركز يملك كل الصلاحيات بحكم دوره.</p>
                 ) : null}
               </div>
@@ -542,13 +587,31 @@ export default function TeamPage() {
         </div>
       </Modal>
 
+      {/* The member's own panel: who they are, the job they hold, what that job lets them
+          open, and the switch that stops them. The row opens it; nothing on the row does
+          anything else. */}
       <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={`صلاحيات ${editing?.name ?? ""}`}
-        subtitle="ما يمنحه الخادم لهذا العضو. لا تُمنح صلاحية أوسع من صلاحياتك أنت."
+        title={`إعدادات ${editing?.name ?? ""}`}
+        subtitle="الوظيفة والصلاحيات. لا تُمنح صلاحية أوسع من صلاحياتك أنت."
         footer={
           <>
+            {editing === null ? null : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const member = editing;
+                  setEditing(null);
+                  void toggleStatus(member);
+                }}
+                className="btn btn-soft btn-sm me-auto"
+              >
+                <UserMinus size={12} />
+                {editing.status === "active" ? "إيقاف العضو" : "إعادة التفعيل"}
+              </button>
+            )}
             <button type="button" onClick={() => setEditing(null)} className="btn btn-soft btn-sm">
               إلغاء
             </button>
@@ -559,15 +622,34 @@ export default function TeamPage() {
         }
       >
         <div className="grid gap-3">
+          <div className="flex items-center gap-3 rounded-xl bg-[#f5f8f5] p-3">
+            <Avatar name={editing?.name ?? ""} size={40} photoUrl={proxied(editing?.photoUrl ?? null)} />
+            <div className="min-w-0">
+              <p className="truncate text-[13px] font-bold text-[#0b2321]">{editing?.name}</p>
+              <p className="truncate text-[11px] text-[#8b9690]" dir="ltr">
+                {editing?.email}
+              </p>
+            </div>
+          </div>
           <div>
-            <label className="label" htmlFor="edit-role">
-              الدور
+            <label className="label" htmlFor="edit-post">
+              الوظيفة
             </label>
-            <select id="edit-role" className="input" value={editRole} onChange={(event) => setEditRole(event.target.value)}>
-              <option value="booking_employee">استقبال / كول سنتر</option>
-              <option value="doctor">طبيب</option>
-              <option value="accountant">محاسب</option>
-              <option value="provider_supervisor">مدير المركز</option>
+            <select
+              id="edit-post"
+              className="input"
+              value={editPost}
+              onChange={(event) => {
+                const chosen = POSTS.find((one) => one.key === event.target.value) ?? POSTS[0];
+                setEditPost(chosen.key);
+                setEditGrants(chosen.grants);
+              }}
+            >
+              {POSTS.map((one) => (
+                <option key={one.key} value={one.key}>
+                  {one.label}
+                </option>
+              ))}
             </select>
           </div>
           <div>

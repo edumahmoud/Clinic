@@ -54,6 +54,7 @@ export const updateMember = async (
   membershipId: string,
   body: {
     role?: string;
+    post?: string;
     capabilities?: Capability[];
     name?: string;
     email?: string;

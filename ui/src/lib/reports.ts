@@ -15,7 +15,10 @@ export interface Member {
   membershipId: string;
   name: string;
   email: string;
+  phone: string | null;
   jobTitle: string | null;
+  /** The post the person was hired into: reception and the call centre share a role. */
+  post: string;
   specialty: string | null;
   photoUrl: string | null;
   status: string;
@@ -25,8 +28,9 @@ export interface Member {
 
 interface ApiMember {
   membership_id: string;
-  user: { name: string; email: string };
+  user: { name: string; email: string; phone?: string | null };
   job_title: string | null;
+  post?: string | null;
   specialty: string | null;
   photo_url?: string | null;
   status: string;
@@ -67,7 +71,9 @@ export function useTeam(providerId: string | null): {
             membershipId: row.membership_id,
             name: row.user.name,
             email: row.user.email,
+            phone: row.user.phone ?? null,
             jobTitle: row.job_title,
+            post: row.post ?? "reception",
             specialty: row.specialty,
             photoUrl: row.photo_url ?? null,
             status: row.status,
