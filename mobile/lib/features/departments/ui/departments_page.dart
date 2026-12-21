@@ -226,9 +226,12 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
     // The API's own departments; a centre whose categories route answers
     // nothing falls back to the departments its offerings name, so the tab
     // still shows what the home shows.
-    final List<ProviderSpecialty> specialties = _specialties
-        .where((ProviderSpecialty row) => row.hasDoctors)
-        .toList(growable: false);
+    // Every specialty the centre named, including the ones no doctor is
+    // attached to yet: the centre adds its specialties first and its doctors
+    // after, and a row that stays hidden until somebody is affiliated reads as
+    // "I added it and the app lost it". The card says how many doctors it has,
+    // and the specialty's own page says the same when the answer is none.
+    final List<ProviderSpecialty> specialties = _specialties;
     final List<_Department> departments = specialties.isNotEmpty
         ? <_Department>[
             for (final ProviderSpecialty row in specialties)
@@ -267,10 +270,20 @@ class _DepartmentsPageState extends State<DepartmentsPage> {
                         _catalogue == null ||
                         (_catalogue?.isStale ?? false)
                     ? l10n.t('departments.emptyFailed')
-                    : l10n.t('clinics.emptyBody'),
+                    : l10n.t('departments.noneBody'),
                 icon: Icons.grid_view_rounded,
-                actionLabel: l10n.t('common.retry'),
-                onAction: _load,
+                // A centre that has added nothing yet has nothing to retry:
+                // the button belongs to the failure, not to the emptiness.
+                actionLabel: _categoriesFailed ||
+                        _catalogue == null ||
+                        (_catalogue?.isStale ?? false)
+                    ? l10n.t('common.retry')
+                    : null,
+                onAction: _categoriesFailed ||
+                        _catalogue == null ||
+                        (_catalogue?.isStale ?? false)
+                    ? _load
+                    : null,
               )
             : RefreshIndicator(
                 onRefresh: _load,
@@ -413,11 +426,13 @@ class _DepartmentCard extends StatelessWidget {
                 Text(
                   // The doctors the catalogue can place; otherwise the count
                   // the API itself sent for the department.
-                  doctors > 0
-                      ? doctorCountLabel(l10n, doctors)
-                      : l10n.t('departments.servicesCount', <String, Object?>{
+                  // A specialty's row counts doctors even when the count is
+                  // zero; a service department's row counts services.
+                  services > 0
+                      ? l10n.t('departments.servicesCount', <String, Object?>{
                           'count': services,
-                        }),
+                        })
+                      : doctorCountLabel(l10n, doctors),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, color: AppColors.muted),

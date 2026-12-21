@@ -215,11 +215,10 @@ class _CenterHomeState extends State<CenterHome> {
           ))
             service,
     ];
-    // The specialties the patient can actually reach: a row with nobody in it
-    // is not a place to send them.
-    final specialties = _specialties
-        .where((ProviderSpecialty row) => row.hasDoctors)
-        .toList(growable: false);
+    // Every specialty the centre named, including one no doctor is attached to
+    // yet: the centre adds its specialties first and its doctors after, and a
+    // row that stays hidden until somebody is affiliated reads as a lost row.
+    final specialties = _specialties;
     // The categories the services themselves name, which is the last fallback
     // and often empty: a service with no category used to leave the row blank
     // under a title that promised one.

@@ -849,6 +849,15 @@ class FakeBackend {
     if (path.startsWith('/marketplace/providers/') &&
         path.endsWith('/offerings')) {
       final providerId = path.split('/')[3];
+      if (emptyCentre) {
+        // A centre whose database holds nothing: the catalogue answers, and
+        // answers with nothing. That is a fact, not a failure.
+        return _json(<String, dynamic>{
+          'provider_id': providerId,
+          'services': <Map<String, dynamic>>[],
+          'offerings': <Map<String, dynamic>>[],
+        });
+      }
       return _json(
         providerId == departmentProviderId
             ? departmentCatalogue(providerId)
@@ -859,6 +868,9 @@ class FakeBackend {
         path.endsWith('/categories')) {
       if (failCategories) {
         return _json(<String, dynamic>{'message': 'Server Error'}, 500);
+      }
+      if (emptyCentre) {
+        return _json(<String, dynamic>{'data': <Map<String, dynamic>>[]});
       }
       // The shape the live API answers with: an Arabic name, an order and how
       // many services sit under it. No English name, no picture.

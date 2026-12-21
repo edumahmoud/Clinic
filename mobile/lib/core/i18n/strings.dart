@@ -83,6 +83,8 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "departments.title": "Specialties",
     "departments.subtitle": "Pick a specialty to see its doctors",
     "departments.empty": "No specialties yet",
+    "departments.noneBody":
+        "The centre has not added its specialties yet. They appear here as soon as it does.",
     "departments.servicesOne": "One service",
     "departments.servicesCount": "{count} services",
     "departments.emptyBody":
@@ -522,6 +524,8 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "departments.title": "التخصصات",
     "departments.subtitle": "اختر تخصصًا لعرض أطبائه",
     "departments.empty": "لا توجد تخصصات بعد",
+    "departments.noneBody":
+        "لم يضف المركز تخصصاته بعد. ستظهر هنا بمجرد إضافتها.",
     "departments.servicesOne": "خدمة واحدة",
     "departments.servicesCount": "{count} خدمات",
     "departments.emptyBody": "لا يوجد أطباء في هذا التخصص بعد. جرّب تخصصًا آخر.",
@@ -957,6 +961,8 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "departments.title": "التخصصات",
     "departments.subtitle": "اختار التخصص تشوف أطباءه",
     "departments.empty": "مفيش تخصصات لسه",
+    "departments.noneBody":
+        "المركز لسه مضافش تخصصاته، هتظهر هنا أول ما تتضاف.",
     "departments.servicesOne": "خدمة واحدة",
     "departments.servicesCount": "{count} خدمات",
     "departments.emptyBody": "مفيش أطباء في التخصص ده لسه، جرّب تخصص تاني.",
