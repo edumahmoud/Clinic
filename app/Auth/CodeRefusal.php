@@ -51,6 +51,13 @@ final class CodeRefusal
     public const DELIVERY_UNKNOWN = 'delivery_unknown';
 
     /**
+     * Not a delivery reason but the answer's own word: the message never left, so the
+     * request is not a success. Every door that hands out a code answers with it when
+     * the provider did not take the message.
+     */
+    public const CODE_NOT_SENT = 'code_not_sent';
+
+    /**
      * The provider's code, mapped into this set.
      *
      * `$status` is the HTTP status the provider answered with, used only when it carries

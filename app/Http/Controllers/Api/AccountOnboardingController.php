@@ -57,12 +57,16 @@ final class AccountOnboardingController extends Controller
 
         $user = User::query()->where('phone', $phone)->first();
 
+        // No account, a closed one, or one that owes this step nothing: nothing is sent
+        // for any of them, and a door that answered 200 here would be telling the client
+        // a code is on its way. The body still says what it knows; the status says the
+        // message did not leave.
         if (
             $user === null
             || $user->account_status !== 'active'
             || $this->onboarding->nextStep($user) !== AccountOnboarding::PHONE
         ) {
-            return response()->json($payload);
+            return $this->notSent($payload);
         }
 
         try {
@@ -100,7 +104,27 @@ final class AccountOnboardingController extends Controller
             $payload['demo_code'] = $demoCode;
         }
 
+        // The provider refusing a second message inside its own cooldown is not a
+        // failure: a code was accepted for this number moments ago. Every other answer
+        // that did not put a message on its way is a 502.
+        if ($payload['sent'] !== true) {
+            return $this->notSent($payload);
+        }
+
         return response()->json($payload);
+    }
+
+    /**
+     * The answer when no message left: the body says what happened, the status says it
+     * did not happen.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function notSent(array $payload): JsonResponse
+    {
+        $payload['error'] = CodeRefusal::CODE_NOT_SENT;
+
+        return response()->json($payload, 502);
     }
 
     public function verify(Request $request): JsonResponse

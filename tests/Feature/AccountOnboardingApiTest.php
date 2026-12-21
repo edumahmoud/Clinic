@@ -6,8 +6,10 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\Support\TenantFixtures;
@@ -27,6 +29,14 @@ final class AccountOnboardingApiTest extends TestCase
     use TenantFixtures;
 
     private const TEMPORARY = 'Temporary!Passw0rd';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The door answers success only when the code went: a provider that takes it.
+        $this->acceptProviderMessages();
+    }
 
     private const CHOSEN = 'MyOwn!Passw0rd2026';
 
@@ -170,11 +180,14 @@ final class AccountOnboardingApiTest extends TestCase
             ->assertJsonPath('user.password_change_required', false);
     }
 
-    public function test_the_code_door_answers_the_same_for_a_number_with_no_account(): void
+    public function test_a_number_with_no_account_is_told_no_code_was_sent(): void
     {
+        // Nothing is sent for a number no account holds, and the door says so in the
+        // status: a client that read only the status would otherwise wait for a code.
         $this->postJson('/api/v1/auth/onboarding/code', ['phone' => '+201555000111'])
-            ->assertOk()
+            ->assertStatus(502)
             ->assertJsonPath('sent', false)
+            ->assertJsonPath('error', 'code_not_sent')
             ->assertJsonMissingPath('demo_code');
 
         $this->assertSame(
@@ -202,6 +215,27 @@ final class AccountOnboardingApiTest extends TestCase
         $this->assertNotNull($row);
         $this->assertSame('+201112223344', $row->phone);
         $this->assertNull($row->phone_verified_at);
+    }
+
+    public function test_a_code_the_provider_refused_is_a_502_here_too(): void
+    {
+        [$user] = $this->heldAccount();
+
+        // A client of this test's own: the accepting provider setUp registered answers
+        // first and would take the message this test needs refused.
+        Http::swap(new Factory);
+
+        Http::fake([
+            '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'SOMETHING_NEW']], 500),
+        ]);
+
+        config(['services.authevo.key' => 'test-key']);
+
+        $this->postJson('/api/v1/auth/onboarding/code', ['phone' => (string) $user->phone])
+            ->assertStatus(502)
+            ->assertJsonPath('sent', false)
+            ->assertJsonPath('error', 'code_not_sent')
+            ->assertJsonPath('reason', 'provider_refused');
     }
 
     /** The supervisor whose token may hire a member. */

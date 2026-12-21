@@ -35,9 +35,6 @@ use Throwable;
  */
 final class PatientAuthController extends Controller
 {
-    /** The reason code for "we could not get the message out". */
-    public const CODE_NOT_SENT = 'code_not_sent';
-
     public function __construct(private readonly PatientLogin $login) {}
 
     public function requestCode(Request $request): JsonResponse
@@ -112,7 +109,7 @@ final class PatientAuthController extends Controller
         // it is the one the patient is waiting for, so the door already answered `sent`
         // for it and never reaches this branch.
         if ($delivery['status'] !== 'sent') {
-            $payload['error'] = self::CODE_NOT_SENT;
+            $payload['error'] = CodeRefusal::CODE_NOT_SENT;
 
             return response()->json($payload, 502);
         }
@@ -162,7 +159,7 @@ final class PatientAuthController extends Controller
         // not an account waiting on a code: it is a request the patient has to send
         // again, and a 202 would leave them watching a phone that will not ring.
         if ($started['sent'] !== true) {
-            $body['error'] = self::CODE_NOT_SENT;
+            $body['error'] = CodeRefusal::CODE_NOT_SENT;
 
             return response()->json($body, 502);
         }
