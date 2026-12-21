@@ -175,7 +175,7 @@ return [
             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
             'reschedule_window_closed' => 'A visit cannot be moved inside six hours of its time. Please call the clinic.',
             'already_booked_that_day' => 'You already have a visit that day. Cancel it first, then book again.',
-            'not_your_patient' => 'You cannot book a visit for another patient.',
+            'patient_not_known_here' => 'You cannot book a visit for another patient.',
             'appointment_not_found' => 'That visit does not exist.',
             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
             'code_limit_reached' => 'Too many codes were requested for this number. Try again shortly.',

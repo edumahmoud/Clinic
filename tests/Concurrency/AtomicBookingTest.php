@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Concurrency;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -31,8 +32,7 @@ final class AtomicBookingTest extends TestCase
         $context = $this->context();
 
         $result = (app(BookingService::class))->book(
-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
-        );
+            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($result->isSuccess());
         $this->assertSame('confirmed', $result->status);
@@ -46,8 +46,8 @@ final class AtomicBookingTest extends TestCase
         $context = $this->context();
         $service = app(BookingService::class);
 
-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
-        $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
+        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+        $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertSame($first->appointmentId, $second->appointmentId);
         $this->assertTrue($second->replayed);
@@ -60,9 +60,9 @@ final class AtomicBookingTest extends TestCase
         $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-05-03 09:00:00');
         $service = app(BookingService::class);
 
-        $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
+        $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
-        $replay = $service->book($context['provider'], $otherSlot, $context['patient'], $context['actor'], 'key-1');
+        $replay = $service->book($context['provider'], $otherSlot, $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertFalse($replay->isSuccess());
         $this->assertSame('conflict', $replay->status);
@@ -75,8 +75,8 @@ final class AtomicBookingTest extends TestCase
         $context = $this->context();
         $service = app(BookingService::class);
 
-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
-        $second = $service->book($context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2');
+        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+        $second = $service->book($context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($first->isSuccess());
         $this->assertFalse($second->isSuccess());
@@ -105,8 +105,7 @@ final class AtomicBookingTest extends TestCase
         DB::statement('set session innodb_lock_wait_timeout = 1');
 
         $blocked = (app(BookingService::class))->book(
-            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard'
-        );
+            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertFalse($blocked->isSuccess());
         $this->assertSame('conflict', $blocked->status);
@@ -117,8 +116,7 @@ final class AtomicBookingTest extends TestCase
         $pdo->rollBack();
 
         $released = (app(BookingService::class))->book(
-            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard'
-        );
+            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($released->isSuccess());
         $this->assertSame(1, DB::table('appointments')->count());

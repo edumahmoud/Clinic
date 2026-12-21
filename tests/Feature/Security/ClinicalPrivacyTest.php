@@ -7,8 +7,10 @@ namespace Tests\Feature\Security;
 use App\Authorization\ClinicalAccess;
 use App\Medical\MedicalRecords;
 use App\Medical\MedicalRefused;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -82,5 +84,79 @@ final class ClinicalPrivacyTest extends TestCase
             $context['patient_user'],
             ['diagnosis' => 'Written by the patient'],
         );
+    }
+
+    /**
+     * A clinic admin: a member of the centre, its supervisor, holding every capability.
+     */
+    private function adminWithEveryCapability(string $providerId): string
+    {
+        $userId = $this->makeUser();
+        $membership = $this->makeMembership($providerId, $userId);
+
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $providerId,
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach (self::EVERY_CAPABILITY as $capability) {
+            $this->makeCapabilityGrant($providerId, $membership, $capability);
+        }
+
+        return $userId;
+    }
+
+    /**
+     * @return array{provider: string, branch: string, service: string, doctor: string, doctor_user: string, patient: string, patient_user: string, appointment: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $this->makeMembership($provider, $doctorUser);
+        $this->makeAffiliation($provider, $doctor, $branch);
+
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'service' => $service,
+            'doctor' => $doctor,
+            'doctor_user' => $doctorUser,
+            'patient' => $patient,
+            'patient_user' => $patientUser,
+            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
+        ];
+    }
+
+    /**
+     * @param  array{provider: string, appointment: string}  $context
+     */
+    private function recordPath(array $context): string
+    {
+        return '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/medical-record';
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('clinical-privacy-test')->plainTextToken);
     }
 }

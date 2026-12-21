@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Concurrency;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
@@ -35,8 +36,7 @@ final class BookingLifecycleTest extends TestCase
         $service = app(BookingService::class);
 
         $booked = $service->book(
-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold'
-        );
+            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertSame('awaiting_payment', $booked->status);
 
@@ -67,8 +67,7 @@ final class BookingLifecycleTest extends TestCase
 
         // Released capacity is really available: someone else can take the slot.
         $rebooked = $service->book(
-            $context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-rebook'
-        );
+            $context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-rebook', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($rebooked->isSuccess());
     }
@@ -79,8 +78,7 @@ final class BookingLifecycleTest extends TestCase
         $service = app(BookingService::class);
 
         $booked = $service->book(
-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold'
-        );
+            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold', 'web', AppointmentHistory::PROVIDER);
 
         DB::table('appointment_reservations')
             ->where('appointment_id', $booked->appointmentId)
@@ -105,8 +103,7 @@ final class BookingLifecycleTest extends TestCase
         $service = app(BookingService::class);
 
         $booked = $service->book(
-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
-        );
+            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($booked->isSuccess());
         $this->assertSame('held', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
@@ -161,8 +158,7 @@ final class BookingLifecycleTest extends TestCase
 
         // The freed slot can be booked by someone else.
         $rebooked = $service->book(
-            $context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2'
-        );
+            $context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($rebooked->isSuccess());
     }
@@ -173,8 +169,7 @@ final class BookingLifecycleTest extends TestCase
         $service = app(BookingService::class);
 
         $booked = $service->book(
-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
-        );
+            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
         $newSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-02 09:00:00');
 
@@ -232,14 +227,12 @@ final class BookingLifecycleTest extends TestCase
         $service = app(BookingService::class);
 
         $first = $service->book(
-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
-        );
+            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
         $takenSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-03 09:00:00');
 
         $second = $service->book(
-            $context['provider'], $takenSlot, $this->makePatient(), $context['actor'], 'key-2'
-        );
+            $context['provider'], $takenSlot, $this->makePatient(), $context['actor'], 'key-2', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($second->isSuccess());
 
@@ -270,8 +263,7 @@ final class BookingLifecycleTest extends TestCase
         $service = app(BookingService::class);
 
         $booked = $service->book(
-            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-1'
-        );
+            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($booked->isSuccess());
 
@@ -348,8 +340,7 @@ final class BookingLifecycleTest extends TestCase
         $context = $this->context();
 
         (app(BookingService::class))->book(
-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
-        );
+            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertSame(1, DB::table('appointment_status_history')->count());
 

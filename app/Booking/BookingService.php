@@ -199,22 +199,26 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
-                // A patient row that belongs to an account is bookable only by that
-                // account, or by the desk of the centre the visit is at: an id in hand is
-                // not permission to book a stranger's row into this clinic. A row with no
-                // account is one the clinic created for someone without one (a walk-in),
-                // so there is nobody to protect from it.
-                $patientOwner = DB::table('patients')->where('id', $patientId)->value('user_id');
+                // A registered patient belongs to a centre through a visit it holds
+                // there, and a row with no account is one a clinic created for someone
+                // without one (a walk-in), so it is bookable where it is used. A patient
+                // no centre has seen yet is still unclaimed: the desk that books their
+                // first visit claims them, which is the ordinary first visit. Once a
+                // centre holds a visit, no other centre may pull the row in by id.
+                $owner = DB::table('patients')->where('id', $patientId)->value('user_id');
 
-                if ($patientOwner !== null && (string) $patientOwner !== $actorUserId) {
-                    $deskHere = DB::table('provider_memberships')
+                if ($owner !== null && (string) $owner !== $actorUserId) {
+                    $visitedHere = DB::table('appointments')
                         ->where('provider_id', $providerId)
-                        ->where('user_id', $actorUserId)
-                        ->where('status', 'active')
+                        ->where('patient_id', $patientId)
                         ->exists();
 
-                    if (! $deskHere) {
-                        return new BookingResult('conflict', null, 'not_your_patient');
+                    $knownAnywhere = DB::table('appointments')
+                        ->where('patient_id', $patientId)
+                        ->exists();
+
+                    if (! $visitedHere && $knownAnywhere) {
+                        return new BookingResult('conflict', null, 'patient_not_known_here');
                     }
                 }
 

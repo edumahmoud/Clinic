@@ -36,10 +36,13 @@ final class NotificationChannelTest extends TestCase
         $user = $this->makeUser();
         $this->recordEvent([$user]);
 
+        // The outbox drains the event as it commits, so the person already has their
+        // in-app row and a second pass has nothing left to deliver. What this holds is
+        // that the row exists and that no channel was used to produce it.
         $counts = app(OutboxDispatcher::class)->dispatch();
 
-        $this->assertSame(1, $counts['delivered']);
         $this->assertSame(1, DB::table('notifications')->where('user_id', $user)->count());
+        $this->assertSame(0, $counts['delivered']);
         $this->assertSame(0, DB::table('notification_deliveries')->count());
         Mail::assertNothingSent();
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingResult;
 use App\Booking\BookingService;
 use App\Models\User;
@@ -160,6 +161,8 @@ final class DailyAppointmentLimitTest extends TestCase
             $this->makePatient(),
             $context['member'],
             (string) Str::uuid(),
+            'web',
+            AppointmentHistory::PROVIDER,
         );
     }
 

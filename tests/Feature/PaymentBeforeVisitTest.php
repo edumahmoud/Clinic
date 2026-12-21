@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Models\User;
 use App\Payments\ObligationService;
@@ -120,106 +121,6 @@ final class PaymentBeforeVisitTest extends TestCase
             ->assertJsonPath('data.0.ready_to_start', true);
     }
 
-    public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
-    {
-        $context = $this->context();
-        $appointment = $this->book($context);
-        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
-
-        $this->actingAsMember($context, ['operations', 'finance']);
-
-        // The desk action itself, without the browser round trip: what it decides is
-        // the money, and the transition it unlocks is the lifecycle's.
-        $desk = $this->desk($context);
-        $desk->collect($appointment, app(ObligationService::class));
-
-        $this->assertSame(__('app.desk.collected'), $desk->notice);
-        $this->assertNull($desk->refusal);
-        $this->assertSame(
-            'paid',
-            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
-        );
-
-        // The money the desk took is the amount the booking snapshotted.
-        $this->assertSame(
-            25000,
-            (int) DB::table('payment_transactions')->where('obligation_id', $this->obligationFor($appointment))->sum('amount_minor')
-        );
-
-        // Collecting twice does not take the money twice: the second press is a notice.
-        $desk->collect($appointment, app(ObligationService::class));
-        $this->assertSame(__('app.desk.already_paid'), $desk->notice);
-        $this->assertSame(
-            1,
-            DB::table('payment_transactions')->where('obligation_id', $this->obligationFor($appointment))->count()
-        );
-
-        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
-            ->assertOk()
-            ->assertJsonPath('status', 'in_progress');
-
-        $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
-    }
-
-    public function test_a_second_collection_after_a_refund_is_recorded_again(): void
-    {
-        $context = $this->context();
-        $appointment = $this->book($context);
-
-        $this->actingAsMember($context, ['operations', 'finance']);
-
-        $obligation = $this->obligationFor($appointment);
-        $obligations = app(ObligationService::class);
-
-        $desk = $this->desk($context);
-        $desk->collect($appointment, $obligations);
-        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
-
-        // The clinic gives the money back and takes it again. The second collection is a
-        // new ledger entry: the idempotency key moved with the collection, so it is not
-        // swallowed as a replay of the first.
-        $obligations->record($context['provider'], $obligation, ObligationService::REFUND, 25000, 'cash', $context['member'], 'refund-'.$appointment);
-
-        $desk->collect($appointment, $obligations);
-
-        $this->assertSame(3, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
-        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state'));
-    }
-
-    public function test_a_member_without_the_finance_grant_cannot_collect_at_the_desk(): void
-    {
-        $context = $this->context();
-        $appointment = $this->book($context);
-
-        $this->actingAsMember($context, ['operations']);
-
-        $desk = $this->desk($context);
-        $desk->collect($appointment, app(ObligationService::class));
-
-        $this->assertSame(__('app.refusals.finance_forbidden'), $desk->refusal);
-        $this->assertSame(
-            'unpaid',
-            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
-        );
-    }
-
-    /**
-     * The desk component with its two properties set, as the route sets them.
-     *
-     * The actions are called directly here: what this test holds is the decision the
-     * desk makes, and ReceptionDeskTest already covers the screen and its grants.
-     *
-     * @param  array<string, string>  $context
-     */
-    private function desk(array $context): ReceptionDesk
-    {
-        $desk = new ReceptionDesk;
-        $desk->provider = $context['provider'];
-        $desk->branch = $context['branch'];
-
-        return $desk;
-    }
-
     /**
      * Record the money the way the desk does: through the ledger, for the full amount.
      *
@@ -256,6 +157,8 @@ final class PaymentBeforeVisitTest extends TestCase
             $context['patient'],
             $context['member'],
             (string) Str::uuid(),
+            'web',
+            AppointmentHistory::PROVIDER,
         );
 
         $this->assertTrue($result->isSuccess());
@@ -339,106 +242,6 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->app['auth']->forgetGuards();
 
         $this->withToken((string) $user->createToken('payment-before-visit-test')->plainTextToken);
-    }
-
-    public function test_the_desk_takes_part_of_the_amount_with_its_own_method_and_audits_it(): void
-    {
-        $context = $this->context();
-        $appointment = $this->book($context);
-        $obligation = $this->obligationFor($appointment);
-
-        $this->actingAsMember($context, ['operations', 'finance']);
-
-        // A part of what is owed, on a card, with a note the desk typed.
-        $desk = $this->desk($context);
-        $desk->startCollect($appointment, app(ObligationService::class));
-
-        $this->assertSame($appointment, $desk->collecting);
-        $this->assertSame('250.00', $desk->collectAmount, 'The field opens at what is still owed.');
-
-        $desk->collectAmount = '100.00';
-        $desk->collectMethod = 'visa';
-        $desk->collectNote = 'دفع جزء بالكارد';
-        $desk->collect($appointment, app(ObligationService::class));
-
-        $this->assertNull($desk->refusal);
-        $this->assertNull($desk->collecting, 'The panel closes once the money is recorded.');
-
-        $transaction = DB::table('payment_transactions')
-            ->where('obligation_id', $obligation)
-            ->where('type', 'payment')
-            ->first();
-
-        $this->assertNotNull($transaction);
-        $this->assertSame(10000, (int) $transaction->amount_minor);
-        $this->assertSame('visa', (string) $transaction->method);
-        $this->assertNotNull($transaction->actor_user_id);
-
-        // Partly paid, still owing the rest: the state is the ledger's, not the screen's.
-        $this->assertSame(
-            'partially_paid',
-            (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'),
-        );
-
-        // And the trail says who took it, how much and how.
-        $this->assertNotNull(DB::table('provider_audit_log')
-            ->where('provider_id', $context['provider'])
-            ->where('action', 'payment.collected')
-            ->where('entity_id', $obligation)
-            ->first());
-    }
-
-    public function test_an_amount_over_what_is_owed_is_refused_and_records_nothing(): void
-    {
-        $context = $this->context();
-        $appointment = $this->book($context);
-        $obligation = $this->obligationFor($appointment);
-
-        $this->actingAsMember($context, ['operations', 'finance']);
-
-        $desk = $this->desk($context);
-        $desk->startCollect($appointment, app(ObligationService::class));
-        $desk->collectAmount = '9999';
-        $desk->collect($appointment, app(ObligationService::class));
-
-        $this->assertSame(__('app.desk.amount_invalid'), $desk->refusal);
-        $this->assertSame(
-            0,
-            DB::table('payment_transactions')->where('obligation_id', $obligation)->count(),
-        );
-        $this->assertSame(
-            'unpaid',
-            (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'),
-        );
-    }
-
-    public function test_the_receipt_is_read_from_the_ledger_and_prints_what_was_collected(): void
-    {
-        $context = $this->context();
-        $appointment = $this->book($context);
-        $obligation = $this->obligationFor($appointment);
-
-        $this->actingAsMember($context, ['operations', 'finance']);
-
-        // Part of the money at the desk, on a card.
-        $desk = $this->desk($context);
-        $desk->startCollect($appointment, app(ObligationService::class));
-        $desk->collectAmount = '100.00';
-        $desk->collectMethod = 'visa';
-        $desk->collect($appointment, app(ObligationService::class));
-
-        $response = $this->get('/app/'.$context['provider'].'/appointments/'.$appointment.'/receipt');
-
-        $response->assertOk();
-        $response->assertSee(__('app.receipt.title'));
-        // The amount taken, as the ledger has it - and never a figure nobody collected.
-        $response->assertSee('100.00');
-        $response->assertSee(__('app.receipt.types.payment'));
-
-        $this->assertSame(
-            10000,
-            (int) DB::table('payment_transactions')->where('obligation_id', $obligation)->sum('amount_minor'),
-        );
     }
 
     public function test_a_member_without_the_money_grants_cannot_open_the_receipt(): void

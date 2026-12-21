@@ -16,125 +16,125 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-    215▕     {
-  ➜ 216▕         $desk = new ReceptionDesk;
-    217▕         $desk->provider = $context['provider'];
-    218▕         $desk->branch = $context['branch'];
-    219▕ 
-    220▕         return $desk;
 
-  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
-  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m174[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a member without th… [41;1m Error [49;22m  
-[39;1m  Class "Tests\Feature\ReceptionDesk" not found[39;22m
-
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
-    212▕      * @param  array<string, string>  $context
-    213▕      */
-    214▕     private function desk(array $context): ReceptionDesk
-    215▕     {
-  ➜ 216▕         $desk = new ReceptionDesk;
-    217▕         $desk->provider = $context['provider'];
-    218▕         $desk->branch = $context['branch'];
-    219▕ 
-    220▕         return $desk;
-
-  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
-  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m196[39;22m
+  at [32mtests/Feature/DoctorStatsTest.php[39m:[32m180[39m
+    176▕         ]);
+    177▕ 
+    178▕         $this->actingAs(User::query()->findOrFail($userId));
+    179▕ 
+  ➜ 180▕         $this->get('/app/stats/'.$context['provider'])->assertOk()->assertSee(__('app.stats.title'));
+    181▕     }
+    182▕ 
+    183▕     public function test_a_doctor_sees_their_own_figures_and_a_stranger_is_refused(): void
+    184▕     {
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m the desk takes part… [41;1m Error [49;22m  
-[39;1m  Class "Tests\Feature\ReceptionDesk" not found[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\DoctorStatsTest[22m [90m>[39m a doctor sees their own figures a…   
+[39;1m  Expected response status code [200] but received 404.
+Failed asserting that 404 is identical to 200.[39;22m
 
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
-    212▕      * @param  array<string, string>  $context
-    213▕      */
-    214▕     private function desk(array $context): ReceptionDesk
-    215▕     {
-  ➜ 216▕         $desk = new ReceptionDesk;
-    217▕         $desk->provider = $context['provider'];
-    218▕         $desk->branch = $context['branch'];
-    219▕ 
-    220▕         return $desk;
-
-  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
-  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m353[39;22m
+  at [32mtests/Feature/DoctorStatsTest.php[39m:[32m190[39m
+    186▕ 
+    187▕         $doctorUserId = (string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id');
+    188▕         $this->actingAs(User::query()->findOrFail($doctorUserId));
+    189▕ 
+  ➜ 190▕         $this->get('/app/stats/'.$context['provider'])->assertOk()->assertSee(__('app.stats.title'));
+    191▕ 
+    192▕         $this->app['auth']->guard('web')->logout();
+    193▕         $this->actingAs(User::query()->findOrFail($this->makeUser()));
+    194▕
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m an amount over what… [41;1m Error [49;22m  
-[39;1m  Class "Tests\Feature\ReceptionDesk" not found[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\EndpointPerformanceTest[22m [90m>[39m the main endpoints stay w…   
+[39;1m  Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.[39;22m
 
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
-    212▕      * @param  array<string, string>  $context
-    213▕      */
-    214▕     private function desk(array $context): ReceptionDesk
-    215▕     {
-  ➜ 216▕         $desk = new ReceptionDesk;
-    217▕         $desk->provider = $context['provider'];
-    218▕         $desk->branch = $context['branch'];
-    219▕ 
-    220▕         return $desk;
+  at [32mtests/Feature/EndpointPerformanceTest.php[39m:[32m78[39m
+     74▕ 
+     75▕         $this->actingAsMember(['member' => $context['record_doctor_user']]);
+     76▕ 
+     77▕         $this->measure('medical_record.read', function () use ($context): void {
+  ➜  78▕             $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['record_appointment'].'/medical-record')->assertOk();
+     79▕         });
+     80▕ 
+     81▕         $this->measure('attachments.list', function () use ($context): void {
+     82▕             $this->getJson('/api/v1/providers/'.$context['provider'].'/medical-records/'.$context['record'].'/attachments')->assertOk();
 
-  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
-  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m399[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m the receipt is read… [41;1m Error [49;22m  
-[39;1m  Class "Tests\Feature\ReceptionDesk" not found[39;22m
-
-  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
-    212▕      * @param  array<string, string>  $context
-    213▕      */
-    214▕     private function desk(array $context): ReceptionDesk
-    215▕     {
-  ➜ 216▕         $desk = new ReceptionDesk;
-    217▕         $desk->provider = $context['provider'];
-    218▕         $desk->branch = $context['branch'];
-    219▕ 
-    220▕         return $desk;
-
-  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
-  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m424[39;22m
+  [33m1   [39m[39;1mtests/Feature/EndpointPerformanceTest.php[39;22m:[39;1m141[39;22m
+  [33m2   [39m[39;1mtests/Feature/EndpointPerformanceTest.php[39;22m:[39;1m77[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Security\ClinicalPrivacyTest[22m [90m>[39m a clinic admi… [41;1m Error [49;22m  
-[39;1m  Call to undefined method Tests\Feature\Security\ClinicalPrivacyTest::context()[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\LocalesTest[22m [90m>[39m the arabic…  [41;1m InvalidArgumentException [49;22m  
+[39;1m  View [components.layouts.guest] not found.[39;22m
 
-  at [32mtests/Feature/Security/ClinicalPrivacyTest.php[39m:[32m34[39m
-     30▕     private const EVERY_CAPABILITY = ['operations', 'finance', 'clinical', 'reports', 'staff'];
-     31▕ 
-     32▕     public function test_a_clinic_admin_holding_every_capability_is_refused_the_note_on_the_api(): void
-     33▕     {
-  ➜  34▕         $context = $this->context();
-     35▕ 
-     36▕         $this->authenticate($context['doctor_user']);
-     37▕         $this->postJson($this->recordPath($context), ['diagnosis' => 'Acute pharyngitis'])->assertCreated();
-     38▕
+  at [32mvendor/laravel/framework/src/Illuminate/View/FileViewFinder.php[39m:[32m140[39m
+    136▕                 }
+    137▕             }
+    138▕         }
+    139▕ 
+  ➜ 140▕         throw new InvalidArgumentException("View [{$name}] not found.");
+    141▕     }
+    142▕ 
+    143▕     /**
+    144▕      * Get an array of possible view files.
 
-  [33m1   [39m[39;1mtests/Feature/Security/ClinicalPrivacyTest.php[39;22m:[39;1m34[39;22m
+      [2m+4 vendor frames [22m
+  [33m5   [39m[39;1mtests/Feature/LocalesTest.php[39;22m:[39;1m47[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Security\ClinicalPrivacyTest[22m [90m>[39m the patient r… [41;1m Error [49;22m  
-[39;1m  Call to undefined method Tests\Feature\Security\ClinicalPrivacyTest::context()[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\LocalesTest[22m [90m>[39m the english… [41;1m InvalidArgumentException [49;22m  
+[39;1m  View [components.layouts.guest] not found.[39;22m
 
-  at [32mtests/Feature/Security/ClinicalPrivacyTest.php[39m:[32m58[39m
-     54▕     }
-     55▕ 
-     56▕     public function test_the_patient_reads_their_own_record_and_cannot_write_it(): void
-     57▕     {
-  ➜  58▕         $context = $this->context();
-     59▕ 
-     60▕         $this->authenticate($context['doctor_user']);
-     61▕         $this->postJson($this->recordPath($context), ['diagnosis' => 'Acute pharyngitis'])->assertCreated();
-     62▕
+  at [32mvendor/laravel/framework/src/Illuminate/View/FileViewFinder.php[39m:[32m140[39m
+    136▕                 }
+    137▕             }
+    138▕         }
+    139▕ 
+  ➜ 140▕         throw new InvalidArgumentException("View [{$name}] not found.");
+    141▕     }
+    142▕ 
+    143▕     /**
+    144▕      * Get an array of possible view files.
 
-  [33m1   [39m[39;1mtests/Feature/Security/ClinicalPrivacyTest.php[39;22m:[39;1m58[39;22m
+      [2m+4 vendor frames [22m
+  [33m5   [39m[39;1mtests/Feature/LocalesTest.php[39;22m:[39;1m56[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\NotificationBadgeTest[22m [90m>[39m the badge counts only what…    
+[39;1m  Expected response status code [200] but received 404.
+Failed asserting that 404 is identical to 200.[39;22m
+
+  at [32mtests/Feature/NotificationBadgeTest.php[39m:[32m65[39m
+     61▕ 
+     62▕         $this->actingAs(User::query()->findOrFail($userId));
+     63▕ 
+     64▕         $this->get('/app/notifications')
+  ➜  65▕             ->assertOk()
+     66▕             ->assertSee(__('app.notifications.unread_count', ['count' => Display::number(1)]));
+     67▕     }
+     68▕ }
+     69▕
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeRefusalTest[22m [90m>[39m the…  [41;1m AssertionFailedError [49;22m  
+[39;1m  The door never named the hourly limit; it answered: , , , , , , , , , , ,[39;22m
+
+  at [32mtests/Feature/PatientCodeRefusalTest.php[39m:[32m71[39m
+     67▕                 return;
+     68▕             }
+     69▕         }
+     70▕ 
+  ➜  71▕         $this->fail('The door never named the hourly limit; it answered: '.implode(', ', array_map(
+     72▕             static fn (mixed $reason): string => (string) $reason,
+     73▕             $reasons,
+     74▕         )));
+     75▕     }
+
+  [33m1   [39m[39;1mtests/Feature/PatientCodeRefusalTest.php[39;22m:[39;1m71[39;22m
 
 
-  [90mTests:[39m    [31;1m27 failed[39;22m[90m,[39m[39m [39m[32;1m512 passed[39;22m[90m (2270 assertions)[39m
-  [90mDuration:[39m [39m24.27s[39m
+  [90mTests:[39m    [31;1m10 failed[39;22m[90m,[39m[39m [39m[32;1m523 passed[39;22m[90m (2304 assertions)[39m
+  [90mDuration:[39m [39m31.92s[39m
 
 === smoke log (tail) ===
 no smoke log

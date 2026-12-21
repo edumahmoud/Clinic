@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -122,10 +123,10 @@ final class MarketplaceApiTest extends TestCase
         $context = $this->context();
         $service = app(BookingService::class);
 
-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1');
+        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1', 'web', AppointmentHistory::PROVIDER);
         $this->makeSchedule($context['provider'], $context['offering'], 1);
         $secondSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-04 09:00:00');
-        $second = $service->book($context['provider'], $secondSlot, $this->makePatient(), $context['member'], 'key-2');
+        $second = $service->book($context['provider'], $secondSlot, $this->makePatient(), $context['member'], 'key-2', 'web', AppointmentHistory::PROVIDER);
 
         // CF- plus six characters from an alphabet with no I, O, 0 or 1.
         $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $first->reference);
@@ -138,7 +139,7 @@ final class MarketplaceApiTest extends TestCase
         );
 
         // A replay reports the same reference, not a new one.
-        $replay = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1');
+        $replay = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1', 'web', AppointmentHistory::PROVIDER);
         $this->assertTrue($replay->replayed);
         $this->assertSame($first->reference, $replay->reference);
     }

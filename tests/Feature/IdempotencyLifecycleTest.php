@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -30,8 +31,8 @@ final class IdempotencyLifecycleTest extends TestCase
         $context = $this->context();
         $service = app(BookingService::class);
 
-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-live');
-        $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-live');
+        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-live', 'web', AppointmentHistory::PROVIDER);
+        $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-live', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($first->isSuccess());
         $this->assertTrue($second->replayed);
@@ -44,14 +45,14 @@ final class IdempotencyLifecycleTest extends TestCase
         $context = $this->context();
         $service = app(BookingService::class);
 
-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-expired');
+        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-expired', 'web', AppointmentHistory::PROVIDER);
         $this->assertTrue($first->isSuccess());
 
         // The window closes.
         DB::table('booking_idempotency_records')->update(['expires_at' => now()->subMinute()]);
 
         $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-11-11 09:00:00');
-        $second = $service->book($context['provider'], $otherSlot, $context['patient'], $context['actor'], 'key-expired');
+        $second = $service->book($context['provider'], $otherSlot, $context['patient'], $context['actor'], 'key-expired', 'web', AppointmentHistory::PROVIDER);
 
         // Not a replay: a new booking, and the dead record was replaced rather than
         // blocking the insert on the unique key.
@@ -69,7 +70,7 @@ final class IdempotencyLifecycleTest extends TestCase
     public function test_the_prune_command_removes_expired_records_only(): void
     {
         $context = $this->context();
-        (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-old');
+        (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-old', 'web', AppointmentHistory::PROVIDER);
 
         DB::table('booking_idempotency_records')->update(['expires_at' => now()->subDay()]);
 
@@ -131,7 +132,7 @@ final class IdempotencyLifecycleTest extends TestCase
             ]);
         });
 
-        $result = (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-race');
+        $result = (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-race', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($result->replayed);
         $this->assertTrue($result->isSuccess());

@@ -29,7 +29,7 @@ final class PatientCancellationApiTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
             ->assertOk()
-            ->assertJsonPath('status', 'cancelled');
+            ->assertJsonPath('status', 'cancelled_by_patient');
 
         $this->assertSame('cancelled_by_patient', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
     }

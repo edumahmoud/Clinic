@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Concurrency;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -50,8 +51,7 @@ final class CrossBranchGuardTest extends TestCase
         DB::statement('set session innodb_lock_wait_timeout = 1');
 
         $blocked = (app(BookingService::class))->book(
-            $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai'
-        );
+            $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai', 'web', AppointmentHistory::PROVIDER);
 
         // It waited on the row the other session holds, so the key is timezone-free.
         $this->assertFalse($blocked->isSuccess());
@@ -63,13 +63,11 @@ final class CrossBranchGuardTest extends TestCase
         // With the row free the same booking goes through, and the second, overlapping
         // booking is refused by the occupancy check even though its local day differs.
         $dubai = (app(BookingService::class))->book(
-            $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai'
-        );
+            $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai', 'web', AppointmentHistory::PROVIDER);
         $this->assertTrue($dubai->isSuccess(), 'dubai booking refused: '.$dubai->reason);
 
         $overlapping = (app(BookingService::class))->book(
-            $seeded['provider'], $cairoSlot, $seeded['patient'], $seeded['actor'], 'key-cairo'
-        );
+            $seeded['provider'], $cairoSlot, $seeded['patient'], $seeded['actor'], 'key-cairo', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertFalse($overlapping->isSuccess());
         $this->assertSame('slot_unavailable', $overlapping->status);
@@ -88,8 +86,7 @@ final class CrossBranchGuardTest extends TestCase
         $slot = $this->addSlot($pdo, $seeded, $seeded['branch'], $seeded['offering'], '2027-05-04 23:30:00', '2027-05-05 00:30:00');
 
         $result = (app(BookingService::class))->book(
-            $seeded['provider'], $slot, $seeded['patient'], $seeded['actor'], 'key-midnight'
-        );
+            $seeded['provider'], $slot, $seeded['patient'], $seeded['actor'], 'key-midnight', 'web', AppointmentHistory::PROVIDER);
 
         $this->assertTrue($result->isSuccess(), 'booking refused: '.$result->reason);
 

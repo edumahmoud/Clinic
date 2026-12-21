@@ -106,7 +106,9 @@ final class PatientAppointmentController extends Controller
     }
 
     /**
-     * The patient's own cancellation: refused inside the six hours before the visit.
+     * The patient's own cancellation. It is never refused for its timing: inside the
+     * window it goes through and is recorded as late. The answer carries the appointment's
+     * own resulting status, so the app and the row agree.
      */
     public function cancel(Request $request, string $appointment, PatientCancellation $cancellation): JsonResponse
     {
@@ -115,7 +117,7 @@ final class PatientAppointmentController extends Controller
         $result = $cancellation->cancel($user, $appointment);
 
         if ($result->isSuccess()) {
-            return response()->json(['status' => 'cancelled', 'appointment_id' => $appointment]);
+            return response()->json(['status' => $result->status, 'appointment_id' => $appointment]);
         }
 
         $status = $result->reason === 'appointment_not_found' ? 404 : 422;

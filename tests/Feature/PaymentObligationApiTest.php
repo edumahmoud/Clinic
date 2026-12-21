@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -321,6 +322,8 @@ final class PaymentObligationApiTest extends TestCase
             $patientId ?? $context['patient'],
             $context['member'],
             (string) Str::uuid(),
+            'web',
+            AppointmentHistory::PROVIDER,
         );
 
         return (string) $result->appointmentId;

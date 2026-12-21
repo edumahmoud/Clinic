@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -144,7 +145,7 @@ final class ProviderCapabilityTest extends TestCase
         $patient = $this->makePatient();
         $bookedBy = $this->makeUser();
 
-        $result = (app(BookingService::class))->book($provider, $slot, $patient, $bookedBy, (string) Str::uuid());
+        $result = (app(BookingService::class))->book($provider, $slot, $patient, $bookedBy, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
         $appointmentId = (string) $result->appointmentId;
 
         $this->assertSame(

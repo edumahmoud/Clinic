@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -161,7 +162,7 @@ final class CheckInCodeTest extends TestCase
         $patientUser = $this->makeUser();
         DB::table('patients')->where('id', $patient)->update(['user_id' => $patientUser]);
 
-        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $staff, (string) Str::uuid());
+        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $staff, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
 
         return [
             'provider' => $provider,

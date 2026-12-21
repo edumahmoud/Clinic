@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Scheduling\Availability;
 use App\Scheduling\SlotGenerator;
@@ -102,7 +103,7 @@ final class ScheduleVersionTest extends TestCase
         // Even with the row forced back to open, the booking path knows the week is gone.
         DB::table('appointment_slots')->where('id', $stale)->update(['status' => 'open']);
 
-        $result = (app(BookingService::class))->book($context['provider'], $stale, $context['patient'], $context['staff'], (string) Str::uuid());
+        $result = (app(BookingService::class))->book($context['provider'], $stale, $context['patient'], $context['staff'], (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
 
         $this->assertFalse($result->isSuccess());
         $this->assertSame('slot_not_open', $result->reason);

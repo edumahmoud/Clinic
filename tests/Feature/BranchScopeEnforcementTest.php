@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -95,7 +96,7 @@ final class BranchScopeEnforcementTest extends TestCase
         $patient = $this->makePatient();
         $member = $this->makeUser();
 
-        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $member, (string) Str::uuid());
+        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $member, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
         $appointmentId = (string) $booking->appointmentId;
 
         $obligation = (string) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('id');

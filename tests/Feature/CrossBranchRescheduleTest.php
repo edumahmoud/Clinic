@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Booking\AppointmentHistory;
 use App\Booking\BookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ final class CrossBranchRescheduleTest extends TestCase
         $patient = $this->makePatient();
         $actor = $this->makeUser();
 
-        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid());
+        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
         $this->assertTrue($booked->isSuccess());
 
         $appointmentId = (string) $booked->appointmentId;
@@ -94,7 +95,7 @@ final class CrossBranchRescheduleTest extends TestCase
 
         $patient = $this->makePatient();
         $actor = $this->makeUser();
-        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid());
+        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
 
         $moved = (app(BookingService::class))->reschedule($provider, (string) $booked->appointmentId, $inconsistent, $actor, 'provider');
 
