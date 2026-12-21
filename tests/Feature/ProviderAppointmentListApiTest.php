@@ -134,6 +134,43 @@ final class ProviderAppointmentListApiTest extends TestCase
     /**
      * @return array{provider: string, branch: string, doctor: string, offering: string, patient: string, user: string}
      */
+    public function test_a_doctor_reads_only_their_own_visits_whatever_the_parameter_says(): void
+    {
+        $context = $this->context();
+
+        // A second doctor at the same centre, with a visit of their own.
+        $otherDoctorUser = $this->makeUser();
+        $otherDoctor = $this->makeDoctorProfile($otherDoctorUser);
+        $otherOffering = $this->makeOffering($context['provider'], $context['branch'], $otherDoctor, $this->makeService($context['provider']));
+        $this->makeAppointment(
+            $context['provider'],
+            $context['branch'],
+            $otherOffering,
+            $otherDoctor,
+            $this->makePatient(),
+            null,
+            '2027-02-03 09:00:00',
+            '2027-02-03 09:30:00',
+        );
+
+        // The visit's own doctor, holding the operations grant the desk holds: being on
+        // the staff list is not the question the list answers for them.
+        $membership = $this->makeMembership($context['provider'], $context['doctor_user']);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'operations');
+        $this->authenticate($context['doctor_user']);
+
+        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments');
+
+        $response->assertOk();
+        $response->assertJsonCount(1, 'data');
+        $response->assertJsonPath('data.0.doctor_profile_id', $context['doctor']);
+
+        // Naming the other doctor is refused, not quietly ignored.
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?doctor='.$otherDoctor)
+            ->assertForbidden()
+            ->assertJsonPath('reason', 'doctor_scope_forbidden');
+    }
+
     private function context(): array
     {
         $provider = $this->makeProvider();
@@ -165,6 +202,7 @@ final class ProviderAppointmentListApiTest extends TestCase
             'provider' => $provider,
             'branch' => $branch,
             'doctor' => $doctor,
+            'doctor_user' => $doctorUser,
             'offering' => $offering,
             'patient' => $patient,
             'user' => $user,

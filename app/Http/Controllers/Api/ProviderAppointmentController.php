@@ -41,16 +41,41 @@ final class ProviderAppointmentController extends Controller
         $user = $this->user($request);
         $access = new ProviderAccess((string) $user->id);
 
+        // A doctor reads their own visits, and only their own: the list is the clinic's,
+        // and being on the clinic's staff does not make a doctor the clinic. A supervisor
+        // keeps the whole provider. Anyone else who is a doctor here is scoped to their
+        // own profile whatever the client asked for, and naming another doctor is refused
+        // rather than quietly ignored - a filter that answers a different question than
+        // the one it was asked is how a doctor ends up reading another doctor's patients.
+        $ownProfile = DB::table('doctor_profiles')
+            ->where('provider_id', $provider)
+            ->where('user_id', (string) $user->id)
+            ->value('id');
+
+        $isSupervisor = $access->hasRole($provider, 'provider_supervisor');
+        $scopedToSelf = $ownProfile !== null && ! $isSupervisor;
+
+        if ($scopedToSelf) {
+            if (is_string($doctor) && $doctor !== '' && $doctor !== (string) $ownProfile) {
+                return response()->json(['reason' => 'doctor_scope_forbidden'], 403);
+            }
+
+            $doctor = (string) $ownProfile;
+        }
+
         // A member whose `operations` grant is branch-scoped reads one branch at a
         // time: without a branch the list would show branches they cannot work in.
         // The payload carries the branch, so the question is about that branch: a
         // provider-wide member may ask for any of them, and a branch-scoped one only for
         // the branch the grant names. Naming no branch stays the provider-wide read.
+        // A doctor reading their own visits has already been narrowed to themselves, so
+        // the operations grant the desk holds is not asked of them.
         if (is_string($branch) && $branch !== '') {
             if (! $access->mayActOnBranch($provider, 'operations', $branch)) {
                 return response()->json(['reason' => 'branch_scope_forbidden'], 403);
             }
-        } elseif (! $access->hasRole($provider, 'provider_supervisor')
+        } elseif (! $scopedToSelf
+            && ! $isSupervisor
             && ! $access->hasCapability($provider, 'operations')) {
             return response()->json(['reason' => 'branch_scope_required'], 403);
         }

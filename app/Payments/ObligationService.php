@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Payments;
 
+use App\Audit\AuditLog;
 use App\Booking\DatabaseErrors;
 use App\Notifications\Outbox;
 use App\Notifications\Recipients;
@@ -188,6 +189,34 @@ final class ObligationService
                     $this->history($providerId, $obligationId, $state, $next, $actorUserId, $reason, $keyHash);
                 }
 
+                // Who took what, when and how: the ledger says the money moved, this
+                // says the person who moved it. It is written here rather than in a
+                // controller so every path that takes money leaves the same trail -
+                // the API, the desk, and anything built on top of them later.
+                $branchId = DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', (string) $row['appointment_id'])
+                    ->value('branch_id');
+
+                (new AuditLog)->record(
+                    $providerId,
+                    $actorUserId,
+                    null,
+                    $type === self::PAYMENT ? 'payment.collected' : 'payment.refunded',
+                    'payment_obligation',
+                    $obligationId,
+                    ['state' => $state],
+                    [
+                        'appointment_id' => (string) $row['appointment_id'],
+                        'amount_minor' => $amountMinor,
+                        'currency' => (string) $row['currency'],
+                        'method' => $method,
+                        'reason' => $reason,
+                        'state' => $next,
+                    ],
+                    $branchId === null ? null : (string) $branchId,
+                );
+
                 $this->notifyLedgerEntry($providerId, $row, $type, $amountMinor, $next);
 
                 return new PaymentOutcome($next, $obligationId);
@@ -281,6 +310,23 @@ final class ObligationService
                 ->update(['state' => 'void', 'updated_at' => $now]);
 
             $this->history($providerId, $obligationId, $state, 'void', $actorUserId, $reason, null);
+
+            $branchId = DB::table('appointments')
+                ->where('provider_id', $providerId)
+                ->where('id', (string) $row['appointment_id'])
+                ->value('branch_id');
+
+            (new AuditLog)->record(
+                $providerId,
+                $actorUserId,
+                null,
+                'payment.voided',
+                'payment_obligation',
+                $obligationId,
+                ['state' => $state],
+                ['reason' => $reason, 'state' => 'void'],
+                $branchId === null ? null : (string) $branchId,
+            );
 
             return new PaymentOutcome('void', $obligationId);
         });

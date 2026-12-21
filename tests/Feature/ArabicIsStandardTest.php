@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Web\LocaleController;
+use App\Http\Middleware\SetLocale;
 use Tests\TestCase;
 
 /**
@@ -57,8 +59,9 @@ final class ArabicIsStandardTest extends TestCase
     {
         $this->assertDirectoryDoesNotExist(lang_path('ar-EG'));
 
-        $this->assertSame(['ar', 'en'], AccountSettings::LOCALES);
-
-        $this->assertStringNotContainsString('ar-EG', (string) file_get_contents(base_path('resources/views/components/shell.blade.php')));
+        // The two languages the product offers, in the one place that decides it now that
+        // the screens live outside this application.
+        $this->assertSame(['ar', 'en'], SetLocale::SUPPORTED);
+        $this->assertSame(['ar', 'en'], LocaleController::SUPPORTED);
     }
 }

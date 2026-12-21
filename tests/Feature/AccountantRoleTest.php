@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Authorization\ProviderAccess;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -48,29 +47,12 @@ final class AccountantRoleTest extends TestCase
         return $userId;
     }
 
-    public function test_an_accountant_opens_the_money_screen(): void
+    public function test_an_accountant_is_read_only_on_the_providers_money(): void
     {
         $provider = $this->makeProvider();
-        $branch = $this->makeBranch($provider);
         $userId = $this->accountant($provider);
-
-        $this->actingAs(User::query()->findOrFail($userId))
-            ->get('/app/finance/'.$provider)
-            ->assertOk();
 
         $this->assertTrue((new ProviderAccess($userId))->isReadOnly($provider));
-        $this->assertTrue($branch !== '');
-    }
-
-    public function test_an_accountant_cannot_open_the_desk(): void
-    {
-        $provider = $this->makeProvider();
-        $branch = $this->makeBranch($provider);
-        $userId = $this->accountant($provider);
-
-        $this->actingAs(User::query()->findOrFail($userId))
-            ->get('/app/desk/'.$provider.'/'.$branch)
-            ->assertForbidden();
     }
 
     public function test_a_supervisor_is_not_read_only(): void

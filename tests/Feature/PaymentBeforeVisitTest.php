@@ -305,6 +305,14 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->assertSame(10000, (int) $transaction->amount_minor);
         $this->assertSame('card', (string) $transaction->method);
         $this->assertNotNull($transaction->actor_user_id);
+
+        // And the trail says who took it, how much and how - written by the service, so
+        // the API, the desk and anything built on them leave the same row.
+        $this->assertNotNull(DB::table('provider_audit_log')
+            ->where('provider_id', $context['provider'])
+            ->where('action', 'payment.collected')
+            ->where('entity_id', $obligation)
+            ->first());
     }
 
     public function test_an_amount_over_what_is_owed_is_refused_and_records_nothing(): void
