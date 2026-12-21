@@ -1,7 +1,11 @@
 name: apply-clinicflow-patch
 
 # Applies one patch to one branch, runs the checks that branch's work needs, and
-# pushes only when they pass.
+# pushes only when they pass - all in this one job, on the tree the patch made.
+# Green means: the patch was there, it applied, the suite ran on the result, and the
+# result was pushed. There is no path where a run reports green for a tree nobody sees:
+# a missing or half-uploaded patch fails at the first step, a patch that changes nothing
+# fails, a patch run with no suite fails, and a run that commits nothing fails.
 #
 # The work this carries was written somewhere with no git credential for this
 # repository, so a patch file is the only way in. What to do is read from
@@ -20,6 +24,9 @@ on:
 
 permissions:
   contents: write
+  # A run that carries a workflow change has to be allowed to push it: GitHub refuses a
+  # push that touches .github/workflows from a token without this.
+  workflows: write
 
 jobs:
   apply:
@@ -68,9 +75,50 @@ jobs:
               run = json.load(handle)
           for key in ('target_branch', 'patch_file', 'commit_message', 'push_branch'):
               print(key + '=' + str(run.get(key, '')))
-          for key in ('php_checks', 'mobile_checks', 'cleanup'):
+          for key in ('php_checks', 'mobile_checks', 'cleanup', 'sweep_patches'):
               print(key + '=' + ('true' if run.get(key) else 'false'))
           PY
+
+      - name: Check the run can be carried out
+        # A run must say what it changes, and the thing it names must be there. A missing
+        # patch stops the run here, at the top, instead of running on to a tree that never
+        # carried the change and a diagnosis that describes nothing.
+        run: |
+          set -euo pipefail
+          patch="${{ steps.params.outputs.patch_file }}"
+          sweep="${{ steps.params.outputs.sweep_patches }}"
+          if [ -z "$patch" ] && [ "$sweep" != 'true' ] && [ "${{ steps.params.outputs.cleanup }}" != 'true' ]; then
+            echo "This run names no patch, no sweep and no cleanup: there is nothing it could change." >&2
+            exit 1
+          fi
+          if [ -n "$patch" ]; then
+            if [ "${{ steps.params.outputs.php_checks }}" != 'true' ] && [ "${{ steps.params.outputs.mobile_checks }}" != 'true' ]; then
+              echo "A patch that changes the tree must run a suite; this run has php_checks and mobile_checks both off." >&2
+              exit 1
+            fi
+            git fetch --no-tags origin design/web-mockups
+            if git cat-file -e "origin/design/web-mockups:${patch}" 2>/dev/null; then
+              echo "The patch file is on the branch: $patch"
+            else
+              parts=$(git ls-tree --name-only origin/design/web-mockups | grep -E "^${patch}-[0-9]+[.]patch$" | sort -V || true)
+              if [ -z "$parts" ]; then
+                echo "Patch file missing: neither $patch nor any $patch-N.patch part is on design/web-mockups." >&2
+                exit 1
+              fi
+              # Numbered parts are one diff cut into uploads. A gap means an upload that
+              # never landed, and a joined diff with a hole in it is not the change.
+              expected=1
+              for part in $parts; do
+                n=$(echo "$part" | sed -E "s/^${patch}-([0-9]+)[.]patch$/\1/")
+                if [ "$n" != "$expected" ]; then
+                  echo "Patch parts are incomplete: expected ${patch}-${expected}.patch, found $part." >&2
+                  exit 1
+                fi
+                expected=$((expected + 1))
+              done
+              echo "The patch travels as $((expected - 1)) ordered parts."
+            fi
+          fi
 
       - name: Check out the target branch
         run: |
@@ -103,6 +151,17 @@ jobs:
             git apply --3way --binary --whitespace=nowarn /tmp/change.diff
           fi
           git status --short
+
+      - name: Assert the patch changed the tree
+        # Green has to mean the change is in the tree the checks ran on. A patch that
+        # applied to nothing is a run that reviewed the tree it was meant to replace.
+        if: ${{ steps.params.outputs.patch_file != '' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "The patch applied but changed nothing: the tree is exactly as it was." >&2
+            exit 1
+          fi
 
       - name: Set up PHP
         if: ${{ steps.params.outputs.php_checks == 'true' }}
@@ -179,6 +238,9 @@ jobs:
       - name: Smoke journey over HTTP
         if: ${{ steps.params.outputs.php_checks == 'true' }}
         run: |
+          # The pipe into tee hides the script's own exit code: without pipefail a smoke
+          # journey that failed every caller still reported success.
+          set -o pipefail
           php artisan serve --port=8000 >/tmp/serve.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && break; sleep 1; done
           BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh | tee /tmp/smoke.log
@@ -214,15 +276,15 @@ jobs:
           flutter test
 
       - name: Commit and push
-        if: ${{ steps.params.outputs.cleanup != 'true' }}
+        if: ${{ steps.params.outputs.patch_file != '' && steps.params.outputs.cleanup != 'true' }}
         run: |
           set -euo pipefail
           git config user.name "ClinicFlow agent"
           git config user.email "agent@clinicflow.local"
           git add -A
           if git diff --cached --quiet; then
-            echo "Nothing to commit."
-            exit 0
+            echo "The run named a patch and there is nothing to commit: refusing to report green." >&2
+            exit 1
           fi
           git commit -m "${{ steps.params.outputs.commit_message }}"
           target="${{ steps.params.outputs.push_branch }}"
@@ -238,6 +300,34 @@ jobs:
           done
           echo "Push kept failing." >&2
           exit 1
+
+      - name: Sweep the patch files out of the tree
+        # The patch files are how work gets in while there is no git credential. Once the
+        # work is in they are litter at the root of the branch that deploys, so they go in
+        # a commit of their own. This cannot affect a suite: nothing under app, tests or
+        # mobile is a .patch file.
+        if: ${{ steps.params.outputs.sweep_patches == 'true' }}
+        run: |
+          set -euo pipefail
+          git config user.name "ClinicFlow agent"
+          git config user.email "agent@clinicflow.local"
+          git rm -q --ignore-unmatch '*.patch'
+          if git diff --cached --quiet; then
+            echo "No patch files left to remove."
+            exit 0
+          fi
+          git commit -m "Remove the patch files from the root"
+          for attempt in 1 2 3; do
+            if git push origin "HEAD:design/web-mockups"; then
+              break
+            fi
+            echo "Push rejected; rebasing onto origin/design/web-mockups and retrying."
+            git fetch --no-tags origin design/web-mockups
+            git rebase "origin/design/web-mockups" || { git rebase --abort; exit 1; }
+          done
+          left=$(git ls-tree --name-only HEAD | grep -c '[.]patch$' || true)
+          echo "Patch files left at the root: $left"
+          [ "$left" = "0" ]
 
       - name: Write the diagnosis
         # Only a red run needs the file kept: a green run's numbers already travel with
