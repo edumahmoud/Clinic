@@ -145,7 +145,7 @@ final class ProviderAppointmentListApiTest extends TestCase
         $otherDoctorUser = $this->makeUser();
         $otherDoctor = $this->makeDoctorProfile($otherDoctorUser);
         $this->makeAffiliation($context['provider'], $otherDoctor, $context['branch']);
-        $otherOffering = $this->makeOffering($context['provider'], $context['branch'], $otherDoctor, $this->makeService($context['provider']));
+        $otherOffering = $this->makeOffering($context['provider'], $context['branch'], $otherDoctor, $context['service']);
         $this->makeAppointment(
             $context['provider'],
             $context['branch'],
@@ -212,6 +212,7 @@ final class ProviderAppointmentListApiTest extends TestCase
             'doctor' => $doctor,
             'doctor_user' => $doctorUser,
             'offering' => $offering,
+            'service' => $service,
             'patient' => $patient,
             'user' => $user,
         ];
