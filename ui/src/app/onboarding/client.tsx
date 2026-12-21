@@ -356,7 +356,7 @@ export default function OnboardingClient() {
         >
           <div>
             <label className="label" htmlFor="email">
-              البريد الإلكتروني
+              البريد الإلكتروني <span className="font-normal text-[#7c8a84]">(تدخل به من الآن)</span>
             </label>
             <input
               id="email"
@@ -371,9 +371,12 @@ export default function OnboardingClient() {
           </div>
 
           <div>
-            <label className="label" htmlFor="new-password">
-              كلمة المرور
-            </label>
+            <div className="mb-1.5 flex items-baseline justify-between gap-3">
+              <label className="label mb-0" htmlFor="new-password">
+                كلمة المرور
+              </label>
+              <span className="text-[11px] text-[#7c8a84]">12 حرفًا على الأقل</span>
+            </div>
             <div className="relative">
               <input
                 id="new-password"
@@ -395,7 +398,6 @@ export default function OnboardingClient() {
                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
             </div>
-            <p className="mt-1.5 text-[11.5px] text-[#7c8a84]">12 حرفًا على الأقل.</p>
           </div>
 
           <div>

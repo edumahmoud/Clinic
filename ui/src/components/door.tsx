@@ -5,8 +5,8 @@ import { ShieldCheck } from "lucide-react";
 /** The mark and the name, the same on every door. */
 export function BrandMark() {
   return (
-    <div className="mb-8 flex items-center gap-3">
-      <span className="relative grid size-12 place-items-center">
+    <div className="mb-8 flex items-center gap-4">
+      <span className="relative grid size-12 shrink-0 place-items-center">
         <span className="brand-ring absolute inset-0 rounded-[15px]" />
         <span className="absolute inset-[2.5px] rounded-[13px] bg-[#082a27]" />
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="relative">
@@ -14,7 +14,7 @@ export function BrandMark() {
           <circle cx="12" cy="12" r="8.4" stroke="#8ee6d1" strokeWidth="1.1" opacity=".4" />
         </svg>
       </span>
-      <div>
+      <div className="min-w-0">
         <p className="text-[19px] font-bold leading-none text-[#0b2321]">ClinicFlow</p>
         <p className="mt-1 text-[11.5px] text-[#7c8a84]">منصة إدارة العيادات</p>
       </div>
