@@ -148,7 +148,7 @@ final class WritePathPersistenceTest extends TestCase
             'capabilities' => ['clinical', 'booking'],
             // The clinic files the doctor under the number the syndicate gave them;
             // that is what makes the doctor's own profile exist.
-            'syndicate_number' => 'SYN-9911',
+            'syndicate_number' => '99112233',
         ])->assertCreated();
         $membership = (string) $added->json('membership_id');
 
@@ -261,7 +261,9 @@ final class WritePathPersistenceTest extends TestCase
         $photo = $this->show('after: account photo', 'user_photos', ['user_id' => $user], ['byte_size', 'mime_type', 'updated_at']);
         $this->assertGreaterThan(0, (int) $photo['byte_size']);
 
-        // What `auth/me` answers is what the header draws.
+        // What `auth/me` answers is what the header draws, on a request that resolves
+        // the account after the picture was written.
+        $this->app['auth']->forgetGuards();
         $me = $this->getJson('/api/v1/auth/me')->assertOk();
         $this->assertSame('محمود رمضان', $me->json('user.name'));
         $this->assertNotNull($me->json('user.photo_url'));

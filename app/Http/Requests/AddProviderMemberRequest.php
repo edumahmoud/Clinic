@@ -52,7 +52,9 @@ final class AddProviderMemberRequest extends FormRequest
             // A doctor arrives with the number the syndicate gave them and the
             // speciality the centre files them under; both are the doctor's, not the
             // member's, so they are written after the membership exists.
-            'syndicate_number' => ['nullable', 'string', 'max:40'],
+            // The syndicate number is a licence: four to sixty digits. Checked here so
+            // a typo is a field error the form can show, not a 500 from the registrar.
+            'syndicate_number' => ['nullable', 'string', 'digits_between:4,60'],
             'specialty_id' => ['nullable', 'uuid'],
         ];
     }
