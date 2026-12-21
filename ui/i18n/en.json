@@ -102,7 +102,10 @@
       "specialties": "Specialties",
       "availability": "Availability",
       "team": "Team",
-      "profile": "Centre details"
+      "profile": "Centre details",
+      "offers": "Offers",
+      "broadcast": "Broadcast",
+      "audit": "Audit log"
     },
     "member": {
       "suspend": "Suspend",
@@ -344,6 +347,66 @@
       "lab": "Lab",
       "imaging": "Imaging",
       "procedure": "Procedure"
+    }
+  },
+  "offers": {
+    "add": "Add an offer",
+    "empty": "No offers at this centre yet.",
+    "columns": {
+      "name": "Offer",
+      "value": "Value",
+      "period": "Period",
+      "used": "Used"
+    },
+    "form": {
+      "name": "Offer name",
+      "kind": "Discount kind",
+      "percent": "Percent",
+      "amount": "Amount",
+      "scope": "Scope",
+      "starts": "From",
+      "ends": "To",
+      "maxUses": "Maximum uses"
+    },
+    "kind": {
+      "percent": "Percent",
+      "amount": "Amount"
+    },
+    "scope": {
+      "all": "Whole centre",
+      "service": "Service",
+      "doctor": "Doctor",
+      "branch": "Branch"
+    }
+  },
+  "broadcast": {
+    "title": "A message to a group",
+    "intro": "The people are counted first; it is sent after you have seen the number.",
+    "audience": "Audience",
+    "audienceName": {
+      "all": "Everyone",
+      "patients": "Patients",
+      "doctors": "Doctors",
+      "staff": "Staff",
+      "appointments": "People with visits"
+    },
+    "count": "Count",
+    "countAction": "Count them",
+    "subject": "Subject",
+    "body": "Message",
+    "nobody": "Nobody is in this audience.",
+    "willReach": "This will reach {count} people.",
+    "confirm": "Send to {count} people",
+    "send": "Send ({count})",
+    "sent": "Sent to {count}."
+  },
+  "audit": {
+    "empty": "Nothing recorded yet.",
+    "total": "Total: {total}",
+    "columns": {
+      "when": "When",
+      "action": "Action",
+      "actor": "By"
     }
   }
 }

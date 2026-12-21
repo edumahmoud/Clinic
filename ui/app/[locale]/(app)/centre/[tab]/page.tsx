@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ApiForm, type FormField } from '@/components/api-form';
-import { CentreTabs } from '@/components/centre-tabs';
+import { CentreTabs, type CentreTab } from '@/components/centre-tabs';
+import { BroadcastComposer } from '@/components/broadcast-composer';
+import { Audit } from '@/app/[locale]/(app)/centre/audit-page';
+import { Offers } from '@/app/[locale]/(app)/centre/offers-page';
 import { MemberActions } from '@/components/member-actions';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
+import { capabilitiesOf } from '@/lib/capabilities';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import type {
   Branch,
@@ -17,7 +21,7 @@ import type {
   Specialty,
 } from '@/lib/types';
 
-const TABS = ['branches', 'services', 'specialties', 'availability', 'team', 'profile'] as const;
+const TABS = ['branches', 'services', 'specialties', 'availability', 'offers', 'broadcast', 'team', 'audit', 'profile'] as const;
 type Tab = (typeof TABS)[number];
 
 const money = (minor: number, currency: string, locale: Locale): string =>
@@ -408,10 +412,12 @@ export default async function CentrePage({
   const t = translator(locale);
 
   let provider: string | null = null;
+  let held: string[] = [];
 
   try {
     const membership = await membershipFor('staff');
     provider = membership?.provider_id ?? null;
+    held = membership === null ? [] : capabilitiesOf(membership);
   } catch (error) {
     const forbidden = error instanceof ApiError && (error.status === 401 || error.status === 403);
 
@@ -446,6 +452,12 @@ export default async function CentrePage({
         <Specialties provider={provider} t={t} />
       ) : active === 'availability' ? (
         <Availability provider={provider} locale={locale} t={t} offering={offering} day={day} />
+      ) : active === 'offers' ? (
+        <Offers provider={provider} locale={locale} />
+      ) : active === 'broadcast' ? (
+        <BroadcastComposer locale={locale} provider={provider} />
+      ) : active === 'audit' ? (
+        <Audit provider={provider} locale={locale} />
       ) : active === 'team' ? (
         <Team provider={provider} locale={locale} t={t} />
       ) : (
@@ -456,7 +468,7 @@ export default async function CentrePage({
 
     return (
       <div className="page">
-        <CentreTabs locale={locale} active={active} />
+        <CentreTabs locale={locale} active={active} held={held} />
         <ErrorPanel locale={locale} forbidden={forbidden} />
       </div>
     );
@@ -470,7 +482,7 @@ export default async function CentrePage({
           <p>{t('centre.intro')}</p>
         </div>
       </div>
-      <CentreTabs locale={locale} active={active} />
+      <CentreTabs locale={locale} active={active} held={held} />
       {body}
     </div>
   );

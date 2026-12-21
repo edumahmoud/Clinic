@@ -102,7 +102,10 @@
       "specialties": "التخصصات",
       "availability": "الإتاحة",
       "team": "الفريق",
-      "profile": "بيانات المركز"
+      "profile": "بيانات المركز",
+      "offers": "العروض",
+      "broadcast": "رسالة جماعية",
+      "audit": "سجل الحركة"
     },
     "member": {
       "suspend": "إيقاف",
@@ -344,6 +347,66 @@
       "lab": "تحليل",
       "imaging": "أشعة",
       "procedure": "إجراء"
+    }
+  },
+  "offers": {
+    "add": "إضافة عرض",
+    "empty": "لا عروض على المركز بعد.",
+    "columns": {
+      "name": "العرض",
+      "value": "القيمة",
+      "period": "المدة",
+      "used": "الاستخدام"
+    },
+    "form": {
+      "name": "اسم العرض",
+      "kind": "نوع الخصم",
+      "percent": "النسبة %",
+      "amount": "المبلغ",
+      "scope": "نطاق العرض",
+      "starts": "من",
+      "ends": "إلى",
+      "maxUses": "أقصى استخدام"
+    },
+    "kind": {
+      "percent": "نسبة",
+      "amount": "مبلغ"
+    },
+    "scope": {
+      "all": "كل المركز",
+      "service": "خدمة",
+      "doctor": "طبيب",
+      "branch": "فرع"
+    }
+  },
+  "broadcast": {
+    "title": "رسالة جماعية",
+    "intro": "تُحسب الناس أولًا، ثم تُرسل بعد أن ترى العدد.",
+    "audience": "الجمهور",
+    "audienceName": {
+      "all": "الجميع",
+      "patients": "المرضى",
+      "doctors": "الأطباء",
+      "staff": "الموظفون",
+      "appointments": "من لهم مواعيد"
+    },
+    "count": "العدد",
+    "countAction": "احسب العدد",
+    "subject": "العنوان",
+    "body": "النص",
+    "nobody": "لا أحد في هذا الجمهور.",
+    "willReach": "ستصل إلى {count} شخصًا.",
+    "confirm": "أرسل إلى {count} شخصًا",
+    "send": "إرسال ({count})",
+    "sent": "أُرسلت إلى {count}."
+  },
+  "audit": {
+    "empty": "لا حركة مسجّلة بعد.",
+    "total": "الإجمالي: {total}",
+    "columns": {
+      "when": "الوقت",
+      "action": "الإجراء",
+      "actor": "بواسطة"
     }
   }
 }

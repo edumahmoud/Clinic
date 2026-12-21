@@ -270,3 +270,4 @@ h1{font-size:26px;font-weight:600;line-height:1.25}
 .rowlink:hover{color:var(--teal)}
 .member-actions .act{margin-top:6px}
 .member-actions .form-ok,.member-actions .form-bad{margin-top:6px}
+.choice.confirm{margin:10px 0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
