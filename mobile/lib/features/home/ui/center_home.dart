@@ -57,7 +57,10 @@ class _CenterHomeState extends State<CenterHome> {
 
   /// The centre's specialties, which is what the row under the doctors shows.
   List<ProviderSpecialty> _specialties = const <ProviderSpecialty>[];
-  AppointmentView? _next;
+
+  /// Every upcoming visit, nearest first. The home shows them as a row of
+  /// cards the patient can swipe through; one visit is a single card.
+  List<AppointmentView> _upcoming = const <AppointmentView>[];
 
   @override
   void didChangeDependencies() {
@@ -117,14 +120,20 @@ class _CenterHomeState extends State<CenterHome> {
           .where((ClinicProvider p) => p.id == id)
           .toList();
 
-      AppointmentView? next;
-      if (upcoming.value.isNotEmpty) {
-        final Appointment first = upcoming.value.first;
-        next = await AppointmentPresenter(
-          scope.marketplace,
-          Localizations.localeOf(context).languageCode,
-        ).resolve(first);
-      }
+      // Nearest first, whatever order the API answered in, and each with the
+      // names the patient recognises.
+      final List<Appointment> sorted = <Appointment>[...upcoming.value]
+        ..sort(
+          (Appointment a, Appointment b) => a.startsAt.compareTo(b.startsAt),
+        );
+      final AppointmentPresenter presenter = AppointmentPresenter(
+        scope.marketplace,
+        Localizations.localeOf(context).languageCode,
+      );
+      final List<AppointmentView> views = <AppointmentView>[
+        for (final Appointment visit in sorted.take(5))
+          await presenter.resolve(visit),
+      ];
 
       if (!mounted) {
         return;
@@ -134,7 +143,7 @@ class _CenterHomeState extends State<CenterHome> {
         _catalogue = catalogue;
         _departments = departments;
         _specialties = specialties;
-        _next = next;
+        _upcoming = views;
         _error = match.isEmpty ? StateError('provider_missing') : null;
         _loading = false;
       });
@@ -252,19 +261,27 @@ class _CenterHomeState extends State<CenterHome> {
                     // No heading over the card, and no gap of its own either: it
                     // says «موعدك القادم» in its own header line, and the header's
                     // own margin is the only space between the two.
-                    if (_next == null)
+                    if (_upcoming.isEmpty)
                       NextAppointmentCard(
                         view: null,
                         onOpen: widget.onOpenDoctors,
                       )
-                    else
+                    else if (_upcoming.length == 1)
+                      // One visit: the card it has always been, with nothing
+                      // to swipe and no indicator under it.
                       NextAppointmentCard(
-                        view: _next,
-                        // «التفاصيل» on this card is about *this* visit, so it opens
-                        // that visit. Sending the patient to the bookings list and
-                        // leaving him to find the same card again was the card
-                        // promising one thing and doing another.
-                        onOpen: () => _openNext(_next!),
+                        view: _upcoming.first,
+                        // «التفاصيل» on this card is about *this* visit, so it
+                        // opens that visit. Sending the patient to the bookings
+                        // list and leaving him to find the same card again was
+                        // the card promising one thing and doing another.
+                        onOpen: () => _openNext(_upcoming.first),
+                        actionLabel: l10n.t('home.details'),
+                      )
+                    else
+                      _NextAppointmentRow(
+                        views: _upcoming,
+                        onOpen: _openNext,
                         actionLabel: l10n.t('home.details'),
                       ),
                     if (doctors.isNotEmpty) ...<Widget>[
@@ -1109,6 +1126,109 @@ class _CategoryChips extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// The upcoming visits as one horizontal row of cards.
+///
+/// One card per page, a swipe either way with the page snapping into place, and
+/// a row of dots under it saying how many there are and which one is showing.
+/// The nearest visit is the first page, because the list arrives sorted.
+class _NextAppointmentRow extends StatefulWidget {
+  const _NextAppointmentRow({
+    required this.views,
+    required this.onOpen,
+    required this.actionLabel,
+  });
+
+  final List<AppointmentView> views;
+  final void Function(AppointmentView view) onOpen;
+  final String actionLabel;
+
+  @override
+  State<_NextAppointmentRow> createState() => _NextAppointmentRowState();
+}
+
+class _NextAppointmentRowState extends State<_NextAppointmentRow> {
+  final PageController _pages = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Stack(
+          children: <Widget>[
+            // The tallest card sets the height of the row, measured with the
+            // cards themselves laid out invisibly: a page that needs one more
+            // line for a name must not make the row jump when it is swiped to.
+            Opacity(
+              opacity: 0,
+              child: IgnorePointer(
+                child: ExcludeSemantics(
+                  // A Stack, not a Column: the cards are laid on top of each
+                  // other so the row is as tall as the tallest card, not as
+                  // tall as all of them added up.
+                  child: Stack(
+                    children: <Widget>[
+                      for (final AppointmentView view in widget.views)
+                        NextAppointmentCard(
+                          view: view,
+                          actionLabel: widget.actionLabel,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: PageView.builder(
+                controller: _pages,
+                itemCount: widget.views.length,
+                onPageChanged: (int page) => setState(() => _page = page),
+                itemBuilder: (BuildContext context, int index) {
+                  final AppointmentView view = widget.views[index];
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: NextAppointmentCard(
+                      view: view,
+                      actionLabel: widget.actionLabel,
+                      onOpen: () => widget.onOpen(view),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          key: const Key('next-appointment-dots'),
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            for (int i = 0; i < widget.views.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOut,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                height: 6,
+                width: i == _page ? 18 : 6,
+                decoration: BoxDecoration(
+                  color: i == _page ? AppColors.primary : AppColors.border,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+          ],
+        ),
+      ],
     );
   }
 }
