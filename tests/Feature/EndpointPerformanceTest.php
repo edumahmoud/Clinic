@@ -72,6 +72,8 @@ final class EndpointPerformanceTest extends TestCase
             $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?q='.$context['search_name'])->assertOk();
         });
 
+        $this->actingAsMember(['member' => $context['record_doctor_user']]);
+
         $this->measure('medical_record.read', function () use ($context): void {
             $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['record_appointment'].'/medical-record')->assertOk();
         });
@@ -79,6 +81,8 @@ final class EndpointPerformanceTest extends TestCase
         $this->measure('attachments.list', function () use ($context): void {
             $this->getJson('/api/v1/providers/'.$context['provider'].'/medical-records/'.$context['record'].'/attachments')->assertOk();
         });
+
+        $this->actingAsMember($context);
 
         $this->measure('patients.list', function () use ($context): void {
             $this->getJson('/api/v1/providers/'.$context['provider'].'/patients')->assertOk();
@@ -197,8 +201,12 @@ final class EndpointPerformanceTest extends TestCase
         $doctors = [];
         $services = [];
 
+        $doctorUsers = [];
+
         for ($i = 0; $i < 10; $i++) {
-            $doctors[] = $this->makeDoctorProfile();
+            $doctorUser = $this->makeUser();
+            $doctorUsers[] = $doctorUser;
+            $doctors[] = $this->makeDoctorProfile($doctorUser);
             $services[] = $this->makeService($provider, 'SVC'.$i);
         }
 
@@ -276,6 +284,9 @@ final class EndpointPerformanceTest extends TestCase
             'search_name' => urlencode($searchName),
             'record' => $record,
             'record_appointment' => $recordAppointment,
+            // The visit's own doctor: clinical content is read by that doctor or by the
+            // patient, never by a capability holder.
+            'record_doctor_user' => $doctorUsers[0],
             'free_slot' => $freeSlot,
             'patient' => $patients[1],
         ];

@@ -175,6 +175,7 @@ return [
             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
             'reschedule_window_closed' => 'A visit cannot be moved inside six hours of its time. Please call the clinic.',
             'already_booked_that_day' => 'You already have a visit that day. Cancel it first, then book again.',
+            'not_your_patient' => 'You cannot book a visit for another patient.',
             'appointment_not_found' => 'That visit does not exist.',
             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
             'code_limit_reached' => 'Too many codes were requested for this number. Try again shortly.',
@@ -642,6 +643,7 @@ return [
         'refusals' => [
             'doctor_not_affiliated' => 'That doctor does not work at this clinic.',
             'patient_not_found' => 'The patient was not found.',
+            'patient_not_treated_here' => 'This patient has not had a visit at this centre yet, so there is no plan and nothing owed.',
             'branch_not_found' => 'The branch was not found.',
             'plan_not_found' => 'The plan was not found.',
             'plan_closed' => 'The plan is closed, so no items can be added.',

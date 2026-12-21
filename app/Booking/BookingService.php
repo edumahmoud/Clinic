@@ -199,22 +199,19 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
-                // The patient has to be this centre's to book. A patient belongs to a
-                // centre through a visit it already holds there, or because the person
-                // booking is the patient themselves. Anything else would put a stranger's
-                // name and number into this clinic's patient search.
-                $belongs = DB::table('appointments')
-                    ->where('provider_id', $providerId)
-                    ->where('patient_id', $patientId)
-                    ->exists();
+                // A patient row is not a key to a clinic: a patient books themselves, and
+                // nobody else's row. The desk and the doctor are guarded at their own door
+                // (membership plus the operations capability on the branch) and they book
+                // walk-ins the centre has just met, so their path is not narrowed here.
+                if ($actorRole === AppointmentHistory::PATIENT) {
+                    $isSelf = DB::table('patients')
+                        ->where('id', $patientId)
+                        ->where('user_id', $actorUserId)
+                        ->exists();
 
-                $isSelf = DB::table('patients')
-                    ->where('id', $patientId)
-                    ->where('user_id', $actorUserId)
-                    ->exists();
-
-                if (! $belongs && ! $isSelf) {
-                    return new BookingResult('conflict', null, 'patient_not_known_here');
+                    if (! $isSelf) {
+                        return new BookingResult('conflict', null, 'not_your_patient');
+                    }
                 }
 
                 $limitReached = $this->dailyLimitReached($providerId, $doctorId, $branchId, $startsAt);

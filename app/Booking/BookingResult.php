@@ -48,6 +48,7 @@ final readonly class BookingResult
         // One visit at a time with one doctor: the second booking would be a duplicate
         // the desk has to reconcile, so the patient is asked to cancel the first.
         'already_booked_that_day' => 'لديك موعد في هذا اليوم. ألغِه أولًا ثم احجز من جديد.',
+        'not_your_patient' => 'لا يمكنك الحجز باسم مريض آخر.',
     ];
 
     public function __construct(
