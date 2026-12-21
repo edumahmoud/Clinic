@@ -334,6 +334,7 @@ final class ProviderCatalogueController extends Controller
             ->orderBy('u.name')
             ->get([
                 'd.id',
+                'd.reference',
                 'u.name',
                 'd.license_number',
                 'd.license_authority',
@@ -348,6 +349,8 @@ final class ProviderCatalogueController extends Controller
 
                 return [
                     'id' => (string) $doctor['id'],
+                    // The number the address reads; null on a row older than the column.
+                    'reference' => $doctor['reference'] === null ? null : (int) $doctor['reference'],
                     'name' => (string) $doctor['name'],
                     'specialty' => is_string($specialty) && $specialty !== '' ? $specialty : null,
                     'license' => is_string($doctor['license_number'] ?? null) ? (string) $doctor['license_number'] : null,

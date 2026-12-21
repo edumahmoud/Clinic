@@ -690,7 +690,7 @@ export default function DoctorsPage() {
                       أسبوعه
                     </button>
                     <Link
-                      href={`/app/schedule?doctor=${doctor.id}`}
+                      href={`/app/schedule?doctor=${doctor.reference ?? doctor.id}`}
                       className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
                     >
                       <CalendarDays size={13} />

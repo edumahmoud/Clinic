@@ -132,6 +132,8 @@ export interface CatalogueOffering {
 
 export interface CatalogueDoctor {
   id: string;
+  /** The number the address uses instead of the UUID. */
+  reference: number | null;
   name: string;
   specialty: string | null;
   license: string | null;
@@ -180,6 +182,7 @@ interface ApiCatalogue {
   }[];
   doctors?: {
     id: string;
+    reference?: number | null;
     name: string;
     specialty: string | null;
     license?: string | null;
@@ -231,6 +234,7 @@ export function useCatalogue(providerId: string | null): {
       })),
       doctors: (data?.doctors ?? []).map((row) => ({
         id: row.id,
+        reference: row.reference ?? null,
         name: row.name,
         specialty: row.specialty,
         license: row.license ?? null,

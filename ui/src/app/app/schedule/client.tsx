@@ -21,25 +21,54 @@ export default function SchedulePage() {
   const { providerId } = useSession();
   const { data: catalogue, state: catalogueState } = useCatalogue(providerId);
   const [doctorId, setDoctorId] = useState<string | null>(null);
+  // The address names a doctor by the number people read, not by the UUID: the number is
+  // resolved against the centre's own catalogue, and a number that is not in it is an
+  // answer of its own rather than a quiet fall back to whoever happens to be first.
+  const [askedFor, setAskedFor] = useState<string | null>(null);
 
-  // The doctors screen links here with a doctor already chosen.
   useEffect(() => {
     const fromUrl = new URLSearchParams(window.location.search).get("doctor");
 
     if (fromUrl !== null && fromUrl !== "") {
+      setAskedFor(fromUrl);
       setDoctorId(fromUrl);
     }
   }, []);
 
   const doctors = catalogue.doctors;
+  const byReference = useMemo(() => {
+    const found = doctors.find((row) => row.reference !== null && String(row.reference) === askedFor);
+
+    return found?.id ?? null;
+  }, [doctors, askedFor]);
+
+  const missing = askedFor !== null && catalogueState === "ready" && byReference === null;
+
   const selected = useMemo(() => {
+    if (byReference !== null) return byReference;
+    if (missing) return null;
     if (doctorId !== null && doctors.some((doctor) => doctor.id === doctorId)) return doctorId;
 
     return doctors[0]?.id ?? null;
-  }, [doctorId, doctors]);
+  }, [byReference, missing, doctorId, doctors]);
 
   const { data: week, state } = useDoctorWeek(providerId, selected);
   const doctor = doctors.find((row) => row.id === selected);
+
+  // Picking another doctor rewrites the address with that doctor's number, so what is in
+  // the bar is what somebody can read back and share.
+  const choose = (id: string): void => {
+    setDoctorId(id);
+    setAskedFor(null);
+
+    const picked = doctors.find((row) => row.id === id);
+
+    if (picked?.reference === null || picked?.reference === undefined) return;
+
+    const url = new URL(window.location.href);
+    url.searchParams.set("doctor", String(picked.reference));
+    window.history.replaceState(null, "", url.toString());
+  };
 
   return (
     <div className="page-enter">
@@ -54,7 +83,7 @@ export default function SchedulePage() {
           <button
             key={row.id}
             type="button"
-            onClick={() => setDoctorId(row.id)}
+            onClick={() => choose(row.id)}
             className={
               row.id === selected
                 ? "rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white"
@@ -68,6 +97,16 @@ export default function SchedulePage() {
           <span className="text-[12px] font-semibold text-[#a3432c]">لا أطباء في كتالوج المركز.</span>
         ) : null}
       </div>
+
+      {missing ? (
+        <div className="panel p-6 text-center">
+          <p className="text-[14px] font-bold text-[#0b2321]">لا طبيب بهذا الرقم</p>
+          <p className="mt-1 text-[12px] text-[#77837d]">الرقم في العنوان ليس من أطباء هذا المركز. اختر طبيبًا من القائمة أعلاه.</p>
+          <Link href="/app/doctors" className="mt-3 inline-flex text-[12.5px] font-semibold text-[var(--brand)]">
+            كل الأطباء
+          </Link>
+        </div>
+      ) : null}
 
       {doctor === undefined ? null : (
         <div className="panel p-4 sm:p-5">

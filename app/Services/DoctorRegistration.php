@@ -36,9 +36,14 @@ final class DoctorRegistration
         $profileId = (string) Str::uuid();
         $now = now();
 
+        // The number people read in an address: small, sequential, unique. The UUID above
+        // stays the key everything else uses.
+        $reference = ((int) DB::table('doctor_profiles')->max('reference')) + 1;
+
         DB::table('doctor_profiles')->insert([
             'id' => $profileId,
             'user_id' => $userId,
+            'reference' => $reference,
             'license_number' => $licenseNumber,
             'license_authority' => $licenseAuthority,
             'verification_status' => 'verified',
