@@ -35,6 +35,9 @@ use Throwable;
  */
 final class PatientAuthController extends Controller
 {
+    /** The reason code for "we could not get the message out". */
+    public const CODE_NOT_SENT = 'code_not_sent';
+
     public function __construct(private readonly PatientLogin $login) {}
 
     public function requestCode(Request $request): JsonResponse
@@ -99,6 +102,21 @@ final class PatientAuthController extends Controller
             $payload['demo_code'] = $demoCode;
         }
 
+        // A code that did not leave is not a success. The body still carries what
+        // happened and why - the reason, the provider's own word, the sentence a person
+        // reads - but the status says the message did not go, so a client that reads
+        // only the status cannot tell the patient to wait for a code nobody sent.
+        //
+        // One answer keeps 200: the provider refusing a second message to a number
+        // inside its own cooldown. A code was accepted for that number moments ago and
+        // it is the one the patient is waiting for, so the door already answered `sent`
+        // for it and never reaches this branch.
+        if ($delivery['status'] !== 'sent') {
+            $payload['error'] = self::CODE_NOT_SENT;
+
+            return response()->json($payload, 502);
+        }
+
         return response()->json($payload);
     }
 
@@ -138,7 +156,18 @@ final class PatientAuthController extends Controller
             return $this->refused($refused);
         }
 
-        return response()->json($started + ['resend_after' => $this->resendAfter()], 202);
+        $body = $started + ['resend_after' => $this->resendAfter()];
+
+        // Accepted only when the message was. A registration the provider refused is
+        // not an account waiting on a code: it is a request the patient has to send
+        // again, and a 202 would leave them watching a phone that will not ring.
+        if ($started['sent'] !== true) {
+            $body['error'] = self::CODE_NOT_SENT;
+
+            return response()->json($body, 502);
+        }
+
+        return response()->json($body, 202);
     }
 
     /** The gap the code door keeps between two messages to the same number. */

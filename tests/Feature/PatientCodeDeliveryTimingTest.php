@@ -92,9 +92,10 @@ final class PatientCodeDeliveryTimingTest extends TestCase
         // The answer is the failure, not a hopeful "sent". The client is told the reason
         // in the closed set (a number the provider could not deliver to), and the
         // provider's own word travels beside it, unmapped, for support.
-        $response->assertAccepted()
+        $response->assertStatus(502)
             ->assertJsonPath('delivery', 'failed')
             ->assertJsonPath('sent', false)
+            ->assertJsonPath('error', 'code_not_sent')
             ->assertJsonPath('reason', 'provider_number_unreachable')
             ->assertJsonPath('provider_code', 'INVALID_PHONE')
             ->assertJsonPath('failure_reason', 'provider_number_unreachable');

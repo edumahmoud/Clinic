@@ -96,8 +96,9 @@ final class PatientCodeRefusalTest extends TestCase
 
         // The number is fine and the account may exist: what failed is the clinic's
         // provider, and the client is told exactly that instead of blaming the number.
-        $response->assertOk()
+        $response->assertStatus(502)
             ->assertJsonPath('sent', false)
+            ->assertJsonPath('error', 'code_not_sent')
             ->assertJsonPath('reason', CodeRefusal::PROVIDER_CREDIT_EXHAUSTED)
             ->assertJsonPath('provider_code', 'FREE_TRIAL_EXHAUSTED')
             ->assertJsonPath('message', __('errors.code.provider_credit_exhausted'))
@@ -115,8 +116,9 @@ final class PatientCodeRefusalTest extends TestCase
         $this->makeRegisteredPatient('+201555000444');
 
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000444'])
-            ->assertOk()
+            ->assertStatus(502)
             ->assertJsonPath('sent', false)
+            ->assertJsonPath('error', 'code_not_sent')
             ->assertJsonPath('reason', CodeRefusal::PROVIDER_REFUSED)
             ->assertJsonPath('provider_code', 'SOMETHING_NEW')
             ->assertJsonPath('message', __('errors.code.provider_refused'));
@@ -129,8 +131,9 @@ final class PatientCodeRefusalTest extends TestCase
         $this->makeRegisteredPatient('+201555000555');
 
         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000555'])
-            ->assertOk()
+            ->assertStatus(502)
             ->assertJsonPath('sent', false)
+            ->assertJsonPath('error', 'code_not_sent')
             ->assertJsonPath('reason', CodeRefusal::CHANNEL_DISABLED)
             ->assertJsonPath('message', __('errors.code.channel_disabled'));
     }
