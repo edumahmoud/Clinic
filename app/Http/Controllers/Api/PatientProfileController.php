@@ -14,12 +14,13 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
 
 /**
  * The patient's own profile: what the mobile app shows on the account screen.
@@ -316,8 +317,13 @@ final class PatientProfileController extends Controller
      * the link was minted for a reader who may see this patient and has not expired.
      * Nothing but the picture is answered here, and no shared cache keeps a copy.
      */
-    public function showPhoto(string $patient): Response
+    public function showPhoto(Request $request, string $patient): Response
     {
+        // The link is minted for a reader who may already see this patient and lives for
+        // minutes. A token in the query is the credential, because an image widget cannot
+        // carry a bearer header - the same reason the medical attachments hand out links.
+        abort_unless($this->photoLinkIsValid($request->query('token'), $patient), 403, 'photo_link_invalid');
+
         $row = DB::table('patient_photos')->where('patient_id', $patient)->first();
 
         if ($row === null) {
@@ -346,16 +352,38 @@ final class PatientProfileController extends Controller
      */
     private function photoPath(string $patientId, string $version): string
     {
-        // Built relative and joined to the configured root: the signature has to survive
-        // the deployment's prefix, and a URL built from the request does not.
-        $relative = URL::temporarySignedRoute(
-            'patients.photo.show',
-            now()->addMinutes(self::PHOTO_LINK_MINUTES),
-            ['patient' => $patientId, 'v' => $version],
-            absolute: false,
-        );
+        $token = Crypt::encryptString(json_encode([
+            'patient_id' => $patientId,
+            'expires_at' => now()->addMinutes(self::PHOTO_LINK_MINUTES)->getTimestamp(),
+        ], JSON_THROW_ON_ERROR));
 
-        return PublicUrl::to($relative);
+        // Built relative and joined to the configured root, so the link carries the
+        // deployment's own prefix and scheme.
+        return PublicUrl::to(route('patients.photo.show', [
+            'patient' => $patientId,
+            'v' => $version,
+            'token' => $token,
+        ], false));
+    }
+
+    /**
+     * Whether a link is one this server minted for this patient, and still in date.
+     */
+    private function photoLinkIsValid(mixed $token, string $patientId): bool
+    {
+        if (! is_string($token) || $token === '') {
+            return false;
+        }
+
+        try {
+            /** @var array<string, mixed> $claims */
+            $claims = json_decode(Crypt::decryptString($token), true, 512, JSON_THROW_ON_ERROR);
+        } catch (Throwable) {
+            return false;
+        }
+
+        return (string) ($claims['patient_id'] ?? '') === $patientId
+            && (int) ($claims['expires_at'] ?? 0) >= now()->getTimestamp();
     }
 
     /**

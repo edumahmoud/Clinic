@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -37,11 +37,11 @@ final class PatientPhotoAccessTest extends TestCase
         $patient = $this->makePatient();
         $this->givePhoto($patient);
 
-        $url = URL::temporarySignedRoute(
-            'patients.photo.show',
-            now()->addMinutes(5),
-            ['patient' => $patient, 'v' => 'abc123'],
-        );
+        $url = route('patients.photo.show', [
+            'patient' => $patient,
+            'v' => 'abc123',
+            'token' => $this->token($patient, 5),
+        ]);
 
         $response = $this->get($url);
 
@@ -58,13 +58,24 @@ final class PatientPhotoAccessTest extends TestCase
         $patient = $this->makePatient();
         $this->givePhoto($patient);
 
-        $url = URL::temporarySignedRoute(
-            'patients.photo.show',
-            now()->subMinute(),
-            ['patient' => $patient, 'v' => 'abc123'],
-        );
+        $url = route('patients.photo.show', [
+            'patient' => $patient,
+            'v' => 'abc123',
+            'token' => $this->token($patient, -1),
+        ]);
 
         $this->getJson($url)->assertForbidden();
+    }
+
+    /**
+     * The link's credential, minted the way the server mints it.
+     */
+    private function token(string $patientId, int $minutes): string
+    {
+        return Crypt::encryptString(json_encode([
+            'patient_id' => $patientId,
+            'expires_at' => now()->addMinutes($minutes)->getTimestamp(),
+        ], JSON_THROW_ON_ERROR));
     }
 
     private function givePhoto(string $patientId): void

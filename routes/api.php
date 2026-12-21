@@ -157,7 +157,7 @@ Route::prefix('v1')->group(function (): void {
     // a reader who may already see the patient, it expires in minutes, and the bytes are
     // never cached by a shared cache - the same shape the medical attachments use.
     Route::get('patients/{patient}/photo', [PatientProfileController::class, 'showPhoto'])
-        ->middleware(['signed', 'throttle:120,1'])
+        ->middleware('throttle:120,1')
         ->name('patients.photo.show');
 
     Route::post('payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])
