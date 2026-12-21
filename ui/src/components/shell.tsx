@@ -764,7 +764,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
         {/* A wide chart or a long row must never push the whole shell sideways on a
             phone: the page keeps its own width and scrolls inside. */}
-        <main className="mx-auto w-full max-w-[1420px] overflow-x-hidden px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
+        {/* `overflow-x-hidden` would make this element a scroll container of its own, and
+            the page's scrollbar would then sit at the edge of the content column - a bar
+            floating in the middle of the screen. `clip` cuts the same overflow without
+            creating one, so the page scrolls and the bar stays at the window's edge. */}
+        <main className="mx-auto w-full max-w-[1420px] overflow-x-clip px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
       </div>
 
       <RoleSwitcher open={roleOpen} onClose={() => setRoleOpen(false)} current={profile.id} onPick={pickRole} />
