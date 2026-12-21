@@ -384,3 +384,43 @@ h1{font-size:26px;font-weight:600;line-height:1.25}
   .rail .me{margin-inline-start:0}
   .rail .me div{display:block}
 }
+
+/* ---- booking: the desk's primary path ---- */
+.kpis.five{grid-template-columns:repeat(5,1fr)}
+.hd-6,.rw-6{grid-template-columns:62px 1.6fr 150px 1.3fr 120px 210px}
+.new-booking{height:40px;padding:0 14px}
+.panel > b .n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--teal-wash);color:var(--teal);font-size:11px;font-weight:600;margin-inline-end:8px}
+.inline-search{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.inline-search .search{width:320px;height:38px}
+.picks{display:flex;flex-wrap:wrap;gap:8px}
+.pick{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13px;min-width:190px}
+.pick b{display:block;font-weight:600;font-size:13px}
+.pick.on{border-color:var(--teal-edge);background:var(--teal-wash);color:var(--teal)}
+.picks.wide .pick{min-width:270px}
+.register{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.register > b{display:block;font-size:13px;margin-bottom:4px}
+.summary{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:14px}
+.summary span{display:block;font-size:11.5px;color:var(--muted)}
+.summary b{display:block;font-size:13.5px;font-weight:600;margin-top:3px}
+.slot.chosen{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.confirmbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.booked{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.booked b{font-size:14px;color:var(--teal-deep)}
+@media (max-width:760px){
+  .kpis.five{grid-template-columns:1fr 1fr}
+  .summary{grid-template-columns:1fr 1fr}
+  .inline-search .search{width:100%}
+  .pick,.picks.wide .pick{min-width:0;width:100%}
+  .hd-6{display:none}
+  .rw-6{grid-template-columns:1fr}
+}
+
+/* The booking code is the thing the clerk reads down the phone: large, spaced, Latin. */
+.ticket{display:flex;flex-direction:column;gap:6px;align-items:flex-start;border:1px solid var(--teal-edge);background:var(--teal-wash);border-radius:12px;padding:14px 16px}
+.ticket-label{font-size:11.5px;color:var(--muted);font-weight:500}
+.ticket-code{font-size:26px;font-weight:600;letter-spacing:2px;color:var(--teal-deep);font-variant-numeric:tabular-nums}
+.ticket-actions{display:flex;gap:8px;margin-top:4px}
+.confirm-wrap{display:flex;flex-direction:column;gap:12px}
+.alternatives{border-top:1px solid var(--line);padding-top:12px}
+.alternatives > b{display:block;font-size:12.5px;margin-bottom:8px}
+.seg.days{margin-bottom:12px;width:max-content}
