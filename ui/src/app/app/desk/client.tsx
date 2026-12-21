@@ -4,7 +4,7 @@ import {
   CalendarClock,
   CalendarPlus,
   Check,
-  CircleDollarSign,
+  Wallet,
   Clock3,
   DoorOpen,
   FileText,
@@ -236,7 +236,7 @@ export default function DeskPage() {
                         </button>
                         {canCollect(profile) && due > 0 ? (
                           <button type="button" onClick={() => setCollecting(item.id)} className="btn btn-ghost btn-sm">
-                            <CircleDollarSign size={14} /> تحصيل
+                            <Wallet size={14} /> تحصيل
                           </button>
                         ) : null}
                       </>
@@ -286,7 +286,7 @@ export default function DeskPage() {
                         </button>
                         {canCollect(profile) ? (
                           <button type="button" onClick={() => setCollecting(item.id)} className="btn btn-ghost btn-sm px-2">
-                            <CircleDollarSign size={14} />
+                            <Wallet size={14} />
                           </button>
                         ) : null}
                       </div>

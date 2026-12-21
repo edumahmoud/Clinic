@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleDollarSign, Landmark, Receipt, TrendingDown } from "lucide-react";
+import { Landmark, Receipt, TrendingDown, Wallet } from "lucide-react";
 import { useState } from "react";
 import { Modal, PageHeader } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -49,7 +49,7 @@ export default function FinancePage() {
           {
             label: "محصّل اليوم",
             value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.collected, 0)),
-            icon: CircleDollarSign,
+            icon: Wallet,
             tone: "#0e8a74",
             bg: "#eaf6f3",
           },

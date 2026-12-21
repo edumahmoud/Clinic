@@ -8,12 +8,11 @@ import {
   CalendarPlus,
   Check,
   ChevronLeft,
-  CircleDollarSign,
   ClipboardPlus,
   Clock3,
   FileHeart,
   Hospital,
-  IndianRupee,
+  Banknote,
   Landmark,
   LayoutList,
   Receipt,
@@ -178,7 +177,7 @@ export default function DashboardPage() {
       ? { key: "appointments", label: "مواعيدي", hint: "اليوم", icon: CalendarCheck, tone: "#c98a24" }
       : null,
     canCollect(profile)
-      ? { key: "collect", label: "تحصيل", hint: "دفعة نقدي", icon: CircleDollarSign, tone: "#0e8a74" }
+      ? { key: "collect", label: "تحصيل", hint: "دفعة نقدي", icon: Wallet, tone: "#0e8a74" }
       : null,
     showMoney
       ? { key: "report", label: "تقرير", hint: "تصدير PDF", icon: Receipt, tone: "#3a7fc1" }
@@ -376,7 +375,7 @@ export default function DashboardPage() {
                 </p>
               </div>
               <span className="grid size-11 place-items-center rounded-2xl bg-[#eaf6f3] text-[#0e8a74]">
-                <IndianRupee size={20} />
+                <Banknote size={20} />
               </span>
             </div>
             <div className="mt-4 flex gap-2">
@@ -412,7 +411,7 @@ export default function DashboardPage() {
                 <p className="mt-2 text-[11.5px] text-[#77837d]">{paidCount} دفعات محصّلة</p>
               </div>
               <span className="grid size-11 place-items-center rounded-2xl bg-[#eaf6f3] text-[#0e8a74]">
-                <CircleDollarSign size={20} />
+                <Wallet size={20} />
               </span>
             </div>
           </div>
