@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -128,7 +129,7 @@ final class ConfirmationCallApiTest extends TestCase
         $response->assertJsonPath('data.0.confirmation_state', 'confirmed');
     }
 
-    public function test_a_second_employee_cannot_decide_the_visit_the_first_one_decided(): void
+    public function test_a_second_employee_cannot_claim_the_call_the_first_one_took(): void
     {
         $context = $this->context();
 
@@ -137,23 +138,90 @@ final class ConfirmationCallApiTest extends TestCase
         $second = $this->makeCallCenterEmployee($context);
 
         $this->authenticate($first);
-        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
-            ->assertOk();
+        $this->claim($context)->assertOk()->assertJsonPath('confirmation_claimed_by_me', true);
+
+        // The row is the first employee's now: the second cannot claim it, and the row
+        // keeps the owner that landed first.
+        $this->authenticate($second);
+        $this->claim($context)->assertStatus(409);
+        $this->assertSame($first, (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_owner_user_id'));
+    }
+
+    public function test_a_second_employee_cannot_decide_a_visit_another_one_claimed(): void
+    {
+        $context = $this->context();
+        $first = $this->makeCallCenterEmployee($context);
+        $second = $this->makeCallCenterEmployee($context);
+
+        $this->authenticate($first);
+        $this->claim($context)->assertOk();
 
         // The second employee's screen was loaded before the first one pressed: their
         // decision is refused, and the row keeps the decision that landed first.
         $this->authenticate($second);
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/not-confirmed')
+            ->assertForbidden();
+
+        $this->assertSame(
+            'booked',
+            (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'),
+        );
+    }
+
+    public function test_a_decision_needs_the_call_to_be_claimed_first(): void
+    {
+        $context = $this->context();
+        $user = $this->makeCallCenterEmployee($context);
+        $this->authenticate($user);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
             ->assertStatus(409);
 
         $this->assertSame(
-            'confirmed',
+            'booked',
             (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'),
         );
-        $this->assertSame(
-            1,
-            DB::table('provider_audit_log')->where('action', 'like', 'appointment.confirmation.%')->count(),
-        );
+    }
+
+    public function test_the_list_keeps_another_employees_claimed_calls_out_of_my_list(): void
+    {
+        $context = $this->context();
+        $first = $this->makeCallCenterEmployee($context);
+        $second = $this->makeCallCenterEmployee($context);
+
+        $this->authenticate($first);
+        $this->claim($context)->assertOk();
+
+        // The pool is what nobody holds, and it does not carry the row the first
+        // employee took; the second employee's own list is empty.
+        $this->authenticate($second);
+
+        $pool = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?confirmation_state=booked&confirmation_owner=none');
+        $pool->assertOk();
+        $this->assertSame(0, count((array) $pool->json('data')));
+
+        $mine = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?confirmation_owner=me');
+        $mine->assertOk();
+        $this->assertSame(0, count((array) $mine->json('data')));
+
+        // And the owner sees it as theirs.
+        $this->authenticate($first);
+        $owned = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?confirmation_owner=me');
+        $owned->assertOk();
+        $owned->assertJsonPath('data.0.confirmation_claimed_by_me', true);
+    }
+
+    public function test_cancelling_releases_the_call(): void
+    {
+        $context = $this->context();
+        $this->actingAsCallCenter($context);
+
+        $this->postJson('/api/v1/appointments/'.$context['appointment'].'/cancel', ['reason' => 'patient cancelled on the phone'])
+            ->assertOk();
+
+        $row = (array) DB::table('appointments')->where('id', $context['appointment'])->first(['confirmation_state', 'confirmation_owner_user_id']);
+        $this->assertSame('cancelled', (string) $row['confirmation_state']);
+        $this->assertNull($row['confirmation_owner_user_id']);
     }
 
     public function test_the_same_employee_cannot_record_the_call_twice(): void
@@ -223,10 +291,14 @@ final class ConfirmationCallApiTest extends TestCase
      */
     private function actingAsCallCenter(array $context): void
     {
-        $user = $this->makeUser();
-        $membership = $this->makeMembership($context['provider'], $user);
-        $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
+        $user = $this->makeCallCenterEmployee($context);
         $this->authenticate($user);
+        $this->claim($context)->assertOk();
+    }
+
+    private function claim(array $context): TestResponse
+    {
+        return $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/claim');
     }
 
     private function authenticate(string $userId): void

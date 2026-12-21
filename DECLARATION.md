@@ -239,12 +239,24 @@ than left promising something that does not happen.
   names and closure reasons (`lang/ar/gates.php`), and a closed gate refuses in the
   account's language.
 
-**Gaps the screens say out loud**
+**The call lists are private to the employee**
 
-- **Private call lists are not built.** The appointments table has no owner, so every
-  member holding `booking` sees the same day list. `docs/booking-spec.md` records the two
-  candidate models (an owner column claimed on open, or a supervisor's assignment list)
-  and waits for the owner's choice. Nothing on the screen pretends the lists are private.
+- Each call carries an owner (`confirmation_owner_user_id`, migration
+  `2026_12_21_000068`). `POST providers/{provider}/appointments/{appointment}/claim` takes
+  the call with an explicit استلام, a compare-and-set on "unclaimed": the second employee
+  to press it is refused with `409 claim_taken`.
+- `/app/calls` shows **لم يتم استلامها** (the shared pool) and **قائمتي** (mine); a row a
+  colleague claimed is in neither list. The three decision buttons answer only the
+  employee's own calls (`409 claim_required` when unclaimed, `403 not_your_call` when a
+  colleague holds it), and a booking is decided once (`409 confirmation_already_decided`).
+- A cancellation releases the claim with the state.
+
+**What is still not built**
+
+- There is no way to hand a claim back without cancelling the visit: release-on-demand is
+  not built, because the product has not said who may take a call off a colleague.
+- The supervisor's own call-centre view (every list, to balance the load) is not built;
+  the supervisor sees the day list the desk sees, not each employee's list.
 
 ## Checks
 

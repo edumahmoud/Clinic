@@ -22,6 +22,7 @@ const ACTION_LABEL: Record<string, string> = {
   "appointment.no_show": "عدم حضور",
   "appointment.reminder": "تذكير بموعد",
   // The call centre's decision.
+  "appointment.confirmation.claimed": "استلام مكالمة",
   "appointment.confirmation.confirmed": "تأكيد موعد",
   "appointment.confirmation.not_confirmed": "موعد غير مؤكد",
   "appointment.confirmation.cancelled": "إلغاء موعد بعد الاتصال",

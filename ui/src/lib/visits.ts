@@ -29,6 +29,9 @@ export interface Visit {
   status: AppointmentStatus;
   /** The confirmation call's answer: booked until the call centre decides. */
   confirmation: "booked" | "confirmed" | "not_confirmed" | "cancelled";
+  /** The employee who took this call, and whether that is the signed-in one. */
+  claimedByMe: boolean;
+  hasOwner: boolean;
   amountMinor: number;
   /**
    * What is still owed on this visit, as the API's own obligation ledger says.
@@ -60,6 +63,8 @@ interface ApiVisit {
   branch_timezone: string | null;
   status: string;
   confirmation_state?: string;
+  confirmation_owner_user_id?: string | null;
+  confirmation_claimed_by_me?: boolean;
   starts_at: string;
   duration_minutes: number;
   booking_reference: string | null;
@@ -138,6 +143,8 @@ const mapVisit = (row: ApiVisit): Visit => {
     confirmation: (row.confirmation_state === "confirmed" || row.confirmation_state === "not_confirmed" || row.confirmation_state === "cancelled"
       ? row.confirmation_state
       : "booked") as "booked" | "confirmed" | "not_confirmed" | "cancelled",
+    claimedByMe: row.confirmation_claimed_by_me === true,
+    hasOwner: typeof row.confirmation_owner_user_id === "string" && row.confirmation_owner_user_id !== "",
     amountMinor: row.price_minor,
     dueMinor: Math.max(0, row.amount_due_minor),
     hasObligation: row.obligation_id !== null,

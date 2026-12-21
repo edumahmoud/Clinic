@@ -524,7 +524,13 @@ final class BookingService
                 DB::table('appointments')
                     ->where('provider_id', $providerId)
                     ->where('id', $appointmentId)
-                    ->update(['confirmation_state' => 'cancelled', 'updated_at' => $now]);
+                    // The cancellation also lets the call go: nobody is calling a visit
+                    // that is off the books, so the claim is released with it.
+                    ->update([
+                        'confirmation_state' => 'cancelled',
+                        'confirmation_owner_user_id' => null,
+                        'updated_at' => $now,
+                    ]);
 
                 DB::table('appointments')
                     ->where('provider_id', $providerId)

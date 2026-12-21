@@ -287,8 +287,11 @@ Route::prefix('v1')->group(function (): void {
                 ->name('providers.doctors.availability.update');
             Route::get('providers/{provider}/availability', [AvailabilityController::class, 'index'])
                 ->name('providers.availability');
+            // Reading the day is the desk's and the phone line's, and the call centre
+            // reads it across branches rather than at one counter: the route asks for
+            // membership and the controller asks for the grant, so a booking-only member
+            // is not refused for naming no branch.
             Route::get('providers/{provider}/appointments', [ProviderAppointmentController::class, 'index'])
-                ->middleware('provider.capability:operations,booking')
                 ->name('providers.appointments.index');
             // One visit, for the screen behind a row on the desk's list.
             // The branch rule lives in the controller, because the grant that opens a
@@ -332,6 +335,9 @@ Route::prefix('v1')->group(function (): void {
             // The confirmation call, before the visit: the call centre says whether the
             // patient is coming. Its own route and its own column, because it is not the
             // visit's lifecycle - the visit is still a booking until the desk arrives it.
+            Route::post('providers/{provider}/appointments/{appointment}/claim', [ProviderAppointmentController::class, 'claim'])
+                ->middleware('throttle:30,1')
+                ->name('providers.appointments.claim');
             Route::post('providers/{provider}/appointments/{appointment}/confirm-booking', [ProviderAppointmentController::class, 'confirmBooking'])
                 ->middleware('throttle:30,1')
                 ->name('providers.appointments.confirm-booking');

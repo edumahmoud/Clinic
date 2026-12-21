@@ -41,6 +41,7 @@ final class ProviderAppointmentController extends Controller
         $branch = $request->query('branch_id');
         $search = $request->query('q');
         $confirmation = $request->query('confirmation_state');
+        $owner = $request->query('confirmation_owner');
 
         $user = $this->user($request);
         $access = new ProviderAccess((string) $user->id);
@@ -79,6 +80,17 @@ final class ProviderAppointmentController extends Controller
             return response()->json(['reason' => 'branch_scope_required'], 403);
         }
 
+        // Reading the day is the desk's and the phone line's: either grant opens it, on
+        // any branch for the call centre, which works the whole day rather than one
+        // counter. Everything else about a member is refused here, once.
+        abort_unless(
+            $providerWide
+            || $access->hasCapabilityOnAnyBranch($provider, 'operations')
+            || $access->hasCapabilityOnAnyBranch($provider, 'booking'),
+            403,
+            'list_capability_required',
+        );
+
         // The list is what the front desk works from, so it carries the names behind
         // the identifiers: a row of UUIDs cannot be read at a counter. The joins are
         // left joins on the same provider's own rows; the money columns are not read
@@ -90,6 +102,16 @@ final class ProviderAppointmentController extends Controller
             ->when(
                 is_string($confirmation) && $confirmation !== '',
                 static fn (Builder $query): Builder => $query->where('a.confirmation_state', $confirmation)
+            )
+            // `confirmation_owner=me` is the employee's own list; `none` is the shared pool
+            // nobody has claimed.
+            ->when(
+                is_string($owner) && $owner === 'me',
+                static fn (Builder $query): Builder => $query->where('a.confirmation_owner_user_id', (string) $user->id)
+            )
+            ->when(
+                is_string($owner) && $owner === 'none',
+                static fn (Builder $query): Builder => $query->whereNull('a.confirmation_owner_user_id')
             )
             ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
             ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
@@ -127,11 +149,11 @@ final class ProviderAppointmentController extends Controller
 
         return response()->json([
             'data' => array_map(
-                function (object $row) use ($access, $provider, $money, $actor, $confirmByBranch): array {
+                function (object $row) use ($access, $provider, $money, $actor, $confirmByBranch, $user): array {
                     $visit = (array) $row;
                     $key = ($visit['branch_id'] ?? null) === null ? '' : (string) $visit['branch_id'];
 
-                    return $this->present($visit, $access, $provider, $money, $actor, $confirmByBranch[$key] ?? false);
+                    return $this->present($visit, $access, $provider, $money, $actor, $confirmByBranch[$key] ?? false, (string) $user->id);
                 },
                 $page->items(),
             ),
@@ -231,6 +253,8 @@ final class ProviderAppointmentController extends Controller
                 $provider,
                 $money,
                 $this->actor($request),
+                null,
+                (string) $user->id,
             ),
         ]);
     }
@@ -245,6 +269,69 @@ final class ProviderAppointmentController extends Controller
     public function confirmBooking(Request $request, string $provider, string $appointment): JsonResponse
     {
         return $this->setConfirmation($request, $provider, $appointment, 'confirmed');
+    }
+
+    /**
+     * An employee takes this call.
+     *
+     * Claiming is explicit and it is the lock: the update carries the state it read - the
+     * visit is unclaimed - so two employees pressing استلام on the same row at the same
+     * moment cannot both win, and the one that loses is told the call is already someone
+     * else's. From then on the visit is on that employee's list and off the shared pool.
+     */
+    public function claim(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $row = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first(['id', 'branch_id', 'confirmation_state', 'confirmation_owner_user_id', 'booking_reference']);
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+        $branchId = $visit['branch_id'] === null ? null : (string) $visit['branch_id'];
+
+        $access = new ProviderAccess((string) $user->id);
+
+        abort_unless($access->hasCapability($provider, 'booking', $branchId), 403, 'booking_capability_required');
+        abort_unless((string) ($visit['confirmation_state'] ?? 'booked') === 'booked', 409, 'confirmation_already_decided');
+
+        $now = now();
+
+        $claimed = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->whereNull('confirmation_owner_user_id')
+            ->update([
+                'confirmation_owner_user_id' => (string) $user->id,
+                'updated_at' => $now,
+            ]);
+
+        abort_if($claimed === 0, 409, 'claim_taken');
+
+        app(AuditLog::class)->record(
+            $provider,
+            (string) $user->id,
+            null,
+            'appointment.confirmation.claimed',
+            'appointment',
+            $appointment,
+            ['confirmation_owner_user_id' => null],
+            ['confirmation_owner_user_id' => (string) $user->id],
+            $branchId,
+        );
+
+        return response()->json([
+            'appointment_id' => $appointment,
+            'confirmation_owner_user_id' => (string) $user->id,
+            'confirmation_claimed_by_me' => true,
+            'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
+        ]);
     }
 
     /**
@@ -263,7 +350,7 @@ final class ProviderAppointmentController extends Controller
         $row = DB::table('appointments')
             ->where('provider_id', $provider)
             ->where('id', $appointment)
-            ->first(['id', 'status', 'branch_id', 'confirmation_state', 'booking_reference']);
+            ->first(['id', 'status', 'branch_id', 'confirmation_state', 'confirmation_owner_user_id', 'booking_reference']);
 
         if ($row === null) {
             throw new NotFoundHttpException(__('errors.not_found.appointment'));
@@ -290,6 +377,21 @@ final class ProviderAppointmentController extends Controller
             409,
             'visit_not_live',
         );
+
+        // A booking is decided once. The three buttons answer a `booked` visit; a visit
+        // the call centre already decided is not re-decided, and a cancellation is its own
+        // route. This is the rule the compare-and-set below then holds under a race.
+        abort_unless((string) ($visit['confirmation_state'] ?? 'booked') === 'booked', 409, 'confirmation_already_decided');
+
+        // The call belongs to the employee who claimed it. An unclaimed visit is nobody's
+        // yet, and one claimed by a colleague is theirs.
+        $owner = ($visit['confirmation_owner_user_id'] ?? null) === null ? null : (string) $visit['confirmation_owner_user_id'];
+
+        if ($owner === null) {
+            abort(409, 'claim_required');
+        }
+
+        abort_unless($owner === (string) $user->id, 403, 'not_your_call');
 
         $from = (string) ($visit['confirmation_state'] ?? 'booked');
         $now = now();
@@ -496,6 +598,7 @@ final class ProviderAppointmentController extends Controller
         array $money,
         array $actor,
         ?bool $canConfirm = null,
+        ?string $viewerId = null,
     ): array {
         $visitMoney = $money[(string) $row['id']] ?? [
             'obligation_id' => null,
@@ -515,6 +618,13 @@ final class ProviderAppointmentController extends Controller
             'confirmation_updated_at' => ($row['confirmation_updated_at'] ?? null) === null
                 ? null
                 : (string) $row['confirmation_updated_at'],
+            // Who is calling this patient, and whether that is the person asking. A list
+            // built for one employee hides the rows another one claimed.
+            'confirmation_owner_user_id' => ($row['confirmation_owner_user_id'] ?? null) === null
+                ? null
+                : (string) $row['confirmation_owner_user_id'],
+            'confirmation_claimed_by_me' => ($row['confirmation_owner_user_id'] ?? null) !== null
+                && (string) $row['confirmation_owner_user_id'] === (string) $viewerId,
             'starts_at' => (string) $row['starts_at'],
             'ends_at' => (string) $row['ends_at'],
             'booking_mode' => (string) $row['booking_mode'],

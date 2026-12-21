@@ -185,18 +185,24 @@ the screens their grants open and nothing else. Member creation offers a preset
 (reception → operations + finance, call centre → booking) as a convenience in the form
 only; nothing is gated on it, and the grants remain the authority.
 
-### The call lists: what is still missing
+### The call lists: one owner per call
 
-Each call-centre employee must see only their own list of patients to call, and no
-employee may see another's. The appointments table carries no owner, so today the screen
-shows the day's booked visits to every member holding `booking`. Making the lists private
-needs one of two models, and the product owner's choice between them:
+A call centre has several employees working the same day, and each of them works a list of
+their own. The model, as the product owner chose it, is an owner on the visit with an
+explicit claim:
 
-- an **owner column** (`confirmation_owner_user_id`) set when an employee opens a visit to
-  call, with the list filtered to `confirmation_owner_user_id = me`; the unowned row is the
-  shared pool until someone opens it, and the claim is the same compare-and-set the
-  decision uses;
-- an **assignment list** of its own, written by a supervisor, with the screen reading the
-  assignments of the signed-in employee.
-
-Until one is chosen, this document records the gap rather than inventing an owner.
+- `confirmation_owner_user_id` on the appointment, null until an employee takes the call.
+- The call-centre screen shows two lists: **لم يتم استلامها**, the shared pool nobody has
+  claimed, and **قائمتي**, the calls this employee claimed. A row another employee claimed
+  appears in neither list, so no employee reads another's list.
+- A call is taken with an explicit **استلام المكالمة** action, not by opening the row:
+  a list someone is browsing is not a list someone is working. The claim is the same
+  compare-and-set the decision uses - the write carries "unclaimed" as the state it read -
+  so two employees pressing استلام on the same patient cannot both win, and the loser is
+  refused with `409 claim_taken` and told the call is already someone else's.
+- The three decision buttons answer a call that is the employee's own. An unclaimed visit
+  answers `409 claim_required` and a visit a colleague holds answers `403 not_your_call`.
+- A cancellation releases the claim with the state: nobody is calling a visit that is off
+  the books.
+- A booking is decided once: only a `booked` visit takes a decision, and anything else
+  answers `409 confirmation_already_decided`.

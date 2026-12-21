@@ -939,6 +939,19 @@ export const confirmBooking = async (
     "POST",
   );
 
+/**
+ * Takes the call.
+ *
+ * Claiming is the lock: two employees pressing استلام on the same patient cannot both
+ * win, and the one that loses is told the call is already someone else's. From then on
+ * the visit is on the claimer's list and off the shared pool.
+ */
+export const claimCall = async (
+  providerId: string,
+  appointmentId: string,
+): Promise<{ confirmation_owner_user_id?: string; confirmation_claimed_by_me?: boolean }> =>
+  send(`providers/${providerId}/appointments/${appointmentId}/claim`, "POST");
+
 export const cancelBooking = async (
   appointmentId: string,
   reason: string,
