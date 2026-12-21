@@ -29,10 +29,9 @@ import { Avatar, PageHeader, Progress, StatusBadge, ToneBadge } from "@/componen
 import { useToast } from "@/components/toast";
 import { MiniSpark, RevenueAreaChart, StatusDonut, WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
-import { TODAY_LABEL } from "@/lib/data";
 import { useAuditLog, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
-import { end12, money, number, percent, time12 } from "@/lib/format";
+import { currencyLabel, end12, money, number, percent, time12, todayLabel } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import {
   lastSevenDays,
@@ -283,7 +282,7 @@ export default function DashboardPage() {
             ? "دفتر اليوم، التحصيلات، والمستحقات — بلا أي إجراء على الأموال."
             : isDoctor
               ? "مرضاك، سجلاتك، ومواعيدك لليوم."
-              : `${TODAY_LABEL} · ${scoped.length} موعدًا اليوم، ${waiting} في الانتظار.`
+              : `${todayLabel()} · ${scoped.length} موعدًا اليوم، ${waiting} في الانتظار.`
         }
         actions={
           <>
@@ -688,13 +687,18 @@ export default function DashboardPage() {
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[16.5px] font-bold text-[#0b2321]">الإيراد الأسبوعي</h2>
-                <p className="mt-0.5 text-[11.5px] text-[#8b9690]">من دفتر الحسابات — بالجنيه المصري</p>
+                <p className="mt-0.5 text-[11.5px] text-[#8b9690]">
+                  {weekRevenue.currency === ""
+                    ? "من دفتر الحسابات"
+                    : `من دفتر الحسابات — بـ${currencyLabel(weekRevenue.currency)}`}
+                </p>
               </div>
               <div className="flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-[#fafbf9] px-2.5 py-1.5 text-[11px] font-semibold text-[#4c5b55]">
                 آخر 7 أيام
               </div>
             </div>
             <RevenueAreaChart
+              currency={weekRevenue.currency}
               data={days.map((day, index) => ({
                 day: index === days.length - 1 ? "اليوم" : shortDay(day),
                 amount: revenueSeries[index] ?? 0,

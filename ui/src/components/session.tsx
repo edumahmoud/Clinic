@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Capability, RoleId, RoleProfile } from "@/lib/types";
 import { profileFor } from "@/lib/permissions";
+import { initials } from "@/lib/format";
 
 /** One row of `/me/memberships`: where the signed-in person works, and what they may do. */
 export interface Membership {
@@ -195,6 +196,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           // role catalogue carries: an empty name stays empty rather than becoming
           // somebody else's name on the screen.
           name: account.name ?? "",
+          initials: initials(account.name ?? ""),
           email: "",
           phone: "",
           capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>

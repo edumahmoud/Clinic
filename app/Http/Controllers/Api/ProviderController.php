@@ -145,6 +145,9 @@ final class ProviderController extends Controller
                 'name_en' => $row['name_en'] ?? null,
                 'brand_color' => $row['brand_color'] ?? null,
                 'has_logo' => ($row['logo_path'] ?? null) !== null && $row['logo_path'] !== '',
+                // The currency the centre bills in. Every amount its screens print is said
+                // in this one, so a centre that bills in riyals never reads a pound sign.
+                'currency' => $row['default_currency'] ?? null,
                 'logo_url' => ($row['logo_path'] ?? null) === null ? null : '/api/v1/providers/'.$provider.'/logo',
             ],
             'viewer' => ['id' => $user->id],

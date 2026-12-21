@@ -168,8 +168,13 @@ interface ApiCatalogue {
 }
 
 /** The centre's catalogue, exactly as `providers/{provider}/catalogue` answers it. */
-export function useCatalogue(providerId: string | null): { data: Catalogue; state: LoadState; forbidden: boolean } {
-  const { data, state, forbidden } = useOne<ApiCatalogue>(providerId === null ? null : `providers/${providerId}/catalogue`);
+export function useCatalogue(providerId: string | null): {
+  data: Catalogue;
+  state: LoadState;
+  forbidden: boolean;
+  reload: () => void;
+} {
+  const { data, state, forbidden, reload } = useOne<ApiCatalogue>(providerId === null ? null : `providers/${providerId}/catalogue`);
 
   return {
     data: {
@@ -214,6 +219,7 @@ export function useCatalogue(providerId: string | null): { data: Catalogue; stat
     },
     state,
     forbidden,
+    reload,
   };
 }
 
@@ -963,6 +969,8 @@ export interface CentreBranding {
   name: string | null;
   colour: string | null;
   logoUrl: string | null;
+  /** The centre's own currency, as every amount on its screens is said in it. */
+  currency: string | null;
 }
 
 interface ApiProviderFace {
@@ -970,6 +978,7 @@ interface ApiProviderFace {
   name_ar?: string | null;
   brand_color?: string | null;
   logo_url?: string | null;
+  currency?: string | null;
 }
 
 /**
@@ -988,6 +997,7 @@ export function useCentreBranding(providerId: string | null): { branding: Centre
       name: row?.name_ar ?? row?.display_name ?? null,
       colour: typeof row?.brand_color === "string" ? row.brand_color : null,
       logoUrl: typeof row?.logo_url === "string" ? row.logo_url : null,
+      currency: typeof row?.currency === "string" ? row.currency : null,
     },
     state,
   };

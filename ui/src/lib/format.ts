@@ -1,25 +1,42 @@
 import type { AppointmentStatus, PaymentMethod } from "./types";
+import { formatMoney, symbolFor, setActiveCurrency } from "./currency";
+
+export { setActiveCurrency };
 
 const latinDigits = new Intl.NumberFormat("ar-EG-u-nu-latn");
 
 /** The currency as the screens say it: the API sends codes, a person reads a symbol. */
-const CURRENCY_LABEL: Record<string, string> = {
-  EGP: "ج.م",
-  SAR: "ر.س",
-  AED: "د.إ",
-  USD: "$",
-};
+export const currencyLabel = (code: string): string => symbolFor(code);
 
-export const currencyLabel = (code: string): string => CURRENCY_LABEL[code] ?? code;
+/**
+ * Money, in the centre's own currency.
+ *
+ * The code is the one the API sent with the amount, or the centre's own setting once the
+ * shell has read it. No code and no setting yet means the number alone - never another
+ * country's symbol standing in for the centre's.
+ */
+export function money(minor: number, currency?: string): string {
+  return formatMoney(minor, currency ?? "");
+}
 
-export function money(minor: number, currency = "ج.م"): string {
-  const value = minor / 100;
-  const formatted = new Intl.NumberFormat("ar-EG-u-nu-latn", {
-    style: "decimal",
-    maximumFractionDigits: value % 1 === 0 ? 0 : 2,
-    minimumFractionDigits: 0,
-  }).format(value);
-  return `${formatted} ${currencyLabel(currency)}`;
+/** Today, said the way the centre's screens say it, in the centre's own timezone. */
+export function todayLabel(timeZone = "Africa/Cairo"): string {
+  return new Intl.DateTimeFormat("ar-EG", {
+    timeZone,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date());
+}
+
+/** A calendar day as the API sends it (YYYY-MM-DD), named in Arabic. */
+export function dayLabel(iso: string, timeZone = "Africa/Cairo"): string {
+  const at = new Date(`${iso}T12:00:00Z`);
+
+  if (Number.isNaN(at.getTime())) return iso;
+
+  return new Intl.DateTimeFormat("ar-EG", { timeZone, day: "numeric", month: "long" }).format(at);
 }
 
 export function number(value: number): string {
@@ -107,6 +124,5 @@ export function paymentTone(state: string): string {
 }
 
 export function relativeDay(iso: string): string {
-  const day = iso.slice(8, 10);
-  return `${Number(day)} ديسمبر`;
+  return dayLabel(iso.slice(0, 10));
 }

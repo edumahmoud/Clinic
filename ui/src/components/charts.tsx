@@ -15,6 +15,7 @@ import {
   YAxis,
 } from "recharts";
 import type { AppointmentStatus } from "@/lib/types";
+import { money } from "@/lib/format";
 
 const tooltipStyle = {
   borderRadius: 14,
@@ -27,9 +28,11 @@ const tooltipStyle = {
 
 export function RevenueAreaChart({
   data,
+  currency,
   height = 210,
 }: {
   data: { day: string; amount: number }[];
+  currency?: string;
   height?: number;
 }) {
   return (
@@ -63,7 +66,7 @@ export function RevenueAreaChart({
         />
         <Tooltip
           contentStyle={tooltipStyle}
-          formatter={(value: unknown) => [`${Number(Array.isArray(value) ? value[0] : (value ?? 0)).toLocaleString("ar-EG")} ج.م`, "الإيراد"]}
+          formatter={(value: unknown) => [money(Number(Array.isArray(value) ? value[0] : (value ?? 0)) * 100, currency), "الإيراد"]}
           labelStyle={{ color: "#66736d", fontWeight: 600, marginBottom: 4 }}
           cursor={{ stroke: "#c9d8d0", strokeDasharray: "3 3" }}
         />

@@ -282,3 +282,71 @@ than left promising something that does not happen.
   inspected: home, desk, appointments, patients, records, doctors, schedule, services,
   finance, reports, team, settings, notifications, account and the platform console.
 - The Laravel suite, pint and phpstan are untouched by this branch (no PHP file changed).
+
+## The institution is the centre, and the money is the centre's
+
+- **The platform's name is gone from inside a centre.** The sidebar, the mobile header
+  and the tab title drew «ClinicFlow / إدارة العيادات» in every workspace. They draw the
+  centre's own record now: its name (`name_ar`, else `display_name`), its logo when it has
+  one, and its initial when it does not. `GET providers/{provider}` answers `name_ar`,
+  `name_en`, `brand_color`, `has_logo`, `logo_url` and `currency`; the interface had none
+  of them before.
+- **The centre's colour drives the interface.** The colour collected at `/start` was
+  stored in `providers.brand_color` and never read back. The shell writes it into
+  `--brand`, `--brand-dark` and `--brand-soft`, and `.btn-primary` takes its fill from
+  `--brand` instead of a fixed teal.
+- **The currency is the centre's own.** `money()` printed a hardcoded «ج.م» for every
+  amount that arrived without a currency, and the dashboard chart's tooltip and subtitle
+  named the Egyptian pound in words. The symbol table now lives in `ui/src/lib/currency.js`
+  alone, fed by the code the API sent with the amount or by the centre's
+  `providers.default_currency`; a code with no known symbol prints the code itself rather
+  than another country's glyph. The weekly revenue line also no longer adds rows of
+  different currencies together: it draws one currency and names it.
+- **Today is today.** `TODAY` (a fixed `2026-12-21`) and `TODAY_LABEL` are gone;
+  `todayLabel()` reads the clock in the centre's timezone. `relativeDay()` no longer says
+  «ديسمبر» for every date.
+
+**Removed with the demo dataset** (`ui/src/lib/data.ts`, 1208 lines, deleted):
+
+- Six sample people behind the role catalogue - a manager, a doctor, two desk employees,
+  an accountant and a platform admin, each with a name, phone, email, initials and colour.
+  A role now carries what it may do and nothing about who holds it (`ui/src/lib/roles.ts`);
+  the person on the screen is the account the API answered for.
+- The whole sample centre: 18 appointments, the patient list, the service catalogue with
+  prices, the branches, the doctors, the medical records, the payments and receipts, the
+  notifications and the audit trail. Every screen reads the API; where the API has nothing,
+  the screen shows an empty state.
+- The sample notifications' bodies, which named amounts and receipt numbers.
+
+**Guards, so it cannot come back**
+
+- `tests/Feature/UiScreensCarryNoDemoDataTest.php` fails the Laravel suite if the sample
+  dataset file returns, if a sample person's name or the fixed date appears anywhere in
+  `ui/src`, if «ClinicFlow» appears outside the three door files, or if a currency glyph is
+  written anywhere but `ui/src/lib/currency.js`.
+- `ui/tests/*.test.mjs` (`npm test` in `ui/`, `node --test`) holds the same rule from the
+  interface side, and formats money for a non-EGP centre: SAR, AED and USD each print their
+  own symbol, an unknown code prints its code, and the centre's setting is what an amount
+  without a code is said in.
+
+## Doctors and the team
+
+- **Adding a member** (`/app/team`): name, email, phone, temporary password, post and the
+  grants the post carries, branch, then the grants stay editable one by one; suspend and
+  activate. Writes go to `POST/PATCH providers/{provider}/members` and the suspend/activate
+  pair, so the server still decides who may hold what.
+- **Adding a doctor** (`/app/doctors`): the same members route with `role=doctor` and
+  `preset=doctor`, plus the syndicate number and speciality. The syndicate number is
+  required on this screen because `recordDoctor()` only creates the `doctor_profiles` row
+  when a licence number arrives - without it the person is a member with no doctor profile
+  and never appears in the doctors list.
+- **A doctor's week** (`/app/doctors` → «أسبوعه»): read and written through
+  `GET/PUT providers/{provider}/doctors/{doctor}/availability`, per branch - the days, the
+  window on each, the break, and the consultation length. This is the same week the app
+  generates bookable slots from, so the screen says so.
+- **What the API cannot answer here**: a doctor's daily appointment cap
+  (`doctor_profiles.daily_limit`) is read by the booking engine and written only by the
+  doctor's own `PATCH me/doctor`; a supervisor has no route to set it for a doctor, so this
+  screen does not draw a field for it. A week can only be saved for a branch where the
+  doctor already has an active offering; the screen says that instead of offering a save
+  the API would refuse.

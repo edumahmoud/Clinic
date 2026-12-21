@@ -1,5 +1,6 @@
 import type { Capability, RoleId, RoleProfile } from "./types";
-import { roles } from "./data";
+// A screen asks for a role's reach, never for the person behind it.
+export { profileFor } from "./roles";
 
 export const ROLE_LABEL: Record<RoleId, string> = {
   provider_supervisor: "مدير المركز",
@@ -73,10 +74,6 @@ export const NAV_ITEMS: NavItem[] = [
   { key: "notifications", label: "الإشعارات", href: "/app/notifications", group: "personal" },
   { key: "account", label: "حسابي", href: "/app/account", group: "personal" },
 ];
-
-export function profileFor(role: RoleId): RoleProfile {
-  return roles[role];
-}
 
 /**
  * Who works the call centre's screen, and who may act on a call.

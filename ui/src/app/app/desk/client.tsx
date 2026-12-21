@@ -20,9 +20,8 @@ import { Avatar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
 import { RecordMoney } from "@/components/money";
-import { TODAY_LABEL } from "@/lib/data";
 import { canCollect } from "@/lib/permissions";
-import { money, time12 } from "@/lib/format";
+import { money, time12, todayLabel } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import { transition, useTodayVisits, type Visit } from "@/lib/visits";
 
@@ -122,7 +121,7 @@ export default function DeskPage() {
       <PageHeader
         eyebrow="مكتب الاستقبال"
         title={`طابور ${scoped[0]?.branchName ?? (branchId === "" ? "الفرع" : branchName(branchId))}`}
-        subtitle={`${TODAY_LABEL} · ${scoped.length} موعدًا في هذا الفرع · ${counts.waiting} في الانتظار`}
+        subtitle={`${todayLabel()} · ${scoped.length} موعدًا في هذا الفرع · ${counts.waiting} في الانتظار`}
         actions={
           <>
             <button type="button" onClick={() => window.print()} className="btn btn-ghost">

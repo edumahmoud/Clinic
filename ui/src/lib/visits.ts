@@ -351,8 +351,13 @@ export function useWeekCounts(providerId: string | null): { byDay: Record<string
 }
 
 /** The last seven days of money, from the ledger the finance screens read. */
-export function useWeekRevenue(providerId: string | null): { byDay: Record<string, number>; state: LoadState } {
+export function useWeekRevenue(providerId: string | null): {
+  byDay: Record<string, number>;
+  currency: string;
+  state: LoadState;
+} {
   const [byDay, setByDay] = useState<Record<string, number>>({});
+  const [currency, setCurrency] = useState("");
   const [state, setState] = useState<LoadState>("idle");
 
   useEffect(() => {
@@ -371,22 +376,33 @@ export function useWeekRevenue(providerId: string | null): { byDay: Record<strin
           rows?: { day: string; net_minor?: number; currency?: string }[];
         }>(`providers/${providerId}/reports/revenue?from=${dayOffset(-6)}&to=${dayOffset(0)}`);
 
-        // The report gives one row per day, branch and currency; currencies are never
-        // added together, so the chart keeps the first one it sees and says so.
+        // The report gives one row per day, branch and currency. Currencies are never
+        // added together, so the chart keeps the first currency it sees, says which one
+        // it drew, and leaves the other currencies out of the line rather than pretending
+        // a riyal and a pound are the same money.
         const flat: Record<string, number> = {};
+        let drawn = "";
 
         for (const row of body.rows ?? []) {
+          const code = (row.currency ?? "").trim().toUpperCase();
+
+          if (drawn === "") drawn = code;
+
+          if (code !== drawn) continue;
+
           flat[row.day] = (flat[row.day] ?? 0) + (row.net_minor ?? 0) / 100;
         }
 
         if (!live) return;
 
         setByDay(flat);
+        setCurrency(drawn);
         setState("ready");
       } catch {
         if (!live) return;
 
         setByDay({});
+        setCurrency("");
         setState("error");
       }
     })();
@@ -396,7 +412,7 @@ export function useWeekRevenue(providerId: string | null): { byDay: Record<strin
     };
   }, [providerId]);
 
-  return { byDay, state };
+  return { byDay, currency, state };
 }
 
 /** The seven local days ending today, oldest first, as `YYYY-MM-DD`. */

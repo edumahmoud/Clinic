@@ -47,6 +47,7 @@ import {
 import type { Capability, RoleId } from "@/lib/types";
 import { branchName, useSession } from "@/components/session";
 import { useCentreBranding } from "@/lib/centre";
+import { initials, setActiveCurrency } from "@/lib/format";
 import { Avatar, Modal, ToneBadge } from "@/components/ui";
 
 const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
@@ -155,7 +156,7 @@ function RoleSwitcher({
               }`}
             >
               <div className="flex items-start gap-3">
-                <Avatar name={profile.name} color={profile.color} size={38} initials={profile.initials} />
+                <Avatar name={profile.title} color={profile.color} size={38} initials={initials(profile.title)} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <p className="text-[14px] font-bold text-[#0b2321]">{profile.title}</p>
@@ -301,6 +302,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     document.title = branding.name;
   }, [branding.name, platform]);
+
+  // Every amount on every screen is said in the centre's own currency, read from its own
+  // record. A centre that bills in riyals never reads a pound sign.
+  useEffect(() => {
+    setActiveCurrency(branding.currency ?? "");
+  }, [branding.currency]);
 
   const nav = useMemo(() => (profile ? visibleNav(profile) : []), [profile]);
   const unread = inbox.unread;
