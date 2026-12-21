@@ -115,11 +115,9 @@ final class AppointmentLifecycleApiTest extends TestCase
         $context = $this->context();
         $appointmentId = $this->book($context, $context['slot'], $context['patient']);
 
-        $this->actingAsMember($context);
-
         // The visit's own doctor asks for a completion that the state machine refuses; the
         // refusal under test is the transition's, not the caller's.
-        $this->authenticate((string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id'));
+        $this->actingAsDoctor($context);
 
         // A confirmed appointment cannot be completed before it starts.
         $response = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/complete');
@@ -257,7 +255,17 @@ final class AppointmentLifecycleApiTest extends TestCase
      */
     private function actingAsDoctor(array $context): void
     {
-        $this->authenticate((string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id'));
+        $userId = (string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id');
+
+        // A doctor at a centre is on its staff list: the provider surface is the staff's,
+        // and the doctor's own decisions are made through it. The membership carries no
+        // capability, so it grants nothing the desk holds - starting a visit is still the
+        // visit's own doctor's.
+        if (! DB::table('provider_memberships')->where('provider_id', $context['provider'])->where('user_id', $userId)->exists()) {
+            $this->makeMembership($context['provider'], $userId);
+        }
+
+        $this->authenticate($userId);
     }
 
     private function obligationFor(string $appointmentId): string
@@ -342,6 +350,11 @@ final class AppointmentLifecycleApiTest extends TestCase
     private function authenticate(string $userId): void
     {
         $user = User::query()->findOrFail($userId);
+
+        // The request guard caches the user it resolved, so switching accounts inside one
+        // test needs the guards forgotten first - otherwise the desk that checked the
+        // patient in is still the caller when the doctor asks to close the visit.
+        $this->app['auth']->forgetGuards();
 
         $this->withToken((string) $user->createToken('lifecycle-api-test')->plainTextToken);
     }

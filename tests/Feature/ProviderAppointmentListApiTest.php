@@ -170,9 +170,13 @@ final class ProviderAppointmentListApiTest extends TestCase
         // The row carries the doctor's name; the profile id stays server-side, so the
         // row the doctor reads is the doctor's own by its name.
         $response->assertJsonPath('data.0.doctor_name', 'Dr Fixture');
-        // The two flags a doctor acts on ride on the same row as the desk's.
-        $response->assertJsonPath('data.0.can_confirm', true);
-        $response->assertJsonPath('data.0.ready_to_start', false);
+        // The actions this doctor may take ride on the same row as the desk's, decided by
+        // the same state table the transition route applies: the visit has not been
+        // arrived, so there is nothing to start and nothing to close, and the check-in the
+        // doctor also holds operations for is the one action on offer.
+        $response->assertJsonPath('data.0.can.check_in', true);
+        $response->assertJsonPath('data.0.can.start', false);
+        $response->assertJsonPath('data.0.can.complete', false);
 
         // Naming the other doctor is refused, not quietly ignored.
         $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?doctor='.$otherDoctor)

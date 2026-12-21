@@ -1,13 +1,10 @@
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\PriceOffersTest[39m
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProductionHardeningTest[39m
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProfileApiTest[39m
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderAppointmentListApiTest[39m
-  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderCapabilityTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderLogoTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderPatientStoreTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderStaffApiTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ProviderStatusApiTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\PublicProfileFieldsTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReadinessTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReceiptApiTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReceiptLanguageTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportApiTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ReportExportApiTest[39m
@@ -15,16 +12,19 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ResendWindowTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleEditApiTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleIntegrityTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\SchedulePerDayLengthTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\SchedulePreviewTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ScheduleVersionTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Security\ClinicalPrivacyTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Security\PlanItemPaidOnceTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\Security\PlanPatientRelationshipTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\Security\SurfaceScopingTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\ServiceCategoriesTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\StaffAccountCreationTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\TokenLifecycleTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\TrustedProxiesTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitDurationTest[39m
+  [30;42;1m PASS [39;49;22m[39m Tests\Feature\VisitScreenApiTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Database\BookingIntegrityTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Database\DoctorRegistrationTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Database\PersonalAccessTokenTest[39m
@@ -37,7 +37,7 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\BookingLifecycleTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\CrossBranchGuardTest[39m
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
-  [90mTests:[39m    [32;1m535 passed[39;22m[90m (2390 assertions)[39m
+  [90mTests:[39m    [32;1m572 passed[39;22m[90m (2562 assertions)[39m
 --- smoke ---
       4   patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
       5   front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
@@ -63,4 +63,4 @@
    steps                  17
    unexpected statuses    12
    booking_reference      
-   provider_id            b1061c74-f658-4361-89d3-9df9ab908088
+   provider_id            cd521df3-33f5-46c4-b641-034e9db022a9

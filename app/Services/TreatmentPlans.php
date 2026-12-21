@@ -305,17 +305,23 @@ final class TreatmentPlans
             /** @var array<string, mixed> $row */
             $row = (array) $obligation;
 
-            $netPaid = app(ObligationService::class)->netPaidFor((string) $row['id']);
+            $paid = app(ObligationService::class)->netPaidFor((string) $row['id']);
 
-            if ($netPaid > 0) {
-                throw new InvalidArgumentException('appointment_money_taken');
-            }
-
-            if ((string) $row['state'] === 'unpaid') {
+            // Nothing has been taken on the visit, so its untouched charge is withdrawn:
+            // the item's own charge is the one the desk collects.
+            if ($paid === 0 && (string) $row['state'] === 'unpaid') {
                 DB::table('payment_obligations')
                     ->where('provider_id', $providerId)
                     ->where('id', (string) $row['id'])
                     ->delete();
+            }
+
+            // The visit already paid for is the item's session, so the money taken for it
+            // is the item's money. Leaving the item's own charge at the full price means
+            // the desk collects the same treatment twice: what was paid on the visit comes
+            // off the item, and an item that is fully paid stops being owed at all.
+            if ($paid > 0) {
+                $this->carryPaidAmountOntoItem($providerId, $planItemId, $paid);
             }
         }
 
@@ -323,6 +329,36 @@ final class TreatmentPlans
             ->where('provider_id', $providerId)
             ->where('id', $appointmentId)
             ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
+    }
+
+    /**
+     * Takes money already collected on a visit off the item that visit now belongs to.
+     */
+    private function carryPaidAmountOntoItem(string $providerId, string $planItemId, int $paidMinor): void
+    {
+        $itemObligation = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('plan_item_id', $planItemId)
+            ->where('state', 'unpaid')
+            ->orderBy('created_at')
+            ->first(['id', 'amount_minor']);
+
+        if ($itemObligation === null) {
+            return;
+        }
+
+        /** @var array<string, mixed> $row */
+        $row = (array) $itemObligation;
+        $remaining = max(0, (int) $row['amount_minor'] - $paidMinor);
+
+        DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where('id', (string) $row['id'])
+            ->update([
+                'amount_minor' => $remaining,
+                'state' => $remaining === 0 ? 'paid' : 'unpaid',
+                'updated_at' => now(),
+            ]);
     }
 
     /**

@@ -37,7 +37,7 @@ final class SurfaceScopingTest extends TestCase
         $stranger = $this->makePatient();
 
         $this->assertRefused(
-            'patient_not_on_provider',
+            'patient_not_treated_here',
             fn () => app(TreatmentPlans::class)->open(
                 $mine['provider'],
                 $stranger,
@@ -65,7 +65,7 @@ final class SurfaceScopingTest extends TestCase
         $this->assertSame('planned', (string) DB::table('treatment_plan_items')->where('id', $item)->value('status'));
     }
 
-    public function test_a_visit_that_holds_money_is_not_moved_onto_an_item(): void
+    public function test_money_paid_on_a_visit_comes_off_the_item_it_joins(): void
     {
         $mine = $this->centre();
         $plans = app(TreatmentPlans::class);
@@ -96,12 +96,24 @@ final class SurfaceScopingTest extends TestCase
             'paid-visit',
         );
 
-        $this->assertRefused(
-            'appointment_money_taken',
-            fn () => $plans->attachAppointment($mine['provider'], $visit, $item),
-        );
+        $owedBefore = (int) DB::table('payment_obligations')
+            ->where('provider_id', $mine['provider'])
+            ->where('plan_item_id', $item)
+            ->value('amount_minor');
 
-        $this->assertNull(DB::table('appointments')->where('id', $visit)->value('plan_item_id'));
+        $plans->attachAppointment($mine['provider'], $visit, $item);
+
+        // The visit is the item's session now, so the money the desk took for it is money
+        // against the item: its own charge drops by what was paid, and the desk does not
+        // collect the same treatment a second time.
+        $this->assertSame($item, (string) DB::table('appointments')->where('id', $visit)->value('plan_item_id'));
+        $this->assertSame(
+            max(0, $owedBefore - 25000),
+            (int) DB::table('payment_obligations')
+                ->where('provider_id', $mine['provider'])
+                ->where('plan_item_id', $item)
+                ->value('amount_minor'),
+        );
     }
 
     public function test_a_visit_is_linked_to_one_item_once(): void

@@ -42,7 +42,7 @@ final class PaymentBeforeVisitTest extends TestCase
         // The doctor cannot start on money the clinic has not taken, and the refusal
         // leaves the visit where it was rather than moving it and reporting a problem.
         // Arriving the patient is the desk's; starting is the visit's own doctor's.
-        $this->actingAsDoctor($context['doctor']);
+        $this->actingAsDoctor($context);
 
         $this->postJson($base.'/start')
             ->assertStatus(409)
@@ -53,7 +53,7 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->actingAsMember($context, ['operations', 'finance']);
         $this->pay($context, $appointment);
 
-        $this->actingAsDoctor($context['doctor']);
+        $this->actingAsDoctor($context);
         $this->postJson($base.'/start')->assertOk()->assertJsonPath('status', 'in_progress');
         $this->postJson($base.'/complete')->assertOk()->assertJsonPath('status', 'completed');
     }
@@ -72,7 +72,7 @@ final class PaymentBeforeVisitTest extends TestCase
 
         // Paid is not started: the close belongs to the end of a visit that ran, and it
         // is the visit's own doctor who asks for it.
-        $this->actingAsDoctor($context['doctor']);
+        $this->actingAsDoctor($context);
 
         $this->postJson($base.'/complete')
             ->assertStatus(409)
@@ -103,7 +103,7 @@ final class PaymentBeforeVisitTest extends TestCase
 
         // Starting a visit is the visit's own doctor's decision, not the desk's: the desk
         // holds operations and finance and still cannot start somebody else's visit.
-        $this->actingAsDoctor($context['doctor']);
+        $this->actingAsDoctor($context);
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
             ->assertOk()
@@ -136,7 +136,7 @@ final class PaymentBeforeVisitTest extends TestCase
 
         DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
 
-        $this->actingAsDoctor($context['doctor']);
+        $this->actingAsDoctor($context);
 
         $this->getJson('/api/v1/me/doctor/appointments')
             ->assertOk()
@@ -267,7 +267,7 @@ final class PaymentBeforeVisitTest extends TestCase
 
         // The money is in, so the visit may start - and the person who starts it is the
         // visit's own doctor, not the desk that took the money.
-        $this->actingAsDoctor($context['doctor']);
+        $this->actingAsDoctor($context);
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
             ->assertOk()
@@ -396,10 +396,27 @@ final class PaymentBeforeVisitTest extends TestCase
 
     private function actingAsMember(array $context, array $capabilities): void
     {
-        $membership = $this->makeMembership($context['provider'], $context['member']);
+        // A test that signs the desk in twice asks for the same row twice: the second ask
+        // is the row the first one made, not a duplicate the database would refuse.
+        $membership = DB::table('provider_memberships')
+            ->where('provider_id', $context['provider'])
+            ->where('user_id', $context['member'])
+            ->value('id');
+
+        if (! is_string($membership)) {
+            $membership = $this->makeMembership($context['provider'], $context['member']);
+        }
 
         foreach ($capabilities as $capability) {
-            $this->makeCapabilityGrant($context['provider'], $membership, $capability);
+            $granted = DB::table('provider_capability_assignments')
+                ->where('provider_id', $context['provider'])
+                ->where('membership_id', $membership)
+                ->where('capability', $capability)
+                ->exists();
+
+            if (! $granted) {
+                $this->makeCapabilityGrant($context['provider'], $membership, $capability);
+            }
         }
 
         // The API routes read the bearer token; the desk screen reads the web guard.
@@ -408,9 +425,16 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->actingAs(User::query()->findOrFail($context['member']));
     }
 
-    private function actingAsDoctor(string $doctorProfileId): void
+    private function actingAsDoctor(array $context): void
     {
-        $userId = (string) DB::table('doctor_profiles')->where('id', $doctorProfileId)->value('user_id');
+        $userId = (string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id');
+
+        // A doctor at a centre is on its staff list: the provider surface is the staff's,
+        // and the doctor's own decisions are made through it. The membership carries no
+        // capability, so it grants nothing the desk holds.
+        if (! DB::table('provider_memberships')->where('provider_id', $context['provider'])->where('user_id', $userId)->exists()) {
+            $this->makeMembership($context['provider'], $userId);
+        }
 
         $this->authenticate($userId);
     }
