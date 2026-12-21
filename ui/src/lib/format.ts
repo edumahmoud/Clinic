@@ -47,6 +47,30 @@ export function percent(value: number): string {
   return `${Math.round(value)}%`;
 }
 
+/**
+ * The two letters a centre wears when it has no logo.
+ *
+ * One letter on its own is not a letter in Arabic: «إ» alone loses the shape it has inside
+ * a word, and at 11 pixels it reads as punctuation. Two letters keep their joined form and
+ * say which name this is, so the tile says «إت» for إتقان, «أل» for ألفا, «آف» for آفاق and
+ * «It» for a centre named in English.
+ */
+export function centreMark(name: string | null | undefined): string {
+  const clean = (name ?? "").trim();
+
+  if (clean === "") return "";
+
+  // A leading hamza or tatweel on its own is not a letter: skip to the letter it belongs to.
+  const letters = Array.from(clean).filter((one) => !/[\u0654\u0655\u0640\s]/.test(one));
+
+  if (letters.length === 0) return "";
+
+  const arabic = /[\u0600-\u06FF]/.test(letters[0]);
+  const two = letters.slice(0, 2).join("");
+
+  return arabic ? two : two.toUpperCase();
+}
+
 export function initials(name: string): string {
   const clean = name.replace(/^د\.\s*/, "").replace(/^ال/, "");
   const parts = clean.split(/\s+/).filter(Boolean);

@@ -417,3 +417,15 @@ gap is written below.
 - A doctor's daily appointment cap is written only by the doctor (`PATCH me/doctor`).
 - A member's password can be reset by the API (`POST .../members/{m}/reset-password`) and
   no screen offers it; the temporary password is only set when the member is added.
+
+## The centre's mark
+
+- The tile beside the centre's name took the first character on its own, and one Arabic
+  letter alone loses the shape it has inside a word: «إ» read as punctuation. The mark is
+  the first two letters now, in their joined form - «إت» for إتقان, «آف» for آفاق, «It» for
+  a centre named in English - and a name with no letters at all falls back to the building
+  icon rather than a broken glyph.
+- A centre that has uploaded a logo wears the logo, in the sidebar, the mobile header and
+  the tab icon. The API serves the logo on its own origin and the browser talks to this
+  app's origin, so the bytes come through the proxy that carries the session; a logo that
+  will not load falls back to the letters instead of a broken image.

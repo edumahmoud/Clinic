@@ -47,7 +47,7 @@ import {
 import type { Capability, RoleId } from "@/lib/types";
 import { branchName, useSession } from "@/components/session";
 import { useCentreBranding } from "@/lib/centre";
-import { initials, setActiveCurrency } from "@/lib/format";
+import { centreMark, initials, setActiveCurrency } from "@/lib/format";
 import { brandVariables } from "@/lib/palette";
 import { Avatar, Modal, ToneBadge } from "@/components/ui";
 
@@ -108,11 +108,28 @@ function Brand({
   return (
     <Link href={platform ? "/platform" : "/app"} className="flex items-center gap-3 px-2">
       {logoUrl === null ? (
-        <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-white/10 text-[15px] font-bold text-white">
-          {(name ?? "").slice(0, 1)}
+        <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-white/10 text-[13.5px] font-bold text-white">
+          {centreMark(name) || <Building2 size={17} />}
         </span>
       ) : (
-        <img src={logoUrl} alt={name ?? ""} className="size-11 shrink-0 rounded-[14px] object-cover" />
+        <img
+          src={logoUrl}
+          alt={name ?? ""}
+          className="size-11 shrink-0 rounded-[14px] bg-white/10 object-contain"
+          onError={(event) => {
+            // A logo that will not load is not a broken image on the institution's own
+            // mark: the letters stand in for it.
+            event.currentTarget.style.display = "none";
+            const fallback = event.currentTarget.nextElementSibling;
+
+            if (fallback instanceof HTMLElement) fallback.style.display = "grid";
+          }}
+        />
+      )}
+      {logoUrl === null ? null : (
+        <span className="hidden size-11 shrink-0 place-items-center rounded-[14px] bg-white/10 text-[13.5px] font-bold text-white">
+          {centreMark(name)}
+        </span>
       )}
       <span className="leading-tight">
         <span className="block text-[16.5px] font-bold tracking-[-0.01em] text-white">{name ?? ""}</span>
@@ -319,7 +336,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (platform) return;
 
-    const initial = (branding.name ?? "").trim().slice(0, 1) || "م";
+    const initial = centreMark(branding.name) || "م";
     const colour = brandVariables(branding.colour)["--brand"];
     const on = brandVariables(branding.colour)["--brand-on"];
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${colour}"/><text x="32" y="44" font-family="system-ui, sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="${on}">${initial}</text></svg>`;
@@ -619,9 +636,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 border-b border-[#e9eee9]/80 bg-[#f5f7f3]/85 backdrop-blur-xl">
           <div className="flex h-[68px] items-center gap-3 px-4 sm:px-6 lg:px-8">
             <Link href={isPlatformRole ? "/platform" : "/app"} className="flex items-center gap-2 lg:hidden">
-              <span className="grid size-9 place-items-center rounded-xl bg-[var(--brand)] text-[13px] font-bold text-white">
-                {(branding.name ?? "").slice(0, 1)}
-              </span>
+              {branding.logoUrl === null ? (
+                <span className="grid size-9 place-items-center rounded-xl bg-[var(--brand)] text-[12px] font-bold text-[var(--brand-on)]">
+                  {centreMark(branding.name)}
+                </span>
+              ) : (
+                <img src={branding.logoUrl} alt={branding.name ?? ""} className="size-9 rounded-xl bg-white object-contain" />
+              )}
               <span className="text-[13px] font-bold text-[#0b2321]">{branding.name ?? ""}</span>
             </Link>
             <button

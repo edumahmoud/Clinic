@@ -1035,7 +1035,12 @@ export function useCentreBranding(providerId: string | null): { branding: Centre
     branding: {
       name: row?.name_ar ?? row?.display_name ?? null,
       colour: typeof row?.brand_color === "string" ? row.brand_color : null,
-      logoUrl: typeof row?.logo_url === "string" ? row.logo_url : null,
+      // The API serves the logo on its own origin; the browser talks to this app's origin,
+      // so the bytes come through the proxy that carries the session.
+      logoUrl:
+        typeof row?.logo_url === "string" && row.logo_url !== ""
+          ? `/api/proxy${row.logo_url.replace(/^\/api\/v1/, "")}`
+          : null,
       currency: typeof row?.currency === "string" ? row.currency : null,
     },
     state,
