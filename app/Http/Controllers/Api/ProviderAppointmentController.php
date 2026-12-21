@@ -67,8 +67,12 @@ final class ProviderAppointmentController extends Controller
         // time: without a branch the list would show branches they cannot work in.
         // A doctor reading their own visits has already been narrowed to themselves, so
         // the operations grant the desk holds is not asked of them.
+        // The call centre works the whole day's list, so the booking grant reads it
+        // provider-wide the way operations does: narrowing it to a branch would leave
+        // the person on the phone unable to see the patients they must call.
         $providerWide = $isSupervisor
             || $access->hasCapability($provider, 'operations')
+            || $access->hasCapability($provider, 'booking')
             || $scopedToSelf;
 
         if (! $providerWide && (! is_string($branch) || $branch === '')) {
