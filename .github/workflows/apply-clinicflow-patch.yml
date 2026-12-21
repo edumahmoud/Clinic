@@ -24,9 +24,9 @@ on:
 
 permissions:
   contents: write
-  # A run that carries a workflow change has to be allowed to push it: GitHub refuses a
-  # push that touches .github/workflows from a token without this.
-  workflows: write
+  # There is no permission that lets the run's own token push a change to this file:
+  # GitHub refuses a workflow update from GITHUB_TOKEN, which is why this file is
+  # committed from the web editor and never travels inside a patch.
 
 jobs:
   apply:
