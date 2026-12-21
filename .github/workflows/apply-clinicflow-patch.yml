@@ -75,7 +75,7 @@ jobs:
               run = json.load(handle)
           for key in ('target_branch', 'patch_file', 'commit_message', 'push_branch'):
               print(key + '=' + str(run.get(key, '')))
-          for key in ('php_checks', 'mobile_checks', 'cleanup', 'sweep_patches'):
+          for key in ('php_checks', 'mobile_checks', 'cleanup', 'sweep_patches', 'merge_main'):
               print(key + '=' + ('true' if run.get(key) else 'false'))
           PY
 
@@ -87,7 +87,8 @@ jobs:
           set -euo pipefail
           patch="${{ steps.params.outputs.patch_file }}"
           sweep="${{ steps.params.outputs.sweep_patches }}"
-          if [ -z "$patch" ] && [ "$sweep" != 'true' ] && [ "${{ steps.params.outputs.cleanup }}" != 'true' ]; then
+          merge="${{ steps.params.outputs.merge_main }}"
+          if [ -z "$patch" ] && [ "$sweep" != 'true' ] && [ "$merge" != 'true' ] && [ "${{ steps.params.outputs.cleanup }}" != 'true' ]; then
             echo "This run names no patch, no sweep and no cleanup: there is nothing it could change." >&2
             exit 1
           fi
@@ -214,7 +215,10 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          php artisan test --without-tty > /tmp/tests.log 2>&1 || true
+          # A hung test is a failure that never ends: the suite gets a hard ceiling, so a
+          # deadlock or a wait on something that will never answer becomes a red run whose
+          # log names the test it stopped in, instead of a job that sits for hours.
+          timeout 600 php artisan test --without-tty > /tmp/tests.log 2>&1 || true
           echo "=== failing tests ==="
           grep -E 'FAILED|Tests:' /tmp/tests.log | head -40 || true
           echo "=== end ==="
@@ -301,6 +305,25 @@ jobs:
           echo "Push kept failing." >&2
           exit 1
 
+      - name: Record main as merged into this branch
+        # The content of main is already in this tree: the resolution that put it there is
+        # the commit before this step. This only records the relationship, so main becomes
+        # an ancestor of this branch and can move to it without a force-push. The "ours"
+        # strategy is what makes that honest - the tree is taken exactly as it stands,
+        # which is the resolution, never main's side of it.
+        if: ${{ steps.params.outputs.merge_main == 'true' }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "main is already an ancestor of this head."
+            exit 0
+          fi
+          git config user.name "ClinicFlow agent"
+          git config user.email "agent@clinicflow.local"
+          git merge -s ours --no-edit origin/main -m "Record main as merged: its work is already in this tree"
+          git push origin "HEAD:design/web-mockups"
+
       - name: Sweep the patch files out of the tree
         # The patch files are how work gets in while there is no git credential. Once the
         # work is in they are litter at the root of the branch that deploys, so they go in
@@ -361,3 +384,31 @@ jobs:
           git rm -q clinicflow-*.patch clinicflow-*.txt clinicflow-run.json .github/workflows/apply-clinicflow-patch.yml
           git commit -m "Remove the patch scaffolding"
           git push origin "HEAD:design/web-mockups"
+
+  locales:
+    name: Locale parity
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out design/web-mockups
+        uses: actions/checkout@v4
+        with:
+          ref: design/web-mockups
+
+      - name: Is the interface here yet
+        # The Next app lives in ui/ and arrives with its own agent's merge. Until it is
+        # here there is nothing to compare, and a branch without it must not fail.
+        id: has_ui
+        run: echo "present=$([ -f ui/scripts/check-locales.mjs ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Node
+        if: ${{ steps.has_ui.outputs.present == 'true' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Every key in one language is in the other
+        # A screen that ships in one language only is the failure this catches: the script
+        # existed but nothing forced anyone to run it.
+        if: ${{ steps.has_ui.outputs.present == 'true' }}
+        run: node ui/scripts/check-locales.mjs
