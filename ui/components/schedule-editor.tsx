@@ -45,23 +45,15 @@ export function ScheduleEditor({ locale, provider, offering }: { locale: Locale;
               <span>{t(`schedule.day.${DAYS[rule.weekday]}`)}</span>
             </label>
             <input
-              className="clock"
+              type="time"
               dir="ltr"
-              inputMode="numeric"
-              maxLength={5}
-              placeholder="09:00"
-              pattern="[0-2][0-9]:[0-5][0-9]"
               value={rule.start}
               disabled={!rule.on}
               onChange={(event) => update(rule.weekday, { start: event.target.value })}
             />
             <input
-              className="clock"
+              type="time"
               dir="ltr"
-              inputMode="numeric"
-              maxLength={5}
-              placeholder="17:00"
-              pattern="[0-2][0-9]:[0-5][0-9]"
               value={rule.end}
               disabled={!rule.on}
               onChange={(event) => update(rule.weekday, { end: event.target.value })}

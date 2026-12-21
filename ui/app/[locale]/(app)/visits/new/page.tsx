@@ -2,10 +2,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ApiForm } from '@/components/api-form';
 import { BookingConfirm } from '@/components/booking-confirm';
+import { groupDays, SlotPicker } from '@/components/slot-picker';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
 import { capabilitiesOf } from '@/lib/capabilities';
-import { clock, count, dateLong, nounCount, weekdayName } from '@/lib/format';
+import { clock, dateLong, nounCount } from '@/lib/format';
 import { isLocale, translator } from '@/lib/i18n';
 import type { Membership, Offering, OfferingCatalogue, Slot } from '@/lib/types';
 
@@ -132,23 +133,9 @@ export default async function NewBookingPage({
   const nameOf = (offering: Offering): string =>
     offering.service_name ?? serviceNames.get(offering.service_id) ?? '—';
 
-  type DayCell = { day: string; open: number; slots: Slot[]; taken: Slot[]; dead: Slot[] };
-  const days: DayCell[] = [];
-
-  for (let offset = 0; offset < 10; offset += 1) {
-    const key = plusDays(today(), offset);
-    const of = (list: Slot[] | undefined): Slot[] => (list ?? []).filter((slot) => slot.starts_at.slice(0, 10) === key);
-
-    days.push({
-      day: key,
-      open: of(times?.slots).length,
-      slots: of(times?.slots),
-      taken: of(times?.unavailable_slots).filter((slot) => slot.state === 'booked'),
-      dead: of(times?.unavailable_slots).filter((slot) => slot.state !== 'booked'),
-    });
-  }
-
-  const chosenCell = days.find((cell) => cell.day === chosenDay) ?? null;
+  const days = groupDays(times?.slots, times?.unavailable_slots, today());
+  const openDays = days.filter((cell) => cell.open > 0);
+  const chosenCell = openDays.find((cell) => cell.day === chosenDay) ?? openDays[0] ?? null;
 
   const chosenPatient = patients.find((row) => row.patient_id === patientId) ?? null;
   const chosenOffering = catalogue?.offerings.find((row) => row.id === offeringId) ?? null;
@@ -282,96 +269,28 @@ export default async function NewBookingPage({
           <p className="none">{t('booking.pickServiceFirst')}</p>
         ) : (
           <>
-            {/* The chosen service, the way the desk reads it back to the caller. */}
-            <div className="svccard">
-              <div>
-                <b>{nameOf(chosenOffering)}</b>
-                <span>
-                  {chosenOffering.doctor_name ?? '—'}
-                  {' · '}
-                  {chosenOffering.branch_name ?? '—'}
-                </span>
-              </div>
-              <span className="tz">
-                {t('market.availability.timezone', { timezone: times?.timezone ?? '—' })}
-              </span>
-            </div>
-
-            {/* Ten days, each saying what it holds: the date strip is a choice of day,
-                not a menu, so it stays here and does not become a branch of the rail. */}
-            <div className="daystrip">
-              {days.map((cell) => (
-                <Link
-                  key={cell.day}
-                  className={
-                    cell.day === chosenDay ? 'dcell on' : cell.open === 0 ? 'dcell off' : 'dcell'
-                  }
-                  href={cell.open === 0 ? href({ date: cell.day, slot: null }) : href({ date: cell.day, slot: null })}
-                  aria-disabled={cell.open === 0}
-                >
-                  <span>{weekdayName(cell.day, locale)}</span>
-                  <b className="num">{cell.day.slice(8, 10)}</b>
-                  <span>{cell.open === 0 ? t('booking.closed') : t('booking.availableCount', { count: count(cell.open) })}</span>
-                </Link>
-              ))}
-            </div>
-
-            {chosenCell !== null && (
-              <>
-                <div className="slots slotgrid six">
-                  {chosenCell.slots.map((slot) => (
-                    <Link
-                      className={slot.id === slotId ? 'slot on chosen' : 'slot on'}
-                      key={slot.id}
-                      href={href({ slot: slot.id })}
-                    >
-                      {slot.id === slotId && <Check />}
-                      {clock(slot.starts_at)}
-                    </Link>
-                  ))}
-                  {chosenCell.taken.map((slot) => (
-                    <span className="slot booked" key={slot.id}>
-                      {clock(slot.starts_at)}
-                      <Lock />
-                    </span>
-                  ))}
-                  {chosenCell.dead.map((slot) => (
-                    <span className="slot dead" key={slot.id}>
-                      {clock(slot.starts_at)}
-                    </span>
-                  ))}
-                </div>
-
-                {chosenCell.slots.length === 0 && chosenCell.taken.length === 0 && (
-                  <p className="none">{t('booking.noSlots')}</p>
-                )}
-
-                <div className="legend">
-                  <span>
-                    <i className="sw on" />
-                    {t('booking.legend.available')}
-                  </span>
-                  <span>
-                    <i className="sw booked" />
-                    {t('booking.legend.booked')}
-                  </span>
-                  <span>
-                    <i className="sw chosen" />
-                    {t('booking.legend.chosen')}
-                  </span>
-                </div>
-              </>
-            )}
-
-            <form className="inline-search more-days" action={`/${locale}/visits/new`} method="get">
+            <form className="datefilter" action={`/${locale}/visits/new`} method="get">
               <input type="hidden" name="offering" value={chosenOffering.id} />
               {patientId !== null && <input type="hidden" name="patient" value={patientId} />}
               {term !== '' && <input type="hidden" name="q" value={term} />}
-              <input type="date" name="date" dir="ltr" defaultValue={chosenDay} aria-label={t('booking.pickDate')} />
+              <label htmlFor="jump-day">{t('booking.pickDate')}</label>
+              <input id="jump-day" type="date" name="date" dir="ltr" defaultValue={chosenDay} />
               <button className="btn" type="submit">
                 {t('booking.show')}
               </button>
             </form>
+
+            <SlotPicker
+              locale={locale}
+              t={t}
+              days={days}
+              chosenDay={chosenCell?.day ?? chosenDay}
+              chosenSlot={slotId}
+              hrefFor={(day, slot) => href(slot === null ? { date: day, slot: null } : { date: day, slot })}
+              title={nameOf(chosenOffering)}
+              subtitle={`${chosenOffering.doctor_name ?? '—'} · ${chosenOffering.branch_name ?? '—'}`}
+              timezone={times?.timezone ?? null}
+            />
           </>
         )}
       </div>
@@ -406,7 +325,7 @@ export default async function NewBookingPage({
               <div>
                 <span>{t('booking.summary.when')}</span>
                 <b>{dateLong(chosenDay, locale)}</b>
-                <span className="sub num">{clock(chosenSlot.starts_at)}</span>
+                <span className="t-sub">{clock(chosenSlot.starts_at)}</span>
               </div>
             </div>
 
@@ -418,7 +337,7 @@ export default async function NewBookingPage({
                 { label: t('booking.summary.service'), value: nameOf(chosenOffering) },
                 { label: t('booking.summary.doctor'), value: chosenOffering.doctor_name ?? '—' },
                 { label: t('booking.summary.branch'), value: chosenOffering.branch_name ?? '—' },
-                { label: t('booking.summary.when'), value: `${dateLong(chosenDay, locale)} ${clock(chosenSlot.starts_at)}` },
+                { label: t('booking.summary.when'), value: dateLong(chosenDay, locale), sub: clock(chosenSlot.starts_at) },
               ]}
               patientId={chosenPatient.patient_id}
               offeringId={chosenOffering.id}

@@ -56,7 +56,14 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: false, reason: 'unreachable' }, { status: 502 });
   }
 
-  const payload = (await answer.json().catch(() => ({}))) as Answer;
+  const payload = (await answer.json().catch(() => ({}))) as Answer & { error?: unknown };
+
+  // A code that never left the building is a real failure, not a sign-in waiting for one:
+  // the desk is told the code was not sent and can try again, instead of being sent on to
+  // a verification screen that would wait for a code no phone will receive.
+  if (payload.error === 'code_not_sent') {
+    return NextResponse.json({ ok: false, reason: 'code_not_sent' }, { status: 502 });
+  }
 
   if (!answer.ok) {
     const reason =
