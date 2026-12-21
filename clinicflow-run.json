@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "guard5.patch",
-  "commit_message": "The doctor two flags on the staff row, and the affiliation lookup",
+  "patch_file": "guard6.patch",
+  "commit_message": "Reuse the fixture service in the doctor-scope test",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 350
+  "attempt": 351
 }
