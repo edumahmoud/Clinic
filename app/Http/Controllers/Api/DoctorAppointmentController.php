@@ -6,10 +6,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Booking\AppointmentLifecycle;
 use App\Booking\AppointmentTransitions;
-use App\Support\FeatureGate;
-use Carbon\CarbonImmutable;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\FeatureGate;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
