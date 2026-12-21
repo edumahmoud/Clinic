@@ -489,3 +489,7 @@ a.kpi:hover{border-color:var(--teal-edge)}
 .btn.danger:hover{background:var(--red-deep);border-color:var(--red-deep)}
 /* Text that sits on a teal wash reads in the deeper teal, so the contrast holds. */
 .ni.on,.st.ok,.slot.on,.seg a.on,.tag b,.crumb:hover{color:var(--teal-deep)}
+/* Available times are white with a border, as the reference draws them; only the chosen
+   one takes the colour, so a free slot never reads as a selected one. */
+.slotgrid .slot.on{background:var(--card);border-color:var(--line);color:var(--ink);font-weight:500}
+.slotgrid .slot.on.chosen{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
