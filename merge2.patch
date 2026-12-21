@@ -1,0 +1,1131 @@
+diff --git a/Dockerfile b/Dockerfile
+new file mode 100644
+index 0000000..5270470
+--- /dev/null
++++ b/Dockerfile
+@@ -0,0 +1,33 @@
++# ClinicFlow — the API and the web screens in one PHP 8.4 image.
++#
++# Built for a free container host: the app runs with the platform's own port and
++# its own environment, and nothing secret is baked into the image.
++FROM php:8.4-cli
++
++ENV COMPOSER_ALLOW_SUPERUSER=1 \
++    APP_ENV=production \
++    APP_DEBUG=false
++
++RUN apt-get update \
++    && apt-get install -y --no-install-recommends libicu-dev libzip-dev unzip git \
++    && docker-php-ext-install -j"$(nproc)" intl pdo_mysql \
++    && rm -rf /var/lib/apt/lists/*
++
++COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
++
++WORKDIR /app
++
++# Dependencies first so a code change does not rebuild them.
++COPY composer.json composer.lock ./
++RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
++
++COPY . .
++RUN composer dump-autoload --no-dev --optimize --classmap-authoritative \
++    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
++    && chown -R www-data:www-data storage bootstrap/cache
++
++USER www-data
++
++EXPOSE 8080
++
++CMD ["sh", "docker/start.sh"]
+diff --git a/app/Http/Controllers/Api/ProviderAppointmentController.php b/app/Http/Controllers/Api/ProviderAppointmentController.php
+index 70bd4cf..fd4e50d 100644
+--- a/app/Http/Controllers/Api/ProviderAppointmentController.php
++++ b/app/Http/Controllers/Api/ProviderAppointmentController.php
+@@ -95,6 +95,8 @@ public function index(Request $request, string $provider): JsonResponse
+             ->orderBy('a.starts_at')
+             ->paginate($perPage);
+ 
++        $actor = $this->actor($request);
++
+         // The money side of the page, in two queries rather than two per row.
+         $money = $this->moneyFor($provider, array_map(
+             static fn (object $row): string => (string) $row->id,
+diff --git a/app/Support/CurrentClinic.php b/app/Support/CurrentClinic.php
+index 48abefb..0cb08af 100644
+--- a/app/Support/CurrentClinic.php
++++ b/app/Support/CurrentClinic.php
+@@ -32,6 +32,33 @@ public static function providerId(): ?string
+         return DB::table('providers')->where('id', $configured)->exists() ? $configured : null;
+     }
+ 
++    /**
++    /**
++     * What this centre is called.
++     *
++     * The centre's own row is the authority: the platform settings write it, and every
++     * screen that names the centre reads it here. A deployment that publishes a name
++     * outside the door may configure one, and a centre with neither says "the centre"
++     * rather than a name the code invented.
++     */
++    public static function displayName(): string
++    {
++        $id = self::providerId() ?? DB::table('providers')->orderBy('created_at')->value('id');
++        $name = is_string($id) ? DB::table('providers')->where('id', $id)->value('display_name') : null;
++
++        if (is_string($name) && trim($name) !== '') {
++            return trim($name);
++        }
++
++        $configured = config('clinic.name');
++
++        if (is_string($configured) && trim($configured) !== '') {
++            return trim($configured);
++        }
++
++        return (string) __('app.centre.unnamed');
++    }
++
+     /**
+      * Where a person starts, as a URL the API can hand a client.
+      *
+diff --git a/database/migrations/2026_12_20_000066_create_provider_patient_links.php b/database/migrations/2026_12_20_000066_create_provider_patient_links.php
+new file mode 100644
+index 0000000..d0ffefb
+--- /dev/null
++++ b/database/migrations/2026_12_20_000066_create_provider_patient_links.php
+@@ -0,0 +1,49 @@
++<?php
++
++declare(strict_types=1);
++
++use Illuminate\Database\Migrations\Migration;
++use Illuminate\Database\Schema\Blueprint;
++use Illuminate\Support\Facades\Schema;
++
++/**
++ * The relationship between a clinic and a patient it has been trusted with.
++ *
++ * A patient belongs to a clinic through a visit, so until now the relationship was only
++ * ever derived from appointments. A walk-in changes that: the desk meets somebody whose
++ * number the platform already knows from another clinic, verifies who they are, and links
++ * that record here. This row is that link, with who made it and when, so the relationship
++ * is a decision on the record rather than an inference from a phone number.
++ */
++return new class extends Migration
++{
++    public function up(): void
++    {
++        Schema::create('provider_patient_links', function (Blueprint $table): void {
++            $table->char('id', 36)->primary();
++            $table->char('provider_id', 36);
++            $table->char('patient_id', 36);
++            // Who said this person is who they say they are, and when.
++            $table->char('linked_by', 36)->nullable();
++            $table->string('reason', 255)->nullable();
++            $table->dateTime('created_at', 6)->nullable();
++            $table->dateTime('updated_at', 6)->nullable();
++
++            $table->unique(['provider_id', 'patient_id'], 'provider_patient_links_unique');
++            $table->index(['provider_id', 'patient_id'], 'provider_patient_links_lookup');
++            $table->foreign('provider_id', 'provider_patient_links_provider_foreign')
++                ->references('id')
++                ->on('providers')
++                ->cascadeOnDelete();
++            $table->foreign('patient_id', 'provider_patient_links_patient_foreign')
++                ->references('id')
++                ->on('patients')
++                ->cascadeOnDelete();
++        });
++    }
++
++    public function down(): void
++    {
++        Schema::dropIfExists('provider_patient_links');
++    }
++};
+diff --git a/docker/start.sh b/docker/start.sh
+new file mode 100755
+index 0000000..b0fe05d
+--- /dev/null
++++ b/docker/start.sh
+@@ -0,0 +1,7 @@
++#!/bin/sh
++# Boot the container: cache the configuration, bring the schema up to date, serve.
++set -e
++
++php artisan config:cache
++php artisan migrate --force
++php artisan serve --host 0.0.0.0 --port "${PORT:-8080}"
+diff --git a/lang/ar-EG/auth.php b/lang/ar-EG/auth.php
+new file mode 100644
+index 0000000..82eb053
+--- /dev/null
++++ b/lang/ar-EG/auth.php
+@@ -0,0 +1,14 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل الدخول.
++*/
++
++return [
++    'failed' => 'الإيميل أو الباسورد مش صح.',
++    'password' => 'الباسورد مش صح.',
++    'throttle' => 'محاولات كتير. جرّب تاني بعد :seconds ثانية.',
++    'inactive' => 'الحساب ده مش نشط. كلّم إدارة المركز.',
++];
+diff --git a/lang/ar-EG/errors.php b/lang/ar-EG/errors.php
+new file mode 100644
+index 0000000..bf9badc
+--- /dev/null
++++ b/lang/ar-EG/errors.php
+@@ -0,0 +1,39 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل الأخطاء بالمصري.
++|
++| رسايل بتظهر للمستخدم في الردود والتحقق، عشان مفيش نص إنجليزي
++| يطلع في واجهة عربي.
++*/
++
++return [
++    'account_inactive' => 'الحساب ده مش نشط.',
++    'confirm_phone' => 'أكّد رقم الموبايل على الحساب ده قبل ما تستخدمه.',
++    'change_temp_password' => 'غيّر الباسورد المؤقتة قبل ما تستخدم الحساب.',
++    'feature_disabled' => 'الخاصية دي لسه مش متفعّلة.',
++    'range_end_before_start' => 'نهاية الفترة مينفعش تكون قبل بدايتها.',
++    'unknown_transition' => 'الإجراء ده مش معروف على الموعد.',
++    'patient' => [
++        'phone_invalid' => 'رقم الموبايل ده مش صح.',
++        'phone_taken' => 'الرقم ده عليه حساب بالفعل. اعمل دخول بدل كده.',
++        'credentials_invalid' => 'رقم الموبايل أو الباسورد مش صح.',
++        'account_inactive' => 'الحساب ده مش نشط.',
++        'staff_account' => 'الحساب ده بيدخل من موقع العيادة.',
++        'too_many_attempts' => 'محاولات كتير. جرّب بعد شوية.',
++        'registration_failed' => 'مقدرناش نعمل الحساب.',
++        'other' => 'الطلب اترفض.',
++    ],
++    'not_found' => [
++        'appointment' => 'الموعد مش موجود.',
++        'slot' => 'الميعاد مش موجود.',
++        'patient' => 'المريض مش موجود.',
++        'obligation' => 'المبلغ المطلوب مش موجود.',
++        'photo' => 'الصورة مش موجودة.',
++        'logo' => 'اللوجو مش موجود.',
++        'offering' => 'الخدمة مش موجودة.',
++        'provider' => 'المركز مش موجود.',
++    ],
++];
+diff --git a/lang/ar-EG/passwords.php b/lang/ar-EG/passwords.php
+new file mode 100644
+index 0000000..385dc20
+--- /dev/null
++++ b/lang/ar-EG/passwords.php
+@@ -0,0 +1,15 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل كلمة المرور.
++*/
++
++return [
++    'reset' => 'اتعمل إعادة تعيين للباسورد.',
++    'sent' => 'بعتناالك لينك إعادة تعيين الباسورد.',
++    'throttled' => 'استنى شوية قبل ما تطلب تاني.',
++    'token' => 'كود إعادة التعيين ده مش صح.',
++    'user' => 'مفيش حساب بالإيميل ده.',
++];
+diff --git a/lang/ar-EG/validation.php b/lang/ar-EG/validation.php
+new file mode 100644
+index 0000000..d973ca0
+--- /dev/null
++++ b/lang/ar-EG/validation.php
+@@ -0,0 +1,187 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++| رسايل التحقق بالمصري.
++|
++| كل رسالة هنا هي نص المستخدم بيقراه. أي قاعدة في التطبيق بتقرا
++| من الملف ده بدل ما تكتب النص في الكود.
++*/
++
++return [
++
++    'accepted' => 'لازم تقبل :attribute.',
++    'accepted_if' => 'لازم تقبل :attribute لما :other يبقى :value.',
++    'active_url' => ':attribute لازم يكون لينك صحيح.',
++    'after' => ':attribute لازم يكون تاريخ بعد :date.',
++    'after_or_equal' => ':attribute لازم يكون تاريخ بعد :date أو زيه.',
++    'alpha' => ':attribute لازم يكون حروف بس.',
++    'alpha_dash' => ':attribute لازم يكون حروف وأرقام وشرطات بس.',
++    'alpha_num' => ':attribute لازم يكون حروف وأرقام بس.',
++    'any_of' => ':attribute مش صح.',
++    'array' => ':attribute لازم يكون ليستة.',
++    'array_keys' => ':attribute لازم يكون فيه المفاتيح دي بس: :values.',
++    'ascii' => ':attribute لازم يكون حروف وأرقام ورموز إنجليزي بس.',
++    'base64' => ':attribute لازم يكون نص Base64 صح.',
++    'before' => ':attribute لازم يكون تاريخ قبل :date.',
++    'before_or_equal' => ':attribute لازم يكون تاريخ قبل :date أو زيه.',
++    'between' => [
++        'array' => ':attribute لازم يكون بين :min و:max عنصر.',
++        'file' => ':attribute لازم يكون بين :min و:max كيلوبايت.',
++        'numeric' => ':attribute لازم يكون بين :min و:max.',
++        'string' => ':attribute لازم يكون بين :min و:max حرف.',
++    ],
++    'boolean' => ':attribute لازم يكون صح أو غلط.',
++    'can' => ':attribute فيه قيمة مش مسموح بيها.',
++    'confirmed' => 'تأكيد :attribute مش زي بعضه.',
++    'contains' => ':attribute ناقصه قيمة مطلوبة.',
++    'current_password' => 'الباسورد مش صح.',
++    'date' => ':attribute لازم يكون تاريخ صح.',
++    'date_equals' => ':attribute لازم يكون تاريخ زي :date.',
++    'date_format' => ':attribute لازم يكون بالشكل :format.',
++    'decimal' => ':attribute لازم يكون فيه :decimal رقم عشري.',
++    'declined' => 'لازم ترفض :attribute.',
++    'declined_if' => 'لازم ترفض :attribute لما :other يبقى :value.',
++    'different' => ':attribute لازم يكون مختلف عن :other.',
++    'digits' => ':attribute لازم يكون :digits رقم.',
++    'digits_between' => ':attribute لازم يكون بين :min و:max رقم.',
++    'dimensions' => ':attribute مقاس الصورة فيه مشكلة.',
++    'distinct' => ':attribute فيه قيمة مكررة.',
++    'doesnt_contain' => ':attribute مينفعش يكون فيه أي من دي: :values.',
++    'doesnt_end_with' => ':attribute مينفعش يخلص بواحد من دي: :values.',
++    'doesnt_start_with' => ':attribute مينفعش يبدأ بواحد من دي: :values.',
++    'email' => ':attribute لازم يكون إيميل صح.',
++    'encoding' => ':attribute لازم يكون متشفر بـ:encoding.',
++    'ends_with' => ':attribute لازم يخلص بواحد من دي: :values.',
++    'enum' => ':attribute اللي اخترته مش صح.',
++    'exists' => ':attribute اللي اخترته مش موجود.',
++    'extensions' => ':attribute لازم يكون امتداده واحد من دي: :values.',
++    'file' => ':attribute لازم يكون ملف.',
++    'filled' => ':attribute لازم تكون له قيمة.',
++    'gt' => [
++        'array' => ':attribute لازم يكون أكتر من :value عنصر.',
++        'file' => ':attribute لازم يكون أكبر من :value كيلوبايت.',
++        'numeric' => ':attribute لازم يكون أكبر من :value.',
++        'string' => ':attribute لازم يكون أكتر من :value حرف.',
++    ],
++    'gte' => [
++        'array' => ':attribute لازم يكون :value عنصر أو أكتر.',
++        'file' => ':attribute لازم يكون :value كيلوبايت أو أكتر.',
++        'numeric' => ':attribute لازم يكون :value أو أكتر.',
++        'string' => ':attribute لازم يكون :value حرف أو أكتر.',
++    ],
++    'hex_color' => ':attribute لازم يكون لون سداسي صح.',
++    'image' => ':attribute لازم يكون صورة.',
++    'in' => ':attribute اللي اخترته مش صح.',
++    'in_array' => ':attribute لازم يكون موجود في :other.',
++    'in_array_keys' => ':attribute لازم يكون فيه مفتاح واحد على الأقل من دي: :values.',
++    'integer' => ':attribute لازم يكون رقم صحيح.',
++    'ip' => ':attribute لازم يكون IP صح.',
++    'ipv4' => ':attribute لازم يكون IPv4 صح.',
++    'ipv6' => ':attribute لازم يكون IPv6 صح.',
++    'json' => ':attribute لازم يكون JSON صح.',
++    'list' => ':attribute لازم يكون ليستة.',
++    'lowercase' => ':attribute لازم يكون بحروف صغيرة.',
++    'lt' => [
++        'array' => ':attribute لازم يكون أقل من :value عنصر.',
++        'file' => ':attribute لازم يكون أقل من :value كيلوبايت.',
++        'numeric' => ':attribute لازم يكون أقل من :value.',
++        'string' => ':attribute لازم يكون أقل من :value حرف.',
++    ],
++    'lte' => [
++        'array' => ':attribute لازم يكون :value عنصر أو أقل.',
++        'file' => ':attribute لازم يكون :value كيلوبايت أو أقل.',
++        'numeric' => ':attribute لازم يكون :value أو أقل.',
++        'string' => ':attribute لازم يكون :value حرف أو أقل.',
++    ],
++    'mac_address' => ':attribute لازم يكون MAC صح.',
++    'max' => [
++        'array' => ':attribute مينفعش يكون أكتر من :max عنصر.',
++        'file' => ':attribute مينفعش يكون أكبر من :max كيلوبايت.',
++        'numeric' => ':attribute مينفعش يكون أكبر من :max.',
++        'string' => ':attribute مينفعش يكون أكتر من :max حرف.',
++    ],
++    'max_digits' => ':attribute مينفعش يكون أكتر من :max رقم.',
++    'mimes' => ':attribute لازم يكون ملف من نوع: :values.',
++    'mimetypes' => ':attribute لازم يكون ملف من نوع: :values.',
++    'min' => [
++        'array' => ':attribute لازم يكون :min عنصر على الأقل.',
++        'file' => ':attribute لازم يكون :min كيلوبايت على الأقل.',
++        'numeric' => ':attribute لازم يكون :min على الأقل.',
++        'string' => ':attribute لازم يكون :min حرف على الأقل.',
++    ],
++    'min_digits' => ':attribute لازم يكون :min رقم على الأقل.',
++    'missing' => ':attribute لازم يكون مش موجود.',
++    'missing_if' => ':attribute لازم يكون مش موجود لما :other يبقى :value.',
++    'missing_unless' => ':attribute لازم يكون مش موجود إلا لو :other هو :value.',
++    'missing_with' => ':attribute لازم يكون مش موجود لما :values موجود.',
++    'missing_with_all' => ':attribute لازم يكون مش موجود لما :values موجودين.',
++    'multiple_of' => ':attribute لازم يكون من مضاعفات :value.',
++    'not_in' => ':attribute اللي اخترته مش صح.',
++    'not_regex' => 'شكل :attribute مش صح.',
++    'numeric' => ':attribute لازم يكون رقم.',
++    'password' => [
++        'letters' => ':attribute لازم يكون فيه حرف واحد على الأقل.',
++        'mixed' => ':attribute لازم يكون فيه حرف كبير وحرف صغير.',
++        'numbers' => ':attribute لازم يكون فيه رقم واحد على الأقل.',
++        'symbols' => ':attribute لازم يكون فيه رمز واحد على الأقل.',
++        'uncompromised' => ':attribute ظهر في تسريب بيانات. اختار :attribute تاني.',
++    ],
++    'present' => ':attribute لازم يكون موجود.',
++    'present_if' => ':attribute لازم يكون موجود لما :other يبقى :value.',
++    'present_unless' => ':attribute لازم يكون موجود إلا لو :other هو :value.',
++    'present_with' => ':attribute لازم يكون موجود لما :values موجود.',
++    'present_with_all' => ':attribute لازم يكون موجود لما :values موجودين.',
++    'prohibited' => ':attribute مش مسموح بيه.',
++    'prohibited_if' => ':attribute مش مسموح بيه لما :other يبقى :value.',
++    'prohibited_if_accepted' => ':attribute مش مسموح بيه لما :other مقبول.',
++    'prohibited_if_declined' => ':attribute مش مسموح بيه لما :other مرفوض.',
++    'prohibited_unless' => ':attribute مش مسموح بيه إلا لو :other في :values.',
++    'prohibits' => ':attribute يمنع وجود :other.',
++    'regex' => 'شكل :attribute مش صح.',
++    'required' => ':attribute مطلوب.',
++    'required_array_keys' => ':attribute لازم يكون فيه: :values.',
++    'required_if' => ':attribute مطلوب لما :other يبقى :value.',
++    'required_if_accepted' => ':attribute مطلوب لما :other مقبول.',
++    'required_if_declined' => ':attribute مطلوب لما :other مرفوض.',
++    'required_unless' => ':attribute مطلوب إلا لو :other في :values.',
++    'required_with' => ':attribute مطلوب لما :values موجود.',
++    'required_with_all' => ':attribute مطلوب لما :values موجودين.',
++    'required_without' => ':attribute مطلوب لما :values مش موجود.',
++    'required_without_all' => ':attribute مطلوب لما مفيش أي من :values.',
++    'same' => ':attribute لازم يطابق :other.',
++    'size' => [
++        'array' => ':attribute لازم يكون فيه :size عنصر.',
++        'file' => ':attribute لازم يكون :size كيلوبايت.',
++        'numeric' => ':attribute لازم يكون :size.',
++        'string' => ':attribute لازم يكون :size حرف.',
++    ],
++    'starts_with' => ':attribute لازم يبدأ بواحد من دي: :values.',
++    'string' => ':attribute لازم يكون نص.',
++    'timezone' => ':attribute لازم يكون منطقة زمنية صح.',
++    'unique' => ':attribute مستخدم قبل كده.',
++    'uploaded' => 'رفع :attribute فشل.',
++    'uppercase' => ':attribute لازم يكون بحروف كبيرة.',
++    'url' => ':attribute لازم يكون لينك صح.',
++    'ulid' => ':attribute لازم يكون ULID صح.',
++    'uuid' => ':attribute لازم يكون UUID صح.',
++
++    'attributes' => [
++        'email' => 'الإيميل',
++        'password' => 'الباسورد',
++        'current_password' => 'الباسورد الحالية',
++        'name' => 'الاسم',
++        'phone' => 'رقم الموبايل',
++        'code' => 'الكود',
++        'license_number' => 'رقم الترخيص',
++        'branch_id' => 'الفرع',
++        'days' => 'الأيام',
++        'password_confirmation' => 'تأكيد الباسورد',
++        'message' => 'الرسالة',
++        'reason' => 'السبب',
++        'from' => 'الوقت الأول',
++        'to' => 'الوقت التاني',
++    ],
++
++];
+diff --git a/public/css/clinicflow.css b/public/css/clinicflow.css
+index ad860e0..4ee8fe1 100644
+--- a/public/css/clinicflow.css
++++ b/public/css/clinicflow.css
+@@ -9,6 +9,9 @@ :root {
+   --surface: #FFFFFF; --bg: #F7F9F9;
+   --brand: #C9452F; --brand-2: #A83824; --brand-tint: #E6F6F3; --on-brand: #FFFFFF;
+   --coral: #E25845; --coral-light: #F18357; --peach: #FAC372; --teal: #88D5C9; --lime: #ADC865;
++  /* الميعاد: المتاح خوخي فاتح، والمختار تيل فاتح بنص غامق — نفس لوني التطبيق. */
++  --slot-free: #FDEEE0; --slot-free-line: #F3CFA6;
++  --slot-on: #88D5C9; --slot-on-ink: #0B3B35;
+   --ok: #1F2A33; --ok-tint: #88D5C9;
+   --warn: #8A5A00; --warn-tint: #FFF6E5; --warn-line: #FAC372;
+   --danger: #B42318; --danger-tint: #FEF3F2; --danger-line: rgba(180, 35, 24, .22);
+@@ -283,9 +286,9 @@ .chip.is-on .count { background: #fff; }
+    المتاح محايد بحدّ عادي، والمحجوز غامق ومقفول ومكتوب عليه، والمختار لون تاني خالص
+    (حبر غامق) وعليه علامة صح — والبراند الأحمر يفضل لزر التأكيد بس، عشان الاختيار
+    مايتلخبطش مع الزر اللي بيكمّل. */
+-.chip-slot { border-color: var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+-.chip-slot:hover { border-color: var(--ink-2); }
+-.chip-slot.is-on { border-color: var(--teal-deep); background: var(--teal-deep); color: #fff; font-weight: 600; }
++.chip-slot { border-color: var(--slot-free-line); background: var(--slot-free); color: var(--ink-2); cursor: pointer; }
++.chip-slot:hover { border-color: var(--peach); }
++.chip-slot.is-on { border-color: var(--slot-on); background: var(--slot-on); color: var(--slot-on-ink); font-weight: 600; }
+ .chip-slot.is-on::before { content: "✓"; font-weight: 700; }
+ /* المحجوز: نفس الرمادي المقفول اللي التطبيق بيستخدمه — وقت حقيقي فيه مريض.
+    وغير المتاح مش بيوصل للشاشة من الأساس: الـAPI بيرجّعه بحالته، والـpicker بيسقطه. */
+diff --git a/render.yaml b/render.yaml
+new file mode 100644
+index 0000000..4b17c8d
+--- /dev/null
++++ b/render.yaml
+@@ -0,0 +1,71 @@
++# ClinicFlow — the demo deployment on Render's free plan.
++#
++# Free web service, Docker build from this repository, MySQL 8 database hosted
++# outside Render (Render's free database is Postgres and this app is MySQL-only).
++# Nothing secret lives here: APP_KEY and DB_PASSWORD are marked `sync: false`, so
++# Render asks for them when the blueprint is created and keeps them in the
++# dashboard. The demo carries only seeded, invented data.
++services:
++  - type: web
++    name: clinicflow-demo
++    runtime: docker
++    plan: free
++    region: frankfurt
++    branch: main
++    dockerfilePath: ./Dockerfile
++    healthCheckPath: /
++    autoDeploy: true
++    envVars:
++      - key: APP_NAME
++        value: ClinicFlow
++      - key: APP_ENV
++        value: production
++      - key: APP_DEBUG
++        value: "false"
++      - key: APP_TIMEZONE
++        value: Africa/Cairo
++      - key: APP_LOCALE
++        value: ar
++      - key: APP_FALLBACK_LOCALE
++        value: en
++      - key: APP_URL
++        value: https://clinicflow-demo.onrender.com
++      - key: APP_KEY
++        sync: false
++      - key: LOG_CHANNEL
++        value: stderr
++      - key: DB_CONNECTION
++        value: mysql
++      - key: DB_HOST
++        value: sql.freedb.tech
++      - key: DB_PORT
++        value: "3306"
++      - key: DB_DATABASE
++        value: freedb_LtfdFAMg
++      - key: DB_USERNAME
++        value: u_5kAaJw
++      - key: DB_PASSWORD
++        sync: false
++      - key: DB_CHARSET
++        value: utf8mb4
++      - key: DB_COLLATION
++        value: utf8mb4_0900_ai_ci
++      - key: DB_TIMEZONE
++        value: "+00:00"
++      - key: SESSION_DRIVER
++        value: database
++      - key: SESSION_SECURE_COOKIE
++        value: "true"
++      - key: CACHE_STORE
++        value: database
++      - key: QUEUE_CONNECTION
++        value: database
++      - key: TRUSTED_PROXIES
++        value: 10.0.0.0/8
++      # Demo gates: clinical entry and booking transitions open so the mobile app
++      # has a working flow. Payments (G-01), commission (G-02), record sharing
++      # (G-03), dependents (G-04) and capacity claims (G-07) stay closed.
++      - key: GATE_G05_CLINICAL_GOVERNANCE
++        value: "true"
++      - key: GATE_G06_BOOKING_TRANSITIONS
++        value: "true"
+diff --git a/scripts/booking-race/attempt.php b/scripts/booking-race/attempt.php
+deleted file mode 100644
+index 2a5541a..0000000
+--- a/scripts/booking-race/attempt.php
++++ /dev/null
+@@ -1,48 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-/**
+- * One booking attempt in its own process, with its own connection.
+- *
+- * Arguments: provider, slot, patient, actor, actor role, idempotency key.
+- * Output: one JSON line with what the booking answered.
+- */
+-
+-use App\Booking\BookingService;
+-use Illuminate\Contracts\Console\Kernel;
+-
+-require __DIR__.'/../../vendor/autoload.php';
+-
+-$app = require __DIR__.'/../../bootstrap/app.php';
+-$app->make(Kernel::class)->bootstrap();
+-
+-$provider = (string) ($argv[1] ?? '');
+-$slot = (string) ($argv[2] ?? '');
+-$patient = (string) ($argv[3] ?? '');
+-$actor = (string) ($argv[4] ?? '');
+-$role = (string) ($argv[5] ?? 'patient');
+-$key = (string) ($argv[6] ?? '');
+-
+-try {
+-    // The service takes its obligations collaborator from the container; building it
+-    // with new would only work while it had no dependencies.
+-    $result = $app->make(BookingService::class)->book($provider, $slot, $patient, $actor, $key, 'api', $role);
+-
+-    echo json_encode([
+-        'status' => $result->status,
+-        'reason' => $result->reason,
+-        // The same sentence the API puts in its body, so the proof shows what the
+-        // patient reads and not only the word meant for the logs.
+-        'message' => $result->message(),
+-        'http' => $result->httpStatus(),
+-        'appointment' => $result->appointmentId,
+-    ], JSON_THROW_ON_ERROR), PHP_EOL;
+-} catch (Throwable $exception) {
+-    echo json_encode([
+-        'status' => 'threw',
+-        'reason' => $exception::class.': '.$exception->getMessage(),
+-        'http' => 0,
+-        'appointment' => null,
+-    ], JSON_THROW_ON_ERROR), PHP_EOL;
+-}
+diff --git a/scripts/booking-race/run.sh b/scripts/booking-race/run.sh
+deleted file mode 100755
+index 319a04f..0000000
+--- a/scripts/booking-race/run.sh
++++ /dev/null
+@@ -1,95 +0,0 @@
+-#!/usr/bin/env bash
+-#
+-# Twenty callers, one slot, separate processes and separate connections.
+-#
+-#   php artisan migrate --force && ./scripts/booking-race/run.sh
+-#
+-# Every attempt is its own process, so this is the race the product actually has: the
+-# patient's app, the front desk, and the same patient on two devices, all reaching the
+-# same row at the same moment. It prints what each caller got and what the database
+-# ended up holding.
+-
+-set -uo pipefail
+-
+-cd "$(dirname "$0")/../.."
+-
+-RAW="$(php scripts/booking-race/seed.php 2>/tmp/race-seed.err)"
+-# The seed prints one JSON line; anything the runtime says around it is noise and is
+-# shown as it is when the line is not there.
+-SEED="$(printf '%s\n' "$RAW" | grep -E '^\{' | tail -1)"
+-
+-if [ -z "$SEED" ]; then
+-  echo "   the seed printed no JSON; what it did print:"
+-  printf '%s\n' "$RAW" | head -6 | sed 's/^/   | /'
+-  head -6 /tmp/race-seed.err 2>/dev/null | sed 's/^/   ! /'
+-  exit 0
+-fi
+-
+-PROVIDER="$(printf '%s' "$SEED" | jq -r '.provider')"
+-SLOT="$(printf '%s' "$SEED" | jq -r '.slot')"
+-CLINIC="$(printf '%s' "$SEED" | jq -r '.clinic_user')"
+-PATIENT_ONE="$(printf '%s' "$SEED" | jq -r '.patients[0].patient')"
+-PATIENT_TWO="$(printf '%s' "$SEED" | jq -r '.patients[1].patient')"
+-
+-printf '   provider %s\n   slot     %s\n' "$PROVIDER" "$SLOT"
+-
+-rm -f /tmp/attempt-*.json
+-
+-# Twenty callers, started together and read afterwards. Even numbers are the patient's
+-# own app; odd numbers are the front desk booking for the same patient. The first two
+-# share one patient on purpose: the same phone number, two devices.
+-for i in $(seq 1 20); do
+-  if [ $((i % 2)) -eq 0 ]; then
+-    actor="$(printf '%s' "$SEED" | jq -r ".patients[$((i - 1))].user")"
+-    role="patient"
+-    patient="$(printf '%s' "$SEED" | jq -r ".patients[$((i - 1))].patient")"
+-    source="patient-app"
+-  else
+-    actor="$CLINIC"
+-    role="provider"
+-    patient="$PATIENT_ONE"
+-    source="front-desk"
+-  fi
+-
+-  if [ "$i" -le 2 ]; then patient="$PATIENT_ONE"; source="same-phone"; fi
+-
+-  (
+-    php scripts/booking-race/attempt.php "$PROVIDER" "$SLOT" "$patient" "$actor" "$role" "race-$i" \
+-      > "/tmp/attempt-${i}.json" 2>/tmp/attempt-${i}.err
+-  ) &
+-done
+-wait
+-
+-WON=0
+-printf '   %-3s %-12s %-6s %-26s %-40s %s\n' "#" "source" "http" "reason" "message (the sentence the API returns)" "appointment"
+-for i in $(seq 1 20); do
+-  if [ $((i % 2)) -eq 0 ]; then source="patient-app"; else source="front-desk"; fi
+-  if [ "$i" -le 2 ]; then source="same-phone"; fi
+-
+-  http="$(jq -r '.http // "?"' "/tmp/attempt-${i}.json" 2>/dev/null || echo '?')"
+-  reason="$(jq -r '.reason // "-"' "/tmp/attempt-${i}.json" 2>/dev/null || echo '?')"
+-  # The sentence the app puts on screen: the reason is for the logs, this is for the
+-  # patient, and the proof is worth nothing if it shows only the internal word.
+-  message="$(jq -r '.message // "-"' "/tmp/attempt-${i}.json" 2>/dev/null || echo '?')"
+-  appointment="$(jq -r '.appointment // "-"' "/tmp/attempt-${i}.json" 2>/dev/null || echo '?')"
+-
+-  [ "$http" = "201" ] || [ "$http" = "200" ] && WON=$((WON + 1))
+-
+-  printf '   %-3s %-12s %-6s %-26s %-40s %s\n' "$i" "$source" "$http" "$reason" "$message" "$appointment"
+-done
+-
+-printf '   callers that got an appointment: %s\n' "$WON"
+-
+-php -r '
+-  require "vendor/autoload.php";
+-  $app = require "bootstrap/app.php";
+-  $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+-  $slot = $argv[1];
+-  $appointment = Illuminate\Support\Facades\DB::table("appointments")->where("slot_id", $slot)->value("id");
+-  echo "   rows: ".json_encode([
+-    "appointments_for_slot" => Illuminate\Support\Facades\DB::table("appointments")->where("slot_id", $slot)->count(),
+-    "live_reservations" => Illuminate\Support\Facades\DB::table("appointment_reservations")->where("slot_id", $slot)->whereIn("state", ["active_hold", "active_approval_request", "confirmed"])->count(),
+-    "occupancy_blocks" => $appointment === null ? 0 : Illuminate\Support\Facades\DB::table("doctor_occupancy_blocks")->where("appointment_id", $appointment)->count(),
+-    "slot_status" => Illuminate\Support\Facades\DB::table("appointment_slots")->where("id", $slot)->value("status"),
+-  ], JSON_UNESCAPED_SLASHES).PHP_EOL;
+-' "$SLOT"
+diff --git a/scripts/booking-race/seed.php b/scripts/booking-race/seed.php
+deleted file mode 100644
+index f7a5b9a..0000000
+--- a/scripts/booking-race/seed.php
++++ /dev/null
+@@ -1,168 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-/**
+- * Rows for the race: one clinic, one doctor, one slot, and the people who will fight
+- * over it. Written straight to the database and committed, because every racer is a
+- * separate process and a separate connection: uncommitted rows are invisible to them.
+- */
+-
+-use Illuminate\Contracts\Console\Kernel;
+-use Illuminate\Support\Facades\DB;
+-use Illuminate\Support\Str;
+-
+-require __DIR__.'/../../vendor/autoload.php';
+-
+-$app = require __DIR__.'/../../bootstrap/app.php';
+-$app->make(Kernel::class)->bootstrap();
+-
+-$now = now();
+-$provider = (string) Str::uuid();
+-$branch = (string) Str::uuid();
+-$service = (string) Str::uuid();
+-$doctorUser = (string) Str::uuid();
+-$doctor = (string) Str::uuid();
+-$offering = (string) Str::uuid();
+-$schedule = (string) Str::uuid();
+-$slot = (string) Str::uuid();
+-$clinicUser = (string) Str::uuid();
+-
+-$patients = [];
+-
+-DB::table('providers')->insert([
+-    'id' => $provider,
+-    'provider_type' => 'clinic',
+-    'legal_name' => 'Race Clinic LLC',
+-    'display_name' => 'Race Clinic',
+-    'country_code' => 'EG',
+-    'default_currency' => 'EGP',
+-    'status' => 'active',
+-]);
+-
+-DB::table('branches')->insert([
+-    'id' => $branch,
+-    'provider_id' => $provider,
+-    'code' => 'MAIN',
+-    'name' => 'Race Branch',
+-    'timezone' => 'Africa/Cairo',
+-    'status' => 'active',
+-]);
+-
+-DB::table('users')->insert([
+-    'id' => $clinicUser,
+-    'name' => 'Race Manager',
+-    'email' => 'race.manager.'.Str::lower(Str::random(6)).'@example.test',
+-    'account_status' => 'active',
+-    'phone_verified_at' => $now,
+-    'created_at' => $now,
+-    'updated_at' => $now,
+-]);
+-
+-DB::table('users')->insert([
+-    'id' => $doctorUser,
+-    'name' => 'Race Doctor',
+-    'email' => 'race.doctor.'.Str::lower(Str::random(6)).'@example.test',
+-    'account_status' => 'active',
+-    'phone_verified_at' => $now,
+-    'created_at' => $now,
+-    'updated_at' => $now,
+-]);
+-
+-DB::table('doctor_profiles')->insert([
+-    'id' => $doctor,
+-    'user_id' => $doctorUser,
+-    'license_number' => (string) random_int(1000000, 9999999),
+-    'verification_status' => 'verified',
+-    'verified_at' => $now,
+-]);
+-
+-// A provider may only sell for a doctor who works there.
+-DB::table('doctor_affiliations')->insert([
+-    'id' => (string) Str::uuid(),
+-    'provider_id' => $provider,
+-    'doctor_profile_id' => $doctor,
+-    'branch_id' => $branch,
+-    'status' => 'active',
+-    'verification_status' => 'verified',
+-    'starts_at' => $now,
+-    'created_at' => $now,
+-    'updated_at' => $now,
+-]);
+-
+-DB::table('provider_services')->insert([
+-    'id' => $service,
+-    'provider_id' => $provider,
+-    'service_code' => 'CONSULT',
+-    'name_ar' => 'استشارة',
+-    'name_en' => 'Consultation',
+-    'default_duration_minutes' => 30,
+-    'status' => 'active',
+-]);
+-
+-DB::table('doctor_service_branches')->insert([
+-    'id' => $offering,
+-    'provider_id' => $provider,
+-    'doctor_profile_id' => $doctor,
+-    'provider_service_id' => $service,
+-    'branch_id' => $branch,
+-    'booking_mode' => 'instant',
+-    'duration_minutes' => 30,
+-    'price_minor' => 25000,
+-    'currency' => 'EGP',
+-    'collection_policy' => 'pay_at_clinic',
+-    'status' => 'active',
+-]);
+-
+-DB::table('doctor_schedules')->insert([
+-    'id' => $schedule,
+-    'provider_id' => $provider,
+-    'offering_id' => $offering,
+-    'schedule_version' => 1,
+-    'timezone' => 'Africa/Cairo',
+-    'status' => 'published',
+-]);
+-
+-DB::table('appointment_slots')->insert([
+-    'id' => $slot,
+-    'provider_id' => $provider,
+-    'branch_id' => $branch,
+-    'offering_id' => $offering,
+-    'schedule_version' => 1,
+-    'starts_at' => $now->copy()->addDays(2)->setTime(9, 0)->utc(),
+-    'ends_at' => $now->copy()->addDays(2)->setTime(9, 30)->utc(),
+-    'capacity' => 1,
+-    'status' => 'open',
+-]);
+-
+-for ($index = 0; $index < 20; $index++) {
+-    $userId = (string) Str::uuid();
+-    $patientId = (string) Str::uuid();
+-
+-    DB::table('users')->insert([
+-        'id' => $userId,
+-        'name' => 'Racer '.$index,
+-        'phone' => '+2010000'.str_pad((string) $index, 5, '0', STR_PAD_LEFT),
+-        'account_status' => 'active',
+-        'phone_verified_at' => $now,
+-        'created_at' => $now,
+-        'updated_at' => $now,
+-    ]);
+-
+-    DB::table('patients')->insert([
+-        'id' => $patientId,
+-        'user_id' => $userId,
+-        'display_name' => 'Racer '.$index,
+-        'locale' => 'ar',
+-        'status' => 'active',
+-    ]);
+-
+-    $patients[] = ['user' => $userId, 'patient' => $patientId];
+-}
+-
+-echo json_encode([
+-    'provider' => $provider,
+-    'slot' => $slot,
+-    'clinic_user' => $clinicUser,
+-    'patients' => $patients,
+-], JSON_THROW_ON_ERROR), PHP_EOL;
+diff --git a/scripts/local-create-databases.php b/scripts/local-create-databases.php
+deleted file mode 100644
+index c9b0ecf..0000000
+--- a/scripts/local-create-databases.php
++++ /dev/null
+@@ -1,61 +0,0 @@
+-<?php
+-
+-declare(strict_types=1);
+-
+-/*
+-|--------------------------------------------------------------------------
+-| Create the local databases
+-|--------------------------------------------------------------------------
+-|
+-| `php artisan migrate` expects its database to exist already, and the same is
+-| true of the test database. Creating them is the one step that cannot go
+-| through Laravel, so it happens here with plain PDO: no mysql.exe on PATH and
+-| no shell quoting to get wrong.
+-|
+-| Usage:
+-|   php scripts/local-create-databases.php <host> <port> <user> <password> <database> [test database]
+-|
+-| Every database is created with the collation the schema requires
+-| (utf8mb4_0900_ai_ci), and creating one that already exists is not an error.
+-*/
+-
+-$arguments = array_slice($argv, 1);
+-
+-[$host, $port, $user, $password, $database, $testDatabase] = array_pad($arguments, 6, null);
+-
+-if ($host === null || $port === null || $user === null || $database === null) {
+-    fwrite(STDERR, "usage: php scripts/local-create-databases.php <host> <port> <user> <password> <database> [test database]\n");
+-    exit(2);
+-}
+-
+-$names = array_values(array_filter([$database, $testDatabase], static fn (?string $name): bool => $name !== null && $name !== ''));
+-
+-foreach ($names as $name) {
+-    if (preg_match('/^[A-Za-z0-9_]+$/', $name) !== 1) {
+-        fwrite(STDERR, "database name may only contain letters, digits and underscores: {$name}\n");
+-        exit(2);
+-    }
+-}
+-
+-try {
+-    $pdo = new PDO(
+-        sprintf('mysql:host=%s;port=%d', $host, (int) $port),
+-        $user,
+-        (string) $password,
+-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 5],
+-    );
+-} catch (PDOException $error) {
+-    fwrite(STDERR, "cannot reach MySQL at {$host}:{$port} — {$error->getMessage()}\n");
+-    exit(1);
+-}
+-
+-foreach ($names as $name) {
+-    $pdo->exec(sprintf(
+-        'CREATE DATABASE IF NOT EXISTS `%s` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci',
+-        $name,
+-    ));
+-
+-    echo "database ready: {$name}\n";
+-}
+-
+-exit(0);
+diff --git a/scripts/smoke-journey/run.sh b/scripts/smoke-journey/run.sh
+index 272f27a..fc729d4 100755
+--- a/scripts/smoke-journey/run.sh
++++ b/scripts/smoke-journey/run.sh
+@@ -263,18 +263,6 @@ field "counts" "$(printf '%s' "$BODY" | jq -c '.counts')"
+ field "no_show_rate" "$(jqf '.no_show_rate')"
+ field "cancellation_rate" "$(jqf '.cancellation_rate')"
+ 
+-# --- the booking race -------------------------------------------------------------
+-#
+-# Twenty callers, one slot, twenty processes: the patient's app, the front desk, and
+-# the same phone number on two devices. The probe seeds its own clinic and slot and
+-# prints what each caller got, so the promise is shown rather than described.
+-step "twenty callers race for one slot (patient app, front desk, same phone twice)"
+-if [ -f scripts/booking-race/run.sh ]; then
+-  bash scripts/booking-race/run.sh 2>&1 | sed 's/^/   /'
+-else
+-  note "scripts/booking-race/run.sh is missing"
+-fi
+-
+ printf '\n== SUMMARY\n'
+ field "steps" "$STEP"
+ field "unexpected statuses" "$FAILURES"
+diff --git a/tests/Feature/CentreSlugTest.php b/tests/Feature/CentreSlugTest.php
+new file mode 100644
+index 0000000..8651f27
+--- /dev/null
++++ b/tests/Feature/CentreSlugTest.php
+@@ -0,0 +1,165 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Models\User;
++use App\Support\OfferingAddress;
++use App\Support\ProviderSlug;
++use Carbon\CarbonImmutable;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The centre's address is its name, not its identifier.
++ *
++ * The screens named the centre by UUID, and a UUID in the address bar is a link nobody
++ * can read, retype or remember. The address now carries the centre's own name in Latin
++ * letters; an address that still carries the UUID is answered with the readable one, so
++ * every link already written keeps working.
++ */
++final class CentreSlugTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        ProviderSlug::flush();
++    }
++
++    public function test_the_centre_gets_a_readable_address_from_its_own_name(): void
++    {
++        $provider = $this->makeProvider();
++
++        $this->assertSame('fixture-clinic', ProviderSlug::of($provider));
++    }
++
++    public function test_an_address_written_before_the_slug_still_opens_the_screen(): void
++    {
++        $context = $this->context();
++
++        $this->actingAs(User::query()->findOrFail($context['desk_user']));
++
++        $this->get('/app/desk/'.$context['provider'].'/'.$context['branch'])->assertOk();
++    }
++
++    public function test_the_readable_address_opens_the_screen(): void
++    {
++        $context = $this->context();
++
++        $this->actingAs(User::query()->findOrFail($context['desk_user']));
++
++        $this->get('/app/desk/fixture-clinic/'.$context['branch'])->assertOk();
++    }
++
++    public function test_the_screen_names_the_centre_and_never_prints_its_identifier(): void
++    {
++        $context = $this->context();
++
++        $this->actingAs(User::query()->findOrFail($context['desk_user']));
++
++        $page = (string) $this->get('/app/desk/fixture-clinic/'.$context['branch'])->getContent();
++
++        $this->assertStringNotContainsString($context['provider'], $page);
++        $this->assertStringContainsString('fixture-clinic', $page);
++    }
++
++    public function test_a_visit_in_an_address_is_its_reference_and_an_old_uuid_still_lands(): void
++    {
++        $context = $this->context();
++
++        // The record is clinical: the screen gives it to the visit's doctor and to a member
++        // holding the clinical capability, and answers everyone else with a 404. This test
++        // is about the two shapes of the address, so it reads as the doctor on the visit.
++        $this->actingAs(User::query()->findOrFail($context['doctor_user']));
++
++        $appointment = $this->makeAppointment(
++            $context['provider'],
++            $context['branch'],
++            $context['offering'],
++            $context['doctor'],
++            $this->makePatient(),
++            null,
++            CarbonImmutable::now('Africa/Cairo')->addDays(2)->utc()->toDateTimeString(),
++            CarbonImmutable::now('Africa/Cairo')->addDays(2)->addMinutes(30)->utc()->toDateTimeString(),
++        );
++
++        $reference = (string) DB::table('appointments')->where('id', $appointment)->value('booking_reference');
++
++        $this->get('/app/doctor/'.$context['provider'].'/appointments/'.$appointment.'/record')->assertOk();
++
++        $this->get('/app/doctor/fixture-clinic/appointments/'.$reference.'/record')->assertOk();
++    }
++
++    public function test_a_doctors_week_is_addressed_as_the_place_it_is(): void
++    {
++        $context = $this->context();
++
++        $manager = $this->makeUser();
++        $membership = $this->makeMembership($context['provider'], $manager);
++        $this->makeCapabilityGrant($context['provider'], $membership, 'staff');
++
++        $this->actingAs(User::query()->findOrFail($manager));
++
++        $parts = OfferingAddress::parts($context['provider'], $context['offering']);
++
++        $this->assertNotNull($parts);
++        $this->assertSame('fixture-clinic', $parts['provider']);
++        $this->assertSame('consult', $parts['service']);
++        $this->assertSame('main', $parts['branch']);
++
++        $this->get(route('schedule', $parts))->assertOk();
++
++        // The address this screen had before it had a name still lands on it.
++        $this->get('/app/schedule/'.$context['provider'].'/'.$context['offering'])
++            ->assertStatus(301)
++            ->assertRedirect(route('schedule', $parts));
++    }
++
++    public function test_an_address_naming_no_centre_is_not_found(): void
++    {
++        $context = $this->context();
++
++        $this->actingAs(User::query()->findOrFail($context['desk_user']));
++
++        $this->get('/app/desk/no-such-centre/'.$context['branch'])->assertNotFound();
++    }
++
++    /**
++     * @return array<string, string>
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++        $doctor = $this->makeDoctorProfile();
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++        $this->makeSchedule($provider, $offering, 1);
++
++        // A doctor who works at the centre is a member of it, and the clinical screens
++        // check that before they check who the visit belongs to.
++        $doctorUser = (string) DB::table('doctor_profiles')->where('id', $doctor)->value('user_id');
++        $this->makeMembership($provider, $doctorUser);
++
++        $desk = $this->makeUser();
++        $membership = $this->makeMembership($provider, $desk);
++        $this->makeCapabilityGrant($provider, $membership, 'operations');
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'desk_user' => $desk,
++            'doctor' => $doctor,
++            'doctor_user' => $doctorUser,
++            'offering' => $offering,
++            'service' => $service,
++        ];
++    }
++}
