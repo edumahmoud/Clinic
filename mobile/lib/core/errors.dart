@@ -171,6 +171,9 @@ String? _reason(L10n l10n, String reason) {
     case 'slot_unavailable':
       return l10n.t('errors.slotTaken');
     case 'already_booked':
+    case 'day_already_booked':
+    case 'already_booked_on_day':
+    case 'one_appointment_per_day':
       return l10n.t('errors.alreadyBooked');
   }
   return null;

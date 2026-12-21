@@ -85,11 +85,11 @@ class _ConfirmBookingPageState extends State<ConfirmBookingPage> {
       setState(() {
         _busy = false;
         _phoneBlocked = blocked;
-        _error = blocked
-            ? null
-            : error.isConflict
-            ? L10n.of(context).t('booking.noSlots')
-            : describeFailure(context, error);
+        // The reason the API gave, not a blanket "no times": a 409 that says
+        // the patient already has a visit that day is not a sold-out day, and
+        // telling them it is leaves them picking another slot on the same day
+        // and being refused again. An unknown conflict still reads as one.
+        _error = blocked ? null : describeFailure(context, error);
         // A refused booking needs a fresh key only if the slot itself changed;
         // the same key is safe to reuse for a network retry.
         _key = error.isNetwork ? _key : null;

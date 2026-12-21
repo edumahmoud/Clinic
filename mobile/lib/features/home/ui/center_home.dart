@@ -1199,6 +1199,9 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
 
   @override
   Widget build(BuildContext context) {
+    // The page's scroll, read above the row: inside it the nearest scrollable
+    // is the row itself, and the face follows the page, not the swipe.
+    final ScrollPosition? pageScroll = Scrollable.maybeOf(context)?.position;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -1222,6 +1225,7 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
                           actionLabel: widget.actionLabel,
                           headerLabel: widget.labelFor(context, view),
                           swipeProgress: 0,
+                          scrollPosition: pageScroll,
                         ),
                     ],
                   ),
@@ -1258,6 +1262,7 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
                             actionLabel: widget.actionLabel,
                             headerLabel: widget.labelFor(context, view),
                             swipeProgress: progress,
+                            scrollPosition: pageScroll,
                             onOpen: () => widget.onOpen(view),
                           ),
                         ),

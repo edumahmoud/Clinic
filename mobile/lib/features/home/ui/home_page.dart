@@ -286,6 +286,7 @@ class NextAppointmentCard extends StatefulWidget {
     this.actionLabel,
     this.headerLabel,
     this.swipeProgress,
+    this.scrollPosition,
     super.key,
   });
 
@@ -297,12 +298,15 @@ class NextAppointmentCard extends StatefulWidget {
   final String? headerLabel;
 
   /// How far this card is from the middle of its row: 0 in the middle, 1 a
-  /// whole page away. Given one, the card is drawn inside a row of cards: the
-  /// face sits inside the card instead of hanging over its edge, and it
-  /// shrinks with the swipe like every other card's. Null on a card that is
-  /// the only one on the page, where the face hangs over the edge and shrinks
-  /// as the page scrolls.
+  /// whole page away. The card's face is multiplied by it, so the row's swipe
+  /// and the page's scroll add up in one picture. Null on a card that is the
+  /// only one on the page.
   final double? swipeProgress;
+
+  /// The page's own scroll, when the card sits inside something that scrolls
+  /// sideways too (the row): the nearest scrollable there is the row itself,
+  /// and the face must keep following the page, not the swipe.
+  final ScrollPosition? scrollPosition;
 
   /// What the button inside the card says. A centre home opens the details; a
   /// marketplace home offers the reschedule it has always offered.
@@ -336,7 +340,8 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final ScrollPosition? position = Scrollable.maybeOf(context)?.position;
+    final ScrollPosition? position =
+        widget.scrollPosition ?? Scrollable.maybeOf(context)?.position;
     if (!identical(position, _position)) {
       _position?.removeListener(_onScroll);
       _position = position?..addListener(_onScroll);
@@ -372,7 +377,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
   /// been laid out. Only the offset is kept, so nothing here is ever a frame
   /// behind the scroll.
   void _measure() {
-    if (_measuring || widget.swipeProgress != null) {
+    if (_measuring) {
       return;
     }
     _measuring = true;
@@ -640,28 +645,6 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     // comes down to six tenths as the card goes under it, sliding with it so
     // no part of the picture is ever hidden behind the header. Both move with
     // the scroll position itself, so the change is continuous, not a step.
-    final double? progress = widget.swipeProgress;
-    if (progress != null) {
-      // In a row: the face sits inside the card, at the corner the header line
-      // already keeps clear for it, and shrinks with the swipe. Every card is
-      // drawn by this same branch, so the whole row moves as one.
-      final double p = progress.clamp(0.0, 1.0);
-      final double face = kNextAppointmentFace * (1 - 0.18 * p);
-      return Transform.scale(
-        scale: 1 - 0.03 * p,
-        child: Stack(
-          children: <Widget>[
-            card,
-            PositionedDirectional(
-              top: AppSpacing.sm,
-              end: AppSpacing.lg,
-              child: _ringedFace(face, view),
-            ),
-          ],
-        ),
-      );
-    }
-
     final double? contentTop = _contentTop;
     final ScrollPosition? position = _position;
     final double headerBottom =
@@ -680,25 +663,34 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     final double close = line.isFinite
         ? ((line + reach) / reach).clamp(0.0, 1.0)
         : 0.0;
-    final double face = kNextAppointmentFace * (1 - 0.4 * close);
+    // The page's scroll sets the face's size; the row's swipe takes a little
+    // more off it, so a card on its way out of the row is smaller than the one
+    // arriving. One number, one picture - the two never fight.
+    final double swipe = (widget.swipeProgress ?? 0).clamp(0.0, 1.0);
+    final double face =
+        kNextAppointmentFace * (1 - 0.4 * close) * (1 - 0.1 * swipe);
     // At the end of the shrink the picture is the size the card carries it at,
     // and it sits inside the card's own edge, not over it: from there it is
     // part of the card and goes under the header with the rest of the page.
     final double faceTop = -kNextAppointmentFaceOverhang * (1 - close);
 
-    return Padding(
-      key: _cardKey,
-      padding: const EdgeInsets.only(top: kNextAppointmentFaceOverhang),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          card,
-          PositionedDirectional(
-            top: faceTop,
-            end: AppSpacing.lg,
-            child: _ringedFace(face, view),
-          ),
-        ],
+    return Transform.scale(
+      // Only inside the row: a card that is alone on the page does not move.
+      scale: widget.swipeProgress == null ? 1 : 1 - 0.03 * swipe,
+      child: Padding(
+        key: _cardKey,
+        padding: const EdgeInsets.only(top: kNextAppointmentFaceOverhang),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: <Widget>[
+            card,
+            PositionedDirectional(
+              top: faceTop,
+              end: AppSpacing.lg,
+              child: _ringedFace(face, view),
+            ),
+          ],
+        ),
       ),
     );
   }

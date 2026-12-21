@@ -29,6 +29,10 @@ class FakeBackend {
   /// carries the machine-readable reason, the shape the live API sends.
   bool refuseBookingForPhone = false;
 
+  /// The centre's one-visit-a-day rule: the booking is refused because the
+  /// patient already has a visit on that day.
+  bool refuseBookingSameDay = false;
+
   /// The same refusal on the availability route, which is where the reschedule
   /// screen asks first.
   bool refuseAvailabilityForPhone = false;
@@ -1224,6 +1228,12 @@ class FakeBackend {
       ) as Map<String, dynamic>)['slot_id']?.toString();
       if (alternativeTaken && (bookedSlotId ?? '').startsWith('alt-')) {
         return _json(<String, dynamic>{'reason': 'slot_already_reserved'}, 409);
+      }
+      if (refuseBookingSameDay) {
+        return _json(<String, dynamic>{
+          'message': 'You already have an appointment on this day.',
+          'reason': 'already_booked',
+        }, 409);
       }
       if (refuseBookingForPhone) {
         return _json(<String, dynamic>{
