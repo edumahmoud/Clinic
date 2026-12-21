@@ -5,15 +5,7 @@ import { api, ApiError } from '@/lib/api';
 import { capabilitiesOf } from '@/lib/capabilities';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import type { Membership, Visit, VisitPage } from '@/lib/types';
-import { clock, count, dateLong, money } from '@/lib/format';
-
-const moneyOf = (minor: number, currency: string, locale: Locale): string =>
-  (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }) +
-  ' ' +
-  currency;
+import { clock, count, dateLong } from '@/lib/format';
 
 const stateKey = (status: string): string => {
   switch (status) {
@@ -107,6 +99,10 @@ export default async function VisitsPage({
   const query = await searchParams;
   const asked = typeof query.date === 'string' ? query.date : undefined;
   const day = isDay(asked) ? asked : today();
+  const askedState = typeof query.state === 'string' ? query.state : null;
+  const state = askedState !== null && ['awaiting', 'waiting', 'in_progress', 'no_show'].includes(askedState)
+    ? askedState
+    : null;
 
   if (!isLocale(locale)) notFound();
 
@@ -140,24 +136,22 @@ export default async function VisitsPage({
     );
   }
 
-  const visits = page.data;
-  const currency = visits[0]?.currency ?? 'EGP';
-  const total = page.meta.total;
-  const awaiting = visits.filter((visit) => visit.status === 'confirmed' || visit.status === 'rescheduled').length;
-  const waiting = visits.filter((visit) => visit.status === 'checked_in').length;
-  const inProgress = visits.filter((visit) => visit.status === 'in_progress').length;
-  const noShow = visits.filter((visit) => visit.status === 'no_show').length;
+  const all = page.data;
+  const bucket = (visit: Visit): string => {
+    if (visit.status === 'checked_in') return 'waiting';
+    if (visit.status === 'in_progress') return 'in_progress';
+    if (visit.status === 'no_show') return 'no_show';
 
-  // The money reconciles on its face: what the ledger holds, what is still owed, and the
-  // two added up - read from the same rows the table draws. A row that does not say what
-  // is still owed is not guessed at: it is left out of both sums and the footer says so,
-  // because a total that quietly assumed zero would be a wrong number in a real column.
-  const dueOf = (visit: Visit): number | null =>
-    typeof visit.amount_due_minor === 'number' ? visit.amount_due_minor : null;
-  const known = visits.filter((visit) => dueOf(visit) !== null);
-  const unknown = visits.length - known.length;
-  const remaining = known.reduce((sum, visit) => sum + (dueOf(visit) ?? 0), 0);
-  const collected = known.reduce((sum, visit) => sum + (visit.price_minor - (dueOf(visit) ?? 0)), 0);
+    return 'awaiting';
+  };
+  const visits = state === null ? all : all.filter((visit) => bucket(visit) === state);
+  const total = page.meta.total;
+  const awaiting = all.filter((visit) => bucket(visit) === 'awaiting').length;
+  const waiting = all.filter((visit) => bucket(visit) === 'waiting').length;
+  const inProgress = all.filter((visit) => bucket(visit) === 'in_progress').length;
+  const noShow = all.filter((visit) => bucket(visit) === 'no_show').length;
+  const cardHref = (value: string | null): string =>
+    `/${locale}/visits?date=${day}${value === null ? '' : `&state=${value}`}`;
 
   return (
     <div className="page">
@@ -170,6 +164,9 @@ export default async function VisitsPage({
           </p>
         </div>
         <div className="r">
+          <Link className="btn p new-booking" href={`/${locale}/visits/new`}>
+            {t('visits.action.newBooking')}
+          </Link>
           <div className="days">
             <Link className="day" href={`/${locale}/visits?date=${shift(day, -1)}`}>
               {t('visits.day.previous')}
@@ -185,58 +182,43 @@ export default async function VisitsPage({
         </div>
       </div>
 
-      <div className="kpis">
-        <div className="kpi">
+      <div className="kpis five">
+        <Link className={state === null ? 'kpi on' : 'kpi'} href={cardHref(null)}>
           <span>{t('visits.figures.today')}</span>
           <b className="num">{count(total)}</b>
-        </div>
-        <div className="kpi">
+        </Link>
+        <Link className={state === 'awaiting' ? 'kpi on' : 'kpi'} href={cardHref('awaiting')}>
           <span>{t('visits.figures.awaitingArrival')}</span>
           <b className="num">{count(awaiting)}</b>
-        </div>
-        <div className="kpi">
+        </Link>
+        <Link className={state === 'waiting' ? 'kpi on' : 'kpi'} href={cardHref('waiting')}>
           <span>{t('visits.figures.waiting')}</span>
-          <b className="num">{count(waiting + inProgress)}</b>
-        </div>
-        <div className="kpi">
+          <b className="num">{count(waiting)}</b>
+        </Link>
+        <Link className={state === 'in_progress' ? 'kpi on' : 'kpi'} href={cardHref('in_progress')}>
+          <span>{t('visits.figures.inProgress')}</span>
+          <b className="num">{count(inProgress)}</b>
+        </Link>
+        <Link className={state === 'no_show' ? 'kpi on' : 'kpi'} href={cardHref('no_show')}>
           <span>{t('visits.figures.noShow')}</span>
           <b className="num">{count(noShow)}</b>
-        </div>
-      </div>
-
-      <div className="fbar">
-        <div className="seg">
-          <span className="on">
-            {t('visits.filter.all')} <span className="num">{count(total)}</span>
-          </span>
-          <span>
-            {t('visits.state.awaitingArrival')} <span className="num">{count(awaiting)}</span>
-          </span>
-          <span>
-            {t('visits.state.waiting')} <span className="num">{count(waiting)}</span>
-          </span>
-          <span>
-            {t('visits.state.noShow')} <span className="num">{count(noShow)}</span>
-          </span>
-        </div>
-        <span className="grow" />
-        <span className="pill">{t('visits.filter.doctor')}</span>
-        <span className="pill">{t('visits.filter.branch')}</span>
+        </Link>
       </div>
 
       <div className="card">
-        <div className="hd">
+        <div className="hd hd-6">
           <span>{t('visits.columns.time')}</span>
           <span>{t('visits.columns.patient')}</span>
-          <span>{t('visits.columns.service')}</span>
           <span>{t('visits.columns.doctor')}</span>
+          <span>{t('visits.columns.service')}</span>
           <span>{t('visits.columns.state')}</span>
-          <span>{t('visits.columns.money')}</span>
           <span>{t('visits.columns.actions')}</span>
         </div>
 
+        {visits.length === 0 && <div className="empty">{t('visits.empty')}</div>}
+
         {visits.map((visit) => (
-          <div className="rw" key={visit.id}>
+          <div className="rw rw-6" key={visit.id}>
             <span className="tm num">{clock(visit.starts_at)}</span>
             <div className="pt">
               <span className="av">{(visit.patient_name ?? '؟').slice(0, 1)}</span>
@@ -249,58 +231,22 @@ export default async function VisitsPage({
                 </span>
               </div>
             </div>
-            <span className="svc">{visit.service_name ?? '—'}</span>
             <span className="dr">{visit.doctor_name ?? '—'}</span>
+            <span className="svc">{visit.service_name ?? '—'}</span>
             <span className={stateClass(visit.status)}>
               <i />
               {t(stateKey(visit.status))}
             </span>
-            <div className="mn">
-              {/* Two facts, never one number doing two jobs: what the service costs, and
-                  what is still owed on it - and when the API does not report the second,
-                  the line says so instead of passing the price off as the balance. */}
-              <div className="mn-row">
-                <span>{t('visits.money.price')}</span>
-                <b className="num">{money(visit.price_minor, currency)}</b>
-              </div>
-              <div className={dueOf(visit) === null ? 'mn-row quiet' : 'mn-row'}>
-                <span>{t('visits.money.dueLabel')}</span>
-                {dueOf(visit) === null ? (
-                  <b className="unreported">{t('visits.money.notReported')}</b>
-                ) : (
-                  <b className="num">
-                    {(dueOf(visit) ?? 0) > 0
-                      ? money(dueOf(visit) ?? 0, currency)
-                      : t('visits.money.paid')}
-                  </b>
-                )}
-              </div>
-            </div>
             <Actions visit={visit} t={t} />
           </div>
         ))}
 
         <div className="ft">
-          <span>{t('visits.footer.showing', { shown: visits.length, total })}</span>
-          <div className="sums">
-            <span>
-              {t('visits.footer.collected')}{' '}
-              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : money(collected, currency)}</b>
-            </span>
-            <span className="sep" />
-            <span>
-              {t('visits.footer.remaining')}{' '}
-              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : money(remaining, currency)}</b>
-            </span>
-            <span className="sep" />
-            <span>
-              {t('visits.footer.total')}{' '}
-              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : money(collected + remaining, currency)}</b>
-            </span>
-            {unknown > 0 && (
-              <span className="note">{t('visits.footer.unknown', { count: unknown })}</span>
-            )}
-          </div>
+          <span>
+            {state === null
+              ? t('visits.footer.showing', { shown: visits.length, total })
+              : t('visits.footer.filtered', { shown: visits.length, total })}
+          </span>
         </div>
       </div>
     </div>

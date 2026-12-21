@@ -149,7 +149,8 @@
       "complete": "Complete visit",
       "collect": "Collect",
       "receipt": "Receipt",
-      "none": "No action"
+      "none": "No action",
+      "newBooking": "New booking"
     },
     "money": {
       "due": "Due",
@@ -164,7 +165,8 @@
       "today": "Visits today",
       "awaitingArrival": "Awaiting arrival",
       "waiting": "Waiting",
-      "noShow": "No show"
+      "noShow": "No show",
+      "inProgress": "In progress"
     },
     "filter": {
       "all": "All",
@@ -176,9 +178,10 @@
       "collected": "Collected today",
       "remaining": "Remaining",
       "total": "Total",
-      "unknown": "· {count} visits with no stated amount are left out"
+      "unknown": "· {count} visits with no stated amount are left out",
+      "filtered": "Showing {shown} of {total} after the filter"
     },
-    "empty": "No visit in this list.",
+    "empty": "No visit on this day.",
     "day": {
       "previous": "Previous day",
       "today": "Today",
@@ -555,5 +558,59 @@
       "many": "times"
     },
     "book": "Times"
+  },
+  "booking": {
+    "title": "New booking",
+    "intro": "Pick the patient, then the service, doctor and branch, then the time. Confirmation is immediate.",
+    "backToDay": "Today's visits",
+    "step": {
+      "patient": "Patient",
+      "service": "Service, doctor and branch",
+      "time": "Time",
+      "confirm": "Confirm"
+    },
+    "search": "Search by patient name or phone",
+    "searchAction": "Search",
+    "noPatients": "No matching patient. Register one below.",
+    "newPatient": "New patient",
+    "newPatientIntro": "Name and phone only; the rest is optional.",
+    "name": "Name",
+    "phone": "Phone",
+    "register": "Register patient",
+    "registered": "Patient registered",
+    "noOfferings": "No bookable service. Set up services and doctors in the centre screen.",
+    "pickServiceFirst": "Pick the service, doctor and branch first.",
+    "pickDate": "Date",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "show": "Show times",
+    "noSlots": "No times on that day. Try another day.",
+    "busy": "Busy",
+    "pickAll": "Pick the patient and the time to confirm the booking.",
+    "summary": {
+      "patient": "Patient",
+      "service": "Service",
+      "doctor": "Doctor",
+      "branch": "Branch",
+      "when": "Time"
+    },
+    "confirm": "Confirm booking",
+    "confirming": "Confirming",
+    "confirmed": "Booked",
+    "reference": "Booking code",
+    "copy": "Copy",
+    "copied": "Copied",
+    "openVisit": "Open the visit",
+    "gone": "That time was taken the same moment.",
+    "alternatives": "Nearest alternatives",
+    "noAlternatives": "No nearby alternative. Try another day.",
+    "otherDay": "Another day",
+    "closed": "Closed",
+    "availableCount": "{count} open",
+    "legend": {
+      "available": "Available",
+      "booked": "Booked",
+      "chosen": "Chosen"
+    }
   }
 }
