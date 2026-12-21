@@ -18,6 +18,14 @@ export interface Membership {
   capabilities: string[];
 }
 
+/** What the door answered: a session, or the reason it was refused and the step owed. */
+export interface SignInAnswer {
+  ok: boolean;
+  reason?: string;
+  step?: string | null;
+  phone?: string | null;
+}
+
 interface SessionValue {
   mounted: boolean;
   signedIn: boolean;
@@ -26,7 +34,7 @@ interface SessionValue {
   branchId: string;
   memberships: Membership[];
   providerName: string | null;
-  signIn: (email: string, password: string) => Promise<{ ok: boolean; reason?: string }>;
+  signIn: (email: string, password: string) => Promise<SignInAnswer>;
   switchRole: (role: RoleId) => void;
   setBranch: (id: string) => void;
   logout: () => void;
@@ -95,16 +103,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [load]);
 
   const signIn = useCallback(
-    async (email: string, password: string): Promise<{ ok: boolean; reason?: string }> => {
+    async (email: string, password: string): Promise<SignInAnswer> => {
       const answer = await fetch("/api/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-      const body = (await answer.json().catch(() => ({}))) as { ok?: boolean; reason?: string };
+      const body = (await answer.json().catch(() => ({}))) as {
+        ok?: boolean;
+        reason?: string;
+        step?: string | null;
+        phone?: string | null;
+      };
 
       if (!answer.ok || body.ok !== true) {
-        return { ok: false, reason: body.reason ?? "unreachable" };
+        return {
+          ok: false,
+          reason: body.reason ?? "unreachable",
+          step: body.step ?? null,
+          phone: body.phone ?? null,
+        };
       }
 
       await load();

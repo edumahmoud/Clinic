@@ -11,6 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSession } from "@/components/session";
+import { PHONE_KEY } from "@/lib/onboarding-key";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,6 +33,19 @@ export default function LoginPage() {
 
     const answer = await signIn(email, password);
 
+    // An account still owing its first steps is not a refusal: the door it needs is the
+    // onboarding flow, and the number it already gave is carried over so it is not asked
+    // for twice.
+    if (!answer.ok && answer.reason === "onboarding") {
+      if (typeof answer.phone === "string" && answer.phone !== "") {
+        window.sessionStorage.setItem(PHONE_KEY, answer.phone);
+      }
+
+      router.replace("/onboarding");
+
+      return;
+    }
+
     if (!answer.ok) {
       setSubmitting(false);
       setFailure(
@@ -41,9 +55,7 @@ export default function LoginPage() {
             ? "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى."
             : answer.reason === "inactive"
               ? "هذا الحساب غير نشط."
-              : answer.reason === "onboarding"
-                ? "الحساب لم يكمل خطواته الأولى بعد."
-                : "تعذّر الوصول إلى الخادم. حاول مرة أخرى.",
+              : "تعذّر الوصول إلى الخادم. حاول مرة أخرى.",
       );
 
       return;
@@ -97,14 +109,9 @@ export default function LoginPage() {
                 />
               </div>
               <div>
-                <div className="mb-1.5 flex items-center justify-between">
-                  <label className="label mb-0" htmlFor="password">
-                    كلمة المرور
-                  </label>
-                  <button type="button" className="text-[11.5px] font-semibold text-[#0e5e57] hover:underline">
-                    نسيتها؟
-                  </button>
-                </div>
+                <label className="label" htmlFor="password">
+                  كلمة المرور
+                </label>
                 <div className="relative">
                   <input
                     id="password"
@@ -125,11 +132,6 @@ export default function LoginPage() {
                   </button>
                 </div>
               </div>
-
-              <label className="flex cursor-pointer items-center gap-2.5 text-[12.5px] text-[#5c6a64]">
-                <input type="checkbox" defaultChecked className="size-4 rounded border-[#dfe6e0] accent-[#0e5e57]" />
-                تذكّرني على هذا الجهاز
-              </label>
 
               {failure !== null && (
                 <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[12.5px] leading-5 text-[#a3432c]">
@@ -165,7 +167,7 @@ export default function LoginPage() {
             <div>
               <p className="section-label text-[#7fb3a6]">تجربة واحدة … ستة أدوار</p>
               <h2 className="mt-3 max-w-[24ch] text-[38px] font-bold leading-[1.22] tracking-[-0.02em] text-white xl:text-[44px]">
-                عيادة تعمل بإيقاع هادئ،
+                {"عيادة تعمل بإيقاع هادئ، "}
                 <span className="text-[#8ee6d1]">وصلاحيات بلا لبس.</span>
               </h2>
               <p className="mt-5 max-w-[38ch] text-[14.5px] leading-7 text-[#b7d2ca]">

@@ -25,7 +25,11 @@ Branch: `ui/zai-redesign`, cut from `design/web-mockups` at `14b7efd`. `main` is
 
 | Screen | Route | State | Endpoints |
 | --- | --- | --- | --- |
-| Sign in | `/` | **wired** | `POST /api/v1/auth/login` (through `POST /api/session`), then `GET /api/v1/auth/me` and `GET /api/v1/me/memberships` |
+| Sign in | `/` | **wired** | `POST /api/v1/auth/login` (through `POST /api/session`), then `GET /api/v1/auth/me` and `GET /api/v1/me/memberships`. An account that owes its first steps is sent to `/onboarding` instead of being refused |
+| First sign-in: the number | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/phone` (when a session exists), then `POST /api/v1/auth/onboarding/code`. A code that did not leave the server (`error: code_not_sent`, 502) is shown as a failure, never as "sent" |
+| First sign-in: the code | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/verify`; its token is kept in the `clinic_onboarding` cookie by `POST /api/session/onboarding` |
+| First sign-in: the password | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/password` (the onboarding token is the bearer), then the working token replaces it in `clinic_session` |
+| Create the centre | `/start` | **wired** | `POST /api/v1/providers` (the account becomes its supervisor), then `POST /api/v1/providers/{id}/logo` when a logo was chosen |
 | Home | `/app` | **mock** (greeting and numbers) | reads the session: the name, the centre and the capabilities come from the API; the figures are demo |
 | Desk | `/app/desk` | **mock** | — (queue, check-in and collection are demo rows) |
 | Appointments | `/app/appointments` | **mock** | — |
@@ -45,9 +49,7 @@ the capabilities the API returned, so a screen the API would refuse is not offer
 
 | Old screen | Where it went |
 | --- | --- |
-| First sign-in flow (`/onboarding`: phone, code, password) | **not carried**. The API still serves it (`/auth/onboarding/*`), and `POST /api/session` still answers `onboarding` for an account that owes it, but this UI has no screen for that step yet. |
 | The doctor's week (`/centre/doctors/[doctor]`, doctor-week, doctor-offering) | **not carried**. The API endpoints remain; no screen here yet. |
-| The centre's start screen (`/start`, centre-start-form) | **not carried** (create a centre: name, logo, colour). |
 | Centre tabs (offers, broadcast, audit, services, schedule) | replaced by the z.ai screens of the same purpose, all mock for now. |
 | The visit screen and its actions | replaced by `/app/appointments` (mock). |
 
@@ -57,13 +59,25 @@ the capabilities the API returned, so a screen the API would refuse is not offer
    routes and no i18n dictionaries. Anything that links to `/<locale>/...` (the old
    deep links, the API's locale-aware redirects) will not resolve. Carrying i18n into
    this app is a separate piece of work.
-2. **First sign-in has no screen.** An account that owes the phone/code/password steps
-   is told so at the door (`reason: onboarding`) but has nowhere to go in this app.
+2. **The first sign-in is Arabic-only and carries no locale in its path.** The old flow
+   lived at `/<locale>/onboarding` and `/<locale>/start`; these live at `/onboarding` and
+   `/start`, so a bookmarked old link does not resolve.
 3. **Everything but the door is demo data.** The screens are laid out and permission-
    checked, but the rows are the z.ai fixtures.
+
+## Controls removed, not left dead
+
+The z.ai sign-in screen carried a "forgot your password" link and a "remember me on this
+device" checkbox. Nothing behind them existed in the old app either (there is no password
+reset endpoint, and the cookie's life is fixed at eight hours), so they are gone rather
+than left promising something that does not happen.
 
 ## Checks
 
 - `npm run build` in `ui/`: passes.
 - `npx tsc --noEmit` in `ui/`: passes.
+- The first sign-in was driven end to end against a stub API through this app's own
+  routes: `/api/session` answers `409 onboarding`, the code and verify steps answer, the
+  password step carries the onboarding token, the working token lands in the session
+  cookie, and `POST /api/v1/providers` then answers 201 with the session bearer.
 - The Laravel suite, pint and phpstan are untouched by this branch (no PHP file changed).
