@@ -88,9 +88,32 @@ bool isProviderRefusal(String? reason) {
 /// the number's.
 String codeNotSentSentence(BuildContext context, {String? reason}) {
   final l10n = L10n.of(context);
-  return isProviderRefusal(reason)
-      ? l10n.t('auth.codeNotSentNow')
-      : l10n.t('auth.whatsappUnreachable');
+  // The number is blamed only when the API says the number is the problem.
+  // Anything else — a provider refusal, a limit, or no word at all — is «could
+  // not send right now», with the door that works.
+  return numberIsUnreachable(reason)
+      ? l10n.t('auth.whatsappUnreachable')
+      : l10n.t('auth.codeNotSentNow');
+}
+
+/// Whether the API said the number itself cannot receive the message.
+bool numberIsUnreachable(String? reason) {
+  if (reason == null) {
+    return false;
+  }
+  final String text = reason.toLowerCase();
+  for (final String mark in <String>[
+    'number_not_on_whatsapp',
+    'not_on_whatsapp',
+    'number_invalid',
+    'recipient_invalid',
+    'invalid_number',
+  ]) {
+    if (text.contains(mark)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// The API's machine-readable reasons the app has a sentence for.
@@ -99,8 +122,16 @@ String? _reason(L10n l10n, String reason) {
     case 'phone_unverified':
     case 'phone_not_verified':
       return l10n.t('errors.phoneUnverified');
-    case 'whatsapp_unreachable':
-      return l10n.t('auth.whatsappUnreachable');
+    case 'credentials_invalid':
+      return l10n.t('auth.credentialsInvalid');
+    case 'phone_invalid':
+      return l10n.t('auth.phoneInvalid');
+    case 'too_many_attempts':
+      return l10n.t('common.tooManyTries');
+    case 'account_inactive':
+      return l10n.t('auth.accountInactive');
+    case 'staff_account':
+      return l10n.t('auth.staffAccount');
     case 'slot_taken':
     case 'slot_unavailable':
       return l10n.t('errors.slotTaken');

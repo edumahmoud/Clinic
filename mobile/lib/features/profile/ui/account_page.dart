@@ -915,11 +915,14 @@ class _EditChip extends StatelessWidget {
   }
 }
 
-/// The account's header: the face, the name under it and the pencil beside it.
+/// The account's header: the face, the name beside it, and the pencil at the
+/// far end.
 ///
-/// Pinned, and shrinking as the page scrolls: the face comes down from 96 to
-/// 40 and moves to the leading edge, the name follows it, and the page's title
-/// steps out once the bar has taken over.
+/// One shape, at rest and while the page scrolls. The face sits on the leading
+/// side and the name beside it, so it is on the right in Arabic and on the left
+/// in English without a hand-placed pixel. The status bar is the bar's own
+/// padding, taken once: taking it here as well lifted the header and cut the top
+/// of the face off.
 class _AccountHeaderSliver extends StatelessWidget {
   const _AccountHeaderSliver({
     required this.name,
@@ -933,127 +936,41 @@ class _AccountHeaderSliver extends StatelessWidget {
   final String title;
   final VoidCallback onEdit;
 
-  static const double expandedHeight = 196;
-
-  static const double _faceBig = 96;
-  static const double _faceSmall = 40;
+  static const double _face = 44;
 
   @override
   Widget build(BuildContext context) {
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    final double status = MediaQuery.paddingOf(context).top;
-
     return SliverAppBar(
       pinned: true,
       primary: true,
-      expandedHeight: expandedHeight,
+      toolbarHeight: 64,
       backgroundColor: AppColors.background,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       automaticallyImplyLeading: false,
-      flexibleSpace: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          final double rest = expandedHeight + status;
-          final double shrunk = status + kToolbarHeight;
-          final double span = rest - shrunk;
-          final double t = span <= 0
-              ? 1
-              : ((rest - constraints.maxHeight) / span).clamp(0.0, 1.0);
-
-          final double width = constraints.maxWidth;
-          final double face = lerpDouble(_faceBig, _faceSmall, t)!;
-          final double faceLead = lerpDouble(
-            width / 2 - _faceBig / 2,
-            AppSpacing.lg,
-            t,
-          )!;
-          final double faceTop = lerpDouble(
-            status + 46,
-            status + (kToolbarHeight - _faceSmall) / 2,
-            t,
-          )!;
-          final double nameSize = lerpDouble(18, 15.5, t)!;
-          final double nameTop = lerpDouble(
-            status + 46 + _faceBig + AppSpacing.md,
-            status + (kToolbarHeight - 30) / 2,
-            t,
-          )!;
-          final double nameLead = lerpDouble(
-            0,
-            AppSpacing.lg + _faceSmall + AppSpacing.sm,
-            t,
-          )!;
-          final double nameWidth = lerpDouble(
-            width,
-            width - (AppSpacing.lg + _faceSmall + AppSpacing.sm) - AppSpacing.lg,
-            t,
-          )!;
-          final double titleFade = (1 - t * 2.4).clamp(0.0, 1.0);
-
-          return Stack(
-            children: <Widget>[
-              if (titleFade > 0.01)
-                PositionedDirectional(
-                  start: AppSpacing.lg,
-                  top: status + AppSpacing.md,
-                  child: Opacity(
-                    opacity: titleFade,
-                    child: Text(
-                      title,
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                ),
-              Positioned(
-                left: rtl ? width - faceLead - face : faceLead,
-                top: faceTop,
-                width: face,
-                height: face,
-                child: _ProfilePhoto(
-                  name: name,
-                  photoUrl: photoUrl,
-                  size: face,
-                ),
+      titleSpacing: AppSpacing.lg,
+      title: Row(
+        children: <Widget>[
+          _ProfilePhoto(name: name, photoUrl: photoUrl, size: _face),
+          const SizedBox(width: AppSpacing.sm),
+          Flexible(
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
               ),
-              Positioned(
-                left: rtl ? width - nameLead - nameWidth : nameLead,
-                top: nameTop,
-                width: nameWidth,
-                height: 30,
-                child: Align(
-                  alignment: Alignment.lerp(
-                    Alignment.center,
-                    AlignmentDirectional.centerStart.resolve(
-                      Directionality.of(context),
-                    ),
-                    t,
-                  )!,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: nameSize,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.text,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      _EditChip(onTap: onEdit),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+            ),
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          _EditChip(onTap: onEdit),
+        ],
       ),
+      actions: const <Widget>[SizedBox(width: AppSpacing.sm)],
     );
   }
 }

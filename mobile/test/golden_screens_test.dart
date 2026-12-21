@@ -610,6 +610,21 @@ void main() {
     );
   });
 
+  // His phone: 480 by 1046. The header is one shape at rest and while the page
+  // scrolls, and the status bar is taken once, so the face is never cut.
+  testWidgets('golden: the account header on a tall phone', (tester) async {
+    tester.view.physicalSize = const Size(480, 1046);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final harness = await harnessFor(tester);
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await _settle(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/80_account_tall_ar.png'),
+    );
+  });
+
   testWidgets('golden: account, English', (tester) async {
     final harness = await harnessFor(tester, locale: 'en');
     await tester.pumpWidget(harness.screen(const AccountPage()));

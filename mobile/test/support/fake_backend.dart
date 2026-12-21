@@ -37,6 +37,10 @@ class FakeBackend {
   /// The code request itself is refused with this reason.
   String? refuseCodeWith;
 
+  /// The password login is refused with this reason, the way the live API
+  /// answers a wrong password or a staff account.
+  String? refuseLoginWith;
+
   /// The departments route fails: the tab has to say so, not "no departments".
   bool failCategories = false;
   String code = '123456';
@@ -465,6 +469,14 @@ class FakeBackend {
         'status': deliveryStatus,
         if (deliveryReason != null) 'reason': deliveryReason,
       });
+    }
+    if (request.method == 'POST' && path == '/auth/patient/login') {
+      if (refuseLoginWith != null) {
+        return _json(<String, dynamic>{
+          'reason': refuseLoginWith,
+          'message': 'refused',
+        }, refuseLoginWith == 'staff_account' ? 403 : 422);
+      }
     }
     if (request.method == 'POST' && path == '/auth/patient/verify') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;

@@ -88,4 +88,37 @@ void main() {
     expect(find.textContaining('تعذّر إرسال الكود الآن'), findsOneWidget);
     expect(find.text('الدخول بالهاتف وكلمة المرور'), findsOneWidget);
   });
+
+  Future<void> openPasswordDoor(WidgetTester tester, FakeBackend backend) async {
+    final harness = Harness(backend: backend);
+    await tester.pumpWidget(harness.screen(const PasswordSignInPage()));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a wrong password is named, not «check your data»', (
+    tester,
+  ) async {
+    final backend = FakeBackend()..refuseLoginWith = 'credentials_invalid';
+    await openPasswordDoor(tester, backend);
+    await tester.enterText(find.byType(TextField).at(0), '01002012723');
+    await tester.enterText(find.byType(TextField).at(1), 'wrongpassword');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('رقم الموبايل أو كلمة المرور غير صحيحة.'), findsOneWidget);
+    expect(find.textContaining('راجع البيانات'), findsNothing);
+  });
+
+  testWidgets('a staff account is told where it can sign in', (tester) async {
+    final backend = FakeBackend()..refuseLoginWith = 'staff_account';
+    await openPasswordDoor(tester, backend);
+    await tester.enterText(find.byType(TextField).at(0), '01002012723');
+    await tester.enterText(find.byType(TextField).at(1), 'wrongpassword');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'تسجيل الدخول'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('هذا حساب موظف. ادخل من نسخة الويب.'), findsOneWidget);
+  });
 }
