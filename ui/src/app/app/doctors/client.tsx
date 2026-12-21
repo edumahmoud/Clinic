@@ -7,7 +7,6 @@ import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBa
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useCatalogue, useMarketCatalogue } from "@/lib/centre";
-import { money } from "@/lib/format";
 import { addMember, updateMember } from "@/lib/team";
 import { normalisePhone } from "@/lib/phone";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
@@ -67,6 +66,13 @@ export default function DoctorsPage() {
     specialty: string;
     photoUrl: string | null;
   } | null>(null);
+  // The doctor's services, one row per service in the catalogue: what is linked to this
+  // doctor, at what price, and whether the price is deliberately not decided yet. A
+  // service added while the doctor was being created is on this list like any other,
+  // because the list is the catalogue and the link is a row of its own.
+  const [editServices, setEditServices] = useState<
+    Record<string, { offeringId: string | null; checked: boolean; price: string; later: boolean; branchId: string | null }>
+  >({});
   const [editPhoto, setEditPhoto] = useState<File | null>(null);
   const [editRemovePhoto, setEditRemovePhoto] = useState(false);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
@@ -348,6 +354,23 @@ export default function DoctorsPage() {
     setEditPhoto(null);
     setEditRemovePhoto(false);
     setEditErrors({});
+
+    const mine = data.offerings.filter((offering) => offering.doctorId === doctor.id);
+    const services: Record<string, { offeringId: string | null; checked: boolean; price: string; later: boolean; branchId: string | null }> = {};
+
+    for (const service of data.services) {
+      const offering = mine.find((one) => one.serviceId === service.id);
+
+      services[service.id] = {
+        offeringId: offering?.id ?? null,
+        checked: offering !== undefined,
+        price: offering === undefined || offering.priceMinor === null ? "" : String(offering.priceMinor / 100),
+        later: offering !== undefined && offering.priceMinor === null,
+        branchId: offering?.branchId ?? null,
+      };
+    }
+
+    setEditServices(services);
     setEditing({
       membershipId: member.membership_id,
       doctorId: doctor.id,
@@ -405,7 +428,82 @@ export default function DoctorsPage() {
         );
       }
 
-      toast("حُفظ الطبيب", `${editing.name.trim()} — التغييرات ظاهرة الآن`, "success");
+      // The services, written one link at a time: a tick makes the offering, a price
+      // changes it, and an untick retires it - the row is kept, so the visits already
+      // booked against it still know what they were for.
+      const notes: string[] = [];
+
+      for (const [serviceId, row] of Object.entries(editServices)) {
+        const service = data.services.find((one) => one.id === serviceId);
+
+        if (service === undefined) continue;
+
+        const amount = row.later ? null : row.price.trim() === "" ? null : Number(row.price);
+        const ready = row.later || (amount !== null && Number.isFinite(amount) && amount >= 0);
+
+        if (row.checked && row.offeringId === null) {
+          if (!ready) {
+            notes.push(`${service.nameAr}: السعر ناقص`);
+
+            continue;
+          }
+
+          const answer = await fetch(`/api/proxy/providers/${providerId}/offerings`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              doctor_profile_id: editing.doctorId,
+              provider_service_id: serviceId,
+              branch_id: row.branchId ?? data.branches[0]?.id ?? null,
+              booking_mode: "instant",
+              duration_minutes: service.durationMinutes,
+              price_minor: row.later ? null : Math.round((amount ?? 0) * 100),
+              price_undetermined: row.later,
+            }),
+          }).catch(() => null);
+
+          if (answer === null || !answer.ok) notes.push(`${service.nameAr}: لم تُربط`);
+
+          continue;
+        }
+
+        if (row.checked && row.offeringId !== null) {
+          if (!ready) {
+            notes.push(`${service.nameAr}: السعر ناقص`);
+
+            continue;
+          }
+
+          const answer = await fetch(`/api/proxy/providers/${providerId}/offerings/${row.offeringId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              price_minor: row.later ? null : Math.round((amount ?? 0) * 100),
+              price_undetermined: row.later,
+            }),
+          }).catch(() => null);
+
+          if (answer === null || !answer.ok) notes.push(`${service.nameAr}: لم يُحفظ سعره`);
+
+          continue;
+        }
+
+        if (!row.checked && row.offeringId !== null) {
+          const answer = await fetch(`/api/proxy/providers/${providerId}/offerings/${row.offeringId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ status: "inactive" }),
+          }).catch(() => null);
+
+          if (answer === null || !answer.ok) notes.push(`${service.nameAr}: لم يُزل`);
+        }
+      }
+
+      toast(
+        notes.length === 0 ? "حُفظ الطبيب" : "حُفظ الطبيب، وبعض الخدمات لم تُحفظ",
+        notes.length === 0 ? `${editing.name.trim()} — التغييرات ظاهرة الآن` : `${editing.name.trim()} — ${notes.join(" · ")}`,
+        notes.length === 0 ? "success" : "info",
+      );
       setEditing(null);
       reload();
     } catch (error) {
@@ -564,9 +662,10 @@ export default function DoctorsPage() {
                       {doctor.branches > 0 ? ` · ${doctor.branches} فرع` : ""}
                     </p>
                   </div>
-                  {doctor.from === null ? null : (
-                    <ToneBadge tone="green">من {money(doctor.from, doctor.currency)}</ToneBadge>
-                  )}
+                  {/* No amount on this card: the price of a visit belongs to the service
+                      and to the offering, and a "from" here was the cheapest of them read
+                      back as if it were the doctor's. The space it took is the name's
+                      again, and the row above the actions stays one line. */}
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#eef2ee] pt-2.5">
                   <span className="truncate text-[11px] text-[#8b9690]">
@@ -768,6 +867,88 @@ export default function DoctorsPage() {
                   ))}
                 </select>
               </div>
+            </div>
+
+            {/* Every service the centre has, not only the ones made after this doctor:
+                the list is the catalogue, and a tick is the link. A service attached while
+                the doctor was being created is already ticked here, and its price - or its
+                «يُحدد لاحقاً» - is editable like any other. */}
+            <div className="rounded-xl border border-[#e6ebe6] p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[12.5px] font-bold text-[#26332e]">خدمات الطبيب وأسعارها</p>
+                <Link href="/app/services" className="text-[11.5px] font-semibold text-[var(--brand)]">
+                  الخدمات والأسعار
+                </Link>
+              </div>
+
+              {data.services.length === 0 ? (
+                <p className="text-[11.5px] text-[#8b9690]">لا خدمات في كتالوج المركز بعد.</p>
+              ) : (
+                <div className="grid gap-1.5">
+                  {data.services.map((service) => {
+                    const row = editServices[service.id] ?? {
+                      offeringId: null,
+                      checked: false,
+                      price: "",
+                      later: false,
+                      branchId: null,
+                    };
+
+                    return (
+                      <div
+                        key={service.id}
+                        className={
+                          row.checked
+                            ? "grid grid-cols-[1fr_104px] items-center gap-2 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)]/40 px-2 py-1.5"
+                            : "grid grid-cols-[1fr_104px] items-center gap-2 rounded-lg border border-[#eef2ee] px-2 py-1.5"
+                        }
+                      >
+                        <label className="flex min-w-0 items-center gap-2">
+                          <input
+                            type="checkbox"
+                            className="size-4 shrink-0 accent-[var(--brand)]"
+                            checked={row.checked}
+                            aria-label={`ربط ${service.nameAr}`}
+                            onChange={(event) =>
+                              setEditServices({
+                                ...editServices,
+                                [service.id]: { ...row, checked: event.target.checked },
+                              })
+                            }
+                          />
+                          <span className="truncate text-[12px] font-semibold text-[#26332e]">{service.nameAr}</span>
+                        </label>
+                        <div className="flex flex-col items-stretch gap-1">
+                          <input
+                            className="input h-8 w-full px-2 py-1 text-center text-[12px] disabled:opacity-40"
+                            inputMode="decimal"
+                            placeholder={row.later ? "لاحقاً" : "السعر"}
+                            disabled={!row.checked || row.later}
+                            aria-label={`سعر ${service.nameAr}`}
+                            value={row.later ? "" : row.price}
+                            onChange={(event) =>
+                              setEditServices({ ...editServices, [service.id]: { ...row, price: event.target.value } })
+                            }
+                          />
+                          <label className="flex cursor-pointer items-center justify-center gap-1 text-[10px] font-semibold text-[#5c6a64]">
+                            <input
+                              type="checkbox"
+                              className="size-3 accent-[var(--brand)]"
+                              disabled={!row.checked}
+                              checked={row.later}
+                              aria-label={`سعر ${service.nameAr} يُحدد لاحقاً`}
+                              onChange={(event) =>
+                                setEditServices({ ...editServices, [service.id]: { ...row, later: event.target.checked } })
+                              }
+                            />
+                            يُحدد لاحقاً
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1195,10 +1376,11 @@ export default function DoctorsPage() {
                           className="input h-8 min-w-0 px-2 text-[12px]"
                           value={day.breakFrom ?? ""}
                           onChange={(event) =>
-                            editDay(weekday, {
-                              breakFrom: event.target.value === "" ? null : event.target.value,
-                              breakTo: event.target.value === "" ? null : (day.breakTo ?? day.from),
-                            })
+                            // The field writes its own value and nothing else: a start typed
+                            // here must not invent an end, and an end typed below must not
+                            // overwrite the start. Whether the two ends make a break is the
+                            // API's question, asked when the week is saved.
+                            editDay(weekday, { breakFrom: event.target.value === "" ? null : event.target.value })
                           }
                         />
                         <input
@@ -1208,10 +1390,7 @@ export default function DoctorsPage() {
                           className="input h-8 min-w-0 px-2 text-[12px]"
                           value={day.breakTo ?? ""}
                           onChange={(event) =>
-                            editDay(weekday, {
-                              breakTo: event.target.value === "" ? null : event.target.value,
-                              breakFrom: event.target.value === "" ? null : (day.breakFrom ?? day.to),
-                            })
+                            editDay(weekday, { breakTo: event.target.value === "" ? null : event.target.value })
                           }
                         />
                       </>
