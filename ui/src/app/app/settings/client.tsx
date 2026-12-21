@@ -55,7 +55,7 @@ const emptyDraft = (): BranchDraft => ({
  * preview before it is sent. Branches are their own two routes, listed and written here.
  */
 export default function SettingsPage() {
-  const { providerId, reload } = useSession();
+  const { providerId, reload, reloadBranding } = useSession();
   const { toast } = useToast();
   const { centre, state, reload: reloadCentre } = useCentre(providerId);
   const [displayName, setDisplayName] = useState("");
@@ -65,6 +65,8 @@ export default function SettingsPage() {
   const [nameEn, setNameEn] = useState("");
   const [slogan, setSlogan] = useState("");
   const [brand, setBrand] = useState("var(--brand)");
+  // The second colour is the centre's own choice, not a hue rotated from the first.
+  const [secondary, setSecondary] = useState("#c98a24");
   const [busy, setBusy] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
@@ -83,6 +85,7 @@ export default function SettingsPage() {
     setNameEn(centre.nameEn ?? "");
     setSlogan(centre.slogan ?? "");
     setBrand(centre.brandColour ?? "var(--brand)");
+    setSecondary(centre.secondaryColour ?? "#c98a24");
   }, [
     centre?.id,
     centre?.displayName,
@@ -92,6 +95,7 @@ export default function SettingsPage() {
     centre?.nameEn,
     centre?.slogan,
     centre?.brandColour,
+    centre?.secondaryColour,
   ]);
 
   // A picture chosen in the picker is shown before it is sent: the file is the browser's
@@ -128,6 +132,7 @@ export default function SettingsPage() {
         name_en: nameEn.trim() === "" ? null : nameEn.trim(),
         slogan: slogan.trim(),
         brand_color: brand,
+        secondary_color: secondary,
       });
 
       // The logo is its own route and its own file; a logo the server refuses does not
@@ -147,6 +152,9 @@ export default function SettingsPage() {
 
       toast("تم الحفظ", "حدّث الخادم بيانات المركز.", "success");
       reloadCentre();
+      // The shell writes the palette from the session's own copy of the centre, so the
+      // saved colours repaint the sidebar, the buttons and the accents without a reload.
+      await reloadBranding();
       await reload();
     } catch {
       toast("لم يُحفظ", "رفض الخادم التعديل. تأكد أنك مدير المركز.", "warning");
@@ -276,17 +284,31 @@ export default function SettingsPage() {
                 <span className="mt-1 block text-[11px] text-[#9aa59f]">اتركه فارغًا ليختفي السطر من الترويسة.</span>
               </label>
 
-              <div>
-                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">
-                  <Palette size={12} className="me-1 inline" />
-                  لون المركز
-                </span>
-                <ColourField
-                  id="centre-brand"
-                  value={brand}
-                  onChange={setBrand}
-                  hint="اللون الذي تلبسه أزرار المركز وشاشاته."
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">
+                    <Palette size={12} className="me-1 inline" />
+                    اللون الأساسي
+                  </span>
+                  <ColourField
+                    id="centre-brand"
+                    value={brand}
+                    onChange={setBrand}
+                    hint="السايدبار والأزرار والعناوين."
+                  />
+                </div>
+                <div>
+                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">
+                    <Palette size={12} className="me-1 inline" />
+                    اللون الثانوي
+                  </span>
+                  <ColourField
+                    id="centre-secondary"
+                    value={secondary}
+                    onChange={setSecondary}
+                    hint="الرسوم والشارات والتفاصيل."
+                  />
+                </div>
               </div>
 
               {/* The logo: a picture is chosen, shown, and sent on save. */}

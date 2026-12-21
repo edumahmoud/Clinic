@@ -518,6 +518,7 @@ export interface CentreSettings {
   nameAr: string | null;
   nameEn: string | null;
   brandColour: string | null;
+  secondaryColour: string | null;
   slogan: string | null;
   legalName: string | null;
   phone: string | null;
@@ -541,6 +542,7 @@ export function useCentre(providerId: string | null): {
       name_ar?: string | null;
       name_en?: string | null;
       brand_color?: string | null;
+      secondary_color?: string | null;
       slogan?: string | null;
       legal_name: string | null;
       phone: string | null;
@@ -572,6 +574,7 @@ export function useCentre(providerId: string | null): {
             nameAr: data.provider.name_ar ?? null,
             nameEn: data.provider.name_en ?? null,
             brandColour: typeof data.provider.brand_color === "string" ? data.provider.brand_color : null,
+            secondaryColour: typeof data.provider.secondary_color === "string" && data.provider.secondary_color.trim() !== "" ? data.provider.secondary_color : null,
             slogan: typeof data.provider.slogan === "string" && data.provider.slogan.trim() !== "" ? data.provider.slogan : null,
             legalName: data.provider.legal_name,
             phone: data.provider.phone,
@@ -1038,6 +1041,8 @@ export const cancelBooking = async (
 
 export interface CentreBranding {
   name: string | null;
+  /** The centre's own second colour; null when it never chose one. */
+  secondary: string | null;
   /** The line the centre writes under its name; null when it has none. */
   slogan: string | null;
   colour: string | null;
@@ -1050,6 +1055,7 @@ interface ApiProviderFace {
   display_name?: string | null;
   name_ar?: string | null;
   slogan?: string | null;
+  secondary_color?: string | null;
   brand_color?: string | null;
   logo_url?: string | null;
   currency?: string | null;
@@ -1070,6 +1076,7 @@ export function useCentreBranding(providerId: string | null): { branding: Centre
     branding: {
       name: row?.name_ar ?? row?.display_name ?? null,
       slogan: typeof row?.slogan === "string" && row.slogan.trim() !== "" ? row.slogan : null,
+      secondary: typeof row?.secondary_color === "string" && row.secondary_color.trim() !== "" ? row.secondary_color : null,
       colour: typeof row?.brand_color === "string" ? row.brand_color : null,
       // The API serves the logo on its own origin; the browser talks to this app's origin,
       // so the bytes come through the proxy that carries the session.

@@ -49,7 +49,7 @@ final class ProviderPhotoUploadTest extends TestCase
 
         // A second picture is a second address, so no screen keeps the old face.
         $again = (string) $this->post("/api/v1/providers/{$provider}/doctors/{$doctor}/photo", [
-            'photo' => $this->picture('other'),
+            'photo' => $this->picture('other', 64),
         ])->assertOk()->json('photo_url');
 
         $this->assertNotSame($path, $again);
@@ -140,9 +140,11 @@ final class ProviderPhotoUploadTest extends TestCase
     }
 
     /** A real one-pixel PNG, so the image rules accept it for the reason a real file is. */
-    private function picture(string $suffix = 'one'): UploadedFile
+    private function picture(string $suffix = 'one', int $side = 40): UploadedFile
     {
-        return UploadedFile::fake()->image($suffix.'.png', 40, 40);
+        // The address carries a checksum of the bytes, so a "different" picture has to be
+        // different bytes: two images of the same size and name are the same picture.
+        return UploadedFile::fake()->image($suffix.'.png', $side, $side);
     }
 
     private function supervisorFor(string $providerId): string

@@ -25,11 +25,17 @@ export default function AccountPage() {
   const [name, setName] = useState("");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [busy, setBusy] = useState<"name" | "password" | null>(null);
+  const [busy, setBusy] = useState<"name" | "password" | "photo" | null>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const { reloadAccount } = useSession();
 
+  // Filled from the record once per version of it. Depending on the record object itself
+  // re-ran on every render - the hook rebuilds it - and put the old name back over
+  // whatever was being typed, so no edit ever reached the save button.
   useEffect(() => {
     if (account !== null) setName(account.name);
-  }, [account]);
+  }, [account?.id, account?.name]);
 
   const saveName = async () => {
     if (name.trim() === "") {
@@ -45,6 +51,42 @@ export default function AccountPage() {
       reload();
     } catch {
       toast("لم يُحفظ", "رفض الخادم تعديل الاسم.", "warning");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const uploadPhoto = async (file: File): Promise<void> => {
+    setBusy("photo");
+    try {
+      const form = new FormData();
+      form.append("photo", file);
+
+      const answer = await fetch("/api/proxy/auth/me/photo", { method: "POST", body: form });
+
+      if (!answer.ok) {
+        toast("لم تُرفع الصورة", "PNG أو JPG أو WebP، حتى ٢ ميجابايت.", "warning");
+
+        return;
+      }
+
+      toast("تم", "صورتك صارت صورتك في الترويسة.", "success");
+      reload();
+      await reloadAccount();
+      setPhoto(null);
+      setPhotoPreview(null);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removePhoto = async (): Promise<void> => {
+    setBusy("photo");
+    try {
+      await fetch("/api/proxy/auth/me/photo", { method: "DELETE" });
+      toast("أُزيلت الصورة", "عاد الحساب إلى حروفه الأولى.", "success");
+      reload();
+      await reloadAccount();
     } finally {
       setBusy(null);
     }
@@ -94,7 +136,15 @@ export default function AccountPage() {
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-7">
           <div className="mb-4 flex items-center gap-3">
-            <Avatar name={account?.name ?? "?"} color="var(--brand)" size={48} />
+            {photoPreview !== null || account?.photoUrl ? (
+              <img
+                src={photoPreview ?? (account?.photoUrl ?? "")}
+                alt={account?.name ?? ""}
+                className="size-12 shrink-0 rounded-full object-cover ring-1 ring-black/5"
+              />
+            ) : (
+              <Avatar name={account?.name ?? "?"} color="var(--brand)" size={48} />
+            )}
             <div className="min-w-0">
               <p className="truncate text-[15px] font-bold text-[#0b2321]">{account?.name ?? "…"}</p>
               <p className="flex items-center gap-1 text-[11.5px] text-[#77837d]">
@@ -107,6 +157,43 @@ export default function AccountPage() {
                 {account.phoneVerified ? "الرقم مؤكد" : "الرقم غير مؤكد"}
               </ToneBadge>
             )}
+          </div>
+
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="account-photo"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
+            >
+              <input
+                id="account-photo"
+                className="hidden"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={busy === "photo"}
+                onChange={(event) => {
+                  const file = event.target.files?.[0] ?? null;
+
+                  if (file === null) return;
+
+                  setPhoto(file);
+                  setPhotoPreview(URL.createObjectURL(file));
+                  void uploadPhoto(file);
+                }}
+              />
+              <User2 size={14} />
+              <span>{busy === "photo" ? "جارٍ الرفع…" : account?.photoUrl ? "تغيير الصورة" : "أضف صورتك"}</span>
+            </label>
+            {account?.photoUrl ? (
+              <button
+                type="button"
+                disabled={busy === "photo"}
+                onClick={() => void removePhoto()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#a3432c] hover:bg-[#fdf1ee] disabled:opacity-50"
+              >
+                إزالة الصورة
+              </button>
+            ) : null}
+            <span className="text-[11px] text-[#9aa59f]">PNG أو JPG أو WebP، حتى ٢ ميجابايت.</span>
           </div>
 
           {state === "error" ? (

@@ -45,7 +45,6 @@ import {
 } from "@/lib/permissions";
 import type { Capability, RoleId } from "@/lib/types";
 import { branchName, useSession } from "@/components/session";
-import { useCentreBranding } from "@/lib/centre";
 import { centreMark, initials, setActiveCurrency } from "@/lib/format";
 import { brandVariables } from "@/lib/palette";
 import { Avatar, Modal, ToneBadge } from "@/components/ui";
@@ -211,10 +210,7 @@ function ArrowUpRightIcon() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, logout, branchId, setBranch, memberships, providerName, providerId, account } = useSession();
-  // The centre's own face, from its own record: what it is called, the colour it picked
-  // and its logo. The deployment's name has no place inside a centre's workspace.
-  const { branding } = useCentreBranding(providerId);
+  const { profile, logout, branchId, setBranch, memberships, providerName, providerId, account, branding } = useSession();
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   // The branch the session is working in, by the name the API gave with the membership:
@@ -236,10 +232,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const root = document.documentElement;
 
-    for (const [name, value] of Object.entries(brandVariables(branding.colour))) {
+    // Both colours the centre chose: the one it is known by and its own second colour.
+    for (const [name, value] of Object.entries(brandVariables(branding.colour, branding.secondary))) {
       root.style.setProperty(name, value);
     }
-  }, [branding.colour]);
+  }, [branding.colour, branding.secondary]);
 
   // The tab's own mark is the centre's: its initial on its colour, drawn as an SVG icon
   // the browser reads, so the icon follows the setting like everything else.
@@ -397,7 +394,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
             className="block w-full rounded-2xl border border-white/10 bg-white/[.06] p-3 text-start transition hover:bg-white/[.1]"
           >
             <span className="flex items-center gap-3">
-              <Avatar name={profile.name} color={profile.color} size={38} initials={profile.initials} className="avatar-ring" />
+              <Avatar
+                name={profile.name}
+                color={profile.color}
+                size={38}
+                initials={profile.initials}
+                photoUrl={account.photoUrl}
+                className="avatar-ring"
+              />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-bold text-white">{profile.name}</span>
                 <span className="mt-0.5 block text-[11px] text-[#9dbcb5]">{ROLE_LABEL[profile.id]}</span>
@@ -630,7 +634,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-[#eef2ee]"
                   aria-label="الحساب"
                 >
-                  <Avatar name={profile.name} color={profile.color} size={28} initials={profile.initials} />
+                  <Avatar name={profile.name} color={profile.color} size={28} initials={profile.initials} photoUrl={account.photoUrl} />
                   <span className="hidden text-start leading-tight sm:block">
                     <span className="block max-w-[140px] truncate text-[12px] font-bold text-[#0b2321]">{profile.name}</span>
                     <span className="block text-[10px] text-[#8b9690]">{ROLE_LABEL[profile.id]}</span>

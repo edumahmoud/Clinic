@@ -65,12 +65,14 @@ export function Avatar({
   size = 40,
   className = "",
   initials,
+  photoUrl = null,
 }: {
   name: string;
   color?: string;
   size?: number;
   className?: string;
   initials?: string;
+  photoUrl?: string | null;
 }) {
   const clean = name.replace(/^د\.\s*/, "");
   const parts = clean.split(/\s+/).filter(Boolean);
@@ -79,6 +81,19 @@ export function Avatar({
       ? (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")
       : (parts[0]?.slice(0, 2) ?? "؟");
   const letters = initials ?? fallback;
+
+  // A face when the account has one, and the letters when it does not.
+  if (photoUrl !== null && photoUrl !== "") {
+    return (
+      <img
+        src={photoUrl}
+        alt={clean}
+        className={`inline-block shrink-0 rounded-full object-cover ${className}`}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+
   return (
     <span
       className={`inline-grid shrink-0 place-items-center rounded-full font-bold text-white ${className}`}

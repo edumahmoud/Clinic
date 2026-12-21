@@ -4,9 +4,6 @@ import {
   ArrowLeft,
   Eye,
   EyeOff,
-  LockKeyhole,
-  ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -26,9 +23,23 @@ export default function LoginPage() {
   // null until the deployment says whether it has an account at all: a fresh install has
   // nobody to sign in as, and a password field would be asking for one that cannot exist.
   const [setup, setSetup] = useState<boolean | null>(null);
+  // The centre's logo, for the panel beside the form: uploaded in the first run and
+  // read from the same public answer the rest of the signed-out web reads.
+  const [logo, setLogo] = useState<string | null>(null);
+  const [centreName, setCentreName] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
+
+    void fetch("/api/proxy/branding", { cache: "no-store" })
+      .then((answer) => (answer.ok ? answer.json() : {}))
+      .then((body: { logo_url?: string | null; name_ar?: string | null }) => {
+        if (!live) return;
+
+        setLogo(typeof body.logo_url === "string" && body.logo_url !== "" ? `/api/proxy${body.logo_url.replace(/^\/api\/v1/, "")}` : null);
+        setCentreName(typeof body.name_ar === "string" ? body.name_ar : null);
+      })
+      .catch(() => undefined);
 
     void fetch("/api/proxy/setup/status", { cache: "no-store" })
       .then((answer) => (answer.ok ? answer.json() : { needs_setup: false }))
@@ -195,7 +206,8 @@ export default function LoginPage() {
           </div>
         </section>
 
-        {/* brand panel */}
+        {/* The centre's own panel: its logo and nothing else. No copy about the
+            product, no counts - a number nobody measured has no place on a door. */}
         <section className="relative hidden overflow-hidden lg:flex">
           <div className="sidebar-bg absolute inset-0">
             <div className="dot-pattern absolute inset-0 opacity-40" />
@@ -203,57 +215,14 @@ export default function LoginPage() {
             <div className="absolute -left-32 top-4 size-[520px] rounded-full border border-white/[.06]" />
             <div className="absolute -bottom-24 -right-16 size-[420px] rounded-full bg-[#1a8f7c]/25 blur-[80px]" />
           </div>
-          <div className="relative z-10 flex w-full flex-col justify-between p-10 xl:p-14">
-            <div className="flex items-center gap-2 text-[12px] font-semibold text-[#a9d6c9]">
-              <ShieldCheck size={16} />
-              <span>متوافقة مع صلاحيات الـ back-end</span>
-            </div>
-
-            <div>
-              <p className="section-label text-[#7fb3a6]">تجربة واحدة … ستة أدوار</p>
-              <h2 className="mt-3 max-w-[24ch] text-[38px] font-bold leading-[1.22] tracking-[-0.02em] text-white xl:text-[44px]">
-                {"عيادة تعمل بإيقاع هادئ، "}
-                <span className="text-[#8ee6d1]">وصلاحيات بلا لبس.</span>
-              </h2>
-              <p className="mt-5 max-w-[38ch] text-[14.5px] leading-7 text-[#b7d2ca]">
-                كل شاشة تظهر فقط لمن يملك صلاحيتها: مدير المركز يرى كل شيء، الطبيب يرى مرضاه،
-                والاستقبال يحرّك يوم الفرع دون أن يلمس ملفًا طبيًا.
-              </p>
-
-              <div className="mt-8 grid grid-cols-3 gap-3">
-                {[
-                  { value: "18", label: "موعد اليوم" },
-                  { value: "3", label: "فروع" },
-                  { value: "6", label: "أطباء" },
-                ].map((stat) => (
-                  <div key={stat.label} className="rounded-2xl border border-white/10 bg-white/[.06] p-3.5">
-                    <p className="text-[24px] font-bold text-white">{stat.value}</p>
-                    <p className="mt-0.5 text-[11px] text-[#9dbcb5]">{stat.label}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid gap-2.5">
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.07] p-3.5">
-                <span className="grid size-9 place-items-center rounded-xl bg-[#8ee6d1]/15 text-[#8ee6d1]">
-                  <LockKeyhole size={17} />
-                </span>
-                <div>
-                  <p className="text-[12.5px] font-bold text-white">تحقق من الصلاحية في كل خطوة</p>
-                  <p className="mt-0.5 text-[11px] text-[#9dbcb5]">حتى لو عرف المستخدم العنوان، الشاشة لن تفتح.</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[.07] p-3.5">
-                <span className="grid size-9 place-items-center rounded-xl bg-[#8ee6d1]/15 text-[#8ee6d1]">
-                  <Sparkles size={17} />
-                </span>
-                <div>
-                  <p className="text-[12.5px] font-bold text-white">واجهة عربية أصلية</p>
-                  <p className="mt-0.5 text-[11px] text-[#9dbcb5]">RTL كامل، أرقام واضحة، وتفاصيل مدروسة.</p>
-                </div>
-              </div>
-            </div>
+          <div className="relative z-10 flex w-full items-center justify-center p-10 xl:p-14">
+            {logo === null ? null : (
+              <img
+                src={logo}
+                alt={centreName ?? "شعار المركز"}
+                className="max-h-[240px] w-auto max-w-[70%] rounded-3xl object-contain"
+              />
+            )}
           </div>
         </section>
       </div>

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { Capability, RoleId, RoleProfile } from "@/lib/types";
 import { profileFor } from "@/lib/permissions";
 import { initials } from "@/lib/format";
+import type { CentreBranding } from "@/lib/centre";
 
 /** One row of `/me/memberships`: where the signed-in person works, and what they may do. */
 export interface Membership {
@@ -39,8 +40,11 @@ interface SessionValue {
   providerId: string | null;
   providerName: string | null;
   /** The signed-in account's own number, and whether it has proved itself. */
-  account: { name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean };
+  account: { name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean; photoUrl: string | null };
   reloadAccount: () => Promise<void>;
+  /** The centre's own face: its name, its two colours and its logo. */
+  branding: CentreBranding;
+  reloadBranding: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<SignInAnswer>;
   switchRole: (role: RoleId) => void;
   setBranch: (id: string) => void;
@@ -77,13 +81,65 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [signedIn, setSignedIn] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [role, setRoleState] = useState<RoleId | null>(null);
-  const [account, setAccount] = useState<{ name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean }>({
+  const [account, setAccount] = useState<{ name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean; photoUrl: string | null }>({
     name: null,
     platform: false,
     phone: null,
     phoneVerified: false,
+    photoUrl: null,
   });
   const [branchId, setBranchState] = useState("");
+  // The centre's face, read once with the session and refreshed by whoever changes it. A
+  // screen that saved a new colour had no way to tell the shell, so the variables it
+  // writes stayed the old ones until the page was reloaded - which is the bug this shape
+  // removes: one source, one refresh.
+  const [branding, setBranding] = useState<CentreBranding>({
+    name: null,
+    secondary: null,
+    slogan: null,
+    colour: null,
+    logoUrl: null,
+    currency: null,
+  });
+
+  const loadBranding = useCallback(async (providerId: string | null): Promise<void> => {
+    if (providerId === null || providerId === "") {
+      setBranding({ name: null, secondary: null, slogan: null, colour: null, logoUrl: null, currency: null });
+
+      return;
+    }
+
+    const answer = await fetch(`/api/proxy/providers/${providerId}`, { cache: "no-store" }).catch(() => null);
+
+    if (answer === null || !answer.ok) return;
+
+    const body = (await answer.json().catch(() => ({}))) as {
+      provider?: {
+        display_name?: string | null;
+        name_ar?: string | null;
+        slogan?: string | null;
+        brand_color?: string | null;
+        secondary_color?: string | null;
+        logo_url?: string | null;
+        currency?: string | null;
+      };
+    };
+    const row = body.provider;
+
+    if (row === undefined) return;
+
+    setBranding({
+      name: row.name_ar ?? row.display_name ?? null,
+      secondary: typeof row.secondary_color === "string" && row.secondary_color.trim() !== "" ? row.secondary_color : null,
+      slogan: typeof row.slogan === "string" && row.slogan.trim() !== "" ? row.slogan : null,
+      colour: typeof row.brand_color === "string" ? row.brand_color : null,
+      logoUrl:
+        typeof row.logo_url === "string" && row.logo_url !== ""
+          ? `/api/proxy${row.logo_url.replace(/^\/api\/v1/, "")}`
+          : null,
+      currency: typeof row.currency === "string" ? row.currency : null,
+    });
+  }, []);
 
   const load = useCallback(async (): Promise<Membership[]> => {
     const me = await fetch("/api/proxy/auth/me", { cache: "no-store" });
@@ -98,8 +154,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     // The account's own row: the name to greet it with, and whether it carries the
     // platform grant - an account-level grant, not a membership in any centre.
     const meBody = (await me.json().catch(() => ({}))) as {
-      user?: { name?: string; platform_admin?: boolean; phone?: string | null; phone_verified?: boolean };
-      data?: { name?: string; platform_admin?: boolean; phone?: string | null; phone_verified?: boolean };
+      user?: { name?: string; platform_admin?: boolean; phone?: string | null; phone_verified?: boolean; photo_url?: string | null };
+      data?: { name?: string; platform_admin?: boolean; phone?: string | null; phone_verified?: boolean; photo_url?: string | null };
     };
     const accountName = meBody.user?.name ?? meBody.data?.name ?? null;
     const platform = meBody.user?.platform_admin === true || meBody.data?.platform_admin === true;
@@ -108,6 +164,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       platform,
       phone: meBody.user?.phone ?? meBody.data?.phone ?? null,
       phoneVerified: (meBody.user?.phone_verified ?? meBody.data?.phone_verified) === true,
+      photoUrl: (() => {
+        const path = meBody.user?.photo_url ?? meBody.data?.photo_url ?? null;
+
+        // The API serves the picture on its own origin; the browser talks to this app's,
+        // so the bytes come through the proxy that carries the session.
+        return typeof path === "string" && path !== "" ? `/api/proxy${path.replace(/^\/api\/v1/, "")}` : null;
+      })(),
     });
 
     const answer = (await fetch("/api/proxy/me/memberships", { cache: "no-store" })) as Response;
@@ -116,6 +179,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
     setMemberships(rows);
     setSignedIn(true);
+    void loadBranding(rows[0]?.provider_id ?? null);
     setRoleState((current) => {
       const active = rows.find((row) => row.roles.includes(current ?? "")) ?? rows[0];
 
@@ -126,7 +190,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     });
 
     return rows;
-  }, []);
+  }, [loadBranding]);
 
   useEffect(() => {
     const savedBranch = window.localStorage.getItem(BRANCH_KEY);
@@ -231,13 +295,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       reloadAccount: async () => {
         await load();
       },
+      branding,
+      reloadBranding: async () => {
+        await loadBranding(membership?.provider_id ?? null);
+      },
       signIn,
       switchRole,
       setBranch,
       logout,
       reload: load,
     }),
-    [mounted, signedIn, role, profile, branchId, membership, memberships, account, signIn, switchRole, setBranch, logout, load],
+    [mounted, signedIn, role, profile, branchId, membership, memberships, account, branding, loadBranding, signIn, switchRole, setBranch, logout, load],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -76,6 +76,8 @@ final class ProviderController extends Controller
             'name_ar' => ['sometimes', 'nullable', 'string', 'max:255'],
             'name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
             'brand_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            // The centre's second colour: its own choice, not a hue rotated from the first.
+            'secondary_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             // The line under the name. An empty string is a decision to have none, so it
             // clears the column instead of being ignored.
             'slogan' => ['sometimes', 'nullable', 'string', 'max:160'],
@@ -88,7 +90,7 @@ final class ProviderController extends Controller
             'updated_at' => now(),
         ];
 
-        foreach (['name_ar', 'name_en', 'brand_color'] as $identity) {
+        foreach (['name_ar', 'name_en', 'brand_color', 'secondary_color'] as $identity) {
             $value = $data[$identity] ?? null;
 
             if (is_string($value) && trim($value) !== '') {
@@ -156,6 +158,7 @@ final class ProviderController extends Controller
                 'name_ar' => $row['name_ar'] ?? null,
                 'name_en' => $row['name_en'] ?? null,
                 'brand_color' => $row['brand_color'] ?? null,
+                'secondary_color' => $row['secondary_color'] ?? null,
                 // The line under the centre's name: null when it has none, so a surface
                 // draws nothing rather than an empty line of padding.
                 'slogan' => $row['slogan'] ?? null,

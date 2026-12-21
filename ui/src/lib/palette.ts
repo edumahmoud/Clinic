@@ -140,14 +140,20 @@ function secondaryFor(rgb: [number, number, number], baseLuminance: number): {
   return { colour: fallback, hex: hex(fallback[0], fallback[1], fallback[2]) };
 }
 
-export function rampFor(colour: string | null | undefined): Ramp {
+export function rampFor(colour: string | null | undefined, secondary?: string | null): Ramp {
   const rgb = parse(typeof colour === "string" ? colour : "") ?? [14, 94, 87];
   const base = hex(rgb[0], rgb[1], rgb[2]);
   const baseLuminance = luminance(rgb);
   const whiteContrast = contrast(baseLuminance, 1);
   const inkContrast = contrast(baseLuminance, luminance([11, 35, 33]));
 
-  const second = secondaryFor(rgb, baseLuminance);
+  // The centre's own second colour, when it chose one: its own value, its own ramp. The
+  // computed rotation is what a centre that never chose falls back to, so no screen is
+  // ever left without a second colour.
+  const chosen = parse(typeof secondary === "string" ? secondary : "");
+  const second = chosen === null
+    ? secondaryFor(rgb, baseLuminance)
+    : { colour: chosen, hex: hex(chosen[0], chosen[1], chosen[2]) };
   const secondLuminance = relative(second.colour);
 
   return {
@@ -167,8 +173,8 @@ export function rampFor(colour: string | null | undefined): Ramp {
 }
 
 /** Every variable the interface reads, as one object the shell writes onto the root. */
-export function brandVariables(colour: string | null | undefined): Record<string, string> {
-  const ramp = rampFor(colour);
+export function brandVariables(colour: string | null | undefined, secondary?: string | null): Record<string, string> {
+  const ramp = rampFor(colour, secondary);
 
   return {
     "--brand": ramp.base,

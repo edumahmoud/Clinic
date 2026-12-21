@@ -19,7 +19,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Avatar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
-import { useCentreBranding } from "@/lib/centre";
 import { RecordMoney } from "@/components/money";
 import { canCollect } from "@/lib/permissions";
 import { centreMark, money, time12, todayLabel } from "@/lib/format";
@@ -37,7 +36,7 @@ const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
 
 export default function DeskPage() {
   const { profile, branchId, providerId, providerName } = useSession();
-  const { branding } = useCentreBranding(providerId);
+  const { branding } = useSession();
   const { toast } = useToast();
   const [filter, setFilter] = useState<"all" | AppointmentStatus>("all");
   const [query, setQuery] = useState("");
