@@ -1,0 +1,544 @@
+diff --git a/app/Auth/PatientLogin.php b/app/Auth/PatientLogin.php
+index 20cdc3a..43e9476 100644
+--- a/app/Auth/PatientLogin.php
++++ b/app/Auth/PatientLogin.php
+@@ -39,6 +39,9 @@ final class PatientLogin
+     /** The code that proves the number on an account somebody else created. */
+     public const ONBOARDING = 'account_onboarding';
+ 
++    /** The answer for a number no account holds: registering is the door for that. */
++    public const PHONE_NOT_REGISTERED = 'phone_not_registered';
++
+     /** A local or international Egyptian number, normalised to E.164. */
+     public function normalize(string $phone): ?string
+     {
+@@ -73,12 +76,20 @@ public function ttlSeconds(): int
+      *
+      * @return array{code: string, delivery_id: ?string, expires_at: string, request_id: string, deliverable: bool, sent: bool}
+      *
+-     * @throws PatientLoginRefused when the number is asking too often
++     * @throws PatientLoginRefused when the number is asking too often, or when no account holds it
+      */
+     public function issue(string $phone): array
+     {
+         $this->guardRequestRate(self::SIGN_IN.':'.$phone);
+ 
++        // Registering is the only door that creates a patient account. A number no
++        // account holds is told so in a sentence it can act on, and nothing is written
++        // for it: no account, no patient record, and no message spent on a code that
++        // would have signed it into an account invented behind its back.
++        if (! $this->isRegistered($phone)) {
++            throw new PatientLoginRefused(self::PHONE_NOT_REGISTERED, 422);
++        }
++
+         $deliverable = $this->mayUsePatientDoor($phone);
+         $code = $this->generateCode();
+         $expiresAt = now()->addMinutes($this->ttlMinutes());
+@@ -143,6 +154,12 @@ public function verify(string $phone, string $code): ?User
+     {
+         $this->guardVerifyRate(self::SIGN_IN.':'.$phone);
+ 
++        // The same rule as issuing: this door signs an account in, it never opens one.
++        // A code stored before the rule existed is not a reason to invent the account.
++        if (! $this->isRegistered($phone)) {
++            throw new PatientLoginRefused(self::PHONE_NOT_REGISTERED, 422);
++        }
++
+         $row = $this->openCode($phone, self::SIGN_IN, null);
+ 
+         if ($row === null) {
+@@ -439,31 +456,36 @@ public function mayUsePatientDoorForUser(string $userId): bool
+             ->exists() === false;
+     }
+ 
++    /**
++     * The account this number belongs to, or null when none does.
++     *
++     * There is no branch here that creates one: an account comes from registering, and
++     * a sign-in that finds nothing to sign into is a refusal, not a sign-up.
++     */
+     private function userFor(string $phone): ?User
+     {
+         $existing = User::query()->where('phone', $phone)->first();
+ 
+-        if ($existing !== null) {
+-            // A suspended or closed account stays closed. This door does not reopen it.
+-            if ($existing->account_status !== 'active') {
+-                return null;
+-            }
++        if ($existing === null) {
++            return null;
++        }
+ 
+-            if ($existing->phone_verified_at === null) {
+-                $existing->forceFill(['phone_verified_at' => now()])->save();
+-            }
++        // A suspended or closed account stays closed. This door does not reopen it.
++        if ($existing->account_status !== 'active') {
++            return null;
++        }
+ 
+-            return $existing;
++        if ($existing->phone_verified_at === null) {
++            $existing->forceFill(['phone_verified_at' => now()])->save();
+         }
+ 
+-        $tail = substr($phone, -4);
++        return $existing;
++    }
+ 
+-        return User::query()->create([
+-            'name' => 'مريض '.$tail,
+-            'phone' => $phone,
+-            'phone_verified_at' => now(),
+-            'account_status' => 'active',
+-        ]);
++    /** Whether an account already holds this number. */
++    public function isRegistered(string $phone): bool
++    {
++        return DB::table('users')->where('phone', $phone)->exists();
+     }
+ 
+     /**
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index 3b35df4..c0a479b 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -292,11 +292,6 @@ private function session(User $user, ?object $patient, int $status = 200): JsonR
+         ], $status);
+     }
+ 
+-    /**
+-     * A sentence for the client, next to the machine-readable reason. The sentence
+-     * says nothing about which part of a sign-in was wrong, and nothing about whether
+-     * the number has an account.
+-     */
+     /** The stored date, as the one shape the app parses. */
+     private function birthdate(mixed $value): ?string
+     {
+@@ -326,10 +321,19 @@ private function photoUrl(mixed $path): ?string
+         return str_starts_with($path, 'http') ? $path : asset('storage/'.ltrim($path, '/'));
+     }
+ 
++    /**
++     * The sentence a client shows for a refusal.
++     *
++     * Every reason in the sign-in path has one, because a screen that only knows the
++     * request failed invents the rest: the patient is told what to do next instead.
++     */
+     private function messageFor(string $reason): string
+     {
+         return match ($reason) {
+             'phone_invalid' => __('errors.patient.phone_invalid'),
++            // No account holds this number, and this door does not open one: the
++            // patient is sent to registering rather than left to guess.
++            'phone_not_registered' => __('errors.patient.phone_not_registered'),
+             'phone_taken' => __('errors.patient.phone_taken'),
+             'credentials_invalid' => __('errors.patient.credentials_invalid'),
+             'account_inactive' => __('errors.patient.account_inactive'),
+diff --git a/lang/ar/errors.php b/lang/ar/errors.php
+index 1412853..fec481a 100644
+--- a/lang/ar/errors.php
++++ b/lang/ar/errors.php
+@@ -18,6 +18,7 @@
+     'unknown_transition' => 'هذا الإجراء غير معروف على الموعد.',
+     'patient' => [
+         'phone_invalid' => 'رقم الهاتف هذا غير صحيح.',
++        'phone_not_registered' => 'الرقم ده مش مسجل. سجّل الأول.',
+         'phone_taken' => 'هذا الرقم مسجل بحساب بالفعل. سجّل الدخول بدلًا من ذلك.',
+         'credentials_invalid' => 'رقم الموبايل أو كلمة المرور غير صحيحة.',
+         'account_inactive' => 'هذا الحساب غير نشط.',
+diff --git a/lang/en/errors.php b/lang/en/errors.php
+index 78255ef..cf0f53b 100644
+--- a/lang/en/errors.php
++++ b/lang/en/errors.php
+@@ -18,6 +18,7 @@
+     'unknown_transition' => 'Unknown appointment transition.',
+     'patient' => [
+         'phone_invalid' => 'That mobile number is not valid.',
++        'phone_not_registered' => 'This number is not registered. Sign up first.',
+         'phone_taken' => 'That mobile number already has an account. Sign in instead.',
+         'credentials_invalid' => 'The mobile number or the password is incorrect.',
+         'account_inactive' => 'This account is not active.',
+diff --git a/tests/Feature/PatientCodeDeliveryTimingTest.php b/tests/Feature/PatientCodeDeliveryTimingTest.php
+index dd3b627..4cb7e6a 100644
+--- a/tests/Feature/PatientCodeDeliveryTimingTest.php
++++ b/tests/Feature/PatientCodeDeliveryTimingTest.php
+@@ -107,6 +107,8 @@ public function test_a_provider_failure_is_answered_with_its_reason(): void
+ 
+     public function test_the_sign_in_code_is_sent_by_the_request_that_asks_for_it(): void
+     {
++        $this->makeRegisteredPatient('+201001234567');
++
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+             ->assertOk()
+             ->assertJsonPath('sent', true);
+@@ -235,6 +237,8 @@ public function test_a_provider_cooldown_is_not_a_failed_code(): void
+             return Http::response(['error' => ['code' => 'RATE_LIMIT_EXCEEDED']], 429);
+         });
+ 
++        $this->makeRegisteredPatient('+201001234567');
++
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
+ 
+         $row = DB::table('patient_login_codes')->where('phone', '+201001234567')->first();
+diff --git a/tests/Feature/PatientCodeNeedsAccountTest.php b/tests/Feature/PatientCodeNeedsAccountTest.php
+new file mode 100644
+index 0000000..ee60f3c
+--- /dev/null
++++ b/tests/Feature/PatientCodeNeedsAccountTest.php
+@@ -0,0 +1,144 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Tests\Feature;
++
++use App\Auth\PatientLogin;
++use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Facades\Http;
++use Illuminate\Support\Str;
++use Tests\Support\TenantFixtures;
++use Tests\TestCase;
++
++/**
++ * The code door signs an account in; it never opens one.
++ *
++ * A number no account holds is answered with a refusal the patient can act on - "this
++ * number is not registered, sign up first" - and nothing is written for it: no account,
++ * no patient record, and no message spent on a code that would have signed it into an
++ * account invented behind its back. Registering stays the one door that creates one.
++ */
++final class PatientCodeNeedsAccountTest extends TestCase
++{
++    use RefreshDatabase;
++    use TenantFixtures;
++
++    private const PASSWORD = 'Patient!Passw0rd2026';
++
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        Http::fake();
++        config(['services.authevo.key' => 'test-key', 'deliveries.lazy_flush' => false]);
++    }
++
++    public function test_a_number_no_account_holds_is_refused_and_nothing_is_written(): void
++    {
++        $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '01555000777']);
++
++        // A client error with a body it can show: not a 500, and not a hopeful 200
++        // carrying `sent: false` for a code nobody was ever going to receive.
++        $response->assertStatus(422)
++            ->assertJsonPath('reason', PatientLogin::PHONE_NOT_REGISTERED)
++            ->assertJsonPath('message', __('errors.patient.phone_not_registered'));
++
++        // Nothing was created for the number, and no message was spent on it.
++        $this->assertSame(0, DB::table('users')->where('phone', '+201555000777')->count());
++        $this->assertSame(0, DB::table('patients')->where('phone', '+201555000777')->count());
++        $this->assertSame(0, DB::table('patient_login_codes')->where('phone', '+201555000777')->count());
++        Http::assertNothingSent();
++    }
++
++    public function test_the_patient_reads_what_to_do_next_in_their_own_language(): void
++    {
++        app()->setLocale('ar');
++        $arabic = __('errors.patient.phone_not_registered');
++
++        app()->setLocale('en');
++        $english = __('errors.patient.phone_not_registered');
++
++        app()->setLocale('ar');
++
++        $this->assertNotSame('errors.patient.phone_not_registered', $arabic);
++        $this->assertNotSame('errors.patient.phone_not_registered', $english);
++        $this->assertNotSame($arabic, $english);
++        $this->assertSame('الرقم ده مش مسجل. سجّل الأول.', $arabic);
++    }
++
++    public function test_a_registered_number_still_gets_its_code_and_signs_in(): void
++    {
++        $userId = $this->makeRegisteredPatient('+201001234567');
++
++        $issued = $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567']);
++
++        $issued->assertOk()->assertJsonPath('sent', true);
++
++        $this->assertNotNull(
++            DB::table('patient_login_codes')->where('phone', '+201001234567')->first()
++        );
++
++        $this->postJson('/api/v1/auth/patient/verify', [
++            'phone' => '01001234567',
++            'code' => (string) $issued->json('demo_code'),
++        ])->assertOk()->assertJsonStructure(['token', 'user' => ['id'], 'patient' => ['id']]);
++
++        // The door still signs an existing account in, and still hands it a patient
++        // record: what it stopped doing is inventing the account.
++        $this->assertSame(1, DB::table('users')->where('phone', '+201001234567')->count());
++        $this->assertSame($userId, (string) DB::table('users')->where('phone', '+201001234567')->value('id'));
++    }
++
++    public function test_verifying_a_number_no_account_holds_does_not_create_one(): void
++    {
++        // The shape a code stored before this rule leaves behind: a row for a number
++        // that has no account. Answering it must not be what opens the account.
++        DB::table('patient_login_codes')->insert([
++            'id' => (string) Str::uuid(),
++            'phone' => '+201555000999',
++            'purpose' => PatientLogin::SIGN_IN,
++            'code_hash' => hash_hmac('sha256', '123456', (string) config('app.key')),
++            'attempts' => 0,
++            'delivery_status' => 'sent',
++            'expires_at' => now()->addMinutes(5),
++            'consumed_at' => null,
++            'created_at' => now(),
++        ]);
++
++        $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01555000999', 'code' => '123456'])
++            ->assertStatus(422)
++            ->assertJsonPath('reason', PatientLogin::PHONE_NOT_REGISTERED)
++            ->assertJsonPath('message', __('errors.patient.phone_not_registered'));
++
++        $this->assertSame(0, DB::table('users')->where('phone', '+201555000999')->count());
++        $this->assertSame(0, DB::table('patients')->where('phone', '+201555000999')->count());
++    }
++
++    public function test_registering_is_still_the_door_that_creates_the_account(): void
++    {
++        $started = $this->postJson('/api/v1/auth/patient/register', [
++            'name' => 'منى فؤاد',
++            'phone' => '01001234567',
++            'password' => self::PASSWORD,
++            'password_confirmation' => self::PASSWORD,
++            'birthdate' => '1990-05-04',
++        ])->assertAccepted();
++
++        $this->assertSame(0, DB::table('users')->where('phone', '+201001234567')->count());
++
++        $this->postJson('/api/v1/auth/patient/register/verify', [
++            'phone' => '01001234567',
++            'code' => (string) $started->json('demo_code'),
++        ])->assertCreated();
++
++        $this->assertSame(1, DB::table('users')->where('phone', '+201001234567')->count());
++        $this->assertSame(1, DB::table('patients')->where('phone', '+201001234567')->count());
++
++        // And the number it just created signs in at the code door from then on.
++        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
++            ->assertOk()
++            ->assertJsonPath('sent', true);
++    }
++}
+diff --git a/tests/Feature/PatientCodeRefusalTest.php b/tests/Feature/PatientCodeRefusalTest.php
+index 71e0dec..cc55b1e 100644
+--- a/tests/Feature/PatientCodeRefusalTest.php
++++ b/tests/Feature/PatientCodeRefusalTest.php
+@@ -8,6 +8,7 @@
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\Config;
+ use Illuminate\Support\Facades\Http;
++use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+ 
+ /**
+@@ -21,6 +22,7 @@
+ final class PatientCodeRefusalTest extends TestCase
+ {
+     use RefreshDatabase;
++    use TenantFixtures;
+ 
+     public function test_an_invalid_number_says_phone_invalid(): void
+     {
+@@ -31,6 +33,8 @@ public function test_an_invalid_number_says_phone_invalid(): void
+ 
+     public function test_a_second_request_inside_the_cooldown_says_code_recently_sent(): void
+     {
++        $this->makeRegisteredPatient('+201555000111');
++
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000111'])->assertOk();
+ 
+         $again = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000111']);
+@@ -57,6 +61,8 @@ public function test_the_hourly_limit_says_code_limit_reached(): void
+         // requests - otherwise the test would only ever see the cooldown.
+         $perHour = max(1, (int) config('throttles.patient_codes_per_hour', 5));
+ 
++        $this->makeRegisteredPatient('+201555000222');
++
+         for ($i = 0; $i < $perHour + 1; $i++) {
+             $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000222']);
+             $reasons[] = $response->json('reason');
+@@ -84,6 +90,8 @@ public function test_a_provider_out_of_credit_says_credit_exhausted_and_keeps_it
+             '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'FREE_TRIAL_EXHAUSTED']], 422),
+         ]);
+ 
++        $this->makeRegisteredPatient('+201555000333');
++
+         $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000333']);
+ 
+         // The number is fine and the account may exist: what failed is the clinic's
+@@ -104,6 +112,8 @@ public function test_an_unknown_provider_refusal_says_provider_refused(): void
+             '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'SOMETHING_NEW']], 500),
+         ]);
+ 
++        $this->makeRegisteredPatient('+201555000444');
++
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000444'])
+             ->assertOk()
+             ->assertJsonPath('sent', false)
+@@ -116,6 +126,8 @@ public function test_no_provider_configured_says_channel_disabled(): void
+     {
+         Config::set('services.authevo.key', '');
+ 
++        $this->makeRegisteredPatient('+201555000555');
++
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000555'])
+             ->assertOk()
+             ->assertJsonPath('sent', false)
+@@ -131,6 +143,8 @@ public function test_a_sent_code_carries_no_reason_at_all(): void
+             '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
+         ]);
+ 
++        $this->makeRegisteredPatient('+201555000666');
++
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000666'])
+             ->assertOk()
+             ->assertJsonPath('sent', true)
+diff --git a/tests/Feature/PatientLoginApiTest.php b/tests/Feature/PatientLoginApiTest.php
+index 7e39267..9a98d40 100644
+--- a/tests/Feature/PatientLoginApiTest.php
++++ b/tests/Feature/PatientLoginApiTest.php
+@@ -26,6 +26,15 @@ final class PatientLoginApiTest extends TestCase
+     use RefreshDatabase;
+     use TenantFixtures;
+ 
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        // Signing in needs an account to sign into: registering is what makes one, and
++        // this door answers a number no account holds with a refusal instead.
++        $this->makeRegisteredPatient('+201001234567');
++    }
++
+     private function requestCode(string $phone): TestResponse
+     {
+         return $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone]);
+@@ -56,6 +65,8 @@ public function test_a_code_is_issued_for_a_local_number_and_normalised(): void
+ 
+     public function test_a_number_outside_the_demo_list_is_never_answered_with_a_code(): void
+     {
++        $this->makeRegisteredPatient('+201009998877');
++
+         $this->requestCode('01009998877')
+             ->assertOk()
+             ->assertJsonMissingPath('code')
+diff --git a/tests/Feature/PatientProfileApiTest.php b/tests/Feature/PatientProfileApiTest.php
+index b310f34..4160688 100644
+--- a/tests/Feature/PatientProfileApiTest.php
++++ b/tests/Feature/PatientProfileApiTest.php
+@@ -7,6 +7,7 @@
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
++use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+ 
+ /**
+@@ -18,10 +19,14 @@
+ final class PatientProfileApiTest extends TestCase
+ {
+     use RefreshDatabase;
++    use TenantFixtures;
+ 
+     /** A signed-in patient with their token and patient record. */
+     private function signIn(string $phone = '01001234567'): array
+     {
++        // Signing in signs an account in; registering is what makes one.
++        $this->makeRegisteredPatient('+20'.substr($phone, 1));
++
+         $code = $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone])->json('demo_code');
+ 
+         $response = $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => $code]);
+diff --git a/tests/Feature/PatientServerFixesTest.php b/tests/Feature/PatientServerFixesTest.php
+index 9ff1143..11ac4be 100644
+--- a/tests/Feature/PatientServerFixesTest.php
++++ b/tests/Feature/PatientServerFixesTest.php
+@@ -125,6 +125,10 @@ public function test_signing_in_with_a_code_marks_the_number_verified(): void
+     {
+         $phone = '01001234567';
+ 
++        // An account that exists and has not proved its number yet: the code is what
++        // proves it, and it is not what creates the account.
++        $this->makeRegisteredPatient('+201001234567', verified: false);
++
+         $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => $phone])->assertOk()->json('demo_code');
+ 
+         $this->postJson('/api/v1/auth/patient/verify', ['phone' => $phone, 'code' => $code])->assertOk();
+@@ -235,6 +239,8 @@ public function test_the_app_photo_route_uploads_and_clears_the_picture(): void
+ 
+         // Signing in answers with the picture field too, so a fresh account reads null
+         // rather than having to guess whether the field exists.
++        $this->makeRegisteredPatient('+201001234567');
++
+         $code = (string) $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->json('demo_code');
+         $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01001234567', 'code' => $code])
+             ->assertOk()
+diff --git a/tests/Feature/ResendWindowTest.php b/tests/Feature/ResendWindowTest.php
+index 41166ee..7cff20a 100644
+--- a/tests/Feature/ResendWindowTest.php
++++ b/tests/Feature/ResendWindowTest.php
+@@ -37,6 +37,8 @@ protected function setUp(): void
+ 
+     public function test_the_code_door_says_how_long_until_another_message(): void
+     {
++        $this->makeRegisteredPatient('+201001234567');
++
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+             ->assertOk()
+             ->assertJsonPath('resend_after', 60);
+@@ -55,6 +57,8 @@ public function test_registering_says_how_long_until_another_message(): void
+ 
+     public function test_a_second_message_inside_the_minute_is_refused_and_allowed_after_it(): void
+     {
++        $this->makeRegisteredPatient('+201001234567');
++
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])->assertOk();
+ 
+         $this->postJson('/api/v1/auth/patient/code', ['phone' => '01001234567'])
+diff --git a/tests/Support/TenantFixtures.php b/tests/Support/TenantFixtures.php
+index aee2032..4e9adc2 100644
+--- a/tests/Support/TenantFixtures.php
++++ b/tests/Support/TenantFixtures.php
+@@ -33,6 +33,29 @@ protected function makeUser(): string
+         return $id;
+     }
+ 
++    /**
++     * A registered patient account holding this number, as registering leaves one.
++     *
++     * The sign-in door signs an account in and never opens one, so a test that walks
++     * that door starts from an account that already exists.
++     */
++    protected function makeRegisteredPatient(string $phone, bool $verified = true): string
++    {
++        $id = (string) Str::uuid();
++
++        DB::table('users')->insert([
++            'id' => $id,
++            'name' => 'مريض مسجل',
++            'phone' => $phone,
++            'phone_verified_at' => $verified ? now() : null,
++            'account_status' => 'active',
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        return $id;
++    }
++
+     protected function makeProvider(): string
+     {
+         $id = (string) Str::uuid();
