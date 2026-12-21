@@ -182,16 +182,24 @@ final class DoctorAppointmentApiTest extends TestCase
         $this->assertSame('confirmed', DB::table('appointments')->where('id', $context['mine'])->value('status'));
     }
 
-    public function test_only_the_two_actions_are_accepted(): void
+    public function test_the_four_actions_are_accepted_and_anything_else_is_not(): void
     {
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
 
+        // start and complete are the doctor's own transitions now. They are valid
+        // actions, so the state machine refuses them from `confirmed` instead of the
+        // validator refusing the word.
         $this->postJson('/api/v1/me/doctor/appointments/'.$context['mine'].'/confirm', ['action' => 'complete'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('action');
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'transition_not_allowed');
 
         $this->postJson('/api/v1/me/doctor/appointments/'.$context['mine'].'/confirm', ['action' => 'start'])
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'transition_not_allowed');
+
+        // A word outside the four is still refused before anything is read.
+        $this->postJson('/api/v1/me/doctor/appointments/'.$context['mine'].'/confirm', ['action' => 'approve'])
             ->assertStatus(422)
             ->assertJsonValidationErrors('action');
     }

@@ -5,29 +5,31 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Booking\AppointmentLifecycle;
+use App\Booking\AppointmentTransitions;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\FeatureGate;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The doctor's own day, on the mobile app: their visits, and two decisions on them.
+ * The doctor's own day: their visits, and the decisions that are theirs on them.
  *
  * The scope is the doctor's own profile, not the clinic: an appointment whose
  * doctor_profile_id is not this user's profile is never listed and cannot be moved,
- * whoever the caller is. The only actions here are arrival and no-show, and they take
- * the same AppointmentLifecycle the desk takes, so the state machine and the history
- * are the same ones. This route is not behind gate:G-06: it offers arrival and
- * no-show only, never the visit's start, so the payment transition it could not
- * complete is not something closing the desk's transitions should take away from
- * the doctor's own day.
+ * whoever the caller is. Arrival, no-show, start and complete all take the same
+ * AppointmentLifecycle the desk takes, so the state machine, the payment-first rule
+ * and the history are the same ones - the doctor simply reaches them on their own
+ * visit instead of through the desk. Arrival and no-show stay ungated; starting and
+ * completing keep the G-06 gate the desk's transition route carries.
  */
 final class DoctorAppointmentController extends Controller
 {
-    /** The only two decisions a doctor makes here. */
-    private const ACTIONS = ['check-in', 'no-show'];
+    /** The four decisions a doctor makes on their own visit. */
+    private const ACTIONS = ['check-in', 'no-show', 'start', 'complete'];
 
     public function __construct(private readonly AppointmentLifecycle $lifecycle) {}
 
@@ -96,6 +98,19 @@ final class DoctorAppointmentController extends Controller
                 'can_confirm' => in_array($status, ['confirmed'], true),
                 'payment_state' => $paymentState,
                 'ready_to_start' => $status === 'checked_in' && $collected,
+                // What this doctor may do to this visit, decided here: the row is
+                // already theirs, so the state machine and the payment-first rule are
+                // the only questions left.
+                'can' => [
+                    'check_in' => AppointmentTransitions::target('check-in', $status) !== null,
+                    'no_show' => AppointmentTransitions::target('no-show', $status) !== null
+                        && self::pastGrace((string) $row->starts_at),
+                    'start' => FeatureGate::enabled('G-06')
+                        && $collected
+                        && AppointmentTransitions::target('start', $status) !== null,
+                    'complete' => FeatureGate::enabled('G-06')
+                        && AppointmentTransitions::target('complete', $status) !== null,
+                ],
             ];
         })->all();
 
@@ -132,6 +147,14 @@ final class DoctorAppointmentController extends Controller
             abort(403);
         }
 
+        // Arrival and no-show stay ungated on purpose: they were open before this
+        // route could start a visit, and closing the desk's transitions should not
+        // take them away. Starting and completing move the visit itself, so they
+        // keep the same launch gate the desk's transition route carries.
+        if (in_array($action, ['start', 'complete'], true)) {
+            abort_unless(FeatureGate::enabled('G-06'), 503, FeatureGate::message('G-06'));
+        }
+
         /** @var User $user */
         $user = $request->user();
 
@@ -159,6 +182,14 @@ final class DoctorAppointmentController extends Controller
                 'action' => $action,
             ],
         ]);
+    }
+
+    /** The same grace the lifecycle applies before a visit can be called a no-show. */
+    private static function pastGrace(string $startsAt): bool
+    {
+        $grace = (int) config('scheduling.no_show_grace_minutes', 0);
+
+        return now()->gte(CarbonImmutable::parse($startsAt, 'UTC')->addMinutes($grace));
     }
 
     /** The signed-in user's doctor profile, or a refusal: this app is for doctors. */

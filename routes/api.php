@@ -465,12 +465,13 @@ Route::prefix('v1')->group(function (): void {
         Route::post('me/doctor', [ProfileController::class, 'storeDoctor'])->name('me.doctor.store');
         Route::patch('me/doctor', [ProfileController::class, 'updateDoctor'])->name('me.doctor.update');
 
-        // The doctor's own day on the mobile app: their visits only, and the two
-        // decisions they make on one (arrival or no-show). The scope is the doctor's
-        // own profile. This route does not carry gate:G-06: it moves nothing through
-        // the payment transition - arrival and no-show are not the visit's start, and
-        // the money is the desk's business - so closing the desk's transitions must
-        // not close the doctor's own day.
+        // The doctor's own day: their visits only, and the decisions that are theirs
+        // on one - arrival, no-show, start and complete. The scope is the doctor's own
+        // profile. The route does not carry gate:G-06 as a middleware, because
+        // arrival and no-show stay open; the controller applies the gate to start and
+        // complete, the two that move the visit itself. Closing the desk's transitions
+        // must not close the doctor's own day: arrival and no-show are not the visit's
+        // start, and the money is the desk's business.
         Route::get('me/doctor/appointments', [DoctorAppointmentController::class, 'index'])
             ->name('me.doctor.appointments.index');
         Route::post('me/doctor/appointments/{appointment}/confirm', [DoctorAppointmentController::class, 'confirm'])
