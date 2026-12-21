@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RecordPaymentRequest;
+use App\Http\Requests\SetObligationAmountRequest;
 use App\Http\Requests\VoidObligationRequest;
 use App\Models\User;
 use App\Payments\ObligationService;
@@ -75,7 +77,7 @@ final class PaymentController extends Controller
                 'id' => $id,
                 'appointment_id' => $appointment,
                 'plan_item_id' => $obligation['plan_item_id'] === null ? null : (string) $obligation['plan_item_id'],
-                'amount_minor' => (int) $obligation['amount_minor'],
+                'amount_minor' => $obligation['amount_minor'] === null ? null : (int) $obligation['amount_minor'],
                 'paid_minor' => $this->obligations->netPaidFor($id),
                 'remaining_minor' => $this->obligations->outstanding($providerId, $id),
                 'currency' => (string) $obligation['currency'],
@@ -140,7 +142,8 @@ final class PaymentController extends Controller
             'obligation' => [
                 'id' => $id,
                 'appointment_id' => $appointment,
-                'amount_minor' => (int) $obligation['amount_minor'],
+                // No amount yet is null, not zero: the desk has not priced this visit.
+                'amount_minor' => $obligation['amount_minor'] === null ? null : (int) $obligation['amount_minor'],
                 'paid_minor' => $this->obligations->netPaidFor($id),
                 'remaining_minor' => $this->obligations->outstanding($provider, $id),
                 'currency' => (string) $obligation['currency'],
@@ -165,6 +168,44 @@ final class PaymentController extends Controller
             $request->idempotencyKey(),
             $request->reason(),
         ));
+    }
+
+    /**
+     * The amount a visit costs, decided at the desk.
+     *
+     * A centre may book a surgery before it quotes it. The price is written here when the
+     * patient arrives, by somebody holding the finance capability, and from that moment
+     * the visit is collectable. Nothing can be taken before it.
+     */
+    public function setAmount(SetObligationAmountRequest $request, string $provider, string $obligation): JsonResponse
+    {
+        $user = $this->user($request);
+        $this->authorizeBranch($request, $provider, $obligation, 'finance');
+
+        $outcome = $this->obligations->setAmount(
+            $provider,
+            $obligation,
+            $request->amountMinor(),
+            (string) $user->id,
+            $request->reason(),
+        );
+
+        if ($outcome->httpStatus() === 200) {
+            app(AuditLog::class)->record(
+                $provider,
+                (string) $user->id,
+                'accountant',
+                'obligation.amount_set',
+                'payment_obligation',
+                $obligation,
+                [],
+                ['amount_minor' => $request->amountMinor()],
+                $request->reason(),
+                $request->ip(),
+            );
+        }
+
+        return $this->respond($outcome);
     }
 
     public function refund(RecordPaymentRequest $request, string $provider, string $obligation): JsonResponse

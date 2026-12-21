@@ -716,7 +716,7 @@ export function usePlatformProviders(): {
 export interface Obligation {
   id: string;
   appointmentId: string;
-  amountMinor: number;
+  amountMinor: number | null;
   paidMinor: number;
   remainingMinor: number;
   currency: string;
@@ -736,7 +736,7 @@ export function useObligation(
     obligation?: {
       id: string;
       appointment_id: string;
-      amount_minor: number;
+      amount_minor: number | null;
       paid_minor: number;
       remaining_minor: number;
       currency: string;
@@ -791,6 +791,18 @@ const withKey = async <T,>(path: string, body: unknown): Promise<T> => {
 };
 
 /** Records a cash, card or transfer payment against one obligation. */
+/** What the visit costs, when nobody had priced it at booking. */
+export const setObligationAmount = async (
+  providerId: string,
+  obligationId: string,
+  amountMinor: number,
+  reason?: string,
+): Promise<{ state?: string; reason?: string }> =>
+  send(`providers/${providerId}/obligations/${obligationId}/amount`, "PATCH", {
+    amount_minor: amountMinor,
+    reason: reason === undefined || reason === "" ? undefined : reason,
+  });
+
 export const recordPayment = async (
   providerId: string,
   obligationId: string,

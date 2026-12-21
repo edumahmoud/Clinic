@@ -345,6 +345,10 @@ Route::prefix('v1')->group(function (): void {
             Route::get('providers/{provider}/appointments/{appointment}/obligation', [PaymentController::class, 'showForStaff'])
                 ->middleware('provider.capability:finance')
                 ->name('providers.appointments.obligation');
+            // What the visit costs, when the price was not set at booking.
+            Route::patch('providers/{provider}/obligations/{obligation}/amount', [PaymentController::class, 'setAmount'])
+                ->middleware('throttle:30,1')
+                ->name('providers.obligations.amount');
             Route::post('providers/{provider}/obligations/{obligation}/payments', [PaymentController::class, 'pay'])
                 ->middleware(['provider.capability:finance', 'throttle:bookings'])
                 ->name('providers.obligations.payments');

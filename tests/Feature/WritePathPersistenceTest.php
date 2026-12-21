@@ -518,6 +518,36 @@ final class WritePathPersistenceTest extends TestCase
 
         $this->assertNotSame(200, $refused->status());
         $this->assertNull(DB::table('payment_obligations')->where('id', $obligation)->value('amount_minor'));
+
+        // The desk sets the price when the patient arrives, and from that moment the
+        // visit is collectable. It is written once: a second attempt does not rewrite it.
+        $this->patchJson("/api/v1/providers/{$provider}/obligations/{$obligation}/amount", [
+            'amount_minor' => 87500,
+        ])->assertOk();
+
+        $set = DB::table('payment_obligations')->where('id', $obligation)->first(['amount_minor', 'price_minor', 'state']);
+
+        fwrite(STDOUT, "\n  [db] amount set at the desk         payment_obligations      ".json_encode($set === null ? ['row' => null] : (array) $set));
+
+        $this->assertSame(87500, (int) ((array) $set)['amount_minor']);
+        $this->assertSame(87500, (int) ((array) $set)['price_minor']);
+
+        $this->patchJson("/api/v1/providers/{$provider}/obligations/{$obligation}/amount", ['amount_minor' => 100])->assertStatus(409);
+        $this->assertSame(87500, (int) DB::table('payment_obligations')->where('id', $obligation)->value('amount_minor'));
+
+        // Now the money can be taken, and it lands against that amount.
+        $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->postJson("/api/v1/providers/{$provider}/obligations/{$obligation}/payments", [
+                'amount_minor' => 87500,
+                'method' => 'cash',
+            ])->assertOk();
+
+        fwrite(STDOUT, "\n  [db] paid after setting             payment_obligations      ".json_encode([
+            'state' => DB::table('payment_obligations')->where('id', $obligation)->value('state'),
+            'paid_minor' => DB::table('payment_transactions')->where('obligation_id', $obligation)->where('type', 'payment')->sum('amount_minor'),
+        ]));
+
+        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'));
     }
 
     private function makeUnverifiedUser(): string

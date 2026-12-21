@@ -4,8 +4,8 @@ import { Wallet } from "lucide-react";
 import { useState } from "react";
 import { Modal } from "@/components/ui";
 import { useToast } from "@/components/toast";
-import { recordPayment, recordRefund, useObligation, type PaymentMethod } from "@/lib/centre";
-import { money } from "@/lib/format";
+import { recordPayment, recordRefund, setObligationAmount, useObligation, type PaymentMethod } from "@/lib/centre";
+import { dueLabel, money } from "@/lib/format";
 import type { Visit } from "@/lib/visits";
 
 const METHOD_LABEL: Record<PaymentMethod, string> = {
@@ -39,7 +39,9 @@ export function RecordMoney({
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
+  const [priced, setPriced] = useState("");
 
+  const undetermined = obligation !== null && obligation.amountMinor === null;
   const ceiling = obligation === null ? 0 : mode === "pay" ? obligation.remainingMinor : obligation.paidMinor;
   const typed = Math.round(Number(amount === "" ? "0" : amount) * 100);
   const valid = typed > 0 && typed <= ceiling;
@@ -69,11 +71,41 @@ export function RecordMoney({
     }
   };
 
+  /**
+   * The amount the visit costs, written here the first time.
+   *
+   * A visit booked before it was quoted owes nothing until this is saved, and nothing can
+   * be collected against it. The desk knows the price when the patient arrives.
+   */
+  const price = async (): Promise<void> => {
+    if (obligation === null || providerId === "") return;
+
+    const minor = Math.round(Number(priced === "" ? "0" : priced) * 100);
+
+    if (!Number.isFinite(minor) || minor < 0) {
+      toast("مبلغ غير صالح", "اكتب مبلغًا صحيحًا، أو صفرًا لزيارة مجانية.", "warning");
+
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await setObligationAmount(providerId, obligation.id, minor);
+      toast("حُدد المبلغ", `${visit.patientName} · ${money(minor, obligation.currency)}`, "success");
+      setPriced("");
+      onDone();
+    } catch {
+      toast("لم يُحفظ المبلغ", "رفض الخادم التحديد. راجع صلاحية المالية.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Modal
       open
       onClose={onClose}
-      title={mode === "pay" ? "تسجيل دفعة" : "تسجيل استرجاع"}
+      title={undetermined ? "تحديد قيمة الزيارة" : mode === "pay" ? "تسجيل دفعة" : "تسجيل استرجاع"}
       subtitle={`${visit.patientName} · ${visit.ref} · ${visit.serviceName}`}
       footer={
         <>
@@ -93,6 +125,31 @@ export function RecordMoney({
     >
       {state === "loading" ? (
         <p className="py-6 text-center text-[12.5px] text-[#8b9690]">جارٍ قراءة الاستحقاق…</p>
+      ) : undetermined ? (
+        <div className="space-y-3">
+          <p className="rounded-xl border border-dashed border-[#e6ebe6] px-4 py-3 text-[12px] leading-5 text-[#66736d]">
+            هذه الزيارة بلا سعر محدد. اكتب قيمتها الآن ليصبح تحصيلها ممكنًا — قبل ذلك لا يُحصَّل منها شيء.
+          </p>
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">قيمة الزيارة</span>
+            <input
+              value={priced}
+              onChange={(event) => setPriced(event.target.value.replace(/[^0-9.]/g, ""))}
+              inputMode="decimal"
+              dir="ltr"
+              placeholder="0"
+              className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[var(--brand)]"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy || priced.trim() === ""}
+            onClick={() => void price()}
+            className="w-full rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
+          >
+            {busy ? "جارٍ الحفظ…" : "احفظ القيمة"}
+          </button>
+        </div>
       ) : obligation === null ? (
         <p className="rounded-xl border border-dashed border-[#e6ebe6] px-4 py-6 text-center text-[12.5px] text-[#8b9690]">
           لا استحقاق على هذه الزيارة، فلا شيء يُحصَّل أو يُسترجع.
@@ -102,7 +159,7 @@ export function RecordMoney({
           <div className="grid grid-cols-3 gap-2 rounded-xl bg-[var(--brand-tint)] p-3 text-center">
             <div>
               <p className="text-[10.5px] font-semibold text-[#77837d]">قيمة الزيارة</p>
-              <p className="mt-0.5 text-[13px] font-bold text-[#0b2321]">{money(obligation.amountMinor, obligation.currency)}</p>
+              <p className="mt-0.5 text-[13px] font-bold text-[#0b2321]">{dueLabel(obligation.amountMinor, obligation.currency)}</p>
             </div>
             <div>
               <p className="text-[10.5px] font-semibold text-[#77837d]">مدفوع</p>

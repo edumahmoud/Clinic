@@ -141,7 +141,7 @@ export default function FinancePage() {
                   onClick={() => setRecording(visit)}
                   className="rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--brand-dark)]"
                 >
-                  تسجيل دفعة
+                  {visit.dueMinor === null ? "حدّد المبلغ" : "تسجيل دفعة"}
                 </button>
               ) : null}
             </div>

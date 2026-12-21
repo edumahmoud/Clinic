@@ -26,6 +26,70 @@ final class ObligationService
 {
     public const PAYMENT = 'payment';
 
+    /**
+     * Settle what a visit costs, on a price nobody had set.
+     *
+     * Only an obligation that carries no amount can be set this way: once money has been
+     * taken against a price, changing it would rewrite what the patient agreed to, and
+     * that is a refund decision for a human rather than a correction here.
+     */
+    public function setAmount(string $providerId, string $obligationId, int $amountMinor, ?string $actorUserId, ?string $reason = null): PaymentOutcome
+    {
+        if ($amountMinor < 0) {
+            throw new InvalidArgumentException('An amount cannot be negative.');
+        }
+
+        return DB::transaction(function () use ($providerId, $obligationId, $amountMinor, $actorUserId, $reason): PaymentOutcome {
+            $obligation = DB::table('payment_obligations')
+                ->where('provider_id', $providerId)
+                ->where('id', $obligationId)
+                ->lockForUpdate()
+                ->first();
+
+            if ($obligation === null) {
+                return new PaymentOutcome('conflict', $obligationId, 'obligation_not_found');
+            }
+
+            /** @var array<string, mixed> $row */
+            $row = (array) $obligation;
+
+            if ((string) $row['state'] === 'void') {
+                return new PaymentOutcome('conflict', $obligationId, 'obligation_void');
+            }
+
+            if ($row['amount_minor'] !== null) {
+                return new PaymentOutcome('conflict', $obligationId, 'amount_already_set');
+            }
+
+            $now = now();
+
+            DB::table('payment_obligations')
+                ->where('provider_id', $providerId)
+                ->where('id', $obligationId)
+                ->update([
+                    'amount_minor' => $amountMinor,
+                    'price_minor' => $amountMinor,
+                    'updated_at' => $now,
+                ]);
+
+            DB::table('payment_obligation_status_history')->insert([
+                'id' => (string) Str::uuid(),
+                'provider_id' => $providerId,
+                'obligation_id' => $obligationId,
+                'from_status' => (string) $row['state'],
+                'to_status' => (string) $row['state'],
+                'reason' => $reason ?? 'amount_set',
+                'actor_user_id' => $actorUserId,
+                'actor_role' => 'staff',
+                'occurred_at' => $now,
+                'correlation_id' => null,
+                'created_at' => $now,
+            ]);
+
+            return new PaymentOutcome((string) $row['state'], $obligationId);
+        });
+    }
+
     public const REFUND = 'refund';
 
     /**

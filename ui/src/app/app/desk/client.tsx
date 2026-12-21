@@ -264,6 +264,12 @@ export default function DeskPage() {
                             <Wallet size={14} /> تحصيل
                           </button>
                         ) : null}
+                        {canCollect(profile) && due === null ? (
+                          // No price yet: the desk sets it, then collects.
+                          <button type="button" onClick={() => setCollecting(item.id)} className="btn btn-ghost btn-sm">
+                            <Wallet size={14} /> حدّد المبلغ
+                          </button>
+                        ) : null}
                       </>
                     ) : null}
                     {item.status === "in_progress" ? (
