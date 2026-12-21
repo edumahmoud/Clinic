@@ -143,11 +143,23 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const load = useCallback(async (): Promise<Membership[]> => {
-    const me = await fetch("/api/proxy/auth/me", { cache: "no-store" });
+    const me = await fetch("/api/proxy/auth/me", { cache: "no-store" }).catch(() => null);
+
+    if (me === null) {
+      // The request never got an answer. That says nothing about the credential, so the
+      // session it was holding stays: signing someone out because a connection dropped
+      // mid-navigation is how the app lost its own state.
+      return [];
+    }
+
     if (!me.ok) {
-      setSignedIn(false);
-      setMemberships([]);
-      setRoleState(null);
+      // Only the API saying "no session" ends the session. A 5xx is the server's problem,
+      // not a verdict on the person.
+      if (me.status === 401 || me.status === 403) {
+        setSignedIn(false);
+        setMemberships([]);
+        setRoleState(null);
+      }
 
       return [];
     }

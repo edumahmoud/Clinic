@@ -47,6 +47,7 @@ import type { Capability, RoleId } from "@/lib/types";
 import { branchName, useSession } from "@/components/session";
 import { centreMark, initials, setActiveCurrency } from "@/lib/format";
 import { brandVariables } from "@/lib/palette";
+import { sessionGate } from "@/lib/gate";
 import { Avatar, Modal, ToneBadge } from "@/components/ui";
 
 const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
@@ -210,7 +211,19 @@ function ArrowUpRightIcon() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, logout, branchId, setBranch, memberships, providerName, providerId, account, branding } = useSession();
+  const {
+    profile,
+    logout,
+    branchId,
+    setBranch,
+    memberships,
+    providerName,
+    providerId,
+    account,
+    branding,
+    mounted,
+    signedIn,
+  } = useSession();
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   // The branch the session is working in, by the name the API gave with the membership:
@@ -292,7 +305,22 @@ export function Shell({ children }: { children: React.ReactNode }) {
     setNotifOpen(false);
   }, [pathname]);
 
-  if (!profile) {
+  // Waiting is not signed out: while the session is still answering, the shell holds a
+  // quiet placeholder. Only an answer of "no session" draws the door.
+  const gate = sessionGate({ mounted, signedIn, hasProfile: profile !== null });
+
+  if (gate === "waiting") {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#f5f7f3]" aria-busy="true">
+        <div className="flex items-center gap-2 text-[13px] font-semibold text-[#8b9690]">
+          <span className="size-2 animate-pulse rounded-full bg-[var(--brand)]" />
+          جارٍ التحميل…
+        </div>
+      </div>
+    );
+  }
+
+  if (gate === "signed-out" || !profile) {
     return (
       <div className="grid min-h-screen place-items-center bg-[#f5f7f3]">
         <div className="text-center">
