@@ -11,6 +11,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSession } from "@/components/session";
+import { BrandMark } from "@/components/door";
 import { PHONE_KEY } from "@/lib/onboarding-key";
 
 export default function LoginPage() {
@@ -21,7 +22,34 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  // null until the deployment says whether it has an account at all: a fresh install has
+  // nobody to sign in as, and a password field would be asking for one that cannot exist.
+  const [setup, setSetup] = useState<boolean | null>(null);
 
+  useEffect(() => {
+    let live = true;
+
+    void fetch("/api/proxy/setup/status", { cache: "no-store" })
+      .then((answer) => (answer.ok ? answer.json() : { needs_setup: false }))
+      .then((body: { needs_setup?: boolean }) => {
+        if (!live) return;
+
+        if (body.needs_setup === true) {
+          router.replace("/setup");
+
+          return;
+        }
+
+        setSetup(false);
+      })
+      .catch(() => {
+        if (live) setSetup(false);
+      });
+
+    return () => {
+      live = false;
+    };
+  }, [router]);
   useEffect(() => {
     if (mounted && signedIn) router.replace("/app");
   }, [mounted, signedIn, router]);
@@ -63,6 +91,17 @@ export default function LoginPage() {
 
     router.replace("/app");
   };
+
+  if (setup === null) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#f5f7f3]">
+        <div className="flex flex-col items-center gap-3">
+          <BrandMark />
+          <p className="text-[12.5px] text-[#7c8a84]">جارٍ التحقق من حالة النظام…</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#f5f7f3]">

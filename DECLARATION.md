@@ -25,6 +25,7 @@ Branch: `ui/zai-redesign`, cut from `design/web-mockups` at `14b7efd`. `main` is
 
 | Screen | Route | State | Endpoints |
 | --- | --- | --- | --- |
+| First run | `/` → `/setup` | **wired** | `GET /api/v1/setup/status` decides: with no account in the database the root sends the person to the screen that makes the first one, and every install after that opens on sign-in. `POST /api/v1/auth/register` (through `POST /api/session/onboarding`) creates that account, and the flow continues to `/start` for the centre |
 | Sign in | `/` | **wired** | `POST /api/v1/auth/login` (through `POST /api/session`), then `GET /api/v1/auth/me` and `GET /api/v1/me/memberships`. An account that owes its first steps is sent to `/onboarding` instead of being refused |
 | First sign-in: the number | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/phone` (when a session exists), then `POST /api/v1/auth/onboarding/code`. A code that did not leave the server (`error: code_not_sent`, 502) is shown as a failure, never as "sent" |
 | First sign-in: the code | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/verify`; its token is kept in the `clinic_onboarding` cookie by `POST /api/session/onboarding` |
@@ -78,6 +79,14 @@ the visit owes and sends the desk to finance; nothing is recorded from it.
 The approval buttons on the home screen went the same way: `approve` and `reject` are
 retired from the state machine and no route offers them, so a pending row now says it
 needs the desk's review instead of offering two buttons that could not work.
+
+## The server's setup door
+
+`GET /api/v1/setup/status` answers one boolean - whether any account exists - and nothing
+else: no count, no address, no name. `POST /api/v1/auth/register` used to accept a new
+account at any time, which on a running clinic is a way for a stranger to make themselves
+a member of it. It now answers `403 setup_complete` the moment one account exists, so the
+door is shut on the server and not only on the screen.
 
 ## Controls removed, not left dead
 

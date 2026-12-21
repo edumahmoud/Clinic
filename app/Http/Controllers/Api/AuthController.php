@@ -31,8 +31,23 @@ final class AuthController extends Controller
 {
     public function __construct(private readonly AccountOnboarding $onboarding) {}
 
+    /**
+     * The first account of a fresh deployment, and only that one.
+     *
+     * Registration is the way a deployment with nobody in it gets its first manager.
+     * Once an account exists this door is shut, and it is shut here rather than on a
+     * screen: an open registration on a running clinic is a way for a stranger to make
+     * themselves a member of it.
+     */
     public function register(Request $request): JsonResponse
     {
+        if (User::query()->exists()) {
+            return response()->json([
+                'reason' => 'setup_complete',
+                'message' => 'هذا النظام جاهز بالفعل. سجّل الدخول بحسابك.',
+            ], 403);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:254', 'unique:users,email'],

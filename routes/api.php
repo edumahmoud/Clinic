@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\ProviderAppointmentController;
 use App\Http\Controllers\Api\ProviderBroadcastController;
 use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
+use App\Http\Controllers\Api\SetupController;
 use App\Http\Controllers\Api\ProviderLogoController;
 use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
@@ -66,6 +67,12 @@ Route::prefix('v1')->group(function (): void {
     // the notification the screen said it sent.
     Route::match(['get', 'post'], 'internal/outbox/dispatch', OutboxDispatchController::class)
         ->name('internal.outbox.dispatch');
+
+    // Whether anybody has an account here yet. The only question a fresh deployment may
+    // ask, and it answers with a boolean: no address, no count, no names.
+    Route::get('setup/status', [SetupController::class, 'status'])
+        ->middleware('throttle:auth')
+        ->name('setup.status');
 
     Route::middleware('throttle:auth')->group(function (): void {
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
