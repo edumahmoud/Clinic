@@ -23,6 +23,6 @@ final class LocaleController extends Controller
 
         $request->session()->put('locale', $locale);
 
-        return redirect()->back(fallback: route('app.home'));
+        return redirect()->back(fallback: route('patient.app'));
     }
 }

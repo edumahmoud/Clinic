@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Booking\BookingService;
-use App\Livewire\ReceptionDesk;
 use App\Models\User;
 use App\Payments\ObligationService;
-use App\Support\Display;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Livewire\Livewire;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
@@ -121,43 +118,6 @@ final class PaymentBeforeVisitTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.payment_state', 'paid')
             ->assertJsonPath('data.0.ready_to_start', true);
-    }
-
-    public function test_the_desk_shows_what_is_due_and_offers_collection(): void
-    {
-        $context = $this->context();
-
-        // The desk works today's list, so the visit has to be today's - and still ahead,
-        // because a visit whose time has passed leaves the list.
-        $this->travelTo(CarbonImmutable::now('Africa/Cairo')->startOfDay()->setTime(8, 0));
-
-        $appointment = $this->makeAppointment(
-            $context['provider'],
-            $context['branch'],
-            $context['offering'],
-            $context['doctor'],
-            $context['patient'],
-            null,
-            $this->todayAt(9),
-            $this->todayAt(9, 30),
-        );
-
-        ObligationService::createForAppointment(
-            $context['provider'],
-            $appointment,
-            25000,
-            'EGP',
-            'pay_at_clinic',
-            'cash',
-            $context['member'],
-        );
-
-        $this->actingAsMember($context, ['operations', 'finance']);
-
-        Livewire::test(ReceptionDesk::class, ['provider' => $context['provider'], 'branch' => $context['branch']])
-            ->assertSee(__('app.desk.due'))
-            ->assertSee(Display::money(25000))
-            ->assertSee(__('app.desk.collect'));
     }
 
     public function test_the_desk_collects_the_payment_and_the_visit_starts(): void

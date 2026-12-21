@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
  * The clinic manager who creates an account knows its first password. Until the member
  * replaces it, every route would be reachable by two people, so the flag the staff flow
  * sets is enforced here rather than left to a screen to honour: the API answers 403 with
- * a reason a client can act on, and a browser is sent to the one screen that clears it.
+ * a reason a client can act on.
  *
  * The account owes two things before it is released: the number on it answers a code,
  * and the password the manager typed is replaced by one only the holder knows. Which of
@@ -53,17 +53,15 @@ final class EnsurePasswordIsFresh
             $next = $this->onboarding->nextStep($user);
             $owesPhone = $next === AccountOnboarding::PHONE;
 
-            if ($request->expectsJson() || $request->is('api', 'api/*', 'v1', 'v1/*')) {
-                return response()->json([
-                    'reason' => $owesPhone ? 'phone_unverified' : 'password_change_required',
-                    'next' => $next,
-                    'message' => $owesPhone
-                        ? __('errors.confirm_phone')
-                        : __('errors.change_temp_password'),
-                ], 403);
-            }
-
-            return redirect()->route($owesPhone ? 'onboarding' : 'password.change');
+            // Every client is an API client now, so the refusal is always the same
+            // JSON: a reason, the step that clears it, and a sentence to show.
+            return response()->json([
+                'reason' => $owesPhone ? 'phone_unverified' : 'password_change_required',
+                'next' => $next,
+                'message' => $owesPhone
+                    ? __('errors.confirm_phone')
+                    : __('errors.change_temp_password'),
+            ], 403);
         }
 
         return $next($request);

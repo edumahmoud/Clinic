@@ -6,7 +6,6 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\Web\LocaleController;
 use App\Http\Middleware\SetLocale;
-use App\Livewire\AccountSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -39,7 +38,6 @@ final class LocalesTest extends TestCase
     {
         $this->assertSame(['ar', 'en'], SetLocale::SUPPORTED);
         $this->assertSame(['ar', 'en'], LocaleController::SUPPORTED);
-        $this->assertSame(['ar', 'en'], AccountSettings::LOCALES);
     }
 
     public function test_the_arabic_screens_read_right_to_left(): void

@@ -5,10 +5,10 @@
   ............................................................................
   ............................................................................
   ............................................................................
-  .........................................................................
+  ......
 
   ──────────────────────────────────────────────────────────────────── Laravel  
-    PASS   ......................................................... 453 files  
+    PASS   ......................................................... 386 files  
 
 === phpstan ===
 Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
@@ -16,125 +16,125 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-     77▕         $this->measure('medical_record.read', function () use ($context): void {
-  ➜  78▕             $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['record_appointment'].'/medical-record')->assertOk();
-     79▕         });
-     80▕ 
-     81▕         $this->measure('attachments.list', function () use ($context): void {
-     82▕             $this->getJson('/api/v1/providers/'.$context['provider'].'/medical-records/'.$context['record'].'/attachments')->assertOk();
+    215▕     {
+  ➜ 216▕         $desk = new ReceptionDesk;
+    217▕         $desk->provider = $context['provider'];
+    218▕         $desk->branch = $context['branch'];
+    219▕ 
+    220▕         return $desk;
 
-  [33m1   [39m[39;1mtests/Feature/EndpointPerformanceTest.php[39;22m:[39;1m141[39;22m
-  [33m2   [39m[39;1mtests/Feature/EndpointPerformanceTest.php[39;22m:[39;1m77[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\NotificationChannelTest[22m [90m>[39m in app is written even wh…   
-[39;1m  Failed asserting that 0 is identical to 1.[39;22m
-
-  at [32mtests/Feature/NotificationChannelTest.php[39m:[32m41[39m
-     37▕         $this->recordEvent([$user]);
-     38▕ 
-     39▕         $counts = app(OutboxDispatcher::class)->dispatch();
-     40▕ 
-  ➜  41▕         $this->assertSame(1, $counts['delivered']);
-     42▕         $this->assertSame(1, DB::table('notifications')->where('user_id', $user)->count());
-     43▕         $this->assertSame(0, DB::table('notification_deliveries')->count());
-     44▕         Mail::assertNothingSent();
-     45▕     }
-
-  [33m1   [39m[39;1mtests/Feature/NotificationChannelTest.php[39;22m:[39;1m41[39;22m
+  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
+  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m174[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PatientCancellationApiTest[22m [90m>[39m a visit inside six hou…   
-[39;1m  Failed asserting that two strings are identical.
-  [39;22m[31m-'cancelled_by_patient'[39m[39;1m
-  [39;22m[32m+'cancelled'[39m[39;1m
-  [39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m a member without th… [41;1m Error [49;22m  
+[39;1m  Class "Tests\Feature\ReceptionDesk" not found[39;22m
 
-  at [32mtests/Feature/PatientCancellationApiTest.php[39m:[32m48[39m
-     44▕         // knows. It goes through, is recorded as late, and what was owed is voided.
-     45▕         $this->actingAs($user, 'sanctum')
-     46▕             ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
-     47▕             ->assertOk()
-  ➜  48▕             ->assertJsonPath('status', 'cancelled_by_patient');
-     49▕ 
-     50▕         $row = DB::table('appointments')->where('id', $appointment)->first(['status', 'late_cancelled_at']);
-     51▕ 
-     52▕         $this->assertSame('cancelled_by_patient', (string) $row->status);
+  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
+    212▕      * @param  array<string, string>  $context
+    213▕      */
+    214▕     private function desk(array $context): ReceptionDesk
+    215▕     {
+  ➜ 216▕         $desk = new ReceptionDesk;
+    217▕         $desk->provider = $context['provider'];
+    218▕         $desk->branch = $context['branch'];
+    219▕ 
+    220▕         return $desk;
 
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeRefusalTest[22m [90m>[39m the…  [41;1m AssertionFailedError [49;22m  
-[39;1m  The door never named the hourly limit; it answered: , , , , , , , , , , ,[39;22m
-
-  at [32mtests/Feature/PatientCodeRefusalTest.php[39m:[32m71[39m
-     67▕                 return;
-     68▕             }
-     69▕         }
-     70▕ 
-  ➜  71▕         $this->fail('The door never named the hourly limit; it answered: '.implode(', ', array_map(
-     72▕             static fn (mixed $reason): string => (string) $reason,
-     73▕             $reasons,
-     74▕         )));
-     75▕     }
-
-  [33m1   [39m[39;1mtests/Feature/PatientCodeRefusalTest.php[39;22m:[39;1m71[39;22m
+  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
+  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m196[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Security\ClinicalPrivacyTest[22m [90m>[39m the visit doctor wri…   
-[39;1m  Expected response status code [200] but received 404.
-Failed asserting that 404 is identical to 200.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m the desk takes part… [41;1m Error [49;22m  
+[39;1m  Class "Tests\Feature\ReceptionDesk" not found[39;22m
 
-  at [32mvendor/livewire/livewire/src/Features/SupportTesting/Testable.php[39m:[32m410[39m
-    406▕         if (static::hasMacro($method)) {
-    407▕             return $this->macroCall($method, $params);
-    408▕         }
-    409▕ 
-  ➜ 410▕         $this->lastState->getResponse()->{$method}(...$params);
-    411▕ 
-    412▕         return $this;
-    413▕     }
-    414▕ }
+  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
+    212▕      * @param  array<string, string>  $context
+    213▕      */
+    214▕     private function desk(array $context): ReceptionDesk
+    215▕     {
+  ➜ 216▕         $desk = new ReceptionDesk;
+    217▕         $desk->provider = $context['provider'];
+    218▕         $desk->branch = $context['branch'];
+    219▕ 
+    220▕         return $desk;
 
-  [33m1   [39m[39;1mtests/Feature/Security/ClinicalPrivacyTest.php[39;22m:[39;1m196[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Security\ClinicalPrivacyTest[22m [90m>[39m the patient opens th…   
-[39;1m  Expected response status code [200] but received 404.
-Failed asserting that 404 is identical to 200.[39;22m
-
-  at [32mvendor/livewire/livewire/src/Features/SupportTesting/Testable.php[39m:[32m410[39m
-    406▕         if (static::hasMacro($method)) {
-    407▕             return $this->macroCall($method, $params);
-    408▕         }
-    409▕ 
-  ➜ 410▕         $this->lastState->getResponse()->{$method}(...$params);
-    411▕ 
-    412▕         return $this;
-    413▕     }
-    414▕ }
-
-  [33m1   [39m[39;1mtests/Feature/Security/ClinicalPrivacyTest.php[39;22m:[39;1m262[39;22m
+  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
+  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m353[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Feature\Security\PlanScreenScopeTest[22m [90m>[39m a doctor of another…    
-[39;1m  Expected response status code [200] but received 403.
-Failed asserting that 403 is identical to 200.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m an amount over what… [41;1m Error [49;22m  
+[39;1m  Class "Tests\Feature\ReceptionDesk" not found[39;22m
 
-  at [32mvendor/livewire/livewire/src/Features/SupportTesting/Testable.php[39m:[32m410[39m
-    406▕         if (static::hasMacro($method)) {
-    407▕             return $this->macroCall($method, $params);
-    408▕         }
-    409▕ 
-  ➜ 410▕         $this->lastState->getResponse()->{$method}(...$params);
-    411▕ 
-    412▕         return $this;
-    413▕     }
-    414▕ }
+  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
+    212▕      * @param  array<string, string>  $context
+    213▕      */
+    214▕     private function desk(array $context): ReceptionDesk
+    215▕     {
+  ➜ 216▕         $desk = new ReceptionDesk;
+    217▕         $desk->provider = $context['provider'];
+    218▕         $desk->branch = $context['branch'];
+    219▕ 
+    220▕         return $desk;
 
-  [33m1   [39m[39;1mtests/Feature/Security/PlanScreenScopeTest.php[39;22m:[39;1m52[39;22m
+  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
+  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m399[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PaymentBeforeVisitTest[22m [90m>[39m the receipt is read… [41;1m Error [49;22m  
+[39;1m  Class "Tests\Feature\ReceptionDesk" not found[39;22m
+
+  at [32mtests/Feature/PaymentBeforeVisitTest.php[39m:[32m216[39m
+    212▕      * @param  array<string, string>  $context
+    213▕      */
+    214▕     private function desk(array $context): ReceptionDesk
+    215▕     {
+  ➜ 216▕         $desk = new ReceptionDesk;
+    217▕         $desk->provider = $context['provider'];
+    218▕         $desk->branch = $context['branch'];
+    219▕ 
+    220▕         return $desk;
+
+  [33m1   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m216[39;22m
+  [33m2   [39m[39;1mtests/Feature/PaymentBeforeVisitTest.php[39;22m:[39;1m424[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Security\ClinicalPrivacyTest[22m [90m>[39m a clinic admi… [41;1m Error [49;22m  
+[39;1m  Call to undefined method Tests\Feature\Security\ClinicalPrivacyTest::context()[39;22m
+
+  at [32mtests/Feature/Security/ClinicalPrivacyTest.php[39m:[32m34[39m
+     30▕     private const EVERY_CAPABILITY = ['operations', 'finance', 'clinical', 'reports', 'staff'];
+     31▕ 
+     32▕     public function test_a_clinic_admin_holding_every_capability_is_refused_the_note_on_the_api(): void
+     33▕     {
+  ➜  34▕         $context = $this->context();
+     35▕ 
+     36▕         $this->authenticate($context['doctor_user']);
+     37▕         $this->postJson($this->recordPath($context), ['diagnosis' => 'Acute pharyngitis'])->assertCreated();
+     38▕
+
+  [33m1   [39m[39;1mtests/Feature/Security/ClinicalPrivacyTest.php[39;22m:[39;1m34[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Security\ClinicalPrivacyTest[22m [90m>[39m the patient r… [41;1m Error [49;22m  
+[39;1m  Call to undefined method Tests\Feature\Security\ClinicalPrivacyTest::context()[39;22m
+
+  at [32mtests/Feature/Security/ClinicalPrivacyTest.php[39m:[32m58[39m
+     54▕     }
+     55▕ 
+     56▕     public function test_the_patient_reads_their_own_record_and_cannot_write_it(): void
+     57▕     {
+  ➜  58▕         $context = $this->context();
+     59▕ 
+     60▕         $this->authenticate($context['doctor_user']);
+     61▕         $this->postJson($this->recordPath($context), ['diagnosis' => 'Acute pharyngitis'])->assertCreated();
+     62▕
+
+  [33m1   [39m[39;1mtests/Feature/Security/ClinicalPrivacyTest.php[39;22m:[39;1m58[39;22m
 
 
-  [90mTests:[39m    [31;1m14 failed[39;22m[90m,[39m[39m [39m[32;1m724 passed[39;22m[90m (3075 assertions)[39m
-  [90mDuration:[39m [39m28.07s[39m
+  [90mTests:[39m    [31;1m27 failed[39;22m[90m,[39m[39m [39m[32;1m512 passed[39;22m[90m (2270 assertions)[39m
+  [90mDuration:[39m [39m24.27s[39m
 
 === smoke log (tail) ===
 no smoke log

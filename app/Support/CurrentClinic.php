@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Authorization\ProviderAccess;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -33,35 +32,14 @@ final class CurrentClinic
         return DB::table('providers')->where('id', $configured)->exists() ? $configured : null;
     }
 
-    /** What this person's dashboard is, inside the configured centre. */
+    /**
+     * Where a person starts, as a URL the API can hand a client.
+     *
+     * The clinic screens are the Next app's now, so the only start this deployment owns
+     * is the patient pointer: a clinic member's own dashboard is the client's business.
+     */
     public static function homeFor(string $userId, string $providerId): string
     {
-        $access = new ProviderAccess($userId);
-
-        if (! $access->isMember($providerId)) {
-            // A patient, and anyone else, starts on their own visits: this deployment
-            // has no clinic for them to choose.
-            return route('patient.app');
-        }
-
-        if ($access->hasRole($providerId, 'provider_supervisor')) {
-            return route('team');
-        }
-
-        if ($access->hasCapabilityOnAnyBranch($providerId, 'operations')) {
-            $branch = DB::table('branches')
-                ->where('provider_id', $providerId)
-                ->where('status', 'active')
-                ->orderBy('code')
-                ->value('id');
-
-            return route('desk', ['provider' => $providerId, 'branch' => $branch]);
-        }
-
-        $isDoctor = DB::table('doctor_profiles')->where('user_id', $userId)->exists();
-
-        return $isDoctor
-            ? route('doctor.panel', ['provider' => $providerId])
-            : route('desk', ['provider' => $providerId]);
+        return route('patient.app');
     }
 }

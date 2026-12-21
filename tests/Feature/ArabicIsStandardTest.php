@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Livewire\AccountSettings;
 use Tests\TestCase;
 
 /**
