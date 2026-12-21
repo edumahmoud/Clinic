@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api;
 use App\Booking\AppointmentLifecycle;
 use App\Booking\AppointmentTransitions;
 use App\Support\FeatureGate;
+use Carbon\CarbonImmutable;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
@@ -188,7 +189,7 @@ final class DoctorAppointmentController extends Controller
     {
         $grace = (int) config('scheduling.no_show_grace_minutes', 0);
 
-        return now()->gte(\Carbon\CarbonImmutable::parse($startsAt, 'UTC')->addMinutes($grace));
+        return now()->gte(CarbonImmutable::parse($startsAt, 'UTC')->addMinutes($grace));
     }
 
     /** The signed-in user's doctor profile, or a refusal: this app is for doctors. */
