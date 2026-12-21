@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Clock, Stethoscope, UserPlus } from "lucide-react";
+import { CalendarDays, Clock, Plus, Stethoscope, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Avatar, EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
@@ -210,10 +210,18 @@ export default function DoctorsPage() {
         title="أطباء المركز"
         subtitle="من يعمل هنا، وتخصصه، وأسبوعه الذي تُولَّد منه المواعيد المتاحة."
         actions={
-          <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
-            <UserPlus size={14} />
-            أضف طبيبًا
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Always here, with or without services on the books: a doctor with no
+                service cannot be given a week, so the way to add one is never hidden. */}
+            <Link href="/app/services" className="btn btn-ghost btn-sm">
+              <Plus size={14} />
+              إضافة خدمة
+            </Link>
+            <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
+              <UserPlus size={14} />
+              أضف طبيبًا
+            </button>
+          </div>
         }
       />
 
@@ -449,6 +457,11 @@ export default function DoctorsPage() {
               الأسبوع يُحفظ لكل فرع على حدة، ولا فرع لهذا الطبيب حتى تُسند إليه خدمة في فرع. اربط خدمة به من شاشة
               الخدمات والأسعار ثم عُد إلى هنا.
             </p>
+            {/* The way out is a button, always: a sentence that names a screen the person
+                then has to find is not a step. */}
+            <Link href="/app/services" className="btn btn-primary btn-sm mt-3">
+              <Plus size={14} /> أضف خدمة لهذا الطبيب
+            </Link>
           </div>
         ) : week === null ? null : (
           <div className="grid gap-3">

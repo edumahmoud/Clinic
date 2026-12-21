@@ -29,7 +29,7 @@ import { Avatar, Progress, StatusBadge, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { MiniSpark, RevenueAreaChart, StatusDonut, WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
-import { useAuditLog, useInbox } from "@/lib/centre";
+import { useAuditLog, useCatalogue, useCentre, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
 import { currencyLabel, end12, money, number, percent, time12 } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
@@ -259,6 +259,59 @@ export default function DashboardPage() {
     }
   };
 
+  // The order a centre is built in: a branch, the people, what they offer, the week they
+  // offer it in. Read from the API - the branches the centre has and the catalogue it
+  // published - so the list cannot claim a step is done that the server has not got.
+  const centre = useCentre(providerId);
+  const catalogue = useCatalogue(providerId);
+  const firstRun = useMemo(() => {
+    if (centre.centre === null || catalogue.state !== "ready") return null;
+    if (profile.platform || profile.patient) return null;
+
+    const steps = [
+      {
+        key: "branch",
+        title: "أضف فرعًا",
+        hint: "المكان الذي تُحجز فيه المواعيد ويُحصَّل فيه المال.",
+        action: "أضف فرعًا",
+        href: "/app/settings",
+        done: centre.centre.branches.length > 0,
+      },
+      {
+        key: "people",
+        title: "أضف الأطباء والموظفين",
+        hint: "كل طبيب يُضاف يظهر في تطبيق المرضى.",
+        action: "أضف طبيبًا",
+        href: "/app/doctors",
+        done: catalogue.data.doctors.length > 0,
+      },
+      {
+        key: "services",
+        title: "أضف خدمة للطبيب",
+        hint: "بلا خدمة لا يمكن للطبيب أن يُحجز ولا أن يُسند له أسبوع.",
+        action: "أضف خدمة",
+        href: "/app/services",
+        done: catalogue.data.offerings.length > 0,
+      },
+      {
+        key: "week",
+        title: "حدّد أيام حضور الطبيب",
+        hint: "الأسبوع هو ما تُولَّد منه المواعيد المتاحة للحجز.",
+        action: "افتح الأسبوع",
+        href: "/app/schedule",
+        done: false,
+      },
+    ];
+
+    const done = steps.filter((step) => step.done).length;
+    const current = steps.findIndex((step) => !step.done);
+
+    return {
+      done,
+      steps: steps.map((step, index) => ({ ...step, current: index === current })),
+    };
+  }, [centre.centre, catalogue.state, catalogue.data, profile.platform, profile.patient]);
+
   return (
     <div className="page-enter">
       {/* The day opens on its numbers: no greeting, no date line, no strip about where the
@@ -276,6 +329,40 @@ export default function DashboardPage() {
         <div className="mb-5 rounded-2xl border border-[#dce6f7] bg-[#f2f6fd] px-4 py-3 text-[13px] font-semibold text-[#2b5c8a]">
           وصول قراءة فقط: يمكنك مراجعة الأرقام والتقارير، لكن أزرار التنفيذ معطّلة لهذا الدور.
         </div>
+      ) : null}
+
+      {firstRun !== null ? (
+        <section className="mb-4 panel p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15.5px] font-bold text-[#0b2321]">جهّز مركزك</h2>
+            <span className="text-[11.5px] font-semibold text-[#8b9690]">
+              {firstRun.done} من {firstRun.steps.length}
+            </span>
+          </div>
+          <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {firstRun.steps.map((step, index) => (
+              <li
+                key={step.key}
+                className={`rounded-xl border px-3 py-2.5 ${
+                  step.done ? "border-[#dfe9e2] bg-[#f6faf7]" : step.current ? "border-[var(--brand)] bg-[var(--brand-soft)]" : "border-[#e6ebe6] bg-white"
+                }`}
+              >
+                <p className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#1d2b27]">
+                  <span className={`grid size-5 shrink-0 place-items-center rounded-full text-[10.5px] font-bold ${step.done ? "bg-[var(--brand)] text-[var(--brand-on)]" : "bg-[#eef2ee] text-[#5c6a64]"}`}>
+                    {step.done ? <Check size={11} strokeWidth={3} /> : index + 1}
+                  </span>
+                  {step.title}
+                </p>
+                <p className="mt-1 text-[11px] leading-4 text-[#77837d]">{step.hint}</p>
+                {step.done ? null : (
+                  <Link href={step.href} className="mt-2 inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--brand)] hover:underline">
+                    {step.action} <ChevronLeft size={12} />
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ol>
+        </section>
       ) : null}
 
       {/* KPI row: the title, the number, and the shape of the day. A second line of small
