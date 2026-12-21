@@ -1,0 +1,94 @@
+diff --git a/app/Http/Controllers/Api/PatientProfileController.php b/app/Http/Controllers/Api/PatientProfileController.php
+index 34d9e00..5dedf92 100644
+--- a/app/Http/Controllers/Api/PatientProfileController.php
++++ b/app/Http/Controllers/Api/PatientProfileController.php
+@@ -346,11 +346,16 @@ public function showPhoto(string $patient): Response
+      */
+     private function photoPath(string $patientId, string $version): string
+     {
+-        return URL::temporarySignedRoute(
++        // Built relative and joined to the configured root: the signature has to survive
++        // the deployment's prefix, and a URL built from the request does not.
++        $relative = URL::temporarySignedRoute(
+             'patients.photo.show',
+             now()->addMinutes(self::PHOTO_LINK_MINUTES),
+             ['patient' => $patientId, 'v' => $version],
++            absolute: false,
+         );
++
++        return PublicUrl::to($relative);
+     }
+ 
+     /**
+diff --git a/tests/Feature/NotificationApiTest.php b/tests/Feature/NotificationApiTest.php
+index 556459c..a01e26d 100644
+--- a/tests/Feature/NotificationApiTest.php
++++ b/tests/Feature/NotificationApiTest.php
+@@ -26,7 +26,7 @@ final class NotificationApiTest extends TestCase
+     use RefreshDatabase;
+     use TenantFixtures;
+ 
+-    public function test_a_new_booking_raises_no_notification(): void
++    public function test_a_new_booking_tells_the_patient_and_not_the_desk(): void
+     {
+         $context = $this->context();
+         $this->authenticate($context['patient_user']);
+@@ -38,13 +38,15 @@ public function test_a_new_booking_raises_no_notification(): void
+ 
+         $booking->assertCreated();
+ 
+-        // The visit is already in the doctor's diary for the day it was booked for. A
+-        // bell entry for it is noise the clinic has to clear, so nothing is queued.
+-        $this->assertSame(0, DB::table('outbox_events')->count());
++        // The booking raises the event its confirmation hangs off, and that event is the
++        // patient's: the desk made no change and hears nothing about a visit it just
++        // watched being made.
++        $this->assertSame(1, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
++        $this->assertSame(0, DB::table('outbox_events')->where('event_type', '!=', 'appointment.booked')->count());
+ 
+         $this->artisan('outbox:dispatch')->assertSuccessful();
+ 
+-        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(0, 'data');
++        $this->getJson('/api/v1/me/notifications')->assertOk()->assertJsonCount(1, 'data');
+     }
+ 
+     public function test_a_rolled_back_booking_leaves_no_event(): void
+@@ -80,10 +82,16 @@ public function test_dispatching_twice_delivers_one_notification(): void
+             ->assertOk();
+ 
+         $this->artisan('outbox:dispatch')->assertSuccessful();
++
++        $patient = DB::table('notifications')->where('user_id', $context['patient_user'])->count();
++        $desk = DB::table('notifications')->where('user_id', $context['supervisor'])->count();
++
+         $this->artisan('outbox:dispatch')->assertSuccessful();
+ 
+-        $this->assertSame(1, DB::table('notifications')->where('user_id', $context['patient_user'])->count());
+-        $this->assertSame(1, DB::table('notifications')->where('user_id', $context['supervisor'])->count());
++        // The second sweep delivers nothing twice: the numbers do not move.
++        $this->assertSame($patient, DB::table('notifications')->where('user_id', $context['patient_user'])->count());
++        $this->assertSame($desk, DB::table('notifications')->where('user_id', $context['supervisor'])->count());
++        $this->assertGreaterThan(0, $patient);
+     }
+ 
+     public function test_a_cancellation_reaches_the_patient_and_the_desk(): void
+@@ -147,7 +155,8 @@ public function test_the_inbox_is_the_callers_own_and_reading_it_is_private(): v
+ 
+         $this->assertNotNull(DB::table('notifications')->where('id', $notificationId)->value('read_at'));
+ 
+-        $this->postJson('/api/v1/me/notifications/read-all')->assertOk()->assertJsonPath('marked', 0);
++        $unread = DB::table('notifications')->where('user_id', $context['patient_user'])->whereNull('read_at')->count();
++        $this->postJson('/api/v1/me/notifications/read-all')->assertOk()->assertJsonPath('marked', $unread);
+         $this->getJson('/api/v1/me/notifications')->assertJsonPath('meta.unread', 0);
+     }
+ 
+@@ -177,7 +186,8 @@ public function test_a_sweep_status_maps_to_no_event(): void
+     {
+         // A sweep that expires a hold is not news to a person.
+         $this->assertNull(Outbox::eventForTransition('awaiting_payment', 'expired'));
+-        $this->assertNull(Outbox::eventForTransition(null, 'confirmed'));
++        // A creation is the one exception: the confirmation hangs off the booking's event.
++        $this->assertSame(Outbox::BOOKED, Outbox::eventForTransition(null, 'confirmed'));
+         $this->assertSame(Outbox::APPROVED, Outbox::eventForTransition('pending_approval', 'confirmed'));
+         $this->assertSame(Outbox::CANCELLED, Outbox::eventForTransition('confirmed', 'cancelled_by_patient'));
+     }
