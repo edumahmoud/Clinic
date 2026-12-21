@@ -46,6 +46,7 @@ import {
 } from "@/lib/permissions";
 import type { Capability, RoleId } from "@/lib/types";
 import { branchName, useSession } from "@/components/session";
+import { useCentreBranding } from "@/lib/centre";
 import { Avatar, Modal, ToneBadge } from "@/components/ui";
 
 const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
@@ -91,20 +92,29 @@ const ROLE_ORDER: RoleId[] = [
   "patient",
 ];
 
-function Brand({ platform = false }: { platform?: boolean }) {
+function Brand({
+  platform = false,
+  name = null,
+  logoUrl = null,
+  subtitle = "",
+}: {
+  platform?: boolean;
+  name?: string | null;
+  logoUrl?: string | null;
+  subtitle?: string;
+}) {
   return (
     <Link href={platform ? "/platform" : "/app"} className="flex items-center gap-3 px-2">
-      <span className="relative grid size-11 shrink-0 place-items-center">
-        <span className="brand-ring absolute inset-0 rounded-[14px] opacity-90" />
-        <span className="absolute inset-[2px] rounded-[12px] bg-[#082a27]" />
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden className="relative">
-          <path d="M12 5v14M5 12h14" stroke="#8ee6d1" strokeWidth="2.4" strokeLinecap="round" />
-          <circle cx="12" cy="12" r="8.4" stroke="#8ee6d1" strokeWidth="1.1" opacity=".4" />
-        </svg>
-      </span>
+      {logoUrl === null ? (
+        <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-white/10 text-[15px] font-bold text-white">
+          {(name ?? "").slice(0, 1)}
+        </span>
+      ) : (
+        <img src={logoUrl} alt={name ?? ""} className="size-11 shrink-0 rounded-[14px] object-cover" />
+      )}
       <span className="leading-tight">
-        <span className="block text-[16.5px] font-bold tracking-[-0.01em] text-white">ClinicFlow</span>
-        <span className="block text-[11.5px] text-[#9dbcb5]">{platform ? "إدارة المنصة" : "إدارة العيادات"}</span>
+        <span className="block text-[16.5px] font-bold tracking-[-0.01em] text-white">{name ?? ""}</span>
+        <span className="block text-[11.5px] text-[#9dbcb5]">{subtitle}</span>
       </span>
     </Link>
   );
@@ -264,14 +274,34 @@ function ArrowUpRightIcon() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, role, switchRole, logout, branchId, setBranch, memberships, providerName } = useSession();
+  const { profile, role, switchRole, logout, branchId, setBranch, memberships, providerName, providerId } = useSession();
+  // The centre's own face, from its own record: what it is called, the colour it picked
+  // and its logo. The deployment's name has no place inside a centre's workspace.
+  const { branding } = useCentreBranding(providerId);
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roleOpen, setRoleOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
+
   const platform = pathname.startsWith("/platform");
+
+  useEffect(() => {
+    if (branding.colour === null) return;
+
+    const root = document.documentElement;
+    root.style.setProperty("--brand", branding.colour);
+    root.style.setProperty("--brand-dark", branding.colour);
+    root.style.setProperty("--brand-soft", `${branding.colour}1f`);
+  }, [branding.colour]);
+
+  useEffect(() => {
+    if (platform || branding.name === null) return;
+
+    document.title = branding.name;
+  }, [branding.name, platform]);
+
   const nav = useMemo(() => (profile ? visibleNav(profile) : []), [profile]);
   const unread = inbox.unread;
   // The branches the session was handed: one per membership, deduplicated by id.
@@ -325,7 +355,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           platform ? "accent-violet" : ""
         }`}
       >
-        <Brand platform={isPlatformRole} />
+        <Brand
+          platform={isPlatformRole}
+          name={isPlatformRole ? "المنصة" : branding.name}
+          logoUrl={isPlatformRole ? null : branding.logoUrl}
+          subtitle={isPlatformRole ? "إدارة المنصة" : "إدارة المركز"}
+        />
         <div className="mt-5">
           {isPlatformRole ? (
             <div className="rounded-2xl border border-white/10 bg-white/[.07] p-3.5">
@@ -483,7 +518,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
           }`}
         >
           <div className="mb-5 flex items-center justify-between">
-            <Brand platform={isPlatformRole} />
+            <Brand
+          platform={isPlatformRole}
+          name={isPlatformRole ? "المنصة" : branding.name}
+          logoUrl={isPlatformRole ? null : branding.logoUrl}
+          subtitle={isPlatformRole ? "إدارة المنصة" : "إدارة المركز"}
+        />
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -528,12 +568,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 border-b border-[#e9eee9]/80 bg-[#f5f7f3]/85 backdrop-blur-xl">
           <div className="flex h-[68px] items-center gap-3 px-4 sm:px-6 lg:px-8">
             <Link href={isPlatformRole ? "/platform" : "/app"} className="flex items-center gap-2 lg:hidden">
-              <span className="grid size-9 place-items-center rounded-xl bg-[#0e5e57] text-white">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden>
-                  <path d="M12 5v14M5 12h14" stroke="#8ee6d1" strokeWidth="2.4" strokeLinecap="round" />
-                </svg>
+              <span className="grid size-9 place-items-center rounded-xl bg-[var(--brand)] text-[13px] font-bold text-white">
+                {(branding.name ?? "").slice(0, 1)}
               </span>
-              <span className="text-[13px] font-bold text-[#0b2321]">ClinicFlow</span>
+              <span className="text-[13px] font-bold text-[#0b2321]">{branding.name ?? ""}</span>
             </Link>
             <button
               type="button"

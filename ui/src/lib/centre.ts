@@ -956,3 +956,39 @@ export const cancelBooking = async (
   appointmentId: string,
   reason: string,
 ): Promise<{ status?: string }> => send(`appointments/${appointmentId}/cancel`, "POST", { reason });
+
+/* ── the centre's own face ─────────────────────────────────────────────────── */
+
+export interface CentreBranding {
+  name: string | null;
+  colour: string | null;
+  logoUrl: string | null;
+}
+
+interface ApiProviderFace {
+  display_name?: string | null;
+  name_ar?: string | null;
+  brand_color?: string | null;
+  logo_url?: string | null;
+}
+
+/**
+ * What the institution is called and how it looks.
+ *
+ * `GET providers/{provider}` is the centre's own record, so a surface that draws the
+ * institution draws this and not the deployment's name: the centre's name, the colour it
+ * picked at setup, and its logo when it has one.
+ */
+export function useCentreBranding(providerId: string | null): { branding: CentreBranding; state: LoadState } {
+  const { data, state } = useOne<{ provider?: ApiProviderFace }>(providerId === null || providerId === "" ? null : `providers/${providerId}`);
+  const row = data?.provider;
+
+  return {
+    branding: {
+      name: row?.name_ar ?? row?.display_name ?? null,
+      colour: typeof row?.brand_color === "string" ? row.brand_color : null,
+      logoUrl: typeof row?.logo_url === "string" ? row.logo_url : null,
+    },
+    state,
+  };
+}

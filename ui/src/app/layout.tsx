@@ -18,7 +18,7 @@ const latin = Manrope({
 });
 
 export const metadata: Metadata = {
-  title: "ClinicFlow — إدارة العيادات",
+  title: "إدارة العيادات",
   description:
     "واجهة إدارة عيادات حديثة مبنية على صلاحيات الـ back-end: مدير، طبيب، استقبال، محاسب، إدارة منصة، ومريض.",
 };

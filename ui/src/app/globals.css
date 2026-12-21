@@ -105,11 +105,11 @@ body {
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn-primary {
-  background: linear-gradient(180deg, #117267 0%, #0b544d 100%);
+  background: linear-gradient(180deg, var(--brand) 0%, var(--brand-dark) 100%);
   color: #fff;
   box-shadow: 0 10px 22px -12px rgba(14, 94, 87, .65), inset 0 1px 0 rgba(255,255,255,.14);
 }
-.btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #148074 0%, #0c5d55 100%); }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
 .btn-soft { background: var(--brand-soft); color: var(--brand-dark); border-color: #d3e9e2; }
 .btn-soft:hover:not(:disabled) { background: #d9efe8; }
 .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }

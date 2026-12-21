@@ -1,10 +1,13 @@
 "use client";
 
-import { Mail, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { Mail, ShieldCheck, Stethoscope, UserMinus, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
-import { Avatar, ListToolbar, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { Avatar, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { useTeam } from "@/lib/reports";
+import { useToast } from "@/components/toast";
+import { useMarketCatalogue } from "@/lib/centre";
+import { useTeam, type Member } from "@/lib/reports";
+import { addMember, CAPABILITIES, setMemberStatus, updateMember, type Capability } from "@/lib/team";
 
 const ROLE_LABEL: Record<string, string> = {
   provider_supervisor: "مدير المركز",
@@ -13,27 +16,154 @@ const ROLE_LABEL: Record<string, string> = {
   accountant: "محاسب",
 };
 
+/** The posts a manager hires for, each with the grants the post usually carries. */
+const POSTS: { key: string; label: string; role: string; preset: string; grants: Capability[] }[] = [
+  { key: "reception", label: "استقبال", role: "booking_employee", preset: "reception", grants: ["operations", "finance"] },
+  { key: "call_center", label: "كول سنتر", role: "booking_employee", preset: "call_center", grants: ["booking"] },
+  { key: "doctor", label: "طبيب", role: "doctor", preset: "doctor", grants: ["clinical"] },
+  { key: "accountant", label: "محاسب", role: "accountant", preset: "accountant", grants: ["finance", "reports"] },
+];
+
 /**
  * The centre's team.
  *
- * The API answers who is a member, their job, their roles and the capabilities they hold,
- * so this screen shows those and nothing else. Inviting somebody is a write this screen
- * does not do yet, and a button that only said "invited" would be worse than no button.
+ * The API answers who is a member, their post and the capabilities they hold, and this
+ * screen writes through the same routes: a member is added with an address (or a name and
+ * a temporary password when the address has no account yet), the post fills in the grants
+ * it usually carries, and every grant stays editable one by one afterwards. Nothing here
+ * decides who may hold what: the server refuses a grant wider than the manager's own, and
+ * records every change in the audit trail.
  */
 export default function TeamPage() {
   const { providerId } = useSession();
+  const { toast } = useToast();
   const [query, setQuery] = useState("");
-  const { members, state, forbidden } = useTeam(providerId);
+  const { members, state, forbidden, reload } = useTeam(providerId);
+  const { branches } = useMarketCatalogue(providerId);
+
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Member | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [post, setPost] = useState(POSTS[0].key);
+  const [grants, setGrants] = useState<Capability[]>(POSTS[0].grants);
+  const [branch, setBranch] = useState("");
+
+  const [editRole, setEditRole] = useState("booking_employee");
+  const [editGrants, setEditGrants] = useState<Capability[]>([]);
 
   const needle = query.trim();
-  const shown = needle === "" ? members : members.filter((member) => `${member.name} ${member.email} ${member.jobTitle ?? ""}`.includes(needle));
+  const shown =
+    needle === ""
+      ? members
+      : members.filter((member) => `${member.name} ${member.email} ${member.jobTitle ?? ""}`.includes(needle));
+
+  const openAdd = () => {
+    setName("");
+    setEmail("");
+    setPhone("");
+    setPassword("");
+    setPost(POSTS[0].key);
+    setGrants(POSTS[0].grants);
+    setBranch("");
+    setAdding(true);
+  };
+
+  const openEdit = (member: Member) => {
+    setEditRole(member.roles[0] ?? "booking_employee");
+    setEditGrants(member.capabilities.filter((one): one is Capability => CAPABILITIES.some((cap) => cap.key === one)));
+    setEditing(member);
+  };
+
+  const toggle = (list: Capability[], key: Capability): Capability[] =>
+    list.includes(key) ? list.filter((one) => one !== key) : [...list, key];
+
+  const save = async () => {
+    if (providerId === null) return;
+
+    if (name.trim() === "" || email.trim() === "") {
+      toast("ناقص", "الاسم والبريد مطلوبان.", "warning");
+
+      return;
+    }
+
+    if (password !== "" && password.length < 12) {
+      toast("كلمة المرور قصيرة", "كلمة المرور المؤقتة ١٢ حرفًا على الأقل.", "warning");
+
+      return;
+    }
+
+    const chosen = POSTS.find((one) => one.key === post) ?? POSTS[0];
+
+    setBusy(true);
+    try {
+      await addMember(providerId, {
+        email: email.trim(),
+        name: name.trim(),
+        password: password === "" ? undefined : password,
+        phone: phone.trim() === "" ? undefined : phone.trim(),
+        role: chosen.role,
+        preset: chosen.preset,
+        capabilities: grants,
+        branch_id: branch === "" ? null : branch,
+      });
+      toast("أُضيف العضو", `${name.trim()} · ${chosen.label}`, "success");
+      setAdding(false);
+      reload();
+    } catch {
+      toast("لم يُضف", "رفض الخادم الإضافة. راجع البريد والصلاحيات (لا تُمنح صلاحية أعلى من صلاحياتك).", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveEdit = async () => {
+    if (providerId === null || editing === null) return;
+
+    setBusy(true);
+    try {
+      await updateMember(providerId, editing.membershipId, { role: editRole, capabilities: editGrants });
+      toast("حُفظت الصلاحيات", `${editing.name} · ${editGrants.length} صلاحية`, "success");
+      setEditing(null);
+      reload();
+    } catch {
+      toast("لم تُحفظ", "رفض الخادم التعديل.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleStatus = async (member: Member) => {
+    if (providerId === null) return;
+
+    setBusy(true);
+    try {
+      await setMemberStatus(providerId, member.membershipId, member.status === "active" ? "suspend" : "activate");
+      toast(member.status === "active" ? "أُوقف العضو" : "أُعيد تفعيل العضو", member.name, "success");
+      reload();
+    } catch {
+      toast("لم يتغيّر", "رفض الخادم التغيير. لا يمكن ترك المركز بلا مدير.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="page-enter">
       <PageHeader
         eyebrow="الفريق"
         title="فريق المركز"
-        subtitle="من يعمل هنا، وبأي دور — والصلاحيات المعروضة هي ما منحه الخادم لهذا العضو."
+        subtitle="من يعمل هنا، وبأي دور، وبأي صلاحيات — والصلاحيات المعروضة هي ما منحه الخادم لهذا العضو."
+        actions={
+          <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
+            <UserPlus size={14} />
+            أضف عضوًا
+          </button>
+        }
       />
 
       <div className="mb-4 panel flex items-center gap-3 p-4">
@@ -51,54 +181,236 @@ export default function TeamPage() {
         ) : null}
       </div>
 
-      <div className="panel p-4 sm:p-5">
-        <ListToolbar search={<SearchInput value={query} onChange={setQuery} placeholder="اسم أو بريد…" />}>
-          <h2 className="text-[16.5px] font-bold text-[#0b2321]">
-            الأعضاء
-            <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">
-              {state === "loading" ? "جارٍ التحميل…" : `${shown.length} معروض`}
-            </span>
-          </h2>
-        </ListToolbar>
+      <ListToolbar>
+        <SearchInput value={query} onChange={setQuery} placeholder="ابحث بالاسم أو البريد…" />
+      </ListToolbar>
 
-        <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((member) => (
-            <div key={member.membershipId} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
-              <div className="flex items-start gap-3">
-                <Avatar name={member.name} color="#0e5e57" size={42} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{member.name}</p>
-                    {member.status !== "active" ? <ToneBadge tone="amber">موقوف</ToneBadge> : null}
-                  </div>
-                  <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[#8b9690]">
-                    <Stethoscope size={10} /> {member.jobTitle ?? member.specialty ?? "—"}
-                  </p>
-                  <p className="mt-1 flex items-center gap-1 text-[10.5px] text-[#77837d]">
-                    <Mail size={10} /> <span dir="ltr">{member.email}</span>
-                  </p>
-                </div>
+      <div className="panel divide-y divide-[#eef2ee] p-1.5">
+        {state === "loading" ? (
+          <p className="py-8 text-center text-[13px] text-[#8b9690]">جارٍ التحميل…</p>
+        ) : shown.length === 0 ? (
+          <p className="py-8 text-center text-[13px] text-[#8b9690]">لا أعضاء بهذا البحث.</p>
+        ) : (
+          shown.map((member) => (
+            <div key={member.membershipId} className="flex flex-wrap items-center gap-3 p-3">
+              <Avatar name={member.name} size={38} />
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-[13px] font-bold text-[#0b2321]">
+                  {member.name}
+                  {member.status !== "active" ? <ToneBadge tone="amber">موقوف</ToneBadge> : null}
+                </p>
+                <p className="truncate text-[11px] text-[#8b9690]" dir="ltr">
+                  <Mail size={10} className="me-1 inline" />
+                  {member.email}
+                </p>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[#eef2ee] pt-2.5">
-                {member.roles.map((role) => (
-                  <span key={role} className="rounded-md bg-[#eef6f2] px-1.5 py-0.5 text-[10px] font-bold text-[#0e5e57]">
-                    {ROLE_LABEL[role] ?? role}
-                  </span>
-                ))}
-                {member.capabilities.length > 0 ? (
-                  <span className="flex items-center gap-1 text-[10px] font-semibold text-[#8b9690]">
-                    <ShieldCheck size={10} /> {member.capabilities.length} صلاحية
-                  </span>
-                ) : null}
+              <ToneBadge tone="gray">{ROLE_LABEL[member.roles[0] ?? ""] ?? member.roles[0] ?? "—"}</ToneBadge>
+              {member.jobTitle === null ? null : <ToneBadge tone="gray">{member.jobTitle}</ToneBadge>}
+              {member.specialty === null ? null : (
+                <ToneBadge tone="green">
+                  <Stethoscope size={10} className="me-1 inline" />
+                  {member.specialty}
+                </ToneBadge>
+              )}
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0e5e57]">
+                <ShieldCheck size={11} />
+                {member.capabilities.length} صلاحية
+              </span>
+              <div className="flex gap-1.5">
+                <button type="button" onClick={() => openEdit(member)} className="btn btn-soft btn-sm">
+                  الصلاحيات
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void toggleStatus(member)}
+                  className="btn btn-soft btn-sm"
+                >
+                  <UserMinus size={12} />
+                  {member.status === "active" ? "إيقاف" : "تفعيل"}
+                </button>
               </div>
             </div>
-          ))}
-        </div>
-
-        {shown.length === 0 && state !== "loading" ? (
-          <p className="py-10 text-center text-[13px] text-[#8b9690]">لا أعضاء مطابقون.</p>
-        ) : null}
+          ))
+        )}
       </div>
+
+      <Modal
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="عضو جديد"
+        subtitle="بريد العضو، وبوستُه: الصلاحيات تُملأ من البوست وتبقى قابلة للتعديل بعده."
+        footer={
+          <>
+            <button type="button" onClick={() => setAdding(false)} className="btn btn-soft btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={busy} onClick={() => void save()} className="btn btn-primary btn-sm">
+              {busy ? "جارٍ الإضافة…" : "أضف العضو"}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="member-name">
+                الاسم
+              </label>
+              <input id="member-name" className="input" value={name} onChange={(event) => setName(event.target.value)} />
+            </div>
+            <div>
+              <label className="label" htmlFor="member-email">
+                البريد
+              </label>
+              <input
+                id="member-email"
+                dir="ltr"
+                className="input"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="member-phone">
+                الهاتف (اختياري)
+              </label>
+              <input
+                id="member-phone"
+                dir="ltr"
+                placeholder="+20…"
+                className="input"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="member-password">
+                كلمة مرور مؤقتة (إن لم يكن له حساب)
+              </label>
+              <input
+                id="member-password"
+                type="password"
+                dir="ltr"
+                placeholder="12 حرفًا على الأقل"
+                className="input"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="member-post">
+                البوست
+              </label>
+              <select
+                id="member-post"
+                className="input"
+                value={post}
+                onChange={(event) => {
+                  const chosen = POSTS.find((one) => one.key === event.target.value) ?? POSTS[0];
+                  setPost(chosen.key);
+                  setGrants(chosen.grants);
+                }}
+              >
+                {POSTS.map((one) => (
+                  <option key={one.key} value={one.key}>
+                    {one.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="member-branch">
+                الفرع (اختياري)
+              </label>
+              <select id="member-branch" className="input" value={branch} onChange={(event) => setBranch(event.target.value)}>
+                <option value="">كل الفروع</option>
+                {branches.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {one.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <span className="label">الصلاحيات</span>
+            <div className="flex flex-wrap gap-1.5">
+              {CAPABILITIES.map((cap) => (
+                <button
+                  key={cap.key}
+                  type="button"
+                  onClick={() => setGrants((was) => toggle(was, cap.key))}
+                  className={
+                    grants.includes(cap.key)
+                      ? "rounded-xl bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                  }
+                >
+                  {cap.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={`صلاحيات ${editing?.name ?? ""}`}
+        subtitle="ما يمنحه الخادم لهذا العضو. لا تُمنح صلاحية أوسع من صلاحياتك أنت."
+        footer={
+          <>
+            <button type="button" onClick={() => setEditing(null)} className="btn btn-soft btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={busy} onClick={() => void saveEdit()} className="btn btn-primary btn-sm">
+              {busy ? "جارٍ الحفظ…" : "احفظ"}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-3">
+          <div>
+            <label className="label" htmlFor="edit-role">
+              الدور
+            </label>
+            <select id="edit-role" className="input" value={editRole} onChange={(event) => setEditRole(event.target.value)}>
+              <option value="booking_employee">استقبال / كول سنتر</option>
+              <option value="doctor">طبيب</option>
+              <option value="accountant">محاسب</option>
+              <option value="provider_supervisor">مدير المركز</option>
+            </select>
+          </div>
+          <div>
+            <span className="label">الصلاحيات</span>
+            <div className="flex flex-wrap gap-1.5">
+              {CAPABILITIES.map((cap) => (
+                <button
+                  key={cap.key}
+                  type="button"
+                  onClick={() => setEditGrants((was) => toggle(was, cap.key))}
+                  className={
+                    editGrants.includes(cap.key)
+                      ? "rounded-xl bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                  }
+                >
+                  {cap.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

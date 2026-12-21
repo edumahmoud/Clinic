@@ -33,10 +33,16 @@ interface ApiMember {
 }
 
 /** The centre's team, exactly as the API names it. */
-export function useTeam(providerId: string | null): { members: Member[]; state: LoadState; forbidden: boolean } {
+export function useTeam(providerId: string | null): {
+  members: Member[];
+  state: LoadState;
+  forbidden: boolean;
+  reload: () => void;
+} {
   const [members, setMembers] = useState<Member[]>([]);
   const [state, setState] = useState<LoadState>("idle");
   const [forbidden, setForbidden] = useState(false);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     if (providerId === null || providerId === "") {
@@ -79,9 +85,9 @@ export function useTeam(providerId: string | null): { members: Member[]; state: 
     return () => {
       live = false;
     };
-  }, [providerId]);
+  }, [providerId, tick]);
 
-  return { members, state, forbidden };
+  return { members, state, forbidden, reload: () => setTick((was) => was + 1) };
 }
 
 export interface ReportBundle {

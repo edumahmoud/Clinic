@@ -50,6 +50,8 @@ final class ProviderStaff
     private const PRESETS = [
         'reception' => ['operations', 'finance'],
         'call_center' => ['booking'],
+        'doctor' => ['clinical'],
+        'accountant' => ['finance', 'reports'],
     ];
 
     private const DEFAULT_CAPABILITIES = [

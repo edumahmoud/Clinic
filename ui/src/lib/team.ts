@@ -1,0 +1,61 @@
+"use client";
+
+import { send } from "./centre";
+
+/**
+ * The team's writes.
+ *
+ * Adding a member, changing their role or their capabilities, and switching them off are
+ * the API's own routes: `POST providers/{provider}/members`, `PATCH .../members/{id}` and
+ * the suspend/activate pair. The screen sends what the manager chose and shows what the
+ * API answers; nothing here decides who may hold what - the server does, including the
+ * rule that a member cannot grant more than he holds.
+ */
+
+export type Capability = "finance" | "collection" | "clinical" | "staff" | "reports" | "operations" | "booking";
+
+export const CAPABILITIES: { key: Capability; label: string }[] = [
+  { key: "operations", label: "العمليات اليومية" },
+  { key: "booking", label: "الحجز والاتصال" },
+  { key: "finance", label: "المالية" },
+  { key: "collection", label: "التحصيل" },
+  { key: "clinical", label: "السجلات الطبية" },
+  { key: "reports", label: "التقارير" },
+  { key: "staff", label: "إدارة الفريق" },
+];
+
+export const ROLES: { key: string; label: string; preset: string }[] = [
+  { key: "booking_employee", label: "استقبال", preset: "reception" },
+  { key: "booking_employee:call", label: "كول سنتر", preset: "call_center" },
+  { key: "doctor", label: "طبيب", preset: "doctor" },
+  { key: "accountant", label: "محاسب", preset: "accountant" },
+];
+
+export interface AddMemberBody {
+  email?: string;
+  name?: string;
+  password?: string;
+  phone?: string;
+  role: string;
+  preset?: string;
+  capabilities?: Capability[];
+  branch_id?: string | null;
+  job_title?: string | null;
+  syndicate_number?: string | null;
+  specialty_id?: string | null;
+}
+
+export const addMember = async (providerId: string, body: AddMemberBody): Promise<unknown> =>
+  send(`providers/${providerId}/members`, "POST", body);
+
+export const updateMember = async (
+  providerId: string,
+  membershipId: string,
+  body: { role?: string; capabilities?: Capability[]; name?: string; email?: string },
+): Promise<unknown> => send(`providers/${providerId}/members/${membershipId}`, "PATCH", body);
+
+export const setMemberStatus = async (
+  providerId: string,
+  membershipId: string,
+  status: "suspend" | "activate",
+): Promise<unknown> => send(`providers/${providerId}/members/${membershipId}/${status}`, "POST");

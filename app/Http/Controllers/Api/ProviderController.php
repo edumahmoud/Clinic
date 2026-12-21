@@ -138,6 +138,14 @@ final class ProviderController extends Controller
                 'status' => $row['status'] ?? null,
                 'branches' => $branches,
                 'reminder_hours' => self::reminderHours($row['reminder_hours'] ?? null),
+                // The centre's own face: what it is called, the colour it picked, and
+                // whether it has a logo. A surface that draws the institution reads these
+                // three instead of the deployment's own name.
+                'name_ar' => $row['name_ar'] ?? null,
+                'name_en' => $row['name_en'] ?? null,
+                'brand_color' => $row['brand_color'] ?? null,
+                'has_logo' => ($row['logo_path'] ?? null) !== null && $row['logo_path'] !== '',
+                'logo_url' => ($row['logo_path'] ?? null) === null ? null : '/api/v1/providers/'.$provider.'/logo',
             ],
             'viewer' => ['id' => $user->id],
         ]);
