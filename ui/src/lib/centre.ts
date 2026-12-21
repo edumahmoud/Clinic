@@ -523,7 +523,7 @@ export interface CentreSettings {
   phone: string | null;
   address: string | null;
   status: string;
-  branches: { id: string; name: string; code: string; city: string | null; status: string }[];
+  branches: BranchRow[];
 }
 
 export function useCentre(providerId: string | null): {
@@ -550,7 +550,16 @@ export function useCentre(providerId: string | null): {
     };
   }>(providerId === null ? null : `providers/${providerId}`);
   const branchRead = useOne<{
-    data?: { id: string; name: string; code: string; city?: string | null; status: string }[];
+    data?: {
+      id: string;
+      name: string;
+      code?: string | null;
+      city?: string | null;
+      address_line?: string | null;
+      phone?: string | null;
+      status?: string | null;
+      is_primary?: boolean;
+    }[];
   }>(providerId === null ? null : `providers/${providerId}/branches`);
 
   return {
@@ -571,14 +580,34 @@ export function useCentre(providerId: string | null): {
             branches: (branchRead.data?.data ?? []).map((row) => ({
               id: row.id,
               name: row.name,
-              code: row.code,
+              code: row.code ?? "",
               city: row.city ?? null,
-              status: row.status,
+              addressLine: row.address_line ?? null,
+              phone: row.phone ?? null,
+              status: row.status ?? "active",
+              isPrimary: row.is_primary === true,
             })),
           },
     state,
-    reload,
+    // A branch is its own read: saving one has to refresh both, or the list on screen is
+    // the one from before the write.
+    reload: () => {
+      reload();
+      branchRead.reload();
+    },
   };
+}
+
+/** One row of `providers/{provider}/branches`, as the settings screen reads it. */
+export interface BranchRow {
+  id: string;
+  name: string;
+  code: string;
+  city: string | null;
+  addressLine: string | null;
+  phone: string | null;
+  status: string;
+  isPrimary: boolean;
 }
 
 /* ── the audit trail, which is the only real activity feed ─────────────────── */

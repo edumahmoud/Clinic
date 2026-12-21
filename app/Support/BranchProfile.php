@@ -34,7 +34,12 @@ final class BranchProfile
 
         return [
             'id' => isset($branch['id']) ? (string) $branch['id'] : null,
+            'code' => isset($branch['code']) ? (string) $branch['code'] : null,
             'name' => isset($branch['name']) ? (string) $branch['name'] : null,
+            // A screen that lists the centre's own branches needs to say which are open and
+            // which is the main one; a patient reading a card ignores both.
+            'status' => isset($branch['status']) ? (string) $branch['status'] : null,
+            'is_primary' => (bool) ($branch['is_primary'] ?? false),
             'address' => $parts === [] ? null : implode('، ', $parts),
             'address_line' => $line,
             'city' => $city,

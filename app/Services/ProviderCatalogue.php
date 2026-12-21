@@ -34,6 +34,7 @@ final class ProviderCatalogue
             'id' => $id,
             'provider_id' => $providerId,
             'code' => strtoupper((string) $attributes['code']),
+            'is_primary' => false,
             'name' => (string) $attributes['name'],
             'address_line' => $attributes['address_line'] ?? null,
             'phone' => $attributes['phone'] ?? null,
@@ -48,7 +49,32 @@ final class ProviderCatalogue
             'updated_at' => $now,
         ]);
 
+        if (($attributes['is_primary'] ?? false) === true) {
+            $this->makePrimary($providerId, $id);
+        }
+
         return $id;
+    }
+
+    /**
+     * Make one branch the centre's main one, and no other.
+     *
+     * A second "main" is not a fact a centre can have: the flag moves rather than being
+     * added, in one statement per direction, so two writes racing each other cannot leave
+     * the centre with two.
+     */
+    private function makePrimary(string $providerId, string $branchId): void
+    {
+        DB::table('branches')
+            ->where('provider_id', $providerId)
+            ->where('id', '!=', $branchId)
+            ->where('is_primary', true)
+            ->update(['is_primary' => false, 'updated_at' => now()]);
+
+        DB::table('branches')
+            ->where('provider_id', $providerId)
+            ->where('id', $branchId)
+            ->update(['is_primary' => true, 'updated_at' => now()]);
     }
 
     /**
@@ -68,6 +94,10 @@ final class ProviderCatalogue
 
         if (isset($attributes['code'])) {
             $update['code'] = strtoupper((string) $attributes['code']);
+        }
+
+        if (($attributes['is_primary'] ?? null) === true) {
+            $this->makePrimary($providerId, $branchId);
         }
 
         if ($update === []) {
@@ -153,6 +183,10 @@ final class ProviderCatalogue
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        if (($attributes['is_primary'] ?? false) === true) {
+            $this->makePrimary($providerId, $id);
+        }
 
         return $id;
     }
@@ -255,6 +289,10 @@ final class ProviderCatalogue
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        if (($attributes['is_primary'] ?? false) === true) {
+            $this->makePrimary($providerId, $id);
+        }
 
         return $id;
     }

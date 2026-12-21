@@ -1,11 +1,11 @@
 "use client";
 
-import { Building2, MapPin, Palette, Save } from "lucide-react";
+import { Building2, Check, ImagePlus, MapPin, Palette, Pencil, Plus, Save, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { PageHeader, ToneBadge } from "@/components/ui";
+import { Modal, PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
-import { send, useCentre } from "@/lib/centre";
+import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -15,15 +15,44 @@ const STATUS_LABEL: Record<string, string> = {
   closed: "مغلق",
 };
 
+const BRANCH_LABEL: Record<string, string> = {
+  active: "نشط",
+  suspended: "موقوف",
+  closed: "مغلق",
+};
+
+/** What the add and edit forms hold, in the shape the API takes. */
+interface BranchDraft {
+  id: string | null;
+  code: string;
+  name: string;
+  addressLine: string;
+  phone: string;
+  city: string;
+  isPrimary: boolean;
+  status: string;
+}
+
+const emptyDraft = (): BranchDraft => ({
+  id: null,
+  code: "",
+  name: "",
+  addressLine: "",
+  phone: "",
+  city: "",
+  isPrimary: false,
+  status: "active",
+});
+
 /**
- * The centre's own record: its name, its phone, its address and its branches.
+ * The centre's own record: what it is called, how it looks, and the branches it works in.
  *
  * `PATCH providers/{provider}` is the route behind the save button, and the screen says
  * what the server answered instead of assuming it saved. The centre's own name - Arabic
- * and English - and the colour it picked at setup are written on the same route, so the
- * institution a person sees in the sidebar is the one this screen sets. The logo has a
- * route of its own (`POST providers/{provider}/logo`) that takes a file; this screen does
- * not carry an upload field yet, so it does not draw a button for it.
+ * and English -, the line it writes about itself and the colour it picked at setup are
+ * written on the same route. The logo has a route of its own (`POST
+ * providers/{provider}/logo`) that takes a file, and it is uploaded from here with a
+ * preview before it is sent. Branches are their own two routes, listed and written here.
  */
 export default function SettingsPage() {
   const { providerId, reload } = useSession();
@@ -37,7 +66,13 @@ export default function SettingsPage() {
   const [slogan, setSlogan] = useState("");
   const [brand, setBrand] = useState("var(--brand)");
   const [busy, setBusy] = useState(false);
+  const [logo, setLogo] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [draft, setDraft] = useState<BranchDraft | null>(null);
+  const [branchBusy, setBranchBusy] = useState(false);
 
+  // The form is filled from the record once per version of it. Depending on the record
+  // object itself re-ran on every render and wiped whatever was being typed.
   useEffect(() => {
     if (centre === null) return;
 
@@ -48,7 +83,31 @@ export default function SettingsPage() {
     setNameEn(centre.nameEn ?? "");
     setSlogan(centre.slogan ?? "");
     setBrand(centre.brandColour ?? "var(--brand)");
-  }, [centre]);
+  }, [
+    centre?.id,
+    centre?.displayName,
+    centre?.phone,
+    centre?.address,
+    centre?.nameAr,
+    centre?.nameEn,
+    centre?.slogan,
+    centre?.brandColour,
+  ]);
+
+  // A picture chosen in the picker is shown before it is sent: the file is the browser's
+  // own, and the address it lives at dies when the screen does.
+  useEffect(() => {
+    if (logo === null) {
+      setLogoPreview(null);
+
+      return;
+    }
+
+    const url = URL.createObjectURL(logo);
+    setLogoPreview(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [logo]);
 
   const save = async () => {
     if (providerId === null) return;
@@ -70,6 +129,22 @@ export default function SettingsPage() {
         slogan: slogan.trim(),
         brand_color: brand,
       });
+
+      // The logo is its own route and its own file; a logo the server refuses does not
+      // undo the rest of what was saved.
+      if (logo !== null) {
+        const form = new FormData();
+        form.append("logo", logo);
+
+        const answer = await fetch(`/api/proxy/providers/${providerId}/logo`, { method: "POST", body: form }).catch(() => null);
+
+        if (answer === null || !answer.ok) {
+          toast("حُفظت البيانات، ولم يُرفع الشعار", "رفض الخادم الملف. جرّب صورة PNG أو JPG أصغر من ٢ ميجابايت.", "warning");
+        } else {
+          setLogo(null);
+        }
+      }
+
       toast("تم الحفظ", "حدّث الخادم بيانات المركز.", "success");
       reloadCentre();
       await reload();
@@ -79,6 +154,67 @@ export default function SettingsPage() {
       setBusy(false);
     }
   };
+
+  const saveBranch = async () => {
+    if (providerId === null || draft === null) return;
+
+    if (draft.name.trim() === "") {
+      toast("اسم الفرع مطلوب", "اكتب اسم الفرع كما يظهر للفريق والمرضى.", "warning");
+
+      return;
+    }
+
+    // The code is the branch's short name in the API; a branch without one gets the code
+    // the centre would have typed, made from its own name.
+    const code = (draft.code.trim() === "" ? draft.name.trim().slice(0, 12) : draft.code.trim()).toUpperCase();
+
+    const body = {
+      code,
+      name: draft.name.trim(),
+      address_line: draft.addressLine.trim() === "" ? null : draft.addressLine.trim(),
+      phone: draft.phone.trim() === "" ? null : draft.phone.trim(),
+      city: draft.city.trim() === "" ? null : draft.city.trim(),
+      is_primary: draft.isPrimary,
+      status: draft.status,
+    };
+
+    setBranchBusy(true);
+    try {
+      if (draft.id === null) {
+        await send(`providers/${providerId}/branches`, "POST", body);
+        toast("أُضيف الفرع", "الفرع الجديد ظاهر في القائمة الآن.", "success");
+      } else {
+        await send(`providers/${providerId}/branches/${draft.id}`, "PATCH", body);
+        toast("حُفظ الفرع", "حدّث الخادم بيانات الفرع.", "success");
+      }
+
+      setDraft(null);
+      reloadCentre();
+    } catch {
+      toast("لم يُحفظ الفرع", "رفض الخادم التعديل. تأكد أنك مدير المركز وأن الكود غير مستخدم.", "warning");
+    } finally {
+      setBranchBusy(false);
+    }
+  };
+
+  const toggleBranch = async (branch: BranchRow) => {
+    if (providerId === null) return;
+
+    const next = branch.status === "active" ? "suspended" : "active";
+
+    setBranchBusy(true);
+    try {
+      await send(`providers/${providerId}/branches/${branch.id}`, "PATCH", { status: next });
+      toast(next === "active" ? "فُعّل الفرع" : "أُوقف الفرع", next === "active" ? "يمكن الحجز فيه من جديد." : "لن يظهر للحجز حتى يُفعَّل.", "success");
+      reloadCentre();
+    } catch {
+      toast("لم يتغيّر الفرع", "رفض الخادم التعديل.", "warning");
+    } finally {
+      setBranchBusy(false);
+    }
+  };
+
+  const branches = centre?.branches ?? [];
 
   return (
     <div className="page-enter">
@@ -153,12 +289,45 @@ export default function SettingsPage() {
                 />
               </div>
 
+              {/* The logo: a picture is chosen, shown, and sent on save. */}
+              <div>
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">شعار المركز</span>
+                <div className="flex items-center gap-3">
+                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#e6ebe6] bg-white">
+                    {logoPreview === null ? (
+                      <ImagePlus size={18} className="text-[#b3bdb7]" />
+                    ) : (
+                      <img src={logoPreview} alt="معاينة الشعار" className="size-12 object-contain" />
+                    )}
+                  </span>
+                  <label
+                    htmlFor="centre-logo"
+                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-[#cfdad4] bg-white px-3 py-2 text-[12px] font-semibold text-[#26332e]"
+                  >
+                    <input
+                      id="centre-logo"
+                      className="hidden"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
+                    />
+                    <ImagePlus size={14} />
+                    <span>{logo === null ? "اختر ملفًا" : "تغيير الملف"}</span>
+                  </label>
+                  <span className="truncate text-[11px] text-[#8b9690]" dir="ltr">
+                    {logo === null ? "PNG · JPG · WebP" : logo.name}
+                  </span>
+                </div>
+                <span className="mt-1 block text-[11px] text-[#9aa59f]">يُحفظ مع زر «حفظ التعديل».</span>
+              </div>
+
               <label className="block">
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">الهاتف</span>
                 <input
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   dir="ltr"
+                  placeholder="+20223456789"
                   className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                 />
               </label>
@@ -167,6 +336,7 @@ export default function SettingsPage() {
                 <input
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
+                  placeholder="الشارع والحي والمدينة"
                   className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                 />
               </label>
@@ -192,26 +362,78 @@ export default function SettingsPage() {
         </section>
 
         <section className="panel p-4 sm:p-5 xl:col-span-5">
-          <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-            <MapPin size={17} className="text-[#9aa59f]" />
-            الفروع
-            <span className="text-[11.5px] font-semibold text-[#8b9690]">{centre?.branches.length ?? 0}</span>
-          </h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+              <MapPin size={17} className="text-[#9aa59f]" />
+              الفروع
+              <span className="text-[11.5px] font-semibold text-[#8b9690]">{branches.length}</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => setDraft(emptyDraft())}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[var(--brand)] px-2.5 py-1.5 text-[11.5px] font-bold text-white hover:bg-[var(--brand-dark)]"
+            >
+              <Plus size={13} /> إضافة فرع
+            </button>
+          </div>
 
-          {(centre?.branches ?? []).length === 0 ? (
-            <p className="text-[12px] text-[#8b9690]">لا فروع مسجّلة للمركز بعد.</p>
+          {branches.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[#dfe6e0] px-3 py-6 text-center text-[12px] text-[#8b9690]">
+              لا فروع بعد. أضف أول فرع لتبدأ المواعيد.
+            </p>
           ) : (
             <ul className="space-y-1.5">
-              {(centre?.branches ?? []).map((branch) => (
-                <li key={branch.id} className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[12.5px] font-semibold text-[#26332e]">{branch.name}</p>
-                    <p className="truncate text-[10.5px] text-[#8b9690]">
-                      {branch.code}
-                      {branch.city === null ? "" : ` · ${branch.city}`}
-                    </p>
+              {branches.map((branch) => (
+                <li key={branch.id} className="rounded-xl border border-[#e6ebe6] px-3 py-2.5">
+                  <div className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 truncate text-[12.5px] font-semibold text-[#26332e]">
+                        {branch.name}
+                        {branch.isPrimary ? (
+                          <span className="inline-flex items-center gap-0.5 rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--brand-dark)]">
+                            <Check size={10} strokeWidth={3} /> رئيسي
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="truncate text-[10.5px] text-[#8b9690]">
+                        {branch.code}
+                        {branch.city === null ? "" : ` · ${branch.city}`}
+                        {branch.phone === null ? "" : ` · ${branch.phone}`}
+                      </p>
+                    </div>
+                    <ToneBadge tone={branch.status === "active" ? "green" : "gray"}>
+                      {BRANCH_LABEL[branch.status] ?? branch.status}
+                    </ToneBadge>
                   </div>
-                  <ToneBadge tone={branch.status === "active" ? "green" : "gray"}>{branch.status === "active" ? "نشط" : branch.status}</ToneBadge>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          id: branch.id,
+                          code: branch.code,
+                          name: branch.name,
+                          addressLine: branch.addressLine ?? "",
+                          phone: branch.phone ?? "",
+                          city: branch.city ?? "",
+                          isPrimary: branch.isPrimary,
+                          status: branch.status,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2 py-1 text-[11px] font-semibold text-[#26332e] hover:bg-[#f6f9f6]"
+                    >
+                      <Pencil size={11} /> تعديل
+                    </button>
+                    <button
+                      type="button"
+                      disabled={branchBusy}
+                      onClick={() => void toggleBranch(branch)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2 py-1 text-[11px] font-semibold text-[#8a6a1f] hover:bg-[#fdf8ee] disabled:opacity-50"
+                    >
+                      {branch.status === "active" ? <X size={11} /> : <Check size={11} />}
+                      {branch.status === "active" ? "تعطيل" : "تفعيل"}
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -219,9 +441,90 @@ export default function SettingsPage() {
         </section>
       </div>
 
-      <p className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
-        شعار المركز له مسار مستقل في الـAPI يستقبل ملفًا، ولم يُوصَّل بحقل رفع في هذه الشاشة بعد؛ تغييره من تطبيق المركز.
-      </p>
+      <Modal
+        open={draft !== null}
+        onClose={() => setDraft(null)}
+        title={draft?.id === null ? "إضافة فرع" : "تعديل الفرع"}
+        subtitle="الاسم كما يراه الفريق، والعنوان الذي يذهب إليه المريض."
+        width="max-w-[520px]"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" onClick={() => setDraft(null)} className="btn btn-ghost btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={branchBusy} onClick={() => void saveBranch()} className="btn btn-primary btn-sm">
+              {branchBusy ? "جارٍ الحفظ…" : "حفظ الفرع"}
+            </button>
+          </div>
+        }
+      >
+        {draft === null ? null : (
+          <div className="space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم الفرع</span>
+              <input
+                value={draft.name}
+                onChange={(event) => setDraft({ ...draft, name: event.target.value })}
+                className="input"
+                placeholder="فرع المعادي"
+              />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">كود الفرع</span>
+                <input
+                  value={draft.code}
+                  onChange={(event) => setDraft({ ...draft, code: event.target.value.toUpperCase() })}
+                  className="input text-start"
+                  dir="ltr"
+                  maxLength={40}
+                  placeholder="MAADI"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">المدينة</span>
+                <input
+                  value={draft.city}
+                  onChange={(event) => setDraft({ ...draft, city: event.target.value })}
+                  className="input"
+                  placeholder="القاهرة"
+                />
+              </label>
+            </div>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">العنوان</span>
+              <input
+                value={draft.addressLine}
+                onChange={(event) => setDraft({ ...draft, addressLine: event.target.value })}
+                className="input"
+                placeholder="١٢ شارع ٩، المعادي"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">هاتف الفرع</span>
+              <input
+                value={draft.phone}
+                onChange={(event) => setDraft({ ...draft, phone: event.target.value })}
+                className="input text-start"
+                dir="ltr"
+                placeholder="+20223456789"
+              />
+            </label>
+            <label className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2.5">
+              <input
+                type="checkbox"
+                checked={draft.isPrimary}
+                onChange={(event) => setDraft({ ...draft, isPrimary: event.target.checked })}
+                className="size-4 accent-[var(--brand)]"
+              />
+              <span className="text-[12px] font-semibold text-[#26332e]">هذا هو الفرع الرئيسي</span>
+            </label>
+            <p className="text-[11px] leading-5 text-[#9aa59f]">
+              الرئيسي واحد لكل مركز: اختياره هنا يرفع العلامة عن الفرع الذي كان رئيسيًا.
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
