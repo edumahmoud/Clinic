@@ -51,6 +51,12 @@ export function Rail({ locale, memberships }: { locale: Locale; memberships: Mem
 
       <div className="gap" />
 
+      <Link
+        className={pathname.startsWith(`/${locale}/notifications`) ? 'ni on' : 'ni'}
+        href={`/${locale}/notifications`}
+      >
+        {t('nav.notifications')}
+      </Link>
       <Link className={pathname.startsWith(`/${locale}/account`) ? 'ni on' : 'ni'} href={`/${locale}/account`}>
         {t('nav.settings')}
       </Link>

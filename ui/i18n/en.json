@@ -11,7 +11,8 @@
     "reports": "Reports",
     "settings": "Settings",
     "account": "My account",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "notifications": "Notifications"
   },
   "centre": {
     "title": "The centre",
@@ -299,6 +300,21 @@
       "completed": "Completed",
       "noShowRate": "No-show rate",
       "cancellationRate": "Cancellation rate"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "intro": "What happened at the centre, newest first.",
+    "empty": "No notifications yet.",
+    "unread": "Unread: {count}",
+    "event": {
+      "appointment_rescheduled": "A visit was rescheduled",
+      "appointment_confirmed": "A visit was confirmed",
+      "appointment_cancelled": "A visit was cancelled",
+      "appointment_created": "A new visit",
+      "payment_collected": "A payment was collected",
+      "visit_checked_in": "A patient arrived",
+      "visit_completed": "A visit finished"
     }
   }
 }

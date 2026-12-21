@@ -11,7 +11,8 @@
     "reports": "التقارير",
     "settings": "الإعدادات",
     "account": "حسابي",
-    "signOut": "تسجيل الخروج"
+    "signOut": "تسجيل الخروج",
+    "notifications": "الإشعارات"
   },
   "centre": {
     "title": "المركز",
@@ -299,6 +300,21 @@
       "completed": "مكتملة",
       "noShowRate": "نسبة عدم الحضور",
       "cancellationRate": "نسبة الإلغاء"
+    }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "intro": "ما جرى في المركز، الأحدث أولًا.",
+    "empty": "لا إشعارات بعد.",
+    "unread": "غير مقروء: {count}",
+    "event": {
+      "appointment_rescheduled": "زيارة أُعيدت جدولتها",
+      "appointment_confirmed": "زيارة مؤكدة",
+      "appointment_cancelled": "زيارة أُلغيت",
+      "appointment_created": "زيارة جديدة",
+      "payment_collected": "تحصيل مبلغ",
+      "visit_checked_in": "وصول مريض",
+      "visit_completed": "انتهاء زيارة"
     }
   }
 }
