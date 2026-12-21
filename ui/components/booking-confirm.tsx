@@ -53,7 +53,7 @@ export function BookingConfirm({
   offeringId: string;
   slotId: string;
   date: string;
-  summary: Array<{ label: string; value: string }>;
+  summary: Array<{ label: string; value: string; sub?: string }>;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -75,6 +75,7 @@ export function BookingConfirm({
             <div key={line.label}>
               <span>{line.label}</span>
               <b>{line.value}</b>
+              {line.sub !== undefined && <span className="t-sub">{line.sub}</span>}
             </div>
           ))}
         </div>

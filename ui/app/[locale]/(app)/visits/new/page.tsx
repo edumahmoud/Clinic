@@ -269,6 +269,17 @@ export default async function NewBookingPage({
           <p className="none">{t('booking.pickServiceFirst')}</p>
         ) : (
           <>
+            <form className="datefilter" action={`/${locale}/visits/new`} method="get">
+              <input type="hidden" name="offering" value={chosenOffering.id} />
+              {patientId !== null && <input type="hidden" name="patient" value={patientId} />}
+              {term !== '' && <input type="hidden" name="q" value={term} />}
+              <label htmlFor="jump-day">{t('booking.pickDate')}</label>
+              <input id="jump-day" type="date" name="date" dir="ltr" defaultValue={chosenDay} />
+              <button className="btn" type="submit">
+                {t('booking.show')}
+              </button>
+            </form>
+
             <SlotPicker
               locale={locale}
               t={t}
@@ -280,16 +291,6 @@ export default async function NewBookingPage({
               subtitle={`${chosenOffering.doctor_name ?? '—'} · ${chosenOffering.branch_name ?? '—'}`}
               timezone={times?.timezone ?? null}
             />
-
-            <form className="inline-search more-days" action={`/${locale}/visits/new`} method="get">
-              <input type="hidden" name="offering" value={chosenOffering.id} />
-              {patientId !== null && <input type="hidden" name="patient" value={patientId} />}
-              {term !== '' && <input type="hidden" name="q" value={term} />}
-              <input type="date" name="date" dir="ltr" defaultValue={chosenDay} aria-label={t('booking.pickDate')} />
-              <button className="btn" type="submit">
-                {t('booking.show')}
-              </button>
-            </form>
           </>
         )}
       </div>
@@ -324,7 +325,7 @@ export default async function NewBookingPage({
               <div>
                 <span>{t('booking.summary.when')}</span>
                 <b>{dateLong(chosenDay, locale)}</b>
-                <span className="sub num">{clock(chosenSlot.starts_at)}</span>
+                <span className="t-sub">{clock(chosenSlot.starts_at)}</span>
               </div>
             </div>
 
@@ -336,7 +337,7 @@ export default async function NewBookingPage({
                 { label: t('booking.summary.service'), value: nameOf(chosenOffering) },
                 { label: t('booking.summary.doctor'), value: chosenOffering.doctor_name ?? '—' },
                 { label: t('booking.summary.branch'), value: chosenOffering.branch_name ?? '—' },
-                { label: t('booking.summary.when'), value: `${dateLong(chosenDay, locale)} ${clock(chosenSlot.starts_at)}` },
+                { label: t('booking.summary.when'), value: dateLong(chosenDay, locale), sub: clock(chosenSlot.starts_at) },
               ]}
               patientId={chosenPatient.patient_id}
               offeringId={chosenOffering.id}
