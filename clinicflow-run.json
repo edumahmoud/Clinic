@@ -1,13 +1,13 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "ui3.patch",
-  "commit_message": "The Next app at 603a6cd joins the trunk",
+  "patch_file": "new1.patch",
+  "commit_message": "The code door signs a patient in, it never signs one up",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
   "sweep_patches": true,
-  "merge_main": false,
+  "merge_main": true,
   "push_main": true,
-  "attempt": 374
+  "attempt": 375
 }
