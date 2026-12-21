@@ -19,6 +19,18 @@ const latin = Manrope({
 
 export const metadata: Metadata = {
   title: "إدارة العيادات",
+  // The tab's mark is the centre's own: a route, not a file in `public/`, so it follows
+  // the institution rather than the deployment. The sizes are the ones browsers ask for,
+  // and the apple icon is the one a home-screen shortcut takes.
+  icons: {
+    icon: [
+      { url: "/icon?size=16", sizes: "16x16", type: "image/svg+xml" },
+      { url: "/icon?size=32", sizes: "32x32", type: "image/svg+xml" },
+      { url: "/icon?size=48", sizes: "48x48", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/icon?size=180", sizes: "180x180" }],
+    shortcut: [{ url: "/icon?size=32" }],
+  },
   description:
     "واجهة إدارة عيادات حديثة مبنية على صلاحيات الـ back-end: مدير، طبيب، استقبال، محاسب، إدارة منصة، ومريض.",
 };
