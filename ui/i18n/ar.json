@@ -1,0 +1,235 @@
+{
+  "app": {
+    "name": "عيادة المركز",
+    "tagline": "نظام إدارة العيادة"
+  },
+  "nav": {
+    "visits": "الزيارات",
+    "patients": "المرضى",
+    "centre": "المركز",
+    "finance": "المالية",
+    "reports": "التقارير",
+    "settings": "الإعدادات",
+    "account": "حسابي",
+    "signOut": "تسجيل الخروج"
+  },
+  "centre": {
+    "title": "المركز",
+    "intro": "بيانات المركز وفرعه وخدماته وفريقه في مكان واحد.",
+    "empty": "لا يوجد شيء هنا بعد.",
+    "saved": "تم الحفظ.",
+    "branches": {
+      "add": "إضافة فرع"
+    },
+    "services": {
+      "add": "إضافة خدمة"
+    },
+    "specialties": {
+      "note": "التخصصات تُدار من قائمة المركز، ويظهر تحتها عدد الأطباء في كل تخصص."
+    },
+    "availability": {
+      "offering": "الطبيب والخدمة",
+      "day": "اليوم",
+      "show": "اعرض المواعيد",
+      "timezone": "توقيت الفرع",
+      "none": "لا مواعيد في هذا اليوم."
+    },
+    "team": {
+      "add": "إضافة عضو"
+    },
+    "profile": {
+      "branches": "عدد الفروع",
+      "reminders": "التذكيرات قبل الموعد بالساعات",
+      "edit": "حفظ بيانات المركز"
+    },
+    "form": {
+      "code": "الكود",
+      "branchName": "الفرع",
+      "addressLine": "العنوان",
+      "city": "المدينة",
+      "phone": "الهاتف",
+      "hours": "المواعيد",
+      "timezone": "التوقيت",
+      "serviceCode": "كود الخدمة",
+      "nameAr": "الاسم بالعربية",
+      "nameEn": "الاسم بالإنجليزية",
+      "duration": "المدة بالدقائق",
+      "serviceName": "الخدمة",
+      "specialty": "التخصص",
+      "doctors": "الأطباء",
+      "doctor": "الطبيب",
+      "price": "السعر",
+      "policy": "طريقة التحصيل",
+      "memberName": "الاسم",
+      "email": "البريد الإلكتروني",
+      "role": "الدور",
+      "jobTitle": "المسمى",
+      "capabilities": "الصلاحيات",
+      "status": "الحالة",
+      "centreName": "اسم المركز"
+    },
+    "capability": {
+      "operations": "الاستقبال",
+      "finance": "المالية",
+      "collection": "التحصيل",
+      "clinical": "الإكلينيكي",
+      "staff": "إدارة المركز",
+      "reports": "التقارير"
+    },
+    "role": {
+      "provider_supervisor": "مدير المركز",
+      "doctor": "طبيب",
+      "booking_employee": "موظف حجز"
+    },
+    "status": {
+      "active": "نشط",
+      "suspended": "موقوف"
+    },
+    "providerStatus": {
+      "active": "نشط",
+      "suspended": "موقوف",
+      "closed": "مغلق"
+    },
+    "policy": {
+      "online_required": "دفع مسبق",
+      "pay_at_clinic": "الدفع في المركز",
+      "either": "الاثنان"
+    },
+    "tab": {
+      "branches": "الفروع",
+      "services": "الخدمات",
+      "specialties": "التخصصات",
+      "availability": "الإتاحة",
+      "team": "الفريق",
+      "profile": "بيانات المركز"
+    }
+  },
+  "visits": {
+    "title": "زيارات اليوم",
+    "subtitle": "{date} · {branches} · آخر تحديث {time}",
+    "allBranches": "كل الفروع",
+    "search": "ابحث باسم المريض أو رقم الحجز",
+    "columns": {
+      "time": "الوقت",
+      "patient": "المريض",
+      "service": "الخدمة",
+      "doctor": "الطبيب",
+      "state": "الحالة",
+      "money": "المبلغ",
+      "actions": "الإجراءات"
+    },
+    "state": {
+      "awaitingArrival": "بانتظار الوصول",
+      "waiting": "في الانتظار",
+      "inProgress": "جارٍ الآن",
+      "confirmed": "مؤكد",
+      "noShow": "لم يحضر",
+      "completed": "منتهية"
+    },
+    "action": {
+      "checkIn": "تسجيل الوصول",
+      "noShow": "لم يحضر",
+      "start": "بدء الزيارة",
+      "complete": "إنهاء الزيارة",
+      "collect": "تحصيل",
+      "receipt": "الإيصال",
+      "none": "لا إجراء"
+    },
+    "money": {
+      "due": "متبقّي",
+      "paid": "مدفوع",
+      "none": "لا مبلغ",
+      "unknown": "غير محدد"
+    },
+    "figures": {
+      "today": "زيارة اليوم",
+      "awaitingArrival": "بانتظار الوصول",
+      "waiting": "في الانتظار",
+      "noShow": "لم يحضر"
+    },
+    "filter": {
+      "all": "الكل",
+      "doctor": "الطبيب",
+      "branch": "الفرع"
+    },
+    "footer": {
+      "showing": "تُعرض {shown} من {total} زيارة",
+      "collected": "المحصّل اليوم",
+      "remaining": "المتبقي",
+      "total": "الإجمالي",
+      "unknown": "· {count} زيارة بلا مبلغ معلن لم تُحسب"
+    },
+    "empty": "لا توجد زيارة في هذه القائمة.",
+    "day": {
+      "previous": "اليوم السابق",
+      "today": "اليوم",
+      "next": "اليوم التالي"
+    }
+  },
+  "settings": {
+    "title": "حسابي",
+    "profile": "الملف الشخصي",
+    "name": "الاسم",
+    "photo": "الصورة",
+    "photoUpload": "تغيير الصورة",
+    "photoRemove": "إزالة الصورة",
+    "password": "كلمة المرور",
+    "language": "اللغة",
+    "appearance": "المظهر",
+    "notifications": "الإشعارات",
+    "notificationsIntro": "اختر ما تريد أن يصلك، ولكل حدث ولكل قناة.",
+    "channel": {
+      "inApp": "داخل النظام",
+      "push": "إشعار على الهاتف"
+    },
+    "category": {
+      "new_booking": "حجز جديد",
+      "visit_checked_in": "وصول مريض",
+      "visit_completed": "انتهاء زيارة",
+      "payment_collected": "تحصيل مبلغ",
+      "appointment_reminder": "تذكير بموعد"
+    },
+    "save": "حفظ",
+    "saved": "تم الحفظ"
+  },
+  "common": {
+    "retry": "إعادة المحاولة",
+    "loading": "جارٍ التحميل",
+    "errorTitle": "تعذّر تحميل البيانات",
+    "errorBody": "لم يصل رد من الخادم. أعد المحاولة، وإن تكرر الخطأ فأبلغ مدير المركز.",
+    "forbiddenTitle": "لا تملك صلاحية هذا القسم",
+    "forbiddenBody": "هذا القسم يحتاج صلاحية لا يملكها حسابك. اطلبها من مدير المركز.",
+    "close": "إغلاق",
+    "cancel": "إلغاء"
+  },
+  "patients": {
+    "title": "المرضى",
+    "subtitle": "مرضى المركز، كما ظهروا في زياراته",
+    "search": "ابحث بالاسم أو برقم الهاتف",
+    "columns": {
+      "name": "المريض",
+      "phone": "الهاتف",
+      "visits": "عدد الزيارات"
+    },
+    "footer": {
+      "showing": "تُعرض {shown} من {total} مريض"
+    },
+    "empty": "لا يوجد مريض بهذا البحث."
+  },
+  "login": {
+    "title": "الدخول",
+    "email": "البريد الإلكتروني",
+    "password": "كلمة المرور",
+    "submit": "دخول",
+    "submitting": "جارٍ الدخول",
+    "reason": {
+      "credentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+      "throttled": "محاولات كثيرة في وقت قصير. انتظر دقيقة ثم أعد المحاولة.",
+      "inactive": "هذا الحساب موقوف. راجع مدير المركز.",
+      "onboarding": "هذا الحساب عليه تغيير كلمة المرور المؤقتة قبل الاستخدام.",
+      "onboardingPhone": "هذا الحساب عليه تأكيد رقم الهاتف قبل الاستخدام.",
+      "invalid": "أدخل البريد الإلكتروني وكلمة المرور.",
+      "unreachable": "لم يصل رد من الخادم. أعد المحاولة."
+    }
+  }
+}
