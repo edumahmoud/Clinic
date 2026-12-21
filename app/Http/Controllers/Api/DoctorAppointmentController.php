@@ -104,7 +104,7 @@ final class DoctorAppointmentController extends Controller
                 'can' => [
                     'check_in' => AppointmentTransitions::target('check-in', $status) !== null,
                     'no_show' => AppointmentTransitions::target('no-show', $status) !== null
-                        && $this->pastGrace((string) $row->starts_at),
+                        && self::pastGrace((string) $row->starts_at),
                     'start' => FeatureGate::enabled('G-06')
                         && $collected
                         && AppointmentTransitions::target('start', $status) !== null,
@@ -185,7 +185,7 @@ final class DoctorAppointmentController extends Controller
     }
 
     /** The same grace the lifecycle applies before a visit can be called a no-show. */
-    private function pastGrace(string $startsAt): bool
+    private static function pastGrace(string $startsAt): bool
     {
         $grace = (int) config('scheduling.no_show_grace_minutes', 0);
 
