@@ -575,11 +575,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
             and the account. Each element is separated by space alone; the only line is the
             rule under the row. */}
         <header className="sticky top-0 z-30 border-b border-[#e6ebe6]/80 bg-[#f5f7f3]/80 backdrop-blur-md">
+          {/* The row is three groups: what the centre is working on at the start, the search
+              with a width of its own, and the bell and the account together at the end. The
+              free space sits between them, so neither the search nor the account floats. */}
           <div className="flex h-[56px] items-center gap-3 px-3 sm:px-5 lg:px-8">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="order-1 grid size-9 shrink-0 place-items-center rounded-lg text-[#0b2321] hover:bg-[#eef2ee] lg:order-none lg:hidden"
+              className="grid size-9 shrink-0 place-items-center rounded-lg text-[#0b2321] hover:bg-[#eef2ee] lg:hidden"
               aria-label="فتح القائمة"
             >
               <Menu size={19} />
@@ -589,17 +592,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 keeps only what it is for - the branch, the search, the bell and the
                 account. */}
             {isPlatformRole ? (
-              <Link href="/platform" className="order-2 flex min-w-0 shrink items-center gap-2 lg:order-none">
+              <Link href="/platform" className="flex min-w-0 shrink items-center gap-2">
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[11px] font-bold text-[var(--brand-on)]">
                   <ShieldCheck size={14} />
                 </span>
                 <span className="truncate text-[13px] font-bold text-[#0b2321]">إدارة المنصة</span>
               </Link>
             ) : null}
-            <span className="order-2 flex-1 lg:order-none" />
 
             {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") && branches.length > 0 ? (
-              <div className="hidden items-center gap-1 md:flex">
+              <div className="hidden shrink-0 items-center gap-1 md:flex">
                 <span className="text-[#c3cdc7]">/</span>
                 <select
                   value={branchId}
@@ -617,18 +619,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </div>
             ) : null}
 
+            {/* A width of its own, not the whole middle: the magnifier and the words sit
+                together at the leading edge, and the shortcut at the far one. */}
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-[#e2e8e2] bg-white/70 px-3.5 text-[12.5px] text-[#8b9690] transition hover:border-[#cfd9d2] hover:bg-white sm:flex"
+              className="hidden h-9 w-full max-w-[360px] min-w-0 items-center gap-2 rounded-full border border-[#e2e8e2] bg-white/70 px-3.5 text-[12.5px] text-[#8b9690] transition hover:border-[#cfd9d2] hover:bg-white sm:flex"
             >
-              <Search size={15} />
+              <Search size={15} className="shrink-0" />
               <span className="truncate">بحث سريع…</span>
               <span className="ms-auto hidden rounded-md bg-[#f2f5f2] px-1.5 py-0.5 text-[10px] text-[#9aa59f] md:inline">⌘K</span>
             </button>
 
-            <div className="order-3 ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:order-none">
-              <div className="relative">
+            {/* The free space is one gap, in the middle, where nothing is drawn. */}
+            <span className="flex-1" />
+
+            <div className="flex shrink-0 items-center gap-2">
+            <div className="relative">
                 <button
                   type="button"
                   onClick={() => setNotifOpen((value) => !value)}
