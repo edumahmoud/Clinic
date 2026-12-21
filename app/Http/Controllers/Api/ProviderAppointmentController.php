@@ -333,6 +333,7 @@ final class ProviderAppointmentController extends Controller
     /**
      * @param  array<string, mixed>  $row
      * @param  array<string, array{obligation_id: string|null, amount_due_minor: int, collected: bool}>  $money
+     * @param  array{doctor_profile_id: string|null}  $actor
      * @return array<string, mixed>
      */
     private function present(array $row, ProviderAccess $access, string $providerId, array $money, array $actor): array
