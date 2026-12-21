@@ -250,7 +250,8 @@ final class MarketplaceController extends Controller
                     'branch_id' => $offering['branch_id'] === null ? null : (string) $offering['branch_id'],
                     'booking_mode' => (string) $offering['booking_mode'],
                     'duration_minutes' => (int) $offering['duration_minutes'],
-                    'price_minor' => (int) $offering['price_minor'],
+                    // Undetermined is null, not zero: the app draws «يُحدد لاحقاً».
+                    'price_minor' => $offering['price_minor'] === null ? null : (int) $offering['price_minor'],
                     'currency' => (string) $offering['currency'],
                     'collection_policy' => (string) $offering['collection_policy'],
                     'doctor_name' => $doctor['name'] ?? null,

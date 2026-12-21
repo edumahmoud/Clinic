@@ -279,6 +279,49 @@ final class WritePathPersistenceTest extends TestCase
         fwrite(STDOUT, "\n  [db] service price                  doctor_service_branches ".json_encode($offering === null ? ['row' => null] : (array) $offering));
         $this->assertNotNull($offering);
         $this->assertSame(45000, (int) ((array) $offering)['price_minor']);
+
+        // A price nobody has set yet is stored as no number, and read back as no number:
+        // zero means free, and the two must never be the same row.
+        $xray = (string) $this->postJson("/api/v1/providers/{$provider}/services", [
+            'service_code' => 'XRAY', 'name_ar' => 'أشعة', 'name_en' => 'X-ray', 'default_duration_minutes' => 15,
+        ])->assertCreated()->json('service_id');
+
+        $later = $this->postJson("/api/v1/providers/{$provider}/offerings", [
+            'doctor_profile_id' => $doctorProfile,
+            'provider_service_id' => $xray,
+            'branch_id' => null,
+            'booking_mode' => 'instant',
+            'duration_minutes' => 15,
+            'price_minor' => null,
+            'price_undetermined' => true,
+        ])->assertCreated();
+
+        $undeterminedId = (string) $later->json('offering_id');
+        $row = DB::table('doctor_service_branches')->where('id', $undeterminedId)->first(['price_minor']);
+
+        fwrite(STDOUT, "\n  [db] undetermined price             doctor_service_branches ".json_encode(['price_minor' => $row === null ? 'missing' : ((array) $row)['price_minor']]));
+
+        $this->assertNotNull($row);
+        $this->assertNull(((array) $row)['price_minor']);
+
+        $read = $this->getJson("/api/v1/providers/{$provider}/catalogue")->assertOk()->json('offerings');
+        $found = 'missing';
+
+        foreach ((array) $read as $one) {
+            if (((array) $one)['id'] === $undeterminedId) {
+                $found = ((array) $one)['price_minor'];
+            }
+        }
+
+        $this->assertNull($found, 'an undetermined price must not read back as a number');
+
+        // And a price of zero stays a zero: free is a decision, not an absence.
+        $this->patchJson("/api/v1/providers/{$provider}/offerings/{$undeterminedId}", [
+            'price_minor' => 0,
+            'price_undetermined' => false,
+        ])->assertOk();
+
+        $this->assertSame(0, (int) DB::table('doctor_service_branches')->where('id', $undeterminedId)->value('price_minor'));
     }
 
     public function test_a_team_member_is_rows_and_a_role_grant(): void

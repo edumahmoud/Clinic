@@ -54,6 +54,8 @@ export default function DoctorsPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [picked, setPicked] = useState<Record<string, string>>({});
+  // Services whose price is not decided yet: the row keeps "no number", not a zero.
+  const [later, setLater] = useState<Record<string, boolean>>({});
 
   // Editing a doctor: the member row behind the card, its fields, and the face.
   const [editing, setEditing] = useState<{
@@ -128,7 +130,10 @@ export default function DoctorsPage() {
   const needle = query.trim();
   const rows = data.doctors.map((doctor) => {
     const offerings = data.offerings.filter((offering) => offering.doctorId === doctor.id);
-    const prices = offerings.map((offering) => offering.priceMinor);
+    // Only decided prices count towards "from": an undetermined one is not a zero.
+    const prices = offerings
+      .map((offering) => offering.priceMinor)
+      .filter((minor): minor is number => minor !== null);
     const services = new Set(offerings.map((offering) => offering.serviceId));
     const branchIds = new Set(offerings.map((offering) => offering.branchId).filter((id): id is string => id !== null));
 
@@ -153,6 +158,7 @@ export default function DoctorsPage() {
     setPhoto(null);
     setPhotoPreview(null);
     setPicked({});
+    setLater({});
     setFieldErrors({});
     setAdding(true);
   };
@@ -168,7 +174,7 @@ export default function DoctorsPage() {
 
     // The app lists the doctors a patient can actually book: a doctor with no service is
     // a row nobody can reach from the phone. So the step is not finished without one.
-    const chosen = Object.entries(picked).filter(([, price]) => price.trim() !== "");
+    const chosen = Object.entries(picked).filter(([id, price]) => later[id] === true || price.trim() !== "");
 
     if (chosen.length === 0) {
       toast("اختر خدمة", "الطبيب يظهر في تطبيق المرضى بمجرد إضافته، ولا يُحجز إلا بخدمة. اختر خدمة واكتب سعرها.", "warning");
@@ -176,7 +182,7 @@ export default function DoctorsPage() {
       return;
     }
 
-    if (chosen.some(([, price]) => !Number.isFinite(Number(price)) || Number(price) < 0)) {
+    if (chosen.some(([id, price]) => later[id] !== true && (!Number.isFinite(Number(price)) || Number(price) < 0))) {
       toast("سعر غير صحيح", "اكتب سعرًا رقميًا لكل خدمة مختارة.", "warning");
 
       return;
@@ -280,7 +286,9 @@ export default function DoctorsPage() {
       const service = data.services.find((row) => row.id === serviceId);
       const amount = Number(price);
 
-      if (service === undefined || !Number.isFinite(amount) || amount < 0) continue;
+      const undetermined = later[serviceId] === true;
+
+      if (service === undefined || (!undetermined && (!Number.isFinite(amount) || amount < 0))) continue;
 
       const answer = await fetch(`/api/proxy/providers/${providerId}/offerings`, {
         method: "POST",
@@ -291,7 +299,8 @@ export default function DoctorsPage() {
           branch_id: branch === "" ? null : branch,
           booking_mode: "instant",
           duration_minutes: service.durationMinutes,
-          price_minor: Math.round(amount * 100),
+          price_minor: undetermined ? null : Math.round(amount * 100),
+          price_undetermined: undetermined,
         }),
       }).catch(() => null);
 
@@ -1017,19 +1026,37 @@ export default function DoctorsPage() {
                         />
                         <span className="truncate text-[12px] font-semibold text-[#26332e]">{service.nameAr}</span>
                       </label>
-                      <input
-                        className={
-                          chosen
-                            ? "input h-8 w-full px-2 py-1 text-center text-[12px]"
-                            : "input h-8 w-full px-2 py-1 text-center text-[12px] opacity-40"
-                        }
-                        inputMode="decimal"
-                        placeholder="السعر"
-                        disabled={!chosen}
-                        aria-label={`سعر ${service.nameAr}`}
-                        value={picked[service.id] ?? ""}
-                        onChange={(event) => setPicked({ ...picked, [service.id]: event.target.value })}
-                      />
+                      <div className="flex flex-col items-stretch gap-1">
+                        <input
+                          className={
+                            chosen && later[service.id] !== true
+                              ? "input h-8 w-full px-2 py-1 text-center text-[12px]"
+                              : "input h-8 w-full px-2 py-1 text-center text-[12px] opacity-40"
+                          }
+                          inputMode="decimal"
+                          placeholder={later[service.id] === true ? "لاحقاً" : "السعر"}
+                          disabled={!chosen || later[service.id] === true}
+                          aria-label={`سعر ${service.nameAr}`}
+                          value={later[service.id] === true ? "" : (picked[service.id] ?? "")}
+                          onChange={(event) => setPicked({ ...picked, [service.id]: event.target.value })}
+                        />
+                        <label
+                          className={
+                            chosen
+                              ? "flex cursor-pointer items-center justify-center gap-1 text-[10px] font-semibold text-[#5c6a64]"
+                              : "flex items-center justify-center gap-1 text-[10px] font-semibold text-[#b3bdb7]"
+                          }
+                        >
+                          <input
+                            type="checkbox"
+                            className="size-3 accent-[var(--brand)]"
+                            disabled={!chosen}
+                            checked={later[service.id] === true}
+                            onChange={(event) => setLater({ ...later, [service.id]: event.target.checked })}
+                          />
+                          يُحدد لاحقاً
+                        </label>
+                      </div>
                     </div>
                   );
                 })}

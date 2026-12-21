@@ -92,7 +92,8 @@ function useOne<T>(path: string | null): { data: T | null; state: LoadState; for
 
 /** What a price can be changed to, on the offering the API prices it per. */
 export interface OfferingChange {
-  price_minor?: number;
+  // Null is "not decided yet"; the API keeps it distinct from a zero.
+  price_minor?: number | null;
   duration_minutes?: number;
   booking_mode?: string;
   collection_policy?: string;
@@ -102,7 +103,7 @@ export interface OfferingChange {
 export const updateOffering = async (
   providerId: string,
   offeringId: string,
-  body: OfferingChange,
+  body: OfferingChange & { price_undetermined?: boolean },
 ): Promise<{ offering_id: string; updated: boolean }> =>
   send(`providers/${providerId}/offerings/${offeringId}`, "PATCH", body);
 
@@ -123,7 +124,8 @@ export interface CatalogueOffering {
   branchId: string | null;
   bookingMode: string;
   durationMinutes: number;
-  priceMinor: number;
+  // Null is "not decided yet", which is not the same as zero.
+  priceMinor: number | null;
   currency: string;
   collectionPolicy: string;
 }
@@ -172,7 +174,7 @@ interface ApiCatalogue {
     branch_id: string | null;
     booking_mode: string;
     duration_minutes: number;
-    price_minor: number;
+    price_minor: number | null;
     currency: string;
     collection_policy: string;
   }[];

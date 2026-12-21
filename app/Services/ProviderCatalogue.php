@@ -261,7 +261,8 @@ final class ProviderCatalogue
             DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $existing)->update([
                 'booking_mode' => (string) ($attributes['booking_mode'] ?? 'instant'),
                 'duration_minutes' => (int) $attributes['duration_minutes'],
-                'price_minor' => (int) $attributes['price_minor'],
+                // Undetermined stays null: a zero would say the visit is free.
+                'price_minor' => $attributes['price_minor'] === null ? null : (int) $attributes['price_minor'],
                 'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
                 'collection_policy' => (string) ($attributes['collection_policy'] ?? 'pay_at_clinic'),
                 'status' => 'active',
@@ -282,7 +283,7 @@ final class ProviderCatalogue
             'provider_service_id' => (string) $attributes['provider_service_id'],
             'booking_mode' => (string) ($attributes['booking_mode'] ?? 'instant'),
             'duration_minutes' => (int) $attributes['duration_minutes'],
-            'price_minor' => (int) $attributes['price_minor'],
+            'price_minor' => $attributes['price_minor'] === null ? null : (int) $attributes['price_minor'],
             'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
             'collection_policy' => (string) ($attributes['collection_policy'] ?? 'pay_at_clinic'),
             'status' => (string) ($attributes['status'] ?? 'active'),

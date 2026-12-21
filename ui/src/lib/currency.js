@@ -71,4 +71,24 @@ export function formatMoney(minor, code) {
   return symbol === "" ? formatted : `${formatted} ${symbol}`;
 }
 
+/** What a price says when nobody has set one: never a number, never a zero. */
+export const UNDETERMINED_PRICE = "يُحدد لاحقاً";
+
+/**
+ * A price as a person reads it, including the one that is not set yet.
+ *
+ * An undetermined price is null on the row, which is a different fact from zero: zero is
+ * a visit that costs nothing, null is a visit whose price nobody has decided. The two are
+ * never printed the same way.
+ *
+ * @param {number | null | undefined} minor the amount in minor units, or null
+ * @param {string} [code] the currency the amount is in
+ * @returns {string}
+ */
+export function priceLabel(minor, code) {
+  if (minor === null || minor === undefined) return UNDETERMINED_PRICE;
+
+  return formatMoney(minor, code);
+}
+
 export const CURRENCY_SYMBOLS = SYMBOLS;

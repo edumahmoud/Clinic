@@ -8,7 +8,7 @@ import { useToast } from "@/components/toast";
 import { send, updateOffering, useCatalogue, type CatalogueOffering } from "@/lib/centre";
 import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { proxied } from "@/lib/url";
-import { money } from "@/lib/format";
+import { money, price as priceText } from "@/lib/format";
 import { canCapability } from "@/lib/permissions";
 
 /** The two ways a service is booked, as the API names them. */
@@ -41,6 +41,8 @@ export default function ServicesPage() {
 
   const [editing, setEditing] = useState<{ offering: CatalogueOffering; service: string } | null>(null);
   const [price, setPrice] = useState("");
+  // «يُحدد لاحقاً»: a price nobody has set yet, which is not a zero.
+  const [undetermined, setUndetermined] = useState(false);
   const [duration, setDuration] = useState(30);
   const [mode, setMode] = useState("instant");
   const [policy, setPolicy] = useState("pay_at_clinic");
@@ -58,6 +60,7 @@ export default function ServicesPage() {
     status: "active",
     category: "",
     price: "",
+    undetermined: false,
     doctor: "",
     branch: "",
     photo: null as File | null,
@@ -99,6 +102,7 @@ export default function ServicesPage() {
       status: "active",
       category: "",
       price: "",
+      undetermined: false,
       // A price belongs to a doctor's offering; with one doctor there is no question to ask.
       doctor: data.doctors.length === 1 ? data.doctors[0].id : "",
       branch: "",
@@ -119,7 +123,9 @@ export default function ServicesPage() {
     const minutes = Number(serviceForm.duration);
     if (!Number.isFinite(minutes) || minutes < 5 || minutes > 240) errors.default_duration_minutes = "المدة بين ٥ و٢٤٠ دقيقة.";
 
-    const price = serviceForm.price.trim() === "" ? null : Number(serviceForm.price);
+    // Three states, kept apart: a number, deliberately undetermined, or nothing typed.
+    const undetermined = serviceForm.undetermined;
+    const price = undetermined || serviceForm.price.trim() === "" ? null : Number(serviceForm.price);
     if (price !== null && (!Number.isFinite(price) || price < 0)) errors.price = "اكتب سعرًا رقميًا.";
     if (price !== null && serviceForm.doctor === "") errors.doctor = "اختر الطبيب الذي يُقدّم الخدمة، فالسعر سعره.";
 
@@ -162,14 +168,17 @@ export default function ServicesPage() {
         );
       }
 
-      if (price !== null) {
+      // The offering is written whenever the manager named a doctor: a price may be a
+      // number or deliberately undetermined, and both are a decision worth recording.
+      if (serviceForm.doctor !== "" && (price !== null || undetermined)) {
         await send(`providers/${providerId}/offerings`, "POST", {
           doctor_profile_id: serviceForm.doctor,
           provider_service_id: serviceId,
           branch_id: serviceForm.branch === "" ? null : serviceForm.branch,
           booking_mode: "instant",
           duration_minutes: Math.round(minutes),
-          price_minor: Math.round(price * 100),
+          price_minor: price === null ? null : Math.round(price * 100),
+          price_undetermined: undetermined,
         });
       }
 
@@ -210,7 +219,9 @@ export default function ServicesPage() {
   );
 
   const openPrice = (offering: CatalogueOffering, service: string) => {
-    setPrice(String(offering.priceMinor / 100));
+    // An undetermined price opens the field empty with its own tick on.
+    setUndetermined(offering.priceMinor === null);
+    setPrice(offering.priceMinor === null ? "" : String(offering.priceMinor / 100));
     setDuration(offering.durationMinutes);
     setMode(offering.bookingMode);
     setPolicy(offering.collectionPolicy);
@@ -220,9 +231,9 @@ export default function ServicesPage() {
   const savePrice = async () => {
     if (providerId === null || editing === null) return;
 
-    const minor = Math.round(Number(price === "" ? "0" : price) * 100);
+    const minor = undetermined ? null : Math.round(Number(price === "" ? "0" : price) * 100);
 
-    if (!Number.isFinite(minor) || minor < 0) {
+    if (minor !== null && (!Number.isFinite(minor) || minor < 0)) {
       toast("سعر غير صالح", "اكتب مبلغًا صحيحًا أو صفرًا.", "warning");
 
       return;
@@ -232,11 +243,16 @@ export default function ServicesPage() {
     try {
       await updateOffering(providerId, editing.offering.id, {
         price_minor: minor,
+        price_undetermined: undetermined,
         duration_minutes: duration,
         booking_mode: mode,
         collection_policy: policy,
       });
-      toast("حُفظ السعر", `${editing.service} · ${money(minor, editing.offering.currency)}`, "success");
+      toast(
+        "حُفظ السعر",
+        `${editing.service} · ${minor === null ? "يُحدد لاحقاً" : money(minor, editing.offering.currency)}`,
+        "success",
+      );
       setEditing(null);
       reload();
     } catch {
@@ -330,7 +346,7 @@ export default function ServicesPage() {
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
                             <span className="text-[12.5px] font-bold text-[var(--brand)]">
-                              {money(offering.priceMinor, offering.currency)}
+                              {priceText(offering.priceMinor, offering.currency)}
                             </span>
                             {canPrice ? (
                               <button
@@ -490,11 +506,21 @@ export default function ServicesPage() {
                 id="service-price"
                 className="input"
                 inputMode="decimal"
-                placeholder="اختياري"
+                placeholder={serviceForm.undetermined ? "يُحدد لاحقاً" : "اختياري"}
+                disabled={serviceForm.undetermined}
                 aria-invalid={serviceErrors.price !== undefined}
-                value={serviceForm.price}
+                value={serviceForm.undetermined ? "" : serviceForm.price}
                 onChange={(event) => setServiceForm({ ...serviceForm, price: event.target.value })}
               />
+              <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11.5px] font-semibold text-[#26332e]">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--brand)]"
+                  checked={serviceForm.undetermined}
+                  onChange={(event) => setServiceForm({ ...serviceForm, undetermined: event.target.checked })}
+                />
+                يُحدد لاحقاً
+              </label>
               {serviceErrors.price === undefined ? null : <p className="mt-1 text-[11px] text-[#a3432c]">{serviceErrors.price}</p>}
             </div>
             <div>

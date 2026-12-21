@@ -1,5 +1,5 @@
 import type { AppointmentStatus, PaymentMethod } from "./types";
-import { formatMoney, symbolFor, setActiveCurrency } from "./currency";
+import { formatMoney, priceLabel, symbolFor, setActiveCurrency } from "./currency";
 
 export { setActiveCurrency };
 
@@ -17,6 +17,11 @@ export const currencyLabel = (code: string): string => symbolFor(code);
  */
 export function money(minor: number, currency?: string): string {
   return formatMoney(minor, currency ?? "");
+}
+
+/** A price that may not be set yet: null reads «يُحدد لاحقاً», never a zero. */
+export function price(minor: number | null, currency?: string): string {
+  return priceLabel(minor, currency ?? "");
 }
 
 /** Today, said the way the centre's screens say it, in the centre's own timezone. */

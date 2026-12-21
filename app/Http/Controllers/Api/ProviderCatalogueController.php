@@ -142,7 +142,10 @@ final class ProviderCatalogueController extends Controller
             'provider_service_id' => ['required', 'uuid'],
             'booking_mode' => ['nullable', 'in:instant,approval'],
             'duration_minutes' => ['required', 'integer', 'min:5', 'max:480'],
-            'price_minor' => ['required', 'integer', 'min:0'],
+            // A price is either a number or deliberately not set yet - never both, and
+            // never a missing field standing in for either.
+            'price_minor' => ['required_without:price_undetermined', 'nullable', 'integer', 'min:0'],
+            'price_undetermined' => ['sometimes', 'boolean'],
             'currency' => ['nullable', 'string', 'size:3'],
             'collection_policy' => ['nullable', 'in:online_required,pay_at_clinic,either'],
             'status' => ['nullable', 'in:active,inactive'],
@@ -172,7 +175,8 @@ final class ProviderCatalogueController extends Controller
             'branch_id' => ['sometimes', 'nullable', 'uuid'],
             'booking_mode' => ['sometimes', 'in:instant,approval'],
             'duration_minutes' => ['sometimes', 'integer', 'min:5', 'max:480'],
-            'price_minor' => ['sometimes', 'integer', 'min:0'],
+            'price_minor' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'price_undetermined' => ['sometimes', 'boolean'],
             'currency' => ['sometimes', 'string', 'size:3'],
             'collection_policy' => ['sometimes', 'in:online_required,pay_at_clinic,either'],
             'status' => ['sometimes', 'in:active,inactive'],
