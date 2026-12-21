@@ -19,6 +19,7 @@ import { useMemo, useState } from "react";
 import { Avatar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
+import { RecordMoney } from "@/components/money";
 import { TODAY_LABEL } from "@/lib/data";
 import { canCollect } from "@/lib/permissions";
 import { money, time12 } from "@/lib/format";
@@ -321,45 +322,16 @@ export default function DeskPage() {
       </div>
 
       {collecting ? (
-        <CollectSheet appointment={scoped.find((item) => item.id === collecting)!} onClose={() => setCollecting(null)} />
+        <RecordMoney
+          visit={scoped.find((item) => item.id === collecting)!}
+          providerId={providerId ?? ""}
+          onClose={() => setCollecting(null)}
+          onDone={() => {
+            setCollecting(null);
+            reloadVisits();
+          }}
+        />
       ) : null}
-    </div>
-  );
-}
-
-/**
- * What the visit still owes. Recording the payment is the finance screen's work - it
- * owns the ledger - so this sheet stops at the number and says where money is recorded.
- */
-function CollectSheet({ appointment, onClose }: { appointment: Visit; onClose: () => void }) {
-  const due = appointment.dueMinor;
-  return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6">
-      <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-[460px] rounded-t-[26px] bg-white p-6 sm:rounded-[26px] sm:p-7">
-        <p className="section-label">تحصيل دفعة</p>
-        <h2 className="mt-1 text-[19px] font-bold text-[#0b2321]">{appointment.patientName}</h2>
-        <p className="mt-1 text-[12px] text-[#77837d]">
-          {appointment.doctorName} · {time12(appointment.time)} · {appointment.ref}
-        </p>
-        <div className="mt-4 rounded-2xl bg-[#f5f8f5] p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] text-[#66736d]">المستحق</span>
-            <span className="text-[24px] font-bold text-[#0b2321]">{money(due)}</span>
-          </div>
-        </div>
-        <div className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] p-3 text-[11.5px] leading-5 text-[#8a6a1f]">
-          تسجيل الدفعة من شاشة المالية، وهي التي تملك دفتر الحسابات. هذه النافذة تعرض المستحق فقط ولا تُسجّل شيئًا.
-        </div>
-        <div className="mt-5 flex gap-2.5">
-          <button type="button" onClick={onClose} className="btn btn-ghost flex-1">
-            إغلاق
-          </button>
-          <Link href="/app/finance" className="btn btn-primary flex-1">
-            الذهاب إلى المالية
-          </Link>
-        </div>
-      </div>
     </div>
   );
 }
