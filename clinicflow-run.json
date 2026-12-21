@@ -1,7 +1,7 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "new6.patch",
-  "commit_message": "The refusal tests get their own client",
+  "patch_file": "new7.patch",
+  "commit_message": "No code sent is no success, on every door",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
@@ -9,5 +9,5 @@
   "sweep_patches": true,
   "merge_main": false,
   "push_main": false,
-  "attempt": 380
+  "attempt": 381
 }
