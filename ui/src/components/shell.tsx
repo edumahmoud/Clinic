@@ -636,7 +636,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 {/* The line the centre wrote about itself. A centre that wrote none has no
                     line, and the row keeps its height either way. */}
                 {branding.slogan === null ? null : (
-                  <span className="hidden truncate text-[10.5px] font-medium text-[#7c8a84] sm:block">{branding.slogan}</span>
+                  <span className="block truncate text-[10px] font-medium text-[#7c8a84] sm:text-[10.5px]">{branding.slogan}</span>
                 )}
               </span>
             </Link>
