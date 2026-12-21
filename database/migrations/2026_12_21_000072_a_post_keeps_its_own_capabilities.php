@@ -29,20 +29,38 @@ return new class extends Migration
             $table->string('post', 32)->nullable()->after('job_title');
         });
 
-        // The title is how the centre wrote the post down: the screen stores «استقبال»
-        // and «كول سنتر» itself, and a manager who typed a title of their own keeps the
-        // desk unless it says otherwise.
-        DB::statement(<<<'SQL'
-            UPDATE provider_memberships
-            SET post = CASE
-                WHEN role = 'provider_supervisor' THEN 'supervisor'
-                WHEN role = 'doctor' THEN 'doctor'
-                WHEN role = 'accountant' THEN 'accountant'
-                WHEN role = 'booking_employee' AND (job_title LIKE '%كول%' OR LOWER(job_title) LIKE '%call%') THEN 'call_center'
-                WHEN role = 'booking_employee' THEN 'reception'
-                ELSE NULL
-            END
-        SQL);
+        // The post each member already holds, from the role they were given and the title
+        // the centre wrote down. The role lives on `provider_role_assignments`, not on the
+        // membership - reading it from the membership is a column that does not exist.
+        $members = DB::table('provider_memberships as m')
+            ->leftJoin('provider_role_assignments as r', function ($join): void {
+                $join->on('r.membership_id', '=', 'm.id')
+                    ->where('r.status', '=', 'active');
+            })
+            ->get(['m.id', 'm.job_title', 'r.role']);
+
+        foreach ($members as $member) {
+            /** @var array<string, mixed> $row */
+            $row = (array) $member;
+            $role = is_string($row['role'] ?? null) ? $row['role'] : '';
+            $title = is_string($row['job_title'] ?? null) ? $row['job_title'] : '';
+
+            $post = match ($role) {
+                'provider_supervisor' => 'supervisor',
+                'doctor' => 'doctor',
+                'accountant' => 'accountant',
+                'booking_employee' => (str_contains($title, 'كول') || stripos($title, 'call') !== false)
+                    ? 'call_center'
+                    : 'reception',
+                default => null,
+            };
+
+            if ($post === null) {
+                continue;
+            }
+
+            DB::table('provider_memberships')->where('id', (string) $row['id'])->update(['post' => $post]);
+        }
 
         Schema::table('provider_role_capabilities', function (Blueprint $table): void {
             $table->string('post', 32)->nullable()->after('role');
@@ -50,16 +68,26 @@ return new class extends Migration
 
         // A set the centre had already stored for the shared role was the desk's: the
         // call centre's own set is the code's default, which is what it carried before.
-        DB::statement(<<<'SQL'
-            UPDATE provider_role_capabilities
-            SET post = CASE role
-                WHEN 'provider_supervisor' THEN 'supervisor'
-                WHEN 'doctor' THEN 'doctor'
-                WHEN 'accountant' THEN 'accountant'
-                WHEN 'booking_employee' THEN 'reception'
-                ELSE NULL
-            END
-        SQL);
+        $stored = DB::table('provider_role_capabilities')->get(['id', 'role']);
+
+        foreach ($stored as $row) {
+            /** @var array<string, mixed> $line */
+            $line = (array) $row;
+
+            $post = match ((string) ($line['role'] ?? '')) {
+                'provider_supervisor' => 'supervisor',
+                'doctor' => 'doctor',
+                'accountant' => 'accountant',
+                'booking_employee' => 'reception',
+                default => null,
+            };
+
+            if ($post === null) {
+                continue;
+            }
+
+            DB::table('provider_role_capabilities')->where('id', (string) $line['id'])->update(['post' => $post]);
+        }
 
         Schema::table('provider_role_capabilities', function (Blueprint $table): void {
             // Two posts share a role and may hold the same capability, so the key is the
