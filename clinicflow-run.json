@@ -6,7 +6,8 @@
   "php_checks": false,
   "mobile_checks": false,
   "cleanup": false,
-  "sweep_patches": true,
-  "merge_main": true,
-  "attempt": 364
+  "sweep_patches": false,
+  "merge_main": false,
+  "push_main": true,
+  "attempt": 365
 }
