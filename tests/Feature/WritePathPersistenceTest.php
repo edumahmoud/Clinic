@@ -72,6 +72,7 @@ final class WritePathPersistenceTest extends TestCase
 
         $this->show('before: centre', 'providers', ['id' => $provider], ['name_ar', 'slogan', 'brand_color', 'secondary_color']);
         $this->patchJson("/api/v1/providers/{$provider}", [
+            'display_name' => 'مركز إتقان',
             'name_ar' => 'مركز إتقان',
             'slogan' => 'طب أسنان بلا عجلة',
             'brand_color' => '#579189',
@@ -145,6 +146,9 @@ final class WritePathPersistenceTest extends TestCase
             'role' => 'doctor',
             'preset' => 'doctor',
             'capabilities' => ['clinical', 'booking'],
+            // The clinic files the doctor under the number the syndicate gave them;
+            // that is what makes the doctor's own profile exist.
+            'syndicate_number' => 'SYN-9911',
         ])->assertCreated();
         $membership = (string) $added->json('membership_id');
 
@@ -152,8 +156,12 @@ final class WritePathPersistenceTest extends TestCase
         $doctorUser = (string) DB::table('provider_memberships')->where('id', $membership)->value('user_id');
         $this->show('after: doctor account', 'users', ['id' => $doctorUser], ['name', 'email']);
 
-        // The doctor's face: a row, and a public picture the patient app draws.
-        $this->postJson("/api/v1/providers/{$provider}/doctors/{$doctorUser}/photo", ['photo' => $this->png('face', 48)])
+        // The face hangs on the doctor's profile, which adding a doctor created.
+        $doctorProfile = (string) DB::table('doctor_profiles')->where('user_id', $doctorUser)->value('id');
+        $this->show('after: doctor profile', 'doctor_profiles', ['id' => $doctorProfile], ['user_id', 'verification_status']);
+        $this->makeAffiliation($provider, $doctorProfile);
+
+        $this->postJson("/api/v1/providers/{$provider}/doctors/{$doctorProfile}/photo", ['photo' => $this->png('face', 48)])
             ->assertOk();
         $this->assertNotNull($this->show('after: doctor photo', 'user_avatars', ['user_id' => $doctorUser], ['checksum', 'mime_type'])['checksum'] ?? null);
         $this->get("/api/v1/doctors/{$doctorUser}/photo")->assertOk();
@@ -192,7 +200,7 @@ final class WritePathPersistenceTest extends TestCase
         $memberUser = (string) DB::table('provider_memberships')->where('id', $membership)->value('user_id');
 
         $this->assertSame($before + 1, DB::table('provider_memberships')->where('provider_id', $provider)->count());
-        $this->show('after: member', 'provider_memberships', ['id' => $membership], ['status', 'role_summary']);
+        $this->show('after: member', 'provider_memberships', ['id' => $membership], ['status', 'user_id']);
         $this->show('after: member account', 'users', ['id' => $memberUser], ['name', 'email']);
 
         $roles = DB::table('provider_role_assignments')->where('membership_id', $membership)->pluck('role')->all();
@@ -208,13 +216,19 @@ final class WritePathPersistenceTest extends TestCase
     {
         $provider = $this->makeProvider();
         $this->authenticate($this->supervisorFor($provider));
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
         $doctor = $this->makeDoctorProfile();
         $this->makeAffiliation($provider, $doctor);
-        $branch = (string) $this->postJson("/api/v1/providers/{$provider}/branches", [
-            'code' => 'MAIN', 'name' => 'الفرع الرئيسي', 'city' => 'Cairo', 'timezone' => 'Africa/Cairo',
-        ])->assertCreated()->json('branch_id');
+        $this->makeOffering($provider, $branch, $doctor, $service);
 
-        fwrite(STDOUT, "\n  [db] before: schedule               doctor_schedules         ".json_encode(['count' => DB::table('doctor_schedules')->where('doctor_profile_id', $doctor)->count()]));
+        // Writing a doctor's week is the `staff` grant's work, so the writer holds it.
+        $writer = $this->makeUser();
+        $writerMembership = $this->makeMembership($provider, $writer);
+        $this->makeCapabilityGrant($provider, $writerMembership, 'staff');
+        $this->authenticate($writer);
+
+        fwrite(STDOUT, "\n  [db] before: schedule rules         doctor_schedule_rules    ".json_encode(['count' => DB::table('doctor_schedule_rules')->where('provider_id', $provider)->count()]));
 
         $this->putJson("/api/v1/providers/{$provider}/doctors/{$doctor}/availability", [
             'branch_id' => $branch,
@@ -225,7 +239,7 @@ final class WritePathPersistenceTest extends TestCase
             ],
         ])->assertOk();
 
-        $rules = DB::table('doctor_schedule_rules')->where('doctor_profile_id', $doctor)->count();
+        $rules = DB::table('doctor_schedule_rules')->where('provider_id', $provider)->count();
         fwrite(STDOUT, "\n  [db] after: schedule rules          doctor_schedule_rules    ".json_encode(['count' => $rules]));
         $this->assertSame(2, $rules);
 
@@ -244,7 +258,8 @@ final class WritePathPersistenceTest extends TestCase
         $this->assertSame('محمود رمضان', $this->show('after: account', 'users', ['id' => $user], ['name'])['name']);
 
         $this->postJson('/api/v1/auth/me/photo', ['photo' => $this->png('me', 40)])->assertOk();
-        $this->assertNotNull($this->show('after: account photo', 'user_photos', ['user_id' => $user], ['checksum', 'mime_type'])['checksum'] ?? null);
+        $photo = $this->show('after: account photo', 'user_photos', ['user_id' => $user], ['byte_size', 'mime_type', 'updated_at']);
+        $this->assertGreaterThan(0, (int) $photo['byte_size']);
 
         // What `auth/me` answers is what the header draws.
         $me = $this->getJson('/api/v1/auth/me')->assertOk();
@@ -253,7 +268,7 @@ final class WritePathPersistenceTest extends TestCase
         $this->get('/api/v1/auth/me/photo')->assertOk();
 
         $this->deleteJson('/api/v1/auth/me/photo')->assertOk();
-        $this->assertNull(DB::table('user_photos')->where('user_id', $user)->value('checksum'));
+        $this->assertSame(0, DB::table('user_photos')->where('user_id', $user)->count());
     }
 
     public function test_the_password_change_is_a_hash_that_signs_in(): void
@@ -298,6 +313,10 @@ final class WritePathPersistenceTest extends TestCase
         $after = $this->show('after: number', 'users', ['id' => $user], ['phone', 'phone_verified_at']);
         $this->assertSame(self::PATIENT, $after['phone']);
         $this->assertNotNull($after['phone_verified_at']);
+
+        // The guard still holds the account it resolved before the write; a fresh
+        // request is what the screen makes.
+        $this->app['auth']->forgetGuards();
         $this->getJson('/api/v1/auth/me/phone')->assertOk()->assertJsonPath('phone', self::PATIENT);
     }
 
