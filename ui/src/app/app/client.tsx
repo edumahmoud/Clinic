@@ -262,16 +262,7 @@ export default function DashboardPage() {
   return (
     <div className="page-enter">
       {/* The day opens on its numbers: no greeting, no date line, no strip about where the
-          figures come from. The one action the header carried - the reports - stays, on its
-          own, for the people the API lets read them. */}
-      {showMoney ? (
-        <div className="mb-3 flex items-center justify-end">
-          <Link href="/app/reports" className="btn btn-ghost btn-sm">
-            <Receipt size={15} /> التقارير
-          </Link>
-        </div>
-      ) : null}
-
+          figures come from, and no button left hanging from the row that carried them. */}
       {visitsState === "error" ? (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#f0d9d2] bg-[#fcece8] px-3 py-2 text-[11.5px] font-semibold text-[#a3432c]">
           <span>تعذّر تحميل مواعيد اليوم.</span>
