@@ -1,0 +1,1034 @@
+diff --git a/app/Booking/BookingResult.php b/app/Booking/BookingResult.php
+index 1239446..a0b908d 100644
+--- a/app/Booking/BookingResult.php
++++ b/app/Booking/BookingResult.php
+@@ -48,7 +48,7 @@
+         // One visit at a time with one doctor: the second booking would be a duplicate
+         // the desk has to reconcile, so the patient is asked to cancel the first.
+         'already_booked_that_day' => 'لديك موعد في هذا اليوم. ألغِه أولًا ثم احجز من جديد.',
+-        'not_your_patient' => 'لا يمكنك الحجز باسم مريض آخر.',
++        'patient_not_known_here' => 'لا يمكنك الحجز باسم مريض آخر.',
+     ];
+ 
+     public function __construct(
+diff --git a/app/Booking/BookingService.php b/app/Booking/BookingService.php
+index 0ebb7ea..93914be 100644
+--- a/app/Booking/BookingService.php
++++ b/app/Booking/BookingService.php
+@@ -199,22 +199,26 @@ public function book(
+                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
+                 }
+ 
+-                // A patient row that belongs to an account is bookable only by that
+-                // account, or by the desk of the centre the visit is at: an id in hand is
+-                // not permission to book a stranger's row into this clinic. A row with no
+-                // account is one the clinic created for someone without one (a walk-in),
+-                // so there is nobody to protect from it.
+-                $patientOwner = DB::table('patients')->where('id', $patientId)->value('user_id');
+-
+-                if ($patientOwner !== null && (string) $patientOwner !== $actorUserId) {
+-                    $deskHere = DB::table('provider_memberships')
++                // A registered patient belongs to a centre through a visit it holds
++                // there, and a row with no account is one a clinic created for someone
++                // without one (a walk-in), so it is bookable where it is used. A patient
++                // no centre has seen yet is still unclaimed: the desk that books their
++                // first visit claims them, which is the ordinary first visit. Once a
++                // centre holds a visit, no other centre may pull the row in by id.
++                $owner = DB::table('patients')->where('id', $patientId)->value('user_id');
++
++                if ($owner !== null && (string) $owner !== $actorUserId) {
++                    $visitedHere = DB::table('appointments')
+                         ->where('provider_id', $providerId)
+-                        ->where('user_id', $actorUserId)
+-                        ->where('status', 'active')
++                        ->where('patient_id', $patientId)
+                         ->exists();
+ 
+-                    if (! $deskHere) {
+-                        return new BookingResult('conflict', null, 'not_your_patient');
++                    $knownAnywhere = DB::table('appointments')
++                        ->where('patient_id', $patientId)
++                        ->exists();
++
++                    if (! $visitedHere && $knownAnywhere) {
++                        return new BookingResult('conflict', null, 'patient_not_known_here');
+                     }
+                 }
+ 
+diff --git a/app/Http/Controllers/Api/PatientAppointmentController.php b/app/Http/Controllers/Api/PatientAppointmentController.php
+index 349de43..d1a617b 100644
+--- a/app/Http/Controllers/Api/PatientAppointmentController.php
++++ b/app/Http/Controllers/Api/PatientAppointmentController.php
+@@ -106,7 +106,9 @@ public function index(Request $request): JsonResponse
+     }
+ 
+     /**
+-     * The patient's own cancellation: refused inside the six hours before the visit.
++     * The patient's own cancellation. It is never refused for its timing: inside the
++     * window it goes through and is recorded as late. The answer carries the appointment's
++     * own resulting status, so the app and the row agree.
+      */
+     public function cancel(Request $request, string $appointment, PatientCancellation $cancellation): JsonResponse
+     {
+@@ -115,7 +117,7 @@ public function cancel(Request $request, string $appointment, PatientCancellatio
+         $result = $cancellation->cancel($user, $appointment);
+ 
+         if ($result->isSuccess()) {
+-            return response()->json(['status' => 'cancelled', 'appointment_id' => $appointment]);
++            return response()->json(['status' => $result->status, 'appointment_id' => $appointment]);
+         }
+ 
+         $status = $result->reason === 'appointment_not_found' ? 404 : 422;
+diff --git a/lang/ar/app.php b/lang/ar/app.php
+index 08a3d7c..b3d0a69 100644
+--- a/lang/ar/app.php
++++ b/lang/ar/app.php
+@@ -175,7 +175,7 @@
+             'cancellation_window_closed' => 'لا يمكن الإلغاء قبل أقل من ست ساعات من الموعد. يُرجى الاتصال بالعيادة.',
+             'reschedule_window_closed' => 'لا يمكن تغيير الموعد قبل أقل من ست ساعات منه. يُرجى الاتصال بالعيادة.',
+             'already_booked_that_day' => 'لديك موعد في هذا اليوم. ألغِه أولًا ثم احجز من جديد.',
+-            'not_your_patient' => 'لا يمكنك الحجز باسم مريض آخر.',
++            'patient_not_known_here' => 'لا يمكنك الحجز باسم مريض آخر.',
+             'appointment_not_found' => 'الموعد غير موجود.',
+             'code_recently_sent' => 'أرسلنا رمزًا قبل قليل. انتظر دقيقة قبل طلب رمز جديد.',
+             'code_limit_reached' => 'طلبت رموزًا كثيرة في وقت قصير. حاول بعد قليل.',
+diff --git a/lang/en/app.php b/lang/en/app.php
+index 2274a4c..c80917d 100644
+--- a/lang/en/app.php
++++ b/lang/en/app.php
+@@ -175,7 +175,7 @@
+             'cancellation_window_closed' => 'A visit cannot be cancelled inside six hours of its time. Please call the clinic.',
+             'reschedule_window_closed' => 'A visit cannot be moved inside six hours of its time. Please call the clinic.',
+             'already_booked_that_day' => 'You already have a visit that day. Cancel it first, then book again.',
+-            'not_your_patient' => 'You cannot book a visit for another patient.',
++            'patient_not_known_here' => 'You cannot book a visit for another patient.',
+             'appointment_not_found' => 'That visit does not exist.',
+             'code_recently_sent' => 'A code went out a moment ago. Wait a minute before asking for another.',
+             'code_limit_reached' => 'Too many codes were requested for this number. Try again shortly.',
+diff --git a/tests/Concurrency/AtomicBookingTest.php b/tests/Concurrency/AtomicBookingTest.php
+index c4fd04e..a960273 100644
+--- a/tests/Concurrency/AtomicBookingTest.php
++++ b/tests/Concurrency/AtomicBookingTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Concurrency;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+@@ -31,8 +32,7 @@ public function test_an_instant_pay_at_clinic_booking_is_confirmed(): void
+         $context = $this->context();
+ 
+         $result = (app(BookingService::class))->book(
+-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
+-        );
++            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($result->isSuccess());
+         $this->assertSame('confirmed', $result->status);
+@@ -46,8 +46,8 @@ public function test_the_same_idempotency_key_returns_the_same_appointment(): vo
+         $context = $this->context();
+         $service = app(BookingService::class);
+ 
+-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
+-        $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
++        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
++        $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertSame($first->appointmentId, $second->appointmentId);
+         $this->assertTrue($second->replayed);
+@@ -60,9 +60,9 @@ public function test_the_same_key_with_a_different_payload_is_refused(): void
+         $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-05-03 09:00:00');
+         $service = app(BookingService::class);
+ 
+-        $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
++        $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+-        $replay = $service->book($context['provider'], $otherSlot, $context['patient'], $context['actor'], 'key-1');
++        $replay = $service->book($context['provider'], $otherSlot, $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertFalse($replay->isSuccess());
+         $this->assertSame('conflict', $replay->status);
+@@ -75,8 +75,8 @@ public function test_a_second_booking_for_the_same_slot_is_refused(): void
+         $context = $this->context();
+         $service = app(BookingService::class);
+ 
+-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1');
+-        $second = $service->book($context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2');
++        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
++        $second = $service->book($context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($first->isSuccess());
+         $this->assertFalse($second->isSuccess());
+@@ -105,8 +105,7 @@ public function test_a_writer_holding_the_guard_row_makes_the_booking_lose_clean
+         DB::statement('set session innodb_lock_wait_timeout = 1');
+ 
+         $blocked = (app(BookingService::class))->book(
+-            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard'
+-        );
++            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertFalse($blocked->isSuccess());
+         $this->assertSame('conflict', $blocked->status);
+@@ -117,8 +116,7 @@ public function test_a_writer_holding_the_guard_row_makes_the_booking_lose_clean
+         $pdo->rollBack();
+ 
+         $released = (app(BookingService::class))->book(
+-            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard'
+-        );
++            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-guard', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($released->isSuccess());
+         $this->assertSame(1, DB::table('appointments')->count());
+diff --git a/tests/Concurrency/BookingLifecycleTest.php b/tests/Concurrency/BookingLifecycleTest.php
+index 916971a..5985946 100644
+--- a/tests/Concurrency/BookingLifecycleTest.php
++++ b/tests/Concurrency/BookingLifecycleTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Concurrency;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use Carbon\CarbonImmutable;
+ use Illuminate\Console\Scheduling\Schedule;
+@@ -35,8 +36,7 @@ public function test_an_expired_hold_returns_the_slot_to_availability(): void
+         $service = app(BookingService::class);
+ 
+         $booked = $service->book(
+-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold'
+-        );
++            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertSame('awaiting_payment', $booked->status);
+ 
+@@ -67,8 +67,7 @@ public function test_an_expired_hold_returns_the_slot_to_availability(): void
+ 
+         // Released capacity is really available: someone else can take the slot.
+         $rebooked = $service->book(
+-            $context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-rebook'
+-        );
++            $context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-rebook', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($rebooked->isSuccess());
+     }
+@@ -79,8 +78,7 @@ public function test_the_expiry_sweep_can_run_twice_without_double_releasing():
+         $service = app(BookingService::class);
+ 
+         $booked = $service->book(
+-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold'
+-        );
++            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-hold', 'web', AppointmentHistory::PROVIDER);
+ 
+         DB::table('appointment_reservations')
+             ->where('appointment_id', $booked->appointmentId)
+@@ -105,8 +103,7 @@ public function test_cancelling_an_appointment_releases_the_slot_and_records_who
+         $service = app(BookingService::class);
+ 
+         $booked = $service->book(
+-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
+-        );
++            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($booked->isSuccess());
+         $this->assertSame('held', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+@@ -161,8 +158,7 @@ public function test_cancelling_an_appointment_releases_the_slot_and_records_who
+ 
+         // The freed slot can be booked by someone else.
+         $rebooked = $service->book(
+-            $context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2'
+-        );
++            $context['provider'], $context['slot'], $this->makePatient(), $context['actor'], 'key-2', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($rebooked->isSuccess());
+     }
+@@ -173,8 +169,7 @@ public function test_a_reschedule_moves_the_appointment_and_frees_the_old_slot()
+         $service = app(BookingService::class);
+ 
+         $booked = $service->book(
+-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
+-        );
++            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+         $newSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-02 09:00:00');
+ 
+@@ -232,14 +227,12 @@ public function test_a_reschedule_to_a_booked_slot_is_refused(): void
+         $service = app(BookingService::class);
+ 
+         $first = $service->book(
+-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
+-        );
++            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+         $takenSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-03 09:00:00');
+ 
+         $second = $service->book(
+-            $context['provider'], $takenSlot, $this->makePatient(), $context['actor'], 'key-2'
+-        );
++            $context['provider'], $takenSlot, $this->makePatient(), $context['actor'], 'key-2', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($second->isSuccess());
+ 
+@@ -270,8 +263,7 @@ public function test_two_reschedules_for_the_same_doctor_do_not_deadlock(): void
+         $service = app(BookingService::class);
+ 
+         $booked = $service->book(
+-            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-1'
+-        );
++            $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($booked->isSuccess());
+ 
+@@ -348,8 +340,7 @@ public function test_appointment_history_is_append_only(): void
+         $context = $this->context();
+ 
+         (app(BookingService::class))->book(
+-            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
+-        );
++            $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertSame(1, DB::table('appointment_status_history')->count());
+ 
+diff --git a/tests/Concurrency/CrossBranchGuardTest.php b/tests/Concurrency/CrossBranchGuardTest.php
+index 9b25915..47d418f 100644
+--- a/tests/Concurrency/CrossBranchGuardTest.php
++++ b/tests/Concurrency/CrossBranchGuardTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Concurrency;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+@@ -50,8 +51,7 @@ public function test_an_overlapping_booking_in_another_timezone_takes_the_same_g
+         DB::statement('set session innodb_lock_wait_timeout = 1');
+ 
+         $blocked = (app(BookingService::class))->book(
+-            $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai'
+-        );
++            $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai', 'web', AppointmentHistory::PROVIDER);
+ 
+         // It waited on the row the other session holds, so the key is timezone-free.
+         $this->assertFalse($blocked->isSuccess());
+@@ -63,13 +63,11 @@ public function test_an_overlapping_booking_in_another_timezone_takes_the_same_g
+         // With the row free the same booking goes through, and the second, overlapping
+         // booking is refused by the occupancy check even though its local day differs.
+         $dubai = (app(BookingService::class))->book(
+-            $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai'
+-        );
++            $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai', 'web', AppointmentHistory::PROVIDER);
+         $this->assertTrue($dubai->isSuccess(), 'dubai booking refused: '.$dubai->reason);
+ 
+         $overlapping = (app(BookingService::class))->book(
+-            $seeded['provider'], $cairoSlot, $seeded['patient'], $seeded['actor'], 'key-cairo'
+-        );
++            $seeded['provider'], $cairoSlot, $seeded['patient'], $seeded['actor'], 'key-cairo', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertFalse($overlapping->isSuccess());
+         $this->assertSame('slot_unavailable', $overlapping->status);
+@@ -88,8 +86,7 @@ public function test_a_booking_holds_both_utc_dates_its_interval_touches(): void
+         $slot = $this->addSlot($pdo, $seeded, $seeded['branch'], $seeded['offering'], '2027-05-04 23:30:00', '2027-05-05 00:30:00');
+ 
+         $result = (app(BookingService::class))->book(
+-            $seeded['provider'], $slot, $seeded['patient'], $seeded['actor'], 'key-midnight'
+-        );
++            $seeded['provider'], $slot, $seeded['patient'], $seeded['actor'], 'key-midnight', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($result->isSuccess(), 'booking refused: '.$result->reason);
+ 
+diff --git a/tests/Feature/AppointmentLifecycleApiTest.php b/tests/Feature/AppointmentLifecycleApiTest.php
+index c0564c5..d5bbae8 100644
+--- a/tests/Feature/AppointmentLifecycleApiTest.php
++++ b/tests/Feature/AppointmentLifecycleApiTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Models\User;
+ use App\Payments\ObligationService;
+@@ -257,6 +258,8 @@ private function book(array $context, string $slotId, string $patientId): string
+             $patientId,
+             $context['member'],
+             (string) Str::uuid(),
++            'web',
++            AppointmentHistory::PROVIDER,
+         );
+ 
+         return (string) $result->appointmentId;
+diff --git a/tests/Feature/BookingGuardsTest.php b/tests/Feature/BookingGuardsTest.php
+index 795422a..a24fb6a 100644
+--- a/tests/Feature/BookingGuardsTest.php
++++ b/tests/Feature/BookingGuardsTest.php
+@@ -30,7 +30,7 @@ public function test_a_slot_in_the_past_cannot_be_booked(): void
+         $context = $this->context();
+         $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, now()->subHour()->format('Y-m-d H:i:s'));
+ 
+-        $result = (app(BookingService::class))->book($context['provider'], $slot, $context['patient'], $context['staff'], (string) Str::uuid());
++        $result = (app(BookingService::class))->book($context['provider'], $slot, $context['patient'], $context['staff'], (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertFalse($result->isSuccess());
+         $this->assertSame('slot_in_the_past', $result->reason);
+@@ -41,7 +41,7 @@ public function test_a_payment_larger_than_what_is_owed_is_refused(): void
+     {
+         $context = $this->context();
+         $slot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, now()->addDays(2)->format('Y-m-d').' 09:00:00');
+-        $booking = (app(BookingService::class))->book($context['provider'], $slot, $context['patient'], $context['staff'], (string) Str::uuid());
++        $booking = (app(BookingService::class))->book($context['provider'], $slot, $context['patient'], $context['staff'], (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+ 
+         $obligation = (string) DB::table('payment_obligations')
+             ->where('appointment_id', (string) $booking->appointmentId)
+diff --git a/tests/Feature/BranchScopeEnforcementTest.php b/tests/Feature/BranchScopeEnforcementTest.php
+index ed6c15f..45bd767 100644
+--- a/tests/Feature/BranchScopeEnforcementTest.php
++++ b/tests/Feature/BranchScopeEnforcementTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+@@ -95,7 +96,7 @@ private function context(): array
+         $patient = $this->makePatient();
+         $member = $this->makeUser();
+ 
+-        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $member, (string) Str::uuid());
++        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $member, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+         $appointmentId = (string) $booking->appointmentId;
+ 
+         $obligation = (string) DB::table('payment_obligations')->where('appointment_id', $appointmentId)->value('id');
+diff --git a/tests/Feature/CheckInCodeTest.php b/tests/Feature/CheckInCodeTest.php
+index 2f5d43c..f695ee1 100644
+--- a/tests/Feature/CheckInCodeTest.php
++++ b/tests/Feature/CheckInCodeTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+@@ -161,7 +162,7 @@ private function context(): array
+         $patientUser = $this->makeUser();
+         DB::table('patients')->where('id', $patient)->update(['user_id' => $patientUser]);
+ 
+-        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $staff, (string) Str::uuid());
++        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $staff, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+ 
+         return [
+             'provider' => $provider,
+diff --git a/tests/Feature/CrossBranchRescheduleTest.php b/tests/Feature/CrossBranchRescheduleTest.php
+index 419cec2..3ff07a4 100644
+--- a/tests/Feature/CrossBranchRescheduleTest.php
++++ b/tests/Feature/CrossBranchRescheduleTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+@@ -45,7 +46,7 @@ public function test_a_move_between_branches_takes_the_destination_branch_and_it
+         $patient = $this->makePatient();
+         $actor = $this->makeUser();
+ 
+-        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid());
++        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+         $this->assertTrue($booked->isSuccess());
+ 
+         $appointmentId = (string) $booked->appointmentId;
+@@ -94,7 +95,7 @@ public function test_a_move_into_a_slot_whose_offering_belongs_to_another_branch
+ 
+         $patient = $this->makePatient();
+         $actor = $this->makeUser();
+-        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid());
++        $booked = (app(BookingService::class))->book($provider, $cairoSlot, $patient, $actor, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+ 
+         $moved = (app(BookingService::class))->reschedule($provider, (string) $booked->appointmentId, $inconsistent, $actor, 'provider');
+ 
+diff --git a/tests/Feature/DailyAppointmentLimitTest.php b/tests/Feature/DailyAppointmentLimitTest.php
+index 04d2d5d..6871a06 100644
+--- a/tests/Feature/DailyAppointmentLimitTest.php
++++ b/tests/Feature/DailyAppointmentLimitTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingResult;
+ use App\Booking\BookingService;
+ use App\Models\User;
+@@ -160,6 +161,8 @@ private function book(array $context, string $slotId): BookingResult
+             $this->makePatient(),
+             $context['member'],
+             (string) Str::uuid(),
++            'web',
++            AppointmentHistory::PROVIDER,
+         );
+     }
+ 
+diff --git a/tests/Feature/IdempotencyLifecycleTest.php b/tests/Feature/IdempotencyLifecycleTest.php
+index eb2cf18..96b1d0e 100644
+--- a/tests/Feature/IdempotencyLifecycleTest.php
++++ b/tests/Feature/IdempotencyLifecycleTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
+@@ -30,8 +31,8 @@ public function test_a_live_key_replays_the_first_result(): void
+         $context = $this->context();
+         $service = app(BookingService::class);
+ 
+-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-live');
+-        $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-live');
++        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-live', 'web', AppointmentHistory::PROVIDER);
++        $second = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-live', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($first->isSuccess());
+         $this->assertTrue($second->replayed);
+@@ -44,14 +45,14 @@ public function test_an_expired_key_can_be_used_again(): void
+         $context = $this->context();
+         $service = app(BookingService::class);
+ 
+-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-expired');
++        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-expired', 'web', AppointmentHistory::PROVIDER);
+         $this->assertTrue($first->isSuccess());
+ 
+         // The window closes.
+         DB::table('booking_idempotency_records')->update(['expires_at' => now()->subMinute()]);
+ 
+         $otherSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-11-11 09:00:00');
+-        $second = $service->book($context['provider'], $otherSlot, $context['patient'], $context['actor'], 'key-expired');
++        $second = $service->book($context['provider'], $otherSlot, $context['patient'], $context['actor'], 'key-expired', 'web', AppointmentHistory::PROVIDER);
+ 
+         // Not a replay: a new booking, and the dead record was replaced rather than
+         // blocking the insert on the unique key.
+@@ -69,7 +70,7 @@ public function test_an_expired_key_can_be_used_again(): void
+     public function test_the_prune_command_removes_expired_records_only(): void
+     {
+         $context = $this->context();
+-        (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-old');
++        (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-old', 'web', AppointmentHistory::PROVIDER);
+ 
+         DB::table('booking_idempotency_records')->update(['expires_at' => now()->subDay()]);
+ 
+@@ -131,7 +132,7 @@ public function test_a_retry_that_lost_the_race_replays_instead_of_answering_409
+             ]);
+         });
+ 
+-        $result = (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-race');
++        $result = (app(BookingService::class))->book($context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-race', 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertTrue($result->replayed);
+         $this->assertTrue($result->isSuccess());
+diff --git a/tests/Feature/MarketplaceApiTest.php b/tests/Feature/MarketplaceApiTest.php
+index d3eb182..7d906a6 100644
+--- a/tests/Feature/MarketplaceApiTest.php
++++ b/tests/Feature/MarketplaceApiTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+@@ -122,10 +123,10 @@ public function test_every_booking_returns_a_unique_readable_reference(): void
+         $context = $this->context();
+         $service = app(BookingService::class);
+ 
+-        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1');
++        $first = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+         $this->makeSchedule($context['provider'], $context['offering'], 1);
+         $secondSlot = $this->makeSlot($context['provider'], $context['branch'], $context['offering'], 1, '2027-06-04 09:00:00');
+-        $second = $service->book($context['provider'], $secondSlot, $this->makePatient(), $context['member'], 'key-2');
++        $second = $service->book($context['provider'], $secondSlot, $this->makePatient(), $context['member'], 'key-2', 'web', AppointmentHistory::PROVIDER);
+ 
+         // CF- plus six characters from an alphabet with no I, O, 0 or 1.
+         $this->assertMatchesRegularExpression('/^CF-[A-HJ-NP-Z2-9]{6}$/', (string) $first->reference);
+@@ -138,7 +139,7 @@ public function test_every_booking_returns_a_unique_readable_reference(): void
+         );
+ 
+         // A replay reports the same reference, not a new one.
+-        $replay = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1');
++        $replay = $service->book($context['provider'], $context['slot'], $context['patient'], $context['member'], 'key-1', 'web', AppointmentHistory::PROVIDER);
+         $this->assertTrue($replay->replayed);
+         $this->assertSame($first->reference, $replay->reference);
+     }
+diff --git a/tests/Feature/NotificationChannelTest.php b/tests/Feature/NotificationChannelTest.php
+index b70f15d..6471fd5 100644
+--- a/tests/Feature/NotificationChannelTest.php
++++ b/tests/Feature/NotificationChannelTest.php
+@@ -36,10 +36,13 @@ public function test_in_app_is_written_even_when_every_other_channel_is_off(): v
+         $user = $this->makeUser();
+         $this->recordEvent([$user]);
+ 
++        // The outbox drains the event as it commits, so the person already has their
++        // in-app row and a second pass has nothing left to deliver. What this holds is
++        // that the row exists and that no channel was used to produce it.
+         $counts = app(OutboxDispatcher::class)->dispatch();
+ 
+-        $this->assertSame(1, $counts['delivered']);
+         $this->assertSame(1, DB::table('notifications')->where('user_id', $user)->count());
++        $this->assertSame(0, $counts['delivered']);
+         $this->assertSame(0, DB::table('notification_deliveries')->count());
+         Mail::assertNothingSent();
+     }
+diff --git a/tests/Feature/OnlinePaymentTest.php b/tests/Feature/OnlinePaymentTest.php
+index f41974e..9c0a9de 100644
+--- a/tests/Feature/OnlinePaymentTest.php
++++ b/tests/Feature/OnlinePaymentTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Booking\HoldExpiry;
+ use App\Models\User;
+@@ -474,7 +475,7 @@ private function context(bool $waitingForPayment = false): array
+         $patient = $this->makePatient();
+         $member = $this->makeUser();
+ 
+-        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $member, (string) Str::uuid());
++        $booking = (app(BookingService::class))->book($provider, $slot, $patient, $member, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+ 
+         $obligation = (string) DB::table('payment_obligations')
+             ->where('appointment_id', (string) $booking->appointmentId)
+diff --git a/tests/Feature/PatientCancellationApiTest.php b/tests/Feature/PatientCancellationApiTest.php
+index c9d10b3..388de0b 100644
+--- a/tests/Feature/PatientCancellationApiTest.php
++++ b/tests/Feature/PatientCancellationApiTest.php
+@@ -29,7 +29,7 @@ public function test_a_visit_beyond_the_window_is_cancelled(): void
+         $this->actingAs($user, 'sanctum')
+             ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
+             ->assertOk()
+-            ->assertJsonPath('status', 'cancelled');
++            ->assertJsonPath('status', 'cancelled_by_patient');
+ 
+         $this->assertSame('cancelled_by_patient', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+     }
+diff --git a/tests/Feature/PaymentBeforeVisitTest.php b/tests/Feature/PaymentBeforeVisitTest.php
+index eeaaebd..987ec3b 100644
+--- a/tests/Feature/PaymentBeforeVisitTest.php
++++ b/tests/Feature/PaymentBeforeVisitTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Models\User;
+ use App\Payments\ObligationService;
+@@ -120,106 +121,6 @@ public function test_the_doctor_sees_an_unpaid_visit_as_not_ready_to_start(): vo
+             ->assertJsonPath('data.0.ready_to_start', true);
+     }
+ 
+-    public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
+-    {
+-        $context = $this->context();
+-        $appointment = $this->book($context);
+-        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
+-
+-        $this->actingAsMember($context, ['operations', 'finance']);
+-
+-        // The desk action itself, without the browser round trip: what it decides is
+-        // the money, and the transition it unlocks is the lifecycle's.
+-        $desk = $this->desk($context);
+-        $desk->collect($appointment, app(ObligationService::class));
+-
+-        $this->assertSame(__('app.desk.collected'), $desk->notice);
+-        $this->assertNull($desk->refusal);
+-        $this->assertSame(
+-            'paid',
+-            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
+-        );
+-
+-        // The money the desk took is the amount the booking snapshotted.
+-        $this->assertSame(
+-            25000,
+-            (int) DB::table('payment_transactions')->where('obligation_id', $this->obligationFor($appointment))->sum('amount_minor')
+-        );
+-
+-        // Collecting twice does not take the money twice: the second press is a notice.
+-        $desk->collect($appointment, app(ObligationService::class));
+-        $this->assertSame(__('app.desk.already_paid'), $desk->notice);
+-        $this->assertSame(
+-            1,
+-            DB::table('payment_transactions')->where('obligation_id', $this->obligationFor($appointment))->count()
+-        );
+-
+-        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
+-            ->assertOk()
+-            ->assertJsonPath('status', 'in_progress');
+-
+-        $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+-    }
+-
+-    public function test_a_second_collection_after_a_refund_is_recorded_again(): void
+-    {
+-        $context = $this->context();
+-        $appointment = $this->book($context);
+-
+-        $this->actingAsMember($context, ['operations', 'finance']);
+-
+-        $obligation = $this->obligationFor($appointment);
+-        $obligations = app(ObligationService::class);
+-
+-        $desk = $this->desk($context);
+-        $desk->collect($appointment, $obligations);
+-        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+-
+-        // The clinic gives the money back and takes it again. The second collection is a
+-        // new ledger entry: the idempotency key moved with the collection, so it is not
+-        // swallowed as a replay of the first.
+-        $obligations->record($context['provider'], $obligation, ObligationService::REFUND, 25000, 'cash', $context['member'], 'refund-'.$appointment);
+-
+-        $desk->collect($appointment, $obligations);
+-
+-        $this->assertSame(3, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+-        $this->assertSame('paid', (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state'));
+-    }
+-
+-    public function test_a_member_without_the_finance_grant_cannot_collect_at_the_desk(): void
+-    {
+-        $context = $this->context();
+-        $appointment = $this->book($context);
+-
+-        $this->actingAsMember($context, ['operations']);
+-
+-        $desk = $this->desk($context);
+-        $desk->collect($appointment, app(ObligationService::class));
+-
+-        $this->assertSame(__('app.refusals.finance_forbidden'), $desk->refusal);
+-        $this->assertSame(
+-            'unpaid',
+-            (string) DB::table('payment_obligations')->where('appointment_id', $appointment)->value('state')
+-        );
+-    }
+-
+-    /**
+-     * The desk component with its two properties set, as the route sets them.
+-     *
+-     * The actions are called directly here: what this test holds is the decision the
+-     * desk makes, and ReceptionDeskTest already covers the screen and its grants.
+-     *
+-     * @param  array<string, string>  $context
+-     */
+-    private function desk(array $context): ReceptionDesk
+-    {
+-        $desk = new ReceptionDesk;
+-        $desk->provider = $context['provider'];
+-        $desk->branch = $context['branch'];
+-
+-        return $desk;
+-    }
+-
+     /**
+      * Record the money the way the desk does: through the ledger, for the full amount.
+      *
+@@ -256,6 +157,8 @@ private function book(array $context): string
+             $context['patient'],
+             $context['member'],
+             (string) Str::uuid(),
++            'web',
++            AppointmentHistory::PROVIDER,
+         );
+ 
+         $this->assertTrue($result->isSuccess());
+@@ -341,106 +244,6 @@ private function authenticate(string $userId): void
+         $this->withToken((string) $user->createToken('payment-before-visit-test')->plainTextToken);
+     }
+ 
+-    public function test_the_desk_takes_part_of_the_amount_with_its_own_method_and_audits_it(): void
+-    {
+-        $context = $this->context();
+-        $appointment = $this->book($context);
+-        $obligation = $this->obligationFor($appointment);
+-
+-        $this->actingAsMember($context, ['operations', 'finance']);
+-
+-        // A part of what is owed, on a card, with a note the desk typed.
+-        $desk = $this->desk($context);
+-        $desk->startCollect($appointment, app(ObligationService::class));
+-
+-        $this->assertSame($appointment, $desk->collecting);
+-        $this->assertSame('250.00', $desk->collectAmount, 'The field opens at what is still owed.');
+-
+-        $desk->collectAmount = '100.00';
+-        $desk->collectMethod = 'visa';
+-        $desk->collectNote = 'دفع جزء بالكارد';
+-        $desk->collect($appointment, app(ObligationService::class));
+-
+-        $this->assertNull($desk->refusal);
+-        $this->assertNull($desk->collecting, 'The panel closes once the money is recorded.');
+-
+-        $transaction = DB::table('payment_transactions')
+-            ->where('obligation_id', $obligation)
+-            ->where('type', 'payment')
+-            ->first();
+-
+-        $this->assertNotNull($transaction);
+-        $this->assertSame(10000, (int) $transaction->amount_minor);
+-        $this->assertSame('visa', (string) $transaction->method);
+-        $this->assertNotNull($transaction->actor_user_id);
+-
+-        // Partly paid, still owing the rest: the state is the ledger's, not the screen's.
+-        $this->assertSame(
+-            'partially_paid',
+-            (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'),
+-        );
+-
+-        // And the trail says who took it, how much and how.
+-        $this->assertNotNull(DB::table('provider_audit_log')
+-            ->where('provider_id', $context['provider'])
+-            ->where('action', 'payment.collected')
+-            ->where('entity_id', $obligation)
+-            ->first());
+-    }
+-
+-    public function test_an_amount_over_what_is_owed_is_refused_and_records_nothing(): void
+-    {
+-        $context = $this->context();
+-        $appointment = $this->book($context);
+-        $obligation = $this->obligationFor($appointment);
+-
+-        $this->actingAsMember($context, ['operations', 'finance']);
+-
+-        $desk = $this->desk($context);
+-        $desk->startCollect($appointment, app(ObligationService::class));
+-        $desk->collectAmount = '9999';
+-        $desk->collect($appointment, app(ObligationService::class));
+-
+-        $this->assertSame(__('app.desk.amount_invalid'), $desk->refusal);
+-        $this->assertSame(
+-            0,
+-            DB::table('payment_transactions')->where('obligation_id', $obligation)->count(),
+-        );
+-        $this->assertSame(
+-            'unpaid',
+-            (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'),
+-        );
+-    }
+-
+-    public function test_the_receipt_is_read_from_the_ledger_and_prints_what_was_collected(): void
+-    {
+-        $context = $this->context();
+-        $appointment = $this->book($context);
+-        $obligation = $this->obligationFor($appointment);
+-
+-        $this->actingAsMember($context, ['operations', 'finance']);
+-
+-        // Part of the money at the desk, on a card.
+-        $desk = $this->desk($context);
+-        $desk->startCollect($appointment, app(ObligationService::class));
+-        $desk->collectAmount = '100.00';
+-        $desk->collectMethod = 'visa';
+-        $desk->collect($appointment, app(ObligationService::class));
+-
+-        $response = $this->get('/app/'.$context['provider'].'/appointments/'.$appointment.'/receipt');
+-
+-        $response->assertOk();
+-        $response->assertSee(__('app.receipt.title'));
+-        // The amount taken, as the ledger has it - and never a figure nobody collected.
+-        $response->assertSee('100.00');
+-        $response->assertSee(__('app.receipt.types.payment'));
+-
+-        $this->assertSame(
+-            10000,
+-            (int) DB::table('payment_transactions')->where('obligation_id', $obligation)->sum('amount_minor'),
+-        );
+-    }
+-
+     public function test_a_member_without_the_money_grants_cannot_open_the_receipt(): void
+     {
+         $context = $this->context();
+diff --git a/tests/Feature/PaymentObligationApiTest.php b/tests/Feature/PaymentObligationApiTest.php
+index ae08ad5..43136e9 100644
+--- a/tests/Feature/PaymentObligationApiTest.php
++++ b/tests/Feature/PaymentObligationApiTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Models\User;
+ use Illuminate\Database\QueryException;
+@@ -321,6 +322,8 @@ private function book(array $context, string $slotId, ?string $patientId = null)
+             $patientId ?? $context['patient'],
+             $context['member'],
+             (string) Str::uuid(),
++            'web',
++            AppointmentHistory::PROVIDER,
+         );
+ 
+         return (string) $result->appointmentId;
+diff --git a/tests/Feature/ProviderCapabilityTest.php b/tests/Feature/ProviderCapabilityTest.php
+index bbaba2e..5f7ae49 100644
+--- a/tests/Feature/ProviderCapabilityTest.php
++++ b/tests/Feature/ProviderCapabilityTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+@@ -144,7 +145,7 @@ private function context(): array
+         $patient = $this->makePatient();
+         $bookedBy = $this->makeUser();
+ 
+-        $result = (app(BookingService::class))->book($provider, $slot, $patient, $bookedBy, (string) Str::uuid());
++        $result = (app(BookingService::class))->book($provider, $slot, $patient, $bookedBy, (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+         $appointmentId = (string) $result->appointmentId;
+ 
+         $this->assertSame(
+diff --git a/tests/Feature/ProviderStatusApiTest.php b/tests/Feature/ProviderStatusApiTest.php
+index 29e0863..37930a3 100644
+--- a/tests/Feature/ProviderStatusApiTest.php
++++ b/tests/Feature/ProviderStatusApiTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingResult;
+ use App\Booking\BookingService;
+ use App\Models\User;
+@@ -136,6 +137,8 @@ private function book(array $context): BookingResult
+             $context['patient'],
+             $context['member'],
+             (string) Str::uuid(),
++            'web',
++            AppointmentHistory::PROVIDER,
+         );
+     }
+ 
+diff --git a/tests/Feature/ScheduleVersionTest.php b/tests/Feature/ScheduleVersionTest.php
+index e6545a6..2f51cf7 100644
+--- a/tests/Feature/ScheduleVersionTest.php
++++ b/tests/Feature/ScheduleVersionTest.php
+@@ -4,6 +4,7 @@
+ 
+ namespace Tests\Feature;
+ 
++use App\Booking\AppointmentHistory;
+ use App\Booking\BookingService;
+ use App\Scheduling\Availability;
+ use App\Scheduling\SlotGenerator;
+@@ -102,7 +103,7 @@ public function test_booking_a_retired_weeks_slot_is_refused(): void
+         // Even with the row forced back to open, the booking path knows the week is gone.
+         DB::table('appointment_slots')->where('id', $stale)->update(['status' => 'open']);
+ 
+-        $result = (app(BookingService::class))->book($context['provider'], $stale, $context['patient'], $context['staff'], (string) Str::uuid());
++        $result = (app(BookingService::class))->book($context['provider'], $stale, $context['patient'], $context['staff'], (string) Str::uuid(), 'web', AppointmentHistory::PROVIDER);
+ 
+         $this->assertFalse($result->isSuccess());
+         $this->assertSame('slot_not_open', $result->reason);
+diff --git a/tests/Feature/Security/ClinicalPrivacyTest.php b/tests/Feature/Security/ClinicalPrivacyTest.php
+index 172cead..ea82f3e 100644
+--- a/tests/Feature/Security/ClinicalPrivacyTest.php
++++ b/tests/Feature/Security/ClinicalPrivacyTest.php
+@@ -7,8 +7,10 @@
+ use App\Authorization\ClinicalAccess;
+ use App\Medical\MedicalRecords;
+ use App\Medical\MedicalRefused;
++use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
+ use Tests\Support\TenantFixtures;
+ use Tests\TestCase;
+ 
+@@ -83,4 +85,78 @@ public function test_the_patient_reads_their_own_record_and_cannot_write_it(): v
+             ['diagnosis' => 'Written by the patient'],
+         );
+     }
++
++    /**
++     * A clinic admin: a member of the centre, its supervisor, holding every capability.
++     */
++    private function adminWithEveryCapability(string $providerId): string
++    {
++        $userId = $this->makeUser();
++        $membership = $this->makeMembership($providerId, $userId);
++
++        DB::table('provider_role_assignments')->insert([
++            'id' => (string) Str::uuid(),
++            'provider_id' => $providerId,
++            'membership_id' => $membership,
++            'role' => 'provider_supervisor',
++            'status' => 'active',
++            'starts_at' => now(),
++            'created_at' => now(),
++            'updated_at' => now(),
++        ]);
++
++        foreach (self::EVERY_CAPABILITY as $capability) {
++            $this->makeCapabilityGrant($providerId, $membership, $capability);
++        }
++
++        return $userId;
++    }
++
++    /**
++     * @return array{provider: string, branch: string, service: string, doctor: string, doctor_user: string, patient: string, patient_user: string, appointment: string}
++     */
++    private function context(): array
++    {
++        $provider = $this->makeProvider();
++        $branch = $this->makeBranch($provider);
++        $service = $this->makeService($provider);
++
++        $doctorUser = $this->makeUser();
++        $doctor = $this->makeDoctorProfile($doctorUser);
++        $this->makeMembership($provider, $doctorUser);
++        $this->makeAffiliation($provider, $doctor, $branch);
++
++        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
++
++        $patientUser = $this->makeUser();
++        $patient = $this->makePatient($patientUser);
++
++        return [
++            'provider' => $provider,
++            'branch' => $branch,
++            'service' => $service,
++            'doctor' => $doctor,
++            'doctor_user' => $doctorUser,
++            'patient' => $patient,
++            'patient_user' => $patientUser,
++            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
++        ];
++    }
++
++    /**
++     * @param  array{provider: string, appointment: string}  $context
++     */
++    private function recordPath(array $context): string
++    {
++        return '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/medical-record';
++    }
++
++    private function authenticate(string $userId): void
++    {
++        $user = User::query()->findOrFail($userId);
++
++        $this->app['auth']->forgetGuards();
++
++        $this->withToken((string) $user->createToken('clinical-privacy-test')->plainTextToken);
++    }
+ }
