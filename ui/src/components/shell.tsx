@@ -503,6 +503,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <X size={18} />
             </button>
           </div>
+
+          {isPlatformRole ? null : (
+            // The same block the desktop sidebar opens with, so the centre is named the
+            // same way on a phone.
+            <div className="mb-4 flex flex-col items-center gap-2 border-b border-white/10 pb-4 text-center">
+              {branding.logoUrl === null ? (
+                <span className="grid size-12 place-items-center rounded-2xl bg-white/[.12] text-[15px] font-bold text-white">
+                  {centreMark(branding.name) || "م"}
+                </span>
+              ) : (
+                <img
+                  src={branding.logoUrl}
+                  alt={branding.name ?? ""}
+                  className="size-12 rounded-2xl bg-white object-contain p-1"
+                />
+              )}
+              {branding.slogan === null ? null : (
+                <p className="max-w-[22ch] text-[10.5px] leading-4 text-[#9dbcb5]">{branding.slogan}</p>
+              )}
+            </div>
+          )}
           {isPlatformRole
             ? PLATFORM_NAV.map((item) => {
                 const active = item.exact ? pathname === item.href : pathname.startsWith(item.href);
@@ -564,9 +585,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Menu size={19} />
             </button>
 
-            {/* The centre's name and mark are not here: they sit centred at the top of the
-                content, where they belong to the page rather than to the toolbar. The
-                header keeps only what it is for - the branch, the search, the bell and the
+            {/* The centre's name and mark are not here: they head the sidebar. The header
+                keeps only what it is for - the branch, the search, the bell and the
                 account. */}
             {isPlatformRole ? (
               <Link href="/platform" className="order-2 flex min-w-0 shrink items-center gap-2 lg:order-none">
