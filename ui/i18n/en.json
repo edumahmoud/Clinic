@@ -1,0 +1,112 @@
+{
+  "app": {
+    "name": "ClinicFlow",
+    "tagline": "Clinic management"
+  },
+  "nav": {
+    "visits": "Visits",
+    "patients": "Patients",
+    "centre": "Centre",
+    "finance": "Finance",
+    "reports": "Reports",
+    "settings": "Settings",
+    "account": "My account",
+    "signOut": "Sign out"
+  },
+  "centre": {
+    "branches": "Branches",
+    "services": "Services",
+    "specialties": "Specialties",
+    "availability": "Availability",
+    "team": "Team",
+    "profile": "Centre details"
+  },
+  "visits": {
+    "title": "Today's visits",
+    "subtitle": "{date} · {branches} · updated {time}",
+    "allBranches": "All branches",
+    "search": "Search by patient name or booking reference",
+    "columns": {
+      "time": "Time",
+      "patient": "Patient",
+      "service": "Service",
+      "doctor": "Doctor",
+      "state": "State",
+      "money": "Amount",
+      "actions": "Actions"
+    },
+    "state": {
+      "awaitingArrival": "Awaiting arrival",
+      "waiting": "Waiting",
+      "inProgress": "In progress",
+      "confirmed": "Confirmed",
+      "noShow": "No show",
+      "completed": "Completed"
+    },
+    "action": {
+      "checkIn": "Check in",
+      "noShow": "No show",
+      "start": "Start visit",
+      "complete": "Complete visit",
+      "collect": "Collect",
+      "receipt": "Receipt",
+      "none": "No action"
+    },
+    "money": {
+      "due": "Due",
+      "paid": "Paid",
+      "none": "Nothing owed"
+    },
+    "figures": {
+      "today": "Visits today",
+      "awaitingArrival": "Awaiting arrival",
+      "waiting": "Waiting",
+      "noShow": "No show"
+    },
+    "filter": {
+      "all": "All",
+      "doctor": "Doctor",
+      "branch": "Branch"
+    },
+    "footer": {
+      "showing": "Showing {shown} of {total} visits",
+      "collected": "Collected today",
+      "remaining": "Remaining",
+      "total": "Total"
+    },
+    "empty": "No visit in this list."
+  },
+  "settings": {
+    "title": "My account",
+    "profile": "Profile",
+    "name": "Name",
+    "photo": "Photo",
+    "photoUpload": "Change photo",
+    "photoRemove": "Remove photo",
+    "password": "Password",
+    "language": "Language",
+    "appearance": "Appearance",
+    "notifications": "Notifications",
+    "notificationsIntro": "Choose what reaches you, per event and per channel.",
+    "channel": { "inApp": "In the app", "push": "Phone notification" },
+    "category": {
+      "new_booking": "New booking",
+      "visit_checked_in": "Patient arrived",
+      "visit_completed": "Visit completed",
+      "payment_collected": "Payment collected",
+      "appointment_reminder": "Appointment reminder"
+    },
+    "save": "Save",
+    "saved": "Saved"
+  },
+  "common": {
+    "retry": "Try again",
+    "loading": "Loading",
+    "errorTitle": "Could not load",
+    "errorBody": "The server did not answer. Try again, and if it keeps failing tell the centre manager.",
+    "forbiddenTitle": "This section is not yours",
+    "forbiddenBody": "It needs a permission your account does not hold. Ask the centre manager for it.",
+    "close": "Close",
+    "cancel": "Cancel"
+  }
+}

@@ -1,0 +1,72 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import type { Membership } from '@/lib/types';
+import type { Translate } from '@/lib/i18n';
+
+type Entry = { key: string; href: string; label: string; capability: string | null };
+
+/**
+ * The rail: what this account may open, and nothing else.
+ *
+ * Each entry names the capability it needs. An entry whose capability the membership
+ * does not carry is not drawn at all - not greyed, not hidden behind a role name - so
+ * a reception account sees two entries and a supervisor sees the lot.
+ */
+export function Rail({
+  locale,
+  memberships,
+  t,
+}: {
+  locale: string;
+  memberships: Membership[];
+  t: Translate;
+}) {
+  const pathname = usePathname();
+  const held = new Set(memberships.flatMap((membership) => membership.capabilities));
+  const provider = memberships[0];
+
+  const entries: Entry[] = [
+    { key: 'visits', href: `/${locale}/visits`, label: t('nav.visits'), capability: 'operations' },
+    { key: 'patients', href: `/${locale}/patients`, label: t('nav.patients'), capability: 'operations' },
+    { key: 'centre', href: `/${locale}/centre`, label: t('nav.centre'), capability: 'staff' },
+    { key: 'finance', href: `/${locale}/finance`, label: t('nav.finance'), capability: 'finance' },
+    { key: 'reports', href: `/${locale}/reports`, label: t('nav.reports'), capability: 'reports' },
+  ];
+
+  const visible = entries.filter((entry) => entry.capability === null || held.has(entry.capability));
+
+  return (
+    <aside className="rail">
+      <div className="brand">
+        <span className="logo">{(provider?.provider_name ?? t('app.name')).slice(0, 1)}</span>
+        <b>{provider?.provider_name ?? t('app.name')}</b>
+        <span>{provider?.branch_name ?? t('app.tagline')}</span>
+      </div>
+
+      {visible.map((entry) => (
+        <Link
+          key={entry.key}
+          className={pathname.startsWith(`/${locale}/${entry.key}`) ? 'ni on' : 'ni'}
+          href={entry.href}
+        >
+          {entry.label}
+        </Link>
+      ))}
+
+      <div className="gap" />
+
+      <Link className={pathname.startsWith(`/${locale}/account`) ? 'ni on' : 'ni'} href={`/${locale}/account`}>
+        {t('nav.settings')}
+      </Link>
+      <div className="me">
+        <span className="av">م</span>
+        <div>
+          <b>{t('nav.account')}</b>
+          <span>{provider?.provider_name ?? t('app.tagline')}</span>
+        </div>
+      </div>
+    </aside>
+  );
+}

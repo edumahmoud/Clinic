@@ -1,0 +1,112 @@
+{
+  "app": {
+    "name": "عيادة المركز",
+    "tagline": "نظام إدارة العيادة"
+  },
+  "nav": {
+    "visits": "الزيارات",
+    "patients": "المرضى",
+    "centre": "المركز",
+    "finance": "المالية",
+    "reports": "التقارير",
+    "settings": "الإعدادات",
+    "account": "حسابي",
+    "signOut": "تسجيل الخروج"
+  },
+  "centre": {
+    "branches": "الفروع",
+    "services": "الخدمات",
+    "specialties": "التخصصات",
+    "availability": "الإتاحة",
+    "team": "الفريق",
+    "profile": "بيانات المركز"
+  },
+  "visits": {
+    "title": "زيارات اليوم",
+    "subtitle": "{date} · {branches} · آخر تحديث {time}",
+    "allBranches": "كل الفروع",
+    "search": "ابحث باسم المريض أو رقم الحجز",
+    "columns": {
+      "time": "الوقت",
+      "patient": "المريض",
+      "service": "الخدمة",
+      "doctor": "الطبيب",
+      "state": "الحالة",
+      "money": "المبلغ",
+      "actions": "الإجراءات"
+    },
+    "state": {
+      "awaitingArrival": "بانتظار الوصول",
+      "waiting": "في الانتظار",
+      "inProgress": "جارٍ الآن",
+      "confirmed": "مؤكد",
+      "noShow": "لم يحضر",
+      "completed": "منتهية"
+    },
+    "action": {
+      "checkIn": "تسجيل الوصول",
+      "noShow": "لم يحضر",
+      "start": "بدء الزيارة",
+      "complete": "إنهاء الزيارة",
+      "collect": "تحصيل",
+      "receipt": "الإيصال",
+      "none": "لا إجراء"
+    },
+    "money": {
+      "due": "متبقّي",
+      "paid": "مدفوع",
+      "none": "لا مبلغ"
+    },
+    "figures": {
+      "today": "زيارة اليوم",
+      "awaitingArrival": "بانتظار الوصول",
+      "waiting": "في الانتظار",
+      "noShow": "لم يحضر"
+    },
+    "filter": {
+      "all": "الكل",
+      "doctor": "الطبيب",
+      "branch": "الفرع"
+    },
+    "footer": {
+      "showing": "تُعرض {shown} من {total} زيارة",
+      "collected": "المحصّل اليوم",
+      "remaining": "المتبقي",
+      "total": "الإجمالي"
+    },
+    "empty": "لا توجد زيارة في هذه القائمة."
+  },
+  "settings": {
+    "title": "حسابي",
+    "profile": "الملف الشخصي",
+    "name": "الاسم",
+    "photo": "الصورة",
+    "photoUpload": "تغيير الصورة",
+    "photoRemove": "إزالة الصورة",
+    "password": "كلمة المرور",
+    "language": "اللغة",
+    "appearance": "المظهر",
+    "notifications": "الإشعارات",
+    "notificationsIntro": "اختر ما تريد أن يصلك، ولكل حدث ولكل قناة.",
+    "channel": { "inApp": "داخل النظام", "push": "إشعار على الهاتف" },
+    "category": {
+      "new_booking": "حجز جديد",
+      "visit_checked_in": "وصول مريض",
+      "visit_completed": "انتهاء زيارة",
+      "payment_collected": "تحصيل مبلغ",
+      "appointment_reminder": "تذكير بموعد"
+    },
+    "save": "حفظ",
+    "saved": "تم الحفظ"
+  },
+  "common": {
+    "retry": "إعادة المحاولة",
+    "loading": "جارٍ التحميل",
+    "errorTitle": "تعذّر تحميل البيانات",
+    "errorBody": "لم يصل رد من الخادم. أعد المحاولة، وإن تكرر الخطأ فأبلغ مدير المركز.",
+    "forbiddenTitle": "لا تملك صلاحية هذا القسم",
+    "forbiddenBody": "هذا القسم يحتاج صلاحية لا يملكها حسابك. اطلبها من مدير المركز.",
+    "close": "إغلاق",
+    "cancel": "إلغاء"
+  }
+}
