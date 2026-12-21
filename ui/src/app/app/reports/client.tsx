@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, TrendingUp, Users } from "lucide-react";
+import { CalendarRange, Download, TrendingUp, Users } from "lucide-react";
 import { useState } from "react";
 import { PageHeader, Progress } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -38,6 +38,13 @@ export default function ReportsPage() {
     .filter(([key]) => key.startsWith("cancelled"))
     .reduce((sum, [, value]) => sum + value, 0);
 
+  // The API builds the file from the same report the screen reads, so a download and the
+  // numbers above it cannot disagree. The proxy passes the file through untouched.
+  const exportHref = (format: "csv" | "pdf"): string =>
+    providerId === null
+      ? "#"
+      : `/api/proxy/providers/${providerId}/reports/appointments/export?from=${dayOffset(days)}&to=${dayOffset(0)}&format=${format}`;
+
   const byDay = Object.entries(data.appointments?.byDay ?? {})
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([day, count]) => ({ day: day.slice(5).replace("-", "/"), appointments: count }));
@@ -65,6 +72,22 @@ export default function ReportsPage() {
             {item.label}
           </button>
         ))}
+        <a
+          href={exportHref("csv")}
+          download
+          className="ms-auto inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1]"
+        >
+          <Download size={13} />
+          تصدير CSV
+        </a>
+        <a
+          href={exportHref("pdf")}
+          download
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1]"
+        >
+          <Download size={13} />
+          تصدير PDF
+        </a>
         {state === "error" ? (
           <span className="text-[11.5px] font-semibold text-[#a3432c]">
             {forbidden ? "التقارير تُعرض لمن يملك صلاحية التقارير في المركز." : "تعذّر تحميل التقارير"}
@@ -148,9 +171,8 @@ export default function ReportsPage() {
         </section>
       </div>
 
-      <p className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
-        تصدير CSV/PDF موجود في الـAPI، لكن لم يُوصل بعد: مسار الوسيط في الواجهة يمرّر كل رد كـJSON، وملف
-        التصدير يحتاج تمريرًا بنوع المحتوى الأصلي.
+      <p className="mt-4 rounded-xl border border-[#eef2ee] px-3 py-2 text-[11.5px] leading-5 text-[#8b9690]">
+        الملف يخرج من نفس تقرير المواعيد لهذا النطاق ويُبنى على الخادم؛ الوسيط يمرّره بنوعه الأصلي فينزل من المتصفح.
       </p>
     </div>
   );

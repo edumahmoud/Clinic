@@ -21,6 +21,9 @@ const forward = async (request: Request, path: string[]): Promise<NextResponse> 
   const url = new URL(request.url);
   const target = `${base()}/api/v1/${path.join('/')}${url.search}`;
   const contentType = request.headers.get('content-type') ?? '';
+  // A payment carries an idempotency key so a retried tap records one entry, not two.
+  // It is the caller's key, so it travels as given and the API decides about it.
+  const idempotencyKey = request.headers.get('idempotency-key') ?? '';
   const body =
     request.method === 'GET' || request.method === 'DELETE'
       ? undefined
@@ -34,10 +37,29 @@ const forward = async (request: Request, path: string[]): Promise<NextResponse> 
       Accept: 'application/json',
       ...(body === undefined || body === '' ? {} : { 'Content-Type': contentType === '' ? 'application/json' : contentType }),
       ...(token === null ? {} : { authorization: `Bearer ${token}` }),
+      ...(idempotencyKey === '' ? {} : { 'Idempotency-Key': idempotencyKey }),
     },
     ...(body === undefined || body === '' ? {} : { body }),
     cache: 'no-store',
   });
+
+  // A report export is a file, not JSON: its own content type and file name are what
+  // make the browser download it, so they pass through untouched. Everything else keeps
+  // the JSON contract the screens are written against.
+  const upstreamType = answer.headers.get('content-type') ?? 'application/json';
+
+  if (!upstreamType.includes('application/json')) {
+    const bytes = await answer.arrayBuffer();
+    const disposition = answer.headers.get('content-disposition');
+
+    return new NextResponse(bytes, {
+      status: answer.status,
+      headers: {
+        'Content-Type': upstreamType,
+        ...(disposition === null ? {} : { 'Content-Disposition': disposition }),
+      },
+    });
+  }
 
   const text = await answer.text();
 

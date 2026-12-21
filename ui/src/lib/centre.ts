@@ -102,6 +102,10 @@ export interface CatalogueDoctor {
   id: string;
   name: string;
   specialty: string | null;
+  license: string | null;
+  licenseAuthority: string | null;
+  verification: string | null;
+  photoUrl: string | null;
 }
 
 export interface CatalogueBranch {
@@ -142,7 +146,15 @@ interface ApiCatalogue {
     currency: string;
     collection_policy: string;
   }[];
-  doctors?: { id: string; name: string; specialty: string | null }[];
+  doctors?: {
+    id: string;
+    name: string;
+    specialty: string | null;
+    license?: string | null;
+    license_authority?: string | null;
+    verification_status?: string | null;
+    photo_url?: string | null;
+  }[];
   branches?: {
     id: string;
     code: string;
@@ -180,7 +192,15 @@ export function useCatalogue(providerId: string | null): { data: Catalogue; stat
         currency: row.currency,
         collectionPolicy: row.collection_policy,
       })),
-      doctors: (data?.doctors ?? []).map((row) => ({ id: row.id, name: row.name, specialty: row.specialty })),
+      doctors: (data?.doctors ?? []).map((row) => ({
+        id: row.id,
+        name: row.name,
+        specialty: row.specialty,
+        license: row.license ?? null,
+        licenseAuthority: row.license_authority ?? null,
+        verification: row.verification_status ?? null,
+        photoUrl: row.photo_url ?? null,
+      })),
       branches: (data?.branches ?? []).map((row) => ({
         id: row.id,
         code: row.code,
@@ -590,3 +610,110 @@ export function usePlatformProviders(): {
     reload,
   };
 }
+
+/* ── what one visit still owes, and recording what was paid ────────────────── */
+
+export interface Obligation {
+  id: string;
+  appointmentId: string;
+  amountMinor: number;
+  paidMinor: number;
+  remainingMinor: number;
+  currency: string;
+  policy: string;
+  state: string;
+}
+
+export function useObligation(
+  providerId: string | null,
+  appointmentId: string | null,
+): { obligation: Obligation | null; state: LoadState } {
+  const path =
+    providerId === null || appointmentId === null
+      ? null
+      : `providers/${providerId}/appointments/${appointmentId}/obligation`;
+  const { data, state } = useOne<{
+    obligation?: {
+      id: string;
+      appointment_id: string;
+      amount_minor: number;
+      paid_minor: number;
+      remaining_minor: number;
+      currency: string;
+      collection_policy: string;
+      state: string;
+    } | null;
+  }>(path);
+
+  const row = data?.obligation ?? null;
+
+  return {
+    obligation:
+      row === null || row === undefined
+        ? null
+        : {
+            id: row.id,
+            appointmentId: row.appointment_id,
+            amountMinor: row.amount_minor,
+            paidMinor: row.paid_minor,
+            remainingMinor: row.remaining_minor,
+            currency: row.currency,
+            policy: row.collection_policy,
+            state: row.state,
+          },
+    state,
+  };
+}
+
+export type PaymentMethod = "cash" | "card" | "transfer";
+
+const withKey = async <T,>(path: string, body: unknown): Promise<T> => {
+  const answer = await fetch(`/api/proxy/${path}`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      // One key per attempt: a repeated tap sends the same key, and the API answers with
+      // the first outcome instead of writing a second ledger entry.
+      "Idempotency-Key":
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `k-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    },
+    body: JSON.stringify(body),
+  });
+
+  const text = await answer.text();
+
+  if (!answer.ok) throw new Error(text === "" ? String(answer.status) : text);
+
+  return (text === "" ? {} : JSON.parse(text)) as T;
+};
+
+/** Records a cash, card or transfer payment against one obligation. */
+export const recordPayment = async (
+  providerId: string,
+  obligationId: string,
+  amountMinor: number,
+  method: PaymentMethod,
+  reason: string,
+): Promise<{ state?: string; reason?: string; replayed?: boolean }> =>
+  withKey(`providers/${providerId}/obligations/${obligationId}/payments`, {
+    amount_minor: amountMinor,
+    method,
+    ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
+  });
+
+/** Gives money back against the same obligation. */
+export const recordRefund = async (
+  providerId: string,
+  obligationId: string,
+  amountMinor: number,
+  method: PaymentMethod,
+  reason: string,
+): Promise<{ state?: string; reason?: string; replayed?: boolean }> =>
+  withKey(`providers/${providerId}/obligations/${obligationId}/refunds`, {
+    amount_minor: amountMinor,
+    method,
+    ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
+  });

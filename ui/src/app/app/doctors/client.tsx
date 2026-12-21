@@ -95,7 +95,10 @@ export default function DoctorsPage() {
                   )}
                 </div>
                 <div className="mt-3 flex items-center justify-between border-t border-[#eef2ee] pt-2.5">
-                  <span className="text-[11px] text-[#8b9690]">التخصص غير مُدرج في الكتالوج</span>
+                  <span className="truncate text-[11px] text-[#8b9690]">
+                    {doctor.specialty ?? "بلا تخصص مسجّل"}
+                    {doctor.license === null ? "" : ` · ترخيص ${doctor.license}`}
+                  </span>
                   <Link
                     href={`/app/schedule?doctor=${doctor.id}`}
                     className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1]"

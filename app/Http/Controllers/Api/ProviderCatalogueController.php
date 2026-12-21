@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\ProviderCatalogue;
 use App\Support\BranchProfile;
+use App\Support\DoctorPhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -310,18 +311,43 @@ final class ProviderCatalogueController extends Controller
         $specialties = app(MarketplaceController::class)->specialties($provider)->getData(true);
         $services = app(CatalogueController::class)->index($provider)->getData(true);
 
+        // A doctor's own facts travel with the doctor: the speciality the centre filed
+        // them under, the licence the platform recorded, and the face a patient sees.
+        // The affiliation's speciality wins; the profile's own text is the fallback for a
+        // doctor added before the centre kept a list of specialities.
         $doctors = DB::table('doctor_affiliations as a')
             ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
             ->join('users as u', 'u.id', '=', 'd.user_id')
+            ->leftJoin('specialties as sp', function ($join) use ($provider): void {
+                $join->on('sp.id', '=', 'a.specialty_id')->where('sp.provider_id', '=', $provider);
+            })
             ->where('a.provider_id', $provider)
             ->where('a.status', 'active')
             ->orderBy('u.name')
-            ->get(['d.id', 'u.name'])
-            ->map(static fn (object $row): array => [
-                'id' => (string) ((array) $row)['id'],
-                'name' => (string) ((array) $row)['name'],
-                'specialty' => null,
+            ->get([
+                'd.id',
+                'u.name',
+                'd.license_number',
+                'd.license_authority',
+                'd.specialty',
+                'd.verification_status',
+                'sp.name as specialty_name',
             ])
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $doctor */
+                $doctor = (array) $row;
+                $specialty = $doctor['specialty_name'] ?? $doctor['specialty'] ?? null;
+
+                return [
+                    'id' => (string) $doctor['id'],
+                    'name' => (string) $doctor['name'],
+                    'specialty' => is_string($specialty) && $specialty !== '' ? $specialty : null,
+                    'license' => is_string($doctor['license_number'] ?? null) ? (string) $doctor['license_number'] : null,
+                    'license_authority' => is_string($doctor['license_authority'] ?? null) ? (string) $doctor['license_authority'] : null,
+                    'verification_status' => is_string($doctor['verification_status'] ?? null) ? (string) $doctor['verification_status'] : null,
+                    'photo_url' => DoctorPhoto::urlFor((string) $doctor['id']),
+                ];
+            })
             ->all();
 
         return response()->json([
