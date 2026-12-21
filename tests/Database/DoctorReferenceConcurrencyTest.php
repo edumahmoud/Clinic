@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Database;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -49,14 +48,22 @@ final class DoctorReferenceConcurrencyTest extends TestCase
             'PATH' => (string) getenv('PATH'),
         ];
 
+        // Each child writes its answer to a file, not down a pipe: ten processes sharing
+        // four pipes is how a test deadlocks instead of proving anything. A deadline ends
+        // the wait, so a stuck child is a failure with a reason rather than a hung job.
         $processes = [];
 
         for ($index = 0; $index < self::RUNNERS; $index++) {
             $licence = (string) (700000 + $index);
+            $out = sys_get_temp_dir().'/doctor-race-'.$licence.'.out';
+            $err = sys_get_temp_dir().'/doctor-race-'.$licence.'.err';
+
+            @unlink($out);
+            @unlink($err);
 
             $handle = proc_open(
                 [PHP_BINARY, base_path('scripts/doctor-reference-race.php'), $licence],
-                [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+                [1 => ['file', $out, 'w'], 2 => ['file', $err, 'w']],
                 $pipes,
                 base_path(),
                 $environment,
@@ -66,32 +73,67 @@ final class DoctorReferenceConcurrencyTest extends TestCase
                 $this->fail('A registration process could not be started.');
             }
 
-            $processes[] = ['handle' => $handle, 'pipes' => $pipes, 'licence' => $licence];
+            $processes[] = ['handle' => $handle, 'out' => $out, 'err' => $err, 'licence' => $licence];
+        }
+
+        $deadline = microtime(true) + 90;
+
+        while (true) {
+            $running = 0;
+
+            foreach ($processes as $index => $process) {
+                if (isset($processes[$index]['code'])) {
+                    continue;
+                }
+
+                $status = proc_get_status($process['handle']);
+
+                if ($status['running']) {
+                    $running++;
+
+                    continue;
+                }
+
+                // Read once: a second read of a finished process answers -1.
+                $processes[$index]['code'] = (int) $status['exitcode'];
+            }
+
+            if ($running === 0) {
+                break;
+            }
+
+            if (microtime(true) > $deadline) {
+                foreach ($processes as $process) {
+                    proc_terminate($process['handle']);
+                }
+
+                $this->fail('A registration process did not finish within 90 seconds.');
+            }
+
+            usleep(100_000);
         }
 
         $numbers = [];
         $failures = [];
 
         foreach ($processes as $process) {
-            $out = (string) stream_get_contents($process['pipes'][1]);
-            $err = (string) stream_get_contents($process['pipes'][2]);
-            fclose($process['pipes'][1]);
-            fclose($process['pipes'][2]);
-            $code = proc_close($process['handle']);
+            $code = $process['code'] ?? -1;
+            proc_close($process['handle']);
+
+            $answer = trim((string) @file_get_contents($process['out']));
+            $error = trim((string) @file_get_contents($process['err']));
+
+            @unlink($process['out']);
+            @unlink($process['err']);
 
             if ($code !== 0) {
-                $failures[] = $process['licence'].': '.trim($err);
+                $failures[] = $process['licence'].': '.($error !== '' ? $error : 'exit '.$code);
 
                 continue;
             }
 
-            $numbers[] = (int) trim($out);
+            $numbers[] = (int) $answer;
         }
-
-        // The rows the children committed are theirs, not the test's: removed here so the
-        // next test starts from the same empty table.
-        DB::table('doctor_profiles')->whereBetween('license_number', ['700000', '700009'])->delete();
-        DB::table('users')->where('email', 'like', 'race70000%@example.test')->delete();
 
         $this->assertSame([], $failures, 'every registration should land: '.implode(' · ', $failures));
         $this->assertCount(self::RUNNERS, $numbers);
