@@ -27,9 +27,20 @@ export default async function SignedInLayout({
     memberships = [];
   }
 
+  // Whether this account may see the platform section is the platform endpoint's answer,
+  // not a role name: a refusal simply leaves the entry out.
+  let platform = false;
+
+  try {
+    await api('/platform/providers?per_page=1');
+    platform = true;
+  } catch {
+    platform = false;
+  }
+
   return (
     <div className="shell">
-      <Rail locale={locale} memberships={memberships} />
+      <Rail locale={locale} memberships={memberships} platform={platform} />
       {children}
     </div>
   );

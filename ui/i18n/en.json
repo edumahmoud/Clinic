@@ -12,7 +12,9 @@
     "settings": "Settings",
     "account": "My account",
     "signOut": "Sign out",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "market": "Marketplace",
+    "platform": "Platform"
   },
   "centre": {
     "title": "The centre",
@@ -447,5 +449,81 @@
       "thu": "Thursday",
       "fri": "Friday"
     }
+  },
+  "platform": {
+    "title": "Providers",
+    "intro": "Every centre on the platform and where it stands. Opening one here is what puts it in the marketplace; closing it takes it out at once.",
+    "filter": {
+      "all": "All"
+    },
+    "status": {
+      "pending": "Awaiting verification",
+      "active": "Open",
+      "suspended": "Suspended",
+      "closed": "Closed"
+    },
+    "type": {
+      "clinic": "Clinic",
+      "hospital": "Hospital",
+      "lab": "Laboratory",
+      "pharmacy": "Pharmacy"
+    },
+    "columns": {
+      "provider": "Centre",
+      "type": "Type",
+      "members": "Team",
+      "branches": "Branches",
+      "status": "Status",
+      "country": "Country"
+    },
+    "apply": "Update status",
+    "applied": "Status updated",
+    "empty": "No provider in this state.",
+    "total": "{count} providers",
+    "since": "Oldest signup",
+    "choose": "Choose a status"
+  },
+  "market": {
+    "title": "Marketplace",
+    "intro": "The centres open now, with their address, phone and hours before you book.",
+    "count": "{count} open centres",
+    "empty": "No centre is open right now.",
+    "open": "See services and times",
+    "back": "Marketplace",
+    "backToProvider": "Centre",
+    "branches": "{count} branches",
+    "branchesTitle": "Branches",
+    "address": "Address",
+    "noAddress": "Address not announced",
+    "noPhone": "Phone not announced",
+    "noHours": "Hours not announced",
+    "specialties": "Specialities",
+    "doctors": "{count} doctors",
+    "offerings": "Services you can book",
+    "noOfferings": "No service can be booked right now.",
+    "noDoctor": "Doctor not announced",
+    "noBranch": "Branch not announced",
+    "offering": {
+      "duration": "{count} minutes",
+      "book": "Times"
+    },
+    "availability": {
+      "title": "Available times",
+      "timezone": "Time zone {timezone}",
+      "show": "Show",
+      "open": "{count} times open",
+      "taken": "Booked",
+      "none": "No times in this period.",
+      "reason": {
+        "past": "Past",
+        "held": "On hold",
+        "outside_schedule": "Outside the schedule",
+        "schedule_exception": "Schedule exception",
+        "doctor_busy": "Doctor busy",
+        "closed": "Closed",
+        "daily_cap_reached": "Day is full"
+      }
+    },
+    "phone": "Phone"
   }
 }

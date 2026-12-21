@@ -12,7 +12,9 @@
     "settings": "الإعدادات",
     "account": "حسابي",
     "signOut": "تسجيل الخروج",
-    "notifications": "الإشعارات"
+    "notifications": "الإشعارات",
+    "market": "السوق",
+    "platform": "المنصة"
   },
   "centre": {
     "title": "المركز",
@@ -447,5 +449,81 @@
       "thu": "الخميس",
       "fri": "الجمعة"
     }
+  },
+  "platform": {
+    "title": "المزوّدون",
+    "intro": "كل مركز على المنصة وحالته. الفتح هنا هو ما يظهره في السوق، والإغلاق يخفيه فورًا.",
+    "filter": {
+      "all": "الكل"
+    },
+    "status": {
+      "pending": "بانتظار التحقق",
+      "active": "مفتوح",
+      "suspended": "موقوف",
+      "closed": "مغلق"
+    },
+    "type": {
+      "clinic": "مركز طبي",
+      "hospital": "مستشفى",
+      "lab": "معمل",
+      "pharmacy": "صيدلية"
+    },
+    "columns": {
+      "provider": "المركز",
+      "type": "النوع",
+      "members": "الفريق",
+      "branches": "الفروع",
+      "status": "الحالة",
+      "country": "الدولة"
+    },
+    "apply": "تحديث الحالة",
+    "applied": "تم تحديث الحالة",
+    "empty": "لا يوجد مزوّد بهذه الحالة.",
+    "total": "{count} مزوّد",
+    "since": "أقدم تسجيل",
+    "choose": "اختر الحالة"
+  },
+  "market": {
+    "title": "السوق",
+    "intro": "المراكز المفتوحة الآن، بعنوانها وهاتفها ومواعيدها قبل الحجز.",
+    "count": "{count} مركز مفتوح",
+    "empty": "لا يوجد مركز مفتوح الآن.",
+    "open": "عرض الخدمات والمواعيد",
+    "back": "السوق",
+    "backToProvider": "المركز",
+    "branches": "{count} فرع",
+    "branchesTitle": "الفروع",
+    "address": "العنوان",
+    "noAddress": "العنوان غير معلن",
+    "noPhone": "الهاتف غير معلن",
+    "noHours": "المواعيد غير معلنة",
+    "specialties": "التخصصات",
+    "doctors": "{count} طبيب",
+    "offerings": "خدمات يمكن حجزها",
+    "noOfferings": "لا توجد خدمة قابلة للحجز الآن.",
+    "noDoctor": "الطبيب غير معلن",
+    "noBranch": "الفرع غير معلن",
+    "offering": {
+      "duration": "{count} دقيقة",
+      "book": "المواعيد"
+    },
+    "availability": {
+      "title": "المواعيد المتاحة",
+      "timezone": "التوقيت {timezone}",
+      "show": "اعرض",
+      "open": "{count} موعد متاح",
+      "taken": "محجوز",
+      "none": "لا مواعيد في هذه الفترة.",
+      "reason": {
+        "past": "فات",
+        "held": "محجوز مؤقتًا",
+        "outside_schedule": "خارج الجدول",
+        "schedule_exception": "استثناء في الجدول",
+        "doctor_busy": "الطبيب مشغول",
+        "closed": "مغلق",
+        "daily_cap_reached": "اكتمل عدد اليوم"
+      }
+    },
+    "phone": "الهاتف"
   }
 }

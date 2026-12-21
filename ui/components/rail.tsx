@@ -15,7 +15,15 @@ type Entry = { key: string; href: string; label: string; capability: string | nu
  * does not carry is not drawn at all - not greyed, not hidden behind a role name - so
  * a reception account sees two entries and a supervisor sees the lot.
  */
-export function Rail({ locale, memberships }: { locale: Locale; memberships: Membership[] }) {
+export function Rail({
+  locale,
+  memberships,
+  platform,
+}: {
+  locale: Locale;
+  memberships: Membership[];
+  platform: boolean;
+}) {
   const t = translator(locale);
   const pathname = usePathname();
   const held = new Set(memberships.flatMap((membership) => capabilitiesOf(membership)));
@@ -27,7 +35,14 @@ export function Rail({ locale, memberships }: { locale: Locale; memberships: Mem
     { key: 'centre', href: `/${locale}/centre`, label: t('nav.centre'), capability: 'staff' },
     { key: 'finance', href: `/${locale}/finance`, label: t('nav.finance'), capability: 'finance' },
     { key: 'reports', href: `/${locale}/reports`, label: t('nav.reports'), capability: 'reports' },
+    { key: 'marketplace', href: `/${locale}/marketplace`, label: t('nav.market'), capability: null },
   ];
+
+  // The platform section is not a capability inside a clinic but a grant on the account,
+  // so it is drawn only when the platform endpoint answered for this account.
+  if (platform) {
+    entries.push({ key: 'platform', href: `/${locale}/platform`, label: t('nav.platform'), capability: null });
+  }
 
   const visible = entries.filter((entry) => entry.capability === null || held.has(entry.capability));
 

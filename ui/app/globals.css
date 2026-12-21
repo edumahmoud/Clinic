@@ -319,3 +319,52 @@ h1{font-size:26px;font-weight:600;line-height:1.25}
 .panel.tight > b{margin:0;font-size:13px}
 .panel.tight .act{margin:0;margin-inline-start:auto}
 .panel.tight p{margin:0}
+
+/* ---- platform: five columns, one row per clinic ---- */
+.hd-5,.rw-5{grid-template-columns:1.5fr 1fr 80px 80px 300px}
+.stform{display:flex;align-items:center;gap:6px;margin-inline-start:auto}
+.stform select{height:30px;border:1px solid var(--line);border-radius:8px;padding:0 8px;font:inherit;font-size:11.5px;background:var(--card);color:var(--ink)}
+.stform .btn{height:30px;font-size:11.5px;padding:0 9px}
+.stform .form-ok,.stform .form-bad{font-size:11px}
+.crumb{display:inline-block;font-size:12px;color:var(--muted);margin-bottom:6px}
+
+/* ---- marketplace: what is open, then what it offers ---- */
+.mkt{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.mk{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px}
+.mk .top{display:flex;align-items:center;gap:11px}
+.mk .top .logo{width:40px;height:40px;border-radius:12px;background:var(--teal-wash);color:var(--teal);display:grid;place-items:center;font-weight:600;font-size:16px;flex:0 0 40px}
+.mk .top b{display:block;font-size:14px;font-weight:600;line-height:1.3}
+.mk .top span{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.mk .meta{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink2)}
+.mk .go{margin-top:auto;display:inline-flex;align-items:center;justify-content:center;height:34px;border-radius:9px;border:1px solid var(--teal-edge);background:var(--teal-wash);color:var(--teal);font-size:12.5px;font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:12.5px}
+.tag b{font-weight:600;color:var(--muted);font-size:11.5px;font-variant-numeric:tabular-nums}
+.offer,.place{border-top:1px solid var(--line)}
+.offer:first-of-type,.place:first-of-type{border-top:none}
+.slots{display:flex;flex-wrap:wrap;gap:6px}
+.slot{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:12.5px;font-variant-numeric:tabular-nums;direction:ltr}
+.slot small{font-size:10.5px;color:var(--muted)}
+.slot.on{background:var(--teal-wash);border-color:var(--teal-edge);color:var(--teal);font-weight:600}
+.slot.taken{background:var(--soft);color:var(--muted)}
+.slot.off{color:var(--muted);border-style:dashed}
+@media (max-width:760px){
+  .mkt{grid-template-columns:1fr}
+  .hd-5{display:none}
+  .rw-5{grid-template-columns:1fr;gap:8px}
+}
+
+/* A strip of times reads left to right, like the clock it shows. */
+.slots{direction:ltr;justify-content:flex-start}
+@media (max-width:760px){ .head .r .pill{align-self:flex-start} }
+
+/* A filter chip is a link on the screens that filter by URL, and a span on the ones that
+   filter in place: the same chip, whichever element carries it. */
+.seg a{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:8px;font-size:12.5px;color:var(--muted);font-weight:500}
+.seg a.on{background:var(--teal-wash);color:var(--teal);font-weight:600}
+/* Phones drop the table header, so each figure carries its own label instead. */
+.mlab{display:none}
+@media (max-width:760px){
+  .seg a{white-space:nowrap;flex:0 0 auto}
+  .mlab{display:inline;font-size:11.5px;color:var(--muted);font-weight:500}
+}
