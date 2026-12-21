@@ -14,14 +14,16 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Avatar, PageHeader, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
-import { appointments, branches, doctors, patients, services, TODAY_LABEL } from "@/lib/data";
+import { TODAY_LABEL } from "@/lib/data";
 import { canCollect } from "@/lib/permissions";
 import { money, time12 } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
+import { transition, useTodayVisits, type Visit } from "@/lib/visits";
 
 const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
   { id: "all", label: "الكل" },
@@ -33,19 +35,23 @@ const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
 ];
 
 export default function DeskPage() {
-  const { profile, branchId } = useSession();
+  const { profile, branchId, providerId, providerName } = useSession();
   const { toast } = useToast();
   const [filter, setFilter] = useState<"all" | AppointmentStatus>("all");
   const [query, setQuery] = useState("");
   const [collecting, setCollecting] = useState<string | null>(null);
   const [method, setMethod] = useState<"cash" | "visa" | "wallet" | "instapay">("cash");
 
+  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId);
+
+  // The desk works one branch at a time: the API narrows a member's branch-scoped grant
+  // to the branch they may act in, and this keeps the list to that branch's day.
   const scoped = useMemo(
     () =>
-      appointments
-        .filter((item) => item.branchId === branchId)
-        .sort((a, b) => a.time.localeCompare(b.time)),
-    [branchId]
+      (branchId === "" ? visits : visits.filter((item) => item.branchId === branchId)).sort((a, b) =>
+        a.time.localeCompare(b.time),
+      ),
+    [visits, branchId],
   );
 
   if (!profile) return null;
@@ -59,25 +65,43 @@ export default function DeskPage() {
 
   const filtered = scoped.filter((item) => {
     if (filter !== "all" && item.status !== filter) return false;
-    const patient = patients.find((entry) => entry.id === item.patientId);
-    const haystack = `${patient?.name ?? ""} ${item.ref} ${item.phone}`;
-    return haystack.includes(query.trim());
+    const haystack = `${item.patientName} ${item.ref} ${item.patientPhone}`;
+    const needle = query.trim();
+
+    return needle === "" || haystack.includes(needle);
   });
 
   const waitingNow = scoped.filter((item) => item.status === "checked_in" || item.status === "in_progress");
   const approvals = scoped.filter((item) => item.status === "pending_approval");
 
-  const act = (item: (typeof appointments)[number], action: string) => {
-    const patient = patients.find((entry) => entry.id === item.patientId);
-    const messages: Record<string, string> = {
-      arrive: "تم تسجيل الحضور",
-      start: "بدأت الزيارة",
-      finish: "اكتملت الزيارة",
-      approve: "تمت الموافقة على الموعد",
-      reject: "تم رفض الموعد",
-      reschedule: "أُرسل طلب إعادة الجدولة",
-    };
-    toast(messages[action] ?? "تم تنفيذ الإجراء", `${patient?.name} · ${item.ref} · ${time12(item.time)}`);
+  const [busyVisit, setBusyVisit] = useState<string | null>(null);
+
+  // The desk moves a visit only when the API says it moved. Arriving a patient is the
+  // desk's own work; starting and finishing belong to the visit's doctor, so a refusal
+  // here is the server's rule, not a broken screen.
+  const move = async (item: Visit, action: "check-in" | "start" | "complete") => {
+    if (providerId === null) return;
+
+    setBusyVisit(item.id);
+    const answer = await transition(providerId, item.id, action);
+    setBusyVisit(null);
+
+    if (!answer.ok) {
+      toast(
+        "لم تُسجَّل الخطوة",
+        answer.message ??
+          (answer.status === 403 ? "هذا الإجراء ليس من صلاحيتك على هذه الزيارة." : "رفض الخادم الانتقال."),
+        "warning",
+      );
+
+      return;
+    }
+
+    toast(
+      action === "check-in" ? "تم تسجيل الحضور" : action === "start" ? "بدأت الزيارة" : "اكتملت الزيارة",
+      `${item.patientName} · ${item.ref} · ${time12(item.time)}`,
+    );
+    reloadVisits();
   };
 
   return (
@@ -88,7 +112,7 @@ export default function DeskPage() {
         subtitle={`${TODAY_LABEL} · ${scoped.length} موعدًا في هذا الفرع · ${counts.waiting} في الانتظار`}
         actions={
           <>
-            <button type="button" onClick={() => toast("قائمة اليوم جاهزة للطباعة", "تنسيق A4 — أسماء وأوقات اليوم.")} className="btn btn-ghost">
+            <button type="button" onClick={() => window.print()} className="btn btn-ghost">
               <Printer size={16} /> طباعة
             </button>
             <button type="button" onClick={() => toast("فتح نموذج الحجز", "حجز موعد لل مريض من الاستقبال.", "info")} className="btn btn-primary">
@@ -150,10 +174,7 @@ export default function DeskPage() {
 
           <div className="mt-3 space-y-1.5">
             {filtered.map((item) => {
-              const patient = patients.find((entry) => entry.id === item.patientId);
-              const doctor = doctors.find((entry) => entry.id === item.doctorId);
-              const service = services.find((entry) => entry.id === item.serviceId);
-              const due = item.amountMinor - item.paidMinor;
+              const due = item.dueMinor;
               return (
                 <div
                   key={item.id}
@@ -163,19 +184,18 @@ export default function DeskPage() {
                     <p className="text-[12.5px] font-bold text-[#0b2321]">{time12(item.time)}</p>
                     <p className="text-[10px] text-[#9aa59f]">{item.duration} د</p>
                   </div>
-                  <Avatar name={patient?.name ?? ""} color={doctor?.color} size={36} />
+                  <Avatar name={item.patientName} size={36} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <p className="truncate text-[13px] font-bold text-[#1d2b27]">{patient?.name}</p>
-                      {item.mode === "approval" ? <span className="chip chip-violet">موافقة</span> : null}
+                      <p className="truncate text-[13px] font-bold text-[#1d2b27]">{item.patientName}</p>
                       <span className="text-[10px] text-[#9aa59f] sm:hidden">{time12(item.time)}</span>
                       <span className="sm:hidden"><StatusBadge status={item.status} /></span>
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-[#77837d]">
-                      {service?.name} · {doctor?.name}
+                      {item.serviceName} · {item.doctorName}
                     </p>
                     <p className={`mt-0.5 text-[10.5px] font-bold sm:hidden ${due > 0 ? "text-[#b8791a]" : "text-[#0e8a74]"}`}>
-                      {due > 0 ? `مستحق ${money(due)}` : "مدفوع بالكامل"}
+                      {due > 0 ? `مستحق ${money(due)}` : "لا مستحق"}
                     </p>
                   </div>
                   <span className="hidden sm:block"><StatusBadge status={item.status} /></span>
@@ -184,19 +204,19 @@ export default function DeskPage() {
                       <span className="text-[11px] font-bold text-[#b8791a]">{money(due)}</span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#0e8a74]">
-                        <Check size={11} strokeWidth={3} /> مدفوع
+                        <Check size={11} strokeWidth={3} /> لا مستحق
                       </span>
                     )}
                   </div>
                   <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto sm:justify-start">
                     {item.status === "confirmed" ? (
-                      <button type="button" onClick={() => act(item, "arrive")} className="btn btn-soft btn-sm">
+                      <button type="button" onClick={() => void move(item, "check-in")} disabled={busyVisit === item.id} className="btn btn-soft btn-sm">
                         <UserCheck size={14} /> حضور
                       </button>
                     ) : null}
                     {item.status === "checked_in" ? (
                       <>
-                        <button type="button" onClick={() => act(item, "start")} className="btn btn-primary btn-sm">
+                        <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-primary btn-sm">
                           <Stethoscope size={14} /> بدء
                         </button>
                         {canCollect(profile) && due > 0 ? (
@@ -207,29 +227,12 @@ export default function DeskPage() {
                       </>
                     ) : null}
                     {item.status === "in_progress" ? (
-                      <button type="button" onClick={() => act(item, "finish")} className="btn btn-soft btn-sm">
+                      <button type="button" onClick={() => void move(item, "complete")} disabled={busyVisit === item.id} className="btn btn-soft btn-sm">
                         <Check size={14} /> إنهاء
                       </button>
                     ) : null}
                     {item.status === "pending_approval" ? (
-                      <div className="flex gap-1">
-                        <button type="button" onClick={() => act(item, "approve")} className="btn btn-primary btn-sm">
-                          موافقة
-                        </button>
-                        <button type="button" onClick={() => act(item, "reject")} className="btn btn-ghost btn-sm px-2">
-                          <X size={14} />
-                        </button>
-                      </div>
-                    ) : null}
-                    {item.status === "completed" ? (
-                      <button type="button" onClick={() => toast("إيصال جاهز", `${item.ref} · ${money(item.amountMinor)}`, "info")} className="btn btn-ghost btn-sm">
-                        <FileText size={14} /> إيصال
-                      </button>
-                    ) : null}
-                    {item.status === "no_show" ? (
-                      <button type="button" onClick={() => act(item, "reschedule")} className="btn btn-ghost btn-sm">
-                        إعادة جدولة
-                      </button>
+                      <span className="text-[10.5px] leading-4 text-[#8b9690]">صف قديم — يحتاج مراجعة</span>
                     ) : null}
                   </div>
                 </div>
@@ -249,23 +252,21 @@ export default function DeskPage() {
             </div>
             <div className="space-y-2">
               {waitingNow.map((item) => {
-                const patient = patients.find((entry) => entry.id === item.patientId);
-                const doctor = doctors.find((entry) => entry.id === item.doctorId);
                 return (
                   <div key={item.id} className="rounded-xl border border-[#eef2ee] p-3">
                     <div className="flex items-center gap-2.5">
-                      <Avatar name={patient?.name ?? ""} color={doctor?.color} size={34} />
+                      <Avatar name={item.patientName} size={34} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-bold text-[#26332e]">{patient?.name}</p>
+                        <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
                         <p className="truncate text-[10.5px] text-[#8b9690]">
-                          {doctor?.name} · {time12(item.time)}
+                          {item.doctorName} · {time12(item.time)}
                         </p>
                       </div>
                       <StatusBadge status={item.status} />
                     </div>
                     {item.status === "checked_in" ? (
                       <div className="mt-2.5 flex gap-1.5">
-                        <button type="button" onClick={() => act(item, "start")} className="btn btn-primary btn-sm flex-1">
+                        <button type="button" onClick={() => void move(item, "start")} disabled={busyVisit === item.id} className="btn btn-primary btn-sm flex-1">
                           <Stethoscope size={14} /> بدء الزيارة
                         </button>
                         {canCollect(profile) ? (
@@ -298,30 +299,21 @@ export default function DeskPage() {
                 <ToneBadge tone="amber">{approvals.length}</ToneBadge>
               </div>
               <div className="space-y-2">
-                {approvals.map((item) => {
-                  const patient = patients.find((entry) => entry.id === item.patientId);
-                  const doctor = doctors.find((entry) => entry.id === item.doctorId);
-                  return (
-                    <div key={item.id} className="rounded-xl border border-[#fbf1dd] bg-[#fffdf8] p-3">
-                      <div className="flex items-center gap-2.5">
-                        <Avatar name={patient?.name ?? ""} color={doctor?.color} size={32} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12.5px] font-bold text-[#26332e]">{patient?.name}</p>
-                          <p className="truncate text-[10.5px] text-[#8b9690]">{doctor?.name} · {time12(item.time)}</p>
-                        </div>
-                        <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
+                {approvals.map((item) => (
+                  <div key={item.id} className="rounded-xl border border-[#fbf1dd] bg-[#fffdf8] p-3">
+                    <div className="flex items-center gap-2.5">
+                      <Avatar name={item.patientName} size={32} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
+                        <p className="truncate text-[10.5px] text-[#8b9690]">{item.doctorName} · {time12(item.time)}</p>
                       </div>
-                      <div className="mt-2 flex gap-1.5">
-                        <button type="button" onClick={() => act(item, "approve")} className="btn btn-primary btn-sm flex-1">
-                          موافقة
-                        </button>
-                        <button type="button" onClick={() => act(item, "reject")} className="btn btn-ghost btn-sm flex-1">
-                          رفض
-                        </button>
-                      </div>
+                      <span className="text-[11px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
                     </div>
-                  );
-                })}
+                    <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
+                      الموافقة اليدوية لم تعد في المنتج: هذه الصفوف قديمة وتحتاج مراجعة من الاستقبال.
+                    </p>
+                  </div>
+                ))}
               </div>
             </section>
           ) : null}
@@ -333,59 +325,33 @@ export default function DeskPage() {
               يملك صلاحية العمليات.
             </p>
             <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#f0f6f2] px-3 py-2 text-[11px] font-semibold text-[#0e5e57]">
-              <Stethoscope size={13} /> {branches.find((branch) => branch.id === branchId)?.name}
+              <Stethoscope size={13} /> {providerName ?? "المركز"}
             </div>
           </section>
         </div>
       </div>
 
       {collecting ? (
-        <CollectSheet
-          appointment={appointments.find((item) => item.id === collecting)!}
-          method={method}
-          setMethod={setMethod}
-          onClose={() => setCollecting(null)}
-          onConfirm={() => {
-            const item = appointments.find((entry) => entry.id === collecting);
-            toast("تم تسجيل الدفعة", `${money((item?.amountMinor ?? 0) - (item?.paidMinor ?? 0))} · إيصال RCP-1048`);
-            setCollecting(null);
-          }}
-        />
+        <CollectSheet appointment={scoped.find((item) => item.id === collecting)!} onClose={() => setCollecting(null)} />
       ) : null}
     </div>
   );
 }
 
-function CollectSheet({
-  appointment,
-  method,
-  setMethod,
-  onClose,
-  onConfirm,
-}: {
-  appointment: (typeof appointments)[number];
-  method: "cash" | "visa" | "wallet" | "instapay";
-  setMethod: (method: "cash" | "visa" | "wallet" | "instapay") => void;
-  onClose: () => void;
-  onConfirm: () => void;
-}) {
-  const patient = patients.find((entry) => entry.id === appointment.patientId);
-  const doctor = doctors.find((entry) => entry.id === appointment.doctorId);
-  const due = appointment.amountMinor - appointment.paidMinor;
-  const methods = [
-    { id: "cash" as const, label: "نقدي" },
-    { id: "visa" as const, label: "بطاقة" },
-    { id: "wallet" as const, label: "محفظة" },
-    { id: "instapay" as const, label: "إنستا باي" },
-  ];
+/**
+ * What the visit still owes. Recording the payment is the finance screen's work - it
+ * owns the ledger - so this sheet stops at the number and says where money is recorded.
+ */
+function CollectSheet({ appointment, onClose }: { appointment: Visit; onClose: () => void }) {
+  const due = appointment.dueMinor;
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6">
       <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative z-10 w-full max-w-[460px] rounded-t-[26px] bg-white p-6 sm:rounded-[26px] sm:p-7">
         <p className="section-label">تحصيل دفعة</p>
-        <h2 className="mt-1 text-[19px] font-bold text-[#0b2321]">{patient?.name}</h2>
+        <h2 className="mt-1 text-[19px] font-bold text-[#0b2321]">{appointment.patientName}</h2>
         <p className="mt-1 text-[12px] text-[#77837d]">
-          {doctor?.name} · {time12(appointment.time)} · {appointment.ref}
+          {appointment.doctorName} · {time12(appointment.time)} · {appointment.ref}
         </p>
         <div className="mt-4 rounded-2xl bg-[#f5f8f5] p-4">
           <div className="flex items-center justify-between">
@@ -393,27 +359,16 @@ function CollectSheet({
             <span className="text-[24px] font-bold text-[#0b2321]">{money(due)}</span>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-4 gap-2">
-          {methods.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setMethod(item.id)}
-              className={`rounded-xl border py-2.5 text-[11.5px] font-semibold transition ${
-                method === item.id ? "border-[#0e5e57] bg-[#eef7f3] text-[#0b5b52]" : "border-[#e6ebe6] text-[#66736d]"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] p-3 text-[11.5px] leading-5 text-[#8a6a1f]">
+          تسجيل الدفعة من شاشة المالية، وهي التي تملك دفتر الحسابات. هذه النافذة تعرض المستحق فقط ولا تُسجّل شيئًا.
         </div>
         <div className="mt-5 flex gap-2.5">
           <button type="button" onClick={onClose} className="btn btn-ghost flex-1">
-            إلغاء
+            إغلاق
           </button>
-          <button type="button" onClick={onConfirm} className="btn btn-primary flex-1">
-            تأكيد التحصيل
-          </button>
+          <Link href="/app/finance" className="btn btn-primary flex-1">
+            الذهاب إلى المالية
+          </Link>
         </div>
       </div>
     </div>

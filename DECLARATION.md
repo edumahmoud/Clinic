@@ -32,7 +32,7 @@ Branch: `ui/zai-redesign`, cut from `design/web-mockups` at `14b7efd`. `main` is
 | First sign-in: the password | `/onboarding` | **wired** | `POST /api/v1/auth/onboarding/password` (the onboarding token is the bearer), then the working token replaces it in `clinic_session` |
 | Create the centre | `/start` | **wired** | `POST /api/v1/providers` (the account becomes its supervisor), then `POST /api/v1/providers/{id}/logo` when a logo was chosen |
 | Home | `/app` | **wired** | `GET /api/v1/providers/{provider}/appointments` (today, in the branch's own timezone), `GET .../reports/appointments` and `.../reports/revenue` (last seven days), and the staff transitions `POST .../appointments/{appointment}/check-in`, `/start`, `/complete`. Two panels stay demo and carry a "تجريبي" tag: the activity feed and the team's presence strip |
-| Desk | `/app/desk` | **mock** | — (queue, check-in and collection are demo rows) |
+| Desk | `/app/desk` | **wired** | the same `GET /api/v1/providers/{provider}/appointments` list, narrowed to the desk's branch; arriving a patient and starting or finishing a visit call `POST .../appointments/{appointment}/check-in`, `/start`, `/complete`. Printing the day's list is the browser's own print, not a claim that a sheet was produced. Collection stops at what is owed and sends the desk to finance |
 | Appointments | `/app/appointments` | **mock** | — |
 | Patients | `/app/patients` | **mock** | — |
 | Team | `/app/team` | **mock** | — |
