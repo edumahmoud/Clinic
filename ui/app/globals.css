@@ -504,3 +504,17 @@ a.kpi:hover{border-color:var(--teal-edge)}
 /* The new-patient fields and their button are one block, the button under them. */
 .register .api-form{grid-template-columns:repeat(2,minmax(0,1fr))}
 .register .api-form button{grid-column:1/-1;justify-content:center}
+
+/* ---- the door: one card on the page, and the reason it did not open ---- */
+.door{min-height:100vh;display:grid;place-items:center;padding:24px}
+.door-card{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px 24px;display:flex;flex-direction:column;gap:20px}
+.door-brand{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px}
+.door-brand .logo{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:var(--teal);color:#fff;font-size:19px;font-weight:600;margin-bottom:6px}
+.door-brand b{font-size:14.5px;font-weight:600}
+.door-brand span{font-size:11.5px;color:var(--muted)}
+.door-form{display:flex;flex-direction:column;gap:12px}
+.door-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--ink2)}
+.door-form input{height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-family:inherit;font-size:13px;background:var(--card);color:var(--ink)}
+.door-form input:focus{outline:none;border-color:var(--teal-edge);box-shadow:0 0 0 3px var(--teal-wash)}
+.door-submit{height:40px;width:100%;justify-content:center;font-size:13px}
+.door-fail{margin:0;font-size:12px;line-height:1.75;color:var(--red);background:#fdf2f0;border:1px solid #f4d2cb;border-radius:10px;padding:9px 11px}
