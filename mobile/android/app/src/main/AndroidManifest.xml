@@ -3,6 +3,9 @@
          only declares this for debug and profile, so a release build would have
          no network at all. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13 and later ask the person before an app may post a notification.
+         The app asks once, after sign-in, and the answer is the phone's to keep. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"

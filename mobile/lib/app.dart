@@ -28,6 +28,7 @@ class ClinicFlowApp extends StatelessWidget {
     required this.appointments,
     required this.notifications,
     required this.memberships,
+    this.navigatorKey,
     super.key,
   });
 
@@ -38,6 +39,10 @@ class ClinicFlowApp extends StatelessWidget {
   final AppointmentsRepository appointments;
   final NotificationsRepository notifications;
   final MembershipRepository memberships;
+
+  /// The app's one navigator, so a notification that arrives before any screen
+  /// is on top can still open the visit it is about.
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +58,7 @@ class ClinicFlowApp extends StatelessWidget {
           notifications: notifications,
           memberships: memberships,
           child: MaterialApp(
+            navigatorKey: navigatorKey,
             title: 'إتقان',
             debugShowCheckedModeBanner: false,
             theme: buildAppTheme(),

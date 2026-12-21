@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
@@ -6,11 +8,13 @@ import 'core/centre.dart';
 import 'core/config.dart';
 import 'core/i18n/l10n.dart';
 import 'core/net/api_client.dart';
+import 'core/push/push_service.dart';
 import 'core/net/token_holder.dart';
 import 'core/storage/cache_store.dart';
 import 'core/storage/token_store.dart';
 import 'features/appointments/data/appointments_repository.dart';
 import 'features/appointments/data/notifications_repository.dart';
+import 'features/appointments/ui/booking_details_page.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
 import 'features/roles/data/membership_repository.dart';
@@ -56,6 +60,9 @@ Future<void> main() async {
   }
   await session.bootstrap();
 
+  final notifications = NotificationsRepository(api);
+  final navigatorKey = GlobalKey<NavigatorState>();
+
   runApp(
     ClinicFlowApp(
       session: session,
@@ -63,8 +70,31 @@ Future<void> main() async {
       auth: AuthRepository(api),
       marketplace: MarketplaceRepository(api, cache),
       appointments: AppointmentsRepository(api, cache),
-      notifications: NotificationsRepository(api),
+      notifications: notifications,
       memberships: MembershipRepository(api),
+      navigatorKey: navigatorKey,
     ),
   );
+
+  // The phone's own notifications. Started after the first frame so a tap that
+  // launched the app has a navigator to open the visit on; a phone without
+  // Play services, or a person who said no, simply carries on without it.
+  final push = PushService(
+    notifications: notifications,
+    session: session,
+    onOpen: (String appointmentId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final context = navigatorKey.currentContext;
+        if (context == null) {
+          return;
+        }
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => BookingDetailsPage(appointmentId: appointmentId),
+          ),
+        );
+      });
+    },
+  );
+  unawaited(push.start());
 }

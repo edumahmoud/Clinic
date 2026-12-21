@@ -310,6 +310,10 @@ class FakeBackend {
   /// departments the catalogue names.
   bool failSpecialties = false;
 
+  /// The device tokens the app registered, and the ones it took back.
+  final List<String> deviceTokens = <String>[];
+  final List<String> forgottenDeviceTokens = <String>[];
+
   /// A centre whose database genuinely holds no specialties and no services:
   /// the screens must say «لا توجد بيانات», never «حدث خطأ».
   bool emptyCentre = false;
@@ -1383,6 +1387,24 @@ class FakeBackend {
           'unread_count': 2,
         },
       });
+    }
+    if (path == '/me/device-tokens' && request.method == 'POST') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final token = '${body['token'] ?? ''}';
+      if (token.isEmpty) {
+        return _json(<String, dynamic>{
+          'message': 'The token field is required.',
+        }, 422);
+      }
+      deviceTokens.add(token);
+      return _json(<String, dynamic>{'registered': true}, 201);
+    }
+    if (path == '/me/device-tokens' && request.method == 'DELETE') {
+      final body = request.body.isEmpty
+          ? const <String, dynamic>{}
+          : jsonDecode(request.body) as Map<String, dynamic>;
+      forgottenDeviceTokens.add('${body['token'] ?? ''}');
+      return _json(<String, dynamic>{'registered': false});
     }
     if (path == '/me/notifications/read-all' && request.method == 'POST') {
       return _json(<String, dynamic>{'marked': true});
