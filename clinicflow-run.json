@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "trunk1.patch",
-  "commit_message": "The trunk absorbs main: visit actions, account routes, receipts, and the three guards",
+  "patch_file": "trunk2.patch",
+  "commit_message": "The merge regressions fixed, and the patch scaffolding removed from the tree",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 352
+  "attempt": 353
 }
