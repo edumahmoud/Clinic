@@ -1,11 +1,11 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "",
-  "commit_message": "Remove the patch files from the root",
+  "patch_file": "merge2.patch",
+  "commit_message": "Main merged into the trunk: the api-only tree carries main's newer work",
   "push_branch": "",
-  "php_checks": false,
+  "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "sweep_patches": true,
-  "attempt": 360
+  "sweep_patches": false,
+  "attempt": 361
 }
