@@ -264,14 +264,25 @@ export default async function VisitsPage({
               {t(stateKey(visit.status))}
             </span>
             <div className="mn">
-              <b className="num">{moneyOf(dueOf(visit) !== null && (dueOf(visit) ?? 0) > 0 ? (dueOf(visit) ?? 0) : visit.price_minor, currency, locale)}</b>
-              <span>
-                {dueOf(visit) === null
-                  ? t('visits.money.unknown')
-                  : (dueOf(visit) ?? 0) > 0
-                    ? t('visits.money.due')
-                    : t('visits.money.paid')}
-              </span>
+              {/* Two facts, never one number doing two jobs: what the service costs, and
+                  what is still owed on it - and when the API does not report the second,
+                  the line says so instead of passing the price off as the balance. */}
+              <div className="mn-row">
+                <span>{t('visits.money.price')}</span>
+                <b className="num">{moneyOf(visit.price_minor, currency, locale)}</b>
+              </div>
+              <div className={dueOf(visit) === null ? 'mn-row quiet' : 'mn-row'}>
+                <span>{t('visits.money.dueLabel')}</span>
+                {dueOf(visit) === null ? (
+                  <b className="unreported">{t('visits.money.notReported')}</b>
+                ) : (
+                  <b className="num">
+                    {(dueOf(visit) ?? 0) > 0
+                      ? moneyOf(dueOf(visit) ?? 0, currency, locale)
+                      : t('visits.money.paid')}
+                  </b>
+                )}
+              </div>
             </div>
             <Actions visit={visit} t={t} />
           </div>

@@ -139,7 +139,10 @@
       "due": "Due",
       "paid": "Paid",
       "none": "Nothing owed",
-      "unknown": "Not stated"
+      "unknown": "Not stated",
+      "price": "Service price",
+      "dueLabel": "Due",
+      "notReported": "not reported"
     },
     "figures": {
       "today": "Visits today",
@@ -190,7 +193,12 @@
       "appointment_reminder": "Appointment reminder"
     },
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "changePassword": "Change the password",
+    "notificationsUnavailable": "This server build does not return notification preferences.",
+    "workspaces": "Workspaces"
   },
   "common": {
     "retry": "Try again",
@@ -230,6 +238,67 @@
       "onboardingPhone": "This account must confirm its phone number before it can be used.",
       "invalid": "Enter the email and the password.",
       "unreachable": "The server did not answer. Try again."
+    }
+  },
+  "finance": {
+    "title": "Finance",
+    "intro": "What the visits carry, what was collected, and what is still owed.",
+    "show": "Show",
+    "empty": "No visits in this range.",
+    "pickVisit": "Pick a visit to see what is owed on it",
+    "columns": {
+      "patient": "Patient",
+      "service": "Service",
+      "price": "Service price",
+      "state": "Money state"
+    },
+    "figures": {
+      "visits": "Visits",
+      "priced": "Prices total",
+      "unbilled": "Not billed yet"
+    },
+    "state": {
+      "unbilled": "Not billed",
+      "unpaid": "Unpaid",
+      "partial": "Partly paid",
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "void": "Void"
+    },
+    "obligation": {
+      "title": "What this visit owes",
+      "due": "Due",
+      "paid": "Collected",
+      "state": "State",
+      "missing": "This server build raises no obligation for this visit."
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "intro": "The chosen range, counted by the server.",
+    "show": "Show",
+    "empty": "No data in this range.",
+    "emptyRevenue": "No money moved in this range.",
+    "definitions": "Definitions",
+    "tab": {
+      "appointments": "Visits",
+      "revenue": "Revenue",
+      "rates": "Rates"
+    },
+    "columns": {
+      "day": "Day",
+      "count": "Count",
+      "row": "Row"
+    },
+    "figures": {
+      "appointments": "Visits",
+      "confirmed": "Confirmed",
+      "rescheduled": "Rescheduled",
+      "unpaid": "Unpaid",
+      "total": "Total",
+      "completed": "Completed",
+      "noShowRate": "No-show rate",
+      "cancellationRate": "Cancellation rate"
     }
   }
 }

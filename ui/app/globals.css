@@ -243,3 +243,25 @@ h1{font-size:26px;font-weight:600;line-height:1.25}
   .ft { flex-direction: column; align-items: stretch; gap: 8px; }
   .ft .sums { flex-wrap: wrap; margin-inline-start: 0; }
 }
+
+/* The money cell: two facts, stacked, each with its own name. */
+.mn{display:flex;flex-direction:column;gap:3px}
+.mn-row{display:flex;align-items:baseline;gap:6px;justify-content:flex-end}
+.mn-row > span{font-size:11px;color:var(--muted)}
+.mn-row b{font-size:12.5px}
+.mn-row b.unreported{font-size:11.5px;color:var(--amber);font-weight:500}
+.mn-row.quiet b{color:var(--ink2)}
+/* A labelled choice is a row, never a box with its name underneath. */
+.api-form label.choice{flex-direction:row;align-items:center;gap:6px;font-size:12.5px;color:var(--ink)}
+.api-form label.choice input{height:15px;padding:0}
+@media (max-width: 760px) {
+  .tabs{flex-wrap:wrap;overflow:visible;row-gap:4px}
+  .mn-row{justify-content:space-between}
+}
+.range{display:flex;align-items:center;gap:8px}
+.range input{height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-family:inherit;font-size:12.5px;background:var(--card);color:var(--ink)}
+.langs{display:flex;gap:8px}
+.lang{border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;color:var(--ink2)}
+.lang.on{border-color:var(--teal-edge);background:var(--teal-wash);color:var(--teal);font-weight:600}
+.chip.on{background:var(--teal-wash);border-color:var(--teal-edge);color:var(--teal-deep)}
+.defs{margin:0;padding-inline-start:18px;font-size:12.5px;color:var(--ink2);line-height:1.8}
