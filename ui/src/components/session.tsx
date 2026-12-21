@@ -38,6 +38,9 @@ interface SessionValue {
   memberships: Membership[];
   providerId: string | null;
   providerName: string | null;
+  /** The signed-in account's own number, and whether it has proved itself. */
+  account: { name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean };
+  reloadAccount: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<SignInAnswer>;
   switchRole: (role: RoleId) => void;
   setBranch: (id: string) => void;
@@ -74,7 +77,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [signedIn, setSignedIn] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [role, setRoleState] = useState<RoleId | null>(null);
-  const [account, setAccount] = useState<{ name: string | null; platform: boolean }>({ name: null, platform: false });
+  const [account, setAccount] = useState<{ name: string | null; platform: boolean; phone: string | null; phoneVerified: boolean }>({
+    name: null,
+    platform: false,
+    phone: null,
+    phoneVerified: false,
+  });
   const [branchId, setBranchState] = useState("");
 
   const load = useCallback(async (): Promise<Membership[]> => {
@@ -90,12 +98,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     // The account's own row: the name to greet it with, and whether it carries the
     // platform grant - an account-level grant, not a membership in any centre.
     const meBody = (await me.json().catch(() => ({}))) as {
-      user?: { name?: string; platform_admin?: boolean };
-      data?: { name?: string; platform_admin?: boolean };
+      user?: { name?: string; platform_admin?: boolean; phone?: string | null; phone_verified?: boolean };
+      data?: { name?: string; platform_admin?: boolean; phone?: string | null; phone_verified?: boolean };
     };
     const accountName = meBody.user?.name ?? meBody.data?.name ?? null;
     const platform = meBody.user?.platform_admin === true || meBody.data?.platform_admin === true;
-    setAccount({ name: accountName, platform });
+    setAccount({
+      name: accountName,
+      platform,
+      phone: meBody.user?.phone ?? meBody.data?.phone ?? null,
+      phoneVerified: (meBody.user?.phone_verified ?? meBody.data?.phone_verified) === true,
+    });
 
     const answer = (await fetch("/api/proxy/me/memberships", { cache: "no-store" })) as Response;
     const body = answer.ok ? ((await answer.json()) as { data?: Membership[] }) : { data: [] };
@@ -214,13 +227,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       memberships,
       providerId: membership?.provider_id ?? null,
       providerName: membership?.provider_name ?? null,
+      account,
+      reloadAccount: async () => {
+        await load();
+      },
       signIn,
       switchRole,
       setBranch,
       logout,
       reload: load,
     }),
-    [mounted, signedIn, role, profile, branchId, membership, memberships, signIn, switchRole, setBranch, logout, load],
+    [mounted, signedIn, role, profile, branchId, membership, memberships, account, signIn, switchRole, setBranch, logout, load],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

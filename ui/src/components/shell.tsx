@@ -293,7 +293,7 @@ function ArrowUpRightIcon() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, role, switchRole, logout, branchId, setBranch, memberships, providerName, providerId } = useSession();
+  const { profile, role, switchRole, logout, branchId, setBranch, memberships, providerName, providerId, account } = useSession();
   // The centre's own face, from its own record: what it is called, the colour it picked
   // and its logo. The deployment's name has no place inside a centre's workspace.
   const { branding } = useCentreBranding(providerId);
@@ -768,7 +768,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
             the page's scrollbar would then sit at the edge of the content column - a bar
             floating in the middle of the screen. `clip` cuts the same overflow without
             creating one, so the page scrolls and the bar stays at the window's edge. */}
-        <main className="mx-auto w-full max-w-[1420px] overflow-x-clip px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
+        <main className="mx-auto w-full max-w-[1420px] overflow-x-clip px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+          {/* A number that has not answered is a fact about the account, and it stays on
+              the screen until it does. */}
+          {!isPlatformRole && !account.phoneVerified ? (
+            <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[12px] text-[#8a6a1f]">
+              <span className="font-bold">رقم موبايلك غير مؤكد.</span>
+              <span>{account.phone === null ? "أضفه لتستعيد حسابك وتصلك رموز الدخول." : "أكّده لتستعيد حسابك وتصلك رموز الدخول عليه."}</span>
+              <Link href="/verify-phone" className="font-bold text-[var(--brand)] underline">
+                أكّد الرقم
+              </Link>
+            </div>
+          ) : null}
+          {children}
+        </main>
       </div>
 
       <RoleSwitcher open={roleOpen} onClose={() => setRoleOpen(false)} current={profile.id} onPick={pickRole} />

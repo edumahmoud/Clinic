@@ -42,6 +42,7 @@ return [
         'provider_number_unreachable' => 'The message provider could not deliver to this number. Check the number, or ask the clinic.',
         'provider_unavailable' => 'The message provider could not be reached, so the code was not sent. Try again in a moment.',
         'provider_refused' => 'The message provider refused to send the code. Tell the clinic.',
+        'code_invalid' => 'That code is not right. Check the six digits and try again.',
         'delivery_unknown' => 'The code was sent but we could not confirm what the provider did with it. Try asking again in a moment.',
     ],
     'not_found' => [

@@ -116,7 +116,9 @@ export default function SetupClient() {
     }
 
     // The account exists and holds the session: the centre it works in is next.
-    router.replace("/start");
+    // The number first: the account exists, and nothing has proved the number on it. The
+    // centre is the step after the code, not before it.
+    router.replace("/verify-phone");
   };
 
   return (

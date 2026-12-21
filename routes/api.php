@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Api\AccountOnboardingController;
+use App\Http\Controllers\Api\AccountPhoneController;
 use App\Http\Controllers\Api\AccountPhotoController;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
@@ -226,6 +227,15 @@ Route::prefix('v1')->group(function (): void {
             ->middleware('throttle:30,1')
             ->name('me.photo.store');
         Route::delete('auth/me/photo', [AccountPhotoController::class, 'destroy'])->name('me.photo.destroy');
+
+        // The number on the account: asked for, sent a code, and written only when the
+        // code comes back. A typo costs a code, not the account's identity.
+        Route::get('auth/me/phone', [AccountPhoneController::class, 'show'])->name('auth.me.phone.show');
+        Route::post('auth/me/phone/code', [AccountPhoneController::class, 'send'])
+            ->middleware('throttle:auth')
+            ->name('auth.me.phone.code');
+        Route::post('auth/me/phone/verify', [AccountPhoneController::class, 'verify'])
+            ->name('auth.me.phone.verify');
 
         Route::get('auth/me/notifications/preferences', [NotificationPreferenceController::class, 'index'])
             ->name('auth.me.notifications.preferences');
