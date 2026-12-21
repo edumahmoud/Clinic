@@ -83,6 +83,33 @@ final class AuthController extends Controller
         return response()->json(['user' => $this->payload($user) + ['preferences' => $this->preferences($user)]]);
     }
 
+    /**
+     * The account's own name, changed by the person themselves.
+     *
+     * Not a supervisor editing a membership: this is the signed-in account writing its
+     * own row, so there is no provider in the path and no membership to check.
+     */
+    public function updateMe(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        $changes = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+        ]);
+
+        if ($changes !== []) {
+            $user->forceFill($changes)->save();
+        }
+
+        $fresh = $user->fresh() ?? $user;
+
+        return response()->json([
+            'user' => $this->payload($fresh) + ['preferences' => $this->preferences($fresh)],
+        ]);
+    }
+
     public function updatePreferences(Request $request): JsonResponse
     {
         $user = $request->user();

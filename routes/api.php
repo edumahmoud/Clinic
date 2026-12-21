@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\MedicalRecordController;
 use App\Http\Controllers\Api\MeDoctorDiaryController;
 use App\Http\Controllers\Api\MeMembershipController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\NotificationPreferenceController;
 use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PatientAuthController;
@@ -165,6 +166,14 @@ Route::prefix('v1')->group(function (): void {
     // the session, are exempt by name inside the middleware.
     Route::middleware(['auth:sanctum', 'account.active', 'password.fresh'])->group(function (): void {
         Route::get('auth/me', [AuthController::class, 'me'])->name('auth.me');
+        // The account's own row: the name a person writes themselves, and what they
+        // want to be told. No provider in the path, so nothing here reaches a centre's
+        // data or another account's settings.
+        Route::patch('auth/me', [AuthController::class, 'updateMe'])->name('auth.me.update');
+        Route::get('auth/me/notifications/preferences', [NotificationPreferenceController::class, 'index'])
+            ->name('auth.me.notifications.preferences');
+        Route::patch('auth/me/notifications/preferences', [NotificationPreferenceController::class, 'update'])
+            ->name('auth.me.notifications.preferences.update');
         Route::patch('auth/me/preferences', [AuthController::class, 'updatePreferences'])
             ->middleware('throttle:30,1')
             ->name('auth.me.preferences.update');
