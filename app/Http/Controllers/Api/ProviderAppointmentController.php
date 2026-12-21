@@ -47,10 +47,12 @@ final class ProviderAppointmentController extends Controller
         // own profile whatever the client asked for, and naming another doctor is refused
         // rather than quietly ignored - a filter that answers a different question than
         // the one it was asked is how a doctor ends up reading another doctor's patients.
-        $ownProfile = DB::table('doctor_profiles')
-            ->where('provider_id', $provider)
-            ->where('user_id', (string) $user->id)
-            ->value('id');
+        $ownProfile = DB::table('doctor_profiles as dp')
+            ->join('doctor_affiliations as aff', 'aff.doctor_profile_id', '=', 'dp.id')
+            ->where('aff.provider_id', $provider)
+            ->where('aff.status', 'active')
+            ->where('dp.user_id', (string) $user->id)
+            ->value('dp.id');
 
         $isSupervisor = $access->hasRole($provider, 'provider_supervisor');
         $scopedToSelf = $ownProfile !== null && ! $isSupervisor;
@@ -128,7 +130,7 @@ final class ProviderAppointmentController extends Controller
             ->paginate($perPage);
 
         return response()->json([
-            'data' => array_map(fn (object $row): array => $this->present((array) $row), $page->items()),
+            'data' => array_map(fn (object $row): array => $this->present((array) $row, $scopedToSelf), $page->items()),
             'meta' => [
                 'total' => $page->total(),
                 'per_page' => $page->perPage(),
@@ -190,9 +192,19 @@ final class ProviderAppointmentController extends Controller
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function present(array $row): array
+    /**
+     * One row of the list.
+     *
+     * `$forTheVisitsDoctor` adds the two flags only a doctor acts on: whether the visit can
+     * be confirmed again, and whether it is ready to start (checked in, money in - G-06,
+     * collection first). The desk's row keeps exactly the shape it had.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function present(array $row, bool $forTheVisitsDoctor = false): array
     {
-        return [
+        $presented = [
             'id' => (string) $row['id'],
             'patient_id' => (string) $row['patient_id'],
             'branch_id' => (string) $row['branch_id'],
@@ -219,6 +231,19 @@ final class ProviderAppointmentController extends Controller
             // G-06: the visit does not start until this says the money is in.
             'payment_state' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
         ];
+
+        if (! $forTheVisitsDoctor) {
+            return $presented;
+        }
+
+        $status = (string) $row['status'];
+        $paymentState = $row['payment_state'] === null ? null : (string) $row['payment_state'];
+
+        $presented['can_confirm'] = $status === 'confirmed';
+        $presented['ready_to_start'] = $status === 'checked_in'
+            && ($paymentState === null || in_array($paymentState, ['paid', 'void'], true));
+
+        return $presented;
     }
 
     private function user(Request $request): User

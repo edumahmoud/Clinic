@@ -39,6 +39,9 @@ final class ProviderAppointmentListApiTest extends TestCase
         $response->assertJsonPath('data.0.branch_name', 'Fixture Branch');
         $response->assertJsonPath('data.0.service_name', 'استشارة');
         $response->assertJsonPath('data.0.service_name_en', 'Consultation');
+        // The desk's row carries no doctor-only flags.
+        $response->assertJsonMissingPath('data.0.can_confirm');
+        $response->assertJsonMissingPath('data.0.ready_to_start');
     }
 
     public function test_the_phone_falls_back_to_the_linked_user(): void
@@ -141,6 +144,7 @@ final class ProviderAppointmentListApiTest extends TestCase
         // A second doctor at the same centre, with a visit of their own.
         $otherDoctorUser = $this->makeUser();
         $otherDoctor = $this->makeDoctorProfile($otherDoctorUser);
+        $this->makeAffiliation($context['provider'], $otherDoctor, $context['branch']);
         $otherOffering = $this->makeOffering($context['provider'], $context['branch'], $otherDoctor, $this->makeService($context['provider']));
         $this->makeAppointment(
             $context['provider'],
@@ -164,6 +168,9 @@ final class ProviderAppointmentListApiTest extends TestCase
         $response->assertOk();
         $response->assertJsonCount(1, 'data');
         $response->assertJsonPath('data.0.doctor_profile_id', $context['doctor']);
+        // The two flags a doctor acts on ride on the same row as the desk's.
+        $response->assertJsonPath('data.0.can_confirm', true);
+        $response->assertJsonPath('data.0.ready_to_start', false);
 
         // Naming the other doctor is refused, not quietly ignored.
         $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?doctor='.$otherDoctor)
@@ -178,6 +185,7 @@ final class ProviderAppointmentListApiTest extends TestCase
         $doctorUser = $this->makeUser();
         DB::table('users')->where('id', $doctorUser)->update(['name' => 'Dr Fixture']);
         $doctor = $this->makeDoctorProfile($doctorUser);
+        $this->makeAffiliation($provider, $doctor, $branch);
         $service = $this->makeService($provider);
         $offering = $this->makeOffering($provider, $branch, $doctor, $service);
         $patient = $this->makePatient();
