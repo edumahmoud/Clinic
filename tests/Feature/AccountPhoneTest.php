@@ -41,7 +41,7 @@ final class AccountPhoneTest extends TestCase
 
     public function test_the_number_is_stored_only_after_the_code_comes_back(): void
     {
-        $user = $this->makeUser();
+        $user = $this->makeUnverifiedUser();
         $this->authenticate($user);
 
         $sent = $this->postJson('/api/v1/auth/me/phone/code', ['phone' => self::PHONE])
@@ -65,7 +65,7 @@ final class AccountPhoneTest extends TestCase
 
     public function test_a_wrong_code_leaves_the_account_alone(): void
     {
-        $user = $this->makeUser();
+        $user = $this->makeUnverifiedUser();
         $this->authenticate($user);
 
         $this->postJson('/api/v1/auth/me/phone/code', ['phone' => self::PHONE])->assertOk();
@@ -84,7 +84,7 @@ final class AccountPhoneTest extends TestCase
     {
         $this->makeRegisteredPatient(self::PHONE);
 
-        $user = $this->makeUser();
+        $user = $this->makeUnverifiedUser();
         $this->authenticate($user);
 
         $this->postJson('/api/v1/auth/me/phone/code', ['phone' => self::PHONE])
@@ -97,13 +97,29 @@ final class AccountPhoneTest extends TestCase
 
     public function test_the_account_reads_back_what_it_holds(): void
     {
-        $user = $this->makeUser();
+        $user = $this->makeUnverifiedUser();
         $this->authenticate($user);
 
         $this->getJson('/api/v1/auth/me/phone')
             ->assertOk()
             ->assertJsonPath('phone', null)
             ->assertJsonPath('verified', false);
+    }
+
+    /**
+     * An account with no number on it and nothing proved: the fixture account arrives
+     * verified, and this test is about the road to that state.
+     */
+    private function makeUnverifiedUser(): string
+    {
+        $userId = $this->makeUser();
+
+        DB::table('users')->where('id', $userId)->update([
+            'phone' => null,
+            'phone_verified_at' => null,
+        ]);
+
+        return $userId;
     }
 
     private function authenticate(string $userId): void
