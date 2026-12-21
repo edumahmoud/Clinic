@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
-import { clock, count, dateLong, money } from '@/lib/format';
+import { clock, dateLong, money, nounCount } from '@/lib/format';
 import { isLocale, translator, type Translate } from '@/lib/i18n';
 import { orRaw } from '@/lib/labels';
 import type { MarketAvailability, MarketOfferings, Slot } from '@/lib/types';
@@ -41,8 +41,10 @@ export default async function AvailabilityPage({
   if (!isLocale(locale)) notFound();
 
   const t = translator(locale);
-  const from = day(query.from, today());
-  const to = day(query.to, plusDays(from, 6));
+  const askedFrom = day(query.from, today());
+  const askedTo = day(query.to, plusDays(askedFrom, 7));
+  const from = askedFrom <= askedTo ? askedFrom : askedTo;
+  const to = askedFrom <= askedTo ? askedTo : askedFrom;
 
   let answer: MarketAvailability | null = null;
   let service: string | null = null;
@@ -118,7 +120,7 @@ export default async function AvailabilityPage({
       </div>
 
       <div className="fbar">
-        <span className="pill">{t('market.availability.open', { count: count(open) })}</span>
+        <span className="pill">{nounCount(t, locale, open, 'market.slots')}</span>
       </div>
 
       {days.length === 0 && <div className="card"><div className="empty">{t('market.availability.none')}</div></div>}

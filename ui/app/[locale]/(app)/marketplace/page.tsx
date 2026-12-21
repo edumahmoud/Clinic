@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
-import { count } from '@/lib/format';
+import { nounCount } from '@/lib/format';
 import { isLocale, translator } from '@/lib/i18n';
 import { orRaw } from '@/lib/labels';
 import type { MarketProvider, MarketProviderPage } from '@/lib/types';
@@ -46,7 +46,7 @@ export default async function MarketplacePage({ params }: { params: Promise<{ lo
         </div>
         <div className="r">
           <span className="pill">
-            {t('market.count', { count: count(page.meta.total) })}
+            {nounCount(t, locale, page.meta.total, 'market.centre')}
           </span>
         </div>
       </div>
@@ -63,7 +63,7 @@ export default async function MarketplacePage({ params }: { params: Promise<{ lo
                 <span>
                   {orRaw(t, `platform.type.${provider.provider_type}`, provider.provider_type)}
                   {' · '}
-                  {t('market.branches', { count: count(provider.branches.length) })}
+                  {nounCount(t, locale, provider.branches.length, 'market.branches')}
                 </span>
               </div>
             </div>

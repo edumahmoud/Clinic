@@ -368,3 +368,19 @@ h1{font-size:26px;font-weight:600;line-height:1.25}
   .seg a{white-space:nowrap;flex:0 0 auto}
   .mlab{display:inline;font-size:11.5px;color:var(--muted);font-weight:500}
 }
+
+/* The rail's own column, so a phone can fold it behind one button. */
+.rail .nav{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0}
+.rail .menu{display:none}
+/* A date range reads from the earlier date to the later one, left to right. */
+.range{direction:ltr}
+@media (max-width:760px){
+  .rail{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px}
+  .rail .menu{display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;margin-inline-start:auto}
+  .rail.open .menu{background:var(--teal-wash);border-color:var(--teal-edge);color:var(--teal)}
+  .rail .nav{display:none;flex-basis:100%;flex-direction:column;gap:2px;padding:8px 0 4px;border-top:1px solid var(--line);margin-top:6px}
+  .rail.open .nav{display:flex}
+  .rail .nav .ni{padding:10px 8px;font-size:13.5px;border-radius:9px}
+  .rail .me{margin-inline-start:0}
+  .rail .me div{display:block}
+}

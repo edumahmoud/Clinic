@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { ErrorPanel } from '@/components/error-panel';
 import { ProviderStatus } from '@/components/provider-status';
 import { api, ApiError } from '@/lib/api';
-import { dateOnly, count } from '@/lib/format';
+import { dateOnly, count, nounCount } from '@/lib/format';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import { orRaw } from '@/lib/labels';
 import type { PlatformProvider, PlatformProviderPage } from '@/lib/types';
@@ -127,7 +127,7 @@ export default async function PlatformPage({
         ))}
 
         <div className="ft">
-          <span>{t('platform.total', { count: count(page.meta.total) })}</span>
+          <span>{nounCount(t, locale, page.meta.total, 'platform.provider')}</span>
           <div className="sums">
             <span>
               {t('platform.since')} <b className="ltr">{page.data[0]?.created_at === null || page.data[0] === undefined ? '—' : dateOnly(page.data[0].created_at)}</b>

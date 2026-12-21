@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
-import { count, money } from '@/lib/format';
+import { money, nounCount } from '@/lib/format';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import { orRaw } from '@/lib/labels';
 import type { MarketBranch, MarketOfferings, MarketProvider, MarketProviderPage, Specialty } from '@/lib/types';
@@ -80,7 +80,7 @@ export default async function MarketProviderPage({
           <p>
             {orRaw(t, `platform.type.${clinic.provider_type}`, clinic.provider_type)}
             {' · '}
-            {t('market.branches', { count: count(branches.length) })}
+            {nounCount(t, locale, branches.length, 'market.branches')}
           </p>
         </div>
       </div>
@@ -91,7 +91,7 @@ export default async function MarketProviderPage({
             {specialties.map((specialty) => (
               <span className="tag" key={specialty.id}>
                 {specialty.name}
-                <b>{t('market.doctors', { count: count(specialty.doctors_count) })}</b>
+                <b>{nounCount(t, locale, specialty.doctors_count, 'market.doctors')}</b>
               </span>
             ))}
           </div>
@@ -109,7 +109,7 @@ export default async function MarketProviderPage({
             </div>
             <div>
               <span>{offering.branch_name ?? t('market.noBranch')}</span>
-              <span className="sub">{t('market.offering.duration', { count: count(offering.duration_minutes) })}</span>
+              <span className="sub">{nounCount(t, locale, offering.duration_minutes, 'market.duration')}</span>
             </div>
             <span className="num">{money(offering.price_minor, offering.currency)}</span>
             <div className="act">
@@ -117,7 +117,7 @@ export default async function MarketProviderPage({
                 className="btn p"
                 href={`/${locale}/marketplace/${provider}/availability/${offering.id}`}
               >
-                {t('market.offering.book')}
+                {t('market.book')}
               </Link>
             </div>
           </div>

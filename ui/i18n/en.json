@@ -14,7 +14,9 @@
     "signOut": "Sign out",
     "notifications": "Notifications",
     "market": "Marketplace",
-    "platform": "Platform"
+    "platform": "Platform",
+    "menu": "Menu",
+    "close": "Close"
   },
   "centre": {
     "title": "The centre",
@@ -479,39 +481,48 @@
     "apply": "Update status",
     "applied": "Status updated",
     "empty": "No provider in this state.",
-    "total": "{count} providers",
     "since": "Oldest signup",
-    "choose": "Choose a status"
+    "choose": "Choose a status",
+    "provider": {
+      "one": "provider",
+      "two": "providers",
+      "few": "providers",
+      "many": "providers"
+    }
   },
   "market": {
     "title": "Marketplace",
     "intro": "The centres open now, with their address, phone and hours before you book.",
-    "count": "{count} open centres",
     "empty": "No centre is open right now.",
     "open": "See services and times",
     "back": "Marketplace",
     "backToProvider": "Centre",
-    "branches": "{count} branches",
+    "branches": {
+      "one": "branch",
+      "two": "branches",
+      "few": "branches",
+      "many": "branches"
+    },
     "branchesTitle": "Branches",
     "address": "Address",
     "noAddress": "Address not announced",
     "noPhone": "Phone not announced",
     "noHours": "Hours not announced",
     "specialties": "Specialities",
-    "doctors": "{count} doctors",
+    "doctors": {
+      "one": "doctor",
+      "two": "doctors",
+      "few": "doctors",
+      "many": "doctors"
+    },
     "offerings": "Services you can book",
     "noOfferings": "No service can be booked right now.",
     "noDoctor": "Doctor not announced",
     "noBranch": "Branch not announced",
-    "offering": {
-      "duration": "{count} minutes",
-      "book": "Times"
-    },
     "availability": {
       "title": "Available times",
       "timezone": "Time zone {timezone}",
       "show": "Show",
-      "open": "{count} times open",
       "taken": "Booked",
       "none": "No times in this period.",
       "reason": {
@@ -524,6 +535,25 @@
         "daily_cap_reached": "Day is full"
       }
     },
-    "phone": "Phone"
+    "phone": "Phone",
+    "centre": {
+      "one": "centre",
+      "two": "centres",
+      "few": "centres",
+      "many": "centres"
+    },
+    "duration": {
+      "one": "minute",
+      "two": "minutes",
+      "few": "minutes",
+      "many": "minutes"
+    },
+    "slots": {
+      "one": "time",
+      "two": "times",
+      "few": "times",
+      "many": "times"
+    },
+    "book": "Times"
   }
 }

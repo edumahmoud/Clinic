@@ -1,4 +1,4 @@
-import type { Locale } from '@/lib/i18n';
+import { translator, type Locale, type Translate } from '@/lib/i18n';
 
 /**
  * Numbers, money, times and dates, one way on every screen.
@@ -48,3 +48,26 @@ export const dateTime = (stamp: string, locale: Locale): string => {
 };
 
 export const dateOnly = (stamp: string): string => (stamp.includes(' ') ? stamp.replace(' ', 'T') : stamp).slice(0, 10);
+
+/**
+ * A number and the word after it, said the way Arabic says them.
+ *
+ * «2 طبيب» is not Arabic: one is «طبيب واحد», two are «طبيبان», three to ten take the
+ * plural «3 أطباء», and eleven upwards go back to the singular «11 طبيبًا». English only
+ * needs the two forms, and reads them from the same keys so both locales stay in step.
+ */
+export const nounCount = (t: Translate, locale: Locale, value: number, base: string): string => {
+  if (locale === 'ar') {
+    if (value === 1) return t(`${base}.one`);
+    if (value === 2) return t(`${base}.two`);
+    if (value >= 3 && value <= 10) return `${count(value)} ${t(`${base}.few`)}`;
+
+    return `${count(value)} ${t(`${base}.many`)}`;
+  }
+
+  return `${count(value)} ${value === 1 ? t(`${base}.one`) : t(`${base}.many`)}`;
+};
+
+/** The same, for a component that holds only a locale. */
+export const countIn = (locale: Locale, value: number, base: string): string =>
+  nounCount(translator(locale), locale, value, base);
