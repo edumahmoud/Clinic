@@ -271,3 +271,10 @@ h1{font-size:26px;font-weight:600;line-height:1.25}
 .member-actions .act{margin-top:6px}
 .member-actions .form-ok,.member-actions .form-bad{margin-top:6px}
 .choice.confirm{margin:10px 0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.field{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--ink2);margin-bottom:12px;max-width:220px}
+.field input{height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-family:inherit;font-size:13px}
+.week{display:grid;gap:6px;margin-bottom:14px}
+.day-row{display:grid;grid-template-columns:1fr 120px 120px;gap:10px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.day-row.on{background:var(--teal-wash);border-color:var(--teal-edge)}
+.day-row input[type=time]{height:34px;border:1px solid var(--line);border-radius:9px;padding:0 8px;font-family:inherit;font-size:12.5px;background:var(--card)}
+@media (max-width:760px){.day-row{grid-template-columns:1fr 1fr}}

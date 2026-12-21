@@ -105,7 +105,8 @@
       "profile": "Centre details",
       "offers": "Offers",
       "broadcast": "Broadcast",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "schedule": "Schedule"
     },
     "member": {
       "suspend": "Suspend",
@@ -422,6 +423,29 @@
       "when": "When",
       "action": "Action",
       "actor": "By"
+    }
+  },
+  "schedule": {
+    "publish": "Publish the week",
+    "published": "The week is published.",
+    "intro": "Set the days and the hours this doctor and service take bookings.",
+    "pick": "Pick a doctor and service to publish its week.",
+    "open": "Length",
+    "leaves": "Closed days",
+    "leave": "Closed",
+    "from": "From",
+    "to": "To",
+    "reason": "Reason",
+    "noLeaves": "No closures recorded.",
+    "addLeave": "Add a closure",
+    "day": {
+      "sat": "Saturday",
+      "sun": "Sunday",
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday"
     }
   }
 }

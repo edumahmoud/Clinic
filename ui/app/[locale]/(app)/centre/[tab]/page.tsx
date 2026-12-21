@@ -5,6 +5,7 @@ import { CentreTabs, type CentreTab } from '@/components/centre-tabs';
 import { BroadcastComposer } from '@/components/broadcast-composer';
 import { Audit } from '@/app/[locale]/(app)/centre/audit-page';
 import { Offers } from '@/app/[locale]/(app)/centre/offers-page';
+import { Schedule } from '@/app/[locale]/(app)/centre/schedule-page';
 import { MemberActions } from '@/components/member-actions';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
@@ -21,7 +22,7 @@ import type {
   Specialty,
 } from '@/lib/types';
 
-const TABS = ['branches', 'services', 'specialties', 'availability', 'offers', 'broadcast', 'team', 'audit', 'profile'] as const;
+const TABS = ['branches', 'services', 'specialties', 'availability', 'schedule', 'offers', 'broadcast', 'team', 'audit', 'profile'] as const;
 type Tab = (typeof TABS)[number];
 
 const money = (minor: number, currency: string, locale: Locale): string =>
@@ -452,6 +453,8 @@ export default async function CentrePage({
         <Specialties provider={provider} t={t} />
       ) : active === 'availability' ? (
         <Availability provider={provider} locale={locale} t={t} offering={offering} day={day} />
+      ) : active === 'schedule' ? (
+        <Schedule provider={provider} locale={locale} offering={offering} />
       ) : active === 'offers' ? (
         <Offers provider={provider} locale={locale} />
       ) : active === 'broadcast' ? (

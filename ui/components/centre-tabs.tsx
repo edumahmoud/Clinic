@@ -6,6 +6,7 @@ const TABS = [
   { key: 'services', capability: 'staff' },
   { key: 'specialties', capability: 'staff' },
   { key: 'availability', capability: 'staff' },
+  { key: 'schedule', capability: 'staff' },
   { key: 'offers', capability: 'staff' },
   { key: 'broadcast', capability: 'staff' },
   { key: 'team', capability: 'staff' },
