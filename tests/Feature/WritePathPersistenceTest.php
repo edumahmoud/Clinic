@@ -247,6 +247,18 @@ final class WritePathPersistenceTest extends TestCase
         fwrite(STDOUT, "\n  [db] reopened doctor                catalogue                ".json_encode(['specialty' => $specialtyName], JSON_UNESCAPED_UNICODE));
         $this->assertSame('تقويم الأسنان', $specialtyName);
 
+        // A service with its own picture.
+        $service = (string) $this->postJson("/api/v1/providers/{$provider}/services", [
+            'service_code' => 'clean', 'name_ar' => 'تنظيف الأسنان', 'name_en' => 'Cleaning', 'default_duration_minutes' => 30,
+        ])->assertCreated()->json('service_id');
+
+        $this->assertSame('تنظيف الأسنان', $this->show('after: service', 'provider_services', ['id' => $service], ['name_ar'])['name_ar']);
+
+        $this->postJson("/api/v1/providers/{$provider}/services/{$service}/photo", ['photo' => $this->png('service', 40)])
+            ->assertOk();
+        $this->assertNotNull($this->show('after: service photo', 'service_photos', ['provider_service_id' => $service], ['checksum'])['checksum'] ?? null);
+        $this->get("/api/v1/services/{$service}/photo")->assertOk();
+
         // The service the clinic made for this doctor prices him: the chain the services
         // screen writes is the one the patient app reads.
         $this->postJson("/api/v1/providers/{$provider}/offerings", [
@@ -267,18 +279,6 @@ final class WritePathPersistenceTest extends TestCase
         fwrite(STDOUT, "\n  [db] service price                  doctor_service_branches ".json_encode($offering === null ? ['row' => null] : (array) $offering));
         $this->assertNotNull($offering);
         $this->assertSame(45000, (int) ((array) $offering)['price_minor']);
-
-        // A service with its own picture.
-        $service = (string) $this->postJson("/api/v1/providers/{$provider}/services", [
-            'service_code' => 'clean', 'name_ar' => 'تنظيف الأسنان', 'name_en' => 'Cleaning', 'default_duration_minutes' => 30,
-        ])->assertCreated()->json('service_id');
-
-        $this->assertSame('تنظيف الأسنان', $this->show('after: service', 'provider_services', ['id' => $service], ['name_ar'])['name_ar']);
-
-        $this->postJson("/api/v1/providers/{$provider}/services/{$service}/photo", ['photo' => $this->png('service', 40)])
-            ->assertOk();
-        $this->assertNotNull($this->show('after: service photo', 'service_photos', ['provider_service_id' => $service], ['checksum'])['checksum'] ?? null);
-        $this->get("/api/v1/services/{$service}/photo")->assertOk();
     }
 
     public function test_a_team_member_is_rows_and_a_role_grant(): void
