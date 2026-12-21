@@ -360,6 +360,10 @@ final class ProviderCatalogueController extends Controller
 
         return response()->json([
             'services' => $services['services'] ?? [],
+            // The prices: every offering is what a service costs with one doctor at one
+            // branch. Without them the screen drew services with no price and the doctor
+            // form had nothing to fill.
+            'offerings' => $services['offerings'] ?? [],
             'categories' => $categories['data'] ?? [],
             'specialties' => $specialties['data'] ?? [],
             'doctors' => $doctors,
