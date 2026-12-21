@@ -50,7 +50,10 @@ final class Branding
             ->first(['checksum']);
 
         if ($row !== null) {
-            return url('/api/v1/providers/'.$providerId.'/logo?v='.substr((string) $row->checksum, 0, 12));
+            // Relative: the browser talks to the web app's own origin, which forwards
+            // the request to this one. An absolute address bakes in whichever host built
+            // it, and a picture that names the wrong host is a broken image everywhere.
+            return '/api/v1/providers/'.$providerId.'/logo?v='.substr((string) $row->checksum, 0, 12);
         }
 
         $path = DB::table('providers')->where('id', $providerId)->value('logo_path');

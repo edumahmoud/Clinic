@@ -9,6 +9,7 @@ use App\Auth\LoginRefused;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\PlatformAdminGrant;
+use App\Support\AccountPhoto;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -362,8 +363,11 @@ final class AuthController extends Controller
             // draws its steps from this: an unproved number is the step before the password.
             'phone_verified' => $user->phone_verified_at !== null,
             'account_status' => $user->account_status,
-            // Where the account's own picture answers, or null when it has none.
-            'photo_url' => $user->photo_url,
+            // Where the account's own picture answers, or null when it has none. Built
+            // from the row that holds the bytes, not read back from a column an older
+            // build may have written in another shape: a stored path on a disk the host
+            // does not serve is a broken image on every screen that draws the account.
+            'photo_url' => AccountPhoto::urlFor((string) $user->id),
             'password_change_required' => (bool) $user->password_change_required,
             'last_authenticated_at' => $user->last_authenticated_at?->toIso8601String(),
             // An account-level grant, not a membership: the platform screens are the only

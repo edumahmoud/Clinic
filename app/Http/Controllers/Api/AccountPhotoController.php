@@ -95,7 +95,10 @@ final class AccountPhotoController extends Controller
     {
         $user = $this->user($request);
 
-        $row = DB::table('user_photos')->where('user_id', (string) $user->id)->first();
+        // The account's own upload writes `user_photos`; the centre's upload of a
+        // doctor's face writes `user_avatars`. Either is this person's picture.
+        $row = DB::table('user_photos')->where('user_id', (string) $user->id)->first()
+            ?? DB::table('user_avatars')->where('user_id', (string) $user->id)->first();
 
         if ($row === null) {
             throw new NotFoundHttpException(__('errors.not_found.photo'));

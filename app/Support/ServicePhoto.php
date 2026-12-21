@@ -26,7 +26,7 @@ final class ServicePhoto
             ->value('checksum');
 
         return is_string($checksum)
-            ? route('services.photo.show', ['service' => $serviceId, 'v' => substr($checksum, 0, 12)])
+            ? route('services.photo.show', ['service' => $serviceId, 'v' => substr($checksum, 0, 12)], false)
             : null;
     }
 }

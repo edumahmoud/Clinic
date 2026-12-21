@@ -38,7 +38,7 @@ final class DoctorPhoto
         }
 
         return is_string($checksum)
-            ? route('doctors.photo.show', ['doctor' => $doctorProfileId, 'v' => substr($checksum, 0, 12)])
+            ? route('doctors.photo.show', ['doctor' => $doctorProfileId, 'v' => substr($checksum, 0, 12)], false)
             : null;
     }
 }

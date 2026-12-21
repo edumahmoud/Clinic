@@ -24,6 +24,6 @@ final class Avatars
 
         $row = DB::table('user_avatars')->where('user_id', $userId)->first(['checksum']);
 
-        return $row === null ? null : route('account.avatar', ['v' => substr((string) $row->checksum, 0, 12)]);
+        return $row === null ? null : route('account.avatar', ['v' => substr((string) $row->checksum, 0, 12)], false);
     }
 }

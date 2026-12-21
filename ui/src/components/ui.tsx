@@ -81,13 +81,18 @@ export function Avatar({
       ? (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "")
       : (parts[0]?.slice(0, 2) ?? "؟");
   const letters = initials ?? fallback;
+  // A picture whose address answers nothing - a row written by an older build, a file
+  // that never reached the server - is not a broken icon on the page: the person keeps
+  // their letters, and the address is not asked for again.
+  const [broken, setBroken] = useState(false);
 
   // A face when the account has one, and the letters when it does not.
-  if (photoUrl !== null && photoUrl !== "") {
+  if (photoUrl !== null && photoUrl !== "" && !broken) {
     return (
       <img
         src={photoUrl}
         alt={clean}
+        onError={() => setBroken(true)}
         className={`inline-block shrink-0 rounded-full object-cover ${className}`}
         style={{ width: size, height: size }}
       />
