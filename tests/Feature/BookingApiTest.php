@@ -402,32 +402,54 @@ final class BookingApiTest extends TestCase
         ];
     }
 
-    public function test_only_the_booking_grant_books_for_a_patient(): void
+    public function test_a_member_with_operations_does_not_book(): void
     {
-        $context = $this->context();
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-11-02 09:00:00');
+        $patient = $this->makePatient();
 
-        // The desk holds operations and the supervisor holds the role: neither of them
-        // books, because the grant is the rule and the role is not.
-        $deskUser = $this->makeUser();
-        $deskMembership = $this->makeMembership($context['provider'], $deskUser);
-        $this->makeCapabilityGrant($context['provider'], $deskMembership, 'operations');
-        $this->authenticate($deskUser);
+        // The desk works the day with `operations`; booking is a different grant.
+        $desk = $this->makeUser();
+        $membership = $this->makeMembership($provider, $desk);
+        $this->makeCapabilityGrant($provider, $membership, 'operations');
+        $this->authenticate($desk);
 
-        $this->postJson('/api/v1/appointments', [
-            'slot_id' => $context['slot'],
-            'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'desk-without-booking'])->assertForbidden();
+        $response = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $slot,
+            'patient_id' => $patient,
+        ], ['Idempotency-Key' => 'desk-without-booking']);
 
-        // The phone line holds the grant, and the same call goes through.
+        $this->assertSame(403, $response->status(), (string) json_encode($response->json()));
+        $this->assertSame(0, DB::table('appointments')->count());
+    }
+
+    public function test_a_member_with_the_booking_grant_books_for_a_patient(): void
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-11-03 09:00:00');
+        $patient = $this->makePatient();
+
+        // The phone line: the grant and nothing else.
         $callCenter = $this->makeUser();
-        $callCenterMembership = $this->makeMembership($context['provider'], $callCenter);
-        $this->makeCapabilityGrant($context['provider'], $callCenterMembership, 'booking');
+        $membership = $this->makeMembership($provider, $callCenter);
+        $this->makeCapabilityGrant($provider, $membership, 'booking');
         $this->authenticate($callCenter);
 
-        $this->postJson('/api/v1/appointments', [
-            'slot_id' => $context['slot'],
-            'patient_id' => $context['patient'],
-        ], ['Idempotency-Key' => 'call-center-booking'])->assertCreated();
+        $response = $this->postJson('/api/v1/appointments', [
+            'slot_id' => $slot,
+            'patient_id' => $patient,
+        ], ['Idempotency-Key' => 'call-center-booking']);
+
+        $this->assertSame(201, $response->status(), (string) json_encode($response->json()));
+        $this->assertSame(1, DB::table('appointments')->count());
     }
 
     public function test_the_supervisor_does_not_book_by_role(): void

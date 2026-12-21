@@ -48,6 +48,12 @@ idempotency, daily limit inside the transaction with the slot row locked),
 `App\Booking\BookingReference` (`CF-` prefix), `App\Booking\AppointmentTransitions`
 (cancel/reschedule share the lifecycle).
 
+## Money: the settled shape
+
+No payment gateway. The patient sees the visit's price in the app, pays at the centre, and
+**reception confirms the payment at the desk** - that confirmation is what closes the
+obligation. Finance reads the ledger, issues receipts and records refunds.
+
 ## The cycle the product approved
 
 1. **The patient** books from the marketplace in the app: branch, speciality, doctor,
@@ -59,7 +65,11 @@ idempotency, daily limit inside the transaction with the slot row locked),
 4. A booking lands in three places at once: the doctor's schedule, the branch's queue for
    that day, and a financial obligation for the visit.
 5. **The doctor** marks attendance on their own day and writes the diagnosis and orders.
-6. **Payment or refund** closes the obligation from the finance screen.
+6. **Payment is recorded at the visit.** There is no payment gateway for now: the patient
+   sees the visit's price, pays at the centre, and the confirmation that the patient paid
+   is the reception desk's, recorded on the visit itself when it is collected. The finance
+   screen is for the ledger, the receipts and refunds - not the primary place a payment is
+   confirmed.
 7. **Reports** aggregate the result per branch.
 
 ## What the web does not do
