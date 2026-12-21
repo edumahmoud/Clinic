@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\ProviderCatalogueController;
 use App\Http\Controllers\Api\ProviderController;
 use App\Http\Controllers\Api\ProviderDoctorPhotoController;
 use App\Http\Controllers\Api\ProviderLogoController;
+use App\Http\Controllers\Api\ProviderMemberPhotoController;
 use App\Http\Controllers\Api\ProviderOffersController;
 use App\Http\Controllers\Api\ProviderOnboardingController;
 use App\Http\Controllers\Api\ProviderPatientController;
@@ -522,6 +523,13 @@ Route::prefix('v1')->group(function (): void {
             Route::post('providers/{provider}/patients/link', [ProviderPatientController::class, 'link'])
                 ->middleware(['provider.capability:operations', 'throttle:30,1'])
                 ->name('providers.patients.link');
+
+            // A member's face, for the team list. Not inside the throttle below: one
+            // list of twelve people asks for twelve pictures, and a throttle meant to
+            // bound account probing would answer the twelfth with nothing.
+            Route::get('providers/{provider}/members/{membership}/photo', [ProviderMemberPhotoController::class, 'show'])
+                ->middleware('provider.staff')
+                ->name('providers.members.photo.show');
 
             // Staff management: supervisor only, on top of active membership, and rate
             // limited because adding a member answers whether an address has an account

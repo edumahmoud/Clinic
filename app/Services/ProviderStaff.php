@@ -8,6 +8,7 @@ use App\Audit\AuditLog;
 use App\Authorization\AccessCache;
 use App\Authorization\ProviderAccess;
 use App\Support\DoctorPhoto;
+use App\Support\MemberPhoto;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -116,7 +117,7 @@ final class ProviderStaff
             ->map(static fn ($id): string => (string) $id)
             ->all();
 
-        return $memberships->map(static function (object $row) use ($roles, $capabilities, $overrides): array {
+        return $memberships->map(static function (object $row) use ($providerId, $roles, $capabilities, $overrides): array {
             /** @var array<string, mixed> $member */
             $member = (array) $row;
             $id = (string) $member['id'];
@@ -133,10 +134,13 @@ final class ProviderStaff
                 'doctor_profile_id' => $member['doctor_profile_id'] === null ? null : (string) $member['doctor_profile_id'],
                 'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
                 'specialty' => $member['specialty'] === null ? null : (string) $member['specialty'],
-                // The doctor's face, from the same place the catalogue reads it: a
-                // member list without it drew initials where a photograph exists.
+                // The face, from the same place the catalogue reads a doctor's: a member
+                // list without it drew initials where a photograph exists. Everybody who
+                // is not a doctor keeps their picture on the account, which the account's
+                // own route answers only for the account itself - so the list points at
+                // the member's face, which this centre's staff may read.
                 'photo_url' => $member['doctor_profile_id'] === null
-                    ? null
+                    ? MemberPhoto::urlFor($providerId, $id, (string) $member['user_id'])
                     : DoctorPhoto::urlFor((string) $member['doctor_profile_id']),
                 'status' => (string) $member['status'],
                 'roles' => $roles[$id] ?? [],
