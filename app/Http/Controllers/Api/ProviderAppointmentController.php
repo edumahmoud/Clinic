@@ -8,9 +8,11 @@ use App\Authorization\ProviderAccess;
 use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
 use App\Booking\BookingResult;
+use App\Booking\VisitActions;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
+use App\Payments\ObligationService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -72,8 +74,22 @@ final class ProviderAppointmentController extends Controller
             ->orderBy('a.starts_at')
             ->paginate($perPage);
 
+        // The money side of the page, in two queries rather than two per row.
+        $money = $this->moneyFor($provider, array_map(
+            static fn (object $row): string => (string) $row->id,
+            $page->items(),
+        ));
+
         return response()->json([
-            'data' => array_map(fn (object $row): array => $this->present((array) $row), $page->items()),
+            'data' => array_map(
+                fn (object $row): array => $this->present(
+                    (array) $row,
+                    $access,
+                    $provider,
+                    $money,
+                ),
+                $page->items(),
+            ),
             'meta' => [
                 'total' => $page->total(),
                 'per_page' => $page->perPage(),
@@ -146,7 +162,16 @@ final class ProviderAppointmentController extends Controller
             'branch_scope_forbidden',
         );
 
-        return response()->json(['data' => $this->present($visit)]);
+        $money = $this->moneyFor($provider, [(string) $visit['id']]);
+
+        return response()->json([
+            'data' => $this->present(
+                $visit,
+                new ProviderAccess((string) $user->id),
+                $provider,
+                $money,
+            ),
+        ]);
     }
 
     private function visitQuery(string $provider): Builder
@@ -201,8 +226,100 @@ final class ProviderAppointmentController extends Controller
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function present(array $row): array
+    /**
+     * The money side of a page of visits.
+     *
+     * The latest obligation of each visit, and the net the ledger holds against it -
+     * the same arithmetic the obligation screen and the lifecycle's payment-first
+     * rule use, so a row, its screen and its transitions cannot disagree.
+     *
+     * @param  array<int, string>  $appointmentIds
+     * @return array<string, array{obligation_id: string|null, amount_due_minor: int, collected: bool}>
+     */
+    private function moneyFor(string $providerId, array $appointmentIds): array
     {
+        if ($appointmentIds === []) {
+            return [];
+        }
+
+        $obligations = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->whereIn('appointment_id', $appointmentIds)
+            ->orderBy('created_at')
+            ->get(['id', 'appointment_id', 'state', 'amount_minor']);
+
+        $latest = [];
+
+        foreach ($obligations as $obligation) {
+            // Later rows win: a re-booked visit keeps its newest charge.
+            $latest[(string) $obligation->appointment_id] = $obligation;
+        }
+
+        $net = [];
+
+        if ($latest !== []) {
+            $sums = DB::table('payment_transactions')
+                ->whereIn('obligation_id', array_map(
+                    static fn (object $obligation): string => (string) $obligation->id,
+                    array_values($latest),
+                ))
+                ->selectRaw(
+                    'obligation_id, sum(case when type = ? then amount_minor else -amount_minor end) as net',
+                    [ObligationService::PAYMENT],
+                )
+                ->groupBy('obligation_id')
+                ->pluck('net', 'obligation_id');
+
+            foreach ($sums as $id => $value) {
+                $net[(string) $id] = (int) $value;
+            }
+        }
+
+        $money = [];
+
+        foreach ($appointmentIds as $appointmentId) {
+            $obligation = $latest[$appointmentId] ?? null;
+
+            if ($obligation === null) {
+                // Nothing owed: a zero-price booking, or a row written before
+                // obligations existed. The lifecycle passes these too.
+                $money[$appointmentId] = [
+                    'obligation_id' => null,
+                    'amount_due_minor' => 0,
+                    'collected' => true,
+                ];
+
+                continue;
+            }
+
+            $id = (string) $obligation->id;
+            $amount = (int) $obligation->amount_minor;
+            $paid = $net[$id] ?? 0;
+            $void = (string) $obligation->state === 'void';
+
+            $money[$appointmentId] = [
+                'obligation_id' => $id,
+                'amount_due_minor' => $void ? 0 : max(0, $amount - $paid),
+                'collected' => $void || $paid >= $amount,
+            ];
+        }
+
+        return $money;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, array{obligation_id: string|null, amount_due_minor: int, collected: bool}>  $money
+     * @return array<string, mixed>
+     */
+    private function present(array $row, ProviderAccess $access, string $providerId, array $money): array
+    {
+        $visitMoney = $money[(string) $row['id']] ?? [
+            'obligation_id' => null,
+            'amount_due_minor' => 0,
+            'collected' => true,
+        ];
+
         return [
             'id' => (string) $row['id'],
             'patient_id' => (string) $row['patient_id'],
@@ -231,6 +348,12 @@ final class ProviderAppointmentController extends Controller
             'duration_minutes' => (int) $row['duration_minutes'],
             // G-06: the visit does not start until this says the money is in.
             'payment_state' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
+            // What the desk can address on this row: the charge behind it and what is
+            // still owed, so collect knows which obligation it is collecting on.
+            'obligation_id' => $visitMoney['obligation_id'],
+            'amount_due_minor' => $visitMoney['amount_due_minor'],
+            // The client renders actions from this answer, never from a role name.
+            'can' => VisitActions::forRow($row, $access, $providerId, $visitMoney),
         ];
     }
 
