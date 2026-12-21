@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 import { notFound } from 'next/navigation';
-import { Rail } from '@/components/rail';
-import { api } from '@/lib/api';
-import { direction, isLocale, translator } from '@/lib/i18n';
-import type { Membership } from '@/lib/types';
+import { direction, isLocale } from '@/lib/i18n';
 
+/**
+ * The document, in the locale's own direction.
+ *
+ * The rail lives one level down, in the signed-in layout: the sign-in screen is a door,
+ * and a door with the whole building's navigation around it is not a door.
+ */
 export default async function LocaleLayout({
   children,
   params,
@@ -16,27 +19,9 @@ export default async function LocaleLayout({
 
   if (!isLocale(locale)) notFound();
 
-  const t = translator(locale);
-
-  // Where this account works, and what it may open. The rail is built from the
-  // server's answer, never from a role name in the client.
-  let memberships: Membership[] = [];
-
-  try {
-    const answer = await api<{ data: Membership[] }>('/me/memberships');
-    memberships = answer.data;
-  } catch {
-    memberships = [];
-  }
-
   return (
     <html lang={locale} dir={direction(locale)}>
-      <body>
-        <div className="shell">
-          <Rail locale={locale} memberships={memberships} t={t} />
-          {children}
-        </div>
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import type { Translate } from '@/lib/i18n';
+import { translator, type Locale } from '@/lib/i18n';
 
 /**
  * A failure that says it failed.
@@ -10,7 +10,8 @@ import type { Translate } from '@/lib/i18n';
  * A screen that could not read the API shows this and a retry - never an empty table
  * that reads as "nothing happened today".
  */
-export function ErrorPanel({ t, forbidden = false }: { t: Translate; forbidden?: boolean }) {
+export function ErrorPanel({ locale, forbidden = false }: { locale: Locale; forbidden?: boolean }) {
+  const t = translator(locale);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
 

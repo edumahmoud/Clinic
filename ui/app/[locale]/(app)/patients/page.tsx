@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
+import { capabilitiesOf } from '@/lib/capabilities';
 import { isLocale, translator } from '@/lib/i18n';
 import type { Membership } from '@/lib/types';
 
@@ -34,12 +35,12 @@ export default async function PatientsPage({
 
   try {
     const memberships = await api<{ data: Membership[] }>('/me/memberships');
-    const provider = memberships.data.find((membership) => membership.capabilities.includes('operations'));
+    const provider = memberships.data.find((membership) => capabilitiesOf(membership).includes('operations'));
 
     if (provider === undefined) {
       return (
         <div className="page">
-          <ErrorPanel t={t} forbidden />
+          <ErrorPanel locale={locale} forbidden />
         </div>
       );
     }
@@ -53,7 +54,7 @@ export default async function PatientsPage({
 
     return (
       <div className="page">
-        <ErrorPanel t={t} forbidden={forbidden} />
+        <ErrorPanel locale={locale} forbidden={forbidden} />
       </div>
     );
   }

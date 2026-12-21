@@ -14,12 +14,95 @@
     "signOut": "Sign out"
   },
   "centre": {
-    "branches": "Branches",
-    "services": "Services",
-    "specialties": "Specialties",
-    "availability": "Availability",
-    "team": "Team",
-    "profile": "Centre details"
+    "title": "The centre",
+    "intro": "The centre, its branch, its services and its team in one place.",
+    "empty": "Nothing here yet.",
+    "saved": "Saved.",
+    "branches": {
+      "add": "Add a branch"
+    },
+    "services": {
+      "add": "Add a service"
+    },
+    "specialties": {
+      "note": "Specialties come from the centre list; the count under each one is its doctors."
+    },
+    "availability": {
+      "offering": "Doctor and service",
+      "day": "Day",
+      "show": "Show the times",
+      "timezone": "Branch timezone",
+      "none": "No times on this day."
+    },
+    "team": {
+      "add": "Add a member"
+    },
+    "profile": {
+      "branches": "Branches",
+      "reminders": "Reminder hours before the visit",
+      "edit": "Save the centre"
+    },
+    "form": {
+      "code": "Code",
+      "branchName": "Branch",
+      "addressLine": "Address",
+      "city": "City",
+      "phone": "Phone",
+      "hours": "Opening hours",
+      "timezone": "Timezone",
+      "serviceCode": "Service code",
+      "nameAr": "Name in Arabic",
+      "nameEn": "Name in English",
+      "duration": "Minutes",
+      "serviceName": "Service",
+      "specialty": "Specialty",
+      "doctors": "Doctors",
+      "doctor": "Doctor",
+      "price": "Price",
+      "policy": "Collection",
+      "memberName": "Name",
+      "email": "Email",
+      "role": "Role",
+      "jobTitle": "Job title",
+      "capabilities": "Capabilities",
+      "status": "Status",
+      "centreName": "Centre name"
+    },
+    "capability": {
+      "operations": "Reception",
+      "finance": "Finance",
+      "collection": "Collection",
+      "clinical": "Clinical",
+      "staff": "Centre management",
+      "reports": "Reports"
+    },
+    "role": {
+      "provider_supervisor": "Centre manager",
+      "doctor": "Doctor",
+      "booking_employee": "Booking staff"
+    },
+    "status": {
+      "active": "Active",
+      "suspended": "Suspended"
+    },
+    "providerStatus": {
+      "active": "Active",
+      "suspended": "Suspended",
+      "closed": "Closed"
+    },
+    "policy": {
+      "online_required": "Paid up front",
+      "pay_at_clinic": "Paid at the centre",
+      "either": "Either"
+    },
+    "tab": {
+      "branches": "Branches",
+      "services": "Services",
+      "specialties": "Specialties",
+      "availability": "Availability",
+      "team": "Team",
+      "profile": "Centre details"
+    }
   },
   "visits": {
     "title": "Today's visits",
@@ -55,7 +138,8 @@
     "money": {
       "due": "Due",
       "paid": "Paid",
-      "none": "Nothing owed"
+      "none": "Nothing owed",
+      "unknown": "Not stated"
     },
     "figures": {
       "today": "Visits today",
@@ -72,9 +156,15 @@
       "showing": "Showing {shown} of {total} visits",
       "collected": "Collected today",
       "remaining": "Remaining",
-      "total": "Total"
+      "total": "Total",
+      "unknown": "· {count} visits with no stated amount are left out"
     },
-    "empty": "No visit in this list."
+    "empty": "No visit in this list.",
+    "day": {
+      "previous": "Previous day",
+      "today": "Today",
+      "next": "Next day"
+    }
   },
   "settings": {
     "title": "My account",
@@ -125,5 +215,21 @@
       "showing": "Showing {shown} of {total} patients"
     },
     "empty": "No patient matches that search."
+  },
+  "login": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in",
+    "reason": {
+      "credentials": "That email or password is not right.",
+      "throttled": "Too many attempts in a short time. Wait a minute and try again.",
+      "inactive": "This account is suspended. Ask the centre manager.",
+      "onboarding": "This account must change its temporary password before it can be used.",
+      "onboardingPhone": "This account must confirm its phone number before it can be used.",
+      "invalid": "Enter the email and the password.",
+      "unreachable": "The server did not answer. Try again."
+    }
   }
 }

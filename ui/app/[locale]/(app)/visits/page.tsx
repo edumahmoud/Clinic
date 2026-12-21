@@ -1,10 +1,12 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
+import { capabilitiesOf } from '@/lib/capabilities';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import type { Membership, Visit, VisitPage } from '@/lib/types';
 
-const money = (minor: number, currency: string, locale: Locale): string =>
+const moneyOf = (minor: number, currency: string, locale: Locale): string =>
   (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
@@ -14,8 +16,11 @@ const money = (minor: number, currency: string, locale: Locale): string =>
 
 const stateKey = (status: string): string => {
   switch (status) {
+    // A booking that has not been acted on yet is a person expected today, whether the
+    // booking is fresh or was moved: the desk reads one word for it.
     case 'confirmed':
-      return 'visits.state.confirmed';
+    case 'rescheduled':
+      return 'visits.state.awaitingArrival';
     case 'checked_in':
       return 'visits.state.waiting';
     case 'in_progress':
@@ -49,24 +54,39 @@ const clock = (iso: string, locale: Locale): string =>
     hour12: false,
   });
 
-const dayBounds = (): { from: string; to: string } => {
+const isDay = (value: string | undefined): value is string =>
+  value !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+const today = (): string => {
   const now = new Date();
   const pad = (value: number) => String(value).padStart(2, '0');
-  const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
-  return { from: day, to: day };
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+};
+
+/** The day, and the two beside it: a desk looks back at yesterday and forward to tomorrow. */
+const shift = (day: string, by: number): string => {
+  const date = new Date(`${day}T12:00:00`);
+  date.setDate(date.getDate() + by);
+  const pad = (value: number) => String(value).padStart(2, '0');
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
 /** The desk's own actions, from the server's answer and never from a role name. */
+const NO_ACTIONS = { check_in: false, start: false, complete: false, no_show: false, collect: false, receipt: false };
+
 const Actions = ({ visit, t }: { visit: Visit; t: Translate }) => {
   const buttons: Array<{ key: string; label: string; primary: boolean }> = [];
+  // An older API does not send the block; no block means no action, never a crash.
+  const can = visit.can ?? NO_ACTIONS;
 
-  if (visit.can.check_in) buttons.push({ key: 'check_in', label: t('visits.action.checkIn'), primary: true });
-  if (visit.can.start) buttons.push({ key: 'start', label: t('visits.action.start'), primary: true });
-  if (visit.can.complete) buttons.push({ key: 'complete', label: t('visits.action.complete'), primary: true });
-  if (visit.can.no_show) buttons.push({ key: 'no_show', label: t('visits.action.noShow'), primary: false });
-  if (visit.can.collect) buttons.push({ key: 'collect', label: t('visits.action.collect'), primary: false });
-  if (visit.can.receipt) buttons.push({ key: 'receipt', label: t('visits.action.receipt'), primary: false });
+  if (can.check_in) buttons.push({ key: 'check_in', label: t('visits.action.checkIn'), primary: true });
+  if (can.start) buttons.push({ key: 'start', label: t('visits.action.start'), primary: true });
+  if (can.complete) buttons.push({ key: 'complete', label: t('visits.action.complete'), primary: true });
+  if (can.no_show) buttons.push({ key: 'no_show', label: t('visits.action.noShow'), primary: false });
+  if (can.collect) buttons.push({ key: 'collect', label: t('visits.action.collect'), primary: false });
+  if (can.receipt) buttons.push({ key: 'receipt', label: t('visits.action.receipt'), primary: false });
 
   if (buttons.length === 0) return <span className="none">{t('visits.action.none')}</span>;
 
@@ -81,8 +101,17 @@ const Actions = ({ visit, t }: { visit: Visit; t: Translate }) => {
   );
 };
 
-export default async function VisitsPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function VisitsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { locale } = await params;
+  const query = await searchParams;
+  const asked = typeof query.date === 'string' ? query.date : undefined;
+  const day = isDay(asked) ? asked : today();
 
   if (!isLocale(locale)) notFound();
 
@@ -93,26 +122,25 @@ export default async function VisitsPage({ params }: { params: Promise<{ locale:
 
   try {
     const memberships = await api<{ data: Membership[] }>('/me/memberships');
-    provider = memberships.data.find((membership) => membership.capabilities.includes('operations'));
+    provider = memberships.data.find((membership) => capabilitiesOf(membership).includes('operations'));
 
     if (provider === undefined) {
       return (
         <div className="page">
-          <ErrorPanel t={t} forbidden />
+          <ErrorPanel locale={locale} forbidden />
         </div>
       );
     }
 
-    const { from, to } = dayBounds();
     page = await api<VisitPage>(
-      `/providers/${provider.provider_id}/appointments?from=${from}&to=${to}&per_page=100`,
+      `/providers/${provider.provider_id}/appointments?from=${day}&to=${day}&per_page=100`,
     );
   } catch (error) {
     const forbidden = error instanceof ApiError && (error.status === 401 || error.status === 403);
 
     return (
       <div className="page">
-        <ErrorPanel t={t} forbidden={forbidden} />
+        <ErrorPanel locale={locale} forbidden={forbidden} />
       </div>
     );
   }
@@ -120,15 +148,21 @@ export default async function VisitsPage({ params }: { params: Promise<{ locale:
   const visits = page.data;
   const currency = visits[0]?.currency ?? 'EGP';
   const total = page.meta.total;
-  const awaiting = visits.filter((visit) => visit.status === 'confirmed').length;
+  const awaiting = visits.filter((visit) => visit.status === 'confirmed' || visit.status === 'rescheduled').length;
   const waiting = visits.filter((visit) => visit.status === 'checked_in').length;
   const inProgress = visits.filter((visit) => visit.status === 'in_progress').length;
   const noShow = visits.filter((visit) => visit.status === 'no_show').length;
 
-  // The money reconciles on its face: what the ledger holds, what is still owed, and
-  // the two added up - read from the same rows the table draws.
-  const remaining = visits.reduce((sum, visit) => sum + visit.amount_due_minor, 0);
-  const collected = visits.reduce((sum, visit) => sum + (visit.price_minor - visit.amount_due_minor), 0);
+  // The money reconciles on its face: what the ledger holds, what is still owed, and the
+  // two added up - read from the same rows the table draws. A row that does not say what
+  // is still owed is not guessed at: it is left out of both sums and the footer says so,
+  // because a total that quietly assumed zero would be a wrong number in a real column.
+  const dueOf = (visit: Visit): number | null =>
+    typeof visit.amount_due_minor === 'number' ? visit.amount_due_minor : null;
+  const known = visits.filter((visit) => dueOf(visit) !== null);
+  const unknown = visits.length - known.length;
+  const remaining = known.reduce((sum, visit) => sum + (dueOf(visit) ?? 0), 0);
+  const collected = known.reduce((sum, visit) => sum + (visit.price_minor - (dueOf(visit) ?? 0)), 0);
 
   return (
     <div className="page">
@@ -136,7 +170,7 @@ export default async function VisitsPage({ params }: { params: Promise<{ locale:
         <div>
           <h1>{t('visits.title')}</h1>
           <p>
-            {new Date().toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+            {new Date(`${day}T12:00:00`).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
@@ -146,6 +180,17 @@ export default async function VisitsPage({ params }: { params: Promise<{ locale:
           </p>
         </div>
         <div className="r">
+          <div className="days">
+            <Link className="day" href={`/${locale}/visits?date=${shift(day, -1)}`}>
+              {t('visits.day.previous')}
+            </Link>
+            <Link className={day === today() ? 'day on' : 'day'} href={`/${locale}/visits`}>
+              {t('visits.day.today')}
+            </Link>
+            <Link className="day" href={`/${locale}/visits?date=${shift(day, 1)}`}>
+              {t('visits.day.next')}
+            </Link>
+          </div>
           <div className="search">{t('visits.search')}</div>
         </div>
       </div>
@@ -219,9 +264,13 @@ export default async function VisitsPage({ params }: { params: Promise<{ locale:
               {t(stateKey(visit.status))}
             </span>
             <div className="mn">
-              <b className="num">{money(visit.amount_due_minor > 0 ? visit.amount_due_minor : visit.price_minor, currency, locale)}</b>
+              <b className="num">{moneyOf(dueOf(visit) !== null && (dueOf(visit) ?? 0) > 0 ? (dueOf(visit) ?? 0) : visit.price_minor, currency, locale)}</b>
               <span>
-                {visit.amount_due_minor > 0 ? t('visits.money.due') : t('visits.money.paid')}
+                {dueOf(visit) === null
+                  ? t('visits.money.unknown')
+                  : (dueOf(visit) ?? 0) > 0
+                    ? t('visits.money.due')
+                    : t('visits.money.paid')}
               </span>
             </div>
             <Actions visit={visit} t={t} />
@@ -232,16 +281,22 @@ export default async function VisitsPage({ params }: { params: Promise<{ locale:
           <span>{t('visits.footer.showing', { shown: visits.length, total })}</span>
           <div className="sums">
             <span>
-              {t('visits.footer.collected')} <b className="num">{money(collected, currency, locale)}</b>
+              {t('visits.footer.collected')}{' '}
+              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : moneyOf(collected, currency, locale)}</b>
             </span>
             <span className="sep" />
             <span>
-              {t('visits.footer.remaining')} <b className="num">{money(remaining, currency, locale)}</b>
+              {t('visits.footer.remaining')}{' '}
+              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : moneyOf(remaining, currency, locale)}</b>
             </span>
             <span className="sep" />
             <span>
-              {t('visits.footer.total')} <b className="num">{money(collected + remaining, currency, locale)}</b>
+              {t('visits.footer.total')}{' '}
+              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : moneyOf(collected + remaining, currency, locale)}</b>
             </span>
+            {unknown > 0 && (
+              <span className="note">{t('visits.footer.unknown', { count: unknown })}</span>
+            )}
           </div>
         </div>
       </div>

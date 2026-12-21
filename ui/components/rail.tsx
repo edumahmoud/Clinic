@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { capabilitiesOf } from '@/lib/capabilities';
 import type { Membership } from '@/lib/types';
-import type { Translate } from '@/lib/i18n';
+import { translator, type Locale } from '@/lib/i18n';
 
 type Entry = { key: string; href: string; label: string; capability: string | null };
 
@@ -14,17 +15,10 @@ type Entry = { key: string; href: string; label: string; capability: string | nu
  * does not carry is not drawn at all - not greyed, not hidden behind a role name - so
  * a reception account sees two entries and a supervisor sees the lot.
  */
-export function Rail({
-  locale,
-  memberships,
-  t,
-}: {
-  locale: string;
-  memberships: Membership[];
-  t: Translate;
-}) {
+export function Rail({ locale, memberships }: { locale: Locale; memberships: Membership[] }) {
+  const t = translator(locale);
   const pathname = usePathname();
-  const held = new Set(memberships.flatMap((membership) => membership.capabilities));
+  const held = new Set(memberships.flatMap((membership) => capabilitiesOf(membership)));
   const provider = memberships[0];
 
   const entries: Entry[] = [

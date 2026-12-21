@@ -36,10 +36,92 @@ export type Visit = {
   payment_state: string | null;
   obligation_id: string | null;
   amount_due_minor: number;
-  can: VisitActions;
+  can?: VisitActions;
 };
 
 export type VisitPage = {
   data: Visit[];
   meta: { total: number; per_page: number; current_page: number; last_page: number };
+};
+
+export type Branch = {
+  id: string | null;
+  name: string | null;
+  address: string | null;
+  address_line: string | null;
+  city: string | null;
+  phone: string | null;
+  opening_hours: Record<string, string> | null;
+  timezone: string | null;
+};
+
+export type Service = {
+  id: string;
+  service_code: string;
+  name_ar: string;
+  name_en: string;
+  default_duration_minutes: number;
+  photo_url?: string | null;
+};
+
+export type Specialty = { id: string; name: string; sort_order: number; doctors_count: number };
+
+export type Category = { id: string; name: string; sort_order: number; services_count: number };
+
+export type Catalogue = {
+  services: Service[];
+  categories: Category[];
+  specialties: Specialty[];
+  doctors: Array<{ id: string; name: string; specialty: string | null }>;
+  branches: Branch[];
+};
+
+export type Offering = {
+  id: string;
+  service_id: string;
+  doctor_profile_id: string;
+  branch_id: string | null;
+  booking_mode: string;
+  duration_minutes: number;
+  price_minor: number;
+  currency: string;
+  collection_policy: string;
+  doctor_name?: string | null;
+  doctor_specialty?: string | null;
+  service_name?: string | null;
+  branch_name?: string | null;
+};
+
+export type OfferingCatalogue = {
+  provider_id: string;
+  categories: Category[];
+  services: Service[];
+  offerings: Offering[];
+};
+
+export type MembershipRow = {
+  membership_id: string;
+  user: { id: string; name: string; email: string };
+  license: string | null;
+  job_title: string | null;
+  specialty: string | null;
+  status: string;
+  roles: string[];
+  capabilities: string[];
+  starts_at: string | null;
+  ends_at: string | null;
+};
+
+export type ProviderProfile = {
+  provider: {
+    id: string | null;
+    display_name: string | null;
+    legal_name?: string | null;
+    phone?: string | null;
+    address?: string | null;
+    status?: string | null;
+    branches?: number;
+    reminder_hours?: number[];
+  };
+  viewer: { id: string };
 };
