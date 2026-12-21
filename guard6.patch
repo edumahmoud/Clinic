@@ -1,0 +1,21 @@
+diff --git a/tests/Feature/ProviderAppointmentListApiTest.php b/tests/Feature/ProviderAppointmentListApiTest.php
+index 3899537..63332a1 100644
+--- a/tests/Feature/ProviderAppointmentListApiTest.php
++++ b/tests/Feature/ProviderAppointmentListApiTest.php
+@@ -145,7 +145,7 @@ public function test_a_doctor_reads_only_their_own_visits_whatever_the_parameter
+         $otherDoctorUser = $this->makeUser();
+         $otherDoctor = $this->makeDoctorProfile($otherDoctorUser);
+         $this->makeAffiliation($context['provider'], $otherDoctor, $context['branch']);
+-        $otherOffering = $this->makeOffering($context['provider'], $context['branch'], $otherDoctor, $this->makeService($context['provider']));
++        $otherOffering = $this->makeOffering($context['provider'], $context['branch'], $otherDoctor, $context['service']);
+         $this->makeAppointment(
+             $context['provider'],
+             $context['branch'],
+@@ -212,6 +212,7 @@ private function context(): array
+             'doctor' => $doctor,
+             'doctor_user' => $doctorUser,
+             'offering' => $offering,
++            'service' => $service,
+             'patient' => $patient,
+             'user' => $user,
+         ];
