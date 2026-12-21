@@ -224,6 +224,15 @@ final class StaffAccountCreationTest extends TestCase
     {
         $membershipId = $this->makeMembership($providerId, $userId);
 
+        DB::table('provider_memberships')->where('id', $membershipId)->update([
+            'post' => match ($role) {
+                'provider_supervisor' => 'supervisor',
+                'doctor' => 'doctor',
+                'accountant' => 'accountant',
+                default => 'reception',
+            },
+        ]);
+
         DB::table('provider_role_assignments')->insert([
             'id' => (string) Str::uuid(),
             'provider_id' => $providerId,

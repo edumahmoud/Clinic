@@ -164,7 +164,7 @@ final class ProviderStaffController extends Controller
      * member's own row is still edited on its own, and the supervisor's role is refused
      * because it holds every capability by definition.
      */
-    public function setRoleCapabilities(Request $request, string $provider, string $role): JsonResponse
+    public function setRoleCapabilities(Request $request, string $provider, string $post): JsonResponse
     {
         $data = $request->validate([
             'capabilities' => ['present', 'array'],
@@ -175,8 +175,8 @@ final class ProviderStaffController extends Controller
         $capabilities = array_values(array_unique(array_map('strval', $data['capabilities'])));
         $actor = $this->user($request);
 
-        return $this->attempt(function () use ($request, $provider, $role, $capabilities, $actor): JsonResponse {
-            $result = $this->staff->setRoleCapabilities($provider, $role, $actor, $capabilities);
+        return $this->attempt(function () use ($request, $provider, $post, $capabilities, $actor): JsonResponse {
+            $result = $this->staff->setRoleCapabilities($provider, $post, $actor, $capabilities);
 
             $this->audit(
                 $request,
@@ -186,7 +186,10 @@ final class ProviderStaffController extends Controller
                 null,
                 [],
                 [
-                    'role' => $role,
+                    // The post, because two posts share one role and the entry has to say
+                    // which of them was rewritten.
+                    'post' => $post,
+                    'role' => $result['role'],
                     'capabilities' => $capabilities,
                     'updated' => $result['updated'],
                     'overridden' => $result['overridden'],

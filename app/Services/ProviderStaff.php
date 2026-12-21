@@ -56,13 +56,48 @@ final class ProviderStaff
         'accountant' => ['finance', 'reports'],
     ];
 
-    private const DEFAULT_CAPABILITIES = [
-        'provider_supervisor' => [],
-        'booking_employee' => ['operations', 'finance'],
+    /**
+     * The posts a centre hires for, and the role each one holds.
+     *
+     * Two of them - the desk and the phone line - hold the same role, because what the
+     * system lets a person do is decided by their grants. Their grants are not the same,
+     * so the post is what a stored set, a screen and a member are keyed by: editing the
+     * desk's permissions must not rewrite the call centre's.
+     *
+     * @var array<string, string>
+     */
+    private const POSTS = [
+        'supervisor' => 'provider_supervisor',
+        'reception' => 'booking_employee',
+        'call_center' => 'booking_employee',
+        'doctor' => 'doctor',
+        'accountant' => 'accountant',
+    ];
+
+    /**
+     * What a post may open until the centre has said otherwise.
+     *
+     * The reception desk works the day and takes the money; the call centre books and
+     * confirms, and does neither of the other two. The accountant sees the money and
+     * takes it; the desk and the clinic itself are not theirs.
+     *
+     * @var array<string, array<int, string>>
+     */
+    private const POST_CAPABILITIES = [
+        'supervisor' => [],
+        'reception' => ['operations', 'finance'],
+        'call_center' => ['booking'],
         'doctor' => ['clinical'],
-        // The accountant sees the money and takes it; the desk and the clinic itself
-        // are not theirs.
-        'accountant' => ['finance', 'collection'],
+        'accountant' => ['finance', 'reports'],
+    ];
+
+    /** What the centre calls each post, in the order the screen lists them. */
+    private const POST_TITLES = [
+        'supervisor' => 'مدير المركز',
+        'reception' => 'استقبال',
+        'call_center' => 'كول سنتر',
+        'doctor' => 'طبيب',
+        'accountant' => 'محاسب',
     ];
 
     /**
@@ -90,9 +125,11 @@ final class ProviderStaff
                 'm.ends_at',
                 'u.name',
                 'u.email',
+                'u.phone',
                 'd.license_number',
                 'd.id as doctor_profile_id',
                 'm.job_title',
+                'm.post',
                 'sp.name as specialty',
             ]);
 
@@ -117,7 +154,7 @@ final class ProviderStaff
             ->map(static fn ($id): string => (string) $id)
             ->all();
 
-        return $memberships->map(static function (object $row) use ($providerId, $roles, $capabilities, $overrides): array {
+        return $memberships->map(function (object $row) use ($providerId, $roles, $capabilities, $overrides): array {
             /** @var array<string, mixed> $member */
             $member = (array) $row;
             $id = (string) $member['id'];
@@ -128,11 +165,17 @@ final class ProviderStaff
                     'id' => (string) $member['user_id'],
                     'name' => (string) $member['name'],
                     'email' => (string) $member['email'],
+                    // The number the clinic reaches them on: the row shows it beside the
+                    // address, and a team list without it sends a manager to the phone book.
+                    'phone' => $member['phone'] === null ? null : (string) $member['phone'],
                 ],
                 'license' => $member['license_number'] === null ? null : (string) $member['license_number'],
                 // The doctor's own row, so the clinic can open their week from the team list.
                 'doctor_profile_id' => $member['doctor_profile_id'] === null ? null : (string) $member['doctor_profile_id'],
                 'job_title' => $member['job_title'] === null ? null : (string) $member['job_title'],
+                // The post, not the role: the desk and the call centre are two rows on
+                // the screen and two sets of grants, and one role underneath both.
+                'post' => $this->postOf($member, $roles[$id][0] ?? ''),
                 'specialty' => $member['specialty'] === null ? null : (string) $member['specialty'],
                 // The face, from the same place the catalogue reads a doctor's: a member
                 // list without it drew initials where a photograph exists. Everybody who
@@ -164,12 +207,17 @@ final class ProviderStaff
         // The job title is what the clinic calls the post - reception, call centre, or a
         // name of its own. The role stays one: what a person may do is the role's, and
         // the title only says what they are called.
+        // The post the hire is for: the role says what the system lets them do, the post
+        // says which of the two booking jobs they were hired into, and it is the post
+        // whose grants they take.
+        $post = $this->postFor($role, $attributes['preset'] ?? null, (string) ($attributes['job_title'] ?? ''));
+
         $jobTitle = $role === 'booking_employee'
             ? trim((string) ($attributes['job_title'] ?? ''))
             : '';
 
         if ($role === 'booking_employee' && $jobTitle === '') {
-            $jobTitle = 'استقبال';
+            $jobTitle = self::POST_TITLES[$post];
         }
         // The role's defaults are the supervisor's to hand out: a delegate holding only
         // the `staff` capability hires the person, and the supervisor who delegated adds
@@ -186,7 +234,7 @@ final class ProviderStaff
         $named = $attributes['capabilities'] ?? (is_string($preset) && isset(self::PRESETS[$preset]) ? self::PRESETS[$preset] : null);
 
         $capabilities = array_values(array_unique(
-            $named ?? ($isSupervisor ? $this->defaultsFor($providerId, $role) : [])
+            $named ?? ($isSupervisor ? $this->defaultsFor($providerId, $post) : [])
         ));
 
         $source = $named === null ? 'role_default' : 'override';
@@ -224,7 +272,7 @@ final class ProviderStaff
             }
         }
 
-        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $capabilities, $addressHasAccount, $linksExplicitly, $jobTitle, $source): string {
+        $membershipId = DB::transaction(function () use ($providerId, $actorId, $attributes, $branchId, $role, $post, $capabilities, $addressHasAccount, $linksExplicitly, $jobTitle, $source): string {
             $userId = $this->resolveOrCreateUser($attributes);
 
             // Nobody grants themselves anything, including by pointing a grant at the
@@ -259,6 +307,7 @@ final class ProviderStaff
                 'user_id' => $userId,
                 'status' => 'active',
                 'job_title' => $jobTitle === '' ? null : $jobTitle,
+                'post' => $post,
                 'starts_at' => $now,
                 'invited_by_user_id' => $actorId,
                 'created_at' => $now,
@@ -296,7 +345,11 @@ final class ProviderStaff
             $membership = $this->lockedMembership($providerId, $membershipId);
             $isSelf = (string) $membership['user_id'] === $actorId;
 
-            $role = $attributes['role'] ?? null;
+            $namedPost = $attributes['post'] ?? null;
+
+            // The post decides the role: a manager who picks the call centre has picked
+            // a job, and the role underneath it follows.
+            $role = $attributes['role'] ?? (is_string($namedPost) && isset(self::POSTS[$namedPost]) ? self::POSTS[$namedPost] : null);
             $capabilities = $attributes['capabilities'] ?? null;
 
             // Granting yourself anything is out. Reducing your own role is a
@@ -326,6 +379,19 @@ final class ProviderStaff
                     ->update(['status' => 'revoked', 'revoked_at' => now(), 'updated_at' => now()]);
 
                 $this->grantRole($providerId, $membershipId, $role, null, $actorId);
+
+                // A role change carries its post: the two booking posts share a role, so
+                // one of them keeps the post it already had, and everybody else takes the
+                // post the new role means.
+                $post = is_string($namedPost) && isset(self::POSTS[$namedPost])
+                    ? $namedPost
+                    : ($role === 'booking_employee' && ($membership['post'] ?? null) === 'call_center'
+                        ? 'call_center'
+                        : $this->postFor($role, null, (string) ($membership['job_title'] ?? '')));
+
+                DB::table('provider_memberships')
+                    ->where('id', $membershipId)
+                    ->update(['post' => $post, 'updated_at' => now()]);
 
                 if ($role === 'doctor') {
                     $this->recordAffiliation($providerId, (string) $membership['user_id'], null);
@@ -388,17 +454,22 @@ final class ProviderStaff
      * @param  array<int, string>  $capabilities
      * @return array{role: string, updated: int, overridden: int, skipped: int}
      */
-    public function setRoleCapabilities(string $providerId, string $role, string $actorId, array $capabilities): array
+    public function setRoleCapabilities(string $providerId, string $post, string $actorId, array $capabilities): array
     {
-        if ($role === 'provider_supervisor') {
+        if (! isset(self::POSTS[$post])) {
+            throw new StaffRefused('post_not_found', 404);
+        }
+
+        if ($post === 'supervisor') {
             throw new StaffRefused('supervisor_holds_every_capability', 422);
         }
 
-        $members = DB::table('provider_role_assignments as r')
-            ->join('provider_memberships as m', 'm.id', '=', 'r.membership_id')
-            ->where('r.provider_id', $providerId)
-            ->where('r.role', $role)
-            ->where('r.status', 'active')
+        $role = self::POSTS[$post];
+
+        // The post, not the role: the desk's set must not reach the call centre.
+        $members = DB::table('provider_memberships as m')
+            ->where('m.provider_id', $providerId)
+            ->where('m.post', $post)
             ->where('m.status', 'active')
             ->get(['m.id as membership_id', 'm.user_id']);
 
@@ -406,10 +477,10 @@ final class ProviderStaff
         $overridden = 0;
         $skipped = 0;
 
-        DB::transaction(function () use ($providerId, $role, $actorId, $capabilities, $members, &$updated, &$overridden, &$skipped): void {
+        DB::transaction(function () use ($providerId, $post, $role, $actorId, $capabilities, $members, &$updated, &$overridden, &$skipped): void {
             DB::table('provider_role_capabilities')
                 ->where('provider_id', $providerId)
-                ->where('role', $role)
+                ->where('post', $post)
                 ->delete();
 
             $now = now();
@@ -419,6 +490,7 @@ final class ProviderStaff
                     'id' => (string) Str::uuid(),
                     'provider_id' => $providerId,
                     'role' => $role,
+                    'post' => $post,
                     'capability' => $capability,
                     'granted_by_user_id' => $actorId,
                     'created_at' => $now,
@@ -466,7 +538,7 @@ final class ProviderStaff
 
         app(AccessCache::class)->flush();
 
-        return ['role' => $role, 'updated' => $updated, 'overridden' => $overridden, 'skipped' => $skipped];
+        return ['post' => $post, 'role' => $role, 'updated' => $updated, 'overridden' => $overridden, 'skipped' => $skipped];
     }
 
     /**
@@ -474,11 +546,11 @@ final class ProviderStaff
      *
      * @return array<int, string>
      */
-    public function defaultsFor(string $providerId, string $role): array
+    public function defaultsFor(string $providerId, string $post): array
     {
         $stored = DB::table('provider_role_capabilities')
             ->where('provider_id', $providerId)
-            ->where('role', $role)
+            ->where('post', $post)
             ->orderBy('capability')
             ->pluck('capability')
             ->all();
@@ -487,7 +559,7 @@ final class ProviderStaff
             return array_map(static fn ($value): string => (string) $value, $stored);
         }
 
-        return self::DEFAULT_CAPABILITIES[$role];
+        return self::POST_CAPABILITIES[$post] ?? [];
     }
 
     /**
@@ -500,21 +572,65 @@ final class ProviderStaff
         $stored = DB::table('provider_role_capabilities')
             ->where('provider_id', $providerId)
             ->orderBy('capability')
-            ->get(['role', 'capability']);
+            ->get(['post', 'capability']);
 
         $map = [];
 
         foreach ($stored as $row) {
-            $map[(string) $row->role][] = (string) $row->capability;
+            $map[(string) $row->post][] = (string) $row->capability;
         }
 
         $answer = [];
 
-        foreach (['provider_supervisor', 'doctor', 'booking_employee', 'accountant'] as $role) {
-            $answer[$role] = $map[$role] ?? self::DEFAULT_CAPABILITIES[$role];
+        // Every post is listed, in the order a centre hires them, so the screen that
+        // edits them shows the desk and the call centre as the two jobs they are.
+        foreach (self::POSTS as $post => $role) {
+            $answer[$post] = $map[$post] ?? self::POST_CAPABILITIES[$post];
         }
 
         return $answer;
+    }
+
+    /**
+     * The post a member holds: the column the migration wrote, or - for a row that
+     * somehow arrived without one - the post their role and title describe.
+     *
+     * @param  array<string, mixed>  $member
+     */
+    private function postOf(array $member, string $role): string
+    {
+        $post = $member['post'] ?? null;
+
+        if (is_string($post) && isset(self::POSTS[$post])) {
+            return $post;
+        }
+
+        return $this->postFor($role, null, (string) ($member['job_title'] ?? ''));
+    }
+
+    /** The post a hire is for, from the role, the preset the screen sent and the title. */
+    private function postFor(string $role, ?string $preset, string $jobTitle): string
+    {
+        if ($role === 'booking_employee') {
+            if ($preset === 'reception' || $preset === 'call_center') {
+                return $preset;
+            }
+
+            $title = trim($jobTitle);
+
+            if ($title !== '' && (str_contains($title, 'كول') || stripos($title, 'call') !== false)) {
+                return 'call_center';
+            }
+
+            return 'reception';
+        }
+
+        return match ($role) {
+            'provider_supervisor' => 'supervisor',
+            'doctor' => 'doctor',
+            'accountant' => 'accountant',
+            default => 'reception',
+        };
     }
 
     /**

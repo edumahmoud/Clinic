@@ -390,17 +390,18 @@ final class ProviderStaffApiTest extends TestCase
         $this->authenticate($this->supervisorFor($provider));
 
         $reception = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
-        $callCentre = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
+        $receptionTwo = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
         $doctor = $this->membershipWithRole($provider, $this->makeUser(), 'doctor');
 
-        $this->putJson('/api/v1/providers/'.$provider.'/roles/booking_employee/capabilities', [
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/reception/capabilities', [
             'capabilities' => ['operations'],
         ])
             ->assertOk()
+            ->assertJsonPath('post', 'reception')
             ->assertJsonPath('role', 'booking_employee')
             ->assertJsonPath('updated', 2);
 
-        foreach ([$reception, $callCentre] as $membership) {
+        foreach ([$reception, $receptionTwo] as $membership) {
             $this->assertSame(
                 ['operations'],
                 DB::table('provider_capability_assignments')
@@ -415,12 +416,106 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertSame(0, DB::table('provider_capability_assignments')->where('membership_id', $doctor)->count());
     }
 
+    public function test_the_desk_and_the_call_centre_are_two_jobs_with_their_own_sets(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $desk = $this->membershipWithRole($provider, $this->makeUser(), 'booking_employee');
+        $callCentreUser = $this->makeUser();
+        $callCentre = $this->membershipWithRole($provider, $callCentreUser, 'booking_employee');
+        DB::table('provider_memberships')->where('id', $callCentre)->update(['post' => 'call_center', 'job_title' => 'كول سنتر']);
+
+        // The desk's set reaches the desk and nobody else.
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/reception/capabilities', [
+            'capabilities' => ['operations', 'finance'],
+        ])->assertOk()->assertJsonPath('updated', 1);
+
+        $this->assertSame(
+            ['finance', 'operations'],
+            DB::table('provider_capability_assignments')
+                ->where('membership_id', $desk)
+                ->where('status', 'active')
+                ->pluck('capability')
+                ->sort()
+                ->values()
+                ->all(),
+        );
+        $this->assertSame(0, DB::table('provider_capability_assignments')->where('membership_id', $callCentre)->count());
+
+        // And the call centre's own set is the one it takes.
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/call_center/capabilities', [
+            'capabilities' => ['booking'],
+        ])->assertOk()->assertJsonPath('updated', 1);
+
+        $this->assertSame(
+            ['booking'],
+            DB::table('provider_capability_assignments')
+                ->where('membership_id', $callCentre)
+                ->where('status', 'active')
+                ->pluck('capability')
+                ->all(),
+        );
+        $this->assertSame(
+            ['finance', 'operations'],
+            DB::table('provider_capability_assignments')
+                ->where('membership_id', $desk)
+                ->where('status', 'active')
+                ->pluck('capability')
+                ->sort()
+                ->values()
+                ->all(),
+        );
+
+        // Both jobs are listed, each with its own answer.
+        $roles = $this->getJson('/api/v1/providers/'.$provider.'/roles')->assertOk();
+        $this->assertSame(['booking'], $roles->json('roles.call_center'));
+        $this->assertSame(['finance', 'operations'], $roles->json('roles.reception'));
+        $this->assertArrayHasKey('supervisor', (array) $roles->json('roles'));
+        $this->assertArrayHasKey('doctor', (array) $roles->json('roles'));
+        $this->assertArrayHasKey('accountant', (array) $roles->json('roles'));
+    }
+
+    public function test_a_hire_takes_the_set_of_the_post_they_were_hired_into(): void
+    {
+        $provider = $this->makeProvider();
+        $this->authenticate($this->supervisorFor($provider));
+
+        $desk = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'name' => 'Desk One',
+            'email' => 'desk.one@clinic.test',
+            'password' => 'Temporary!Passw0rd',
+            'phone' => '+201000000031',
+            'role' => 'booking_employee',
+            'preset' => 'reception',
+        ])->assertCreated();
+
+        $this->assertSame('reception', $desk->json('post'));
+        $this->assertSame('استقبال', $desk->json('job_title'));
+
+        $call = $this->postJson('/api/v1/providers/'.$provider.'/members', [
+            'name' => 'Call One',
+            'email' => 'call.one@clinic.test',
+            'password' => 'Temporary!Passw0rd',
+            'phone' => '+201000000032',
+            'role' => 'booking_employee',
+            'preset' => 'call_center',
+        ])->assertCreated();
+
+        $this->assertSame('call_center', $call->json('post'));
+        $this->assertSame('كول سنتر', $call->json('job_title'));
+
+        // Each holds the grants of the post, not of the role they share.
+        $this->assertSame(['booking'], array_values((array) $call->json('capabilities')));
+        $this->assertSame(['finance', 'operations'], array_values((array) $desk->json('capabilities')));
+    }
+
     public function test_the_supervisor_role_cannot_have_its_capabilities_rewritten(): void
     {
         $provider = $this->makeProvider();
         $this->authenticate($this->supervisorFor($provider));
 
-        $this->putJson('/api/v1/providers/'.$provider.'/roles/provider_supervisor/capabilities', [
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/supervisor/capabilities', [
             'capabilities' => [],
         ])
             ->assertStatus(422)
@@ -433,7 +528,7 @@ final class ProviderStaffApiTest extends TestCase
         $this->authenticate($this->supervisorFor($provider));
 
         // The clinic says once what the desk may open, and then hires somebody into it.
-        $this->putJson('/api/v1/providers/'.$provider.'/roles/booking_employee/capabilities', [
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/reception/capabilities', [
             'capabilities' => ['operations'],
         ])->assertOk();
 
@@ -452,7 +547,7 @@ final class ProviderStaffApiTest extends TestCase
 
         $this->getJson('/api/v1/providers/'.$provider.'/roles')
             ->assertOk()
-            ->assertJsonPath('roles.booking_employee', ['operations']);
+            ->assertJsonPath('roles.reception', ['operations']);
     }
 
     public function test_a_member_with_their_own_grants_is_not_moved_by_the_jobs_change(): void
@@ -474,7 +569,7 @@ final class ProviderStaffApiTest extends TestCase
         $this->assertTrue((bool) $reception->json('capabilities_overridden'));
 
         // The job changes: the person who was given their own grants keeps them.
-        $this->putJson('/api/v1/providers/'.$provider.'/roles/booking_employee/capabilities', [
+        $this->putJson('/api/v1/providers/'.$provider.'/roles/reception/capabilities', [
             'capabilities' => ['operations'],
         ])
             ->assertOk()
@@ -500,6 +595,17 @@ final class ProviderStaffApiTest extends TestCase
     private function membershipWithRole(string $providerId, string $userId, string $role, bool $returnUser = false): string
     {
         $membershipId = $this->makeMembership($providerId, $userId);
+
+        // The post the role means, as a hire writes it: the desk and the call centre
+        // share a role, and the fixture's desk is the desk.
+        DB::table('provider_memberships')->where('id', $membershipId)->update([
+            'post' => match ($role) {
+                'provider_supervisor' => 'supervisor',
+                'doctor' => 'doctor',
+                'accountant' => 'accountant',
+                default => 'reception',
+            },
+        ]);
 
         DB::table('provider_role_assignments')->insert([
             'id' => (string) Str::uuid(),

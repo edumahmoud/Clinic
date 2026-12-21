@@ -551,8 +551,10 @@ Route::prefix('v1')->group(function (): void {
                 // holds that role. A member's own grants are edited one at a time above.
                 Route::get('providers/{provider}/roles', [ProviderStaffController::class, 'roleDefaults'])
                     ->name('providers.roles.index');
-                Route::put('providers/{provider}/roles/{role}/capabilities', [ProviderStaffController::class, 'setRoleCapabilities'])
-                    ->whereIn('role', ['provider_supervisor', 'doctor', 'booking_employee', 'accountant'])
+                // Keyed by the post, not the role: the desk and the call centre hold the
+                // same role and must be edited as the two jobs they are.
+                Route::put('providers/{provider}/roles/{post}/capabilities', [ProviderStaffController::class, 'setRoleCapabilities'])
+                    ->whereIn('post', ['supervisor', 'reception', 'call_center', 'doctor', 'accountant'])
                     ->name('providers.roles.capabilities');
             });
         });

@@ -25,6 +25,9 @@ final class UpdateProviderMemberRequest extends FormRequest
     {
         return [
             'role' => ['sometimes', Rule::in(['provider_supervisor', 'doctor', 'booking_employee', 'accountant'])],
+            // The post, when the screen edits the job rather than the role: the desk and
+            // the call centre share a role and are two jobs.
+            'post' => ['sometimes', 'nullable', Rule::in(['supervisor', 'reception', 'call_center', 'doctor', 'accountant'])],
             'capabilities' => ['sometimes', 'array'],
             'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations', 'booking'])],
             'name' => ['sometimes', 'string', 'min:2', 'max:255'],
