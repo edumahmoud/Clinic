@@ -1,7 +1,7 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "fix2.patch",
-  "commit_message": "The photo link keeps the public root, and the notification tests follow the booking event",
+  "patch_file": "fix3.patch",
+  "commit_message": "The photo link carries its own short token",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
@@ -9,5 +9,5 @@
   "sweep_patches": true,
   "merge_main": false,
   "push_main": true,
-  "attempt": 369
+  "attempt": 370
 }
