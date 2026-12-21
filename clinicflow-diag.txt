@@ -16,125 +16,125 @@ Note: Using configuration file /home/runner/work/Clinic/Clinic/phpstan.neon.
  [OK] No errors                                                                 
 
 === tests log (tail) ===
-    107▕         $booked = $service->book(
-    108▕             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
-    109▕         );
-    110▕ 
-  ➜ 111▕         $this->assertTrue($booked->isSuccess());
-    112▕         $this->assertSame('held', DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
-    113▕ 
-    114▕         $cancelled = $service->cancel(
-    115▕             $context['provider'],
+     77▕         $this->measure('medical_record.read', function () use ($context): void {
+  ➜  78▕             $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['record_appointment'].'/medical-record')->assertOk();
+     79▕         });
+     80▕ 
+     81▕         $this->measure('attachments.list', function () use ($context): void {
+     82▕             $this->getJson('/api/v1/providers/'.$context['provider'].'/medical-records/'.$context['record'].'/attachments')->assertOk();
 
-  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m111[39;22m
+  [33m1   [39m[39;1mtests/Feature/EndpointPerformanceTest.php[39;22m:[39;1m141[39;22m
+  [33m2   [39m[39;1mtests/Feature/EndpointPerformanceTest.php[39;22m:[39;1m77[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingLifecycleTest[22m [90m>[39m a reschedule moves the a…   
-[39;1m  Failed asserting that false is true.[39;22m
-
-  at [32mtests/Concurrency/BookingLifecycleTest.php[39m:[32m189[39m
-    185▕             $context['actor'],
-    186▕             'patient',
-    187▕         );
-    188▕ 
-  ➜ 189▕         $this->assertTrue($moved->isSuccess());
-    190▕         $this->assertSame('rescheduled', $moved->status);
-    191▕         $this->assertNotSame($booked->appointmentId, $moved->appointmentId);
-    192▕ 
-    193▕         $new = (array) DB::table('appointments')->where('id', $moved->appointmentId)->first();
-
-  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m189[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingLifecycleTest[22m [90m>[39m a reschedule to a booked…   
-[39;1m  Failed asserting that false is true.[39;22m
-
-  at [32mtests/Concurrency/BookingLifecycleTest.php[39m:[32m244[39m
-    240▕         $second = $service->book(
-    241▕             $context['provider'], $takenSlot, $this->makePatient(), $context['actor'], 'key-2'
-    242▕         );
-    243▕ 
-  ➜ 244▕         $this->assertTrue($second->isSuccess());
-    245▕ 
-    246▕         $refused = $service->reschedule(
-    247▕             $context['provider'],
-    248▕             (string) $first->appointmentId,
-
-  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m244[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingLifecycleTest[22m [90m>[39m two reschedules for the…    
-[39;1m  Failed asserting that false is true.[39;22m
-
-  at [32mtests/Concurrency/BookingLifecycleTest.php[39m:[32m276[39m
-    272▕         $booked = $service->book(
-    273▕             $seeded['provider'], $seeded['slot'], $seeded['patient'], $seeded['actor'], 'key-1'
-    274▕         );
-    275▕ 
-  ➜ 276▕         $this->assertTrue($booked->isSuccess());
-    277▕ 
-    278▕         $laterSlot = $this->makeSlot($seeded['provider'], $seeded['branch'], $seeded['offering'], 1, '2027-05-05 09:00:00');
-    279▕ 
-    280▕         // The competing writer takes the later date first, which is the order that
-
-  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m276[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Concurrency\BookingLifecycleTest[22m [90m>[39m appointment history is a…   
+  [41;1m FAILED [49;22m [1mTests\Feature\NotificationChannelTest[22m [90m>[39m in app is written even wh…   
 [39;1m  Failed asserting that 0 is identical to 1.[39;22m
 
-  at [32mtests/Concurrency/BookingLifecycleTest.php[39m:[32m354[39m
-    350▕         (app(BookingService::class))->book(
-    351▕             $context['provider'], $context['slot'], $context['patient'], $context['actor'], 'key-1'
-    352▕         );
-    353▕ 
-  ➜ 354▕         $this->assertSame(1, DB::table('appointment_status_history')->count());
-    355▕ 
-    356▕         $this->expectException(QueryException::class);
-    357▕ 
-    358▕         DB::table('appointment_status_history')->update(['to_status' => 'tampered']);
+  at [32mtests/Feature/NotificationChannelTest.php[39m:[32m41[39m
+     37▕         $this->recordEvent([$user]);
+     38▕ 
+     39▕         $counts = app(OutboxDispatcher::class)->dispatch();
+     40▕ 
+  ➜  41▕         $this->assertSame(1, $counts['delivered']);
+     42▕         $this->assertSame(1, DB::table('notifications')->where('user_id', $user)->count());
+     43▕         $this->assertSame(0, DB::table('notification_deliveries')->count());
+     44▕         Mail::assertNothingSent();
+     45▕     }
 
-  [33m1   [39m[39;1mtests/Concurrency/BookingLifecycleTest.php[39;22m:[39;1m354[39;22m
-
-  [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Concurrency\CrossBranchGuardTest[22m [90m>[39m an overlapping booking i…   
-[39;1m  dubai booking refused: not_your_patient
-Failed asserting that false is true.[39;22m
-
-  at [32mtests/Concurrency/CrossBranchGuardTest.php[39m:[32m68[39m
-     64▕         // booking is refused by the occupancy check even though its local day differs.
-     65▕         $dubai = (app(BookingService::class))->book(
-     66▕             $seeded['provider'], $dubaiSlot, $seeded['patient'], $seeded['actor'], 'key-dubai'
-     67▕         );
-  ➜  68▕         $this->assertTrue($dubai->isSuccess(), 'dubai booking refused: '.$dubai->reason);
-     69▕ 
-     70▕         $overlapping = (app(BookingService::class))->book(
-     71▕             $seeded['provider'], $cairoSlot, $seeded['patient'], $seeded['actor'], 'key-cairo'
-     72▕         );
-
-  [33m1   [39m[39;1mtests/Concurrency/CrossBranchGuardTest.php[39;22m:[39;1m68[39;22m
+  [33m1   [39m[39;1mtests/Feature/NotificationChannelTest.php[39;22m:[39;1m41[39;22m
 
   [31m────────────────────────────────────────────────────────────────────────────[39m  
-  [41;1m FAILED [49;22m [1mTests\Concurrency\CrossBranchGuardTest[22m [90m>[39m a booking holds both utc…   
-[39;1m  booking refused: not_your_patient
-Failed asserting that false is true.[39;22m
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientCancellationApiTest[22m [90m>[39m a visit inside six hou…   
+[39;1m  Failed asserting that two strings are identical.
+  [39;22m[31m-'cancelled_by_patient'[39m[39;1m
+  [39;22m[32m+'cancelled'[39m[39;1m
+  [39;22m
 
-  at [32mtests/Concurrency/CrossBranchGuardTest.php[39m:[32m94[39m
-     90▕         $result = (app(BookingService::class))->book(
-     91▕             $seeded['provider'], $slot, $seeded['patient'], $seeded['actor'], 'key-midnight'
-     92▕         );
-     93▕ 
-  ➜  94▕         $this->assertTrue($result->isSuccess(), 'booking refused: '.$result->reason);
-     95▕ 
-     96▕         $dates = DB::table('doctor_schedule_guards')
-     97▕             ->where('doctor_profile_id', $seeded['doctor'])
-     98▕             ->pluck('service_date')
+  at [32mtests/Feature/PatientCancellationApiTest.php[39m:[32m48[39m
+     44▕         // knows. It goes through, is recorded as late, and what was owed is voided.
+     45▕         $this->actingAs($user, 'sanctum')
+     46▕             ->postJson('/api/v1/me/appointments/'.$appointment.'/cancel')
+     47▕             ->assertOk()
+  ➜  48▕             ->assertJsonPath('status', 'cancelled_by_patient');
+     49▕ 
+     50▕         $row = DB::table('appointments')->where('id', $appointment)->first(['status', 'late_cancelled_at']);
+     51▕ 
+     52▕         $this->assertSame('cancelled_by_patient', (string) $row->status);
 
-  [33m1   [39m[39;1mtests/Concurrency/CrossBranchGuardTest.php[39;22m:[39;1m94[39;22m
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\PatientCodeRefusalTest[22m [90m>[39m the…  [41;1m AssertionFailedError [49;22m  
+[39;1m  The door never named the hourly limit; it answered: , , , , , , , , , , ,[39;22m
+
+  at [32mtests/Feature/PatientCodeRefusalTest.php[39m:[32m71[39m
+     67▕                 return;
+     68▕             }
+     69▕         }
+     70▕ 
+  ➜  71▕         $this->fail('The door never named the hourly limit; it answered: '.implode(', ', array_map(
+     72▕             static fn (mixed $reason): string => (string) $reason,
+     73▕             $reasons,
+     74▕         )));
+     75▕     }
+
+  [33m1   [39m[39;1mtests/Feature/PatientCodeRefusalTest.php[39;22m:[39;1m71[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Security\ClinicalPrivacyTest[22m [90m>[39m the visit doctor wri…   
+[39;1m  Expected response status code [200] but received 404.
+Failed asserting that 404 is identical to 200.[39;22m
+
+  at [32mvendor/livewire/livewire/src/Features/SupportTesting/Testable.php[39m:[32m410[39m
+    406▕         if (static::hasMacro($method)) {
+    407▕             return $this->macroCall($method, $params);
+    408▕         }
+    409▕ 
+  ➜ 410▕         $this->lastState->getResponse()->{$method}(...$params);
+    411▕ 
+    412▕         return $this;
+    413▕     }
+    414▕ }
+
+  [33m1   [39m[39;1mtests/Feature/Security/ClinicalPrivacyTest.php[39;22m:[39;1m196[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Security\ClinicalPrivacyTest[22m [90m>[39m the patient opens th…   
+[39;1m  Expected response status code [200] but received 404.
+Failed asserting that 404 is identical to 200.[39;22m
+
+  at [32mvendor/livewire/livewire/src/Features/SupportTesting/Testable.php[39m:[32m410[39m
+    406▕         if (static::hasMacro($method)) {
+    407▕             return $this->macroCall($method, $params);
+    408▕         }
+    409▕ 
+  ➜ 410▕         $this->lastState->getResponse()->{$method}(...$params);
+    411▕ 
+    412▕         return $this;
+    413▕     }
+    414▕ }
+
+  [33m1   [39m[39;1mtests/Feature/Security/ClinicalPrivacyTest.php[39;22m:[39;1m262[39;22m
+
+  [31m────────────────────────────────────────────────────────────────────────────[39m  
+  [41;1m FAILED [49;22m [1mTests\Feature\Security\PlanScreenScopeTest[22m [90m>[39m a doctor of another…    
+[39;1m  Expected response status code [200] but received 403.
+Failed asserting that 403 is identical to 200.[39;22m
+
+  at [32mvendor/livewire/livewire/src/Features/SupportTesting/Testable.php[39m:[32m410[39m
+    406▕         if (static::hasMacro($method)) {
+    407▕             return $this->macroCall($method, $params);
+    408▕         }
+    409▕ 
+  ➜ 410▕         $this->lastState->getResponse()->{$method}(...$params);
+    411▕ 
+    412▕         return $this;
+    413▕     }
+    414▕ }
+
+  [33m1   [39m[39;1mtests/Feature/Security/PlanScreenScopeTest.php[39;22m:[39;1m52[39;22m
 
 
-  [90mTests:[39m    [31;1m109 failed[39;22m[90m,[39m[39m [39m[32;1m629 passed[39;22m[90m (2695 assertions)[39m
-  [90mDuration:[39m [39m37.62s[39m
+  [90mTests:[39m    [31;1m14 failed[39;22m[90m,[39m[39m [39m[32;1m724 passed[39;22m[90m (3075 assertions)[39m
+  [90mDuration:[39m [39m28.07s[39m
 
 === smoke log (tail) ===
 no smoke log

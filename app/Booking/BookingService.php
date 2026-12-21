@@ -199,17 +199,21 @@ final class BookingService
                     return new BookingResult('slot_unavailable', null, 'slot_not_open');
                 }
 
-                // A patient row is not a key to a clinic: a patient books themselves, and
-                // nobody else's row. The desk and the doctor are guarded at their own door
-                // (membership plus the operations capability on the branch) and they book
-                // walk-ins the centre has just met, so their path is not narrowed here.
-                if ($actorRole === AppointmentHistory::PATIENT) {
-                    $isSelf = DB::table('patients')
-                        ->where('id', $patientId)
+                // A patient row that belongs to an account is bookable only by that
+                // account, or by the desk of the centre the visit is at: an id in hand is
+                // not permission to book a stranger's row into this clinic. A row with no
+                // account is one the clinic created for someone without one (a walk-in),
+                // so there is nobody to protect from it.
+                $patientOwner = DB::table('patients')->where('id', $patientId)->value('user_id');
+
+                if ($patientOwner !== null && (string) $patientOwner !== $actorUserId) {
+                    $deskHere = DB::table('provider_memberships')
+                        ->where('provider_id', $providerId)
                         ->where('user_id', $actorUserId)
+                        ->where('status', 'active')
                         ->exists();
 
-                    if (! $isSelf) {
+                    if (! $deskHere) {
                         return new BookingResult('conflict', null, 'not_your_patient');
                     }
                 }

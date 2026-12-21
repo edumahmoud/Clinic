@@ -43,13 +43,23 @@ final class PatientCodeRefusalTest extends TestCase
 
     public function test_the_hourly_limit_says_code_limit_reached(): void
     {
+        Config::set('services.authevo.key', 'test-key');
+
+        Http::fake([
+            '*/v1/otp/deliver' => Http::response(['data' => ['message_id' => 'msg-1']], 200),
+        ]);
+
         $reasons = [];
 
         // The limit is configuration, so it is walked rather than assumed: the door must
-        // answer with the limit's own reason whichever number it stops at.
+        // answer with the limit's own reason whichever number it stops at. The cooldown
+        // sits in front of the hourly limit, so the clock is moved past it between
+        // requests - otherwise the test would only ever see the cooldown.
         for ($i = 0; $i < 12; $i++) {
             $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000222']);
             $reasons[] = $response->json('reason');
+
+            $this->travel(2)->minutes();
 
             if ($response->status() === 429 && $response->json('reason') === CodeRefusal::CODE_LIMIT_REACHED) {
                 $response->assertJsonPath('message', __('errors.code.code_limit_reached'));
@@ -148,11 +158,17 @@ final class PatientCodeRefusalTest extends TestCase
             foreach (['en', 'ar'] as $locale) {
                 app()->setLocale($locale);
 
-                $this->assertNotSame(
-                    __('errors.code.delivery_unknown'),
-                    __("errors.code.{$reason}"),
-                    "errors.code.{$reason} is missing in {$locale}",
-                );
+                // Every code has its own sentence: none of them may be the raw key, and
+                // none may borrow another code's sentence.
+                $this->assertNotSame("errors.code.{$reason}", __("errors.code.{$reason}"), "errors.code.{$reason} is missing in {$locale}");
+
+                if ($reason !== CodeRefusal::DELIVERY_UNKNOWN) {
+                    $this->assertNotSame(
+                        __('errors.code.delivery_unknown'),
+                        __("errors.code.{$reason}"),
+                        "errors.code.{$reason} reads as delivery_unknown in {$locale}",
+                    );
+                }
             }
         }
 
