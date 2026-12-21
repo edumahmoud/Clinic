@@ -25,13 +25,13 @@ import {
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar, PageHeader, Progress, StatusBadge, ToneBadge } from "@/components/ui";
+import { Avatar, Progress, StatusBadge, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { MiniSpark, RevenueAreaChart, StatusDonut, WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
 import { useAuditLog, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
-import { currencyLabel, end12, money, number, percent, time12, todayLabel } from "@/lib/format";
+import { currencyLabel, end12, money, number, percent, time12 } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import {
   lastSevenDays,
@@ -261,50 +261,25 @@ export default function DashboardPage() {
 
   return (
     <div className="page-enter">
-      <PageHeader
-        eyebrow={`${providerName ?? "المركز"} · ${isDoctor ? "عيادتك" : isBooking ? branchName(branchId) : "نظرة عامة"}`}
-        title={
-          isAccountant
-            ? "الأرقام تحكي يوم المركز"
-            : isDoctor
-              ? "يومك في العيادة"
-              : `صباح الخير، ${profile.name.split(" ")[0]}`
-        }
-        subtitle={
-          isAccountant
-            ? "دفتر اليوم، التحصيلات، والمستحقات — بلا أي إجراء على الأموال."
-            : isDoctor
-              ? "مرضاك، سجلاتك، ومواعيدك لليوم."
-              : `${todayLabel()} · ${scoped.length} موعدًا اليوم، ${waiting} في الانتظار.`
-        }
-        actions={
-          <>
-            {showMoney ? (
-              <Link href="/app/reports" className="btn btn-ghost">
-                <Receipt size={16} /> التقارير
-              </Link>
-            ) : null}
-          </>
-        }
-      />
+      {/* The day opens on its numbers: no greeting, no date line, no strip about where the
+          figures come from. The one action the header carried - the reports - stays, on its
+          own, for the people the API lets read them. */}
+      {showMoney ? (
+        <div className="mb-3 flex items-center justify-end">
+          <Link href="/app/reports" className="btn btn-ghost btn-sm">
+            <Receipt size={15} /> التقارير
+          </Link>
+        </div>
+      ) : null}
 
-      <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-2xl border border-[#d9e7e1] bg-[#f4faf7] px-4 py-2.5 text-[11.5px] font-semibold text-[var(--brand)]">
-        <Activity size={14} />
-        {providerId === null ? (
-          <span className="text-[#a3432c]">هذا الحساب غير مرتبط بمركز، فلا مواعيد لعرضها.</span>
-        ) : (
-          <span>المواعيد والأرقام محسوبة من الـAPI</span>
-        )}
-        {visitsState === "loading" ? <span className="text-[#7c8a84]">· جارٍ التحميل…</span> : null}
-        {visitsState === "error" ? (
-          <>
-            <span className="text-[#a3432c]">· تعذّر تحميل مواعيد اليوم</span>
-            <button type="button" onClick={reloadVisits} className="underline">
-              إعادة المحاولة
-            </button>
-          </>
-        ) : null}
-      </div>
+      {visitsState === "error" ? (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[#f0d9d2] bg-[#fcece8] px-3 py-2 text-[11.5px] font-semibold text-[#a3432c]">
+          <span>تعذّر تحميل مواعيد اليوم.</span>
+          <button type="button" onClick={reloadVisits} className="underline">
+            إعادة المحاولة
+          </button>
+        </div>
+      ) : null}
 
       {profile.readOnly ? (
         <div className="mb-5 rounded-2xl border border-[#dce6f7] bg-[#f2f6fd] px-4 py-3 text-[13px] font-semibold text-[#2b5c8a]">
