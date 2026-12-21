@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Support\Display;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -59,10 +58,13 @@ final class NotificationBadgeTest extends TestCase
         $this->notification($userId);
         $this->notification($userId, now()->toDateTimeString());
 
-        $this->actingAs(User::query()->findOrFail($userId));
+        $this->actingAs(User::query()->findOrFail($userId), 'sanctum');
 
-        $this->get('/app/notifications')
+        // The badge the client draws is the inbox's own unread count, so the count is
+        // asked for where the client asks for it: two notifications, one of them read.
+        $this->getJson('/api/v1/me/notifications')
             ->assertOk()
-            ->assertSee(__('app.notifications.unread_count', ['count' => Display::number(1)]));
+            ->assertJsonPath('meta.unread', 1)
+            ->assertJsonPath('meta.total', 2);
     }
 }

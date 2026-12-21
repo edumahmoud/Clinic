@@ -55,7 +55,9 @@ final class PatientCodeRefusalTest extends TestCase
         // answer with the limit's own reason whichever number it stops at. The cooldown
         // sits in front of the hourly limit, so the clock is moved past it between
         // requests - otherwise the test would only ever see the cooldown.
-        for ($i = 0; $i < 12; $i++) {
+        $perHour = max(1, (int) config('throttles.patient_codes_per_hour', 5));
+
+        for ($i = 0; $i < $perHour + 1; $i++) {
             $response = $this->postJson('/api/v1/auth/patient/code', ['phone' => '+201555000222']);
             $reasons[] = $response->json('reason');
 

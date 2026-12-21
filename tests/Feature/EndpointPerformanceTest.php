@@ -206,6 +206,9 @@ final class EndpointPerformanceTest extends TestCase
         for ($i = 0; $i < 10; $i++) {
             $doctorUser = $this->makeUser();
             $doctorUsers[] = $doctorUser;
+            // The provider door asks for an active membership before the clinical rule
+            // even runs: the visit's doctor reads their own note, and nothing else.
+            $this->makeMembership($provider, $doctorUser);
             $doctors[] = $this->makeDoctorProfile($doctorUser);
             $services[] = $this->makeService($provider, 'SVC'.$i);
         }

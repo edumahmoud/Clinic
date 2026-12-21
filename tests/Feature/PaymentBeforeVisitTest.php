@@ -208,6 +208,149 @@ final class PaymentBeforeVisitTest extends TestCase
      * @param  array<string, string>  $context
      * @param  array<int, string>  $capabilities
      */
+    public function test_the_desk_collects_the_payment_and_the_visit_starts(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        $this->postJson($this->payPath($context, $obligation), ['amount_minor' => 25000, 'method' => 'cash'], ['Idempotency-Key' => 'desk-collect-'.$appointment])
+            ->assertCreated()
+            ->assertJsonPath('state', 'paid');
+
+        // The money the desk took is the amount the booking snapshotted.
+        $this->assertSame(
+            25000,
+            (int) DB::table('payment_transactions')->where('obligation_id', $obligation)->sum('amount_minor')
+        );
+
+        // Collecting twice does not take the money twice: the same key is the same press.
+        $this->postJson($this->payPath($context, $obligation), ['amount_minor' => 25000, 'method' => 'cash'], ['Idempotency-Key' => 'desk-collect-'.$appointment])
+            ->assertOk()
+            ->assertJsonPath('replayed', true);
+
+        $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
+            ->assertOk()
+            ->assertJsonPath('status', 'in_progress');
+
+        $this->assertSame('in_progress', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
+    }
+
+    public function test_a_second_collection_after_a_refund_is_recorded_again(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        $this->postJson($this->payPath($context, $obligation), ['amount_minor' => 25000, 'method' => 'cash'], ['Idempotency-Key' => 'first-'.$appointment])
+            ->assertCreated();
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/obligations/'.$obligation.'/refunds', ['amount_minor' => 25000, 'method' => 'cash'], ['Idempotency-Key' => 'refund-'.$appointment])
+            ->assertCreated();
+
+        // The clinic gave the money back and takes it again. The second collection is a
+        // new ledger entry: its own key, so it is not swallowed as a replay of the first.
+        $this->postJson($this->payPath($context, $obligation), ['amount_minor' => 25000, 'method' => 'cash'], ['Idempotency-Key' => 'again-'.$appointment])
+            ->assertCreated()
+            ->assertJsonPath('state', 'paid');
+
+        $this->assertSame(3, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+    }
+
+    public function test_a_member_without_the_finance_grant_cannot_collect_at_the_desk(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+
+        $this->actingAsMember($context, ['operations']);
+
+        $this->postJson($this->payPath($context, $obligation), ['amount_minor' => 25000, 'method' => 'cash'], ['Idempotency-Key' => 'no-finance-'.$appointment])
+            ->assertForbidden();
+
+        $this->assertSame('unpaid', (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'));
+        $this->assertSame(0, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+    }
+
+    public function test_the_desk_takes_part_of_the_amount_with_its_own_method(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        // A part of what is owed, on a card, with the note the desk typed.
+        $this->postJson($this->payPath($context, $obligation), [
+            'amount_minor' => 10000,
+            'method' => 'card',
+            'reason' => 'دفع جزء بالكارد',
+        ], ['Idempotency-Key' => 'part-'.$appointment])
+            ->assertCreated()
+            ->assertJsonPath('state', 'partially_paid');
+
+        $transaction = DB::table('payment_transactions')
+            ->where('obligation_id', $obligation)
+            ->where('type', 'payment')
+            ->first();
+
+        $this->assertNotNull($transaction);
+        $this->assertSame(10000, (int) $transaction->amount_minor);
+        $this->assertSame('card', (string) $transaction->method);
+        $this->assertNotNull($transaction->actor_user_id);
+    }
+
+    public function test_an_amount_over_what_is_owed_is_refused_and_records_nothing(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        $this->postJson($this->payPath($context, $obligation), ['amount_minor' => 30000, 'method' => 'cash'], ['Idempotency-Key' => 'over-'.$appointment])
+            ->assertStatus(409)
+            ->assertJsonPath('reason', 'payment_exceeds_outstanding');
+
+        $this->assertSame(0, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+        $this->assertSame('unpaid', (string) DB::table('payment_obligations')->where('id', $obligation)->value('state'));
+    }
+
+    public function test_the_receipt_is_read_from_the_ledger_and_prints_what_was_collected(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        $obligation = $this->obligationFor($appointment);
+
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        $this->postJson($this->payPath($context, $obligation), ['amount_minor' => 10000, 'method' => 'card'], ['Idempotency-Key' => 'receipt-'.$appointment])
+            ->assertCreated();
+
+        $response = $this->get('/app/'.$context['provider'].'/appointments/'.$appointment.'/receipt');
+
+        $response->assertOk();
+        $response->assertSee(__('app.receipt.title'));
+        // The amount taken, as the ledger has it - and never a figure nobody collected.
+        $response->assertSee('100.00');
+        $response->assertSee(__('app.receipt.types.payment'));
+    }
+
+    /**
+     * @param  array<string, string>  $context
+     */
+    private function payPath(array $context, string $obligationId): string
+    {
+        return '/api/v1/providers/'.$context['provider'].'/obligations/'.$obligationId.'/payments';
+    }
+
     private function actingAsMember(array $context, array $capabilities): void
     {
         $membership = $this->makeMembership($context['provider'], $context['member']);

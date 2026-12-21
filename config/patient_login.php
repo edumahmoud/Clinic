@@ -47,9 +47,9 @@ return [
     // code must not hand the attacker a fresh budget.
     'max_attempts_per_phone' => 10,
 
-    // One code per phone per minute, and five per hour: the resend button is a
-    // request for an SMS to a stranger's phone, not a free action.
+    // One code per phone per minute: the resend button is a request for an SMS to a
+    // stranger's phone, not a free action. The hourly ceiling lives in
+    // config/throttles.php as patient_codes_per_hour, which is the one that is read.
     'resend_cooldown_seconds' => 60,
-    'codes_per_hour' => 5,
 
 ];

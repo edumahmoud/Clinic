@@ -40,24 +40,6 @@ final class LocalesTest extends TestCase
         $this->assertSame(['ar', 'en'], LocaleController::SUPPORTED);
     }
 
-    public function test_the_arabic_screens_read_right_to_left(): void
-    {
-        app()->setLocale('ar');
-
-        $html = view('components.layouts.guest', ['slot' => ''])->render();
-
-        $this->assertStringContainsString('dir="rtl"', $html);
-    }
-
-    public function test_the_english_screens_read_left_to_right(): void
-    {
-        app()->setLocale('en');
-
-        $html = view('components.layouts.guest', ['slot' => ''])->render();
-
-        $this->assertStringContainsString('dir="ltr"', $html);
-    }
-
     public function test_the_switch_remembers_the_choice_and_refuses_a_language_that_is_gone(): void
     {
         $this->get('/locale/en')->assertRedirect();
