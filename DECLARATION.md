@@ -214,6 +214,38 @@ device" checkbox. Nothing behind them existed in the old app either (there is no
 reset endpoint, and the cookie's life is fixed at eight hours), so they are gone rather
 than left promising something that does not happen.
 
+## The confirmation call (call centre)
+
+**Done and real**
+
+- The visit carries a confirmation state of its own: `booked`, `confirmed`,
+  `not_confirmed`, `cancelled` (`confirmation_state`, `confirmation_updated_at`,
+  `confirmation_updated_by_user_id`, migration `2026_12_21_000067`). It is not the visit's
+  lifecycle: the visit is still a booking, and the state only records the call.
+- `POST providers/{provider}/appointments/{appointment}/confirm-booking` and
+  `/not-confirmed`, both gated on the `booking` grant on the visit's own branch, both
+  writing an audit line (`appointment.confirmation.confirmed|not_confirmed`). Cancel sets
+  `cancelled` and frees the slot; confirm and not-confirmed leave it closed.
+- The decision is a compare-and-set on the state it read: a second decision on the same
+  visit writes nothing and answers `409 confirmation_already_decided`, so two employees
+  cannot both win. Two tests hold it.
+- `GET providers/{provider}/appointments?confirmation_state=` reads the day by state, and
+  `/app/calls` is the call-centre screen with the three buttons; the desk shows each row's
+  confirmation state. Nav and screens follow the capability, not the role.
+- Member creation offers a preset (reception -> operations + finance, call centre ->
+  booking) in the form only. Nothing is gated on it.
+- Every recorded action has a label on the screen; an action a newer build records falls
+  back to a neutral sentence instead of printing its key. The launch gates carry Arabic
+  names and closure reasons (`lang/ar/gates.php`), and a closed gate refuses in the
+  account's language.
+
+**Gaps the screens say out loud**
+
+- **Private call lists are not built.** The appointments table has no owner, so every
+  member holding `booking` sees the same day list. `docs/booking-spec.md` records the two
+  candidate models (an owner column claimed on open, or a supervisor's assignment list)
+  and waits for the owner's choice. Nothing on the screen pretends the lists are private.
+
 ## Checks
 
 - `npm run build` in `ui/`: passes.

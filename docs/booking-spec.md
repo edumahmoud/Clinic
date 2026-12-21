@@ -136,3 +136,67 @@ obligation. Finance reads the ledger, issues receipts and records refunds.
   entry and the screen both follow the capability, and the API refuses regardless.
 - It does not create a patient record from the booking screen. A new walk-in is registered
   at the desk first (`POST providers/{provider}/patients`), then booked.
+
+## The confirmation call: the authority for this step
+
+The booking is not final when the patient makes it. It stays **booked** and keeps its slot
+closed across the whole platform until the call centre decides. The call centre's screen
+lists the day's booked appointments from 00:00 in the branch's own time, and each one is
+answered with one of three buttons: **confirm**, **not confirmed**, **cancel**.
+
+| State | Who sets it | The slot | Reception sees |
+| --- | --- | --- | --- |
+| `booked` | the booking itself | closed | "بانتظار الاتصال" |
+| `confirmed` | call centre, `booking` grant | closed | a confirmed row |
+| `not_confirmed` | call centre, `booking` grant | closed | a not-confirmed row |
+| `cancelled` | call centre, `booking` grant, or the patient | **freed** | nothing to attend |
+
+The rules, as the product settled them:
+
+1. **The right to confirm is a capability, not a job title.** `booking` is what opens the
+   call-centre screen and its three buttons. No role name, no job title, no
+   `provider_supervisor` shortcut: a member without the grant is refused by the API and
+   does not see the screen.
+2. **Only a cancellation frees the slot.** Confirm and not-confirmed both leave the slot
+   closed exactly as booked left it. The patient's own cancellation keeps its current
+   behaviour and frees the slot too.
+3. **Confirmed and not-confirmed both reach reception**, and both are attended the same
+   way: a patient who does not turn up is a normal no-show and the slot is released, the
+   same as a confirmed patient who does not attend. The no-show transition frees the
+   slot through `CapacityRelease`, and it is the desk's to record.
+4. **Reception's list follows the call centre's action.** The desk's day shows the
+   confirmation state of every row, so the list it works is the list the calls produced.
+5. **Two employees cannot decide the same visit at the same moment.** The decision is a
+   compare-and-set on `confirmation_state`: the write carries the state it read, and a
+   write that finds a different state writes nothing and is refused with `409
+   confirmation_already_decided`. The row keeps the decision that landed first, and the
+   audit trail carries one line for it. Two tests hold this: a second employee deciding a
+   visit the first one decided, and a double press on the same button.
+
+### The capability split
+
+| Screen | Capability | Not held |
+| --- | --- | --- |
+| Call centre (`/app/calls`) | `booking` | operations, finance |
+| Reception desk (`/app/desk`) | `operations` + `finance` | `booking` |
+
+The split is enforced by the API and mirrored by the nav and the screens: a member sees
+the screens their grants open and nothing else. Member creation offers a preset
+(reception → operations + finance, call centre → booking) as a convenience in the form
+only; nothing is gated on it, and the grants remain the authority.
+
+### The call lists: what is still missing
+
+Each call-centre employee must see only their own list of patients to call, and no
+employee may see another's. The appointments table carries no owner, so today the screen
+shows the day's booked visits to every member holding `booking`. Making the lists private
+needs one of two models, and the product owner's choice between them:
+
+- an **owner column** (`confirmation_owner_user_id`) set when an employee opens a visit to
+  call, with the list filtered to `confirmation_owner_user_id = me`; the unowned row is the
+  shared pool until someone opens it, and the claim is the same compare-and-set the
+  decision uses;
+- an **assignment list** of its own, written by a supervisor, with the screen reading the
+  assignments of the signed-in employee.
+
+Until one is chosen, this document records the gap rather than inventing an owner.
