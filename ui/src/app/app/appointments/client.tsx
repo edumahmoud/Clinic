@@ -66,7 +66,7 @@ export default function AppointmentsPage() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Visit | null>(null);
-  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId);
+  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId, branchId);
 
   // The API narrows a doctor to their own visits; the desk's branch is the filter this
   // screen still applies itself.
@@ -284,7 +284,7 @@ export default function AppointmentsPage() {
 const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
   booked: { label: "محجوز", note: "لم تُجرَ مكالمة التأكيد بعد.", tone: "#b8791a" },
   confirmed: { label: "مؤكد هاتفيًا", note: "المريض أكد حضوره في المكالمة.", tone: "var(--brand)" },
-  not_confirmed: { label: "لم يتأكد", note: "تمت المكالمة ولم يؤكد المريض حضوره.", tone: "#a3432c" },
+  not_confirmed: { label: "لم يتم التأكيد", note: "تمت المكالمة ولم يؤكد المريض حضوره.", tone: "#a3432c" },
   cancelled: { label: "أُلغي هاتفيًا", note: "المريض ألغى الموعد في المكالمة.", tone: "#a3432c" },
 };
 

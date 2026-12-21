@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppointmentStatus } from "@/lib/types";
+import { shiftDay, todayInBranch } from "@/lib/days";
 
 /**
  * One row of `GET /providers/{provider}/appointments`, in the shape the screens draw.
@@ -169,14 +170,26 @@ const get = async <T,>(path: string): Promise<T> => {
 };
 
 /**
- * Today's visits for the signed-in person's centre.
+ * One day's visits for the signed-in person's centre.
  *
  * The list is fetched over a three-day window in UTC and then narrowed to the branch's
  * own day, because the API's date filters compare against the UTC column: a Cairo day
- * starts two hours before the UTC one ends, and asking for "today" as a single UTC date
- * would lose the first two hours of the clinic's morning.
+ * starts two hours before the UTC one ends, and asking for one UTC date would lose the
+ * first two hours of the clinic's morning.
+ *
+ * The call centre works the day it is calling, which is rarely today, so the day is an
+ * argument. While the screen is open the list keeps itself current: one small request
+ * every ten seconds, and nothing is written to state when the answer is the same as the
+ * one already on screen - a poll that redraws an unchanged list is a poll that makes the
+ * screen flicker and the browser work for nothing. The timer stops while the tab is in
+ * the background and the list catches up the moment it comes back.
  */
-export function useTodayVisits(providerId: string | null): {
+export function useDayVisits(
+  providerId: string | null,
+  day: string,
+  branchId = "",
+  poll = false,
+): {
   visits: Visit[];
   state: LoadState;
   error: string | null;
@@ -186,6 +199,9 @@ export function useTodayVisits(providerId: string | null): {
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  // What is on screen, so a poll can tell a changed day from an unchanged one without
+  // writing state and re-rendering every row for nothing.
+  const shown = useRef<string>("");
 
   const reload = useCallback(() => setTick((value) => value + 1), []);
 
@@ -198,48 +214,112 @@ export function useTodayVisits(providerId: string | null): {
     }
 
     let live = true;
-    setState("loading");
-    setError(null);
+    let timer: number | null = null;
 
-    void (async () => {
+    const read = async (announce: boolean): Promise<void> => {
+      if (announce) {
+        setState((current) => (current === "ready" ? current : "loading"));
+        setError(null);
+      }
+
       try {
-        // The window is three days wide because the API filters on the UTC column, so
-        // a day on either side can hold part of the branch's own day. Every page is
-        // read: a clinic with more than a hundred visits must not see a short list.
+        const from = shiftDay(day, -1);
+        const to = shiftDay(day, 1);
+        const branch = branchId === "" ? "" : `&branch_id=${encodeURIComponent(branchId)}`;
         const collected: ApiVisit[] = [];
 
+        // Every page is read: a clinic with more than a hundred visits must not see a
+        // short list.
         for (let page = 1; page <= 10; page += 1) {
           const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
-            `providers/${providerId}/appointments?from=${dayOffset(-1)}&to=${dayOffset(1)}&per_page=100&page=${page}`,
+            `providers/${providerId}/appointments?from=${from}&to=${to}&per_page=100&page=${page}${branch}`,
           );
           collected.push(...(body.data ?? []));
 
           if (page >= (body.meta?.last_page ?? 1)) break;
         }
 
-        const rows = collected
-          .map(mapVisit)
-          .filter((visit) => visit.date === todayIn(visit.timezone));
-
         if (!live) return;
 
+        const rows = collected.map(mapVisit).filter((visit) => visit.date === day);
+        const signature = rows
+          .map((visit) => `${visit.id}:${visit.status}:${visit.confirmation}:${visit.claimedByMe ? "mine" : visit.hasOwner ? "theirs" : "free"}`)
+          .join("|");
+
+        if (signature === shown.current) {
+          setState("ready");
+
+          return;
+        }
+
+        shown.current = signature;
         setVisits(rows);
         setState("ready");
+        setError(null);
       } catch (failure) {
         if (!live) return;
 
-        setVisits([]);
-        setState("error");
-        setError(failure instanceof Error ? failure.message : "unreachable");
+        // A failed poll leaves the list that is already on screen: the day did not
+        // become empty because one request did not answer.
+        if (announce || shown.current === "") {
+          setVisits([]);
+          setState("error");
+          setError(failure instanceof Error ? failure.message : "unreachable");
+        }
       }
-    })();
+    };
+
+    const start = (): void => {
+      if (timer !== null) return;
+
+      timer = window.setInterval(() => void read(false), 10_000);
+    };
+
+    const stop = (): void => {
+      if (timer === null) return;
+
+      window.clearInterval(timer);
+      timer = null;
+    };
+
+    const onVisibility = (): void => {
+      if (document.visibilityState === "hidden") {
+        stop();
+
+        return;
+      }
+
+      void read(false);
+      start();
+    };
+
+    void read(true);
+
+    // Only the screens that work a live queue ask for the timer: a list that is read
+    // once does not need to ask the server again every ten seconds.
+    if (poll) {
+      start();
+      document.addEventListener("visibilitychange", onVisibility);
+    }
 
     return () => {
       live = false;
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [providerId, tick]);
+  }, [providerId, day, branchId, poll, tick]);
 
   return { visits, state, error, reload };
+}
+
+/** Today's visits, for the screens that work the day as it happens. */
+export function useTodayVisits(providerId: string | null, branchId = ""): {
+  visits: Visit[];
+  state: LoadState;
+  error: string | null;
+  reload: () => void;
+} {
+  return useDayVisits(providerId, todayInBranch(), branchId);
 }
 
 /**

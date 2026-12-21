@@ -52,7 +52,7 @@ export default function DeskPage() {
   }, []);
   const [method, setMethod] = useState<"cash" | "visa" | "wallet" | "instapay">("cash");
 
-  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId);
+  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId, branchId);
 
   // The desk works one branch at a time: the API narrows a member's branch-scoped grant
   // to the branch they may act in, and this keeps the list to that branch's day.

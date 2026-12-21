@@ -29,8 +29,8 @@ const ORDER_TONE: Record<string, "sky" | "violet" | "amber"> = {
  * (gate G-05), so this screen reads and does not offer a form it could not save.
  */
 export default function RecordsPage() {
-  const { providerId } = useSession();
-  const { visits, state } = useTodayVisits(providerId);
+  const { providerId, branchId } = useSession();
+  const { visits, state } = useTodayVisits(providerId, branchId);
   const [selected, setSelected] = useState<string | null>(null);
 
   const current = selected ?? visits.find((visit) => visit.status === "completed")?.id ?? visits[0]?.id ?? null;

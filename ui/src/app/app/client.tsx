@@ -104,7 +104,7 @@ export default function DashboardPage() {
   const isBooking = profile?.roles.includes("booking_employee") ?? false;
   const supervisor = profile?.roles.includes("provider_supervisor") ?? false;
 
-  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId);
+  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId, branchId);
   const todayMoney = useTodayRevenue(providerId);
   const weekCounts = useWeekCounts(providerId);
   const weekRevenue = useWeekRevenue(providerId);

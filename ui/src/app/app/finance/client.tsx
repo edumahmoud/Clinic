@@ -20,9 +20,9 @@ import { dueLabel, money, time12 } from "@/lib/format";
  * API says is left, never one this screen worked out.
  */
 export default function FinancePage() {
-  const { providerId, profile } = useSession();
+  const { providerId, profile, branchId } = useSession();
   const { rows, state: ledgerState, forbidden: ledgerForbidden } = useLedgerToday(providerId);
-  const { visits, state: visitsState, reload } = useTodayVisits(providerId);
+  const { visits, state: visitsState, reload } = useTodayVisits(providerId, branchId);
   const [recording, setRecording] = useState<Visit | null>(null);
 
   // Money is the finance capability's work on the API, and the screen offers the same

@@ -1,19 +1,20 @@
 "use client";
 
-import { Check, Inbox, ListChecks, PhoneCall, PhoneOff, UserRound, X } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Inbox, ListChecks, PhoneCall, PhoneOff, UserRound, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
-import { money, time12 } from "@/lib/format";
+import { dayLabel, money, time12 } from "@/lib/format";
 import { CALL_CLAIM_CAPABILITIES } from "@/lib/permissions";
-import { useTodayVisits, type Visit } from "@/lib/visits";
+import { shiftDay, todayInBranch } from "@/lib/days";
+import { useDayVisits, type Visit } from "@/lib/visits";
 
 const CONFIRMATION_LABEL: Record<Visit["confirmation"], string> = {
   booked: "لم يُتصل بعد",
   confirmed: "مؤكد",
-  not_confirmed: "غير مؤكد",
+  not_confirmed: "لم يتم التأكيد",
   cancelled: "ملغي",
 };
 
@@ -42,9 +43,13 @@ type TabKey = "queue" | "all" | "mine";
  * counted, in any tab.
  */
 export default function CallsPage() {
-  const { providerId, profile } = useSession();
+  const { providerId, profile, branchId } = useSession();
   const { toast } = useToast();
-  const { visits, state, reload } = useTodayVisits(providerId);
+  // The call centre calls the people coming next, not the ones who already arrived:
+  // the screen opens on tomorrow, and the day it is working is the day it shows.
+  const today = todayInBranch();
+  const [day, setDay] = useState(() => shiftDay(today, 1));
+  const { visits, state, reload } = useDayVisits(providerId, day, branchId, true);
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("queue");
 
@@ -67,13 +72,16 @@ export default function CallsPage() {
 
   // What this employee can see at all: the shared pool and his own calls. A row a
   // colleague claimed is not his to read, not his to count, and not his to act on.
-  const visible = useMemo(
-    () =>
-      receptionView
-        ? visits.filter((visit) => visit.confirmation === "confirmed" || visit.confirmation === "not_confirmed")
-        : visits.filter((visit) => !visit.hasOwner || visit.claimedByMe),
-    [visits, receptionView],
-  );
+  const visible = useMemo(() => {
+    // The desk reads its own branch: a receptionist does not need to know which
+    // patients the branch across town is expecting. A member who works the whole
+    // centre picks the branch from the header, and picks one before reading this.
+    const inBranch = (visit: Visit): boolean => branchId === "" || visit.branchId === branchId;
+
+    return receptionView
+      ? visits.filter((visit) => inBranch(visit) && (visit.confirmation === "confirmed" || visit.confirmation === "not_confirmed"))
+      : visits.filter((visit) => !visit.hasOwner || visit.claimedByMe);
+  }, [visits, receptionView, branchId]);
 
   const queue = visible.filter((visit) => !visit.hasOwner && visit.confirmation === "booked");
   const mine = visible.filter((visit) => visit.claimedByMe);
@@ -116,7 +124,7 @@ export default function CallsPage() {
       } else {
         await confirmBooking(providerId, visit.id, what);
         toast(
-          what === "confirmed" ? "تم التأكيد" : "غير مؤكد",
+          what === "confirmed" ? "تم التأكيد" : "لم يتم التأكيد",
           what === "confirmed"
             ? `${visit.patientName} · ${visit.ref}`
             : `${visit.patientName} · ${visit.ref} — الوقت يبقى محجوزًا`,
@@ -133,26 +141,89 @@ export default function CallsPage() {
   };
 
   const empty = receptionView
-    ? "لا زيارات مؤكدة اليوم بعد. القائمة تُبنى من نتيجة المكالمات."
+    ? "لا زيارات مؤكدة في هذا اليوم. القائمة تُبنى من نتيجة المكالمات."
     : tab === "queue"
       ? "لا حجوزات في الطابور الآن: كل ما هو بانتظار الاتصال استلمه أحدهم."
       : tab === "mine"
         ? "لم تستلم أي مكالمة بعد. خُذ واحدة من طلبات الحجز."
-        : "لا حجوزات اليوم في هذا الفرع.";
+        : "لا حجوزات في هذا اليوم داخل نطاقك.";
 
   return (
     <div className="page-enter">
       <PageHeader
         eyebrow="الكول سنتر"
-        title="مكالمات اليوم"
-        subtitle="حجوزات اليوم من منتصف ليل الفرع: استلم المكالمة، ثم أكّد أو سجّل عدم التأكيد أو ألغِ."
+        title="مكالمات الكول سنتر"
+        subtitle="حجوزات اليوم المختار من منتصف ليل الفرع: استلم المكالمة، ثم أكّد أو سجّل عدم التأكيد أو ألغِ."
       />
+
+      {/* The day being worked. Tomorrow is where the list opens, because a booking
+          taken today is usually for tomorrow - but the call centre also chases the
+          people who did not answer yesterday, so every day is one press away. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="inline-flex items-center gap-1 rounded-xl border border-[#e6ebe6] bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setDay(shiftDay(day, -1))}
+            className="grid size-8 place-items-center rounded-lg text-[#5c6a64] hover:bg-[#f0f4f0]"
+            aria-label="اليوم السابق"
+          >
+            <ChevronRight size={15} />
+          </button>
+          <span className="flex items-center gap-1.5 px-2 text-[12.5px] font-bold text-[#0b2321]">
+            <CalendarDays size={13} className="text-[#8b9690]" />
+            {dayLabel(day)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setDay(shiftDay(day, 1))}
+            className="grid size-8 place-items-center rounded-lg text-[#5c6a64] hover:bg-[#f0f4f0]"
+            aria-label="اليوم التالي"
+          >
+            <ChevronLeft size={15} />
+          </button>
+        </div>
+
+        {[
+          { key: "yesterday", label: "أمس", value: shiftDay(today, -1) },
+          { key: "today", label: "اليوم", value: today },
+          { key: "tomorrow", label: "غدًا", value: shiftDay(today, 1) },
+        ].map((entry) => (
+          <button
+            key={entry.key}
+            type="button"
+            onClick={() => setDay(entry.value)}
+            className={
+              day === entry.value
+                ? "rounded-xl bg-[var(--brand)] px-3 py-2 text-[12px] font-semibold text-white"
+                : "rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+            }
+          >
+            {entry.label}
+          </button>
+        ))}
+
+        <label className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-[#5c6a64]">
+          تاريخ
+          <input
+            type="date"
+            value={day}
+            onChange={(event) => {
+              if (event.target.value !== "") setDay(event.target.value);
+            }}
+            className="bg-transparent text-[11.5px] font-semibold text-[#0b2321] outline-none"
+          />
+        </label>
+
+        {receptionView && branchId === "" ? (
+          <span className="text-[11.5px] font-semibold text-[#b8791a]">اختر فرعًا من الأعلى لعرض زياراته المؤكدة.</span>
+        ) : null}
+      </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {receptionView ? (
           <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64]">
             <ListChecks size={13} />
-            مؤكدة اليوم
+            مؤكدة في اليوم المختار
             <span className="rounded-md bg-[var(--brand-soft)] px-1.5 text-[11px] font-bold text-[var(--brand)]">{visible.length}</span>
           </span>
         ) : null}
@@ -242,7 +313,7 @@ export default function CallsPage() {
                         className="inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#b8791a] hover:bg-[#fdf8ee] disabled:opacity-40"
                       >
                         <PhoneOff size={11} />
-                        غير مؤكد
+                        لم يتم التأكيد
                       </button>
                       <button
                         type="button"
