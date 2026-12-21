@@ -408,9 +408,12 @@ gap is written below.
 
 **Gaps the audit leaves, with no control drawn for them**
 
-- Nothing on the web lets a supervisor change the centre's own name, colour or logo after
-  setup, though `PATCH providers/{p}` accepts `name_ar`, `name_en` and `brand_color` and
-  the logo route exists. The settings screen writes the display name, phone and address.
+- The centre's logo has a route (`POST providers/{p}/logo`) and no upload control on the
+  web yet. Its name, Arabic and English, and its colour are written from the settings
+  screen now.
+- `/app/settings` had never rendered against the real API: it read `providers/{p}`'s
+  `branches` field as a list, and the API answers a count there. The screen crashed on
+  load. It reads the branches from `providers/{p}/branches` now.
 - A doctor's daily appointment cap is written only by the doctor (`PATCH me/doctor`).
 - A member's password can be reset by the API (`POST .../members/{m}/reset-password`) and
   no screen offers it; the temporary password is only set when the member is added.

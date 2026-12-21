@@ -514,6 +514,10 @@ export function useNotificationPreferences(): {
 export interface CentreSettings {
   id: string;
   displayName: string;
+  /** The centre's own name, the one its screens and its logo block say. */
+  nameAr: string | null;
+  nameEn: string | null;
+  brandColour: string | null;
   legalName: string | null;
   phone: string | null;
   address: string | null;
@@ -526,17 +530,26 @@ export function useCentre(providerId: string | null): {
   state: LoadState;
   reload: () => void;
 } {
+  // The provider's own record counts its branches; the branches themselves are their own
+  // read. `providers/{provider}` answers a number, not a list, and a screen that mapped it
+  // as a list crashed the moment the API answered.
   const { data, state, reload } = useOne<{
     provider?: {
       id: string;
       display_name: string;
+      name_ar?: string | null;
+      name_en?: string | null;
+      brand_color?: string | null;
       legal_name: string | null;
       phone: string | null;
       address: string | null;
       status: string;
-      branches?: { id: string; name: string; code: string; city: string | null; status: string }[];
+      branches?: number;
     };
   }>(providerId === null ? null : `providers/${providerId}`);
+  const branchRead = useOne<{
+    data?: { id: string; name: string; code: string; city?: string | null; status: string }[];
+  }>(providerId === null ? null : `providers/${providerId}/branches`);
 
   return {
     centre:
@@ -545,11 +558,20 @@ export function useCentre(providerId: string | null): {
         : {
             id: data.provider.id,
             displayName: data.provider.display_name,
+            nameAr: data.provider.name_ar ?? null,
+            nameEn: data.provider.name_en ?? null,
+            brandColour: typeof data.provider.brand_color === "string" ? data.provider.brand_color : null,
             legalName: data.provider.legal_name,
             phone: data.provider.phone,
             address: data.provider.address,
             status: data.provider.status,
-            branches: data.provider.branches ?? [],
+            branches: (branchRead.data?.data ?? []).map((row) => ({
+              id: row.id,
+              name: row.name,
+              code: row.code,
+              city: row.city ?? null,
+              status: row.status,
+            })),
           },
     state,
     reload,

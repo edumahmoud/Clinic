@@ -1,11 +1,12 @@
 "use client";
 
-import { Building2, MapPin, Save } from "lucide-react";
+import { Building2, MapPin, Palette, Save } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { send, useCentre } from "@/lib/centre";
+import { ColourField } from "@/components/colour";
 
 const STATUS_LABEL: Record<string, string> = {
   active: "نشط",
@@ -18,9 +19,11 @@ const STATUS_LABEL: Record<string, string> = {
  * The centre's own record: its name, its phone, its address and its branches.
  *
  * `PATCH providers/{provider}` is the route behind the save button, and the screen says
- * what the server answered instead of assuming it saved. The logo has a route of its own
- * (`POST providers/{provider}/logo`) that takes a file; this screen does not carry an
- * upload field yet, so it does not draw a button for it.
+ * what the server answered instead of assuming it saved. The centre's own name - Arabic
+ * and English - and the colour it picked at setup are written on the same route, so the
+ * institution a person sees in the sidebar is the one this screen sets. The logo has a
+ * route of its own (`POST providers/{provider}/logo`) that takes a file; this screen does
+ * not carry an upload field yet, so it does not draw a button for it.
  */
 export default function SettingsPage() {
   const { providerId, reload } = useSession();
@@ -29,6 +32,9 @@ export default function SettingsPage() {
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [nameAr, setNameAr] = useState("");
+  const [nameEn, setNameEn] = useState("");
+  const [brand, setBrand] = useState("#0e5e57");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -37,6 +43,9 @@ export default function SettingsPage() {
     setDisplayName(centre.displayName);
     setPhone(centre.phone ?? "");
     setAddress(centre.address ?? "");
+    setNameAr(centre.nameAr ?? "");
+    setNameEn(centre.nameEn ?? "");
+    setBrand(centre.brandColour ?? "#0e5e57");
   }, [centre]);
 
   const save = async () => {
@@ -54,6 +63,9 @@ export default function SettingsPage() {
         display_name: displayName.trim(),
         phone: phone.trim() === "" ? null : phone.trim(),
         address: address.trim() === "" ? null : address.trim(),
+        name_ar: nameAr.trim() === "" ? null : nameAr.trim(),
+        name_en: nameEn.trim() === "" ? null : nameEn.trim(),
+        brand_color: brand,
       });
       toast("تم الحفظ", "حدّث الخادم بيانات المركز.", "success");
       reloadCentre();
@@ -92,6 +104,40 @@ export default function SettingsPage() {
                   className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
                 />
               </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم المركز بالعربية</span>
+                  <input
+                    value={nameAr}
+                    onChange={(event) => setNameAr(event.target.value)}
+                    placeholder="كما يظهر في السايدبار والتطبيق"
+                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم المركز بالإنجليزية</span>
+                  <input
+                    value={nameEn}
+                    onChange={(event) => setNameEn(event.target.value)}
+                    dir="ltr"
+                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                  />
+                </label>
+              </div>
+
+              <div>
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">
+                  <Palette size={12} className="me-1 inline" />
+                  لون المركز
+                </span>
+                <ColourField
+                  id="centre-brand"
+                  value={brand}
+                  onChange={setBrand}
+                  hint="اللون الذي تلبسه أزرار المركز وشاشاته."
+                />
+              </div>
+
               <label className="block">
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">الهاتف</span>
                 <input
