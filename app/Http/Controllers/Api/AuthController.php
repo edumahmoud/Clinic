@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Auth\AccountOnboarding;
+use App\Auth\LoginRefused;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
@@ -296,12 +297,19 @@ final class AuthController extends Controller
 
         $user = User::query()->where('email', Str::lower($data['email']))->first();
 
-        if ($user === null || Hash::check($data['password'], (string) $user->password) === false) {
+        // An unknown address and a wrong password are different answers, and the person
+        // typing is owed the difference. The refusal names neither a role nor a centre:
+        // it says only which of the two it was.
+        if ($user === null) {
             RateLimiter::hit($key, 60);
 
-            throw ValidationException::withMessages([
-                'email' => __('auth.failed'),
-            ]);
+            throw new LoginRefused('account_not_found', __('auth.account_not_found'));
+        }
+
+        if (Hash::check($data['password'], (string) $user->password) === false) {
+            RateLimiter::hit($key, 60);
+
+            throw new LoginRefused('bad_password', __('auth.bad_password'));
         }
 
         if ($user->account_status !== 'active') {

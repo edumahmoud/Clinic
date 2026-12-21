@@ -108,7 +108,7 @@ export default function DeskPage() {
     <div className="page-enter">
       <PageHeader
         eyebrow="مكتب الاستقبال"
-        title={`طابور ${branchName(branchId)}`}
+        title={`طابور ${scoped[0]?.branchName ?? (branchId === "" ? "الفرع" : branchName(branchId))}`}
         subtitle={`${TODAY_LABEL} · ${scoped.length} موعدًا في هذا الفرع · ${counts.waiting} في الانتظار`}
         actions={
           <>
@@ -208,7 +208,7 @@ export default function DeskPage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto sm:justify-start">
+                  <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
                     {item.status === "confirmed" ? (
                       <button type="button" onClick={() => void move(item, "check-in")} disabled={busyVisit === item.id} className="btn btn-soft btn-sm">
                         <UserCheck size={14} /> حضور

@@ -166,7 +166,9 @@ export function Tabs({
   onChange: (id: string) => void;
 }) {
   return (
-    <div className="flex w-full flex-wrap gap-1 rounded-2xl border border-[#e6ebe6] bg-white p-1">
+    // One line that scrolls sideways on a phone: three stacked rows of chips push the
+    // content a desk actually needs off the screen.
+    <div className="hide-scrollbar flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e6ebe6] bg-white p-1">
       {tabs.map((tab) => {
         const active = tab.id === value;
         return (

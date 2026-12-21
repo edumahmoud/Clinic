@@ -80,6 +80,19 @@ The approval buttons on the home screen went the same way: `approve` and `reject
 retired from the state machine and no route offers them, so a pending row now says it
 needs the desk's review instead of offering two buttons that could not work.
 
+## Saying which sign-in failed
+
+`POST /api/v1/auth/login` used to answer every refusal with `422 auth.failed`, so a person
+who mistyped their password and a person whose address was never registered read the same
+sentence. It now answers `reason: account_not_found` or `reason: bad_password` (both 422,
+`errors.email` kept as before, `auth.failed` still the fallback for anything else), and the
+sign-in screen says "لا يوجد حساب بهذا البريد الإلكتروني" or "كلمة المرور غير صحيحة".
+
+This does tell a caller whether an address has an account. That is the trade the product
+asked for, and the refusal stops there: it names no role, no centre and no membership. On a
+deployment with nobody in it, an unknown address is not a mistake at all - the screen sends
+the person to `/setup` instead.
+
 ## Who the web is for
 
 The web is for a centre's staff and the platform's administrators. A patient signs in from

@@ -74,12 +74,23 @@ export default function LoginPage() {
       return;
     }
 
+    // Nobody is registered here yet: there is nothing to sign in to.
+    if (!answer.ok && answer.reason === "needs_setup") {
+      router.replace("/setup");
+
+      return;
+    }
+
     if (!answer.ok) {
       setSubmitting(false);
       setFailure(
-        answer.reason === "credentials"
-          ? "البريد أو كلمة المرور غير صحيحة."
-          : answer.reason === "throttled"
+        answer.reason === "account_not_found"
+          ? "لا يوجد حساب بهذا البريد الإلكتروني."
+          : answer.reason === "bad_password"
+            ? "كلمة المرور غير صحيحة."
+            : answer.reason === "credentials"
+              ? "البريد أو كلمة المرور غير صحيحة."
+              : answer.reason === "throttled"
             ? "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى."
             : answer.reason === "inactive"
               ? "هذا الحساب غير نشط."

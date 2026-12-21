@@ -21,6 +21,7 @@ type Body = { email?: unknown; password?: unknown };
 type Answer = {
   token?: unknown;
   next?: unknown;
+  reason?: unknown;
   user?: { phone?: unknown; platform_admin?: unknown } | null;
 };
 
@@ -66,6 +67,26 @@ export async function POST(request: Request): Promise<NextResponse> {
   }
 
   if (!answer.ok) {
+    const code = typeof payload.reason === 'string' ? payload.reason : '';
+
+    // An address with no account and a wrong password are different answers. On a
+    // deployment with nobody in it yet the first one is not a mistake at all: there is
+    // nothing to sign in to, so the person is sent to the screen that starts it.
+    if (code === 'account_not_found') {
+      const setup = await fetch(`${base()}/api/v1/setup/status`, { cache: 'no-store' })
+        .then(async (state) => (state.ok ? ((await state.json()) as { needs_setup?: unknown }) : { needs_setup: false }))
+        .catch(() => ({ needs_setup: false }));
+
+      return NextResponse.json(
+        { ok: false, reason: setup.needs_setup === true ? 'needs_setup' : 'account_not_found' },
+        { status: setup.needs_setup === true ? 409 : 422 },
+      );
+    }
+
+    if (code === 'bad_password') {
+      return NextResponse.json({ ok: false, reason: 'bad_password' }, { status: 422 });
+    }
+
     const reason =
       answer.status === 429 ? 'throttled' : answer.status === 403 ? 'inactive' : 'credentials';
 

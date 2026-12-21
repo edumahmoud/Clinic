@@ -75,6 +75,24 @@ final class AuthTest extends TestCase
         ])->assertStatus(422);
     }
 
+    public function test_login_says_when_no_account_holds_the_address(): void
+    {
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'nobody@example.test',
+            'password' => 'correct-horse-battery',
+        ])->assertStatus(422)->assertJsonPath('reason', 'account_not_found');
+    }
+
+    public function test_login_says_when_the_password_is_wrong(): void
+    {
+        $this->makeCredentials('doctor@example.test', 'correct-horse-battery');
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'doctor@example.test',
+            'password' => 'wrong-password-here',
+        ])->assertStatus(422)->assertJsonPath('reason', 'bad_password');
+    }
+
     public function test_login_is_rate_limited_after_five_failures(): void
     {
         $this->makeCredentials('doctor@example.test', 'correct-horse-battery');
