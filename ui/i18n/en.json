@@ -11,7 +11,12 @@
     "reports": "Reports",
     "settings": "Settings",
     "account": "My account",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "notifications": "Notifications",
+    "market": "Marketplace",
+    "platform": "Platform",
+    "menu": "Menu",
+    "close": "Close"
   },
   "centre": {
     "title": "The centre",
@@ -101,7 +106,18 @@
       "specialties": "Specialties",
       "availability": "Availability",
       "team": "Team",
-      "profile": "Centre details"
+      "profile": "Centre details",
+      "offers": "Offers",
+      "broadcast": "Broadcast",
+      "audit": "Audit log",
+      "schedule": "Schedule"
+    },
+    "member": {
+      "suspend": "Suspend",
+      "activate": "Activate",
+      "reset": "Reset the password",
+      "temporary": "Temporary password:",
+      "temporaryOnce": "shown once - hand it over and have them change it."
     }
   },
   "visits": {
@@ -139,7 +155,10 @@
       "due": "Due",
       "paid": "Paid",
       "none": "Nothing owed",
-      "unknown": "Not stated"
+      "unknown": "Not stated",
+      "price": "Service price",
+      "dueLabel": "Due",
+      "notReported": "not reported"
     },
     "figures": {
       "today": "Visits today",
@@ -190,7 +209,12 @@
       "appointment_reminder": "Appointment reminder"
     },
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "changePassword": "Change the password",
+    "notificationsUnavailable": "This server build does not return notification preferences.",
+    "workspaces": "Workspaces"
   },
   "common": {
     "retry": "Try again",
@@ -214,7 +238,22 @@
     "footer": {
       "showing": "Showing {shown} of {total} patients"
     },
-    "empty": "No patient matches that search."
+    "empty": "No patient matches that search.",
+    "add": {
+      "title": "Register a walk-in patient",
+      "intro": "Someone at the desk with no account: registered here, then booked.",
+      "name": "Name",
+      "phone": "Phone",
+      "birth": "Date of birth",
+      "email": "Email",
+      "submit": "Register the patient"
+    },
+    "link": {
+      "title": "Link an existing record",
+      "intro": "For someone with a record here who is not yet linked to their account. Check who they are first.",
+      "confirm": "I checked who this is and linked the record myself",
+      "submit": "Link the record"
+    }
   },
   "login": {
     "title": "Sign in",
@@ -231,5 +270,290 @@
       "invalid": "Enter the email and the password.",
       "unreachable": "The server did not answer. Try again."
     }
+  },
+  "finance": {
+    "title": "Finance",
+    "intro": "What the visits carry, what was collected, and what is still owed.",
+    "show": "Show",
+    "empty": "No visits in this range.",
+    "pickVisit": "Pick a visit to see what is owed on it",
+    "columns": {
+      "patient": "Patient",
+      "service": "Service",
+      "price": "Service price",
+      "state": "Money state"
+    },
+    "figures": {
+      "visits": "Visits",
+      "priced": "Prices total",
+      "unbilled": "Not billed yet"
+    },
+    "state": {
+      "unbilled": "Not billed",
+      "unpaid": "Unpaid",
+      "partial": "Partly paid",
+      "paid": "Paid",
+      "refunded": "Refunded",
+      "void": "Void"
+    },
+    "obligation": {
+      "title": "What this visit owes",
+      "due": "Due",
+      "paid": "Collected",
+      "state": "State",
+      "missing": "This server build raises no obligation for this visit."
+    }
+  },
+  "reports": {
+    "title": "Reports",
+    "intro": "The chosen range, counted by the server.",
+    "show": "Show",
+    "empty": "No data in this range.",
+    "emptyRevenue": "No money moved in this range.",
+    "definitions": "Definitions",
+    "tab": {
+      "appointments": "Visits",
+      "revenue": "Revenue",
+      "rates": "Rates"
+    },
+    "columns": {
+      "day": "Day",
+      "count": "Count",
+      "row": "Row"
+    },
+    "figures": {
+      "appointments": "Visits",
+      "confirmed": "Confirmed",
+      "rescheduled": "Rescheduled",
+      "unpaid": "Unpaid",
+      "total": "Total",
+      "completed": "Completed",
+      "noShowRate": "No-show rate",
+      "cancellationRate": "Cancellation rate"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "intro": "What happened at the centre, newest first.",
+    "empty": "No notifications yet.",
+    "unread": "Unread: {count}",
+    "event": {
+      "appointment_rescheduled": "A visit was rescheduled",
+      "appointment_confirmed": "A visit was confirmed",
+      "appointment_cancelled": "A visit was cancelled",
+      "appointment_created": "A new visit",
+      "payment_collected": "A payment was collected",
+      "visit_checked_in": "A patient arrived",
+      "visit_completed": "A visit finished"
+    }
+  },
+  "visit": {
+    "title": "Visit",
+    "back": "Back to the visits",
+    "reference": "Booking reference",
+    "actions": "Visit actions",
+    "checkInCode": "Issue a check-in code",
+    "checkInCodeIssued": "Check-in code:",
+    "done": "Done.",
+    "record": "Medical note",
+    "noRecord": "No note on this visit yet.",
+    "order": {
+      "title": "Orders",
+      "type": "Type",
+      "empty": "No orders on this visit.",
+      "add": "Add an order",
+      "name": "Order",
+      "notes": "Notes",
+      "lab": "Lab",
+      "imaging": "Imaging",
+      "procedure": "Procedure"
+    }
+  },
+  "offers": {
+    "add": "Add an offer",
+    "empty": "No offers at this centre yet.",
+    "columns": {
+      "name": "Offer",
+      "value": "Value",
+      "period": "Period",
+      "used": "Used"
+    },
+    "form": {
+      "name": "Offer name",
+      "kind": "Discount kind",
+      "percent": "Percent",
+      "amount": "Amount",
+      "scope": "Scope",
+      "starts": "From",
+      "ends": "To",
+      "maxUses": "Maximum uses"
+    },
+    "kind": {
+      "percent": "Percent",
+      "amount": "Amount"
+    },
+    "scope": {
+      "all": "Whole centre",
+      "service": "Service",
+      "doctor": "Doctor",
+      "branch": "Branch"
+    }
+  },
+  "broadcast": {
+    "title": "A message to a group",
+    "intro": "The people are counted first; it is sent after you have seen the number.",
+    "audience": "Audience",
+    "audienceName": {
+      "all": "Everyone",
+      "patients": "Patients",
+      "doctors": "Doctors",
+      "staff": "Staff",
+      "appointments": "People with visits"
+    },
+    "count": "Count",
+    "countAction": "Count them",
+    "subject": "Subject",
+    "body": "Message",
+    "nobody": "Nobody is in this audience.",
+    "willReach": "This will reach {count} people.",
+    "confirm": "Send to {count} people",
+    "send": "Send ({count})",
+    "sent": "Sent to {count}."
+  },
+  "audit": {
+    "empty": "Nothing recorded yet.",
+    "total": "Total: {total}",
+    "columns": {
+      "when": "When",
+      "action": "Action",
+      "actor": "By"
+    }
+  },
+  "schedule": {
+    "publish": "Publish the week",
+    "published": "The week is published.",
+    "intro": "Set the days and the hours this doctor and service take bookings.",
+    "pick": "Pick a doctor and service to publish its week.",
+    "open": "Length",
+    "leaves": "Closed days",
+    "leave": "Closed",
+    "from": "From",
+    "to": "To",
+    "reason": "Reason",
+    "noLeaves": "No closures recorded.",
+    "addLeave": "Add a closure",
+    "day": {
+      "sat": "Saturday",
+      "sun": "Sunday",
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday"
+    }
+  },
+  "platform": {
+    "title": "Providers",
+    "intro": "Every centre on the platform and where it stands. Opening one here is what puts it in the marketplace; closing it takes it out at once.",
+    "filter": {
+      "all": "All"
+    },
+    "status": {
+      "pending": "Awaiting verification",
+      "active": "Open",
+      "suspended": "Suspended",
+      "closed": "Closed"
+    },
+    "type": {
+      "clinic": "Clinic",
+      "hospital": "Hospital",
+      "lab": "Laboratory",
+      "pharmacy": "Pharmacy"
+    },
+    "columns": {
+      "provider": "Centre",
+      "type": "Type",
+      "members": "Team",
+      "branches": "Branches",
+      "status": "Status",
+      "country": "Country"
+    },
+    "apply": "Update status",
+    "applied": "Status updated",
+    "empty": "No provider in this state.",
+    "since": "Oldest signup",
+    "choose": "Choose a status",
+    "provider": {
+      "one": "provider",
+      "two": "providers",
+      "few": "providers",
+      "many": "providers"
+    }
+  },
+  "market": {
+    "title": "Marketplace",
+    "intro": "The centres open now, with their address, phone and hours before you book.",
+    "empty": "No centre is open right now.",
+    "open": "See services and times",
+    "back": "Marketplace",
+    "backToProvider": "Centre",
+    "branches": {
+      "one": "branch",
+      "two": "branches",
+      "few": "branches",
+      "many": "branches"
+    },
+    "branchesTitle": "Branches",
+    "address": "Address",
+    "noAddress": "Address not announced",
+    "noPhone": "Phone not announced",
+    "noHours": "Hours not announced",
+    "specialties": "Specialities",
+    "doctors": {
+      "one": "doctor",
+      "two": "doctors",
+      "few": "doctors",
+      "many": "doctors"
+    },
+    "offerings": "Services you can book",
+    "noOfferings": "No service can be booked right now.",
+    "noDoctor": "Doctor not announced",
+    "noBranch": "Branch not announced",
+    "availability": {
+      "title": "Available times",
+      "timezone": "Time zone {timezone}",
+      "show": "Show",
+      "taken": "Booked",
+      "none": "No times in this period.",
+      "reason": {
+        "past": "Past",
+        "held": "On hold",
+        "outside_schedule": "Outside the schedule",
+        "schedule_exception": "Schedule exception",
+        "doctor_busy": "Doctor busy",
+        "closed": "Closed",
+        "daily_cap_reached": "Day is full"
+      }
+    },
+    "phone": "Phone",
+    "centre": {
+      "one": "centre",
+      "two": "centres",
+      "few": "centres",
+      "many": "centres"
+    },
+    "duration": {
+      "one": "minute",
+      "two": "minutes",
+      "few": "minutes",
+      "many": "minutes"
+    },
+    "slots": {
+      "one": "time",
+      "two": "times",
+      "few": "times",
+      "many": "times"
+    },
+    "book": "Times"
   }
 }

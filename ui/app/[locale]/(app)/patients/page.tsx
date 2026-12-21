@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { ApiForm } from '@/components/api-form';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
 import { capabilitiesOf } from '@/lib/capabilities';
@@ -32,10 +33,12 @@ export default async function PatientsPage({
   const t = translator(locale);
 
   let page: PatientPage;
+  let providerId = '';
 
   try {
     const memberships = await api<{ data: Membership[] }>('/me/memberships');
     const provider = memberships.data.find((membership) => capabilitiesOf(membership).includes('operations'));
+    providerId = provider?.provider_id ?? '';
 
     if (provider === undefined) {
       return (
@@ -109,6 +112,38 @@ export default async function PatientsPage({
         <div className="ft">
           <span>{t('patients.footer.showing', { shown: page.data.length, total: page.meta.total })}</span>
         </div>
+      </div>
+
+      <div className="panel">
+        <b>{t('patients.add.title')}</b>
+        <p className="sub">{t('patients.add.intro')}</p>
+        <ApiForm
+          locale={locale}
+          endpoint={`/api/proxy/providers/${providerId}/patients`}
+          fields={[
+            { name: 'display_name', label: t('patients.add.name'), required: true },
+            { name: 'phone', label: t('patients.add.phone'), dir: 'ltr' },
+            { name: 'date_of_birth', label: t('patients.add.birth'), dir: 'ltr' },
+            { name: 'email', label: t('patients.add.email'), type: 'email', dir: 'ltr' },
+          ]}
+          submitLabel={t('patients.add.submit')}
+          successLabel={t('centre.saved')}
+        />
+      </div>
+
+      <div className="panel">
+        <b>{t('patients.link.title')}</b>
+        <p className="sub">{t('patients.link.intro')}</p>
+        <ApiForm
+          locale={locale}
+          endpoint={`/api/proxy/providers/${providerId}/patients/link`}
+          fields={[
+            { name: 'phone', label: t('patients.add.phone'), dir: 'ltr', required: true },
+            { name: 'confirmed', label: t('patients.link.confirm'), type: 'checkbox' },
+          ]}
+          submitLabel={t('patients.link.submit')}
+          successLabel={t('centre.saved')}
+        />
       </div>
     </div>
   );

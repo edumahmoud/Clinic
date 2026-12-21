@@ -13,13 +13,19 @@ const forward = async (request: Request, path: string[]): Promise<NextResponse> 
   const token = (await cookies()).get('clinic_session')?.value;
   const url = new URL(request.url);
   const target = `${base()}/api/v1/${path.join('/')}${url.search}`;
-  const body = request.method === 'GET' || request.method === 'DELETE' ? undefined : await request.text();
+  const contentType = request.headers.get('content-type') ?? '';
+  const body =
+    request.method === 'GET' || request.method === 'DELETE'
+      ? undefined
+      : contentType.includes('multipart/form-data') || contentType.includes('application/octet-stream')
+        ? await request.arrayBuffer()
+        : await request.text();
 
   const answer = await fetch(target, {
     method: request.method,
     headers: {
       Accept: 'application/json',
-      ...(body === undefined || body === '' ? {} : { 'Content-Type': 'application/json' }),
+      ...(body === undefined || body === '' ? {} : { 'Content-Type': contentType === '' ? 'application/json' : contentType }),
       ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
     },
     ...(body === undefined || body === '' ? {} : { body }),

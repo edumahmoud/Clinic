@@ -1,10 +1,16 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ApiForm, type FormField } from '@/components/api-form';
-import { CentreTabs } from '@/components/centre-tabs';
+import { CentreTabs, type CentreTab } from '@/components/centre-tabs';
+import { BroadcastComposer } from '@/components/broadcast-composer';
+import { Audit } from '@/app/[locale]/(app)/centre/audit-page';
+import { Offers } from '@/app/[locale]/(app)/centre/offers-page';
+import { Schedule } from '@/app/[locale]/(app)/centre/schedule-page';
+import { MemberActions } from '@/components/member-actions';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
+import { capabilitiesOf } from '@/lib/capabilities';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import type {
   Branch,
@@ -15,14 +21,11 @@ import type {
   ProviderProfile,
   Specialty,
 } from '@/lib/types';
+import { count, money } from '@/lib/format';
 
-const TABS = ['branches', 'services', 'specialties', 'availability', 'team', 'profile'] as const;
+const TABS = ['branches', 'services', 'specialties', 'availability', 'schedule', 'offers', 'broadcast', 'team', 'audit', 'profile'] as const;
 type Tab = (typeof TABS)[number];
 
-const money = (minor: number, currency: string, locale: Locale): string =>
-  (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-  ' ' +
-  currency;
 
 const clockOf = (slot: Record<string, unknown>): string => {
   const local = slot.local_start;
@@ -147,7 +150,7 @@ const Services = async ({ provider, locale, t }: { provider: string; locale: Loc
           <div className="rw rw-3" key={service.id}>
             <b>{name(service)}</b>
             <span className="ltr">{service.service_code}</span>
-            <span className="num">{service.default_duration_minutes}</span>
+            <span className="num">{count(service.default_duration_minutes)}</span>
           </div>
         ))}
       </div>
@@ -179,7 +182,7 @@ const Specialties = async ({ provider, t }: { provider: string; t: Translate }) 
       {answer.data.map((specialty) => (
         <div className="rw rw-2" key={specialty.id}>
           <b>{specialty.name}</b>
-          <span className="num">{specialty.doctors_count}</span>
+          <span className="num">{count(specialty.doctors_count)}</span>
         </div>
       ))}
       <div className="ft">{t('centre.specialties.note')}</div>
@@ -227,7 +230,7 @@ const Availability = async ({
               <span className="sub">{row.branch_name ?? ''}</span>
             </Link>
             <span>{row.service_name ?? row.doctor_specialty ?? '—'}</span>
-            <span className="num">{money(row.price_minor, row.currency, locale)}</span>
+            <span className="num">{money(row.price_minor, row.currency)}</span>
             <span>{t(`centre.policy.${row.collection_policy}`)}</span>
           </div>
         ))}
@@ -318,17 +321,20 @@ const Team = async ({ provider, locale, t }: { provider: string; locale: Locale;
         </div>
         {answer.data.length === 0 && <div className="empty">{t('centre.empty')}</div>}
         {answer.data.map((member) => (
-          <div className="rw rw-4" key={member.membership_id}>
+          <div className="rw rw-4 member" key={member.membership_id}>
             <div>
               <b>{member.user.name}</b>
               <span className="sub ltr">{member.user.email}</span>
             </div>
             <span>{member.job_title ?? member.specialty ?? t(`centre.role.${member.roles[0] ?? 'booking_employee'}`)}</span>
             <CapabilityLabels member={member} t={t} />
-            <span className={member.status === 'active' ? 'st ok' : 'st no'}>
-              <i />
-              {t(`centre.status.${member.status}`)}
-            </span>
+            <div>
+              <span className={member.status === 'active' ? 'st ok' : 'st no'}>
+                <i />
+                {t(`centre.status.${member.status}`)}
+              </span>
+              <MemberActions locale={locale} provider={provider} membership={member.membership_id} status={member.status} />
+            </div>
           </div>
         ))}
       </div>
@@ -404,10 +410,12 @@ export default async function CentrePage({
   const t = translator(locale);
 
   let provider: string | null = null;
+  let held: string[] = [];
 
   try {
     const membership = await membershipFor('staff');
     provider = membership?.provider_id ?? null;
+    held = membership === null ? [] : capabilitiesOf(membership);
   } catch (error) {
     const forbidden = error instanceof ApiError && (error.status === 401 || error.status === 403);
 
@@ -442,6 +450,14 @@ export default async function CentrePage({
         <Specialties provider={provider} t={t} />
       ) : active === 'availability' ? (
         <Availability provider={provider} locale={locale} t={t} offering={offering} day={day} />
+      ) : active === 'schedule' ? (
+        <Schedule provider={provider} locale={locale} offering={offering} />
+      ) : active === 'offers' ? (
+        <Offers provider={provider} locale={locale} />
+      ) : active === 'broadcast' ? (
+        <BroadcastComposer locale={locale} provider={provider} />
+      ) : active === 'audit' ? (
+        <Audit provider={provider} locale={locale} />
       ) : active === 'team' ? (
         <Team provider={provider} locale={locale} t={t} />
       ) : (
@@ -452,7 +468,7 @@ export default async function CentrePage({
 
     return (
       <div className="page">
-        <CentreTabs locale={locale} active={active} />
+        <CentreTabs locale={locale} active={active} held={held} />
         <ErrorPanel locale={locale} forbidden={forbidden} />
       </div>
     );
@@ -466,7 +482,7 @@ export default async function CentrePage({
           <p>{t('centre.intro')}</p>
         </div>
       </div>
-      <CentreTabs locale={locale} active={active} />
+      <CentreTabs locale={locale} active={active} held={held} />
       {body}
     </div>
   );

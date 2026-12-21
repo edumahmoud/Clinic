@@ -7,7 +7,7 @@ import { translator, type Locale } from '@/lib/i18n';
 export type FormField = {
   name: string;
   label: string;
-  type?: 'text' | 'email' | 'number' | 'textarea' | 'select' | 'choices';
+  type?: 'text' | 'email' | 'number' | 'textarea' | 'select' | 'choices' | 'checkbox';
   required?: boolean;
   dir?: 'ltr' | 'rtl';
   options?: Array<{ value: string; label: string }>;
@@ -68,6 +68,11 @@ export function ApiForm({
             continue;
           }
 
+          if (field.type === 'checkbox') {
+            if (value === 'yes') payload[field.name] = true;
+            continue;
+          }
+
           const text = typeof value === 'string' ? value.trim() : '';
           if (text === '') continue;
           payload[field.name] = field.type === 'number' ? Number(text) : text;
@@ -95,7 +100,7 @@ export function ApiForm({
       }}
     >
       {fields.map((field) => (
-        <label key={field.name} className={field.type === 'choices' ? 'wide' : undefined}>
+        <label key={field.name} className={field.type === 'choices' || field.type === 'textarea' ? 'wide' : undefined}>
           <span>{field.label}</span>
 
           {field.type === 'select' ? (
@@ -127,6 +132,15 @@ export function ApiForm({
                 );
               })}
             </div>
+          ) : field.type === 'checkbox' ? (
+            <span className="choice">
+              <input
+                type="checkbox"
+                checked={values[field.name] === 'yes'}
+                onChange={(event) => set(field.name, event.target.checked ? 'yes' : '')}
+              />
+              <span>{field.label}</span>
+            </span>
           ) : field.type === 'textarea' ? (
             <textarea
               dir={field.dir}
