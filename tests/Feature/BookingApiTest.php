@@ -437,7 +437,7 @@ final class BookingApiTest extends TestCase
         $supervisor = $this->makeUser();
         $membership = $this->makeMembership($context['provider'], $supervisor);
         DB::table('provider_role_assignments')->insert([
-            'id' => (string) \Illuminate\Support\Str::uuid(),
+            'id' => (string) Str::uuid(),
             'provider_id' => $context['provider'],
             'membership_id' => $membership,
             'role' => 'provider_supervisor',
