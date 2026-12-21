@@ -62,6 +62,12 @@ return Application::configure(basePath: dirname(__DIR__))
             $middleware->trustProxies(at: $proxies);
         }
 
+        // There is no sign-in page inside this application to send a guest to: it is the
+        // API, and the web screens live in the Next app. Left to its default, a request
+        // that did not ask for JSON is redirected to a route named `login`, which does not
+        // exist here - so the caller read a 500 in place of the 401 it had earned.
+        $middleware->redirectGuestsTo(fn () => null);
+
         // `account.active` is applied right after auth:sanctum on every authenticated
         // route, so the user is resolved before the account is checked.
         $middleware->alias([
