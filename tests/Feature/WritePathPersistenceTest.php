@@ -164,7 +164,9 @@ final class WritePathPersistenceTest extends TestCase
         $this->postJson("/api/v1/providers/{$provider}/doctors/{$doctorProfile}/photo", ['photo' => $this->png('face', 48)])
             ->assertOk();
         $this->assertNotNull($this->show('after: doctor photo', 'user_avatars', ['user_id' => $doctorUser], ['checksum', 'mime_type'])['checksum'] ?? null);
-        $this->get("/api/v1/doctors/{$doctorUser}/photo")->assertOk();
+        // The public face is addressed by the doctor's profile, which is the id the
+        // patient app carries.
+        $this->get("/api/v1/doctors/{$doctorProfile}/photo")->assertOk();
 
         // A service with its own picture.
         $service = (string) $this->postJson("/api/v1/providers/{$provider}/services", [
