@@ -1232,14 +1232,22 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
               ),
             ),
             Positioned.fill(
-              child: Builder(
-                builder: (BuildContext context) {
+              child: AnimatedBuilder(
+                animation: _pages,
+                builder: (BuildContext context, Widget? _) {
+                  // How far the row sits between two pages: each card gets its
+                  // own distance from the middle, and the face folds by it the
+                  // same way the page's scroll folds it.
+                  final double at =
+                      (_pages.hasClients ? _pages.page : null) ??
+                      _page.toDouble();
                   return PageView.builder(
                     controller: _pages,
                     itemCount: widget.views.length,
                     onPageChanged: (int page) => setState(() => _page = page),
                     itemBuilder: (BuildContext context, int index) {
                       final AppointmentView view = widget.views[index];
+                      final double swipe = (at - index).abs().clamp(0.0, 1.0);
                       return Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.xs,
@@ -1250,6 +1258,7 @@ class _NextAppointmentRowState extends State<_NextAppointmentRow> {
                             view: view,
                             actionLabel: widget.actionLabel,
                             headerLabel: widget.labelFor(context, view),
+                            swipeProgress: swipe,
                             scrollPosition: pageScroll,
                             onOpen: () => widget.onOpen(view),
                           ),

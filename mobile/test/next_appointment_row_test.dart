@@ -258,4 +258,61 @@ void main() {
     await gesture.up();
     await settle(tester);
   });
+
+  testWidgets('the face folds with the swipe as it does with the scroll', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    AppConfig.overrideCenter(id: FakeBackend.previewProviderId);
+    final harness = Harness(backend: centreBackend(upcoming: 3));
+    await harness.signIn();
+    await harness.locale.setLocale(const Locale('ar'));
+
+    await tester.pumpWidget(harness.screen(const CenterHome()));
+    await settle(tester);
+
+    double faceSize() => tester
+        .widget<DoctorAvatar>(
+          find
+              .descendant(
+                of: find.byType(PageView),
+                matching: find.byType(DoctorAvatar),
+              )
+              .first,
+        )
+        .size;
+    double swipeOf() => tester
+        .widget<NextAppointmentCard>(
+          find
+              .descendant(
+                of: find.byType(PageView),
+                matching: find.byType(NextAppointmentCard),
+              )
+              .first,
+        )
+        .swipeProgress!;
+
+    expect(swipeOf(), 0);
+    final double atRest = faceSize();
+
+    // A third of a page into the swipe.
+    final TestGesture gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    for (int i = 0; i < 4; i++) {
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    final double swipe = swipeOf();
+    expect(swipe, greaterThan(0.15));
+    // The same curve the page's scroll uses: 96 x (1 - 0.4 x progress).
+    expect(faceSize(), closeTo(atRest * (1 - 0.4 * swipe), 0.6));
+
+    await gesture.up();
+    await settle(tester);
+  });
 }

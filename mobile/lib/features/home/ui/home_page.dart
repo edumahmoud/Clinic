@@ -292,6 +292,7 @@ class NextAppointmentCard extends StatefulWidget {
     this.onOpen,
     this.actionLabel,
     this.headerLabel,
+    this.swipeProgress,
     this.scrollPosition,
     super.key,
   });
@@ -302,6 +303,12 @@ class NextAppointmentCard extends StatefulWidget {
   /// What the card's header line says. The first visit in the row is the next
   /// one; the ones after it say «لاحقاً».
   final String? headerLabel;
+
+  /// How far this card is from the middle of its row: 0 in the middle, 1 a
+  /// whole page away. It drives the face exactly the way the page's scroll
+  /// does, so a card sliding out of the row shrinks like a card being scrolled
+  /// up - the same curve, the same range, one number.
+  final double? swipeProgress;
 
   /// The page's own scroll, when the card sits inside something that scrolls
   /// sideways too (the row): the nearest scrollable there is the row itself,
@@ -676,11 +683,17 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     final double close = line.isFinite
         ? ((line + reach) / reach).clamp(0.0, 1.0)
         : 0.0;
-    final double face = kNextAppointmentFace * (1 - 0.4 * close);
+    // The scroll and the swipe are the same motion to the face: the row's
+    // distance is added to the page's scroll, so a card half-way out of the
+    // row is drawn exactly as a card half-way up the page. One number for the
+    // size and the overhang both, never a second effect stacked on the first.
+    final double swipe = (widget.swipeProgress ?? 0).clamp(0.0, 1.0);
+    final double fold = (close + swipe).clamp(0.0, 1.0);
+    final double face = kNextAppointmentFace * (1 - 0.4 * fold);
     // At the end of the shrink the picture is the size the card carries it at,
     // and it sits inside the card's own edge, not over it: from there it is
     // part of the card and goes under the header with the rest of the page.
-    final double faceTop = -kNextAppointmentFaceOverhang * (1 - close);
+    final double faceTop = -kNextAppointmentFaceOverhang * (1 - fold);
 
     return Padding(
       key: _cardKey,
