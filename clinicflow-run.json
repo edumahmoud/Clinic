@@ -1,7 +1,7 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "ui1.patch",
-  "commit_message": "The Next app and the account photo join the api-only trunk",
+  "patch_file": "fix1.patch",
+  "commit_message": "The patient photo needs a signed link, and a new booking raises its event",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
@@ -9,5 +9,5 @@
   "sweep_patches": true,
   "merge_main": false,
   "push_main": true,
-  "attempt": 367
+  "attempt": 368
 }
