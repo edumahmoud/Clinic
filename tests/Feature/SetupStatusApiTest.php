@@ -28,7 +28,7 @@ final class SetupStatusApiTest extends TestCase
             ->assertExactJson(['needs_setup' => true]);
     }
 
-    public function test_the_first_administrator_is_made_once_and_then_the_door_shuts(): void
+    public function test_the_first_administrator_is_made_and_the_deployment_is_set_up(): void
     {
         $this->postJson('/api/v1/setup/admin', [
             'name' => 'مدير العيادة',
@@ -40,6 +40,16 @@ final class SetupStatusApiTest extends TestCase
         $this->getJson('/api/v1/setup/status')
             ->assertOk()
             ->assertExactJson(['needs_setup' => false]);
+    }
+
+    public function test_a_second_administrator_is_refused_and_nothing_is_created(): void
+    {
+        User::query()->create([
+            'name' => 'Existing',
+            'email' => 'existing@example.test',
+            'password' => bcrypt('existing-account-password'),
+            'account_status' => 'active',
+        ]);
 
         $this->postJson('/api/v1/setup/admin', [
             'name' => 'Second',
