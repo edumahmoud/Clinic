@@ -225,6 +225,9 @@ Route::prefix('v1')->group(function (): void {
         // Platform operations: an account-level grant, never a provider membership.
         Route::middleware('platform.admin')->prefix('platform')->group(function (): void {
             Route::get('providers', [PlatformAdminController::class, 'providers'])->name('platform.providers');
+            // The trail across every centre, and the launch gates this deployment has.
+            Route::get('audit-log', [PlatformAuditController::class, 'index'])->name('platform.audit-log');
+            Route::get('settings', [PlatformAuditController::class, 'settings'])->name('platform.settings');
         });
 
         Route::post('providers/{provider}/status', [PlatformAdminController::class, 'updateProviderStatus'])

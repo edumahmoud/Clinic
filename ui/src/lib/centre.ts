@@ -863,3 +863,57 @@ export const bookSlot = async (
 
   return body as { appointment_id?: string; booking_reference?: string; status?: string; reason?: string };
 };
+
+/* ── the platform console's two reads ──────────────────────────────────────── */
+
+export interface PlatformAuditEntry {
+  id: string;
+  providerId: string;
+  providerName: string | null;
+  action: string;
+  entityType: string;
+  actorRole: string;
+  occurredAt: string;
+}
+
+export function usePlatformAudit(): { entries: PlatformAuditEntry[]; total: number; state: LoadState } {
+  const { data, state } = useOne<{
+    data?: {
+      id: string;
+      provider_id: string;
+      provider_name: string | null;
+      action: string;
+      entity_type: string;
+      actor: { role: string };
+      occurred_at: string;
+    }[];
+    meta?: { total?: number };
+  }>("platform/audit-log?per_page=50");
+
+  return {
+    entries: (data?.data ?? []).map((row) => ({
+      id: row.id,
+      providerId: row.provider_id,
+      providerName: row.provider_name,
+      action: row.action,
+      entityType: row.entity_type,
+      actorRole: row.actor.role,
+      occurredAt: row.occurred_at,
+    })),
+    total: data?.meta?.total ?? 0,
+    state,
+  };
+}
+
+export interface PlatformGate {
+  id: string;
+  name: string;
+  enabled: boolean;
+  message: string;
+}
+
+export function usePlatformGates(): { gates: PlatformGate[]; editable: boolean; state: LoadState } {
+  const { data, state } = useOne<{ gates?: PlatformGate[]; editable?: boolean }>("platform/settings");
+
+  return { gates: data?.gates ?? [], editable: data?.editable === true, state };
+}
