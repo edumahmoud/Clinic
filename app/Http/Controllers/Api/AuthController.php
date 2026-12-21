@@ -32,27 +32,22 @@ final class AuthController extends Controller
     public function __construct(private readonly AccountOnboarding $onboarding) {}
 
     /**
-     * The first account of a fresh deployment, and only that one.
+     * A patient's own account, and only a patient's.
      *
-     * Registration is the way a deployment with nobody in it gets its first manager.
-     * Once an account exists this door is shut, and it is shut here rather than on a
-     * screen: an open registration on a running clinic is a way for a stranger to make
-     * themselves a member of it.
+     * A patient signs themselves up from their phone; that door is never shut, whatever
+     * the deployment holds. It makes a patient and nothing else: staff are made from the
+     * setup screen or an invitation inside the panel, and a role asked for here is
+     * refused rather than quietly ignored.
      */
     public function register(Request $request): JsonResponse
     {
-        if (User::query()->exists()) {
-            return response()->json([
-                'reason' => 'setup_complete',
-                'message' => 'هذا النظام جاهز بالفعل. سجّل الدخول بحسابك.',
-            ], 403);
-        }
-
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:254', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
             'password' => ['required', 'string', Password::min(12)],
+            // A client may say who it is making; anybody but a patient is refused.
+            'role' => ['sometimes', 'string', 'in:patient'],
         ]);
 
         $user = User::query()->create([
@@ -64,6 +59,49 @@ final class AuthController extends Controller
         ]);
 
         return $this->signedIn($request, $user, 201);
+    }
+
+    /**
+     * The first account of a fresh deployment, and only that one.
+     *
+     * A deployment with nobody in it has no way in, so this door makes its first
+     * administrator and then shuts: once any account exists it answers `setup_complete`.
+     * It is separate from `register` on purpose - closing registration would close the
+     * patients' own door, which is never closed.
+     */
+    public function setupAdmin(Request $request): JsonResponse
+    {
+        $created = DB::transaction(function () use ($request): ?User {
+            // The check and the write share one transaction, so two callers racing for
+            // the first account cannot both find the table empty.
+            if (User::query()->exists()) {
+                return null;
+            }
+
+            $data = $request->validate([
+                'name' => ['required', 'string', 'max:255'],
+                'email' => ['required', 'string', 'email:rfc', 'max:254', 'unique:users,email'],
+                'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
+                'password' => ['required', 'string', Password::min(12)],
+            ]);
+
+            return User::query()->create([
+                'name' => $data['name'],
+                'email' => Str::lower($data['email']),
+                'phone' => $data['phone'] ?? null,
+                'password' => Hash::make($data['password']),
+                'account_status' => 'active',
+            ]);
+        });
+
+        if (! $created instanceof User) {
+            return response()->json([
+                'reason' => 'setup_complete',
+                'message' => 'هذا النظام جاهز بالفعل. سجّل الدخول بحسابك.',
+            ], 403);
+        }
+
+        return $this->signedIn($request, $created, 201);
     }
 
     public function login(Request $request): JsonResponse

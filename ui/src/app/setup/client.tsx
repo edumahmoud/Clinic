@@ -19,8 +19,9 @@ type Answer = {
 /**
  * The first account of a deployment with nobody in it.
  *
- * The server allows this exactly once: `POST auth/register` answers 403 `setup_complete`
- * the moment an account exists, so the door is shut there and not here. What this screen
+ * The server allows this exactly once: `POST setup/admin` answers 403 `setup_complete`
+ * the moment an account exists, so the door is shut there and not here. A patient's own
+ * registration is a different door and stays open. What this screen
  * does is fill it - the person who runs the clinic - and then hand them to the centre
  * they will work in.
  */
@@ -53,7 +54,7 @@ export default function SetupClient() {
 
     setBusy(true);
 
-    const answer = await fetch("/api/proxy/auth/register", {
+    const answer = await fetch("/api/proxy/setup/admin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

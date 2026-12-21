@@ -75,6 +75,10 @@ Route::prefix('v1')->group(function (): void {
         ->name('setup.status');
 
     Route::middleware('throttle:auth')->group(function (): void {
+        // The first administrator of a fresh deployment. It refuses itself the moment an
+        // account exists; a patient's own registration below is never refused.
+        Route::post('setup/admin', [AuthController::class, 'setupAdmin'])->name('setup.admin');
+
         Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('auth/token', [AuthController::class, 'token'])->name('auth.token');
