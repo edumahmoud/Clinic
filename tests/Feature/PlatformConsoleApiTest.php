@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
 use Tests\TestCase;
 
 /**
@@ -19,6 +20,7 @@ use Tests\TestCase;
 final class PlatformConsoleApiTest extends TestCase
 {
     use DatabaseTransactions;
+    use TenantFixtures;
 
     public function test_the_trail_spans_every_centre_and_names_the_one_it_belongs_to(): void
     {
@@ -36,7 +38,9 @@ final class PlatformConsoleApiTest extends TestCase
         $response->assertOk();
         $response->assertJsonPath('meta.total', 2);
 
-        $providers = collect($response->json('data'))->pluck('provider_id')->all();
+        /** @var array<int, array<string, mixed>> $rows */
+        $rows = (array) $response->json('data');
+        $providers = array_map(static fn (array $row): string => (string) $row['provider_id'], $rows);
         $this->assertContains($first, $providers);
         $this->assertContains($second, $providers);
 
@@ -81,11 +85,18 @@ final class PlatformConsoleApiTest extends TestCase
         $response->assertJsonPath('editable', false);
         $response->assertJsonPath('reason', 'gates_are_deployment_configuration');
 
-        $gates = collect($response->json('gates'))->keyBy('id');
-        $this->assertTrue($gates->has('G-01'));
-        $this->assertTrue($gates->has('G-06'));
-        $this->assertIsBool($gates['G-01']['enabled']);
-        $this->assertNotSame('', (string) $gates['G-01']['message']);
+        /** @var array<int, array<string, mixed>> $gates */
+        $gates = (array) $response->json('gates');
+        $byId = [];
+
+        foreach ($gates as $gate) {
+            $byId[(string) $gate['id']] = $gate;
+        }
+
+        $this->assertArrayHasKey('G-01', $byId);
+        $this->assertArrayHasKey('G-06', $byId);
+        $this->assertIsBool($byId['G-01']['enabled']);
+        $this->assertNotSame('', (string) $byId['G-01']['message']);
     }
 
     private function makePlatformAdmin(): string
