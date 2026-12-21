@@ -1,0 +1,1091 @@
+import 'dart:ui' show lerpDouble;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/config.dart';
+import '../../../core/i18n/l10n.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../appointments/data/appointment_view.dart';
+import '../../appointments/models/appointment.dart';
+import '../../auth/ui/brand_mark.dart';
+import '../../doctors/ui/doctors_page.dart';
+import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/data/provider_specialty.dart';
+import '../../departments/ui/departments_page.dart';
+import '../../marketplace/data/service_category.dart';
+import '../../marketplace/models/marketplace.dart';
+import '../../marketplace/ui/branch_page.dart';
+import 'home_page.dart';
+
+/// The air around a section's title, the same above it and below it, and the
+/// same for every section: a title that sat closer to the cards under it than
+/// to the card above read as if it belonged to the row below.
+const double _sectionGap = AppSpacing.md;
+
+const TextStyle _sectionTitle = TextStyle(
+  fontSize: 14,
+  fontWeight: FontWeight.w600,
+  color: AppColors.text,
+);
+
+/// The first screen after signing in, for a build that belongs to one centre.
+///
+/// Six things, in the order a patient needs them: who I am and where, my next
+/// appointment (or the way to book one), the doctors, what the centre sells and
+/// for how much, and where the branch is.
+class CenterHome extends StatefulWidget {
+  const CenterHome({this.onOpenDoctors, this.onOpenBookings, super.key});
+
+  final VoidCallback? onOpenDoctors;
+  final VoidCallback? onOpenBookings;
+
+  @override
+  State<CenterHome> createState() => _CenterHomeState();
+}
+
+class _CenterHomeState extends State<CenterHome> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  ClinicProvider? _provider;
+  Cached<ClinicCatalogue>? _catalogue;
+  List<ServiceCategory> _departments = const <ServiceCategory>[];
+
+  /// The centre's specialties, which is what the row under the doctors shows.
+  List<ProviderSpecialty> _specialties = const <ProviderSpecialty>[];
+  AppointmentView? _next;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final scope = AppScope.of(context);
+    final id = AppConfig.centerProviderId.trim();
+    try {
+      // The centre's name, its catalogue and the patient's next visit do not
+      // depend on each other, so they are asked for at once: the home opens on
+      // one round trip instead of three in a row.
+      final List<Object> answers = await Future.wait<Object>(<Future<Object>>[
+        scope.marketplace.providers(),
+        scope.marketplace.catalogue(id),
+        scope.appointments.list(),
+        // The departments are their own request, and their failure is not the
+        // page's: the row falls back to the services the catalogue carries.
+        scope.marketplace
+            .categories(id)
+            .catchError((Object _) => const <ServiceCategory>[]),
+        // The specialties are the row the patient sees: the centre's own
+        // words for what it treats, with how many doctors are reachable in
+        // each. Its failure is not the page's either.
+        scope.marketplace
+            .specialties(id)
+            .catchError((Object _) => const <ProviderSpecialty>[]),
+      ]);
+      final clinics = answers[0] as Cached<List<ClinicProvider>>;
+      final catalogue = answers[1] as Cached<ClinicCatalogue>;
+      final upcoming = answers[2] as Cached<List<Appointment>>;
+      final departments = answers[3] as List<ServiceCategory>;
+      final specialties = answers[4] as List<ProviderSpecialty>;
+      final match = clinics.value
+          .where((ClinicProvider p) => p.id == id)
+          .toList();
+
+      AppointmentView? next;
+      if (upcoming.value.isNotEmpty) {
+        final Appointment first = upcoming.value.first;
+        next = await AppointmentPresenter(
+          scope.marketplace,
+          Localizations.localeOf(context).languageCode,
+        ).resolve(first);
+      }
+
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _provider = match.isEmpty ? null : match.first;
+        _catalogue = catalogue;
+        _departments = departments;
+        _specialties = specialties;
+        _next = next;
+        _error = match.isEmpty ? StateError('provider_missing') : null;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final provider = _provider;
+
+    if (_loading) {
+      return const Scaffold(body: SafeArea(child: LoadingView()));
+    }
+    if (_error != null || provider == null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Icon(
+                    Icons.storefront_outlined,
+                    size: 40,
+                    color: AppColors.subtle,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    l10n.t('single.notAvailable'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  OutlinedButton(
+                    onPressed: _load,
+                    child: Text(l10n.t('common.retry')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final catalogue = _catalogue?.value;
+    final doctors = catalogue == null
+        ? const <CenterDoctor>[]
+        : groupDoctors(catalogue, locale);
+    final services = <ProviderService>[
+      if (catalogue != null)
+        for (final ProviderService service in catalogue.services)
+          if (catalogue.offerings.any(
+            (Offering o) => o.serviceId == service.id,
+          ))
+            service,
+    ];
+    // The specialties the patient can actually reach: a row with nobody in it
+    // is not a place to send them.
+    final specialties = _specialties
+        .where((ProviderSpecialty row) => row.hasDoctors)
+        .toList(growable: false);
+    // The categories the services themselves name, which is the last fallback
+    // and often empty: a service with no category used to leave the row blank
+    // under a title that promised one.
+    final serviceCategories = <String>[
+      for (final String category in catalogue == null
+          ? const <String>[]
+          : categoriesOf(catalogue))
+        if (services.any(
+          (ProviderService s) => categoryOf(s) == category,
+        ))
+          category,
+    ];
+    final branches = <String, _Branch>{};
+    for (final Offering offering
+        in catalogue?.offerings ?? const <Offering>[]) {
+      final name = (offering.branchName ?? '').trim();
+      if (name.isEmpty) {
+        continue;
+      }
+      branches.putIfAbsent(name, () => _Branch(name: name)).add(offering);
+    }
+
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: CustomScrollView(
+            slivers: <Widget>[
+              _HomeHeaderSliver(name: _patientName()),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  // Room under the last card so the bar never sits on it.
+                  AppSpacing.xxxl + 48,
+                ),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate(<Widget>[
+                    const SizedBox.shrink(),
+              // No heading over the card, and no gap of its own either: it
+              // says «موعدك القادم» in its own header line, and the header's
+              // own margin is the only space between the two.
+              if (_next == null)
+                NextAppointmentCard(view: null, onOpen: widget.onOpenDoctors)
+              else
+                NextAppointmentCard(
+                  view: _next,
+                  onOpen: widget.onOpenBookings,
+                  actionLabel: l10n.t('home.details'),
+                ),
+              if (doctors.isNotEmpty) ...<Widget>[
+                const SizedBox(height: _sectionGap),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        l10n.t('home.quickDoctors'),
+                        style: _sectionTitle,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: widget.onOpenDoctors,
+                      style: TextButton.styleFrom(
+                        // The header is a line of text, not a bar: the link
+                        // sits on the same baseline as the title.
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.sm,
+                        ),
+                        // The link's box is the title's own line: a taller
+                        // button would push the cards away from the title
+                        // while the card above kept its own gap.
+                        minimumSize: const Size(0, 20),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      child: Text(l10n.t('home.viewAll')),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: _sectionGap),
+                // One doctor wears the same tile the lists use, in the first
+                // column of the grid, so the row reads as a grid with one card
+                // in it rather than a card floating in an empty band.
+                if (doctors.length == 1)
+                  DoctorGrid(
+                    cards: <Widget>[
+                      DoctorCard(
+                        doctor: doctors.first,
+                        cardColor: doctors.first.cardColor,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DoctorPage(
+                              doctor: doctors.first,
+                              providerName: provider.displayName,
+                              catalogue: catalogue!,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  // The row takes the height of its tallest card instead of a
+                  // number: the card is its picture plus its own two lines, and
+                  // a fixed height left an empty band under the shorter names.
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (int i = 0; i < doctors.length; i++) ...<Widget>[
+                            if (i > 0) const SizedBox(width: AppSpacing.sm),
+                            _DoctorChip(
+                              doctor: doctors[i],
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => DoctorPage(
+                                    doctor: doctors[i],
+                                    providerName: provider.displayName,
+                                    catalogue: catalogue!,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+              if (specialties.isNotEmpty ||
+                  _departments.isNotEmpty ||
+                  serviceCategories.isNotEmpty) ...<Widget>[
+                const SizedBox(height: _sectionGap),
+                Text(l10n.t('departments.title'), style: _sectionTitle),
+                const SizedBox(height: _sectionGap),
+                // The specialties the API names, in the centre's own order.
+                // A centre whose API does not answer with them yet falls back
+                // to the departments the catalogue carries, and then to the
+                // categories its services name. When all three are empty the
+                // whole section goes: a title over white space is worse than
+                // no section.
+                if (specialties.isNotEmpty)
+                  _SpecialtyRow(
+                    specialties: specialties,
+                    onSelect: (ProviderSpecialty specialty) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DepartmentDoctorsPage(
+                            providerId: provider.id,
+                            providerName: provider.displayName,
+                            category: specialty.name,
+                            categoryName: specialty.name,
+                            catalogue: catalogue,
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                else if (_departments.isNotEmpty)
+                  _DepartmentRow(
+                    departments: _departments,
+                    onSelect: (ServiceCategory department) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DepartmentDoctorsPage(
+                            providerId: provider.id,
+                            providerName: provider.displayName,
+                            category: department.name,
+                            categoryName: department.name,
+                            catalogue: catalogue,
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                else
+                  _CategoryChips(
+                    categories: serviceCategories,
+                    selected: null,
+                    // A department circle is a shortcut to that department's
+                    // doctors, the same screen the departments tab opens.
+                    onSelect: (String? category) {
+                      if (category == null) {
+                        return;
+                      }
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => DepartmentDoctorsPage(
+                            providerId: provider.id,
+                            providerName: provider.displayName,
+                            category: category,
+                            catalogue: catalogue,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+              if (branches.isNotEmpty) ...<Widget>[
+                const SizedBox(height: _sectionGap),
+                Text(l10n.t('home.branch'), style: _sectionTitle),
+                const SizedBox(height: _sectionGap),
+                for (final _Branch branch in branches.values)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: _BranchCard(
+                      branch: branch,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BranchPage(
+                            providerName: provider.displayName,
+                            name: branch.name,
+                            address: branch.address,
+                            phone: branch.phone,
+                            hours: branch.hours,
+                            week: branch.week,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+                    ]),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+    );
+  }
+
+  String _patientName() {
+    final user = AppScope.of(context).session.user;
+    return user == null ? '' : user.name;
+  }
+}
+
+/// The home's header: the greeting and the patient's name on one side, the
+/// centre's lockup on the other.
+///
+/// It stays on screen when the page scrolls and shrinks as it goes: the lockup
+/// comes down from 64 to 40, the name from 17 to 14.5, and the greeting line
+/// steps out of the way once there is no room for it. The patient asked for it
+/// to stay put rather than leave the screen, so it is pinned, never gone.
+class _HomeHeaderSliver extends StatelessWidget {
+  const _HomeHeaderSliver({required this.name});
+
+  final String name;
+
+  static const double expandedHeight = 96;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final double status = MediaQuery.paddingOf(context).top;
+
+    return SliverAppBar(
+      pinned: true,
+      primary: true,
+      expandedHeight: expandedHeight,
+      backgroundColor: AppColors.background,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      flexibleSpace: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final double rest = expandedHeight + status;
+          final double shrunk = status + kToolbarHeight;
+          final double span = rest - shrunk;
+          final double t = span <= 0
+              ? 1
+              : ((rest - constraints.maxHeight) / span).clamp(0.0, 1.0);
+
+          final double barHeight = constraints.maxHeight - status;
+          final double mark = lerpDouble(64, 40, t)!;
+          final double nameSize = lerpDouble(17, 14.5, t)!;
+          // The greeting is the first thing to go: a pinned bar has room for
+          // the name and the lockup, not for three lines of text.
+          final double greeting = (1 - t * 2.4).clamp(0.0, 1.0);
+
+          return Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.topStart,
+                end: AlignmentDirectional.bottomEnd,
+                colors: <Color>[Color(0x5588D5C9), Color(0x00FFFFFF)],
+              ),
+            ),
+            child: Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  top: status,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      start: AppSpacing.lg,
+                      end: mark + AppSpacing.lg * 2,
+                    ),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          if (greeting > 0.01)
+                            Opacity(
+                              opacity: greeting,
+                              child: Text(
+                                l10n.t('home.welcome'),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.muted,
+                                ),
+                              ),
+                            ),
+                          if (greeting > 0.01) const SizedBox(height: 2),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: nameSize,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.text,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // The brand's own lockup, the same file the auth screens carry:
+                // no plate, no recolouring, both words, only its height is ours.
+                PositionedDirectional(
+                  end: AppSpacing.lg,
+                  top: status + (barHeight - mark) / 2,
+                  width: mark,
+                  height: mark,
+                  child: BrandMark(size: mark, bare: true),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DoctorChip extends StatelessWidget {
+  const _DoctorChip({required this.doctor, required this.onTap});
+
+  final CenterDoctor doctor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    // The same card the doctor lists use, so a doctor looks the same wherever
+    // the patient meets them.
+    return DoctorCard(
+      doctor: doctor,
+      cardColor: doctor.cardColor,
+      width: 172,
+      onTap: onTap,
+    );
+  }
+}
+
+class _Branch {
+  _Branch({required this.name});
+
+  final String name;
+  final Set<String> services = <String>{};
+
+  String? address;
+  String? phone;
+  String? hours;
+  Map<String, String>? week;
+  double? lat;
+  double? lng;
+
+  void add(Offering offering) {
+    services.add(offering.serviceId);
+    address ??= _clean(offering.branchAddress);
+    phone ??= _clean(offering.branchPhone);
+    hours ??= _clean(offering.branchOpeningHours);
+    week ??= offering.branchHours;
+    lat ??= offering.branchLat;
+    lng ??= offering.branchLng;
+  }
+
+  static String? _clean(String? value) {
+    final text = (value ?? '').trim();
+    return text.isEmpty ? null : text;
+  }
+}
+
+class _BranchCard extends StatelessWidget {
+  const _BranchCard({required this.branch, required this.onTap});
+
+  final _Branch branch;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+
+    final count = branch.services.length == 1
+        ? l10n.t('home.branchServiceOne')
+        : l10n.t('home.branchServices', <String, Object?>{
+            'count': branch.services.length,
+          });
+
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: const BoxDecoration(
+                    color: Color(0x66FAC372),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.place_outlined,
+                    size: 20,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        branch.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        count,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (branch.address != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              Text(
+                branch.address!,
+                style: const TextStyle(fontSize: 13, color: AppColors.text),
+              ),
+            ],
+            if (branch.hours != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              Row(
+                children: <Widget>[
+                  const Icon(
+                    Icons.schedule_outlined,
+                    size: 15,
+                    color: AppColors.muted,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      branch.hours!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (branch.lat != null && branch.lng != null) ...<Widget>[
+              const SizedBox(height: AppSpacing.md),
+              // The pin goes to the clipboard, so it can be pasted into any maps
+              // app. Opening one directly needs a plugin the app does not carry.
+              TextButton.icon(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  await Clipboard.setData(
+                    ClipboardData(
+                      text:
+                          'https://maps.google.com/?q=${branch.lat},${branch.lng}',
+                    ),
+                  );
+                  messenger?.showSnackBar(
+                    SnackBar(content: Text(l10n.t('home.directionsCopied'))),
+                  );
+                },
+                icon: const Icon(Icons.directions_outlined, size: 18),
+                label: Text(l10n.t('home.directions')),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 34),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  foregroundColor: AppColors.primary,
+                  textStyle: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The centre's own departments: a round tile per department with a fixed icon
+/// for its name, the name under it, and how many services it holds.
+///
+/// The API sends no picture for a department, so the icon stands in for it and
+/// the row reads the same as the one built from services.
+/// The specialties as one row of circles: the same shape the departments row
+/// had, carrying the centre's own specialty names and how many doctors work in
+/// each.
+class _SpecialtyRow extends StatelessWidget {
+  const _SpecialtyRow({required this.specialties, required this.onSelect});
+
+  final List<ProviderSpecialty> specialties;
+  final ValueChanged<ProviderSpecialty> onSelect;
+
+  static const double _size = 76;
+  static const double _captionGap = 6;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (int i = 0; i < specialties.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(width: AppSpacing.md),
+            SizedBox(
+              width: _size + 8,
+              child: InkWell(
+                onTap: () => onSelect(specialties[i]),
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    ClipOval(
+                      child: SizedBox(
+                        width: _size,
+                        height: _size,
+                        child: _specialtyArt(specialties[i].name),
+                      ),
+                    ),
+                    const SizedBox(height: _captionGap),
+                    Text(
+                      specialties[i].name,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    Text(
+                      doctorCountLabel(l10n, specialties[i].doctorsCount),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The client's own picture for the specialty, and its icon on the palette
+  /// when there is none.
+  Widget _specialtyArt(String name) {
+    final String? image = categoryImage(matchCategoryName(name));
+    if (image != null) {
+      return Image.asset(
+        image,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _fallback(name),
+      );
+    }
+    return _fallback(name);
+  }
+
+  Widget _fallback(String name) => ColoredBox(
+    color: AppColors.primarySoft,
+    child: Center(
+      child: Icon(categoryIconFor(name), size: 28, color: AppColors.primary),
+    ),
+  );
+}
+
+class _DepartmentRow extends StatelessWidget {
+  const _DepartmentRow({required this.departments, required this.onSelect});
+
+  final List<ServiceCategory> departments;
+  final ValueChanged<ServiceCategory> onSelect;
+
+  static const double _size = 76;
+  static const double _captionGap = 6;
+
+  /// Room for the name on two lines and the count under it. The name wraps
+  /// instead of shrinking to a speck: a department the centre named "أسنان
+  /// أطفال" is read, not guessed.
+  static const double _captionHeight = 42;
+
+  /// The department's picture: the app's own photograph for the category its
+  /// name falls in, and a fixed icon when the name is one the app cannot place
+  /// or the picture is missing. The API sends no image of its own.
+  Widget _disc(ServiceCategory department) {
+    final Widget icon = Container(
+      color: AppColors.primarySoft,
+      child: Icon(
+        categoryIconFor(department.name),
+        size: 30,
+        color: AppColors.primaryDark,
+      ),
+    );
+    final String? category = matchCategoryName(department.name);
+    final String? image = category == null ? null : categoryImage(category);
+    return ClipOval(
+      child: image == null
+          ? icon
+          : Image.asset(
+              image,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => icon,
+            ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    return SizedBox(
+      height: _size + 8 + _captionGap + _captionHeight,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: departments.length,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
+        itemBuilder: (BuildContext context, int index) {
+          final ServiceCategory department = departments[index];
+          return GestureDetector(
+            onTap: () => onSelect(department),
+            child: SizedBox(
+              width: _size,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Container(
+                    width: _size + 8,
+                    height: _size + 8,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0x3388D5C9),
+                    ),
+                    child: Center(
+                      child: SizedBox(
+                        width: _size,
+                        height: _size,
+                        child: _disc(department),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: _captionGap),
+                  SizedBox(
+                    height: _captionHeight,
+                    child: Column(
+                      children: <Widget>[
+                        Text(
+                          department.name,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            height: 1.15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.text,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            department.servicesCount == 1
+                                ? l10n.t('departments.servicesOne')
+                                : l10n.t(
+                                    'departments.servicesCount',
+                                    <String, Object?>{
+                                      'count': department.servicesCount,
+                                    },
+                                  ),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              height: 1.2,
+                              color: AppColors.muted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The centre's categories: a row of round pictures with the name written
+/// under each one, "all" first.
+///
+/// The picture carries no text on it: a name across a face hides the face. The
+/// name is a caption under the circle, in the same ink as the rest of the page.
+class _CategoryChips extends StatelessWidget {
+  const _CategoryChips({
+    required this.categories,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> categories;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  static const double _size = 76;
+  static const double _captionGap = 6;
+  static const double _captionHeight = 22;
+
+  /// A category's own picture, and a plain green disc for anything the API
+  /// sends that is not one of the centre's seven.
+  Widget _disc(String? category) {
+    final image = categoryImage(matchCategoryName(category ?? ''));
+    return ClipOval(
+      child: SizedBox(
+        width: _size,
+        height: _size,
+        child: image == null
+            ? const ColoredBox(color: AppColors.primary)
+            : Image.asset(
+                image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) =>
+                    const ColoredBox(color: AppColors.primary),
+              ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Only real departments: an "all" disc that opens the doctors list was a
+    // green circle with nothing behind it.
+    final entries = <MapEntry<String?, String>>[
+      for (final String category in categories)
+        MapEntry<String?, String>(category, category),
+    ];
+
+    return SizedBox(
+      // The disc, its teal halo, and the name under it.
+      height: _size + 8 + _captionGap + _captionHeight,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: entries.length,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.md),
+        itemBuilder: (BuildContext context, int index) {
+          final entry = entries[index];
+          final active = entry.key == selected;
+          return GestureDetector(
+            onTap: () => onSelect(entry.key),
+            child: SizedBox(
+              width: _size,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  // One disc of exactly 76 for every category; the chosen
+                  // one wears a ring drawn on top, so nothing changes size.
+                  Container(
+                    width: _size + 8,
+                    height: _size + 8,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0x3388D5C9),
+                    ),
+                    child: Center(
+                      child: SizedBox(
+                        width: _size,
+                        height: _size,
+                        child: Stack(
+                          children: <Widget>[
+                            Positioned.fill(child: _disc(entry.key)),
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutCubic,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: active
+                                          ? AppColors.primary
+                                          : Colors.transparent,
+                                      width: 2.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: _captionGap),
+                  SizedBox(
+                    height: _captionHeight,
+                    child: Center(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          entry.value,
+                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF1F2A33),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

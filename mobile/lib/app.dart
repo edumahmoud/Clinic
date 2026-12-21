@@ -1,0 +1,152 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'app_scope.dart';
+import 'core/i18n/l10n.dart';
+import 'core/theme/app_theme.dart';
+import 'features/appointments/data/appointments_repository.dart';
+import 'features/appointments/data/notifications_repository.dart';
+import 'features/auth/data/auth_repository.dart';
+import 'features/auth/data/session_controller.dart';
+import 'features/auth/ui/password_sign_in_page.dart';
+import 'features/auth/ui/sign_in_page.dart';
+import 'features/marketplace/data/marketplace_repository.dart';
+import 'features/roles/data/membership_repository.dart';
+import 'features/roles/ui/role_gate.dart';
+
+/// Watches the page stack. A screen that animates its list in uses it to play
+/// the same entrance again when the page above it is closed.
+final RouteObserver<ModalRoute<void>> appRouteObserver =
+    RouteObserver<ModalRoute<void>>();
+
+class ClinicFlowApp extends StatelessWidget {
+  const ClinicFlowApp({
+    required this.session,
+    required this.locale,
+    required this.auth,
+    required this.marketplace,
+    required this.appointments,
+    required this.notifications,
+    required this.memberships,
+    super.key,
+  });
+
+  final SessionController session;
+  final LocaleController locale;
+  final AuthRepository auth;
+  final MarketplaceRepository marketplace;
+  final AppointmentsRepository appointments;
+  final NotificationsRepository notifications;
+  final MembershipRepository memberships;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: locale,
+      builder: (BuildContext context, Widget? _) {
+        return AppScope(
+          session: session,
+          locale: locale,
+          auth: auth,
+          marketplace: marketplace,
+          appointments: appointments,
+          notifications: notifications,
+          memberships: memberships,
+          child: MaterialApp(
+            title: 'إتقان',
+            debugShowCheckedModeBanner: false,
+            theme: buildAppTheme(),
+            locale: locale.locale,
+            supportedLocales: L10n.supportedLocales,
+            // The chosen language is exactly what the patient picked, and the
+            // app never rounds it to the phone's own: Arabic is فصحى.
+            localeResolutionCallback: (
+              Locale? device,
+              Iterable<Locale> supported,
+            ) => locale.locale,
+            localizationsDelegates: const <LocalizationsDelegate<Object>>[
+              L10n.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            builder: (BuildContext context, Widget? child) => L10nScope(
+              tag: locale.tag,
+              child: Directionality(
+                textDirection: locale.isArabic
+                    ? TextDirection.rtl
+                    : TextDirection.ltr,
+                child: child ?? const SizedBox.shrink(),
+              ),
+            ),
+            navigatorObservers: <NavigatorObserver>[appRouteObserver],
+            home: const _RootGate(),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Decides what the app opens on: the splash while the saved token is checked,
+/// the sign-in page when there is nobody, the shell when there is somebody.
+class _RootGate extends StatelessWidget {
+  const _RootGate();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppScope.of(context).session;
+    return ListenableBuilder(
+      listenable: session,
+      builder: (BuildContext context, Widget? _) {
+        switch (session.status) {
+          case SessionStatus.starting:
+            return const _Splash();
+          case SessionStatus.signedOut:
+            return const PasswordSignInPage();
+          case SessionStatus.signedIn:
+            return const RoleGate();
+        }
+      },
+    );
+  }
+}
+
+class _Splash extends StatelessWidget {
+  const _Splash();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final width = MediaQuery.sizeOf(context).width * 0.4;
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Image.asset(
+              'assets/branding/itqan_logo.png',
+              width: width,
+              fit: BoxFit.contain,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              l10n.t('app.name'),
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            const SizedBox(
+              width: 24,
+              height: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

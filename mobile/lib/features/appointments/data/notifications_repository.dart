@@ -1,0 +1,166 @@
+import '../../../core/net/api_client.dart';
+
+/// One entry in the patient's inbox.
+///
+/// The API writes the sentence for the event and stores it with it: the app
+/// shows those words in the language the screen is in, and never makes up a
+/// sentence of its own for something that happened at the clinic.
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.eventType,
+    required this.createdAt,
+    this.readAt,
+    this.titleAr,
+    this.titleEn,
+    this.bodyAr,
+    this.bodyEn,
+    this.appointmentId,
+    this.payload = const <String, dynamic>{},
+  });
+
+  final String id;
+  final String eventType;
+  final DateTime? createdAt;
+  final String? readAt;
+  final String? titleAr;
+  final String? titleEn;
+  final String? bodyAr;
+  final String? bodyEn;
+
+  /// The booking this notification is about, when it is about one.
+  final String? appointmentId;
+  final Map<String, dynamic> payload;
+
+  bool get isRead => readAt != null;
+
+  /// The title in the language the screen is in, falling back to the other one
+  /// rather than to nothing.
+  String title(String languageCode) => _pick(
+    languageCode == 'en' ? titleEn : titleAr,
+    languageCode == 'en' ? titleAr : titleEn,
+    _text(payload['title']),
+    _text(payload['message']),
+  );
+
+  /// The line under the title, when the API wrote one.
+  String? body(String languageCode) {
+    final text = _pickNullable(
+      languageCode == 'en' ? bodyEn : bodyAr,
+      languageCode == 'en' ? bodyAr : bodyEn,
+      _text(payload['body']),
+      _text(payload['message']),
+    );
+    // The same sentence twice is one sentence.
+    if (text == null || text == title(languageCode)) {
+      return null;
+    }
+    return text;
+  }
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) {
+    final payload = json['payload'] is Map<String, dynamic>
+        ? json['payload'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final nested = payload['data'] is Map<String, dynamic>
+        ? payload['data'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    return AppNotification(
+      id: '${json['id']}',
+      eventType: '${json['event_type'] ?? json['type'] ?? ''}',
+      createdAt: DateTime.tryParse('${json['created_at'] ?? ''}')?.toLocal(),
+      readAt: json['read_at'] as String?,
+      titleAr: _text(json['title_ar']) ?? _text(payload['title_ar']),
+      titleEn: _text(json['title_en']) ?? _text(payload['title_en']),
+      bodyAr: _text(json['body_ar']) ?? _text(payload['body_ar']),
+      bodyEn: _text(json['body_en']) ?? _text(payload['body_en']),
+      appointmentId:
+          _text(json['appointment_id']) ??
+          _text(payload['appointment_id']) ??
+          _text(nested['appointment_id']),
+      payload: payload,
+    );
+  }
+
+  /// The sentence the API stored with the event, when it stored one.
+  String? get message => _pickNullable(
+    _text(payload['message']),
+    _text(payload['title']),
+    _text(payload['body']),
+    null,
+  );
+}
+
+String? _text(Object? value) {
+  if (value is String && value.trim().isNotEmpty) {
+    return value.trim();
+  }
+  return null;
+}
+
+String _pick(String? first, String? second, String? third, String? fourth) =>
+    _pickNullable(first, second, third, fourth) ?? '';
+
+String? _pickNullable(
+  String? first,
+  String? second,
+  String? third,
+  String? fourth,
+) => first ?? second ?? third ?? fourth;
+
+/// One page of the inbox, and whether there is more behind it.
+class NotificationPage {
+  const NotificationPage({required this.items, required this.hasMore, this.unread});
+
+  final List<AppNotification> items;
+  final bool hasMore;
+
+  /// The count the API reports, when it reports one.
+  final int? unread;
+}
+
+class NotificationsRepository {
+  NotificationsRepository(this._api);
+
+  final ApiClient _api;
+
+  Future<NotificationPage> list({int page = 1}) async {
+    final json = await _api.get(
+      '/me/notifications',
+      query: page > 1 ? <String, String>{'page': '$page'} : null,
+    );
+    final data = json['data'];
+    final items = data is List
+        ? data
+              .whereType<Map<String, dynamic>>()
+              .map(AppNotification.fromJson)
+              .toList(growable: false)
+        : const <AppNotification>[];
+    final meta = json['meta'] is Map<String, dynamic>
+        ? json['meta'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final current = int.tryParse('${meta['current_page'] ?? ''}') ?? page;
+    final last = int.tryParse('${meta['last_page'] ?? ''}');
+    return NotificationPage(
+      items: items,
+      hasMore: last == null ? false : current < last,
+      // The API calls it `unread`; an older shape called it `unread_count`.
+      unread: int.tryParse(
+        '${meta['unread'] ?? meta['unread_count'] ?? ''}',
+      ),
+    );
+  }
+
+  /// The number waiting on the account screen: the first page's unread ones,
+  /// or the API's own count when it sends one.
+  Future<int> unreadCount() async {
+    final page = await list();
+    return page.unread ??
+        page.items.where((AppNotification item) => !item.isRead).length;
+  }
+
+  Future<void> markAllRead() => _api.post('/me/notifications/read-all');
+
+  Future<void> markRead(String id) =>
+      _api.post('/me/notifications/$id/read');
+}

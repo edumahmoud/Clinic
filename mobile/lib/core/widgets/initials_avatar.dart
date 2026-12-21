@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
+
+/// A circle with two letters: what the design uses wherever a photo is optional.
+/// A doctor's face when the API sends one, their initials until then.
+class PhotoAvatar extends StatelessWidget {
+  const PhotoAvatar({
+    required this.initials,
+    this.photoUrl,
+    this.size = 40,
+    super.key,
+  });
+
+  final String initials;
+  final String? photoUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = (photoUrl ?? '').trim();
+    if (url.isEmpty) {
+      return InitialsAvatar(initials: initials, size: size);
+    }
+    return ClipOval(
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          // The letters stay under the picture: the circle shows a face while
+          // the file arrives instead of a hole, and keeps them if it never does.
+          InitialsAvatar(initials: initials, size: size),
+          Image.network(
+            url,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            loadingBuilder: (
+              BuildContext context,
+              Widget child,
+              ImageChunkEvent? progress,
+            ) =>
+                progress == null ? child : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class InitialsAvatar extends StatelessWidget {
+  const InitialsAvatar({
+    required this.initials,
+    this.size = 40,
+    this.background = AppColors.primarySoft,
+    this.foreground = AppColors.primary,
+    this.icon,
+    super.key,
+  });
+
+  final String initials;
+  final double size;
+  final Color background;
+  final Color foreground;
+
+  /// Drawn instead of the letters when there is no name to take letters from.
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+      child: icon != null
+          ? Icon(icon, size: size * 0.55, color: foreground)
+          : Text(
+              initials,
+              style: TextStyle(
+                fontSize: size * 0.34,
+                fontWeight: FontWeight.w600,
+                color: foreground,
+              ),
+            ),
+    );
+  }
+}

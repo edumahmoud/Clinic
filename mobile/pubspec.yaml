@@ -1,0 +1,77 @@
+name: clinicflow
+description: "ClinicFlow patient app: Flutter client for the Clinic Laravel API."
+publish_to: 'none'
+version: 1.0.26+27
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  http: ^1.7.0
+  flutter_secure_storage: ^11.2.0
+  shared_preferences: ^2.5.6
+  intl: ^0.20.3
+  image_picker: ^1.2.4
+  url_launcher: ^6.3.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.6
+
+# The app's own mark: an adaptive icon for Android's launchers and the splash
+# the system paints before Flutter starts. A centre's build overrides the
+# launcher icon through tools/build_center.sh.
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/branding/itqan_icon.png
+  adaptive_icon_background: assets/branding/itqan_background.png
+  adaptive_icon_foreground: assets/branding/itqan_foreground.png
+  min_sdk_android: 21
+
+flutter_native_splash:
+  color: "#FFFFFF"
+  image: assets/branding/itqan_splash.png
+  android_12:
+    image: assets/branding/itqan_splash.png
+    color: "#FFFFFF"
+    icon_background_color: "#FFFFFF"
+
+flutter:
+  uses-material-design: true
+  assets:
+    # The centre's logo is dropped here by tools/build_center.sh; the file that
+    # ships in the repo is the neutral mark, used only when nothing is passed.
+    - assets/branding/
+    - assets/doctors/
+    - assets/categories/
+    - assets/icons/
+  fonts:
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+    - family: IBMPlexSans
+      fonts:
+        - asset: assets/fonts/IBMPlexSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSans-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSans-Bold.ttf
+          weight: 700

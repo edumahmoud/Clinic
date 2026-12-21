@@ -1,0 +1,569 @@
+import 'package:flutter/material.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/config.dart';
+import '../../../core/i18n/l10n.dart';
+import '../../../core/net/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../doctors/ui/doctors_page.dart';
+import '../../marketplace/data/marketplace_repository.dart';
+import '../../marketplace/data/provider_specialty.dart';
+import '../../marketplace/data/service_category.dart';
+import '../../marketplace/models/marketplace.dart';
+
+/// How many doctors give a service in each of the centre's departments.
+///
+/// A doctor counts once per department however many services they give there,
+/// which is what a person reading the card expects.
+Map<String, int> departmentDoctorCounts(ClinicCatalogue catalogue) {
+  final Map<String, Set<String>> byCategory = <String, Set<String>>{};
+  for (final Offering offering in catalogue.offerings) {
+    final ProviderService? service = catalogue.serviceFor(offering);
+    if (service == null || offering.doctorProfileId.isEmpty) {
+      continue;
+    }
+    final String category = categoryOfOffering(catalogue, offering);
+    if (category.isEmpty) {
+      continue;
+    }
+    byCategory
+        .putIfAbsent(category, () => <String>{})
+        .add(offering.doctorProfileId);
+  }
+  return <String, int>{
+    for (final MapEntry<String, Set<String>> entry in byCategory.entries)
+      entry.key: entry.value.length,
+  };
+}
+
+/// The departments the centre actually has, in the order the API lists them,
+/// keeping only the ones a doctor is reachable in.
+List<String> departmentsOf(ClinicCatalogue catalogue) {
+  final counts = departmentDoctorCounts(catalogue);
+  return <String>[
+    for (final String category in categoriesOf(catalogue))
+      if ((counts[category] ?? 0) > 0) category,
+  ];
+}
+
+/// Everyone who gives a service that belongs to [category].
+///
+/// A department the API named carries its own [name]: those services are found
+/// by the name the centre typed, and the slug is only the fallback for a
+/// department the app grouped itself.
+List<CenterDoctor> doctorsInCategory(
+  ClinicCatalogue catalogue,
+  String locale,
+  String category,
+) {
+  final ids = <String>{
+    for (final Offering offering in catalogue.offerings)
+      if (categoryOfOffering(catalogue, offering) == category &&
+          offering.doctorProfileId.isNotEmpty)
+        offering.doctorProfileId,
+  };
+  // A specialty row names the doctor's own specialty rather than one of their
+  // services, so a doctor whose specialty the API sends is reachable from that
+  // specialty even when none of their services carry its name.
+  final String wanted = category.trim().toLowerCase();
+  return groupDoctors(catalogue, locale)
+      .where(
+        (CenterDoctor doctor) =>
+            ids.contains(doctor.id) ||
+            (wanted.isNotEmpty &&
+                (doctor.specialty ?? '').trim().toLowerCase() == wanted),
+      )
+      .toList(growable: false);
+}
+
+/// "٣ أطباء", "طبيب واحد", "مفيش أطباء" — Arabic counts its nouns by number.
+String doctorCountLabel(L10n l10n, int count) {
+  if (count <= 0) {
+    return l10n.t('departments.countNone');
+  }
+  if (count == 1) {
+    return l10n.t('departments.countOne');
+  }
+  if (count == 2) {
+    return l10n.t('departments.countTwo');
+  }
+  final String key = count <= 10
+      ? 'departments.countMany'
+      : 'departments.countOther';
+  return l10n.t(key, <String, Object?>{'count': '$count'});
+}
+
+/// The centre's departments as cards: the department's own picture, its name,
+/// and how many doctors work in it. Tapping one opens its doctors.
+class DepartmentsPage extends StatefulWidget {
+  const DepartmentsPage({
+    required this.providerId,
+    this.providerName,
+    super.key,
+  });
+
+  final String providerId;
+  final String? providerName;
+
+  @override
+  State<DepartmentsPage> createState() => _DepartmentsPageState();
+}
+
+class _DepartmentsPageState extends State<DepartmentsPage> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  Cached<ClinicCatalogue>? _catalogue;
+
+  /// The departments the API names, from the same route the home reads. The
+  /// tab used to work them out from the offerings alone, so a catalogue whose
+  /// offerings the app could not place left the tab empty while the home, on
+  /// the very same centre, showed seven departments.
+  List<ServiceCategory> _departments = const <ServiceCategory>[];
+
+  /// The specialties the API names, which is what this tab is now: a row per
+  /// specialty with its own count, and the ones nobody works in left out.
+  List<ProviderSpecialty> _specialties = const <ProviderSpecialty>[];
+
+  /// The departments route failed. The tab says so, and falls back to the
+  /// departments the catalogue names rather than showing nothing.
+  bool _categoriesFailed = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final repository = AppScope.of(context).marketplace;
+      // The departments the centre named, asked strictly: a screen that cannot
+      // tell a failed request from an empty centre says "no departments yet"
+      // about a centre that has seven.
+      // The specialties route is the tab's own data. A backend that does not
+      // answer it yet keeps the departments the catalogue names, so the tab is
+      // never empty on a centre that has doctors.
+      List<ProviderSpecialty> specialties = const <ProviderSpecialty>[];
+      bool specialtiesMissing = false;
+      try {
+        specialties = await repository.specialties(
+          widget.providerId,
+          strict: true,
+        );
+      } on ApiException {
+        specialtiesMissing = true;
+      }
+      List<ServiceCategory> departments = const <ServiceCategory>[];
+      bool failed = false;
+      if (specialtiesMissing) {
+        try {
+          departments = await repository.categories(
+            widget.providerId,
+            strict: true,
+          );
+        } on ApiException {
+          failed = true;
+        }
+      }
+      final catalogue = await repository.catalogue(widget.providerId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _specialties = specialties;
+        _departments = departments;
+        _categoriesFailed = failed;
+        _catalogue = catalogue;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  void _open(String category, ClinicCatalogue catalogue) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DepartmentDoctorsPage(
+          providerId: widget.providerId,
+          providerName: widget.providerName,
+          category: category,
+          catalogue: catalogue,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final catalogue = _catalogue?.value;
+    final counts = catalogue == null
+        ? const <String, int>{}
+        : departmentDoctorCounts(catalogue);
+    // The API's own departments; a centre whose categories route answers
+    // nothing falls back to the departments its offerings name, so the tab
+    // still shows what the home shows.
+    final List<ProviderSpecialty> specialties = _specialties
+        .where((ProviderSpecialty row) => row.hasDoctors)
+        .toList(growable: false);
+    final List<_Department> departments = specialties.isNotEmpty
+        ? <_Department>[
+            for (final ProviderSpecialty row in specialties)
+              _Department(name: row.name, doctors: row.doctorsCount, services: 0),
+          ]
+        : _departments.isNotEmpty
+        ? <_Department>[
+            for (final ServiceCategory department in _departments)
+              _Department(
+                name: department.name,
+                doctors: counts[department.name] ?? 0,
+                services: department.servicesCount,
+              ),
+          ]
+        : <_Department>[
+            for (final String name in catalogue == null
+                ? const <String>[]
+                : departmentsOf(catalogue))
+              _Department(name: name, doctors: counts[name] ?? 0, services: 0),
+          ];
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.t('departments.title'))),
+      body: SafeArea(
+        child: _loading
+            ? const LoadingView()
+            : _error != null
+            ? ErrorView(error: _error!, onRetry: _load)
+            : catalogue == null || departments.isEmpty
+            ? EmptyView(
+                title: l10n.t('departments.empty'),
+                // A tab that says "no departments yet" when the request failed
+                // is a lie the patient cannot tell from the truth. This says
+                // what happened, and offers the retry.
+                body: _categoriesFailed ||
+                        _catalogue == null ||
+                        (_catalogue?.isStale ?? false)
+                    ? l10n.t('departments.emptyFailed')
+                    : l10n.t('clinics.emptyBody'),
+                icon: Icons.grid_view_rounded,
+                actionLabel: l10n.t('common.retry'),
+                onAction: _load,
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xxxl,
+                  ),
+                  children: <Widget>[
+                    if (_categoriesFailed)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: Text(
+                          l10n.t('departments.staleNote'),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.caution,
+                          ),
+                        ),
+                      ),
+                    if (_catalogue?.isStale ?? false) const CachedBanner(),
+                    Text(
+                      l10n.t('departments.subtitle'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    GridView.count(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisCount: 2,
+                      mainAxisSpacing: AppSpacing.md,
+                      crossAxisSpacing: AppSpacing.md,
+                      mainAxisExtent: 196,
+                      children: <Widget>[
+                        for (final _Department department in departments)
+                          _DepartmentCard(
+                            category: department.name,
+                            doctors: department.doctors,
+                            services: department.services,
+                            onTap: () => _open(department.name, catalogue),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+/// One department on the tab: the name the centre gave it, the doctors the
+/// catalogue can place in it, and the count the API sent for it.
+class _Department {
+  const _Department({
+    required this.name,
+    required this.doctors,
+    required this.services,
+  });
+
+  final String name;
+  final int doctors;
+  final int services;
+}
+
+class _DepartmentCard extends StatelessWidget {
+  const _DepartmentCard({
+    required this.category,
+    required this.doctors,
+    required this.services,
+    required this.onTap,
+  });
+
+  final String category;
+  final int doctors;
+  final int services;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final image = categoryImage(matchCategoryName(category));
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(color: AppColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.md,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                // A round picture, and the name under it: the same shape as the
+                // strip on the home page, only bigger.
+                ClipOval(
+                  child: SizedBox(
+                    width: 96,
+                    height: 96,
+                    child: image == null
+                        ? const ColoredBox(color: AppColors.primary)
+                        : Image.asset(
+                            image,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                const ColoredBox(color: AppColors.primary),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    category,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF1F2A33),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  // The doctors the catalogue can place; otherwise the count
+                  // the API itself sent for the department.
+                  doctors > 0
+                      ? doctorCountLabel(l10n, doctors)
+                      : l10n.t('departments.servicesCount', <String, Object?>{
+                          'count': services,
+                        }),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, color: AppColors.muted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One department's doctors. Same card as the doctors tab, so a doctor looks
+/// the same wherever you meet them.
+class DepartmentDoctorsPage extends StatefulWidget {
+  const DepartmentDoctorsPage({
+    required this.providerId,
+    required this.category,
+    this.categoryName,
+    this.providerName,
+    this.catalogue,
+    super.key,
+  });
+
+  final String providerId;
+  final String category;
+
+  /// The department's name as the API sent it. Given one, the screen is titled
+  /// with it and finds the department's services by that name.
+  final String? categoryName;
+  final String? providerName;
+
+  /// The catalogue the previous screen already loaded. Given one, this screen
+  /// opens filled instead of loading the same thing again.
+  final ClinicCatalogue? catalogue;
+
+  @override
+  State<DepartmentDoctorsPage> createState() => _DepartmentDoctorsPageState();
+}
+
+class _DepartmentDoctorsPageState extends State<DepartmentDoctorsPage> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  Cached<ClinicCatalogue>? _catalogue;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.catalogue != null) {
+      _catalogue = Cached<ClinicCatalogue>(widget.catalogue!);
+      _loading = false;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      if (widget.catalogue == null) {
+        _load();
+      }
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final catalogue = await AppScope.of(context).marketplace
+          .catalogue(widget.providerId);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _catalogue = catalogue;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final locale = Localizations.localeOf(context).languageCode;
+    final catalogue = _catalogue?.value;
+    final doctors = catalogue == null
+        ? const <CenterDoctor>[]
+        : doctorsInCategory(catalogue, locale, widget.category);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.categoryName ?? widget.category,
+        ),
+      ),
+      body: SafeArea(
+        child: _loading
+            ? const LoadingView()
+            : _error != null
+            ? ErrorView(error: _error!, onRetry: _load)
+            : doctors.isEmpty
+            ? EmptyView(
+                title: l10n.t('doctors.empty'),
+                body: l10n.t('departments.emptyBody'),
+                icon: Icons.groups_outlined,
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.lg,
+                    AppSpacing.xxxl,
+                  ),
+                  children: <Widget>[
+                    if (_catalogue?.isStale ?? false) const CachedBanner(),
+                    DoctorGrid(
+                      cards: <Widget>[
+                        for (final CenterDoctor doctor in doctors)
+                          DoctorCard(
+                            doctor: doctor,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DoctorPage(
+                                  doctor: doctor,
+                                  providerName:
+                                      widget.providerName ??
+                                      AppConfig.brandName,
+                                  catalogue: catalogue!,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,147 @@
+import 'package:intl/intl.dart';
+
+/// What the patient sees on a service card. The catalogue calls a visit a
+/// "كشف"; the app says what the visit is for and drops the word.
+String cleanServiceName(String name) {
+  var text = name.trim();
+  for (final String prefix in <String>['كشف وفحص', 'كشف', 'فحص']) {
+    if (text == prefix) {
+      continue;
+    }
+    if (text.startsWith('$prefix ')) {
+      text = text.substring(prefix.length).trim();
+    }
+  }
+  return text;
+}
+
+const String _arabicIndic = '٠١٢٣٤٥٦٧٨٩';
+const String _persian = '۰۱۲۳۴۵۶۷۸۹';
+
+String _toArabic(String digits) {
+  final buffer = StringBuffer();
+  for (final rune in digits.runes) {
+    buffer.write(
+      rune >= 0x30 && rune <= 0x39 ? _arabicIndic[rune - 0x30] : rune,
+    );
+  }
+  return buffer.toString();
+}
+
+/// Latin digits become the Arabic-Indic ones Arabic reads, everywhere the app
+/// prints a number. A run that carries a leading '+' is a phone number and
+/// keeps its Latin digits: nobody dials ٠١٠.
+String arabicDigits(String text) => text.replaceAllMapped(
+  RegExp(r'(\+)?([0-9]+)'),
+  (Match match) => match[1] != null ? match[0]! : _toArabic(match[2]!),
+);
+
+/// The other direction, for a code typed on an Arabic keyboard.
+String latinDigits(String text) {
+  final buffer = StringBuffer();
+  for (final rune in text.runes) {
+    final arabic = _arabicIndic.indexOf(String.fromCharCode(rune));
+    final persian = _persian.indexOf(String.fromCharCode(rune));
+    if (arabic >= 0) {
+      buffer.write(arabic);
+    } else if (persian >= 0) {
+      buffer.write(persian);
+    } else {
+      buffer.writeCharCode(rune);
+    }
+  }
+  return buffer.toString();
+}
+
+/// Prices arrive in minor units (piastres) and leave as something a patient
+/// reads: "EGP 350" in English, "350 ج.م" in Arabic.
+String formatMoney(int minorUnits, String currency, String locale) {
+  final amount = minorUnits / 100;
+  final pattern = amount == amount.roundToDouble() ? '#,##0' : '#,##0.00';
+  final formatted = NumberFormat(pattern, locale).format(amount);
+  if (locale == 'ar') {
+    return '$formatted ج.م';
+  }
+  final code = currency.isEmpty ? 'EGP' : currency;
+  return '$code $formatted';
+}
+
+/// A file size a person can picture: kilobytes under a megabyte, one decimal
+/// above it.
+String formatSize(int bytes, String locale) {
+  if (bytes <= 0) {
+    return '';
+  }
+  const int kb = 1024;
+  if (bytes < kb * kb) {
+    return NumberFormat('#,##0', locale).format((bytes / kb).ceil());
+  }
+  return NumberFormat('0.0', locale).format(bytes / (kb * kb));
+}
+
+/// "Wed, Dec 24" — the weekday matters because a patient books by the day.
+String formatDay(DateTime value, String locale) =>
+    DateFormat('EEE, d MMM', locale).format(value);
+
+/// "6:00 PM" / "٦:٠٠ م".
+///
+/// A time is a left-to-right run. Left inside an Arabic sentence the colon and
+/// the digits are reordered by the bidi algorithm — "١٠:٠٠" comes out as "١٠٠:" —
+/// so the run is isolated (LRI … PDI) and always reads the same way.
+String formatTime(DateTime value, String locale) {
+  final text = DateFormat('h:mm a', locale).format(value);
+  return '\u2066$text\u2069';
+}
+
+String formatDayTime(DateTime value, String locale) =>
+    '${formatDay(value, locale)} · ${formatTime(value, locale)}';
+
+/// A day label for the date strip: today and tomorrow get words, the rest a date.
+String formatStripDay(
+  DateTime value,
+  DateTime today,
+  String locale, {
+  String? todayLabel,
+  String? tomorrowLabel,
+}) {
+  final date = DateTime(value.year, value.month, value.day);
+  final base = DateTime(today.year, today.month, today.day);
+  final difference = date.difference(base).inDays;
+  if (difference == 0 && todayLabel != null) {
+    return todayLabel;
+  }
+  if (difference == 1 && tomorrowLabel != null) {
+    return tomorrowLabel;
+  }
+  return DateFormat('EEE d', locale).format(value);
+}
+
+/// The weekday alone, for a day card: "الأربعاء" / "Wednesday". Today and
+/// tomorrow get their own words, because that is how a patient says them.
+String formatWeekdayName(
+  DateTime value,
+  DateTime today,
+  String locale, {
+  String? todayLabel,
+  String? tomorrowLabel,
+}) {
+  final date = DateTime(value.year, value.month, value.day);
+  final base = DateTime(today.year, today.month, today.day);
+  final difference = date.difference(base).inDays;
+  if (difference == 0 && todayLabel != null) {
+    return todayLabel;
+  }
+  if (difference == 1 && tomorrowLabel != null) {
+    return tomorrowLabel;
+  }
+  return DateFormat('EEEE', locale).format(value);
+}
+
+/// A full date: "٢٨ يوليو ١٩٩٦" / "28 July 1996". The birth date is the one
+/// date a patient reads about themselves, so it gets the whole month's name.
+String formatFullDate(DateTime value, String locale) =>
+    DateFormat('d MMMM y', locale).format(value);
+
+/// The day and the month, for a day card: "١٠ مارس" / "10 Mar".
+String formatDayMonth(DateTime value, String locale) =>
+    DateFormat('d MMM', locale).format(value);

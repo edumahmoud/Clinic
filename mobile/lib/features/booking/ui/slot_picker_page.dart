@@ -1,0 +1,532 @@
+import 'package:flutter/material.dart';
+
+import '../../../app_scope.dart';
+import '../../../core/format.dart';
+import '../../../core/i18n/l10n.dart';
+import '../../../core/errors.dart';
+import '../../../core/net/api_exception.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/state_views.dart';
+import '../../appointments/models/appointment.dart';
+import '../../auth/ui/phone_verify.dart';
+import '../../marketplace/models/marketplace.dart';
+import 'confirm_booking_page.dart';
+import 'day_cards.dart';
+
+/// Pick a free slot. The API answers with UTC instants and the branch timezone;
+/// the app groups them by the branch's own calendar day.
+///
+/// The page fills the screen it is given: the days are cards three to a row,
+/// and the times below take whatever height is left, so a day with a few free
+/// times reads as a full page instead of a short list over a band of white.
+class SlotPickerPage extends StatefulWidget {
+  const SlotPickerPage({
+    required this.offering,
+    required this.providerName,
+    required this.serviceName,
+    this.rescheduleFor,
+    this.initialDay,
+    super.key,
+  });
+
+  final Offering offering;
+  final String providerName;
+  final String serviceName;
+  final Appointment? rescheduleFor;
+
+  /// A day to open on, when the patient already chose it in the doctor's page.
+  final String? initialDay;
+
+  @override
+  State<SlotPickerPage> createState() => _SlotPickerPageState();
+}
+
+class _SlotPickerPageState extends State<SlotPickerPage> {
+  bool _started = false;
+  bool _loading = true;
+  Object? _error;
+  bool _phoneBlocked = false;
+  Availability? _availability;
+  String? _selectedDay;
+  Slot? _selected;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final availability = await AppScope.of(context).marketplace
+          .availability(widget.offering.id);
+      if (!mounted) {
+        return;
+      }
+      final days = _groupByDay(availability.slots).keys.toList();
+      setState(() {
+        _availability = availability;
+        _selectedDay =
+            widget.initialDay != null && days.contains(widget.initialDay)
+            ? widget.initialDay
+            : (days.isEmpty ? null : days.first);
+        _selected = null;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _error = error;
+        _phoneBlocked = isPhoneUnverified(error);
+        _loading = false;
+      });
+    }
+  }
+
+  String _dayKey(DateTime value) {
+    final month = value.month.toString().padLeft(2, '0');
+    final day = value.day.toString().padLeft(2, '0');
+    return '${value.year}-$month-$day';
+  }
+
+  Map<String, List<Slot>> _groupByDay(List<Slot> slots) {
+    final grouped = <String, List<Slot>>{};
+    final now = DateTime.now();
+    for (final slot in slots) {
+      // The server hides the past too; the screen does not take it on trust.
+      if (!slot.startsAt.isAfter(now)) {
+        continue;
+      }
+      final key = _dayKey(slot.startsAt);
+      grouped.putIfAbsent(key, () => <Slot>[]).add(slot);
+    }
+    for (final list in grouped.values) {
+      list.sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    }
+    return grouped;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context);
+    final isReschedule = widget.rescheduleFor != null;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          isReschedule
+              ? l10n.t('appointments.rescheduleTitle')
+              : l10n.t('booking.chooseTime'),
+        ),
+      ),
+      body: SafeArea(
+        child: _loading
+            ? const LoadingView()
+            : _error != null
+            ? (_phoneBlocked
+                  ? _phoneBlockedView(l10n)
+                  : ErrorView(error: _error!, onRetry: _load))
+            : _buildSlots(l10n, isReschedule),
+      ),
+      bottomNavigationBar: _selected == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: FilledButton(
+                  onPressed: () => _continue(l10n, isReschedule),
+                  child: Text(
+                    isReschedule
+                        ? l10n.t('appointments.rescheduleTitle')
+                        : l10n.t('booking.continueCta'),
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  /// The API will not hand out a slot until the number is confirmed. The screen
+  /// says that, and gives the one button that fixes it, instead of a retry that
+  /// fails for the same reason every time.
+  Widget _phoneBlockedView(L10n l10n) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: PhoneVerifyBanner(
+        message: l10n.t('errors.phoneUnverified'),
+        onVerify: () async {
+          final bool done = await openPhoneVerification(context);
+          if (done && mounted) {
+            await _load();
+          }
+        },
+        onRetry: _load,
+      ),
+    );
+  }
+
+  Widget _buildSlots(L10n l10n, bool isReschedule) {
+    final availability = _availability;
+    if (availability == null || availability.slots.isEmpty) {
+      return EmptyView(
+        title: l10n.t('booking.noSlots'),
+        body: l10n.t('booking.noSlotsBody'),
+        icon: Icons.event_busy_outlined,
+        actionLabel: l10n.t('common.retry'),
+        onAction: _load,
+      );
+    }
+
+    final grouped = _groupByDay(availability.availableSlots);
+    // Only the days that actually have a free time: an empty day is a card
+    // with nothing behind it, so it is not shown at all.
+    final days = grouped.keys.toList()..sort();
+    // The day's own times, taken and blocked ones included: the API gives each
+    // of them a state, and the screen says which is which.
+    // The times the API lists for the day, and only those it lists: a slot it
+    // calls unavailable is not on the screen at all.
+    final Map<String, List<Slot>> everySlot = <String, List<Slot>>{};
+    for (final Slot slot in availability.slots) {
+      if (slot.status == SlotStatus.unavailable) {
+        continue;
+      }
+      everySlot.putIfAbsent(_dayKey(slot.startsAt), () => <Slot>[]).add(slot);
+    }
+    final daySlots = everySlot[_selectedDay] ?? const <Slot>[];
+    final locale = Localizations.localeOf(context).languageCode;
+    final today = DateTime.now();
+
+    final List<_TimeCell> timeline = _timelineFor(daySlots);
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final int dayRows = (days.length / DayCards.columns).ceil();
+        const double headerHeight = 18 + AppSpacing.lg;
+        const double rowGap = AppSpacing.sm;
+        const EdgeInsets padding = EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.lg,
+          AppSpacing.md,
+        );
+        // What is left for the cards and the times once the page's own padding
+        // and the doctor's name are taken out.
+        final double room =
+            constraints.maxHeight -
+            padding.vertical -
+            headerHeight -
+            AppSpacing.lg;
+
+        // The cards keep a compact height and the times take everything that is
+        // left, so the page is full without a band of white under the last row.
+        double cardsHeight =
+            dayRows * DayCards.defaultCardHeight + (dayRows - 1) * rowGap;
+        if (timeline.isNotEmpty) {
+          final double cardRoom = dayRows * 24.0;
+          final double slack = room - cardsHeight;
+          if (slack > 0) {
+            cardsHeight += slack < cardRoom ? slack : cardRoom;
+          } else {
+            final double cardGive = dayRows * 8.0;
+            cardsHeight += slack > -cardGive ? slack : -cardGive;
+          }
+        }
+        final double cardHeight =
+            (cardsHeight - (dayRows - 1) * rowGap) / dayRows;
+
+        // On a phone the two blocks fill the height exactly. On a short
+        // screen they keep their minimum sizes and the page scrolls, rather
+        // than squeezing a card until its text spills.
+        return SingleChildScrollView(
+          padding: padding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: constraints.maxHeight - padding.vertical,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Text(
+                  <String>[
+                    if (widget.offering.doctorName != null)
+                      widget.offering.doctorName!,
+                    l10n.centreName(widget.providerName),
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 13, color: AppColors.muted),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                DayCards(
+                  days: days,
+                  grouped: grouped,
+                  selectedDay: _selectedDay,
+                  today: today,
+                  locale: locale,
+                  l10n: l10n,
+                  cardHeight: cardHeight,
+                  onPick: (String key) => setState(() {
+                    _selectedDay = key;
+                    _selected = null;
+                  }),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                // The day's own schedule: the times the doctor is free in the
+                // app's colour, the times between them grey and out of reach.
+                // Tapping a day up there redraws this.
+                _TimeGrid(
+                  cells: timeline,
+                  locale: locale,
+                  selectedId: _selected?.id,
+                  onPick: (Slot slot) => setState(() => _selected = slot),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _continue(L10n l10n, bool isReschedule) async {
+    final slot = _selected;
+    if (slot == null) {
+      return;
+    }
+
+    if (!isReschedule) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ConfirmBookingPage(
+            offering: widget.offering,
+            slot: slot,
+            providerName: widget.providerName,
+            serviceName: widget.serviceName,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final scope = AppScope.of(context);
+    try {
+      await scope.appointments.reschedule(widget.rescheduleFor!.id, slot.id);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.t('appointments.rescheduled'))),
+      );
+      Navigator.of(context).pop(true);
+    } on ApiException catch (error) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
+  }
+}
+
+/// The days, as cards three to a row. Each card carries the weekday, the date
+/// and how many times are free that day; the chosen one is filled in the app's
+/// colour and a day with nothing free is grey and out of reach. Cards are one
+/// width so the row reads as a grid, and they wrap instead of scrolling
+/// sideways.
+/// One day's times, laid out as a grid that fills the height it is given. A
+/// free time is a filled tile in the app's colour; a time inside the doctor's
+/// day that is not free is grey, and there is nothing to press.
+class _TimeGrid extends StatelessWidget {
+  const _TimeGrid({
+    required this.cells,
+    required this.locale,
+    required this.selectedId,
+    required this.onPick,
+  });
+
+  final List<_TimeCell> cells;
+  final String locale;
+  final String? selectedId;
+  final ValueChanged<Slot> onPick;
+
+  /// Four to a row, and each tile nearly square: a time is a word, not a bar.
+  /// A short tile keeps a whole day on one screen instead of stretching six
+  /// times down the page.
+  static const int columns = 4;
+  static const double gap = AppSpacing.sm;
+
+  @override
+  Widget build(BuildContext context) {
+    if (cells.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final int count = cells.length;
+        final int rows = (count / columns).ceil();
+        final double width =
+            (constraints.maxWidth - gap * (columns - 1)) / columns;
+        // Square: four to a row, and a time reads as a tile rather than a bar.
+        final double height = width.clamp(38.0, 96.0);
+
+        final List<Widget> rowsOfTiles = <Widget>[];
+        for (int row = 0; row < rows; row++) {
+          final List<Widget> tiles = <Widget>[];
+          for (int column = 0; column < columns; column++) {
+            final int index = row * columns + column;
+            tiles.add(
+              SizedBox(
+                width: width,
+                height: height,
+                child: index < count
+                    ? _cell(context, cells[index], height)
+                    : const SizedBox.shrink(),
+              ),
+            );
+            if (column < columns - 1) {
+              tiles.add(const SizedBox(width: gap));
+            }
+          }
+          rowsOfTiles.add(Row(children: tiles));
+          if (row < rows - 1) {
+            rowsOfTiles.add(const SizedBox(height: gap));
+          }
+        }
+
+        return Column(mainAxisSize: MainAxisSize.min, children: rowsOfTiles);
+      },
+    );
+  }
+
+  /// A time in one of three states: a free one wears the centre's peach tint,
+  /// a taken one keeps the grey tile it has always had, and the time the
+  /// patient chose wears the light teal with a check. The brand colour belongs
+  /// to the page's button, so a chosen time is never the same red as the
+  /// button that takes them on.
+  ///
+  /// The teal is light, so everything written on it is the app's ink; white on
+  /// it would be unreadable.
+  ///
+  /// The chosen tile does not grow: the time gets a little smaller and rises to
+  /// the top of the tile, and the check comes in under it. Both move, so the
+  /// change is seen rather than just found.
+  Widget _cell(BuildContext context, _TimeCell cell, double tileHeight) {
+    final Slot? slot = cell.slot;
+    final bool open = slot?.isAvailable ?? false;
+    final bool selected = open && slot!.id == selectedId;
+    final double timeSize = (tileHeight * 0.28).clamp(11.0, 13.5);
+    const Duration move = Duration(milliseconds: 170);
+
+    final Widget face = AnimatedContainer(
+      duration: move,
+      curve: Curves.easeOut,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: !open
+            ? AppColors.surfaceAlt
+            : selected
+            ? AppColors.secondary
+            : AppColors.peachSoft,
+        borderRadius: BorderRadius.circular(AppRadius.field),
+        border: Border.all(
+          color: !open
+              ? AppColors.border
+              : selected
+              ? AppColors.secondary
+              : AppColors.peach,
+          width: selected ? 1.6 : 1,
+        ),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              // The animated style replaces the inherited one, so it starts
+              // from it: the app's own font carries the Arabic digits, and a
+              // bare style would draw empty boxes instead.
+              AnimatedDefaultTextStyle(
+                duration: move,
+                curve: Curves.easeOut,
+                style: DefaultTextStyle.of(context).style.merge(
+                  TextStyle(
+                    fontSize: selected ? timeSize * 0.86 : timeSize,
+                    fontWeight: open ? FontWeight.w600 : FontWeight.w500,
+                    color: !open
+                        ? AppColors.subtle
+                        : selected
+                        ? AppColors.onSecondary
+                        : AppColors.text,
+                    height: 1.1,
+                  ),
+                ),
+                child: Text(formatTime(cell.time, locale)),
+              ),
+              // The check takes its room as it arrives, which is what lifts the
+              // time to the top of the tile.
+              ClipRect(
+                child: AnimatedAlign(
+                  duration: move,
+                  curve: Curves.easeOut,
+                  alignment: Alignment.topCenter,
+                  heightFactor: selected ? 1 : 0,
+                  child: AnimatedOpacity(
+                    duration: move,
+                    opacity: selected ? 1 : 0,
+                    child: const Icon(
+                      Icons.check_rounded,
+                      size: 12,
+                      color: AppColors.onSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (!open) {
+      // Not free: no tap, and nothing that looks pressable.
+      return ExcludeSemantics(child: face);
+    }
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(onTap: () => onPick(slot!), child: face),
+    );
+  }
+}
+
+/// The day's times in the order the clock puts them, and nothing else: a free
+/// time, a taken one and the one the patient chose all sit where their hour
+/// belongs, so the grid never gathers one state on one side of the page.
+///
+/// It never invents a time the API did not send either: a gap in the doctor's
+/// day is a gap, not a grey tile that pretends somebody booked it. When the API
+/// starts sending the times that are taken, they land in their own place in the
+/// same order, grey and out of reach.
+List<_TimeCell> _timelineFor(List<Slot> slots) {
+  final List<Slot> sorted = <Slot>[...slots]
+    ..sort((Slot a, Slot b) => a.startsAt.compareTo(b.startsAt));
+  return <_TimeCell>[
+    for (final Slot slot in sorted) _TimeCell(slot.startsAt, slot),
+  ];
+}
+
+class _TimeCell {
+  const _TimeCell(this.time, this.slot);
+
+  final DateTime time;
+  final Slot? slot;
+}
