@@ -313,6 +313,8 @@ final class AuthController extends Controller
             'email' => $user->email,
             'phone' => $user->phone,
             'account_status' => $user->account_status,
+            // Where the account's own picture answers, or null when it has none.
+            'photo_url' => $user->photo_url,
             'password_change_required' => (bool) $user->password_change_required,
             'last_authenticated_at' => $user->last_authenticated_at?->toIso8601String(),
             // An account-level grant, not a membership: the platform screens are the only

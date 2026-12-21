@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\Api\AccountOnboardingController;
 use App\Http\Controllers\Api\AppointmentController;
 use App\Http\Controllers\Api\AuditLogController;
+use App\Http\Controllers\Api\AccountPhotoController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\CatalogueController;
@@ -170,6 +171,14 @@ Route::prefix('v1')->group(function (): void {
         // want to be told. No provider in the path, so nothing here reaches a centre's
         // data or another account's settings.
         Route::patch('auth/me', [AuthController::class, 'updateMe'])->name('auth.me.update');
+        // The account's own picture: the same shape as a patient's, on the account
+        // itself. No id in the path, so nothing here reaches another face.
+        Route::get('auth/me/photo', [AccountPhotoController::class, 'show'])->name('me.photo.show');
+        Route::post('auth/me/photo', [AccountPhotoController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('me.photo.store');
+        Route::delete('auth/me/photo', [AccountPhotoController::class, 'destroy'])->name('me.photo.destroy');
+
         Route::get('auth/me/notifications/preferences', [NotificationPreferenceController::class, 'index'])
             ->name('auth.me.notifications.preferences');
         Route::patch('auth/me/notifications/preferences', [NotificationPreferenceController::class, 'update'])
