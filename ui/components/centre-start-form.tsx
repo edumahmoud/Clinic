@@ -21,6 +21,7 @@ export function CentreStartForm({ locale }: { locale: Locale }) {
   const [nameAr, setNameAr] = useState('');
   const [nameEn, setNameEn] = useState('');
   const [colour, setColour] = useState('#2d9189');
+  const [logo, setLogo] = useState<File | null>(null);
   const [country, setCountry] = useState('EG');
   const [currency, setCurrency] = useState('EGP');
   const [busy, setBusy] = useState(false);
@@ -61,6 +62,18 @@ export function CentreStartForm({ locale }: { locale: Locale }) {
             setBusy(false);
 
             return;
+          }
+
+          // The logo belongs to the centre that now exists: it goes up before the screen
+          // moves on, and a logo the server refuses does not lose the centre itself.
+          const created = (await answer.json().catch(() => ({}))) as { provider?: { id?: string } };
+          const id = created.provider?.id;
+
+          if (logo !== null && typeof id === 'string' && id !== '') {
+            const form = new FormData();
+            form.append('logo', logo);
+
+            await fetch(`/api/proxy/providers/${id}/logo`, { method: 'POST', body: form }).catch(() => null);
           }
 
           router.replace(`/${locale}/centre/branches`);
@@ -108,6 +121,16 @@ export function CentreStartForm({ locale }: { locale: Locale }) {
           <input type="color" dir="ltr" value={colour} onChange={(event) => setColour(event.target.value)} />
           <b className="ltr num">{colour}</b>
         </span>
+      </label>
+
+      <label>
+        <span>{t('start.logo')}</span>
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          onChange={(event) => setLogo(event.target.files?.[0] ?? null)}
+        />
+        <span className="sub">{t('start.logoNote')}</span>
       </label>
 
       <div className="door-split">

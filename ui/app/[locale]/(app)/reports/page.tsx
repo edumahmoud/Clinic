@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import { count } from '@/lib/format';
+import { brandName, brandingFor } from '@/lib/branding';
 
 type AppointmentsReport = {
   totals: { appointments: number; by_status: Record<string, number>; by_payment_state: Record<string, number> };
@@ -202,7 +203,8 @@ export default async function ReportsPage({
       <div className="head">
         <div>
           <h1>{t('reports.title')}</h1>
-          <p>{t('reports.intro')}</p>
+          {/* Whose numbers these are: the centre's own name, on its own report. */}
+          <p>{brandName(await brandingFor(), locale) ?? t('reports.intro')}</p>
         </div>
         <div className="r">
           <form className="range" method="get">

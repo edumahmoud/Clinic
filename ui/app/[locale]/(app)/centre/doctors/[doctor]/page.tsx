@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { DoctorWeek } from '@/components/doctor-week';
+import { DoctorOffering, type ServiceOption } from '@/components/doctor-offering';
 import { api } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
 import { isLocale, translator } from '@/lib/i18n';
@@ -35,9 +36,12 @@ export default async function DoctorPage({ params }: { params: Promise<{ locale:
   const provider = membership.provider_id;
   const t = translator(locale);
 
-  const [availability, branches] = await Promise.all([
+  const [availability, branches, services] = await Promise.all([
     api<Availability>(`/providers/${provider}/doctors/${doctor}/availability`).catch(() => null),
     api<{ data: Branch[] }>(`/providers/${provider}/branches`).catch(() => ({ data: [] })),
+    api<{ services: Array<{ id: string; name_ar: string; name_en: string; default_duration_minutes: number }> }>(
+      `/providers/${provider}/services`,
+    ).catch(() => ({ services: [] })),
   ]);
 
   if (availability === null) notFound();
@@ -58,6 +62,23 @@ export default async function DoctorPage({ params }: { params: Promise<{ locale:
           </Link>
         </div>
       </div>
+
+      {/* A doctor with no priced service in the branch has no week to publish, so the
+          step that gives them one is here, before the week, and not in another tab. */}
+      {availability.branches.length === 0 && (
+        <DoctorOffering
+          locale={locale}
+          provider={provider}
+          doctor={doctor}
+          branch={branches.data[0]?.id ?? ''}
+          currency="EGP"
+          services={services.services.map((row): ServiceOption => ({
+            id: row.id,
+            name: locale === 'ar' ? row.name_ar : row.name_en,
+            duration: row.default_duration_minutes,
+          }))}
+        />
+      )}
 
       <DoctorWeek
         locale={locale}

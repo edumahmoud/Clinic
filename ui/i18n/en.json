@@ -685,13 +685,14 @@
     "nameAr": "Centre name in Arabic",
     "nameEn": "Centre name in English",
     "colour": "Primary colour",
-    "logoNote": "The logo can be uploaded from the centre settings once it exists.",
+    "logoNote": "Optional. It can be changed later from the centre settings.",
     "types": {
       "clinic": "Clinic",
       "center": "Medical centre",
       "hospital": "Hospital",
       "lab": "Laboratory"
-    }
+    },
+    "logo": "Centre logo"
   },
   "doctor": {
     "title": "Doctor working days",
@@ -701,6 +702,15 @@
     "save": "Save the week",
     "saved": "Working days saved",
     "back": "Back to the team",
-    "noOffering": "Give the doctor a service in this branch first, then save the week."
+    "noOffering": "Give the doctor a service in this branch first, then save the week.",
+    "offering": {
+      "title": "The doctor's service in the branch",
+      "body": "A doctor with no priced service in this branch is not bookable and has no week to publish. Pick the service, the price and the length, then save the week.",
+      "service": "Service",
+      "price": "Price ({currency})",
+      "duration": "Visit length in minutes",
+      "save": "Save the service",
+      "priceInvalid": "That price is not valid."
+    }
   }
 }

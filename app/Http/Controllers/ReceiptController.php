@@ -50,6 +50,9 @@ final class ReceiptController extends Controller
         return response()->view('receipt', [
             'providerId' => $provider,
             'logoUrl' => Branding::logoUrl($provider),
+            // The centre's own colour, so its paper carries its identity and not a
+            // red the code chose for it.
+            'brandColour' => (string) (DB::table('providers')->where('id', $provider)->value('brand_color') ?? '#2d9189'),
             'providerName' => $document['provider_name'],
             'branchName' => $document['branch_name'],
             'branchCity' => $document['branch_city'],
