@@ -119,7 +119,8 @@ export default function DoctorsPage() {
 
       reloadSpecialties();
       setSpecialty("");
-      setSpecialtyOpen(false);
+      // The manager stays open: a centre setting itself up writes three or four of these
+      // in a row, and closing after each one makes that four separate trips.
       toast("أُضيف التخصص", name, "success");
     } finally {
       setSpecialtyBusy(false);
@@ -606,6 +607,13 @@ export default function DoctorsPage() {
           <div className="flex items-center gap-2">
             {/* Always here, with or without services on the books: a doctor with no
                 service cannot be given a week, so the way to add one is never hidden. */}
+            {/* The centre's own list of specialities, reachable without adding a doctor
+                first: a centre that has none yet prepares them here, and the doctors it
+                adds afterwards are filed under them. */}
+            <button type="button" onClick={() => setSpecialtyOpen(true)} className="btn btn-ghost btn-sm">
+              <Stethoscope size={14} />
+              التخصصات
+            </button>
             <Link href="/app/services" className="btn btn-ghost btn-sm">
               <Plus size={14} />
               إضافة خدمة
@@ -707,7 +715,7 @@ export default function DoctorsPage() {
       <Modal
         open={specialtyOpen}
         onClose={() => setSpecialtyOpen(false)}
-        title="تخصص جديد"
+        title="تخصصات المركز"
         subtitle="قائمة المركز الخاصة. الطبيب يُسجَّل تحت واحد منها، ويظهر اسمها بجانبه في تطبيق المرضى."
         footer={
           <>
@@ -720,9 +728,32 @@ export default function DoctorsPage() {
           </>
         }
       >
+        <div className="grid gap-3">
+          {/* What the centre has now: the list the doctor form chooses from, so an empty
+              list is visible here rather than discovered inside another form. */}
+          <div className="rounded-xl border border-[#e6ebe6] p-3">
+            <p className="mb-2 text-[12px] font-bold text-[#26332e]">في القائمة الآن: {specialties.length} تخصص</p>
+            {specialties.length === 0 ? (
+              <p className="text-[11.5px] text-[#8b9690]">
+                لا تخصصات بعد. اكتب أول واحد تحت، وكل طبيب يُضاف بعده يُسجَّل تحت واحد منها.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {specialties.map((one) => (
+                  <span
+                    key={one.id}
+                    className="rounded-lg bg-[var(--brand-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--brand-dark)]"
+                  >
+                    {one.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
         <div>
           <label className="label" htmlFor="new-specialty">
-            اسم التخصص
+            تخصص جديد
           </label>
           <input
             id="new-specialty"
@@ -737,6 +768,7 @@ export default function DoctorsPage() {
           ) : (
             <p className="mt-1 text-[11px] text-[#a3432c]">{specialtyError}</p>
           )}
+        </div>
         </div>
       </Modal>
 
