@@ -3,32 +3,25 @@
 import {
   CalendarDays,
   Check,
-  ChevronLeft,
   Clock3,
   Download,
   Eye,
   MapPin,
-  Pencil,
   Phone,
-  Search,
   Stethoscope,
   User2,
   UserCheck,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
-import { useToast } from "@/components/toast";
-import { branchName, useSession } from "@/components/session";
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
+import { useSession } from "@/components/session";
 
 import { canTransition } from "@/lib/permissions";
-import { dueLabel, end12, money, time12 } from "@/lib/format";
+import { dayLabel, dueLabel, end12, money, time12 } from "@/lib/format";
 import { transition, useTodayVisits, type Visit } from "@/lib/visits";
 
-/**
- * The rows on screen, as a file. The export is built from what the API answered, so it
- * can never disagree with the list it was taken from.
- */
 const exportCsv = (rows: Visit[]): void => {
   const header = ["المرجع", "المريض", "الموبايل", "الطبيب", "الخدمة", "الوقت", "الحالة", "السعر", "المستحق"];
   const cell = (value: string): string => `"${value.replace(/"/g, '""')}"`;
@@ -70,7 +63,6 @@ const FILTERS = [
 
 export default function AppointmentsPage() {
   const { profile, branchId, providerId } = useSession();
-  const { toast } = useToast();
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Visit | null>(null);
@@ -141,6 +133,17 @@ export default function AppointmentsPage() {
           />
         </ListToolbar>
 
+        {/* An empty list and a server that did not answer are two different things: the
+            desk must never read a failed read as "the day is free". */}
+        {visitsState === "error" ? (
+          <p className="mt-3 rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]" role="alert">
+            تعذّر قراءة مواعيد اليوم من الخادم. القائمة أدناه لا تعني أن اليوم خالٍ من المواعيد.
+          </p>
+        ) : null}
+        {visitsState === "loading" ? (
+          <p className="mt-3 text-center text-[12px] text-[#8b9690]">جارٍ تحميل مواعيد اليوم…</p>
+        ) : null}
+
         <div className="mt-3 grid gap-2 lg:hidden">
           {filtered.map((item) => {
             const due = item.dueMinor;
@@ -180,7 +183,7 @@ export default function AppointmentsPage() {
               </button>
             );
           })}
-          {filtered.length === 0 ? (
+          {filtered.length === 0 && visitsState === "ready" ? (
             <p className="py-8 text-center text-[13px] text-[#8b9690]">لا مواعيد مطابقة.</p>
           ) : null}
         </div>
@@ -258,7 +261,7 @@ export default function AppointmentsPage() {
               })}
             </tbody>
           </table>
-          {filtered.length === 0 ? (
+          {filtered.length === 0 && visitsState === "ready" ? (
             <p className="py-10 text-center text-[13px] text-[#8b9690]">لا مواعيد مطابقة.</p>
           ) : null}
         </div>
@@ -277,6 +280,24 @@ export default function AppointmentsPage() {
   );
 }
 
+/** What the call centre recorded, said in the desk's own words. */
+const CONFIRMATION: Record<Visit["confirmation"], { label: string; note: string; tone: string }> = {
+  booked: { label: "محجوز", note: "لم تُجرَ مكالمة التأكيد بعد.", tone: "#b8791a" },
+  confirmed: { label: "مؤكد هاتفيًا", note: "المريض أكد حضوره في المكالمة.", tone: "var(--brand)" },
+  not_confirmed: { label: "لم يتأكد", note: "تمت المكالمة ولم يؤكد المريض حضوره.", tone: "#a3432c" },
+  cancelled: { label: "أُلغي هاتفيًا", note: "المريض ألغى الموعد في المكالمة.", tone: "#a3432c" },
+};
+
+/**
+ * One visit, as a side sheet.
+ *
+ * It wears the same three bands as every dialog in the app: the reference stays at the
+ * top, the actions stay at the bottom, and only the details scroll between them, so a
+ * person never scrolls back up to see which visit this is or down to find the button that
+ * moves it. Everything here is a field the row already carries - the branch's own date and
+ * clock, the end time its duration makes, the confirmation the call centre recorded and
+ * who owns that call, and the account the ledger says is open on the visit.
+ */
 function AppointmentDrawer({
   appointment,
   onClose,
@@ -290,10 +311,30 @@ function AppointmentDrawer({
   providerId: string | null;
   readOnly: boolean;
 }) {
+  const [mounted, setMounted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reason, setReason] = useState("");
+
+  // The sheet belongs to the window: inside a wrapper it would anchor to the wrapper, so
+  // it is rendered into the document body. While it is open the page behind it stays put
+  // and Escape closes it, exactly like the dialogs it sits beside.
+  useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+
+    window.addEventListener("keydown", handler);
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      window.removeEventListener("keydown", handler);
+      document.body.style.overflow = "";
+    };
+  }, [onClose]);
 
   const act = async (action: "check-in" | "start" | "complete" | "no-show"): Promise<void> => {
     if (providerId === null) return;
@@ -312,51 +353,117 @@ function AppointmentDrawer({
     onMove();
     onClose();
   };
-  return (
-    <div className="fixed inset-0 z-[60]">
-      <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/40 backdrop-blur-[2px]" onClick={onClose} />
-      <aside className="absolute inset-y-0 left-0 flex w-full max-w-[430px] flex-col overflow-y-auto bg-white shadow-[0_0_60px_-20px_rgba(11,35,33,.4)] sm:left-auto sm:right-auto sm:ml-auto">
-        <div className="flex items-center justify-between border-b border-[#eef2ee] p-5">
-          <div>
+
+  if (!mounted) return null;
+
+  const confirmation = CONFIRMATION[appointment.confirmation];
+  const owner = appointment.claimedByMe ? "أنت" : appointment.hasOwner ? "موظف آخر" : "لم يُسند إلى أحد";
+
+  return createPortal(
+    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-labelledby="appointment-sheet-title">
+      <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]" onClick={onClose} />
+
+      <aside className="absolute inset-y-0 left-0 flex w-full max-w-[520px] flex-col overflow-hidden bg-white shadow-[0_0_70px_-25px_rgba(11,35,33,.45)]">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#eef2ee] px-5 py-4">
+          <div className="min-w-0">
             <p className="section-label">تفاصيل الموعد</p>
-            <p className="mt-1 font-mono text-[14px] font-bold text-[var(--brand)]">{appointment.ref}</p>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              <p id="appointment-sheet-title" className="font-mono text-[15px] font-bold text-[var(--brand)]">
+                {appointment.ref === "" ? "بلا مرجع" : appointment.ref}
+              </p>
+              <StatusBadge status={appointment.status} />
+            </div>
           </div>
-          <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-full border border-[#e6ebe6] text-[#66736d]">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="إغلاق النافذة"
+            className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e6ebe6] text-[#66736d] transition hover:bg-[#f0f4f0]"
+          >
             <X size={17} />
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 p-5">
+        <div className="hide-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div className="rounded-2xl border border-[#eef2ee] p-4">
             <div className="flex items-center gap-3">
               <Avatar name={appointment.patientName} size={46} />
               <div className="min-w-0 flex-1">
-                <p className="text-[16px] font-bold text-[#0b2321]">{appointment.patientName}</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[11.5px] text-[#77837d]">
-                  <Phone size={11} /> <span dir="ltr">{appointment.patientPhone}</span>
+                <p className="truncate text-[16px] font-bold text-[#0b2321]">
+                  {appointment.patientName === "" ? "مريض بلا اسم" : appointment.patientName}
                 </p>
+                {appointment.patientPhone === "" ? (
+                  <p className="mt-0.5 text-[11.5px] text-[#8b9690]">لا موبايل مسجل</p>
+                ) : (
+                  <a
+                    href={`tel:${appointment.patientPhone}`}
+                    dir="ltr"
+                    className="mt-0.5 inline-flex items-center gap-1 text-[11.5px] text-[#66736d] transition hover:text-[var(--brand)]"
+                  >
+                    <Phone size={11} /> {appointment.patientPhone}
+                  </a>
+                )}
               </div>
-              <StatusBadge status={appointment.status} />
             </div>
+
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <div className="rounded-xl bg-[#f7f9f6] p-2.5">
-                <p className="text-[10.5px] text-[#8b9690]">الخدمة</p>
-                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">{appointment.serviceName}</p>
+              <div className="col-span-2 rounded-xl bg-[#f7f9f6] p-2.5">
+                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                  <CalendarDays size={10} /> اليوم
+                </p>
+                <p className="mt-0.5 text-[12.5px] font-bold text-[#26332e]">{dayLabel(appointment.date, appointment.timezone)}</p>
+              </div>
+              <div className="col-span-2 rounded-xl bg-[#f7f9f6] p-2.5">
+                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                  <Clock3 size={10} /> الوقت
+                </p>
+                <p className="mt-0.5 text-[12.5px] font-bold text-[#26332e]">
+                  {time12(appointment.time)} إلى {end12(appointment.time, appointment.duration)}
+                </p>
+                <p className="mt-0.5 text-[10.5px] text-[#8b9690]">{appointment.duration} دقيقة · بتوقيت الفرع</p>
               </div>
               <div className="rounded-xl bg-[#f7f9f6] p-2.5">
-                <p className="text-[10.5px] text-[#8b9690]">الطبيب</p>
-                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">{appointment.doctorName}</p>
-              </div>
-              <div className="rounded-xl bg-[#f7f9f6] p-2.5">
-                <p className="text-[10.5px] text-[#8b9690]">الوقت</p>
-                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">{time12(appointment.time)}</p>
-              </div>
-              <div className="rounded-xl bg-[#f7f9f6] p-2.5">
-                <p className="text-[10.5px] text-[#8b9690]">الفرع</p>
-                <p className="mt-0.5 flex items-center gap-1 text-[12px] font-bold text-[#26332e]">
-                  <MapPin size={11} className="text-[#8b9690]" /> {appointment.branchName}
+                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                  <Stethoscope size={10} /> الخدمة
+                </p>
+                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">
+                  {appointment.serviceName === "" ? "غير محددة" : appointment.serviceName}
                 </p>
               </div>
+              <div className="rounded-xl bg-[#f7f9f6] p-2.5">
+                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                  <User2 size={10} /> الطبيب
+                </p>
+                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">
+                  {appointment.doctorName === "" ? "غير محدد" : appointment.doctorName}
+                </p>
+              </div>
+              <div className="col-span-2 rounded-xl bg-[#f7f9f6] p-2.5">
+                <p className="flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                  <MapPin size={10} /> الفرع
+                </p>
+                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">
+                  {appointment.branchName === "" ? "غير محدد" : appointment.branchName}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-[#eef2ee] p-4">
+            <p className="text-[13px] font-bold text-[#0b2321]">تأكيد المكالمة</p>
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <span className="text-[12px] text-[#66736d]">حالة التأكيد</span>
+              <span
+                className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+                style={{ color: confirmation.tone, background: "var(--brand-soft)" }}
+              >
+                {confirmation.label}
+              </span>
+            </div>
+            <p className="mt-1.5 text-[10.5px] leading-4 text-[#8b9690]">{confirmation.note}</p>
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#eef2ee] pt-2">
+              <span className="text-[12px] text-[#66736d]">المسؤول عن المكالمة</span>
+              <span className="text-[11.5px] font-semibold text-[#26332e]">{owner}</span>
             </div>
           </div>
 
@@ -364,14 +471,20 @@ function AppointmentDrawer({
             <p className="text-[13px] font-bold text-[#0b2321]">المدفوعات</p>
             <div className="mt-3 flex items-center justify-between">
               <span className="text-[12px] text-[#66736d]">سعر الخدمة</span>
-              <span className="text-[15px] font-bold text-[#0b2321]">{money(appointment.amountMinor)}</span>
+              <span className="text-[15px] font-bold text-[#0b2321]">{money(appointment.amountMinor, appointment.currency)}</span>
             </div>
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-[12px] text-[#66736d]">المستحق على الزيارة</span>
-              <span className="text-[13px] font-semibold text-[var(--brand)]">{dueLabel(appointment.dueMinor)}</span>
+              <span className="text-[12px] text-[#66736d]">المتبقي على الزيارة</span>
+              <span className="text-[13px] font-semibold text-[var(--brand)]">{dueLabel(appointment.dueMinor, appointment.currency)}</span>
+            </div>
+            <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
+              <span className="text-[12px] text-[#66736d]">حساب على الزيارة</span>
+              <span className="text-[11.5px] font-semibold text-[#26332e]">{appointment.hasObligation ? "مسجل" : "لا حساب مسجل"}</span>
             </div>
             <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
-              المحصّل فعليًا يُقرأ من دفتر الحسابات في شاشة المالية، لا من هذه الزيارة.
+              {appointment.priceUndetermined
+                ? "السعر لم يُحدد بعد، فالمتبقي مجهول لا صفر."
+                : "المحصّل فعليًا يُقرأ من دفتر الحسابات في شاشة المالية، لا من هذه الزيارة."}
             </p>
           </div>
 
@@ -384,12 +497,12 @@ function AppointmentDrawer({
 
           <div className="rounded-2xl border border-[#eef2ee] p-4 text-[11.5px] leading-5 text-[#77837d]">
             <p className="mb-1 font-bold text-[#26332e]">ملاحظة</p>
-            الحالة والملف الطبي منفصلان: موظف الاستقبال يرى بيانات الحضور والدفع فقط، ولا يصل إلى
-            التشخيص أو الملاحظات السريرية.
+            الحالة والملف الطبي منفصلان: موظف الاستقبال يرى بيانات الحضور والدفع فقط، ولا يصل إلى التشخيص أو
+            الملاحظات السريرية.
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-[#eef2ee] p-4">
+        <div className="shrink-0 space-y-2 border-t border-[#eef2ee] px-4 py-4">
           {failure !== null ? (
             <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]" role="alert">
               {failure}
@@ -461,6 +574,7 @@ function AppointmentDrawer({
           )}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }
