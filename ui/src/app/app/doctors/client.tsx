@@ -218,7 +218,7 @@ export default function DoctorsPage() {
       />
 
       <div className="mb-4 panel flex flex-wrap items-center gap-3 p-4">
-        <span className="grid size-11 place-items-center rounded-2xl bg-[#eef6f2] text-[#0e5e57]">
+        <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
           <Stethoscope size={19} />
         </span>
         <div>
@@ -253,7 +253,7 @@ export default function DoctorsPage() {
             {shown.map((doctor) => (
               <div key={doctor.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                 <div className="flex items-start gap-3">
-                  <Avatar name={doctor.name} color="#0e5e57" size={42} />
+                  <Avatar name={doctor.name} color="var(--brand)" size={42} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{doctor.name}</p>
                     <p className="mt-0.5 text-[11.5px] text-[#77837d]">
@@ -274,14 +274,14 @@ export default function DoctorsPage() {
                     <button
                       type="button"
                       onClick={() => void openWeek(doctor)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
                     >
                       <Clock size={13} />
                       أسبوعه
                     </button>
                     <Link
                       href={`/app/schedule?doctor=${doctor.id}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
                     >
                       <CalendarDays size={13} />
                       جدوله
@@ -409,7 +409,7 @@ export default function DoctorsPage() {
             </select>
           </div>
 
-          <p className="rounded-xl bg-[#f7faf7] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
+          <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
             الطبيب يُضاف بعضوية في المركز بصلاحية السجلات الطبية. أسبوعه وخدماته تُضبط بعد الإضافة من زر «أسبوعه»
             ومن شاشة الخدمات والأسعار.
           </p>
@@ -562,7 +562,7 @@ export default function DoctorsPage() {
               })}
             </div>
 
-            <p className="rounded-xl bg-[#f7faf7] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
+            <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
               الحفظ يكتب الأسبوع ويولّد المواعيد المتاحة لخدمات هذا الطبيب في هذا الفرع. الاستراحة تحتاج بداية ونهاية،
               وتقع داخل ساعات اليوم.
             </p>

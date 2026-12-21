@@ -51,8 +51,8 @@ export default function FinancePage() {
             label: "محصّل اليوم",
             value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.collected, 0), rows[0]?.currency),
             icon: Wallet,
-            tone: "#0e8a74",
-            bg: "#eaf6f3",
+            tone: "var(--brand)",
+            bg: "var(--brand-soft)",
           },
           {
             label: "مسترجع اليوم",
@@ -65,8 +65,8 @@ export default function FinancePage() {
             label: "الصافي",
             value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.net, 0), rows[0]?.currency),
             icon: Landmark,
-            tone: "#0e5e57",
-            bg: "#eef6f2",
+            tone: "var(--brand)",
+            bg: "var(--brand-soft)",
           },
           {
             label: "مستحق على زيارات اليوم",
@@ -137,7 +137,7 @@ export default function FinancePage() {
                 <button
                   type="button"
                   onClick={() => setRecording(visit)}
-                  className="rounded-lg bg-[#0e5e57] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0b4d47]"
+                  className="rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--brand-dark)]"
                 >
                   تسجيل دفعة
                 </button>

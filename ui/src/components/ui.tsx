@@ -60,7 +60,7 @@ export function ToneBadge({
 
 export function Avatar({
   name,
-  color = "#0e5e57",
+  color = "var(--brand)",
   size = 40,
   className = "",
   initials,
@@ -232,7 +232,7 @@ export function Tabs({
             type="button"
             onClick={() => onChange(tab.id)}
             className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[13px] font-semibold transition ${
-              active ? "bg-[#0e5e57] text-white shadow-sm" : "text-[#5c6a64] hover:bg-[#f0f5f1]"
+              active ? "bg-[var(--brand)] text-white shadow-sm" : "text-[#5c6a64] hover:bg-[var(--brand-soft)]"
             }`}
           >
             {tab.label}
@@ -265,7 +265,7 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-      <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-[#eef6f2] text-[#0e5e57]">{icon}</div>
+      <div className="mb-4 grid size-14 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">{icon}</div>
       <p className="text-[15px] font-bold text-[#0b2321]">{title}</p>
       <p className="mt-1 max-w-[40ch] text-[13px] leading-5 text-[#66736d]">{body}</p>
       {action ? <div className="mt-4">{action}</div> : null}
@@ -275,7 +275,7 @@ export function EmptyState({
 
 export function Progress({ value, tone = "green", height = 8 }: { value: number; tone?: string; height?: number }) {
   const colors: Record<string, string> = {
-    green: "linear-gradient(90deg,#14b8a6,#0e5e57)",
+    green: "linear-gradient(90deg,var(--brand),var(--brand))",
     amber: "linear-gradient(90deg,#f0b429,#c98a24)",
     coral: "linear-gradient(90deg,#ef8a72,#dd6a56)",
     sky: "linear-gradient(90deg,#60a5df,#3a7fc1)",

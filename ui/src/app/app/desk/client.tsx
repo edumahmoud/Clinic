@@ -135,7 +135,7 @@ export default function DeskPage() {
         {[
           { label: "في الانتظار", value: counts.waiting, icon: Clock3, tone: "#6656c9", bg: "#f2effb" },
           { label: "في العيادة", value: counts.active, icon: Stethoscope, tone: "#dd6a56", bg: "#fcece8" },
-          { label: "مكتمل", value: counts.done, icon: Check, tone: "#0e8a74", bg: "#eaf6f3" },
+          { label: "مكتمل", value: counts.done, icon: Check, tone: "var(--brand)", bg: "var(--brand-soft)" },
           { label: "بانتظار الموافقة", value: counts.approvals, icon: CalendarClock, tone: "#c98a24", bg: "#fbf1dd" },
         ].map((item) => {
           const Icon = item.icon;
@@ -195,7 +195,7 @@ export default function DeskPage() {
                       {item.confirmation === "not_confirmed" ? (
                         <span className="rounded-md bg-[#fdf8ee] px-1.5 py-0.5 text-[10px] font-semibold text-[#b8791a]">غير مؤكد</span>
                       ) : item.confirmation === "confirmed" ? (
-                        <span className="rounded-md bg-[#eaf6f3] px-1.5 py-0.5 text-[10px] font-semibold text-[#0e8a74]">مؤكد</span>
+                        <span className="rounded-md bg-[var(--brand-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand)]">مؤكد</span>
                       ) : (
                         <span className="rounded-md bg-[#f1f4f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#8b9690]">لم يُتصل</span>
                       )}
@@ -203,7 +203,7 @@ export default function DeskPage() {
                     <p className="mt-0.5 truncate text-[11px] text-[#77837d]">
                       {item.serviceName} · {item.doctorName}
                     </p>
-                    <p className={`mt-0.5 text-[10.5px] font-bold sm:hidden ${due > 0 ? "text-[#b8791a]" : "text-[#0e8a74]"}`}>
+                    <p className={`mt-0.5 text-[10.5px] font-bold sm:hidden ${due > 0 ? "text-[#b8791a]" : "text-[var(--brand)]"}`}>
                       {!item.hasObligation ? "بلا استحقاق" : due > 0 ? `مستحق ${money(due)}` : "مسدد"}
                     </p>
                   </div>
@@ -217,7 +217,7 @@ export default function DeskPage() {
                     ) : due > 0 ? (
                       <span className="text-[11px] font-bold text-[#b8791a]">{money(due)}</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#0e8a74]">
+                      <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[var(--brand)]">
                         <Check size={11} strokeWidth={3} /> مسدد
                       </span>
                     )}
@@ -340,7 +340,7 @@ export default function DeskPage() {
               الفحص قبل بدء الزيارة إلزامي (G-06): لا تبدأ زيارة قبل تحصيل قيمتها. الأزرار متاحة فقط لمن
               يملك صلاحية العمليات.
             </p>
-            <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#f0f6f2] px-3 py-2 text-[11px] font-semibold text-[#0e5e57]">
+            <div className="mt-3 flex items-center gap-2 rounded-xl bg-[#f0f6f2] px-3 py-2 text-[11px] font-semibold text-[var(--brand)]">
               <Stethoscope size={13} /> {providerName ?? "المركز"}
             </div>
           </section>

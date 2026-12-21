@@ -34,7 +34,7 @@ export default function SettingsPage() {
   const [address, setAddress] = useState("");
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
-  const [brand, setBrand] = useState("#0e5e57");
+  const [brand, setBrand] = useState("var(--brand)");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export default function SettingsPage() {
     setAddress(centre.address ?? "");
     setNameAr(centre.nameAr ?? "");
     setNameEn(centre.nameEn ?? "");
-    setBrand(centre.brandColour ?? "#0e5e57");
+    setBrand(centre.brandColour ?? "var(--brand)");
   }, [centre]);
 
   const save = async () => {
@@ -101,7 +101,7 @@ export default function SettingsPage() {
                 <input
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                 />
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -111,7 +111,7 @@ export default function SettingsPage() {
                     value={nameAr}
                     onChange={(event) => setNameAr(event.target.value)}
                     placeholder="كما يظهر في السايدبار والتطبيق"
-                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                   />
                 </label>
                 <label className="block">
@@ -120,7 +120,7 @@ export default function SettingsPage() {
                     value={nameEn}
                     onChange={(event) => setNameEn(event.target.value)}
                     dir="ltr"
-                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                   />
                 </label>
               </div>
@@ -144,7 +144,7 @@ export default function SettingsPage() {
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   dir="ltr"
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                 />
               </label>
               <label className="block">
@@ -152,7 +152,7 @@ export default function SettingsPage() {
                 <input
                   value={address}
                   onChange={(event) => setAddress(event.target.value)}
-                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                 />
               </label>
 
@@ -161,7 +161,7 @@ export default function SettingsPage() {
                   type="button"
                   disabled={busy || state === "loading"}
                   onClick={() => void save()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0b4d47] disabled:opacity-60"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-60"
                 >
                   <Save size={14} />
                   {busy ? "جارٍ الحفظ…" : "حفظ التعديل"}

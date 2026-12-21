@@ -65,7 +65,7 @@ export default function PlatformActivations() {
                     type="button"
                     disabled={busy === provider.id}
                     onClick={() => void decide(provider.id, provider.displayName, "active")}
-                    className="rounded-lg bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#0b4d47] disabled:opacity-60"
+                    className="rounded-lg bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-60"
                   >
                     تفعيل
                   </button>

@@ -65,8 +65,8 @@ export default function ReportsPage() {
             onClick={() => setRange(item.id)}
             className={
               item.id === range
-                ? "rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white"
-                : "rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                ? "rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white"
+                : "rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
             }
           >
             {item.label}
@@ -75,7 +75,7 @@ export default function ReportsPage() {
         <a
           href={exportHref("csv")}
           download
-          className="ms-auto inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1]"
+          className="ms-auto inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
         >
           <Download size={13} />
           تصدير CSV
@@ -83,7 +83,7 @@ export default function ReportsPage() {
         <a
           href={exportHref("pdf")}
           download
-          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1]"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3 py-2 text-[12px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)]"
         >
           <Download size={13} />
           تصدير PDF
@@ -97,8 +97,8 @@ export default function ReportsPage() {
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
-          { label: "المواعيد", value: state === "loading" ? "…" : String(total), icon: CalendarRange, tone: "#0e5e57", bg: "#eef6f2" },
-          { label: "مكتملة", value: String(status.completed ?? 0), icon: TrendingUp, tone: "#0e8a74", bg: "#eaf6f3" },
+          { label: "المواعيد", value: state === "loading" ? "…" : String(total), icon: CalendarRange, tone: "var(--brand)", bg: "var(--brand-soft)" },
+          { label: "مكتملة", value: String(status.completed ?? 0), icon: TrendingUp, tone: "var(--brand)", bg: "var(--brand-soft)" },
           { label: "لم يحضر", value: String(noShow), icon: Users, tone: "#c98a24", bg: "#fbf1dd" },
           { label: "ملغاة", value: String(cancelled), icon: Users, tone: "#dd6a56", bg: "#fcece8" },
         ].map((card) => {

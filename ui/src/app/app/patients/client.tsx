@@ -47,7 +47,7 @@ export default function PatientsPage() {
       />
 
       <div className="mb-4 panel flex items-center gap-3 p-4">
-        <span className="grid size-11 place-items-center rounded-2xl bg-[#eef6f2] text-[#0e5e57]">
+        <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
           <Users size={19} />
         </span>
         <div>
@@ -73,7 +73,7 @@ export default function PatientsPage() {
           {patients.map((patient) => (
             <div key={patient.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
               <div className="flex items-start gap-3">
-                <Avatar name={patient.name} color="#0e8a74" size={42} />
+                <Avatar name={patient.name} color="var(--brand)" size={42} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{patient.name}</p>
                   <p className="mt-0.5 text-[11px] text-[#8b9690]">{patient.visits} زيارة في هذا المركز</p>

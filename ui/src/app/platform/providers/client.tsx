@@ -85,7 +85,7 @@ export default function PlatformProviders() {
             {shown.map((provider) => (
               <div key={provider.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="grid size-9 place-items-center rounded-xl bg-[#f2f8f5] text-[#0e5e57]">
+                  <span className="grid size-9 place-items-center rounded-xl bg-[var(--brand-soft)] text-[var(--brand)]">
                     <Building2 size={16} />
                   </span>
                   <div className="min-w-0">
@@ -109,7 +109,7 @@ export default function PlatformProviders() {
                       type="button"
                       disabled={busy === provider.id}
                       onClick={() => void change(provider, option.value)}
-                      className="rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1] disabled:opacity-60"
+                      className="rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-60"
                     >
                       {option.label}
                     </button>

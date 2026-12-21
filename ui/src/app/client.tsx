@@ -183,7 +183,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute end-3 top-1/2 -translate-y-1/2 text-[#8b9690] transition hover:text-[#0e5e57]"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-[#8b9690] transition hover:text-[var(--brand)]"
                     aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
                   >
                     {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}

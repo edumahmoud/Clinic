@@ -94,7 +94,7 @@ export default function AccountPage() {
       <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
         <section className="panel p-4 sm:p-5 xl:col-span-7">
           <div className="mb-4 flex items-center gap-3">
-            <Avatar name={account?.name ?? "?"} color="#0e5e57" size={48} />
+            <Avatar name={account?.name ?? "?"} color="var(--brand)" size={48} />
             <div className="min-w-0">
               <p className="truncate text-[15px] font-bold text-[#0b2321]">{account?.name ?? "…"}</p>
               <p className="flex items-center gap-1 text-[11.5px] text-[#77837d]">
@@ -119,13 +119,13 @@ export default function AccountPage() {
                   <input
                     value={name}
                     onChange={(event) => setName(event.target.value)}
-                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                   />
                   <button
                     type="button"
                     disabled={busy !== null}
                     onClick={() => void saveName()}
-                    className="shrink-0 rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0b4d47] disabled:opacity-60"
+                    className="shrink-0 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-60"
                   >
                     حفظ
                   </button>
@@ -144,7 +144,7 @@ export default function AccountPage() {
                     type="password"
                     placeholder="كلمة المرور الحالية"
                     dir="ltr"
-                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[#0e5e57]"
+                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[var(--brand)]"
                   />
                   <input
                     value={next}
@@ -152,14 +152,14 @@ export default function AccountPage() {
                     type="password"
                     placeholder="الجديدة (١٢ حرفًا على الأقل)"
                     dir="ltr"
-                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[#0e5e57]"
+                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[var(--brand)]"
                   />
                 </div>
                 <button
                   type="button"
                   disabled={busy !== null}
                   onClick={() => void savePassword()}
-                  className="mt-2 rounded-xl border border-[#e6ebe6] px-3.5 py-2 text-[12.5px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1] disabled:opacity-60"
+                  className="mt-2 rounded-xl border border-[#e6ebe6] px-3.5 py-2 text-[12.5px] font-semibold text-[var(--brand)] hover:bg-[var(--brand-soft)] disabled:opacity-60"
                 >
                   {busy === "password" ? "جارٍ التغيير…" : "تغيير كلمة المرور"}
                 </button>

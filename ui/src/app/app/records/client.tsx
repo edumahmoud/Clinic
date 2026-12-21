@@ -66,8 +66,8 @@ export default function RecordsPage() {
                     onClick={() => setSelected(row.id)}
                     className={
                       row.id === current
-                        ? "w-full rounded-xl border border-[#0e5e57] bg-[#f2f8f5] px-3 py-2.5 text-start"
-                        : "w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-start hover:bg-[#f7faf8]"
+                        ? "w-full rounded-xl border border-[var(--brand)] bg-[var(--brand-soft)] px-3 py-2.5 text-start"
+                        : "w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-start hover:bg-[var(--brand-tint)]"
                     }
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -114,13 +114,13 @@ export default function RecordsPage() {
                 <div className="space-y-3">
                   <div>
                     <p className="mb-1 text-[11.5px] font-semibold text-[#77837d]">التشخيص</p>
-                    <p className="rounded-xl bg-[#f7faf8] px-3 py-2.5 text-[13px] leading-6 text-[#26332e]">
+                    <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2.5 text-[13px] leading-6 text-[#26332e]">
                       {record.diagnosis ?? "لم يُكتب تشخيص."}
                     </p>
                   </div>
                   <div>
                     <p className="mb-1 text-[11.5px] font-semibold text-[#77837d]">الملاحظات</p>
-                    <p className="rounded-xl bg-[#f7faf8] px-3 py-2.5 text-[13px] leading-6 text-[#26332e]">
+                    <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2.5 text-[13px] leading-6 text-[#26332e]">
                       {record.notes ?? "لا ملاحظات."}
                     </p>
                   </div>

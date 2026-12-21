@@ -108,7 +108,7 @@ export default function ServicesPage() {
 
       <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
         <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[#eef6f2] text-[#0e5e57]">
+          <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
             <ClipboardList size={19} />
           </span>
           <div>
@@ -117,7 +117,7 @@ export default function ServicesPage() {
           </div>
         </div>
         <div className="panel flex items-center gap-3 p-4">
-          <span className="grid size-11 place-items-center rounded-2xl bg-[#eaf6f3] text-[#0e8a74]">
+          <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
             <Tag size={19} />
           </span>
           <div>
@@ -166,7 +166,7 @@ export default function ServicesPage() {
                   ) : (
                     <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
                       {offerings.map((offering) => (
-                        <div key={offering.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#f7faf8] px-2.5 py-2">
+                        <div key={offering.id} className="flex items-center justify-between gap-2 rounded-xl bg-[var(--brand-tint)] px-2.5 py-2">
                           <div className="min-w-0">
                             <p className="truncate text-[12px] font-semibold text-[#26332e]">{doctorName(offering.doctorId)}</p>
                             <p className="truncate text-[10.5px] text-[#8b9690]">
@@ -176,7 +176,7 @@ export default function ServicesPage() {
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
-                            <span className="text-[12.5px] font-bold text-[#0e5e57]">
+                            <span className="text-[12.5px] font-bold text-[var(--brand)]">
                               {money(offering.priceMinor, offering.currency)}
                             </span>
                             {canPrice ? (
@@ -184,7 +184,7 @@ export default function ServicesPage() {
                                 type="button"
                                 onClick={() => openPrice(offering, service.nameAr)}
                                 aria-label={`تعديل سعر ${service.nameAr}`}
-                                className="grid size-7 place-items-center rounded-lg text-[#0e5e57] hover:bg-white"
+                                className="grid size-7 place-items-center rounded-lg text-[var(--brand)] hover:bg-white"
                               >
                                 <Pencil size={12} />
                               </button>
@@ -274,7 +274,7 @@ export default function ServicesPage() {
             </div>
           </div>
 
-          <p className="rounded-xl bg-[#f7faf7] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
+          <p className="rounded-xl bg-[var(--brand-tint)] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
             السعر يُكتب على هذا العرض نفسه (طبيب وفرع وخدمة)، ويُسجَّل في سجل التدقيق. تغييره لا يغيّر أسعار
             الخدمة عند بقية الأطباء أو الفروع.
           </p>

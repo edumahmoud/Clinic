@@ -57,8 +57,8 @@ export default function SchedulePage() {
             onClick={() => setDoctorId(row.id)}
             className={
               row.id === selected
-                ? "rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white"
-                : "rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                ? "rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white"
+                : "rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
             }
           >
             {row.name}
@@ -72,7 +72,7 @@ export default function SchedulePage() {
       {doctor === undefined ? null : (
         <div className="panel p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <Avatar name={doctor.name} color="#0e5e57" size={40} />
+            <Avatar name={doctor.name} color="var(--brand)" size={40} />
             <div>
               <p className="text-[15px] font-bold text-[#0b2321]">{doctor.name}</p>
               <p className="text-[11.5px] text-[#77837d]">
@@ -110,7 +110,7 @@ export default function SchedulePage() {
                           className={
                             day === undefined
                               ? "rounded-xl border border-dashed border-[#e6ebe6] px-2 py-2.5 text-center"
-                              : "rounded-xl bg-[#f2f8f5] px-2 py-2.5 text-center"
+                              : "rounded-xl bg-[var(--brand-soft)] px-2 py-2.5 text-center"
                           }
                         >
                           <p className={`text-[11.5px] font-bold ${day === undefined ? "text-[#a6b1ab]" : "text-[#0b2321]"}`}>
@@ -120,7 +120,7 @@ export default function SchedulePage() {
                             <p className="mt-1 text-[10.5px] text-[#a6b1ab]">راحة</p>
                           ) : (
                             <>
-                              <p className="mt-1 flex items-center justify-center gap-1 text-[10.5px] font-semibold text-[#0e5e57]">
+                              <p className="mt-1 flex items-center justify-center gap-1 text-[10.5px] font-semibold text-[var(--brand)]">
                                 <Clock3 size={10} />
                                 {day.from} – {day.to}
                               </p>
@@ -144,7 +144,7 @@ export default function SchedulePage() {
 
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
         <span>هذه الشاشة تعرض الأسبوع. تعديله يكتب نفس القواعد التي تُولَّد منها المواعيد.</span>
-        <Link href="/app/doctors" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 font-semibold text-[#0e5e57]">
+        <Link href="/app/doctors" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 font-semibold text-[var(--brand)]">
           <Pencil size={12} />
           عدّل الأسبوع من شاشة الأطباء
         </Link>

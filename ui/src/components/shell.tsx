@@ -48,6 +48,7 @@ import type { Capability, RoleId } from "@/lib/types";
 import { branchName, useSession } from "@/components/session";
 import { useCentreBranding } from "@/lib/centre";
 import { initials, setActiveCurrency } from "@/lib/format";
+import { brandVariables } from "@/lib/palette";
 import { Avatar, Modal, ToneBadge } from "@/components/ui";
 
 const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
@@ -151,7 +152,7 @@ function RoleSwitcher({
               onClick={() => onPick(roleId)}
               className={`group rounded-2xl border p-3.5 text-start transition ${
                 active
-                  ? "border-[#0e5e57] bg-[#f0f8f4] ring-2 ring-[#0e5e57]/10"
+                  ? "border-[var(--brand)] bg-[var(--brand-soft)] ring-2 ring-[var(--brand)]/10"
                   : "border-[#e6ebe6] hover:border-[#c9d8d0] hover:bg-[#fafcf9]"
               }`}
             >
@@ -161,7 +162,7 @@ function RoleSwitcher({
                   <div className="flex items-center gap-2">
                     <p className="text-[14px] font-bold text-[#0b2321]">{profile.title}</p>
                     {active ? (
-                      <span className="rounded-full bg-[#0e5e57] px-2 py-0.5 text-[10px] font-bold text-white">الحالي</span>
+                      <span className="rounded-full bg-[var(--brand)] px-2 py-0.5 text-[10px] font-bold text-white">الحالي</span>
                     ) : null}
                   </div>
                   <p className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-[#66736d]">{profile.description}</p>
@@ -247,10 +248,10 @@ function SearchPalette({
                 onNavigate(item.href);
                 onClose();
               }}
-              className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-start transition hover:bg-[#f0f5f1]"
+              className="flex items-center justify-between rounded-xl px-3.5 py-2.5 text-start transition hover:bg-[var(--brand-soft)]"
             >
               <span className="flex items-center gap-3">
-                <span className="grid size-8 place-items-center rounded-lg bg-[#eef6f2] text-[#0e5e57]">
+                <span className="grid size-8 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]">
                   {item.href === "/app" ? <LayoutDashboard size={16} /> : <ArrowUpRightIcon />}
                 </span>
                 <span className="text-[13.5px] font-semibold text-[#2f3c37]">{item.title}</span>
@@ -288,14 +289,39 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const platform = pathname.startsWith("/platform");
 
+  // The centre's one colour becomes the whole ramp: the sidebar, the buttons, the links,
+  // the selected nav item, the focus ring and the tinted panels all read these variables,
+  // so a colour changed in settings repaints the interface with no rebuild.
   useEffect(() => {
-    if (branding.colour === null) return;
-
     const root = document.documentElement;
-    root.style.setProperty("--brand", branding.colour);
-    root.style.setProperty("--brand-dark", branding.colour);
-    root.style.setProperty("--brand-soft", `${branding.colour}1f`);
+
+    for (const [name, value] of Object.entries(brandVariables(branding.colour))) {
+      root.style.setProperty(name, value);
+    }
   }, [branding.colour]);
+
+  // The tab's own mark is the centre's: its initial on its colour, drawn as an SVG icon
+  // the browser reads, so the icon follows the setting like everything else.
+  useEffect(() => {
+    if (platform) return;
+
+    const initial = (branding.name ?? "").trim().slice(0, 1) || "م";
+    const colour = brandVariables(branding.colour)["--brand"];
+    const on = brandVariables(branding.colour)["--brand-on"];
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="${colour}"/><text x="32" y="44" font-family="system-ui, sans-serif" font-size="34" font-weight="700" text-anchor="middle" fill="${on}">${initial}</text></svg>`;
+    const href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+
+    let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+
+    if (link === null) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+
+    link.type = "image/svg+xml";
+    link.href = href;
+  }, [branding.name, branding.colour, platform]);
 
   useEffect(() => {
     if (platform || branding.name === null) return;
@@ -332,7 +358,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     return (
       <div className="grid min-h-screen place-items-center bg-[#f5f7f3]">
         <div className="text-center">
-          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-[#0e5e57] text-white">
+          <div className="mx-auto mb-4 grid size-14 place-items-center rounded-2xl bg-[var(--brand)] text-white">
             <ShieldCheck size={24} />
           </div>
           <p className="text-[15px] font-bold text-[#0b2321]">يجب تسجيل الدخول أولًا</p>
@@ -600,7 +626,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3">
               {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") ? (
                 <div className="hidden items-center gap-2 rounded-xl border border-[#e6ebe6] bg-white/80 px-2 py-1.5 md:flex">
-                  <Building2 size={15} className="text-[#0e5e57]" />
+                  <Building2 size={15} className="text-[var(--brand)]" />
                   <select
                     value={branchId}
                     onChange={(event) => setBranch(event.target.value)}
@@ -641,7 +667,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       {inbox.items.slice(0, 4).map((item) => (
                         <div key={item.id} className="rounded-xl p-2.5 transition hover:bg-[#f5f8f5]">
                           <div className="flex items-start gap-2.5">
-                            <span className={`mt-1 size-2 shrink-0 rounded-full ${item.readAt === null ? "bg-[#0e8a74]" : "bg-[#dfe6e0]"}`} />
+                            <span className={`mt-1 size-2 shrink-0 rounded-full ${item.readAt === null ? "bg-[var(--brand)]" : "bg-[#dfe6e0]"}`} />
                             <div className="min-w-0">
                               <p className="text-[12.5px] font-bold text-[#26332e]">{item.eventType}</p>
                               <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-4 text-[#77837d]">
@@ -653,7 +679,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       ))}
                       {inbox.items.length === 0 ? <p className="px-3 py-4 text-center text-[11.5px] text-[#8b9690]">لا إشعارات.</p> : null}
                     </div>
-                    <Link href="/app/notifications" className="mt-1 block rounded-xl bg-[#f0f6f2] py-2 text-center text-[12px] font-bold text-[#0e5e57]">
+                    <Link href="/app/notifications" className="mt-1 block rounded-xl bg-[#f0f6f2] py-2 text-center text-[12px] font-bold text-[var(--brand)]">
                       عرض كل الإشعارات
                     </Link>
                   </div>

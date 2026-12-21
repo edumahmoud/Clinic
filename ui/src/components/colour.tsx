@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-const PRESETS = ["#0e5e57", "#0f6b8a", "#1d6fb8", "#4a5bb8", "#8a4dbe", "#b8791a", "#a3432c", "#0b2321"];
+const PRESETS = ["var(--brand)", "#0f6b8a", "#1d6fb8", "#4a5bb8", "#8a4dbe", "#b8791a", "#a3432c", "#0b2321"];
 
 const HEX = /^#?[0-9a-fA-F]{6}$/;
 

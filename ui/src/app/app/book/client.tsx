@@ -146,8 +146,8 @@ export default function BookPage() {
                 onClick={() => setPatient({ id: row.id, name: row.name, phone: row.phone })}
                 className={
                   patient?.id === row.id
-                    ? "flex w-full items-center gap-2 rounded-xl border border-[#0e5e57] bg-[#f2f8f5] px-3 py-2 text-start"
-                    : "flex w-full items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2 text-start hover:bg-[#f7faf8]"
+                    ? "flex w-full items-center gap-2 rounded-xl border border-[var(--brand)] bg-[var(--brand-soft)] px-3 py-2 text-start"
+                    : "flex w-full items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2 text-start hover:bg-[var(--brand-tint)]"
                 }
               >
                 <div className="min-w-0 flex-1">
@@ -156,7 +156,7 @@ export default function BookPage() {
                     {row.phone ?? ""}
                   </p>
                 </div>
-                {patient?.id === row.id ? <Check size={14} className="text-[#0e5e57]" /> : null}
+                {patient?.id === row.id ? <Check size={14} className="text-[var(--brand)]" /> : null}
               </button>
             ))}
             {patientsState === "ready" && patients.length === 0 ? (
@@ -186,8 +186,8 @@ export default function BookPage() {
                       }}
                       className={
                         branchId === branch.id
-                          ? "rounded-xl bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                          ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
                       }
                     >
                       {branch.name}
@@ -210,8 +210,8 @@ export default function BookPage() {
                       }}
                       className={
                         specialtyName === specialty.name
-                          ? "rounded-xl bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1] disabled:opacity-40"
+                          ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-40"
                       }
                     >
                       {specialty.name}
@@ -235,8 +235,8 @@ export default function BookPage() {
                       }}
                       className={
                         doctorId === doctor.id
-                          ? "rounded-xl bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1] disabled:opacity-40"
+                          ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-40"
                       }
                     >
                       {doctor.name}
@@ -262,8 +262,8 @@ export default function BookPage() {
                       }}
                       className={
                         offeringId === service.id
-                          ? "rounded-xl bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1] disabled:opacity-40"
+                          ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                          : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)] disabled:opacity-40"
                       }
                     >
                       {service.serviceName} · {money(service.priceMinor, service.currency)} · {service.durationMinutes} د
@@ -303,8 +303,8 @@ export default function BookPage() {
                           onClick={() => setSlotId(slot.id)}
                           className={
                             slotId === slot.id
-                              ? "rounded-xl bg-[#0e5e57] px-2 py-1.5 text-[11px] font-semibold text-white"
-                              : "rounded-xl border border-[#e6ebe6] px-2 py-1.5 text-[11px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                              ? "rounded-xl bg-[var(--brand)] px-2 py-1.5 text-[11px] font-semibold text-white"
+                              : "rounded-xl border border-[#e6ebe6] px-2 py-1.5 text-[11px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
                           }
                         >
                           <span className="block text-[10px] opacity-80">{label}</span>
@@ -326,7 +326,7 @@ export default function BookPage() {
                   type="button"
                   disabled={busy || slotId === null || patient === null}
                   onClick={() => void confirm()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0b4d47] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-50"
                 >
                   <CalendarPlus size={14} />
                   {busy ? "جارٍ الحجز…" : "تأكيد الحجز"}

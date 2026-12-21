@@ -151,7 +151,7 @@ export default function CallsPage() {
           <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64]">
             <ListChecks size={13} />
             مؤكدة اليوم
-            <span className="rounded-md bg-[#f0f5f1] px-1.5 text-[11px] font-bold text-[#0e5e57]">{visible.length}</span>
+            <span className="rounded-md bg-[var(--brand-soft)] px-1.5 text-[11px] font-bold text-[var(--brand)]">{visible.length}</span>
           </span>
         ) : null}
         {receptionView ? null : tabs.map((entry) => (
@@ -161,8 +161,8 @@ export default function CallsPage() {
             onClick={() => setTab(entry.key)}
             className={
               tab === entry.key
-                ? "inline-flex items-center gap-1.5 rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white"
-                : "inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                ? "inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white"
+                : "inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
             }
           >
             {entry.icon}
@@ -171,7 +171,7 @@ export default function CallsPage() {
               className={
                 tab === entry.key
                   ? "rounded-md bg-white/20 px-1.5 text-[11px] font-bold"
-                  : "rounded-md bg-[#f0f5f1] px-1.5 text-[11px] font-bold text-[#0e5e57]"
+                  : "rounded-md bg-[var(--brand-soft)] px-1.5 text-[11px] font-bold text-[var(--brand)]"
               }
             >
               {entry.count}
@@ -228,7 +228,7 @@ export default function CallsPage() {
                         type="button"
                         disabled={busy === visit.id || visit.confirmation !== "booked"}
                         onClick={() => void answer(visit, "confirmed")}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[#0e5e57] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0b4d47] disabled:opacity-40"
+                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
                       >
                         <Check size={11} />
                         تأكيد الحجز
@@ -257,7 +257,7 @@ export default function CallsPage() {
                       type="button"
                       disabled={busy === visit.id}
                       onClick={() => void take(visit)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#0e5e57] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0b4d47] disabled:opacity-40"
+                      className="inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[var(--brand-dark)] disabled:opacity-40"
                     >
                       <PhoneCall size={11} />
                       استلام المكالمة

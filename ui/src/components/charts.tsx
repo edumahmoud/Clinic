@@ -40,12 +40,12 @@ export function RevenueAreaChart({
       <AreaChart data={data} margin={{ top: 10, right: 6, left: -18, bottom: 0 }}>
         <defs>
           <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#14b8a6" stopOpacity={0.32} />
-            <stop offset="100%" stopColor="#14b8a6" stopOpacity={0.02} />
+            <stop offset="0%" stopColor="var(--brand)" stopOpacity={0.32} />
+            <stop offset="100%" stopColor="var(--brand)" stopOpacity={0.02} />
           </linearGradient>
           <linearGradient id="revStroke" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#14b8a6" />
-            <stop offset="100%" stopColor="#0e5e57" />
+            <stop offset="0%" stopColor="var(--brand)" />
+            <stop offset="100%" stopColor="var(--brand)" />
           </linearGradient>
         </defs>
         <CartesianGrid stroke="#eef2ee" strokeDasharray="4 6" vertical={false} />
@@ -76,7 +76,7 @@ export function RevenueAreaChart({
           stroke="url(#revStroke)"
           strokeWidth={2.5}
           fill="url(#revFill)"
-          activeDot={{ r: 5, fill: "#0e5e57", stroke: "#fff", strokeWidth: 2 }}
+          activeDot={{ r: 5, fill: "var(--brand)", stroke: "#fff", strokeWidth: 2 }}
         />
       </AreaChart>
     </ResponsiveContainer>
@@ -104,7 +104,7 @@ export function WeekBars({ data, height = 190 }: { data: { day: string; appointm
           labelStyle={{ color: "#66736d", fontWeight: 600, marginBottom: 4 }}
           cursor={{ fill: "rgba(14,94,87,.04)" }}
         />
-        <Bar dataKey="appointments" fill="#0e5e57" radius={[6, 6, 2, 2]} maxBarSize={26} isAnimationActive={false} />
+        <Bar dataKey="appointments" fill="var(--brand)" radius={[6, 6, 2, 2]} maxBarSize={26} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -114,7 +114,7 @@ const STATUS_COLORS: Record<string, string> = {
   confirmed: "#3a7fc1",
   checked_in: "#6656c9",
   in_progress: "#dd6a56",
-  completed: "#14b8a6",
+  completed: "var(--brand)",
   pending_approval: "#c98a24",
   no_show: "#9aa59f",
 };
@@ -169,7 +169,7 @@ export function StatusDonut({
 
 export function MiniSpark({
   values,
-  color = "#0e5e57",
+  color = "var(--brand)",
   width = 96,
   height = 34,
 }: {

@@ -25,7 +25,13 @@
   --line: #e6ebe6;
   --brand: #0e5e57;
   --brand-dark: #0a4640;
+  --brand-deep: #082a27;
   --brand-soft: #e6f4ef;
+  --brand-tint: #f4faf8;
+  --brand-on: #ffffff;
+  --brand-ring: rgba(14, 94, 87, .2);
+  --brand-glow: rgba(14, 94, 87, .12);
+  --brand-light: #6fb3a8;
   --shadow-sm: 0 1px 2px rgba(11, 35, 33, .04), 0 8px 24px -20px rgba(11, 35, 33, .25);
   --shadow-md: 0 2px 4px rgba(11, 35, 33, .04), 0 24px 48px -32px rgba(11, 35, 33, .28);
 }
@@ -105,6 +111,7 @@ body {
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn-primary {
+  color: var(--brand-on);
   background: linear-gradient(180deg, var(--brand) 0%, var(--brand-dark) 100%);
   color: #fff;
   box-shadow: 0 10px 22px -12px rgba(14, 94, 87, .65), inset 0 1px 0 rgba(255,255,255,.14);
@@ -254,14 +261,16 @@ body {
 }
 
 .sidebar-bg {
+  /* The sidebar is the centre's colour at its deepest, lit from the corner with the same
+     colour lightened: one choice at setup, the whole wall. */
   background:
-    radial-gradient(900px 500px at 0% 0%, rgba(30, 138, 122, .28), transparent 60%),
-    radial-gradient(700px 500px at 100% 100%, rgba(8, 58, 54, .9), transparent 65%),
-    linear-gradient(165deg, #0d3b35 0%, #082a27 55%, #061f1d 100%);
+    radial-gradient(900px 500px at 0% 0%, color-mix(in srgb, var(--brand) 45%, transparent), transparent 60%),
+    radial-gradient(700px 500px at 100% 100%, var(--brand-deep), transparent 65%),
+    linear-gradient(165deg, color-mix(in srgb, var(--brand-deep) 88%, #000) 0%, var(--brand-deep) 55%, color-mix(in srgb, var(--brand-deep) 70%, #000) 100%);
 }
 
 .brand-ring {
-  background: conic-gradient(from 210deg, #7fe0c8, #2ba18f, #0e5e57, #7fe0c8);
+  background: conic-gradient(from 210deg, var(--brand-light), var(--brand), var(--brand-deep), var(--brand-light));
 }
 
 .hide-scrollbar { scrollbar-width: none; }

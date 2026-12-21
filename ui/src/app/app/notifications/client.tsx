@@ -65,7 +65,7 @@ export default function NotificationsPage() {
             <button
               type="button"
               onClick={() => void markAll()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0b4d47]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[var(--brand-dark)]"
             >
               <CheckCheck size={15} />
               تعليم الكل كمقروء
@@ -109,7 +109,7 @@ export default function NotificationsPage() {
                     <button
                       type="button"
                       onClick={() => void markRead(item.id)}
-                      className="mt-1.5 text-[11px] font-semibold text-[#0e5e57] hover:underline"
+                      className="mt-1.5 text-[11px] font-semibold text-[var(--brand)] hover:underline"
                     >
                       تعليم كمقروء
                     </button>
@@ -146,7 +146,7 @@ export default function NotificationsPage() {
                           onClick={() => void toggle(row)}
                           className={
                             row.enabled
-                              ? "inline-flex items-center gap-1 rounded-lg bg-[#0e5e57] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
+                              ? "inline-flex items-center gap-1 rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
                               : "inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#8b9690] disabled:opacity-60"
                           }
                         >

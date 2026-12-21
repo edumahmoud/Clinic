@@ -167,7 +167,7 @@ export default function TeamPage() {
       />
 
       <div className="mb-4 panel flex items-center gap-3 p-4">
-        <span className="grid size-11 place-items-center rounded-2xl bg-[#eef6f2] text-[#0e5e57]">
+        <span className="grid size-11 place-items-center rounded-2xl bg-[var(--brand-soft)] text-[var(--brand)]">
           <Users size={19} />
         </span>
         <div>
@@ -212,7 +212,7 @@ export default function TeamPage() {
                   {member.specialty}
                 </ToneBadge>
               )}
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0e5e57]">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand)]">
                 <ShieldCheck size={11} />
                 {member.capabilities.length} صلاحية
               </span>
@@ -350,8 +350,8 @@ export default function TeamPage() {
                   onClick={() => setGrants((was) => toggle(was, cap.key))}
                   className={
                     grants.includes(cap.key)
-                      ? "rounded-xl bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                      ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
                   }
                 >
                   {cap.label}
@@ -400,8 +400,8 @@ export default function TeamPage() {
                   onClick={() => setEditGrants((was) => toggle(was, cap.key))}
                   className={
                     editGrants.includes(cap.key)
-                      ? "rounded-xl bg-[#0e5e57] px-3 py-1.5 text-[11.5px] font-semibold text-white"
-                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[#f0f5f1]"
+                      ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                      : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
                   }
                 >
                   {cap.label}

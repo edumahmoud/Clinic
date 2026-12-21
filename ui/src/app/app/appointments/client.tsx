@@ -95,10 +95,10 @@ export default function AppointmentsPage() {
   });
 
   const stats = [
-    { label: "إجمالي اليوم", value: scoped.length, tone: "#0e5e57" },
+    { label: "إجمالي اليوم", value: scoped.length, tone: "var(--brand)" },
     { label: "قادمة", value: scoped.filter((item) => ["confirmed", "pending_approval"].includes(item.status)).length, tone: "#3a7fc1" },
     { label: "في العيادة", value: scoped.filter((item) => item.status === "in_progress").length, tone: "#dd6a56" },
-    { label: "مكتملة", value: scoped.filter((item) => item.status === "completed").length, tone: "#0e8a74" },
+    { label: "مكتملة", value: scoped.filter((item) => item.status === "completed").length, tone: "var(--brand)" },
   ];
 
   return (
@@ -171,9 +171,9 @@ export default function AppointmentsPage() {
                   {due > 0 ? (
                     <span className="text-[10.5px] font-bold text-[#b8791a]">مستحق {money(due)}</span>
                   ) : (
-                    <span className="text-[10.5px] font-semibold text-[#0e8a74]">لا مستحق</span>
+                    <span className="text-[10.5px] font-semibold text-[var(--brand)]">لا مستحق</span>
                   )}
-                  <span className="text-[11px] font-bold text-[#0e5e57]">عرض ←</span>
+                  <span className="text-[11px] font-bold text-[var(--brand)]">عرض ←</span>
                 </div>
               </button>
             );
@@ -201,7 +201,7 @@ export default function AppointmentsPage() {
                 return (
                   <tr key={item.id} className="cursor-pointer" onClick={() => setSelected(item)}>
                     <td>
-                      <span className="font-mono text-[11.5px] font-semibold text-[#0e5e57]">{item.ref}</span>
+                      <span className="font-mono text-[11.5px] font-semibold text-[var(--brand)]">{item.ref}</span>
                     </td>
                     <td>
                       <div className="flex items-center gap-2.5">
@@ -234,7 +234,7 @@ export default function AppointmentsPage() {
                       {item.dueMinor > 0 ? (
                         <p className="mt-0.5 text-[10.5px] text-[#b8791a]">مستحق {money(item.dueMinor)}</p>
                       ) : (
-                        <p className="mt-0.5 text-[10.5px] text-[#0e8a74]">لا مستحق</p>
+                        <p className="mt-0.5 text-[10.5px] text-[var(--brand)]">لا مستحق</p>
                       )}
                     </td>
                     <td>
@@ -315,7 +315,7 @@ function AppointmentDrawer({
         <div className="flex items-center justify-between border-b border-[#eef2ee] p-5">
           <div>
             <p className="section-label">تفاصيل الموعد</p>
-            <p className="mt-1 font-mono text-[14px] font-bold text-[#0e5e57]">{appointment.ref}</p>
+            <p className="mt-1 font-mono text-[14px] font-bold text-[var(--brand)]">{appointment.ref}</p>
           </div>
           <button type="button" onClick={onClose} className="grid size-9 place-items-center rounded-full border border-[#e6ebe6] text-[#66736d]">
             <X size={17} />
@@ -364,7 +364,7 @@ function AppointmentDrawer({
             </div>
             <div className="mt-2 flex items-center justify-between">
               <span className="text-[12px] text-[#66736d]">المستحق على الزيارة</span>
-              <span className="text-[13px] font-semibold text-[#0e5e57]">{money(appointment.dueMinor)}</span>
+              <span className="text-[13px] font-semibold text-[var(--brand)]">{money(appointment.dueMinor)}</span>
             </div>
             <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
               المحصّل فعليًا يُقرأ من دفتر الحسابات في شاشة المالية، لا من هذه الزيارة.
@@ -393,7 +393,7 @@ function AppointmentDrawer({
           ) : null}
 
           {readOnly ? (
-            <p className="rounded-xl bg-[#f0f5f1] px-3 py-2 text-center text-[11.5px] font-semibold text-[#66736d]">
+            <p className="rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-center text-[11.5px] font-semibold text-[#66736d]">
               هذا الدور يقرأ الموعد فقط — لا صلاحية لتعديل الحالة.
             </p>
           ) : (
@@ -449,7 +449,7 @@ function AppointmentDrawer({
               ) : null}
 
               {!["confirmed", "checked_in", "in_progress"].includes(appointment.status) ? (
-                <p className="rounded-xl bg-[#f0f5f1] px-3 py-2 text-center text-[11.5px] font-semibold text-[#66736d]">
+                <p className="rounded-xl bg-[var(--brand-soft)] px-3 py-2 text-center text-[11.5px] font-semibold text-[#66736d]">
                   لا انتقال متاح لهذه الزيارة من حالتها الحالية.
                 </p>
               ) : null}

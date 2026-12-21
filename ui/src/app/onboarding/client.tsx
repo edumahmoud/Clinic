@@ -308,7 +308,7 @@ export default function OnboardingClient() {
           </div>
 
           {notice !== null && (
-            <p className="rounded-xl border border-[#cfe6df] bg-[#f0f8f5] px-3 py-2 text-[12.5px] leading-5 text-[#0e5e57]">
+            <p className="rounded-xl border border-[#cfe6df] bg-[#f0f8f5] px-3 py-2 text-[12.5px] leading-5 text-[var(--brand)]">
               {notice}
             </p>
           )}
@@ -325,7 +325,7 @@ export default function OnboardingClient() {
             </span>
           </button>
 
-          <div className="flex items-center justify-between text-[12px] font-semibold text-[#0e5e57]">
+          <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--brand)]">
             <button type="button" className="hover:underline" disabled={busy} onClick={() => void sendCode()}>
               إعادة إرسال الكود
             </button>
@@ -392,7 +392,7 @@ export default function OnboardingClient() {
               <button
                 type="button"
                 onClick={() => setShowPassword((value) => !value)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690] transition hover:text-[#0e5e57]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8b9690] transition hover:text-[var(--brand)]"
                 aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
               >
                 {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -418,7 +418,7 @@ export default function OnboardingClient() {
           </div>
 
           {notice !== null && (
-            <p className="rounded-xl border border-[#cfe6df] bg-[#f0f8f5] px-3 py-2 text-[12.5px] leading-5 text-[#0e5e57]">
+            <p className="rounded-xl border border-[#cfe6df] bg-[#f0f8f5] px-3 py-2 text-[12.5px] leading-5 text-[var(--brand)]">
               {notice}
             </p>
           )}
