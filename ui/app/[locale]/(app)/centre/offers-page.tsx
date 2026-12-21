@@ -1,6 +1,7 @@
 import { ApiForm } from '@/components/api-form';
 import { api } from '@/lib/api';
 import { translator, type Locale } from '@/lib/i18n';
+import { money } from '@/lib/format';
 
 type Offer = {
   id: string;
@@ -23,8 +24,6 @@ type OffersAnswer = {
   branches: Array<{ id: string; name?: string }>;
 };
 
-const money = (minor: number, locale: Locale): string =>
-  (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** The centre's offers: what is discounted, for whom, and between which two dates. */
 export async function Offers({ provider, locale }: { provider: string; locale: Locale }) {
@@ -48,7 +47,7 @@ export async function Offers({ provider, locale }: { provider: string; locale: L
               <span className="sub">{t(`offers.scope.${offer.scope}`)}</span>
             </div>
             <span className="num">
-              {offer.percent_off !== null ? `${offer.percent_off}%` : offer.amount_off_minor !== null ? money(offer.amount_off_minor, locale) : '—'}
+              {offer.percent_off !== null ? `${offer.percent_off}%` : offer.amount_off_minor !== null ? money(offer.amount_off_minor, 'EGP').replace(' EGP', '') : '—'}
             </span>
             <span className="ltr">{offer.starts_at.slice(0, 10)} → {offer.ends_at.slice(0, 10)}</span>
             <span className="num">

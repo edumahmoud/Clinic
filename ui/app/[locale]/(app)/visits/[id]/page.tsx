@@ -7,24 +7,12 @@ import { api, ApiError } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
 import { isLocale, translator, type Locale } from '@/lib/i18n';
 import type { Visit } from '@/lib/types';
+import { dateTime, money } from '@/lib/format';
 
 type MedicalNote = { data?: globalThis.Record<string, unknown> | null };
 type Order = { id: string; type?: string; title?: string; notes?: string | null; status?: string | null };
 
-const money = (minor: number, currency: string, locale: Locale): string =>
-  (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-  ' ' +
-  currency;
 
-const clock = (iso: string, locale: Locale): string =>
-  new Date(iso.replace(' ', 'T')).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
 
 export default async function VisitPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
   const { locale, id } = await params;
@@ -90,7 +78,7 @@ export default async function VisitPage({ params }: { params: Promise<{ locale: 
         <div>
           <h1>{visit.patient_name ?? t('visit.title')}</h1>
           <p>
-            {clock(visit.starts_at, locale)} · {visit.doctor_name ?? ''} · {visit.branch_name ?? ''}
+            {dateTime(visit.starts_at, locale)} · {visit.doctor_name ?? ''} · {visit.branch_name ?? ''}
           </p>
         </div>
         <div className="r">
@@ -107,12 +95,12 @@ export default async function VisitPage({ params }: { params: Promise<{ locale: 
         </div>
         <div className="kpi">
           <span>{t('visits.money.price')}</span>
-          <b className="num">{money(visit.price_minor, currency, locale)}</b>
+          <b className="num">{money(visit.price_minor, currency)}</b>
         </div>
         <div className="kpi">
           <span>{t('visits.money.dueLabel')}</span>
           <b className={due === null ? 'unreported' : 'num'}>
-            {due === null ? t('visits.money.notReported') : money(due, currency, locale)}
+            {due === null ? t('visits.money.notReported') : money(due, currency)}
           </b>
         </div>
         <div className="kpi">
@@ -128,7 +116,7 @@ export default async function VisitPage({ params }: { params: Promise<{ locale: 
         can={visit.can ?? { check_in: false, start: false, complete: false, no_show: false, collect: false, receipt: false }}
       />
 
-      <div className="panel">
+      <div className="panel tight">
         <b>{t('visit.record')}</b>
         {record === null ? (
           <p className="sub">{t('visit.noRecord')}</p>

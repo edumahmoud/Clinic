@@ -93,7 +93,7 @@ export function VisitActions({
   if (can.no_show) buttons.push({ key: 'no-show', label: t('visits.action.noShow'), primary: false });
 
   return (
-    <div className="panel">
+    <div className="panel tight">
       <b>{t('visit.actions')}</b>
       <div className="act">
         {buttons.map((button) => (

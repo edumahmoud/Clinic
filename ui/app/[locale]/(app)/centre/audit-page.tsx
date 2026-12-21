@@ -1,5 +1,6 @@
 import { api } from '@/lib/api';
 import { translator, type Locale } from '@/lib/i18n';
+import { dateTime } from '@/lib/format';
 
 type Entry = {
   id: string;
@@ -10,14 +11,6 @@ type Entry = {
   occurred_at: string;
 };
 
-const when = (stamp: string, locale: Locale): string =>
-  new Date(stamp.replace(' ', 'T')).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
 
 /** What was done, by which role, to which record, and when - read only, by design. */
 export async function Audit({ provider, locale }: { provider: string; locale: Locale }) {
@@ -34,7 +27,7 @@ export async function Audit({ provider, locale }: { provider: string; locale: Lo
       {answer.data.length === 0 && <div className="empty">{t('audit.empty')}</div>}
       {answer.data.map((entry) => (
         <div className="rw rw-3" key={entry.id}>
-          <span className="ltr">{when(entry.occurred_at, locale)}</span>
+          <span className="ltr">{dateTime(entry.occurred_at, locale)}</span>
           <div>
             <b className="ltr">{entry.action}</b>
             <span className="sub ltr">{entry.entity_type}</span>

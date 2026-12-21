@@ -21,14 +21,11 @@ import type {
   ProviderProfile,
   Specialty,
 } from '@/lib/types';
+import { count, money } from '@/lib/format';
 
 const TABS = ['branches', 'services', 'specialties', 'availability', 'schedule', 'offers', 'broadcast', 'team', 'audit', 'profile'] as const;
 type Tab = (typeof TABS)[number];
 
-const money = (minor: number, currency: string, locale: Locale): string =>
-  (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-  ' ' +
-  currency;
 
 const clockOf = (slot: Record<string, unknown>): string => {
   const local = slot.local_start;
@@ -153,7 +150,7 @@ const Services = async ({ provider, locale, t }: { provider: string; locale: Loc
           <div className="rw rw-3" key={service.id}>
             <b>{name(service)}</b>
             <span className="ltr">{service.service_code}</span>
-            <span className="num">{service.default_duration_minutes}</span>
+            <span className="num">{count(service.default_duration_minutes)}</span>
           </div>
         ))}
       </div>
@@ -185,7 +182,7 @@ const Specialties = async ({ provider, t }: { provider: string; t: Translate }) 
       {answer.data.map((specialty) => (
         <div className="rw rw-2" key={specialty.id}>
           <b>{specialty.name}</b>
-          <span className="num">{specialty.doctors_count}</span>
+          <span className="num">{count(specialty.doctors_count)}</span>
         </div>
       ))}
       <div className="ft">{t('centre.specialties.note')}</div>
@@ -233,7 +230,7 @@ const Availability = async ({
               <span className="sub">{row.branch_name ?? ''}</span>
             </Link>
             <span>{row.service_name ?? row.doctor_specialty ?? '—'}</span>
-            <span className="num">{money(row.price_minor, row.currency, locale)}</span>
+            <span className="num">{money(row.price_minor, row.currency)}</span>
             <span>{t(`centre.policy.${row.collection_policy}`)}</span>
           </div>
         ))}

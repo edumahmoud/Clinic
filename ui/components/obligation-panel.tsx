@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { translator, type Locale } from '@/lib/i18n';
+import { money } from '@/lib/format';
 
 type Obligation = {
   obligation_id?: string;
@@ -50,10 +51,6 @@ export function ObligationPanel({ locale, provider, appointment }: { locale: Loc
     };
   }, [provider, appointment]);
 
-  const money = (minor: number, currency: string) =>
-    (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-    ' ' +
-    currency;
 
   return (
     <div className="panel">

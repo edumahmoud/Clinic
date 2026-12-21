@@ -278,3 +278,44 @@ h1{font-size:26px;font-weight:600;line-height:1.25}
 .day-row.on{background:var(--teal-wash);border-color:var(--teal-edge)}
 .day-row input[type=time]{height:34px;border:1px solid var(--line);border-radius:9px;padding:0 8px;font-family:inherit;font-size:12.5px;background:var(--card)}
 @media (max-width:760px){.day-row{grid-template-columns:1fr 1fr}}
+
+/* Rows grow with what they hold: a member row carries its own actions. */
+.card .rw{height:auto;min-height:62px}
+.card .rw.member{min-height:74px}
+.panel{height:auto}
+.panel .act{margin-top:10px}
+/* A note is two lines, not a scroll area inside a form. */
+.api-form textarea{height:76px;min-height:76px;resize:vertical}
+.api-form{align-items:start}
+.api-form button{align-self:end}
+
+@media (max-width: 760px) {
+  /* The day switcher owns its row on a phone; the search box gets its own. */
+  .head .r{flex-direction:column;align-items:stretch;gap:8px}
+  .days{width:100%}
+  .day{flex:1;text-align:center;white-space:nowrap}
+  .search{width:100%}
+  /* A filter chip keeps its label and its number on one line. */
+  .seg{overflow-x:auto;flex-wrap:nowrap}
+  .seg span{white-space:nowrap;flex:0 0 auto}
+}
+
+/* The member row's last column holds a status and two decisions: give it room. */
+.card .rw.member{grid-template-columns:1.3fr 1.1fr 1fr 210px}
+.card .rw.member .act{flex-wrap:wrap;justify-content:flex-end}
+.card .rw.member .btn{height:28px;padding:0 8px;font-size:11px}
+@media (max-width: 1100px){
+  .card .rw.member{grid-template-columns:1fr 1fr}
+}
+
+@media (max-width: 760px) {
+  /* Four filter chips fit on two lines; none of them hides behind a scroll. */
+  .seg{flex-wrap:wrap;overflow:visible;row-gap:2px}
+  .seg span{flex:0 0 auto}
+}
+
+/* A panel that holds one line and one button is a bar, not a box. */
+.panel.tight{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 16px}
+.panel.tight > b{margin:0;font-size:13px}
+.panel.tight .act{margin:0;margin-inline-start:auto}
+.panel.tight p{margin:0}

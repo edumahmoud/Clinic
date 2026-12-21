@@ -100,7 +100,7 @@ export function ApiForm({
       }}
     >
       {fields.map((field) => (
-        <label key={field.name} className={field.type === 'choices' ? 'wide' : undefined}>
+        <label key={field.name} className={field.type === 'choices' || field.type === 'textarea' ? 'wide' : undefined}>
           <span>{field.label}</span>
 
           {field.type === 'select' ? (

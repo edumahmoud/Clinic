@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
 import { isLocale, translator, type Locale } from '@/lib/i18n';
+import { dateTime } from '@/lib/format';
 
 type Notification = {
   id: string;
@@ -11,17 +12,8 @@ type Notification = {
   payload?: Record<string, unknown> | null;
 };
 
-const when = (stamp: string | null | undefined, locale: Locale): string => {
-  if (stamp === null || stamp === undefined || stamp === '') return '';
-
-  return new Date(stamp.replace(' ', 'T')).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
-};
+const when = (stamp: string | null | undefined, locale: Locale): string =>
+  stamp === null || stamp === undefined || stamp === '' ? '' : dateTime(stamp, locale);
 
 /** What happened, in the account's own language, from the event the server names. */
 const eventLabel = (eventType: string, locale: Locale): string => {

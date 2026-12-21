@@ -5,6 +5,7 @@ import { api, ApiError } from '@/lib/api';
 import { capabilitiesOf } from '@/lib/capabilities';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import type { Membership, Visit, VisitPage } from '@/lib/types';
+import { clock, count, dateLong, money } from '@/lib/format';
 
 const moneyOf = (minor: number, currency: string, locale: Locale): string =>
   (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
@@ -47,12 +48,6 @@ const stateClass = (status: string): string => {
   }
 };
 
-const clock = (iso: string, locale: Locale): string =>
-  new Date(iso).toLocaleTimeString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
 
 const isDay = (value: string | undefined): value is string =>
   value !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(value);
@@ -170,12 +165,7 @@ export default async function VisitsPage({
         <div>
           <h1>{t('visits.title')}</h1>
           <p>
-            {new Date(`${day}T12:00:00`).toLocaleDateString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}{' '}
+            {dateLong(day, locale)}{' '}
             · {provider?.provider_name ?? ''}
           </p>
         </div>
@@ -198,35 +188,35 @@ export default async function VisitsPage({
       <div className="kpis">
         <div className="kpi">
           <span>{t('visits.figures.today')}</span>
-          <b className="num">{total}</b>
+          <b className="num">{count(total)}</b>
         </div>
         <div className="kpi">
           <span>{t('visits.figures.awaitingArrival')}</span>
-          <b className="num">{awaiting}</b>
+          <b className="num">{count(awaiting)}</b>
         </div>
         <div className="kpi">
           <span>{t('visits.figures.waiting')}</span>
-          <b className="num">{waiting + inProgress}</b>
+          <b className="num">{count(waiting + inProgress)}</b>
         </div>
         <div className="kpi">
           <span>{t('visits.figures.noShow')}</span>
-          <b className="num">{noShow}</b>
+          <b className="num">{count(noShow)}</b>
         </div>
       </div>
 
       <div className="fbar">
         <div className="seg">
           <span className="on">
-            {t('visits.filter.all')} <span className="num">{total}</span>
+            {t('visits.filter.all')} <span className="num">{count(total)}</span>
           </span>
           <span>
-            {t('visits.state.awaitingArrival')} <span className="num">{awaiting}</span>
+            {t('visits.state.awaitingArrival')} <span className="num">{count(awaiting)}</span>
           </span>
           <span>
-            {t('visits.state.waiting')} <span className="num">{waiting}</span>
+            {t('visits.state.waiting')} <span className="num">{count(waiting)}</span>
           </span>
           <span>
-            {t('visits.state.noShow')} <span className="num">{noShow}</span>
+            {t('visits.state.noShow')} <span className="num">{count(noShow)}</span>
           </span>
         </div>
         <span className="grow" />
@@ -247,7 +237,7 @@ export default async function VisitsPage({
 
         {visits.map((visit) => (
           <div className="rw" key={visit.id}>
-            <span className="tm num">{clock(visit.starts_at, locale)}</span>
+            <span className="tm num">{clock(visit.starts_at)}</span>
             <div className="pt">
               <span className="av">{(visit.patient_name ?? '؟').slice(0, 1)}</span>
               <div>
@@ -271,7 +261,7 @@ export default async function VisitsPage({
                   the line says so instead of passing the price off as the balance. */}
               <div className="mn-row">
                 <span>{t('visits.money.price')}</span>
-                <b className="num">{moneyOf(visit.price_minor, currency, locale)}</b>
+                <b className="num">{money(visit.price_minor, currency)}</b>
               </div>
               <div className={dueOf(visit) === null ? 'mn-row quiet' : 'mn-row'}>
                 <span>{t('visits.money.dueLabel')}</span>
@@ -280,7 +270,7 @@ export default async function VisitsPage({
                 ) : (
                   <b className="num">
                     {(dueOf(visit) ?? 0) > 0
-                      ? moneyOf(dueOf(visit) ?? 0, currency, locale)
+                      ? money(dueOf(visit) ?? 0, currency)
                       : t('visits.money.paid')}
                   </b>
                 )}
@@ -295,17 +285,17 @@ export default async function VisitsPage({
           <div className="sums">
             <span>
               {t('visits.footer.collected')}{' '}
-              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : moneyOf(collected, currency, locale)}</b>
+              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : money(collected, currency)}</b>
             </span>
             <span className="sep" />
             <span>
               {t('visits.footer.remaining')}{' '}
-              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : moneyOf(remaining, currency, locale)}</b>
+              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : money(remaining, currency)}</b>
             </span>
             <span className="sep" />
             <span>
               {t('visits.footer.total')}{' '}
-              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : moneyOf(collected + remaining, currency, locale)}</b>
+              <b className="num">{unknown === visits.length && visits.length > 0 ? '—' : money(collected + remaining, currency)}</b>
             </span>
             {unknown > 0 && (
               <span className="note">{t('visits.footer.unknown', { count: unknown })}</span>

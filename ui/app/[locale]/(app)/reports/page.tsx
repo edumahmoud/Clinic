@@ -4,6 +4,7 @@ import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
+import { count } from '@/lib/format';
 
 type AppointmentsReport = {
   totals: { appointments: number; by_status: Record<string, number>; by_payment_state: Record<string, number> };
@@ -83,19 +84,19 @@ export default async function ReportsPage({
             <div className="kpis">
               <div className="kpi">
                 <span>{t('reports.figures.appointments')}</span>
-                <b className="num">{report.totals.appointments}</b>
+                <b className="num">{count(report.totals.appointments)}</b>
               </div>
               <div className="kpi">
                 <span>{t('reports.figures.confirmed')}</span>
-                <b className="num">{report.totals.by_status.confirmed ?? 0}</b>
+                <b className="num">{count(report.totals.by_status.confirmed ?? 0)}</b>
               </div>
               <div className="kpi">
                 <span>{t('reports.figures.rescheduled')}</span>
-                <b className="num">{report.totals.by_status.rescheduled ?? 0}</b>
+                <b className="num">{count(report.totals.by_status.rescheduled ?? 0)}</b>
               </div>
               <div className="kpi">
                 <span>{t('reports.figures.unpaid')}</span>
-                <b className="num">{report.totals.by_payment_state.unpaid ?? 0}</b>
+                <b className="num">{count(report.totals.by_payment_state.unpaid ?? 0)}</b>
               </div>
             </div>
 
@@ -105,10 +106,10 @@ export default async function ReportsPage({
                 <span>{t('reports.columns.count')}</span>
               </div>
               {days.length === 0 && <div className="empty">{t('reports.empty')}</div>}
-              {days.map(([date, count]) => (
+              {days.map(([date, count_of]) => (
                 <div className="rw rw-2" key={date}>
                   <b className="ltr">{date}</b>
-                  <span className="num">{count}</span>
+                  <span className="num">{count_of}</span>
                 </div>
               ))}
             </div>
@@ -143,11 +144,11 @@ export default async function ReportsPage({
             <div className="kpis">
               <div className="kpi">
                 <span>{t('reports.figures.total')}</span>
-                <b className="num">{report.counts.total}</b>
+                <b className="num">{count(report.counts.total)}</b>
               </div>
               <div className="kpi">
                 <span>{t('reports.figures.completed')}</span>
-                <b className="num">{report.counts.completed}</b>
+                <b className="num">{count(report.counts.completed)}</b>
               </div>
               <div className="kpi">
                 <span>{t('reports.figures.noShowRate')}</span>

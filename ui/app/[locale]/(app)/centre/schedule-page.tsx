@@ -4,17 +4,10 @@ import { ScheduleEditor } from '@/components/schedule-editor';
 import { api } from '@/lib/api';
 import { translator, type Locale } from '@/lib/i18n';
 import type { Offering, OfferingCatalogue } from '@/lib/types';
+import { dateTime } from '@/lib/format';
 
 type Leave = { id: string; starts_at: string; ends_at: string; reason?: string | null };
 
-const when = (stamp: string, locale: Locale): string =>
-  new Date(stamp.replace(' ', 'T')).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  });
 
 /**
  * One offering's week, and the days it is closed.
@@ -78,8 +71,8 @@ export async function Schedule({
             {leaves.map((leave) => (
               <div className="rw rw-3" key={leave.id}>
                 <b>{leave.reason ?? t('schedule.leave')}</b>
-                <span className="ltr">{when(leave.starts_at, locale)}</span>
-                <span className="ltr">{when(leave.ends_at, locale)}</span>
+                <span className="ltr">{dateTime(leave.starts_at, locale)}</span>
+                <span className="ltr">{dateTime(leave.ends_at, locale)}</span>
               </div>
             ))}
           </div>

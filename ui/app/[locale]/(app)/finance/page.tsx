@@ -6,11 +6,8 @@ import { api, ApiError } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
 import { isLocale, translator, type Locale, type Translate } from '@/lib/i18n';
 import type { Visit, VisitPage } from '@/lib/types';
+import { count, money } from '@/lib/format';
 
-const money = (minor: number, currency: string, locale: Locale): string =>
-  (minor / 100).toLocaleString(locale === 'ar' ? 'ar-EG' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) +
-  ' ' +
-  currency;
 
 const today = (): string => new Date().toISOString().slice(0, 10);
 
@@ -33,7 +30,7 @@ const Table = ({ visits, locale, t, currency }: { visits: Visit[]; locale: Local
           <span className="sub ltr">{visit.booking_reference ?? ''}</span>
         </div>
         <span>{visit.service_name ?? '—'}</span>
-        <span className="num">{money(visit.price_minor, currency, locale)}</span>
+        <span className="num">{money(visit.price_minor, currency)}</span>
         <span>{visit.payment_state === null || visit.payment_state === undefined ? t('finance.state.unbilled') : t(`finance.state.${visit.payment_state}`)}</span>
       </div>
     ))}
@@ -114,15 +111,15 @@ export default async function FinancePage({
       <div className="kpis">
         <div className="kpi">
           <span>{t('finance.figures.visits')}</span>
-          <b className="num">{page.meta.total}</b>
+          <b className="num">{count(page.meta.total)}</b>
         </div>
         <div className="kpi">
           <span>{t('finance.figures.priced')}</span>
-          <b className="num">{money(priced, currency, locale)}</b>
+          <b className="num">{money(priced, currency)}</b>
         </div>
         <div className="kpi">
           <span>{t('finance.figures.unbilled')}</span>
-          <b className="num">{unbilled}</b>
+          <b className="num">{count(unbilled)}</b>
         </div>
       </div>
 
@@ -138,7 +135,7 @@ export default async function FinancePage({
               <b>{visit.patient_name ?? '—'}</b>
               <span className="sub ltr">{visit.booking_reference ?? ''}</span>
             </Link>
-            <span className="num">{money(visit.price_minor, currency, locale)}</span>
+            <span className="num">{money(visit.price_minor, currency)}</span>
           </div>
         ))}
       </div>
