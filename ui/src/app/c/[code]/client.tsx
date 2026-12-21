@@ -12,6 +12,7 @@ import { signInFailure } from "@/lib/sign-in-message";
 interface CentreFace {
   id: string;
   name_ar: string | null;
+  slogan: string | null;
   name_en: string | null;
   display_name: string;
   color: string | null;
@@ -140,7 +141,11 @@ export default function CentreSignIn({ code }: { code: string }) {
           )}
           <div className="text-start">
             <p className="text-[17px] font-bold leading-tight text-[#0b2321]">{name}</p>
-            <p className="text-[11.5px] text-[#77837d]">دخول فريق المركز</p>
+            {centre?.slogan === null || centre?.slogan === undefined ? (
+              <p className="text-[11.5px] text-[#77837d]">دخول فريق المركز</p>
+            ) : (
+              <p className="text-[11.5px] text-[#77837d]">{centre.slogan}</p>
+            )}
           </div>
         </div>
 

@@ -26,7 +26,7 @@ final class CentreController extends Controller
         $row = DB::table('providers')
             ->where('public_code', $clean)
             ->orWhere('id', $code)
-            ->first(['id', 'public_code', 'name_ar', 'name_en', 'display_name', 'brand_color', 'logo_path', 'status']);
+            ->first(['id', 'public_code', 'name_ar', 'name_en', 'display_name', 'brand_color', 'logo_path', 'status', 'slogan']);
 
         if ($row === null) {
             return response()->json(['message' => 'centre_not_found'], 404);
@@ -41,6 +41,7 @@ final class CentreController extends Controller
             'name_en' => $row->name_en === null ? null : (string) $row->name_en,
             'display_name' => (string) $row->display_name,
             'color' => $row->brand_color === null ? null : (string) $row->brand_color,
+            'slogan' => $row->slogan === null ? null : (string) $row->slogan,
             'status' => (string) $row->status,
             'logo_url' => $row->logo_path === null ? null : '/api/v1/providers/'.$id.'/logo',
         ]);

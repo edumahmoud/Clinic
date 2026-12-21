@@ -34,6 +34,7 @@ export default function SettingsPage() {
   const [address, setAddress] = useState("");
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
+  const [slogan, setSlogan] = useState("");
   const [brand, setBrand] = useState("var(--brand)");
   const [busy, setBusy] = useState(false);
 
@@ -45,6 +46,7 @@ export default function SettingsPage() {
     setAddress(centre.address ?? "");
     setNameAr(centre.nameAr ?? "");
     setNameEn(centre.nameEn ?? "");
+    setSlogan(centre.slogan ?? "");
     setBrand(centre.brandColour ?? "var(--brand)");
   }, [centre]);
 
@@ -65,6 +67,7 @@ export default function SettingsPage() {
         address: address.trim() === "" ? null : address.trim(),
         name_ar: nameAr.trim() === "" ? null : nameAr.trim(),
         name_en: nameEn.trim() === "" ? null : nameEn.trim(),
+        slogan: slogan.trim(),
         brand_color: brand,
       });
       toast("تم الحفظ", "حدّث الخادم بيانات المركز.", "success");
@@ -124,6 +127,18 @@ export default function SettingsPage() {
                   />
                 </label>
               </div>
+
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">سطر تعريفي تحت الاسم</span>
+                <input
+                  value={slogan}
+                  onChange={(event) => setSlogan(event.target.value)}
+                  maxLength={160}
+                  placeholder="يظهر تحت اسم المركز في الترويسة"
+                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
+                />
+                <span className="mt-1 block text-[11px] text-[#9aa59f]">اتركه فارغًا ليختفي السطر من الترويسة.</span>
+              </label>
 
               <div>
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">

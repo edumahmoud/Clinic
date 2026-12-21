@@ -76,6 +76,9 @@ final class ProviderController extends Controller
             'name_ar' => ['sometimes', 'nullable', 'string', 'max:255'],
             'name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
             'brand_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            // The line under the name. An empty string is a decision to have none, so it
+            // clears the column instead of being ignored.
+            'slogan' => ['sometimes', 'nullable', 'string', 'max:160'],
         ]);
 
         $change = [
@@ -91,6 +94,12 @@ final class ProviderController extends Controller
             if (is_string($value) && trim($value) !== '') {
                 $change[$identity] = trim($value);
             }
+        }
+
+        if (array_key_exists('slogan', $data)) {
+            $slogan = $data['slogan'];
+
+            $change['slogan'] = is_string($slogan) && trim($slogan) !== '' ? trim($slogan) : null;
         }
 
         if (array_key_exists('reminder_hours', $data)) {
@@ -109,6 +118,9 @@ final class ProviderController extends Controller
             'display_name' => $change['display_name'],
             'phone' => $change['phone'],
             'address' => $change['address'],
+            'slogan' => array_key_exists('slogan', $change)
+                ? $change['slogan']
+                : (DB::table('providers')->where('id', $provider)->value('slogan')),
             'reminder_hours' => array_key_exists('reminder_hours', $change)
                 ? self::reminderHours($change['reminder_hours'])
                 : self::reminderHours(DB::table('providers')->where('id', $provider)->value('reminder_hours')),
@@ -144,6 +156,9 @@ final class ProviderController extends Controller
                 'name_ar' => $row['name_ar'] ?? null,
                 'name_en' => $row['name_en'] ?? null,
                 'brand_color' => $row['brand_color'] ?? null,
+                // The line under the centre's name: null when it has none, so a surface
+                // draws nothing rather than an empty line of padding.
+                'slogan' => $row['slogan'] ?? null,
                 'has_logo' => ($row['logo_path'] ?? null) !== null && $row['logo_path'] !== '',
                 // The currency the centre bills in. Every amount its screens print is said
                 // in this one, so a centre that bills in riyals never reads a pound sign.

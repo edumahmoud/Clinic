@@ -606,14 +606,39 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[11px] font-bold text-[var(--brand-on)]">
                   <ShieldCheck size={14} />
                 </span>
-              ) : branding.logoUrl === null ? (
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[10.5px] font-bold text-[var(--brand-on)]">
-                  {centreMark(branding.name)}
-                </span>
               ) : (
-                <img src={branding.logoUrl} alt={branding.name ?? ""} className="size-7 shrink-0 rounded-lg bg-white object-contain" />
+                <>
+                  {/* The mark is the logo the centre uploaded. The letters are only what
+                      stands in when there is no logo, or the file will not load. */}
+                  {branding.logoUrl === null ? null : (
+                    <img
+                      src={branding.logoUrl}
+                      alt={branding.name ?? ""}
+                      className="size-7 shrink-0 rounded-lg bg-white object-contain ring-1 ring-black/5"
+                      onError={(event) => {
+                        event.currentTarget.style.display = "none";
+                        const fallback = event.currentTarget.nextElementSibling;
+
+                        if (fallback instanceof HTMLElement) fallback.style.display = "grid";
+                      }}
+                    />
+                  )}
+                  <span
+                    className="size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[10.5px] font-bold text-[var(--brand-on)]"
+                    style={branding.logoUrl === null ? undefined : { display: "none" }}
+                  >
+                    {centreMark(branding.name)}
+                  </span>
+                </>
               )}
-              <span className="truncate text-[13px] font-bold text-[#0b2321]">{branding.name ?? ""}</span>
+              <span className="min-w-0 leading-tight">
+                <span className="block truncate text-[13px] font-bold text-[#0b2321]">{branding.name ?? ""}</span>
+                {/* The line the centre wrote about itself. A centre that wrote none has no
+                    line, and the row keeps its height either way. */}
+                {branding.slogan === null ? null : (
+                  <span className="hidden truncate text-[10.5px] font-medium text-[#7c8a84] sm:block">{branding.slogan}</span>
+                )}
+              </span>
             </Link>
 
             {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") && branches.length > 0 ? (

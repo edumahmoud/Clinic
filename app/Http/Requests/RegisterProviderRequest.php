@@ -45,6 +45,9 @@ final class RegisterProviderRequest extends FormRequest
             'display_name' => ['required', 'string', 'max:255'],
             'name_ar' => ['sometimes', 'nullable', 'string', 'max:255'],
             'name_en' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // One line under the name: long enough for a sentence, short enough that it
+            // never wraps in the header it is drawn in.
+            'slogan' => ['sometimes', 'nullable', 'string', 'max:160'],
             'brand_color' => ['sometimes', 'nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'country_code' => ['sometimes', 'string', 'size:2'],
             'default_currency' => ['sometimes', 'string', 'size:3'],

@@ -17,7 +17,7 @@ use Illuminate\Support\Str;
 final class ProviderOnboarding
 {
     /**
-     * @param  array{provider_type: string, legal_name: string, display_name: string, name_ar?: string|null, name_en?: string|null, brand_color?: string|null, country_code?: string, default_currency?: string}  $attributes
+     * @param  array{provider_type: string, legal_name: string, display_name: string, name_ar?: string|null, name_en?: string|null, slogan?: string|null, brand_color?: string|null, country_code?: string, default_currency?: string}  $attributes
      */
     public function register(string $userId, array $attributes): string
     {
@@ -33,6 +33,9 @@ final class ProviderOnboarding
                 'display_name' => $attributes['display_name'],
                 'name_ar' => $attributes['name_ar'] ?? $attributes['display_name'],
                 'name_en' => $attributes['name_en'] ?? $attributes['display_name'],
+                'slogan' => isset($attributes['slogan']) && trim((string) $attributes['slogan']) !== ''
+                    ? trim((string) $attributes['slogan'])
+                    : null,
                 'brand_color' => $attributes['brand_color'] ?? '#2d9189',
                 'country_code' => $attributes['country_code'] ?? 'EG',
                 'default_currency' => $attributes['default_currency'] ?? 'EGP',

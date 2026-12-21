@@ -27,7 +27,7 @@ final class ProviderOnboardingController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        /** @var array{provider_type: string, legal_name: string, display_name: string, country_code?: string, default_currency?: string} $attributes */
+        /** @var array{provider_type: string, legal_name: string, display_name: string, name_ar?: string|null, name_en?: string|null, slogan?: string|null, brand_color?: string|null, country_code?: string, default_currency?: string} $attributes */
         $attributes = $request->validated();
 
         $providerId = $this->onboarding->register($user->id, $attributes);

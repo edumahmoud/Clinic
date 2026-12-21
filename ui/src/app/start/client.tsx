@@ -23,6 +23,7 @@ export default function StartClient() {
   const [displayName, setDisplayName] = useState("");
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
+  const [slogan, setSlogan] = useState("");
   const [colour, setColour] = useState("#2d9189");
   const [logo, setLogo] = useState<File | null>(null);
   const [country, setCountry] = useState("EG");
@@ -44,6 +45,7 @@ export default function StartClient() {
         display_name: displayName.trim(),
         name_ar: nameAr.trim() === "" ? undefined : nameAr.trim(),
         name_en: nameEn.trim() === "" ? undefined : nameEn.trim(),
+        slogan: slogan.trim() === "" ? undefined : slogan.trim(),
         brand_color: colour,
         country_code: country,
         default_currency: currency,
@@ -158,6 +160,21 @@ export default function StartClient() {
               onChange={(event) => setNameEn(event.target.value)}
             />
           </div>
+        </div>
+
+        <div>
+          <label className="label" htmlFor="slogan">
+            سطر تعريفي تحت الاسم
+          </label>
+          <input
+            id="slogan"
+            className="input"
+            maxLength={160}
+            placeholder="مثال: عيادة متخصصة في تقويم الأسنان"
+            value={slogan}
+            onChange={(event) => setSlogan(event.target.value)}
+          />
+          <p className="mt-1.5 text-[11.5px] text-[#7c8a84]">يظهر تحت اسم المركز في الترويسة. اتركه فارغًا إن لم ترد سطرًا.</p>
         </div>
 
         <div>

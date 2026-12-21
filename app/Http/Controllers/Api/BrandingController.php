@@ -24,7 +24,7 @@ final class BrandingController extends Controller
             ->whereIn('status', ['active', 'pending'])
             ->orderByRaw("case when status = 'active' then 0 else 1 end")
             ->orderBy('created_at')
-            ->first(['id', 'name_ar', 'name_en', 'display_name', 'brand_color', 'logo_path']);
+            ->first(['id', 'name_ar', 'name_en', 'display_name', 'brand_color', 'logo_path', 'slogan']);
 
         if ($row === null) {
             return response()->json([
@@ -33,6 +33,7 @@ final class BrandingController extends Controller
                 'name_en' => null,
                 'color' => null,
                 'logo_url' => null,
+                'slogan' => null,
             ]);
         }
 
@@ -44,6 +45,7 @@ final class BrandingController extends Controller
             'name_en' => $row->name_en === null ? null : (string) $row->name_en,
             'display_name' => (string) $row->display_name,
             'color' => $row->brand_color === null ? null : (string) $row->brand_color,
+            'slogan' => $row->slogan === null ? null : (string) $row->slogan,
             // Versioned by the bytes, so a changed logo is a changed address.
             'logo_url' => $row->logo_path === null ? null : url('/api/v1/providers/'.$id.'/logo'),
         ]);
