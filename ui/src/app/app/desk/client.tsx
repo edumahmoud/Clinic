@@ -19,9 +19,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Avatar, PageHeader, SearchInput, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
+import { useCentreBranding } from "@/lib/centre";
 import { RecordMoney } from "@/components/money";
 import { canCollect } from "@/lib/permissions";
-import { money, time12, todayLabel } from "@/lib/format";
+import { centreMark, money, time12, todayLabel } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 import { transition, useTodayVisits, type Visit } from "@/lib/visits";
 
@@ -36,6 +37,7 @@ const FILTERS: { id: "all" | AppointmentStatus; label: string }[] = [
 
 export default function DeskPage() {
   const { profile, branchId, providerId, providerName } = useSession();
+  const { branding } = useCentreBranding(providerId);
   const { toast } = useToast();
   const [filter, setFilter] = useState<"all" | AppointmentStatus>("all");
   const [query, setQuery] = useState("");
@@ -118,6 +120,23 @@ export default function DeskPage() {
 
   return (
     <div className="page-enter">
+      {/* On paper the sheet carries the centre's own head: its logo, its name, the day and
+          the branch, because a printed queue with no institution on it is a loose page. */}
+      <div className="mb-4 hidden items-center gap-3 border-b border-[#d8ded8] pb-3 print:flex">
+        {branding.logoUrl === null ? (
+          <span className="grid size-11 place-items-center rounded-xl border border-[#c9d3cc] text-[13px] font-bold text-[#0b2321]">
+            {centreMark(branding.name)}
+          </span>
+        ) : (
+          <img src={branding.logoUrl} alt={branding.name ?? ""} className="size-11 rounded-xl object-contain" />
+        )}
+        <div>
+          <p className="text-[15px] font-bold text-[#0b2321]">{branding.name ?? ""}</p>
+          <p className="text-[11px] text-[#5c6a64]">
+            {todayLabel()} · {scoped[0]?.branchName ?? ""}
+          </p>
+        </div>
+      </div>
       <PageHeader
         eyebrow="مكتب الاستقبال"
         title={`طابور ${scoped[0]?.branchName ?? (branchId === "" ? "الفرع" : branchName(branchId))}`}

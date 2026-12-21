@@ -11,6 +11,9 @@ const HEX = /^#?([0-9a-fA-F]{6})$/;
 
 export interface Ramp {
   base: string;
+  secondary: string;
+  secondarySoft: string;
+  secondaryOn: string;
   dark: string;
   deep: string;
   soft: string;
@@ -68,6 +71,75 @@ const contrast = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Ma
  * enough for it (4.5:1), the ink where it is not, so a pale yellow centre gets dark text on
  * its buttons instead of white on white.
  */
+const toHsl = ([r, g, b]: [number, number, number]): [number, number, number] => {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const lightness = (max + min) / 2;
+  const delta = max - min;
+
+  if (delta === 0) return [0, 0, lightness];
+
+  const saturation = delta / (1 - Math.abs(2 * lightness - 1));
+  let hue: number;
+
+  if (max === rn) hue = ((gn - bn) / delta) % 6;
+  else if (max === gn) hue = (bn - rn) / delta + 2;
+  else hue = (rn - gn) / delta + 4;
+
+  return [(hue * 60 + 360) % 360, saturation, lightness];
+};
+
+const fromHsl = (h: number, s: number, l: number): [number, number, number] => {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] =
+    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+};
+
+const relative = (rgb: [number, number, number]): number => luminance(rgb);
+
+/**
+ * A second colour, from the first.
+ *
+ * The centre picks one colour; a palette needs two that belong together. The second is the
+ * first rotated far enough round the wheel to be a different colour rather than a lighter
+ * one (165 degrees, so a green centre gets a warm plum and a blue centre a warm coral),
+ * then pushed darker or lighter until it stands away from the page it sits on and from the
+ * centre's own colour - a secondary that cannot be told apart is decoration, not a second
+ * colour.
+ */
+function secondaryFor(rgb: [number, number, number], baseLuminance: number): {
+  colour: [number, number, number];
+  hex: string;
+} {
+  const [hue, saturation] = toHsl(rgb);
+  const page = luminance([245, 247, 243]);
+  const wanted = Math.min(0.85, Math.max(0.45, saturation));
+
+  for (const shift of [165, 195, 150, 210, 180]) {
+    for (const lightness of [0.42, 0.36, 0.5, 0.3, 0.56, 0.62]) {
+      const candidate = fromHsl((hue + shift) % 360, wanted, lightness);
+      const luminanceOfCandidate = relative(candidate);
+      const againstPage = contrast(luminanceOfCandidate, page);
+      const againstBase = contrast(luminanceOfCandidate, baseLuminance);
+
+      if (againstPage >= 3 && againstBase >= 1.6) {
+        return { colour: candidate, hex: hex(candidate[0], candidate[1], candidate[2]) };
+      }
+    }
+  }
+
+  const fallback = fromHsl((hue + 165) % 360, wanted, 0.4);
+
+  return { colour: fallback, hex: hex(fallback[0], fallback[1], fallback[2]) };
+}
+
 export function rampFor(colour: string | null | undefined): Ramp {
   const rgb = parse(typeof colour === "string" ? colour : "") ?? [14, 94, 87];
   const base = hex(rgb[0], rgb[1], rgb[2]);
@@ -75,8 +147,14 @@ export function rampFor(colour: string | null | undefined): Ramp {
   const whiteContrast = contrast(baseLuminance, 1);
   const inkContrast = contrast(baseLuminance, luminance([11, 35, 33]));
 
+  const second = secondaryFor(rgb, baseLuminance);
+  const secondLuminance = relative(second.colour);
+
   return {
     base,
+    secondary: second.hex,
+    secondarySoft: mix(second.colour, -0.88),
+    secondaryOn: contrast(secondLuminance, 1) >= 4.5 ? "#ffffff" : "#0b2321",
     dark: mix(rgb, 0.22),
     deep: mix(rgb, 0.62),
     soft: mix(rgb, -0.9),
@@ -94,6 +172,10 @@ export function brandVariables(colour: string | null | undefined): Record<string
 
   return {
     "--brand": ramp.base,
+    "--color-secondary": ramp.secondary,
+    "--secondary": ramp.secondary,
+    "--secondary-soft": ramp.secondarySoft,
+    "--secondary-on": ramp.secondaryOn,
     "--brand-dark": ramp.dark,
     "--brand-deep": ramp.deep,
     "--brand-soft": ramp.soft,

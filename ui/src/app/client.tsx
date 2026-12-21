@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useSession } from "@/components/session";
 import { BrandMark } from "@/components/door";
 import { PHONE_KEY } from "@/lib/onboarding-key";
+import { signInFailure } from "@/lib/sign-in-message";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -83,21 +84,7 @@ export default function LoginPage() {
 
     if (!answer.ok) {
       setSubmitting(false);
-      setFailure(
-        answer.reason === "account_not_found"
-          ? "لا يوجد حساب بهذا البريد الإلكتروني."
-          : answer.reason === "bad_password"
-            ? "كلمة المرور غير صحيحة."
-            : answer.reason === "credentials"
-              ? "البريد أو كلمة المرور غير صحيحة."
-              : answer.reason === "throttled"
-            ? "محاولات كثيرة. انتظر قليلًا ثم حاول مرة أخرى."
-            : answer.reason === "inactive"
-              ? "هذا الحساب غير نشط."
-              : answer.reason === "patient_app_only"
-                ? "حساب المريض يُفتح من تطبيق ClinicFlow فقط، لا من الويب."
-                : "تعذّر الوصول إلى الخادم. حاول مرة أخرى.",
-      );
+      setFailure(signInFailure(answer.reason));
 
       return;
     }

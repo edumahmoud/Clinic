@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../src", import.meta.url));
 
 const DEMO_MARKERS = ["nileclinic", "حسام الدين", "سارة عبد الرحمن", "منى عبد العزيز", "كريم فؤاد", "TODAY_LABEL", "2026-12-21"];
-const PLATFORM_NAME_FILES = ["app/client.tsx", "components/door.tsx", "app/api/session/route.ts"];
+const PLATFORM_NAME_FILES = ["app/client.tsx", "components/door.tsx", "app/api/session/route.ts", "app/c/[code]/page.tsx", "lib/sign-in-message.ts"];
 const CURRENCY_GLYPHS = ["ج.م", "ر.س", "د.إ"];
 
 function sources(dir = root) {

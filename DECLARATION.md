@@ -429,3 +429,30 @@ gap is written below.
   the tab icon. The API serves the logo on its own origin and the browser talks to this
   app's origin, so the bytes come through the proxy that carries the session; a logo that
   will not load falls back to the letters instead of a broken image.
+
+## The centre's second colour, its own door, and its printed head
+
+- **A second colour from the first.** `ui/src/lib/palette.ts` rotates the centre's colour
+  165° round the wheel and pushes the result until it stands away from both the page and
+  the centre's own colour (3:1 against the page, 1.6:1 against the base), then exposes it
+  as `--color-secondary` with a soft tint and a readable on-colour. It is a token, not a
+  value in a screen: the appointment sparkline and the `.chip-secondary` class read it.
+- **The centre's own sign-in page: `/c/{code}`.** `providers.public_code` is a short code
+  (migration `2026_12_21_000069`, backfilled from the id for existing centres), and
+  `GET /api/v1/centres/{code}` answers the centre's face - name, colour, logo, status - to
+  somebody who is not signed in, with nothing about its patients, staff or money. The page
+  draws that face and posts to the same session route the deployment's door uses, so
+  onboarding, setup and the workspace behave identically. An id still resolves, so links
+  built before codes existed keep working.
+- **The printed sheet carries the centre.** The desk's print view opens with the centre's
+  logo, its name, the day and the branch, drawn only on paper.
+- **The sidebar** is one shape: no header block (the centre's name is in the top bar), a
+  flat list with the icon on the reading side, faint group headings, and the active item on
+  a lighter panel of the centre's colour. The centre's mark lives in the tab icon and the
+  mobile top bar, not in the panel.
+
+**Still open**
+
+- The mobile drawer lists the items without the group headings the desktop panel shows.
+- The logo on the deployment's own sign-in page (`/`) still comes from the deployment, not
+  from a centre: a centre's door is `/c/{code}`.

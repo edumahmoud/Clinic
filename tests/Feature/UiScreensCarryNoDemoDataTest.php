@@ -42,6 +42,8 @@ final class UiScreensCarryNoDemoDataTest extends TestCase
         'app/client.tsx',
         'components/door.tsx',
         'app/api/session/route.ts',
+        'app/c/[code]/page.tsx',
+        'lib/sign-in-message.ts',
     ];
 
     /**

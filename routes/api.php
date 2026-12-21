@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\BrandingController;
 use App\Http\Controllers\Api\CatalogueController;
+use App\Http\Controllers\Api\CentreController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
@@ -149,6 +150,12 @@ Route::prefix('v1')->group(function (): void {
     // The centre's logo: one public URL, versioned by the bytes, so every surface that
     // draws the logo draws the current one.
     // The centre this deployment serves, for the sign-in page before anyone is signed in.
+    // One centre by its public code, for its own sign-in page: `/c/{code}` draws the
+    // centre's face to somebody who is not signed in yet.
+    Route::get('centres/{code}', [CentreController::class, 'show'])
+        ->middleware('throttle:120,1')
+        ->name('centres.show');
+
     Route::get('branding', [BrandingController::class, 'show'])
         ->middleware('throttle:120,1')
         ->name('branding.show');

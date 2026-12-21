@@ -330,7 +330,7 @@ export default function DashboardPage() {
               </span>
             </div>
             <div className="mt-4 flex gap-2">
-              <MiniSpark values={weekSeries} color="var(--brand)" width={120} />
+              <MiniSpark values={weekSeries} color="var(--secondary)" width={120} />
               <span className="hidden self-end text-[10.5px] text-[#9aa59f] sm:inline">آخر 7 أيام</span>
             </div>
           </div>

@@ -299,14 +299,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { branding } = useCentreBranding(providerId);
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
-  // Two shapes of the same panel, so the manager can pick the one he wants before either
-  // ships: `?nav=b` draws the card, the default draws the flat list. Nothing else differs.
-  const [variant, setVariant] = useState<"a" | "b">("a");
-  useEffect(() => {
-    const asked = new URLSearchParams(window.location.search).get("nav");
-    if (asked === "b") setVariant("b");
-  }, []);
-  const card = variant === "b";
   // The branch the session is working in, by the name the API gave with the membership:
   // an id is not a name, and a screen that prints one has told nobody anything.
   const branchLabel =
@@ -419,56 +411,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           platform ? "accent-violet" : ""
         }`}
       >
-        {card ? (
-          <div className="rounded-3xl border border-white/10 bg-white/[.07] p-4">
-            <Brand
-              platform={isPlatformRole}
-              name={isPlatformRole ? "المنصة" : branding.name}
-              logoUrl={isPlatformRole ? null : branding.logoUrl}
-              subtitle=""
-            />
-            <div className="mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5 text-[11px] text-[#b9d2cb]">
-              <Building2 size={12} className="shrink-0" />
-              <span className="min-w-0 flex-1 truncate text-start">{branchLabel === "" ? "بلا فرع محدّد" : branchLabel}</span>
-              <span className="size-1.5 shrink-0 rounded-full bg-[#8ee6d1]" title="المركز نشط" />
-            </div>
-          </div>
-        ) : (
-          <div className="px-1">
-            <Brand
-              platform={isPlatformRole}
-              name={isPlatformRole ? "المنصة" : branding.name}
-              logoUrl={isPlatformRole ? null : branding.logoUrl}
-              subtitle=""
-            />
-            <div className="mt-3 flex items-center gap-1.5 px-1 text-[11px] text-[#a9c4bd]">
-              <Building2 size={12} className="shrink-0" />
-              <span className="min-w-0 flex-1 truncate text-start">{branchLabel === "" ? "بلا فرع محدّد" : branchLabel}</span>
-              <span className="size-1.5 shrink-0 rounded-full bg-[#8ee6d1]" title="المركز نشط" />
-            </div>
-          </div>
-        )}
-        <div className={card ? "mt-3" : "mt-2"}>
-          {isPlatformRole ? (
-            <div className="rounded-2xl border border-white/10 bg-white/[.07] p-3.5">
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-xl bg-white/10 text-[#8ee6d1]">
-                  <ShieldCheck size={20} />
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-bold text-white">سلطة المنصة</p>
-                  <p className="mt-0.5 text-[11px] text-[#9dbcb5]">صلاحيات على مستوى المنصة</p>
-                </div>
-              </div>
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-[#9dbcb5]">
-                <span className="size-1.5 rounded-full bg-[#7fe0c8]" />
-                جلسة إدارية نشطة · {profile.name}
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        <nav className="mt-5 flex-1">
+        <nav className="mt-1 flex-1">
           {isPlatformRole ? (
             <div className="space-y-1">
               {PLATFORM_NAV.map((item) => {
@@ -497,7 +440,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 if (items.length === 0) return null;
                 return (
                   <div key={group}>
-                    <p className="mb-1.5 px-3 text-[10.5px] font-bold tracking-[.08em] text-[#7f9c94]">{config.label}</p>
+                    <p className="mb-1.5 px-3 text-[10px] font-semibold tracking-[.06em] text-[#7f9c94]/80">{config.label}</p>
                     <div className="space-y-0.5">
                       {items.map((item) => {
                         const Icon = NAV_ICONS[item.key];
@@ -508,13 +451,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                           <Link
                             key={item.key}
                             href={item.href}
-                            className={`group flex items-center gap-3 text-[13.5px] font-semibold transition ${
-                              card
-                                ? `mx-1 rounded-full px-3 py-2.5 ${active ? "bg-white/[.16] text-white" : "text-[#a9c4bd] hover:bg-white/[.07] hover:text-white"}`
-                                : `rounded-lg border-s-2 px-3 py-2.5 ${active ? "border-[#8ee6d1] bg-white/[.10] text-white" : "border-transparent text-[#a9c4bd] hover:border-white/20 hover:bg-white/[.05] hover:text-white"}`
+                            className={`group flex items-center gap-3 rounded-lg border-s-2 px-3 py-2.5 text-[13.5px] font-semibold transition ${
+                              active
+                                ? "border-[#8ee6d1] bg-white/[.14] text-white"
+                                : "border-transparent text-[#a9c4bd] hover:border-white/20 hover:bg-white/[.05] hover:text-white"
                             }`}
                           >
-                            <span className={`grid size-8 place-items-center transition ${card ? "rounded-full" : "rounded-lg"} ${active ? "bg-[#8ee6d1]/20 text-[#8ee6d1]" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
+                            <span className={`grid size-8 place-items-center rounded-lg transition ${active ? "bg-white/[.14] text-white" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
                               <Icon size={17} strokeWidth={2} />
                             </span>
                             <span className="flex-1">{item.label}</span>
@@ -585,13 +528,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             mobileOpen ? "translate-x-0" : "translate-x-full"
           }`}
         >
-          <div className={`mb-5 flex items-center justify-between ${card ? "rounded-3xl border border-white/10 bg-white/[.07] p-3" : ""}`}>
-            <Brand
-              platform={isPlatformRole}
-              name={isPlatformRole ? "المنصة" : branding.name}
-              logoUrl={isPlatformRole ? null : branding.logoUrl}
-              subtitle=""
-            />
+          <div className="mb-3 flex justify-start">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -615,7 +552,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 const Icon = NAV_ICONS[item.key];
                 const active = item.key === "dashboard" ? pathname === "/app" : pathname.startsWith(item.href);
                 return (
-                  <Link key={item.key} href={item.href} className={`mb-1 flex items-center gap-3 px-3 py-3 text-[14px] font-semibold ${card ? "rounded-full" : "rounded-lg border-s-2"} ${active ? "bg-white/[.13] text-white" : "text-[#a9c4bd]"} ${card || active ? "" : "border-transparent"}`}>
+                  <Link key={item.key} href={item.href} className={`mb-1 flex items-center gap-3 rounded-lg border-s-2 px-3 py-3 text-[14px] font-semibold ${active ? "border-[#8ee6d1] bg-white/[.13] text-white" : "border-transparent text-[#a9c4bd]"}`}>
                     <Icon size={18} /> {item.label}
                   </Link>
                 );

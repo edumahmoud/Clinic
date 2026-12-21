@@ -7,6 +7,7 @@
   --color-muted: #66736d;
   --color-line: #e6ebe6;
   --color-brand: #0e5e57;
+  --color-secondary: #8a4dbe;
   --color-brand-dark: #0a4640;
   --color-brand-soft: #e6f4ef;
   --color-mint: #c9eee4;
@@ -24,6 +25,9 @@
   --muted: #66736d;
   --line: #e6ebe6;
   --brand: #0e5e57;
+  --secondary: #8a4dbe;
+  --secondary-soft: #f3eefb;
+  --secondary-on: #ffffff;
   --brand-dark: #0a4640;
   --brand-deep: #082a27;
   --brand-soft: #e6f4ef;
@@ -267,6 +271,15 @@ body {
     radial-gradient(900px 500px at 0% 0%, color-mix(in srgb, var(--brand) 45%, transparent), transparent 60%),
     radial-gradient(700px 500px at 100% 100%, var(--brand-deep), transparent 65%),
     linear-gradient(165deg, color-mix(in srgb, var(--brand-deep) 88%, #000) 0%, var(--brand-deep) 55%, color-mix(in srgb, var(--brand-deep) 70%, #000) 100%);
+}
+
+.chip-secondary {
+  background: var(--secondary-soft);
+  color: var(--secondary);
+}
+
+.accent-secondary {
+  color: var(--secondary);
 }
 
 .brand-ring {
