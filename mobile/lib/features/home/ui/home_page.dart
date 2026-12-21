@@ -265,6 +265,13 @@ class _SearchField extends StatelessWidget {
 /// invitation: the page never changes height when one comes or goes.
 const double kNextAppointmentCardHeight = 162;
 
+/// The space between the name block and the date line.
+///
+/// The card keeps its height; this is where its spare height goes. Above the
+/// date the room reads as breathing, and the date and the button land with a
+/// normal inset under them instead of sitting on a band of empty coral.
+const double kNextAppointmentDateLead = AppSpacing.lg + 16;
+
 /// The doctor's face on the next-appointment card: twice the circle it used to
 /// be, hanging over the card's top edge.
 const double kNextAppointmentFace = 96;
@@ -509,10 +516,9 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     // drawn when there is not: a placeholder at this size crowds the time.
     final hasFace = (view.doctorPhotoUrl ?? '').isNotEmpty;
     final Widget card = Container(
-      // A floor, not a height. The slot keeps its size so the page does not
-      // jump when a booking appears, but a long doctor's name on a narrow
-      // phone makes the card taller instead of pushing its own last line out:
-      // a fixed height here overflowed by six pixels at 390 wide.
+      // A floor, not a height: the card keeps the size it has always had, so
+      // the page does not jump when a booking appears, and a long name makes
+      // it taller instead of pushing its last line out.
       constraints: BoxConstraints(
         minHeight:
             kNextAppointmentCardHeight +
@@ -590,7 +596,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: kNextAppointmentDateLead),
           Row(
             children: <Widget>[
               const Icon(Icons.schedule_rounded, size: 16, color: Colors.white),
