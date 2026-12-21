@@ -493,3 +493,10 @@ a.kpi:hover{border-color:var(--teal-edge)}
    one takes the colour, so a free slot never reads as a selected one. */
 .slotgrid .slot.on{background:var(--card);border-color:var(--line);color:var(--ink);font-weight:500}
 .slotgrid .slot.on.chosen{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.read-note{margin-top:10px}
+/* A strip of a few days is a row of day cells, not a stretched grid. */
+.daystrip{display:flex;flex-wrap:wrap;gap:6px}
+.dcell{flex:0 0 92px}
+@media (max-width:760px){ .dcell{flex:0 0 68px} }
+/* Days and times start from the same edge, so the strip sits over its grid. */
+.daystrip{direction:ltr;justify-content:flex-start}

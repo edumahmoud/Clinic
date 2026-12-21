@@ -164,6 +164,9 @@ export default async function VisitsPage({
           </p>
         </div>
         <div className="r">
+          <Link className="btn" href={`/${locale}/visits/doctor`}>
+            {t('doctorSchedule.title')}
+          </Link>
           <Link className="btn p new-booking" href={`/${locale}/visits/new`}>
             {t('visits.action.newBooking')}
           </Link>

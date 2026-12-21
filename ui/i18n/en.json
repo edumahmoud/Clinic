@@ -611,6 +611,16 @@
       "available": "Available",
       "booked": "Booked",
       "chosen": "Chosen"
-    }
+    },
+    "noDays": "No day in this range has a free time."
+  },
+  "doctorSchedule": {
+    "title": "Doctor times",
+    "intro": "The doctor’s times as the patient sees them in the app: free, taken and closed. The desk reads only; booking is the call centre’s.",
+    "pick": "Pick the doctor and service",
+    "day": "Day",
+    "pickFirst": "Pick the doctor and service first.",
+    "closed": "Closed",
+    "readOnly": "For reference only — booking is the call centre’s"
   }
 }
