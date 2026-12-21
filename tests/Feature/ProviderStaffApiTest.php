@@ -507,7 +507,10 @@ final class ProviderStaffApiTest extends TestCase
 
         // Each holds the grants of the post, not of the role they share.
         $this->assertSame(['booking'], array_values((array) $call->json('capabilities')));
-        $this->assertSame(['finance', 'operations'], array_values((array) $desk->json('capabilities')));
+        $deskHeld = array_values((array) $desk->json('capabilities'));
+        sort($deskHeld);
+
+        $this->assertSame(['finance', 'operations'], $deskHeld);
     }
 
     public function test_the_supervisor_role_cannot_have_its_capabilities_rewritten(): void

@@ -88,7 +88,10 @@ final class ProviderStaff
         'reception' => ['operations', 'finance'],
         'call_center' => ['booking'],
         'doctor' => ['clinical'],
-        'accountant' => ['finance', 'reports'],
+        // The accountant sees the money and takes it; the desk and the clinic itself are
+        // not theirs. This is the set a hire takes when nobody names one - the preset the
+        // screen sends carries its own list, which is the manager's choice, not this one.
+        'accountant' => ['finance', 'collection'],
     ];
 
     /** What the centre calls each post, in the order the screen lists them. */
