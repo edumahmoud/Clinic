@@ -548,13 +548,31 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   </Link>
                 );
               })
-            : nav.map((item) => {
-                const Icon = NAV_ICONS[item.key];
-                const active = item.key === "dashboard" ? pathname === "/app" : pathname.startsWith(item.href);
+            : Object.entries(GROUPS).map(([group, config]) => {
+                const items = nav.filter((item: NavItem) => config.keys.includes(item.key));
+
+                if (items.length === 0) return null;
+
                 return (
-                  <Link key={item.key} href={item.href} className={`mb-1 flex items-center gap-3 rounded-lg border-s-2 px-3 py-3 text-[14px] font-semibold ${active ? "border-[#8ee6d1] bg-white/[.13] text-white" : "border-transparent text-[#a9c4bd]"}`}>
-                    <Icon size={18} /> {item.label}
-                  </Link>
+                  <div key={group} className="mb-3">
+                    <p className="mb-1 px-3 text-[10px] font-semibold tracking-[.06em] text-[#7f9c94]/80">{config.label}</p>
+                    {items.map((item) => {
+                      const Icon = NAV_ICONS[item.key];
+                      const active = item.key === "dashboard" ? pathname === "/app" : pathname.startsWith(item.href);
+
+                      return (
+                        <Link
+                          key={item.key}
+                          href={item.href}
+                          className={`mb-1 flex items-center gap-3 rounded-lg border-s-2 px-3 py-2.5 text-[14px] font-semibold ${
+                            active ? "border-[#8ee6d1] bg-white/[.14] text-white" : "border-transparent text-[#a9c4bd]"
+                          }`}
+                        >
+                          <Icon size={18} /> {item.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
                 );
               })}
           <div className="mt-auto pt-4">
