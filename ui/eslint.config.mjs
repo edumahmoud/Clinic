@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The Flutter app is its own project with its own analyser; the web's linter
+    // never reads it.
+    "../mobile/**",
   ]),
 ]);
 
