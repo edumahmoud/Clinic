@@ -264,50 +264,53 @@ class _DoctorsPageState extends State<DoctorsPage>
                     child: SlideTransition(
                       position: _rise,
                       child: RefreshIndicator(
-                    onRefresh: _load,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(
-                        AppSpacing.lg,
-                        AppSpacing.md,
-                        AppSpacing.lg,
-                        AppSpacing.xxxl,
-                      ),
-                      children: <Widget>[
-                        if (_catalogue?.isStale ?? false) const CachedBanner(),
-                        _SearchBox(controller: _query),
-                        const SizedBox(height: AppSpacing.md),
-                        if (found.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.xxl),
-                            child: EmptyView(
-                              title: l10n.t('doctors.searchEmpty'),
-                              body: l10n.t('clinics.emptyBody'),
-                              icon: Icons.search_off_rounded,
-                            ),
+                        onRefresh: _load,
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpacing.lg,
+                            AppSpacing.md,
+                            AppSpacing.lg,
+                            AppSpacing.xxxl,
                           ),
-                        if (found.isNotEmpty)
-                          DoctorGrid(
-                            cards: <Widget>[
-                              for (final CenterDoctor doctor in found)
-                                DoctorCard(
-                                  doctor: doctor,
-                                  cardColor: doctor.cardColor,
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => DoctorPage(
-                                        doctor: doctor,
-                                        providerName:
-                                            widget.providerName ??
-                                            AppConfig.brandName,
-                                        catalogue: catalogue,
+                          children: <Widget>[
+                            if (_catalogue?.isStale ?? false)
+                              const CachedBanner(),
+                            _SearchBox(controller: _query),
+                            const SizedBox(height: AppSpacing.md),
+                            if (found.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.xxl,
+                                ),
+                                child: EmptyView(
+                                  title: l10n.t('doctors.searchEmpty'),
+                                  body: l10n.t('clinics.emptyBody'),
+                                  icon: Icons.search_off_rounded,
+                                ),
+                              ),
+                            if (found.isNotEmpty)
+                              DoctorGrid(
+                                cards: <Widget>[
+                                  for (final CenterDoctor doctor in found)
+                                    DoctorCard(
+                                      doctor: doctor,
+                                      cardColor: doctor.cardColor,
+                                      onTap: () => Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => DoctorPage(
+                                            doctor: doctor,
+                                            providerName:
+                                                widget.providerName ??
+                                                AppConfig.brandName,
+                                            catalogue: catalogue,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                      ],
-                    ),
+                                ],
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   );
@@ -362,11 +365,14 @@ Color doctorTintBorder(String? chosen, String id) =>
 ///
 /// Nothing else. The work is the same work on every card here, and the details
 /// a patient needs before booking are one tap away on the doctor's own page.
-/// The face on a doctor's card: a square as wide as the card. A fixed height
-/// rather than a ratio, because the card is measured by its content in every
-/// list it appears in and a ratio cannot answer that question.
-const double kDoctorCardFaceHeight = 172;
+/// The doctor's face on their card: one square, the same on every card, with
+/// the photograph or the initials inside it. The circle it used to be was
+/// scaled up to the card's whole width, so the face read as a coloured plate
+/// with two letters on it instead of as a person.
+const double kDoctorCardAvatarSize = 96;
 
+/// How much the square's corners are rounded. Small enough to stay a square.
+const double kDoctorCardAvatarRadius = 14;
 
 class DoctorCard extends StatefulWidget {
   const DoctorCard({
@@ -383,7 +389,6 @@ class DoctorCard extends StatefulWidget {
   /// The centre's colour for this doctor's card. Null wears the palette's
   /// colour for this id.
   final String? cardColor;
-
 
   /// A fixed width for the card in a row; the lists let it fill the row.
   final double? width;
@@ -411,51 +416,16 @@ class _DoctorCardState extends State<DoctorCard> {
     // The API's own photograph wins; with none, the card wears the doctor's
     // initials on the palette's colour for them, which reads as a person
     // rather than as a block of colour.
-    final Color tint = DoctorAvatar.tintFor(doctor.id);
-    final Widget faceChild = mediaUrl(doctor.photoUrl) == null
-        ? SizedBox(
-            width: 200,
-            height: 200,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional.topStart,
-                  end: AlignmentDirectional.bottomEnd,
-                  colors: <Color>[tint, tint.withValues(alpha: 0.62)],
-                ),
-              ),
-              child: Center(
-                child: Text(
-                  initialsOf(doctor.name),
-                  style: const TextStyle(
-                    fontSize: 46,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.5,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          )
-        : DoctorAvatar(
-            name: doctor.name,
-            id: doctor.id,
-            gender: doctor.gender,
-            photoUrl: doctor.photoUrl,
-            size: 200,
-            circle: false,
-            // A tall photograph keeps the head instead of losing it.
-            alignment: Alignment.topCenter,
-          );
-
-    final Widget face = SizedBox(
-      // One height for the face on every card: the card is its own content, so
-      // a face that sized itself from the width left an empty band under the
-      // name wherever the row was measured taller than the picture.
-      height: kDoctorCardFaceHeight,
-      width: double.infinity,
-      child: ClipRect(
-        child: FittedBox(fit: BoxFit.cover, child: faceChild),
+    final Widget face = Padding(
+      // The square sits where the plate used to start, centred across the card,
+      // and the card keeps its own spacing under it.
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Center(
+        child: _DoctorCardFace(
+          name: doctor.name,
+          id: doctor.id,
+          photoUrl: doctor.photoUrl,
+        ),
       ),
     );
 
@@ -551,6 +521,85 @@ class _DoctorCardState extends State<DoctorCard> {
   }
 }
 
+/// The doctor's face on their card: a rounded square with the photograph, or
+/// the initials on the doctor's own tint until there is one.
+///
+/// A square rather than a circle, and one size on every card: the face is the
+/// same shape in the doctors list, in a department's doctors and in the row on
+/// the home, so a doctor looks the same wherever the patient meets them.
+class _DoctorCardFace extends StatelessWidget {
+  const _DoctorCardFace({
+    required this.name,
+    required this.id,
+    required this.photoUrl,
+  });
+
+  final String name;
+  final String? id;
+  final String? photoUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color tint = DoctorAvatar.tintFor(id ?? name);
+    final String? url = mediaUrl(photoUrl);
+
+    // The letters are drawn first and the photograph sits on top of them: the
+    // square shows a face while the file downloads, and keeps the letters if
+    // it never arrives.
+    final Widget letters = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: <Color>[tint, tint.withValues(alpha: 0.62)],
+        ),
+      ),
+      child: Center(
+        child: Text(
+          initialsOf(name),
+          style: const TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+
+    return SizedBox(
+      // Named so a test can hold the square to its size: the face is one shape
+      // on every card, photograph or letters.
+      key: const Key('doctor-card-face'),
+      width: kDoctorCardAvatarSize,
+      height: kDoctorCardAvatarSize,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(kDoctorCardAvatarRadius),
+        child: url == null
+            ? letters
+            : Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  letters,
+                  Image.network(
+                    url,
+                    fit: BoxFit.cover,
+                    // A tall photograph keeps the head instead of losing it.
+                    alignment: Alignment.topCenter,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    loadingBuilder: (
+                      BuildContext context,
+                      Widget child,
+                      ImageChunkEvent? progress,
+                    ) => progress == null ? child : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+
 /// The line under the name: the work the doctor gives, and the speciality only
 /// when there is no work to name. A centre's every doctor is a dentist, so the
 /// word "أسنان" on each card says nothing the page has not said already.
@@ -624,7 +673,9 @@ class DoctorGrid extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              Expanded(child: DoctorCardEntrance(index: i, child: cards[i])),
+              Expanded(
+                child: DoctorCardEntrance(index: i, child: cards[i]),
+              ),
               SizedBox(width: spacing),
               Expanded(
                 child: hasSecond
@@ -651,7 +702,11 @@ class DoctorGrid extends StatelessWidget {
 /// One animation per card, and none after it: the card never moves again on
 /// its own, only under the finger.
 class DoctorCardEntrance extends StatelessWidget {
-  const DoctorCardEntrance({required this.index, required this.child, super.key});
+  const DoctorCardEntrance({
+    required this.index,
+    required this.child,
+    super.key,
+  });
 
   final int index;
   final Widget child;
@@ -671,7 +726,10 @@ class DoctorCardEntrance extends StatelessWidget {
       curve: Interval(delay / total, 1, curve: Curves.easeOutCubic),
       builder: (BuildContext context, double t, Widget? child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, (1 - t) * 10), child: child),
+        child: Transform.translate(
+          offset: Offset(0, (1 - t) * 10),
+          child: child,
+        ),
       ),
       child: child,
     );
@@ -830,7 +888,6 @@ class DoctorPage extends StatefulWidget {
   final String providerName;
   final ClinicCatalogue catalogue;
 
-
   @override
   State<DoctorPage> createState() => _DoctorPageState();
 }
@@ -965,133 +1022,138 @@ class _DoctorPageState extends State<DoctorPage> {
             sliver: SliverList(
               delegate: SliverChildListDelegate(<Widget>[
                 Text(l10n.t('booking.freeDays'), style: _sectionTitle),
-            const SizedBox(height: AppSpacing.sm),
-            if (_loading)
-              const SizedBox(height: 66, child: LoadingView(rows: 1))
-            else if (_error != null)
-              _InlineError(
-                message: l10n.t('common.somethingWrong'),
-                onRetry: _loadCalendar,
-              )
-            else if (openDays.isEmpty)
-              Text(
-                l10n.t('booking.noFreeTime'),
-                style: const TextStyle(fontSize: 13, color: AppColors.muted),
-              )
-            else
-              // The days the doctor is actually free on, as cards: the same rule
-              // as the booking screen, so no day is a card with nothing behind
-              // it, and no card is cut off at the edge of the screen.
-              DayCards(
-                days: openDays,
-                grouped: grouped,
-                selectedDay: null,
-                today: today,
-                locale: locale,
-                l10n: l10n,
-                cardHeight: DayCards.defaultCardHeight,
-                onPick: (String key) => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => SlotPickerPage(
-                      offering: _calendarOffering!,
-                      providerName: widget.providerName,
-                      serviceName:
-                          widget.catalogue
-                              .serviceFor(_calendarOffering!)
-                              ?.name(locale) ??
-                          l10n.t('clinics.offering'),
-                      initialDay: key,
+                const SizedBox(height: AppSpacing.sm),
+                if (_loading)
+                  const SizedBox(height: 66, child: LoadingView(rows: 1))
+                else if (_error != null)
+                  _InlineError(
+                    message: l10n.t('common.somethingWrong'),
+                    onRetry: _loadCalendar,
+                  )
+                else if (openDays.isEmpty)
+                  Text(
+                    l10n.t('booking.noFreeTime'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.muted,
+                    ),
+                  )
+                else
+                  // The days the doctor is actually free on, as cards: the same rule
+                  // as the booking screen, so no day is a card with nothing behind
+                  // it, and no card is cut off at the edge of the screen.
+                  DayCards(
+                    days: openDays,
+                    grouped: grouped,
+                    selectedDay: null,
+                    today: today,
+                    locale: locale,
+                    l10n: l10n,
+                    cardHeight: DayCards.defaultCardHeight,
+                    onPick: (String key) => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SlotPickerPage(
+                          offering: _calendarOffering!,
+                          providerName: widget.providerName,
+                          serviceName:
+                              widget.catalogue
+                                  .serviceFor(_calendarOffering!)
+                                  ?.name(locale) ??
+                              l10n.t('clinics.offering'),
+                          initialDay: key,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            const SizedBox(height: AppSpacing.xl),
-            Text(l10n.t('doctors.services'), style: _sectionTitle),
-            const SizedBox(height: AppSpacing.sm),
-            ...distinctOfferings(doctor.offerings).map((Offering offering) {
-              final service = widget.catalogue.serviceFor(offering);
-              final serviceName =
-                  service?.name(locale) ?? l10n.t('clinics.offering');
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(AppRadius.card),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Row(
+                const SizedBox(height: AppSpacing.xl),
+                Text(l10n.t('doctors.services'), style: _sectionTitle),
+                const SizedBox(height: AppSpacing.sm),
+                ...distinctOfferings(doctor.offerings).map((Offering offering) {
+                  final service = widget.catalogue.serviceFor(offering);
+                  final serviceName =
+                      service?.name(locale) ?? l10n.t('clinics.offering');
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Container(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(AppRadius.card),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          ServiceThumb(
-                            photoUrl:
-                                offering.servicePhotoUrl ?? service?.photoUrl,
-                            serviceName: serviceName,
-                          ),
-                          const SizedBox(width: AppSpacing.md),
-                          Expanded(
-                            child: Text(
-                              serviceName,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.text,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              ServiceThumb(
+                                photoUrl:
+                                    offering.servicePhotoUrl ??
+                                    service?.photoUrl,
+                                serviceName: serviceName,
                               ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: Text(
+                                  serviceName,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.text,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                offering.priceMinor == 0
+                                    ? l10n.t('booking.free')
+                                    : formatMoney(
+                                        offering.priceMinor,
+                                        offering.currency,
+                                        locale,
+                                      ),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          Text(
+                            <String>[
+                              if (offering.branchName != null)
+                                offering.branchName!,
+                              l10n.t('clinics.minutes', <String, Object?>{
+                                'count': offering.durationMinutes,
+                              }),
+                            ].join(' · '),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.muted,
                             ),
                           ),
-                          Text(
-                            offering.priceMinor == 0
-                                ? l10n.t('booking.free')
-                                : formatMoney(
-                                    offering.priceMinor,
-                                    offering.currency,
-                                    locale,
+                          const SizedBox(height: AppSpacing.md),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => SlotPickerPage(
+                                    offering: offering,
+                                    providerName: widget.providerName,
+                                    serviceName: serviceName,
                                   ),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
+                                ),
+                              ),
+                              child: Text(l10n.t('home.bookNow')),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: AppSpacing.sm),
-                      Text(
-                        <String>[
-                          if (offering.branchName != null) offering.branchName!,
-                          l10n.t('clinics.minutes', <String, Object?>{
-                            'count': offering.durationMinutes,
-                          }),
-                        ].join(' · '),
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.muted,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => SlotPickerPage(
-                                offering: offering,
-                                providerName: widget.providerName,
-                                serviceName: serviceName,
-                              ),
-                            ),
-                          ),
-                          child: Text(l10n.t('home.bookNow')),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
+                    ),
+                  );
+                }),
               ]),
             ),
           ),
