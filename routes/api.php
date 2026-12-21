@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\BrandingController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CentreController;
 use App\Http\Controllers\Api\CheckInController;
+use App\Http\Controllers\Api\ClosedRegistrationController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
@@ -81,7 +82,13 @@ Route::prefix('v1')->group(function (): void {
         // account exists; a patient's own registration below is never refused.
         Route::post('setup/admin', [AuthController::class, 'setupAdmin'])->name('setup.admin');
 
-        Route::post('auth/register', [AuthController::class, 'register'])->name('auth.register');
+        // Closed. An account made from an address alone was never proved to belong to
+        // anybody: it is a way to hold a name and a password that signs into nothing, and
+        // the address was never verified. A patient registers with their number, which
+        // proves itself with a code (`auth/patient/register`), and staff are made by the
+        // setup door or an invitation. The route answers 410 and names the door that
+        // replaced it, so an old client hears what to do rather than a bare 404.
+        Route::post('auth/register', ClosedRegistrationController::class)->name('auth.register');
         Route::post('auth/login', [AuthController::class, 'login'])->name('auth.login');
         Route::post('auth/token', [AuthController::class, 'token'])->name('auth.token');
 

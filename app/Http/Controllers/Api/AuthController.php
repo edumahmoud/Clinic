@@ -22,45 +22,19 @@ use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\PersonalAccessToken;
 
 /**
- * Registration and sign-in for both clients.
+ * Sign-in for both clients, and the one door that makes a fresh deployment's first account.
  *
  * A successful sign-in always returns a bearer token and also establishes the
  * stateful session, so the browser SPA keeps its cookie while the Flutter app
  * keeps the token. Neither client needs a second endpoint.
+ *
+ * There is no email-and-password registration here: an account made from an address
+ * alone is proved to belong to nobody. A patient registers with a number that answers a
+ * code, and staff are made by the setup door or an invitation.
  */
 final class AuthController extends Controller
 {
     public function __construct(private readonly AccountOnboarding $onboarding) {}
-
-    /**
-     * A patient's own account, and only a patient's.
-     *
-     * A patient signs themselves up from their phone; that door is never shut, whatever
-     * the deployment holds. It makes a patient and nothing else: staff are made from the
-     * setup screen or an invitation inside the panel, and a role asked for here is
-     * refused rather than quietly ignored.
-     */
-    public function register(Request $request): JsonResponse
-    {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email:rfc', 'max:254', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/'],
-            'password' => ['required', 'string', Password::min(12)],
-            // A client may say who it is making; anybody but a patient is refused.
-            'role' => ['sometimes', 'string', 'in:patient'],
-        ]);
-
-        $user = User::query()->create([
-            'name' => $data['name'],
-            'email' => Str::lower($data['email']),
-            'phone' => $data['phone'] ?? null,
-            'password' => Hash::make($data['password']),
-            'account_status' => 'active',
-        ]);
-
-        return $this->signedIn($request, $user, 201);
-    }
 
     /**
      * The first account of a fresh deployment, and only that one.

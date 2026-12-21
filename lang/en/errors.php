@@ -16,6 +16,9 @@ return [
     'feature_disabled' => 'This feature is not enabled yet.',
     'range_end_before_start' => 'The end of the range cannot be before its start.',
     'unknown_transition' => 'Unknown appointment transition.',
+    'auth' => [
+        'registration_closed' => 'This route is closed: an account is created with a mobile number and a code sent to it, or by an invitation from the centre.',
+    ],
     'patient' => [
         'phone_invalid' => 'That mobile number is not valid.',
         'phone_not_registered' => 'This number is not registered. Sign up first.',

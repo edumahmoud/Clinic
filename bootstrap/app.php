@@ -78,8 +78,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // An API call answers in JSON even when the caller forgot to say so. On Vercel
+        // the platform rewrites /api/v1 to /v1 before the request arrives, so the bare
+        // `v1` paths are the same API and are answered the same way: a 500 page in
+        // place of a 401 is a client that cannot tell what went wrong.
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api', 'api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api', 'api/*', 'v1', 'v1/*') || $request->expectsJson(),
         );
 
         // One short line per failure, so a host that keeps only the end of a log still

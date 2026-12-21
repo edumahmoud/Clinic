@@ -76,19 +76,19 @@ final class PatientLogin
      *
      * @return array{code: string, delivery_id: ?string, expires_at: string, request_id: string, deliverable: bool, sent: bool}
      *
-     * @throws PatientLoginRefused when the number is asking too often, or when no account holds it
+     * @throws PatientLoginRefused when no account holds the number, or when it is asking too often
      */
     public function issue(string $phone): array
     {
-        $this->guardRequestRate(self::SIGN_IN.':'.$phone);
-
-        // Registering is the only door that creates a patient account. A number no
-        // account holds is told so in a sentence it can act on, and nothing is written
-        // for it: no account, no patient record, and no message spent on a code that
-        // would have signed it into an account invented behind its back.
+        // Who may use this door is answered before how often it may be asked: a number
+        // no account holds is refused for that reason, not told it asked a moment ago
+        // when it asked nothing at all. Nothing is counted for it either, so a stranger
+        // cannot spend the budget of a number that does have an account.
         if (! $this->isRegistered($phone)) {
             throw new PatientLoginRefused(self::PHONE_NOT_REGISTERED, 422);
         }
+
+        $this->guardRequestRate(self::SIGN_IN.':'.$phone);
 
         $deliverable = $this->mayUsePatientDoor($phone);
         $code = $this->generateCode();

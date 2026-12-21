@@ -60,7 +60,7 @@ final class SetupStatusApiTest extends TestCase
         $this->assertNull(User::query()->where('email', 'second@example.test')->first());
     }
 
-    public function test_a_patient_can_still_register_after_the_deployment_is_set_up(): void
+    public function test_registration_is_closed_once_the_deployment_is_set_up(): void
     {
         User::query()->create([
             'name' => 'Existing',
@@ -69,28 +69,29 @@ final class SetupStatusApiTest extends TestCase
             'account_status' => 'active',
         ]);
 
+        // The setup door is shut, and so is the address-only registration door: a second
+        // account is made by a number that answers a code, or by an invitation.
         $this->postJson('/api/v1/auth/register', [
             'name' => 'مريض جديد',
             'email' => 'patient@example.test',
             'phone' => '+201000000009',
             'password' => 'patient-account-password',
-        ])->assertCreated();
+        ])->assertStatus(410)->assertJsonPath('reason', 'registration_closed');
 
-        $patient = User::query()->where('email', 'patient@example.test')->firstOrFail();
-        $this->assertSame('active', $patient->account_status);
-        // A patient's own account carries no membership: it is a patient, not staff.
-        $this->assertSame(0, DB::table('provider_memberships')->where('user_id', $patient->id)->count());
+        $this->assertNull(User::query()->where('email', 'patient@example.test')->first());
+        $this->assertSame(1, DB::table('users')->count());
     }
 
-    public function test_registration_refuses_to_make_staff(): void
+    public function test_the_closed_door_does_not_make_staff_either(): void
     {
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Stranger',
             'email' => 'stranger@example.test',
             'password' => 'stranger-account-password',
             'role' => 'provider_supervisor',
-        ])->assertStatus(422)->assertJsonValidationErrors('role');
+        ])->assertStatus(410);
 
         $this->assertNull(User::query()->where('email', 'stranger@example.test')->first());
+        $this->assertSame(0, DB::table('provider_memberships')->count());
     }
 }

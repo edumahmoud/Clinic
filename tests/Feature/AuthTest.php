@@ -22,31 +22,24 @@ final class AuthTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_registration_creates_an_active_user_and_returns_a_token(): void
+    public function test_the_email_registration_door_is_closed(): void
     {
+        // An account made from an address alone proved nothing about who was typing it,
+        // and could not use the door a patient signs in with. The route stays, answering
+        // 410 with the door that replaced it.
         $response = $this->postJson('/api/v1/auth/register', [
             'name' => 'New Patient',
-            'email' => 'New.Patient@Example.test',
+            'email' => 'new.patient@example.test',
             'password' => 'correct-horse-battery',
         ]);
 
-        $response->assertCreated();
-        $response->assertJsonPath('user.email', 'new.patient@example.test');
-        $response->assertJsonPath('user.account_status', 'active');
-        $this->assertNotEmpty($response->json('token'));
+        $response->assertStatus(410)
+            ->assertJsonPath('reason', 'registration_closed')
+            ->assertJsonPath('use', 'auth/patient/register')
+            ->assertJsonPath('message', __('errors.auth.registration_closed'));
 
-        $user = User::query()->where('email', 'new.patient@example.test')->firstOrFail();
-        $this->assertTrue(Hash::check('correct-horse-battery', (string) $user->password));
-        $this->assertNotNull($user->last_authenticated_at);
-    }
-
-    public function test_registration_rejects_a_short_password(): void
-    {
-        $this->postJson('/api/v1/auth/register', [
-            'name' => 'New Patient',
-            'email' => 'short@example.test',
-            'password' => 'short',
-        ])->assertStatus(422)->assertJsonValidationErrors('password');
+        $this->assertNull(User::query()->where('email', 'new.patient@example.test')->first());
+        $this->assertSame(0, DB::table('users')->count());
     }
 
     public function test_login_returns_a_token_and_records_the_sign_in_time(): void

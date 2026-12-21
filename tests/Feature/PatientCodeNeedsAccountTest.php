@@ -8,6 +8,7 @@ use App\Auth\PatientLogin;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Tests\Support\TenantFixtures;
 use Tests\TestCase;
@@ -66,6 +67,29 @@ final class PatientCodeNeedsAccountTest extends TestCase
         $this->assertNotSame('errors.patient.phone_not_registered', $english);
         $this->assertNotSame($arabic, $english);
         $this->assertSame('هذا الرقم غير مسجل. سجّل حسابك أولًا.', $arabic);
+    }
+
+    public function test_an_unregistered_number_is_refused_twice_and_spends_no_budget(): void
+    {
+        // The question "may this number use this door" is answered before "how often has
+        // it asked": a stranger gets the sentence about registering both times, and the
+        // second call is not told it asked a moment ago when it never asked at all.
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $this->postJson('/api/v1/auth/patient/code', ['phone' => '01555000888'])
+                ->assertStatus(422)
+                ->assertJsonPath('reason', PatientLogin::PHONE_NOT_REGISTERED);
+        }
+
+        // Nothing was counted for the number, so its budget is untouched - and the same
+        // number, once it has an account, still gets its first code at once.
+        $this->assertSame(0, RateLimiter::attempts('patient-login:resend:'.PatientLogin::SIGN_IN.':+201555000888'));
+        $this->assertSame(0, RateLimiter::attempts('patient-login:hourly:'.PatientLogin::SIGN_IN.':+201555000888'));
+
+        $this->makeRegisteredPatient('+201555000888');
+
+        $this->postJson('/api/v1/auth/patient/code', ['phone' => '01555000888'])
+            ->assertOk()
+            ->assertJsonPath('sent', true);
     }
 
     public function test_a_registered_number_still_gets_its_code_and_signs_in(): void
