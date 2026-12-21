@@ -9,6 +9,7 @@ import '../../../core/i18n/l10n.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../appointments/data/appointment_view.dart';
+import '../../appointments/ui/booking_details_page.dart';
 import '../../appointments/models/appointment.dart';
 import '../../auth/ui/brand_mark.dart';
 import '../../doctors/ui/doctors_page.dart';
@@ -64,6 +65,19 @@ class _CenterHomeState extends State<CenterHome> {
     if (!_started) {
       _started = true;
       _load();
+    }
+  }
+
+  /// The appointment on the card, opened on its own page; coming back reloads
+  /// the home, because the visit may have been moved or cancelled from there.
+  Future<void> _openNext(AppointmentView view) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BookingDetailsPage(appointmentId: view.appointment.id),
+      ),
+    );
+    if (mounted) {
+      await _load();
     }
   }
 
@@ -201,12 +215,9 @@ class _CenterHomeState extends State<CenterHome> {
     // and often empty: a service with no category used to leave the row blank
     // under a title that promised one.
     final serviceCategories = <String>[
-      for (final String category in catalogue == null
-          ? const <String>[]
-          : categoriesOf(catalogue))
-        if (services.any(
-          (ProviderService s) => categoryOf(s) == category,
-        ))
+      for (final String category
+          in catalogue == null ? const <String>[] : categoriesOf(catalogue))
+        if (services.any((ProviderService s) => categoryOf(s) == category))
           category,
     ];
     final branches = <String, _Branch>{};
@@ -238,86 +249,67 @@ class _CenterHomeState extends State<CenterHome> {
                 sliver: SliverList(
                   delegate: SliverChildListDelegate(<Widget>[
                     const SizedBox.shrink(),
-              // No heading over the card, and no gap of its own either: it
-              // says «موعدك القادم» in its own header line, and the header's
-              // own margin is the only space between the two.
-              if (_next == null)
-                NextAppointmentCard(view: null, onOpen: widget.onOpenDoctors)
-              else
-                NextAppointmentCard(
-                  view: _next,
-                  onOpen: widget.onOpenBookings,
-                  actionLabel: l10n.t('home.details'),
-                ),
-              if (doctors.isNotEmpty) ...<Widget>[
-                const SizedBox(height: _sectionGap),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        l10n.t('home.quickDoctors'),
-                        style: _sectionTitle,
+                    // No heading over the card, and no gap of its own either: it
+                    // says «موعدك القادم» in its own header line, and the header's
+                    // own margin is the only space between the two.
+                    if (_next == null)
+                      NextAppointmentCard(
+                        view: null,
+                        onOpen: widget.onOpenDoctors,
+                      )
+                    else
+                      NextAppointmentCard(
+                        view: _next,
+                        // «التفاصيل» on this card is about *this* visit, so it opens
+                        // that visit. Sending the patient to the bookings list and
+                        // leaving him to find the same card again was the card
+                        // promising one thing and doing another.
+                        onOpen: () => _openNext(_next!),
+                        actionLabel: l10n.t('home.details'),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: widget.onOpenDoctors,
-                      style: TextButton.styleFrom(
-                        // The header is a line of text, not a bar: the link
-                        // sits on the same baseline as the title.
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                        ),
-                        // The link's box is the title's own line: a taller
-                        // button would push the cards away from the title
-                        // while the card above kept its own gap.
-                        minimumSize: const Size(0, 20),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      child: Text(l10n.t('home.viewAll')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: _sectionGap),
-                // One doctor wears the same tile the lists use, in the first
-                // column of the grid, so the row reads as a grid with one card
-                // in it rather than a card floating in an empty band.
-                if (doctors.length == 1)
-                  DoctorGrid(
-                    cards: <Widget>[
-                      DoctorCard(
-                        doctor: doctors.first,
-                        cardColor: doctors.first.cardColor,
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => DoctorPage(
-                              doctor: doctors.first,
-                              providerName: provider.displayName,
-                              catalogue: catalogue!,
+                    if (doctors.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: _sectionGap),
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              l10n.t('home.quickDoctors'),
+                              style: _sectionTitle,
                             ),
                           ),
-                        ),
+                          TextButton(
+                            onPressed: widget.onOpenDoctors,
+                            style: TextButton.styleFrom(
+                              // The header is a line of text, not a bar: the link
+                              // sits on the same baseline as the title.
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.sm,
+                              ),
+                              // The link's box is the title's own line: a taller
+                              // button would push the cards away from the title
+                              // while the card above kept its own gap.
+                              minimumSize: const Size(0, 20),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: Text(l10n.t('home.viewAll')),
+                          ),
+                        ],
                       ),
-                    ],
-                  )
-                else
-                  // The row takes the height of its tallest card instead of a
-                  // number: the card is its picture plus its own two lines, and
-                  // a fixed height left an empty band under the shorter names.
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          for (int i = 0; i < doctors.length; i++) ...<Widget>[
-                            if (i > 0) const SizedBox(width: AppSpacing.sm),
-                            _DoctorChip(
-                              doctor: doctors[i],
+                      const SizedBox(height: _sectionGap),
+                      // One doctor wears the same tile the lists use, in the first
+                      // column of the grid, so the row reads as a grid with one card
+                      // in it rather than a card floating in an empty band.
+                      if (doctors.length == 1)
+                        DoctorGrid(
+                          cards: <Widget>[
+                            DoctorCard(
+                              doctor: doctors.first,
+                              cardColor: doctors.first.cardColor,
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => DoctorPage(
-                                    doctor: doctors[i],
+                                    doctor: doctors.first,
                                     providerName: provider.displayName,
                                     catalogue: catalogue!,
                                   ),
@@ -325,111 +317,142 @@ class _CenterHomeState extends State<CenterHome> {
                               ),
                             ),
                           ],
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-              if (specialties.isNotEmpty ||
-                  _departments.isNotEmpty ||
-                  serviceCategories.isNotEmpty) ...<Widget>[
-                const SizedBox(height: _sectionGap),
-                Text(l10n.t('departments.title'), style: _sectionTitle),
-                const SizedBox(height: _sectionGap),
-                // The specialties the API names, in the centre's own order.
-                // A centre whose API does not answer with them yet falls back
-                // to the departments the catalogue carries, and then to the
-                // categories its services name. When all three are empty the
-                // whole section goes: a title over white space is worse than
-                // no section.
-                if (specialties.isNotEmpty)
-                  _SpecialtyRow(
-                    specialties: specialties,
-                    onSelect: (ProviderSpecialty specialty) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => DepartmentDoctorsPage(
-                            providerId: provider.id,
-                            providerName: provider.displayName,
-                            category: specialty.name,
-                            categoryName: specialty.name,
-                            catalogue: catalogue,
+                        )
+                      else
+                        // The row takes the height of its tallest card instead of a
+                        // number: the card is its picture plus its own two lines, and
+                        // a fixed height left an empty band under the shorter names.
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: <Widget>[
+                                for (
+                                  int i = 0;
+                                  i < doctors.length;
+                                  i++
+                                ) ...<Widget>[
+                                  if (i > 0)
+                                    const SizedBox(width: AppSpacing.sm),
+                                  _DoctorChip(
+                                    doctor: doctors[i],
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => DoctorPage(
+                                          doctor: doctors[i],
+                                          providerName: provider.displayName,
+                                          catalogue: catalogue!,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
-                      );
-                    },
-                  )
-                else if (_departments.isNotEmpty)
-                  _DepartmentRow(
-                    departments: _departments,
-                    onSelect: (ServiceCategory department) {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => DepartmentDoctorsPage(
-                            providerId: provider.id,
-                            providerName: provider.displayName,
-                            category: department.name,
-                            categoryName: department.name,
-                            catalogue: catalogue,
+                    ],
+                    if (specialties.isNotEmpty ||
+                        _departments.isNotEmpty ||
+                        serviceCategories.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: _sectionGap),
+                      Text(l10n.t('departments.title'), style: _sectionTitle),
+                      const SizedBox(height: _sectionGap),
+                      // The specialties the API names, in the centre's own order.
+                      // A centre whose API does not answer with them yet falls back
+                      // to the departments the catalogue carries, and then to the
+                      // categories its services name. When all three are empty the
+                      // whole section goes: a title over white space is worse than
+                      // no section.
+                      if (specialties.isNotEmpty)
+                        _SpecialtyRow(
+                          specialties: specialties,
+                          onSelect: (ProviderSpecialty specialty) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DepartmentDoctorsPage(
+                                  providerId: provider.id,
+                                  providerName: provider.displayName,
+                                  category: specialty.name,
+                                  categoryName: specialty.name,
+                                  catalogue: catalogue,
+                                ),
+                              ),
+                            );
+                          },
+                        )
+                      else if (_departments.isNotEmpty)
+                        _DepartmentRow(
+                          departments: _departments,
+                          onSelect: (ServiceCategory department) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DepartmentDoctorsPage(
+                                  providerId: provider.id,
+                                  providerName: provider.displayName,
+                                  category: department.name,
+                                  categoryName: department.name,
+                                  catalogue: catalogue,
+                                ),
+                              ),
+                            );
+                          },
+                        )
+                      else
+                        _CategoryChips(
+                          categories: serviceCategories,
+                          selected: null,
+                          // A department circle is a shortcut to that department's
+                          // doctors, the same screen the departments tab opens.
+                          onSelect: (String? category) {
+                            if (category == null) {
+                              return;
+                            }
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => DepartmentDoctorsPage(
+                                  providerId: provider.id,
+                                  providerName: provider.displayName,
+                                  category: category,
+                                  catalogue: catalogue,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
+                    if (branches.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: _sectionGap),
+                      Text(l10n.t('home.branch'), style: _sectionTitle),
+                      const SizedBox(height: _sectionGap),
+                      for (final _Branch branch in branches.values)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: _BranchCard(
+                            branch: branch,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => BranchPage(
+                                  providerName: provider.displayName,
+                                  name: branch.name,
+                                  address: branch.address,
+                                  phone: branch.phone,
+                                  hours: branch.hours,
+                                  week: branch.week,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
-                      );
-                    },
-                  )
-                else
-                  _CategoryChips(
-                    categories: serviceCategories,
-                    selected: null,
-                    // A department circle is a shortcut to that department's
-                    // doctors, the same screen the departments tab opens.
-                    onSelect: (String? category) {
-                      if (category == null) {
-                        return;
-                      }
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => DepartmentDoctorsPage(
-                            providerId: provider.id,
-                            providerName: provider.displayName,
-                            category: category,
-                            catalogue: catalogue,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-              if (branches.isNotEmpty) ...<Widget>[
-                const SizedBox(height: _sectionGap),
-                Text(l10n.t('home.branch'), style: _sectionTitle),
-                const SizedBox(height: _sectionGap),
-                for (final _Branch branch in branches.values)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: _BranchCard(
-                      branch: branch,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => BranchPage(
-                            providerName: provider.displayName,
-                            name: branch.name,
-                            address: branch.address,
-                            phone: branch.phone,
-                            hours: branch.hours,
-                            week: branch.week,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-                    ]),
-                  ),
+                    ],
+                  ]),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
+      ),
     );
   }
 
