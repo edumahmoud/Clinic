@@ -243,6 +243,44 @@ final class ConfirmationCallApiTest extends TestCase
         );
     }
 
+    public function test_the_revision_token_moves_only_when_the_day_moves(): void
+    {
+        $context = $this->context();
+        $employee = $this->makeCallCenterEmployee($context);
+        $this->authenticate($employee);
+
+        $before = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/revision')
+            ->assertOk()
+            ->json('revision');
+
+        // Nothing happened, so the token the screen holds still describes the day.
+        $again = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/revision')->json('revision');
+        $this->assertSame($before, $again);
+
+        $this->claim($context)->assertOk();
+
+        $after = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/revision')->json('revision');
+        $this->assertNotSame($before, $after);
+    }
+
+    public function test_the_revision_token_counts_only_the_rows_this_employee_may_read(): void
+    {
+        $context = $this->context();
+        $first = $this->makeCallCenterEmployee($context);
+        $second = $this->makeCallCenterEmployee($context);
+
+        $this->authenticate($second);
+        $this->assertSame(1, $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/revision')->json('rows'));
+
+        // The first employee takes the call: the second one's day holds nothing now, and
+        // his poll is told so - the row leaves the list without the browser hiding it.
+        $this->authenticate($first);
+        $this->claim($context)->assertOk();
+
+        $this->authenticate($second);
+        $this->assertSame(0, $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments/revision')->json('rows'));
+    }
+
     public function test_a_staff_cancel_needs_no_verified_phone(): void
     {
         $context = $this->context();

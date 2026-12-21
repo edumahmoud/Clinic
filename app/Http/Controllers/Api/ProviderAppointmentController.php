@@ -35,130 +35,15 @@ final class ProviderAppointmentController extends Controller
     public function index(Request $request, string $provider): JsonResponse
     {
         $perPage = min(100, max(1, (int) $request->query('per_page', '25')));
-        $status = $request->query('status');
-        $doctor = $request->query('doctor');
-        $from = $request->query('from');
-        $to = $request->query('to');
-        $branch = $request->query('branch_id');
-        $search = $request->query('q');
-        $confirmation = $request->query('confirmation_state');
-        $owner = $request->query('confirmation_owner');
+
+        // The day list and its revision read exactly the same rows: a fingerprint taken
+        // over a wider set would tell a screen to refresh for a change it will never show.
+        $page = $this->readableQuery($request, $provider)
+            ->orderBy('a.starts_at')
+            ->paginate($perPage);
 
         $user = $this->user($request);
         $access = new ProviderAccess((string) $user->id);
-
-        // A doctor reads their own visits, and only their own: the list is the clinic's,
-        // and being on the clinic's staff does not make a doctor the clinic. A supervisor
-        // keeps the whole provider. Anyone else who is a doctor here is scoped to their own
-        // profile whatever the client asked for, and naming another doctor is refused
-        // rather than quietly ignored - a filter that answers a different question than
-        // the one it was asked is how a doctor ends up reading another doctor's patients.
-        $actor = $this->actor($request);
-        $isSupervisor = $access->hasRole($provider, 'provider_supervisor');
-        $scopedToSelf = $actor['doctor_profile_id'] !== null && ! $isSupervisor;
-
-        if ($scopedToSelf) {
-            if (is_string($doctor) && $doctor !== '' && $doctor !== $actor['doctor_profile_id']) {
-                return response()->json(['reason' => 'doctor_scope_forbidden'], 403);
-            }
-
-            $doctor = $actor['doctor_profile_id'];
-        }
-
-        // A member whose `operations` grant is branch-scoped reads one branch at a
-        // time: without a branch the list would show branches they cannot work in.
-        // A doctor reading their own visits has already been narrowed to themselves, so
-        // the operations grant the desk holds is not asked of them.
-        // The call centre works the whole day's list, so the booking grant reads it
-        // provider-wide the way operations does: narrowing it to a branch would leave
-        // the person on the phone unable to see the patients they must call.
-        $providerWide = $isSupervisor
-            || $access->hasCapability($provider, 'operations')
-            || $access->hasCapability($provider, 'booking')
-            || $scopedToSelf;
-
-        // A call is one employee's from the moment they take it, and the rule lives
-        // here rather than in the browser: someone whose only way into this list is the
-        // phone line reads the pool and their own calls, and a row a colleague already
-        // took never reaches them at all. The desk keeps the whole day - it has to know
-        // who is calling whom - so this narrows the booking grant alone.
-        $bookingOnly = ! $isSupervisor
-            && ! $scopedToSelf
-            && ! $access->hasCapabilityOnAnyBranch($provider, 'operations')
-            && $access->hasCapabilityOnAnyBranch($provider, 'booking');
-
-        if (! $providerWide && (! is_string($branch) || $branch === '')) {
-            return response()->json(['reason' => 'branch_scope_required'], 403);
-        }
-
-        // Reading the day is the desk's and the phone line's: either grant opens it, on
-        // any branch for the call centre, which works the whole day rather than one
-        // counter. Everything else about a member is refused here, once.
-        abort_unless(
-            $providerWide
-            || $access->hasCapabilityOnAnyBranch($provider, 'operations')
-            || $access->hasCapabilityOnAnyBranch($provider, 'booking'),
-            403,
-            'list_capability_required',
-        );
-
-        // A branch the request names is a branch the member must hold the grant in: a
-        // grant made for one branch never reads another's day.
-        if (is_string($branch) && Str::isUuid($branch)) {
-            abort_unless(
-                $isSupervisor
-                || $scopedToSelf
-                || $access->hasCapability($provider, 'operations', $branch)
-                || $access->hasCapability($provider, 'booking', $branch),
-                403,
-                'branch_scope_forbidden',
-            );
-        }
-
-        // The list is what the front desk works from, so it carries the names behind
-        // the identifiers: a row of UUIDs cannot be read at a counter. The joins are
-        // left joins on the same provider's own rows; the money columns are not read
-        // here, so this cannot disagree with the ledger.
-        $page = $this->visitQuery($provider)
-            ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
-            ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
-            ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
-            ->when(
-                is_string($confirmation) && $confirmation !== '',
-                static fn (Builder $query): Builder => $query->where('a.confirmation_state', $confirmation)
-            )
-            // `confirmation_owner=me` is the employee's own list; `none` is the shared pool
-            // nobody has claimed.
-            ->when(
-                is_string($owner) && $owner === 'me',
-                static fn (Builder $query): Builder => $query->where('a.confirmation_owner_user_id', (string) $user->id)
-            )
-            ->when(
-                is_string($owner) && $owner === 'none',
-                static fn (Builder $query): Builder => $query->whereNull('a.confirmation_owner_user_id')
-            )
-            // The pool plus my own calls. Not a filter the client may drop: a colleague's
-            // call is not in this employee's answer, whatever the query string says.
-            ->when(
-                $bookingOnly,
-                static fn (Builder $query): Builder => $query->where(function (Builder $inner) use ($user): void {
-                    $inner->whereNull('a.confirmation_owner_user_id')
-                        ->orWhere('a.confirmation_owner_user_id', (string) $user->id);
-                })
-            )
-            ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
-            ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
-            // A counter search: the patient's name, or the booking reference they
-            // read out. Wildcards in the term are escaped so a name cannot widen it.
-            ->when(is_string($search) && trim($search) !== '', function (Builder $query) use ($search): void {
-                $term = '%'.addcslashes(trim($search), '\\%_').'%';
-                $query->where(function (Builder $inner) use ($term): void {
-                    $inner->where('pt.display_name', 'like', $term)
-                        ->orWhere('a.booking_reference', 'like', $term);
-                });
-            })
-            ->orderBy('a.starts_at')
-            ->paginate($perPage);
 
         $actor = $this->actor($request);
 
@@ -463,6 +348,166 @@ final class ProviderAppointmentController extends Controller
             'confirmation_state' => $to,
             'previous' => $from,
             'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
+        ]);
+    }
+
+    /**
+     * The rows this member may read, with the filters the request asked for.
+     *
+     * One place, because the day list and its revision must answer about exactly the
+     * same rows.
+     */
+    private function readableQuery(Request $request, string $provider): Builder
+    {
+        $status = $request->query('status');
+        $doctor = $request->query('doctor');
+        $from = $request->query('from');
+        $to = $request->query('to');
+        $branch = $request->query('branch_id');
+        $search = $request->query('q');
+        $confirmation = $request->query('confirmation_state');
+        $owner = $request->query('confirmation_owner');
+
+        $user = $this->user($request);
+        $access = new ProviderAccess((string) $user->id);
+
+        // A doctor reads their own visits, and only their own: the list is the clinic's,
+        // and being on the clinic's staff does not make a doctor the clinic. A supervisor
+        // keeps the whole provider. Anyone else who is a doctor here is scoped to their own
+        // profile whatever the client asked for, and naming another doctor is refused
+        // rather than quietly ignored - a filter that answers a different question than
+        // the one it was asked is how a doctor ends up reading another doctor's patients.
+        $actor = $this->actor($request);
+        $isSupervisor = $access->hasRole($provider, 'provider_supervisor');
+        $scopedToSelf = $actor['doctor_profile_id'] !== null && ! $isSupervisor;
+
+        if ($scopedToSelf) {
+            if (is_string($doctor) && $doctor !== '' && $doctor !== $actor['doctor_profile_id']) {
+                abort(response()->json(['reason' => 'doctor_scope_forbidden'], 403));
+            }
+
+            $doctor = $actor['doctor_profile_id'];
+        }
+
+        // A member whose `operations` grant is branch-scoped reads one branch at a
+        // time: without a branch the list would show branches they cannot work in.
+        // A doctor reading their own visits has already been narrowed to themselves, so
+        // the operations grant the desk holds is not asked of them.
+        // The call centre works the whole day's list, so the booking grant reads it
+        // provider-wide the way operations does: narrowing it to a branch would leave
+        // the person on the phone unable to see the patients they must call.
+        $providerWide = $isSupervisor
+            || $access->hasCapability($provider, 'operations')
+            || $access->hasCapability($provider, 'booking')
+            || $scopedToSelf;
+
+        // A call is one employee's from the moment they take it, and the rule lives
+        // here rather than in the browser: someone whose only way into this list is the
+        // phone line reads the pool and their own calls, and a row a colleague already
+        // took never reaches them at all. The desk keeps the whole day - it has to know
+        // who is calling whom - so this narrows the booking grant alone.
+        $bookingOnly = ! $isSupervisor
+            && ! $scopedToSelf
+            && ! $access->hasCapabilityOnAnyBranch($provider, 'operations')
+            && $access->hasCapabilityOnAnyBranch($provider, 'booking');
+
+        if (! $providerWide && (! is_string($branch) || $branch === '')) {
+            abort(response()->json(['reason' => 'branch_scope_required'], 403));
+        }
+
+        // Reading the day is the desk's and the phone line's: either grant opens it, on
+        // any branch for the call centre, which works the whole day rather than one
+        // counter. Everything else about a member is refused here, once.
+        abort_unless(
+            $providerWide
+            || $access->hasCapabilityOnAnyBranch($provider, 'operations')
+            || $access->hasCapabilityOnAnyBranch($provider, 'booking'),
+            403,
+            'list_capability_required',
+        );
+
+        // A branch the request names is a branch the member must hold the grant in: a
+        // grant made for one branch never reads another's day.
+        if (is_string($branch) && Str::isUuid($branch)) {
+            abort_unless(
+                $isSupervisor
+                || $scopedToSelf
+                || $access->hasCapability($provider, 'operations', $branch)
+                || $access->hasCapability($provider, 'booking', $branch),
+                403,
+                'branch_scope_forbidden',
+            );
+        }
+
+        // The list is what the front desk works from, so it carries the names behind
+        // the identifiers: a row of UUIDs cannot be read at a counter. The joins are
+        // left joins on the same provider's own rows; the money columns are not read
+        // here, so this cannot disagree with the ledger.
+        $query = $this->visitQuery($provider)
+            ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
+            ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
+            ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
+            ->when(
+                is_string($confirmation) && $confirmation !== '',
+                static fn (Builder $query): Builder => $query->where('a.confirmation_state', $confirmation)
+            )
+            // `confirmation_owner=me` is the employee's own list; `none` is the shared pool
+            // nobody has claimed.
+            ->when(
+                is_string($owner) && $owner === 'me',
+                static fn (Builder $query): Builder => $query->where('a.confirmation_owner_user_id', (string) $user->id)
+            )
+            ->when(
+                is_string($owner) && $owner === 'none',
+                static fn (Builder $query): Builder => $query->whereNull('a.confirmation_owner_user_id')
+            )
+            // The pool plus my own calls. Not a filter the client may drop: a colleague's
+            // call is not in this employee's answer, whatever the query string says.
+            ->when(
+                $bookingOnly,
+                static fn (Builder $query): Builder => $query->where(function (Builder $inner) use ($user): void {
+                    $inner->whereNull('a.confirmation_owner_user_id')
+                        ->orWhere('a.confirmation_owner_user_id', (string) $user->id);
+                })
+            )
+            ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
+            ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
+            // A counter search: the patient's name, or the booking reference they
+            // read out. Wildcards in the term are escaped so a name cannot widen it.
+            ->when(is_string($search) && trim($search) !== '', function (Builder $query) use ($search): void {
+                $term = '%'.addcslashes(trim($search), '\\%_').'%';
+                $query->where(function (Builder $inner) use ($term): void {
+                    $inner->where('pt.display_name', 'like', $term)
+                        ->orWhere('a.booking_reference', 'like', $term);
+                });
+            });
+
+        return $query;
+    }
+
+    /**
+     * What changed in this day since the screen last asked.
+     *
+     * The call centre polls while it works, and a poll that carries every row every
+     * three seconds costs what opening the screen costs. This answers with one short
+     * token instead: how many rows, when the last one was written, and a checksum of the
+     * fields a screen draws. The rows themselves are fetched only when the token moves.
+     */
+    public function revision(Request $request, string $provider): JsonResponse
+    {
+        $row = $this->readableQuery($request, $provider)
+            ->cloneWithout(['columns'])
+            ->selectRaw('count(*) as rows_count, coalesce(max(a.updated_at), \'\') as last_write')
+            ->selectRaw("coalesce(sum(crc32(concat_ws('|', a.id, a.status, coalesce(a.confirmation_state, ''), coalesce(a.confirmation_owner_user_id, '')))), 0) as stamp")
+            ->first();
+
+        $rows = (int) ($row->rows_count ?? 0);
+        $stamp = (string) ($row->stamp ?? '0');
+        $lastWrite = (string) ($row->last_write ?? '');
+
+        return response()->json([
+            'revision' => $rows.':'.$stamp.':'.$lastWrite,
+            'rows' => $rows,
         ]);
     }
 

@@ -295,6 +295,21 @@ capped at 100.
 }
 ```
 
+### GET `/providers/{provider}/appointments/revision?from=&to=&branch_id=`
+
+What changed in the day, as one short token, for a screen that polls while it works.
+It answers about exactly the rows `GET /providers/{provider}/appointments` would return
+to the same caller - same scope, same branch rule, same `booking` visibility - so a
+screen never refreshes for a change it will not be shown.
+
+```json
+{"revision": "12:483920183:2026-12-21 09:31:02", "rows": 12}
+```
+
+The token is the row count, a checksum of the fields a screen draws (id, status,
+confirmation state, confirmation owner) and the last write. The rows themselves are
+fetched only when the token moves.
+
 ### POST `/providers/{provider}/appointments/{appointment}/{action}`
 
 Guard: the `operations` capability (or the supervisor). A doctor without it gets 403.

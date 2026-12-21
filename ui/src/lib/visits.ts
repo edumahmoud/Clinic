@@ -199,9 +199,11 @@ export function useDayVisits(
   const [state, setState] = useState<LoadState>("idle");
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  // What is on screen, so a poll can tell a changed day from an unchanged one without
-  // writing state and re-rendering every row for nothing.
-  const shown = useRef<string>("");
+  // The last token the server answered with, and the question it answered about. A poll
+  // that carries the same token has nothing to say, so nothing is written and nothing is
+  // drawn again - and a screen that re-renders for another reason does not fetch the day
+  // a second time, because the question has not changed either.
+  const seen = useRef<{ key: string; token: string | null }>({ key: "", token: null });
 
   const reload = useCallback(() => setTick((value) => value + 1), []);
 
@@ -213,55 +215,66 @@ export function useDayVisits(
       return;
     }
 
+    // A new day, a new branch or a reloaded screen is a new question: the token from the
+    // last one says nothing about this one.
+    const key = `${providerId}|${day}|${branchId}|${tick}`;
+
+    if (seen.current.key !== key) seen.current = { key, token: null };
+
     let live = true;
     let timer: number | null = null;
 
-    const read = async (announce: boolean): Promise<void> => {
-      if (announce) {
-        setState((current) => (current === "ready" ? current : "loading"));
-        setError(null);
+    const range = `from=${shiftDay(day, -1)}&to=${shiftDay(day, 1)}${branchId === "" ? "" : `&branch_id=${encodeURIComponent(branchId)}`}`;
+
+    /** The rows themselves, read only when the token says they changed. */
+    const read = async (): Promise<void> => {
+      const collected: ApiVisit[] = [];
+
+      // Every page is read: a clinic with more than a hundred visits must not see a
+      // short list.
+      for (let page = 1; page <= 10; page += 1) {
+        const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
+          `providers/${providerId}/appointments?${range}&per_page=100&page=${page}`,
+        );
+        collected.push(...(body.data ?? []));
+
+        if (page >= (body.meta?.last_page ?? 1)) break;
       }
 
+      if (!live) return;
+
+      setVisits(collected.map(mapVisit).filter((visit) => visit.date === day));
+      setState("ready");
+      setError(null);
+    };
+
+    /**
+     * One short question: did anything change?
+     *
+     * The answer is a token built from the row count, the last write and a checksum of
+     * the fields a screen draws, so a poll costs a handful of bytes instead of the day.
+     */
+    const probe = async (announce: boolean): Promise<void> => {
       try {
-        const from = shiftDay(day, -1);
-        const to = shiftDay(day, 1);
-        const branch = branchId === "" ? "" : `&branch_id=${encodeURIComponent(branchId)}`;
-        const collected: ApiVisit[] = [];
-
-        // Every page is read: a clinic with more than a hundred visits must not see a
-        // short list.
-        for (let page = 1; page <= 10; page += 1) {
-          const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
-            `providers/${providerId}/appointments?from=${from}&to=${to}&per_page=100&page=${page}${branch}`,
-          );
-          collected.push(...(body.data ?? []));
-
-          if (page >= (body.meta?.last_page ?? 1)) break;
-        }
+        const body = await get<{ revision?: string }>(`providers/${providerId}/appointments/revision?${range}`);
+        const token = typeof body.revision === "string" ? body.revision : "";
 
         if (!live) return;
 
-        const rows = collected.map(mapVisit).filter((visit) => visit.date === day);
-        const signature = rows
-          .map((visit) => `${visit.id}:${visit.status}:${visit.confirmation}:${visit.claimedByMe ? "mine" : visit.hasOwner ? "theirs" : "free"}`)
-          .join("|");
-
-        if (signature === shown.current) {
+        if (token === seen.current.token) {
           setState("ready");
 
           return;
         }
 
-        shown.current = signature;
-        setVisits(rows);
-        setState("ready");
-        setError(null);
+        seen.current = { key: seen.current.key, token };
+        await read();
       } catch (failure) {
         if (!live) return;
 
-        // A failed poll leaves the list that is already on screen: the day did not
-        // become empty because one request did not answer.
-        if (announce || shown.current === "") {
+        // A poll that failed says nothing about the day: the list that is already on
+        // screen stays, and the next poll tries again.
+        if (announce && seen.current.token === null) {
           setVisits([]);
           setState("error");
           setError(failure instanceof Error ? failure.message : "unreachable");
@@ -270,9 +283,9 @@ export function useDayVisits(
     };
 
     const start = (): void => {
-      if (timer !== null) return;
+      if (timer !== null || !poll) return;
 
-      timer = window.setInterval(() => void read(false), 10_000);
+      timer = window.setInterval(() => void probe(false), 3_000);
     };
 
     const stop = (): void => {
@@ -289,18 +302,15 @@ export function useDayVisits(
         return;
       }
 
-      void read(false);
+      // Coming back is a reason to ask once, immediately, before the timer resumes.
+      void probe(false);
       start();
     };
 
-    void read(true);
-
-    // Only the screens that work a live queue ask for the timer: a list that is read
-    // once does not need to ask the server again every ten seconds.
-    if (poll) {
-      start();
-      document.addEventListener("visibilitychange", onVisibility);
-    }
+    setState("loading");
+    void probe(true);
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       live = false;

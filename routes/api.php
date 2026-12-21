@@ -339,6 +339,12 @@ Route::prefix('v1')->group(function (): void {
             // One visit, for the screen behind a row on the desk's list.
             // The branch rule lives in the controller, because the grant that opens a
             // visit is the one on that visit's own branch, not a provider-wide one.
+            // What changed in the day, as one short token: the call centre polls this
+            // while it works and fetches the rows only when the token moves. It is
+            // declared before the single-appointment route so `revision` is not read as
+            // an appointment id.
+            Route::get('providers/{provider}/appointments/revision', [ProviderAppointmentController::class, 'revision'])
+                ->name('providers.appointments.revision');
             Route::get('providers/{provider}/appointments/{appointment}', [ProviderAppointmentController::class, 'show'])
                 ->name('providers.appointments.show');
             // What the desk owes the visit, read before it collects: the amount, what is
