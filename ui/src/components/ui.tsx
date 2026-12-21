@@ -168,8 +168,14 @@ export function Modal({
         className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]"
         onClick={onClose}
       />
-      <div className={`relative z-10 w-full ${width} max-h-[92vh] overflow-y-auto rounded-t-[26px] bg-white p-6 shadow-[0_40px_90px_-30px_rgba(4,25,23,.55)] sm:rounded-[26px] sm:p-7`}>
-        <div className="mb-5 flex items-start justify-between gap-4">
+      {/* The sheet is three bands: the title stays at the top, the actions stay at the
+          bottom, and only the content between them scrolls. A dialog whose title and
+          buttons slide away with the text leaves the person scrolling back up to find out
+          what they are looking at, or down to find the button that saves it. */}
+      <div
+        className={`relative z-10 flex w-full ${width} max-h-[92vh] flex-col overflow-hidden rounded-t-[26px] bg-white shadow-[0_40px_90px_-30px_rgba(4,25,23,.55)] sm:rounded-[26px]`}
+      >
+        <div className="flex shrink-0 items-start justify-between gap-4 px-6 pb-4 pt-6 sm:px-7 sm:pt-7">
           <div>
             <h2 className="text-[19px] font-bold text-[#0b2321]">{title}</h2>
             {subtitle ? <p className="mt-1 text-[13px] leading-5 text-[#66736d]">{subtitle}</p> : null}
@@ -183,8 +189,12 @@ export function Modal({
             <X size={17} />
           </button>
         </div>
-        {children}
-        {footer ? <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#eef2ee] pt-5">{footer}</div> : null}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-1 sm:px-7">{children}</div>
+        {footer ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-[#eef2ee] px-6 py-4 sm:px-7">
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>,
     document.body,
