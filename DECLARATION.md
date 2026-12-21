@@ -86,6 +86,12 @@ The web is for a centre's staff and the platform's administrators. A patient sig
 the ClinicFlow app, which the API serves exactly as before: `auth/register` stays open and
 untouched for that app, and no patient screen or link exists in this UI.
 
+A patient registers **in the app**, through `auth/patient/register` and its verify step:
+the number asks for a code, the code arrives on WhatsApp, and only that code makes the
+account. That is the decision recorded here, and it is why the web has no patient sign-up
+and why the API was left alone: `auth/register` is not a patient door and nothing in this
+UI calls it for one.
+
 The refusal is on the server: `POST /api/session` reads the account's memberships and the
 platform grant after a successful sign-in, and an account with neither gets `403
 patient_app_only` and **no session cookie**, whatever the screen does. The sign-in screen
