@@ -8,6 +8,7 @@ import {
   CalendarCheck,
   CalendarDays,
   CalendarPlus,
+  PhoneCall,
   ChartNoAxesCombined,
   ChevronDown,
   ChevronsUpDown,
@@ -50,6 +51,7 @@ import { Avatar, Modal, ToneBadge } from "@/components/ui";
 const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWidth?: number; className?: string }>> = {
   dashboard: LayoutDashboard,
   book: CalendarPlus,
+  calls: PhoneCall,
   desk: CalendarCheck,
   appointments: CalendarDays,
   patients: Users,

@@ -1,0 +1,178 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\TenantFixtures;
+use Tests\TestCase;
+
+/**
+ * The confirmation call: booked, confirmed, not confirmed, cancelled.
+ *
+ * The rule the product settled: a booking keeps its slot closed until the call centre
+ * decides, and only a cancellation frees it. Confirming and not-confirming record the
+ * call and change nothing about the slot.
+ */
+final class ConfirmationCallApiTest extends TestCase
+{
+    use RefreshDatabase;
+    use TenantFixtures;
+
+    public function test_a_new_booking_is_booked_and_holds_its_slot(): void
+    {
+        $context = $this->context();
+
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
+        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+    }
+
+    public function test_the_call_centre_confirms_and_the_slot_stays_closed(): void
+    {
+        $context = $this->context();
+        $this->actingAsCallCenter($context);
+
+        $response = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking');
+
+        $response->assertOk();
+        $response->assertJsonPath('confirmation_state', 'confirmed');
+        $response->assertJsonPath('previous', 'booked');
+        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+        $this->assertSame(
+            1,
+            DB::table('provider_audit_log')->where('action', 'appointment.confirmation.confirmed')->count(),
+        );
+    }
+
+    public function test_not_confirmed_keeps_the_slot_closed_too(): void
+    {
+        $context = $this->context();
+        $this->actingAsCallCenter($context);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/not-confirmed')
+            ->assertOk()
+            ->assertJsonPath('confirmation_state', 'not_confirmed');
+
+        // The visit is still on the books and the time is still the patient's.
+        $this->assertSame('held', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+        $this->assertSame(
+            'confirmed',
+            (string) DB::table('appointments')->where('id', $context['appointment'])->value('status'),
+        );
+    }
+
+    public function test_cancelling_from_the_call_centre_frees_the_slot(): void
+    {
+        $context = $this->context();
+        $this->actingAsCallCenter($context);
+
+        $this->postJson('/api/v1/appointments/'.$context['appointment'].'/cancel', ['reason' => 'patient cancelled on the phone'])
+            ->assertOk();
+
+        $this->assertSame('open', (string) DB::table('appointment_slots')->where('id', $context['slot'])->value('status'));
+        $this->assertSame('cancelled', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
+        $this->assertSame('released', (string) DB::table('appointment_reservations')->where('appointment_id', $context['appointment'])->value('state'));
+    }
+
+    public function test_the_desk_cannot_make_the_call(): void
+    {
+        $context = $this->context();
+
+        $desk = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $desk);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'operations');
+        $this->authenticate($desk);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertForbidden();
+
+        $this->assertSame('booked', (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'));
+    }
+
+    public function test_the_supervisor_cannot_make_the_call_by_role(): void
+    {
+        $context = $this->context();
+
+        $supervisor = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $supervisor);
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $membership,
+            'role' => 'provider_supervisor',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->authenticate($supervisor);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertForbidden();
+    }
+
+    public function test_the_day_list_carries_the_confirmation_state(): void
+    {
+        $context = $this->context();
+        $this->actingAsCallCenter($context);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')->assertOk();
+
+        $response = $this->getJson('/api/v1/providers/'.$context['provider'].'/appointments?confirmation_state=confirmed');
+
+        $response->assertOk();
+        $response->assertJsonPath('data.0.confirmation_state', 'confirmed');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+        $doctor = $this->makeDoctorProfile();
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+        $slot = $this->makeSlot($provider, $branch, $offering, 1, '2027-12-07 09:00:00');
+        $patient = $this->makePatient();
+
+        $appointment = $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, $slot, '2027-12-07 09:00:00');
+        $this->makeReservation($provider, $appointment, $slot, $patient, 'confirmed');
+
+        // A booked slot is closed: the fixture writes the reservation, this writes the
+        // slot's own status, which is what the booking path does in the same transaction.
+        DB::table('appointment_slots')->where('id', $slot)->update(['status' => 'held']);
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'doctor' => $doctor,
+            'offering' => $offering,
+            'slot' => $slot,
+            'patient' => $patient,
+            'appointment' => $appointment,
+        ];
+    }
+
+    /**
+     * @param  array<string, string>  $context
+     */
+    private function actingAsCallCenter(array $context): void
+    {
+        $user = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $user);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
+        $this->authenticate($user);
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+        $this->withToken((string) $user->createToken('confirmation-call-test')->plainTextToken);
+    }
+}

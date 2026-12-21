@@ -54,23 +54,80 @@ No payment gateway. The patient sees the visit's price in the app, pays at the c
 **reception confirms the payment at the desk** - that confirmation is what closes the
 obligation. Finance reads the ledger, issues receipts and records refunds.
 
-## The cycle the product approved
+## The flow, as the product settled it
 
-1. **The patient** books from the marketplace in the app: branch, speciality, doctor,
-   service, slot.
-2. **The call centre** books from `/app/book` in the web, for a patient the centre already
-   has on file: same five steps, same API, same rules.
+Two cases, one flow. The only difference is who makes the first booking.
+
+**Case 1 - the patient books from the mobile app**
+
+1. The patient picks a service or a doctor.
+2. He opens "book appointment".
+3. The available slots are listed.
+4. He picks a slot.
+5. The slot is marked booked platform-wide.
+6. On the appointment's own day, from 00:00 in the branch's local time, that day's booked
+   appointments appear in the call centre's list.
+7. The call centre calls the patient and answers with one of three buttons: confirm,
+   cancel, not confirmed.
+8. The desk sees a confirmed booking as confirmed and an unconfirmed one as unconfirmed.
+   A cancelled booking frees its slot again, platform-wide.
+
+**Case 2 - the call centre books**
+
+The same flow, except the call centre makes the first booking instead of the patient
+(`booking` capability, `/app/book`). Everything after step 5 is identical.
+
+## The confirmation call
+
+The confirmation is **not** the approval step that was retired. That one asked the clinic
+whether a booking would be honoured; this one is a phone call the call centre makes on the
+day, to find out whether the patient is coming.
+
+Its answer lives on the appointment in its own column, `confirmation_state`, because it is
+not the visit's lifecycle - a visit is a booking until the desk arrives the patient:
+
+| state | meaning |
+| --- | --- |
+| `booked` | the state every new booking starts in; nobody has called yet |
+| `confirmed` | the call centre reached the patient and they are coming |
+| `not_confirmed` | the patient did not answer, or would not confirm |
+| `cancelled` | the booking was cancelled; the slot went back to the platform |
+
+The two transitions are the `booking` capability's, on the visit's own branch, and the
+supervisor does not hold them by role:
+
+- `POST providers/{provider}/appointments/{appointment}/confirm-booking`
+- `POST providers/{provider}/appointments/{appointment}/not-confirmed`
+- cancelling reuses the booking path (`POST /api/v1/appointments/{appointment}/cancel`), so
+  the call centre's cancel and the patient's cancel are one rule with one effect.
+
+**The slot stays closed until the call centre decides, and only cancel frees it.**
+`booked` holds the slot, `confirmed` holds it, `not_confirmed` holds it too - the visit is
+still on the books and the time is still the patient's until somebody cancels it. Cancel
+releases the reservation and reopens the slot in the same transaction
+(`CapacityRelease::forAppointment`). The patient's own cancellation keeps that behaviour:
+it frees the slot as well.
+
+## The cycle around it
+
+1. **The patient** books from the marketplace in the app.
+2. **The call centre** books from `/app/book`, and on the day works the confirmation list.
 3. **The reception desk** does not book. It works today's queue: arrival, no-show, and
-   sending the patient to the room.
+   sending the patient to the room, and it reads confirmed and unconfirmed bookings apart.
 4. A booking lands in three places at once: the doctor's schedule, the branch's queue for
    that day, and a financial obligation for the visit.
 5. **The doctor** marks attendance on their own day and writes the diagnosis and orders.
 6. **Payment is recorded at the visit.** There is no payment gateway for now: the patient
-   sees the visit's price, pays at the centre, and the confirmation that the patient paid
-   is the reception desk's, recorded on the visit itself when it is collected. The finance
-   screen is for the ledger, the receipts and refunds - not the primary place a payment is
-   confirmed.
+   sees the visit's price, pays at the centre, and **reception's confirmation at the desk**
+   is what closes the obligation. The finance screen is for the ledger, the receipts and
+   refunds - not the primary place a payment is confirmed.
 7. **Reports** aggregate the result per branch.
+
+## Money: the settled shape
+
+No payment gateway. The patient sees the visit's price in the app, pays at the centre, and
+reception confirms the payment at the desk - that confirmation is what closes the
+obligation. Finance reads the ledger, issues receipts and records refunds.
 
 ## What the web does not do
 

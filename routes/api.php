@@ -329,6 +329,15 @@ Route::prefix('v1')->group(function (): void {
             // the desk's, starting and completing a visit are the visit's own doctor's.
             // So the route asks only for active membership here, and the controller
             // decides each action by the same rule the row's `can` map is built from.
+            // The confirmation call, before the visit: the call centre says whether the
+            // patient is coming. Its own route and its own column, because it is not the
+            // visit's lifecycle - the visit is still a booking until the desk arrives it.
+            Route::post('providers/{provider}/appointments/{appointment}/confirm-booking', [ProviderAppointmentController::class, 'confirmBooking'])
+                ->middleware('throttle:30,1')
+                ->name('providers.appointments.confirm-booking');
+            Route::post('providers/{provider}/appointments/{appointment}/not-confirmed', [ProviderAppointmentController::class, 'markNotConfirmed'])
+                ->middleware('throttle:30,1')
+                ->name('providers.appointments.not-confirmed');
             Route::post('providers/{provider}/appointments/{appointment}/{action}', [ProviderAppointmentController::class, 'transition'])
                 ->middleware(['gate:G-06'])
                 ->whereIn('action', ['check-in', 'start', 'complete', 'no-show'])

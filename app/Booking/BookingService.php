@@ -518,6 +518,14 @@ final class BookingService
                     $now,
                 );
 
+                // The call's own answer follows the cancellation, and this is the only
+                // path that frees the slot: a booking keeps it closed until the call
+                // centre decides, and `cancelled` is what opens it again.
+                DB::table('appointments')
+                    ->where('provider_id', $providerId)
+                    ->where('id', $appointmentId)
+                    ->update(['confirmation_state' => 'cancelled', 'updated_at' => $now]);
+
                 DB::table('appointments')
                     ->where('provider_id', $providerId)
                     ->where('id', $appointmentId)

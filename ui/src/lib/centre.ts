@@ -917,3 +917,29 @@ export function usePlatformGates(): { gates: PlatformGate[]; editable: boolean; 
 
   return { gates: data?.gates ?? [], editable: data?.editable === true, state };
 }
+
+/* ── the confirmation call ─────────────────────────────────────────────────── */
+
+export type Confirmation = "confirmed" | "not_confirmed";
+
+/**
+ * Records what the call centre heard.
+ *
+ * Confirm and not-confirmed write the appointment's own confirmation state; cancelling
+ * is the booking route's cancel, so it goes through the same path the patient's
+ * cancellation does and frees the slot the same way.
+ */
+export const confirmBooking = async (
+  providerId: string,
+  appointmentId: string,
+  answer: Confirmation,
+): Promise<{ confirmation_state?: string; previous?: string }> =>
+  send(
+    `providers/${providerId}/appointments/${appointmentId}/${answer === "confirmed" ? "confirm-booking" : "not-confirmed"}`,
+    "POST",
+  );
+
+export const cancelBooking = async (
+  appointmentId: string,
+  reason: string,
+): Promise<{ status?: string }> => send(`appointments/${appointmentId}/cancel`, "POST", { reason });

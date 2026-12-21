@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api;
 
+use App\Audit\AuditLog;
 use App\Authorization\ProviderAccess;
 use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
@@ -39,6 +40,7 @@ final class ProviderAppointmentController extends Controller
         $to = $request->query('to');
         $branch = $request->query('branch_id');
         $search = $request->query('q');
+        $confirmation = $request->query('confirmation_state');
 
         $user = $this->user($request);
         $access = new ProviderAccess((string) $user->id);
@@ -81,6 +83,10 @@ final class ProviderAppointmentController extends Controller
             ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
             ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
+            ->when(
+                is_string($confirmation) && $confirmation !== '',
+                static fn (Builder $query): Builder => $query->where('a.confirmation_state', $confirmation)
+            )
             ->when(is_string($from) && $from !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '>=', $from.' 00:00:00'))
             ->when(is_string($to) && $to !== '', static fn (Builder $query): Builder => $query->where('a.starts_at', '<=', $to.' 23:59:59'))
             // A counter search: the patient's name, or the booking reference they
@@ -211,6 +217,95 @@ final class ProviderAppointmentController extends Controller
                 $money,
                 $this->actor($request),
             ),
+        ]);
+    }
+
+    /**
+     * The call centre says the patient is coming.
+     *
+     * This is not the visit's lifecycle - the visit is still a booking and becomes a
+     * visit when the desk arrives the patient - so it writes its own column, and the
+     * slot stays closed exactly as it was.
+     */
+    public function confirmBooking(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        return $this->setConfirmation($request, $provider, $appointment, 'confirmed');
+    }
+
+    /**
+     * The call centre could not confirm: the patient did not answer, or would not say
+     * yes. The booking stays, the slot stays closed, and the desk sees it as unconfirmed.
+     */
+    public function markNotConfirmed(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        return $this->setConfirmation($request, $provider, $appointment, 'not_confirmed');
+    }
+
+    private function setConfirmation(Request $request, string $provider, string $appointment, string $to): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $row = DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->first(['id', 'status', 'branch_id', 'confirmation_state', 'booking_reference']);
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+        $branchId = $visit['branch_id'] === null ? null : (string) $visit['branch_id'];
+
+        // The call is the `booking` grant's on the visit's own branch - and only its:
+        // the supervisor's role does not inherit it, which is why this is asked here
+        // rather than through the capability middleware's role shortcut.
+        $access = new ProviderAccess((string) $user->id);
+
+        abort_unless(
+            $access->hasCapability($provider, 'booking', $branchId),
+            403,
+            'booking_capability_required',
+        );
+
+        $status = (string) $visit['status'];
+        abort_if(
+            in_array($status, ['cancelled_by_patient', 'cancelled_by_provider', 'cancelled_by_platform', 'expired', 'rescheduled'], true),
+            409,
+            'visit_not_live',
+        );
+
+        $from = (string) ($visit['confirmation_state'] ?? 'booked');
+        $now = now();
+
+        DB::table('appointments')
+            ->where('provider_id', $provider)
+            ->where('id', $appointment)
+            ->update([
+                'confirmation_state' => $to,
+                'confirmation_updated_at' => $now,
+                'confirmation_updated_by_user_id' => (string) $user->id,
+                'updated_at' => $now,
+            ]);
+
+        app(AuditLog::class)->record(
+            $provider,
+            (string) $user->id,
+            null,
+            'appointment.confirmation.'.$to,
+            'appointment',
+            $appointment,
+            ['confirmation_state' => $from],
+            ['confirmation_state' => $to],
+            $branchId,
+        );
+
+        return response()->json([
+            'appointment_id' => $appointment,
+            'confirmation_state' => $to,
+            'previous' => $from,
+            'booking_reference' => $visit['booking_reference'] === null ? null : (string) $visit['booking_reference'],
         ]);
     }
 
@@ -387,6 +482,11 @@ final class ProviderAppointmentController extends Controller
             'doctor_profile_id' => (string) $row['doctor_profile_id'],
             'offering_id' => (string) $row['offering_id'],
             'status' => (string) $row['status'],
+            // The confirmation call's own answer: booked until the call centre decides.
+            'confirmation_state' => (string) ($row['confirmation_state'] ?? 'booked'),
+            'confirmation_updated_at' => ($row['confirmation_updated_at'] ?? null) === null
+                ? null
+                : (string) $row['confirmation_updated_at'],
             'starts_at' => (string) $row['starts_at'],
             'ends_at' => (string) $row['ends_at'],
             'booking_mode' => (string) $row['booking_mode'],

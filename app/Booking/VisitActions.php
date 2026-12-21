@@ -46,6 +46,12 @@ final class VisitActions
 
         $finance = $access->mayActOnBranch($providerId, 'finance', $branchId);
 
+        // The confirmation call is the `booking` grant's, and only its: the desk's
+        // operations does not make the call, and the supervisor's role does not either.
+        $booking = $access->hasCapability($providerId, 'booking', $branchId);
+        $confirmation = (string) ($row['confirmation_state'] ?? 'booked');
+        $live = in_array($status, ['confirmed', 'checked_in', 'in_progress'], true);
+
         return [
             'check_in' => $desk && AppointmentTransitions::target('check-in', $status) !== null,
             // Collection first: a visit starts only once the ledger says it is paid.
@@ -58,6 +64,11 @@ final class VisitActions
                 && self::pastGrace($row),
             'collect' => $finance && $money['amount_due_minor'] > 0,
             'receipt' => $finance,
+            // The three buttons of the confirmation call. Cancelling is the booking
+            // route's own cancel, offered here so the screen has all three together.
+            'confirm_booking' => $booking && $live && $confirmation !== 'confirmed',
+            'not_confirmed' => $booking && $live && $confirmation !== 'not_confirmed',
+            'cancel_booking' => $booking && $live && $confirmation !== 'cancelled',
         ];
     }
 

@@ -180,6 +180,14 @@ export default function DeskPage() {
                       <p className="truncate text-[13px] font-bold text-[#1d2b27]">{item.patientName}</p>
                       <span className="text-[10px] text-[#9aa59f] sm:hidden">{time12(item.time)}</span>
                       <span className="sm:hidden"><StatusBadge status={item.status} /></span>
+                      {/* What the call centre heard, where the desk works the row. */}
+                      {item.confirmation === "not_confirmed" ? (
+                        <span className="rounded-md bg-[#fdf8ee] px-1.5 py-0.5 text-[10px] font-semibold text-[#b8791a]">غير مؤكد</span>
+                      ) : item.confirmation === "confirmed" ? (
+                        <span className="rounded-md bg-[#eaf6f3] px-1.5 py-0.5 text-[10px] font-semibold text-[#0e8a74]">مؤكد</span>
+                      ) : (
+                        <span className="rounded-md bg-[#f1f4f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#8b9690]">لم يُتصل</span>
+                      )}
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-[#77837d]">
                       {item.serviceName} · {item.doctorName}
