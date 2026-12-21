@@ -88,7 +88,10 @@
     "appearance": "Appearance",
     "notifications": "Notifications",
     "notificationsIntro": "Choose what reaches you, per event and per channel.",
-    "channel": { "inApp": "In the app", "push": "Phone notification" },
+    "channel": {
+      "inApp": "In the app",
+      "push": "Phone notification"
+    },
     "category": {
       "new_booking": "New booking",
       "visit_checked_in": "Patient arrived",
@@ -108,5 +111,19 @@
     "forbiddenBody": "It needs a permission your account does not hold. Ask the centre manager for it.",
     "close": "Close",
     "cancel": "Cancel"
+  },
+  "patients": {
+    "title": "Patients",
+    "subtitle": "The centre's patients, as its visits show them",
+    "search": "Search by name or phone",
+    "columns": {
+      "name": "Patient",
+      "phone": "Phone",
+      "visits": "Visits"
+    },
+    "footer": {
+      "showing": "Showing {shown} of {total} patients"
+    },
+    "empty": "No patient matches that search."
   }
 }
