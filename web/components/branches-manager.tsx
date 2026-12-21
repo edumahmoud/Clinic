@@ -110,7 +110,7 @@ export function BranchesManager({
       ) : (
         <div className="flex flex-col gap-3">
           {branches.map((branch) => (
-            <Card key={branch.id} className="p-4">
+            <Card key={branch.id} className="transition-colors hover:border-brand/30 p-4">
               {editing === branch.id ? (
                 <form
                   onSubmit={(event) => {

@@ -221,7 +221,7 @@ export function TeamManager({
             const active = (member.status ?? "active") === "active";
 
             return (
-              <Card key={member.membership_id} className="p-4">
+              <Card key={member.membership_id} className="transition-colors hover:border-brand/30 p-4">
                 {editing === member.membership_id ? (
                   <form
                     onSubmit={(event) => {

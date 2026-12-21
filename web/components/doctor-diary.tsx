@@ -78,7 +78,7 @@ export function DoctorDiary({
       {message !== null ? <Alert tone="info">{message}</Alert> : null}
 
       {offerings.map((offering) => (
-        <Card key={offering.id} className="flex flex-col gap-3 p-4">
+        <Card key={offering.id} className="transition-colors hover:border-brand/30 flex flex-col gap-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-base font-semibold">{offering.service_ar ?? offering.service_en ?? "—"}</h2>
             {offering.branch_name !== null ? <Badge tone="neutral">{offering.branch_name}</Badge> : null}

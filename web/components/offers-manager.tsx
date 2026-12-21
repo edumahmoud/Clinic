@@ -109,7 +109,7 @@ export function OffersManager({
       ) : (
         <div className="flex flex-col gap-2">
           {offers.map((offer) => (
-            <Card key={offer.id} className="flex flex-wrap items-center gap-2 p-3">
+            <Card key={offer.id} className="transition-colors hover:border-brand/30 flex flex-wrap items-center gap-2 p-3">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{offer.name}</span>
                 <span className="block text-xs text-ink-muted">

@@ -93,7 +93,7 @@ export function SpecialtiesManager({
       ) : (
         <div className="flex flex-col gap-3">
           {specialties.map((specialty) => (
-            <Card key={specialty.id} className="p-4">
+            <Card key={specialty.id} className="transition-colors hover:border-brand/30 p-4">
               {editing === specialty.id ? (
                 <form
                   onSubmit={(event) => {

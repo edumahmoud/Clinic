@@ -98,7 +98,7 @@ export function PlatformProviders({
       ) : (
         <div className="flex flex-col gap-2">
           {providers.map((provider) => (
-            <Card key={provider.id} className="flex flex-col gap-2 p-3">
+            <Card key={provider.id} className="transition-colors hover:border-brand/30 flex flex-col gap-2 p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{provider.display_name}</span>
