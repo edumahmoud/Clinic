@@ -2,7 +2,7 @@
 
 import { Check, Inbox, ListChecks, PhoneCall, PhoneOff, UserRound, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { PageHeader, ToneBadge } from "@/components/ui";
+import { PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { cancelBooking, claimCall, confirmBooking } from "@/lib/centre";
@@ -50,6 +50,11 @@ export default function CallsPage() {
 
   const mayAct = CALL_CLAIM_CAPABILITIES.some((one) => profile?.capabilities.includes(one) === true);
 
+  // Reception reads this screen and does not work it: one list, today's confirmed visits,
+  // with the unconfirmed ones marked beside their state. It never sees the shared queue,
+  // never sees an unclaimed visit, and has no button to press.
+  const receptionView = !mayAct;
+
   // A link can open the screen on one tab (`?tab=mine`), which is how a manager points an
   // employee at his own list.
   useEffect(() => {
@@ -61,20 +66,25 @@ export default function CallsPage() {
   // What this employee can see at all: the shared pool and his own calls. A row a
   // colleague claimed is not his to read, not his to count, and not his to act on.
   const visible = useMemo(
-    () => visits.filter((visit) => !visit.hasOwner || visit.claimedByMe),
-    [visits],
+    () =>
+      receptionView
+        ? visits.filter((visit) => visit.confirmation === "confirmed" || visit.confirmation === "not_confirmed")
+        : visits.filter((visit) => !visit.hasOwner || visit.claimedByMe),
+    [visits, receptionView],
   );
 
   const queue = visible.filter((visit) => !visit.hasOwner && visit.confirmation === "booked");
   const mine = visible.filter((visit) => visit.claimedByMe);
 
-  const tabs: { key: TabKey; label: string; count: number; icon: React.ReactNode }[] = [
-    { key: "queue", label: "طلبات الحجز", count: queue.length, icon: <Inbox size={13} /> },
-    { key: "all", label: "كل الطلبات", count: visible.length, icon: <ListChecks size={13} /> },
-    { key: "mine", label: "قائمتي", count: mine.length, icon: <UserRound size={13} /> },
-  ];
+  const tabs: { key: TabKey; label: string; count: number; icon: React.ReactNode }[] = receptionView
+    ? [{ key: "all", label: "مؤكدة اليوم", count: visible.length, icon: <ListChecks size={13} /> }]
+    : [
+        { key: "queue", label: "طلبات الحجز", count: queue.length, icon: <Inbox size={13} /> },
+        { key: "all", label: "كل الطلبات", count: visible.length, icon: <ListChecks size={13} /> },
+        { key: "mine", label: "قائمتي", count: mine.length, icon: <UserRound size={13} /> },
+      ];
 
-  const rows = tab === "queue" ? queue : tab === "mine" ? mine : visible;
+  const rows = receptionView ? visible : tab === "queue" ? queue : tab === "mine" ? mine : visible;
 
   const take = async (visit: Visit) => {
     if (providerId === null) return;
@@ -120,8 +130,9 @@ export default function CallsPage() {
     }
   };
 
-  const empty =
-    tab === "queue"
+  const empty = receptionView
+    ? "لا زيارات مؤكدة اليوم بعد. القائمة تُبنى من نتيجة المكالمات."
+    : tab === "queue"
       ? "لا حجوزات في الطابور الآن: كل ما هو بانتظار الاتصال استلمه أحدهم."
       : tab === "mine"
         ? "لم تستلم أي مكالمة بعد. خُذ واحدة من طلبات الحجز."
@@ -136,7 +147,14 @@ export default function CallsPage() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {tabs.map((entry) => (
+        {receptionView ? (
+          <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#5c6a64]">
+            <ListChecks size={13} />
+            مؤكدة اليوم
+            <span className="rounded-md bg-[#f0f5f1] px-1.5 text-[11px] font-bold text-[#0e5e57]">{visible.length}</span>
+          </span>
+        ) : null}
+        {receptionView ? null : tabs.map((entry) => (
           <button
             key={entry.key}
             type="button"
@@ -181,6 +199,7 @@ export default function CallsPage() {
                     </p>
                   </div>
                   <ToneBadge tone="gray">{visit.ref}</ToneBadge>
+                  {receptionView ? <StatusBadge status={visit.status} /> : null}
                   <ToneBadge tone={CONFIRMATION_TONE[visit.confirmation]} dot>
                     {CONFIRMATION_LABEL[visit.confirmation]}
                   </ToneBadge>
@@ -197,7 +216,13 @@ export default function CallsPage() {
                 </div>
 
                 <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-[#eef2ee] pt-2.5">
-                  {visit.claimedByMe ? (
+                  {receptionView ? (
+                    <span className="text-[10.5px] text-[#8b9690]">
+                      {visit.confirmation === "not_confirmed"
+                        ? "لم يتم التأكيد في المكالمة — إن لم يحضر في وقته يُسجَّل عدم حضور عادي."
+                        : "مؤكد في المكالمة."}
+                    </span>
+                  ) : visit.claimedByMe ? (
                     <>
                       <button
                         type="button"

@@ -4,6 +4,7 @@ import { ArrowLeft, Building2, Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DoorShell } from "@/components/door";
+import { ColourField } from "@/components/colour";
 import { useSession } from "@/components/session";
 
 /**
@@ -163,19 +164,7 @@ export default function StartClient() {
           <label className="label" htmlFor="colour">
             لون المركز
           </label>
-          <div className="flex items-center gap-3">
-            <input
-              id="colour"
-              type="color"
-              dir="ltr"
-              className="h-10 w-14 cursor-pointer rounded-lg border border-[#dfe6e0] bg-white p-1"
-              value={colour}
-              onChange={(event) => setColour(event.target.value)}
-            />
-            <b className="text-[12.5px] font-semibold text-[#4d5a54]" dir="ltr">
-              {colour}
-            </b>
-          </div>
+          <ColourField id="colour" value={colour} onChange={setColour} hint="لون الواجهة والهوية" />
         </div>
 
         {/* The picker is the screen's own, in the screen's own words: a browser's native

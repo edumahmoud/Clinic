@@ -81,13 +81,13 @@ export function profileFor(role: RoleId): RoleProfile {
 /**
  * Who works the call centre's screen, and who may act on a call.
  *
- * The tabs, the claim and the three buttons are the `booking` grant's. The product owner
- * is still answering whether reception reads these tabs, and whether it may claim and
- * decide or only read. When he answers, this is the single switch: add `operations` to
- * CALL_VIEW_CAPABILITIES for the read, and to CALL_CLAIM_CAPABILITIES if the desk may
- * act as well. Nothing else on the screen names a capability.
+ * The screen is read by the call centre and by reception, and worked by the call centre
+ * alone: `operations` opens the screen on reception's one list (today's confirmed and
+ * unconfirmed visits, read-only), and `booking` is what shows the three tabs and allows a
+ * claim and a decision. Adding `operations` to CALL_CLAIM_CAPABILITIES would let the desk
+ * act as well; nothing else on the screen names a capability.
  */
-export const CALL_VIEW_CAPABILITIES: Capability[] = ["booking"];
+export const CALL_VIEW_CAPABILITIES: Capability[] = ["booking", "operations"];
 export const CALL_CLAIM_CAPABILITIES: Capability[] = ["booking"];
 
 export function canCapability(profile: RoleProfile, capability: Capability): boolean {
