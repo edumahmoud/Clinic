@@ -34,7 +34,7 @@ export default function DoctorsPage() {
   const { providerId } = useSession();
   const { toast } = useToast();
   const { data, state, forbidden, reload } = useCatalogue(providerId);
-  const { specialties, branches } = useMarketCatalogue(providerId);
+  const { specialties, branches, reloadSpecialties } = useMarketCatalogue(providerId);
   const [query, setQuery] = useState("");
 
   const [adding, setAdding] = useState(false);
@@ -69,6 +69,54 @@ export default function DoctorsPage() {
   const [editRemovePhoto, setEditRemovePhoto] = useState(false);
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [editBusy, setEditBusy] = useState(false);
+
+  // The clinic's own speciality list: a doctor is filed under one of its names, so making
+  // one belongs to the form that needs it.
+  const [specialtyOpen, setSpecialtyOpen] = useState(false);
+  const [newSpecialty, setNewSpecialty] = useState("");
+  const [specialtyBusy, setSpecialtyBusy] = useState(false);
+  const [specialtyError, setSpecialtyError] = useState<string | null>(null);
+
+  const addSpecialty = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    const name = newSpecialty.trim();
+
+    if (name.length < 2) {
+      setSpecialtyError("اكتب اسم التخصص، حرفين على الأقل.");
+
+      return;
+    }
+
+    setSpecialtyBusy(true);
+    setSpecialtyError(null);
+
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/specialties`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      }).catch(() => null);
+
+      const body = (answer === null ? {} : await answer.json().catch(() => ({}))) as {
+        specialty?: { id: string; name: string };
+        message?: string;
+      };
+
+      if (answer === null || !answer.ok) {
+        setSpecialtyError(body.message ?? "لم يُضف التخصص. حاول مرة أخرى.");
+
+        return;
+      }
+
+      reloadSpecialties();
+      setSpecialty("");
+      setSpecialtyOpen(false);
+      toast("أُضيف التخصص", name, "success");
+    } finally {
+      setSpecialtyBusy(false);
+    }
+  };
 
   const [weekFor, setWeekFor] = useState<{ id: string; name: string } | null>(null);
   const [week, setWeek] = useState<DoctorWeek | null>(null);
@@ -549,6 +597,42 @@ export default function DoctorsPage() {
       </div>
 
       <Modal
+        open={specialtyOpen}
+        onClose={() => setSpecialtyOpen(false)}
+        title="تخصص جديد"
+        subtitle="قائمة المركز الخاصة. الطبيب يُسجَّل تحت واحد منها، ويظهر اسمها بجانبه في تطبيق المرضى."
+        footer={
+          <>
+            <button type="button" onClick={() => setSpecialtyOpen(false)} className="btn btn-soft btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={specialtyBusy} onClick={() => void addSpecialty()} className="btn btn-primary btn-sm">
+              {specialtyBusy ? "جارٍ الحفظ…" : "أضف التخصص"}
+            </button>
+          </>
+        }
+      >
+        <div>
+          <label className="label" htmlFor="new-specialty">
+            اسم التخصص
+          </label>
+          <input
+            id="new-specialty"
+            className="input"
+            placeholder="تقويم الأسنان"
+            aria-invalid={specialtyError !== null}
+            value={newSpecialty}
+            onChange={(event) => setNewSpecialty(event.target.value)}
+          />
+          {specialtyError === null ? (
+            <p className="mt-1 text-[11px] text-[#9aa59f]">الاسم كما يقوله المركز لمرضاه.</p>
+          ) : (
+            <p className="mt-1 text-[11px] text-[#a3432c]">{specialtyError}</p>
+          )}
+        </div>
+      </Modal>
+
+      <Modal
         open={editing !== null}
         onClose={() => setEditing(null)}
         title={`تعديل ${editing?.name ?? ""}`}
@@ -823,19 +907,36 @@ export default function DoctorsPage() {
               <label className="label" htmlFor="doctor-specialty">
                 التخصص
               </label>
-              <select
-                id="doctor-specialty"
-                className="input"
-                value={specialty}
-                onChange={(event) => setSpecialty(event.target.value)}
-              >
-                <option value="">بلا تخصص مسجّل</option>
-                {specialties.map((one) => (
-                  <option key={one.id} value={one.id}>
-                    {one.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-1.5">
+                <select
+                  id="doctor-specialty"
+                  className="input"
+                  value={specialty}
+                  onChange={(event) => setSpecialty(event.target.value)}
+                >
+                  <option value="">بلا تخصص مسجّل</option>
+                  {specialties.map((one) => (
+                    <option key={one.id} value={one.id}>
+                      {one.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSpecialtyError(null);
+                    setSpecialtyOpen(true);
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-[#cfdad4] bg-white px-2.5 py-2 text-[11.5px] font-semibold text-[#26332e]"
+                >
+                  <Plus size={12} /> تخصص
+                </button>
+              </div>
+              {specialties.length === 0 ? (
+                <p className="mt-1 text-[11px] text-[#a3432c]">
+                  لا تخصصات في قائمة المركز بعد. أضف واحدًا من زر «تخصص» ليظهر هنا.
+                </p>
+              ) : null}
             </div>
           </div>
 

@@ -473,6 +473,10 @@ Route::prefix('v1')->group(function (): void {
                     ->name('providers.service-categories.store');
                 Route::patch('providers/{provider}/service-categories/{category}', [ProviderCatalogueController::class, 'updateCategory'])
                     ->name('providers.service-categories.update');
+                // The clinic's own speciality list, written where the doctor form reads it.
+                Route::post('providers/{provider}/specialties', [ProviderCatalogueController::class, 'storeSpecialty'])
+                    ->middleware('throttle:30,1')
+                    ->name('providers.specialties.store');
                 Route::post('providers/{provider}/services', [ProviderCatalogueController::class, 'storeService'])
                     ->name('providers.services.store');
                 Route::patch('providers/{provider}/services/{service}', [ProviderCatalogueController::class, 'updateService'])

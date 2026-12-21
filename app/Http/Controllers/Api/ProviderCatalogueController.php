@@ -13,6 +13,7 @@ use App\Support\DoctorPhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -360,6 +361,49 @@ final class ProviderCatalogueController extends Controller
             'doctors' => $doctors,
             'branches' => $branches['data'] ?? [],
         ]);
+    }
+
+    /**
+     * A speciality of the clinic's own list.
+     *
+     * The list is the centre's: a doctor is filed under one of these names, and the
+     * patient app shows the name beside the doctor. An empty list leaves the doctor form
+     * with nothing to choose, so making one is part of that screen rather than an
+     * operator's job.
+     */
+    public function storeSpecialty(Request $request, string $provider): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+        ]);
+
+        $name = trim((string) $data['name']);
+
+        $exists = DB::table('specialties')
+            ->where('provider_id', $provider)
+            ->where('name', $name)
+            ->exists();
+
+        if ($exists) {
+            return response()->json(['reason' => 'specialty_exists', 'message' => 'هذا التخصص موجود بالفعل.'], 422);
+        }
+
+        $id = (string) Str::uuid();
+        $now = now();
+
+        DB::table('specialties')->insert([
+            'id' => $id,
+            'provider_id' => $provider,
+            'name' => $name,
+            'sort_order' => (int) DB::table('specialties')->where('provider_id', $provider)->count(),
+            'is_active' => true,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->audit($request, $provider, 'specialty.created', 'specialty', $id, [], ['name' => $name]);
+
+        return response()->json(['specialty' => ['id' => $id, 'name' => $name]], 201);
     }
 
     public function indexCategories(string $provider): JsonResponse

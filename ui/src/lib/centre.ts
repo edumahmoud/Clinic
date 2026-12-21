@@ -872,6 +872,7 @@ export function useMarketCatalogue(providerId: string | null): {
   specialties: MarketSpecialty[];
   state: LoadState;
   forbidden: boolean;
+  reloadSpecialties: () => void;
 } {
   const offerings = useOne<{ offerings?: ApiOffering[] }>(
     providerId === null ? null : `marketplace/providers/${providerId}/offerings`,
@@ -884,6 +885,7 @@ export function useMarketCatalogue(providerId: string | null): {
   );
 
   return {
+    reloadSpecialties: specialties.reload,
     offerings: (offerings.data?.offerings ?? []).map((row) => ({
       id: row.id,
       serviceId: row.service_id,

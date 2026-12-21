@@ -198,16 +198,15 @@ final class WritePathPersistenceTest extends TestCase
 
         // Editing the doctor: the name, the licence and the speciality are written on
         // the member and on the doctor's own row, and the screens read them back.
-        $specialty = (string) Str::uuid();
-        DB::table('specialties')->insert([
-            'id' => $specialty,
-            'provider_id' => $provider,
-            'name' => 'تقويم الأسنان',
-            'sort_order' => 0,
-            'is_active' => true,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        // The clinic's own speciality, made through the door the doctor form offers.
+        $specialty = (string) $this->postJson("/api/v1/providers/{$provider}/specialties", ['name' => 'تقويم الأسنان'])
+            ->assertCreated()
+            ->json('specialty.id');
+
+        $this->show('after: specialty', 'specialties', ['id' => $specialty], ['name', 'is_active']);
+
+        // A second one of the same name is refused rather than doubled.
+        $this->postJson("/api/v1/providers/{$provider}/specialties", ['name' => 'تقويم الأسنان'])->assertStatus(422);
 
         $this->show('before: doctor', 'users', ['id' => $doctorUser], ['name']);
 
