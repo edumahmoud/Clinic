@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { LoadState } from "@/lib/visits";
+import { proxied } from "@/lib/url";
+import { ApiFailure } from "@/lib/validation";
 
 const base = async <T,>(path: string): Promise<T> => {
   const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
@@ -25,7 +27,18 @@ export const send = async <T,>(
 
   if (!answer.ok) {
     const text = await answer.text();
-    throw new Error(text === "" ? String(answer.status) : text);
+
+    // The refusal keeps its body: a 422 names the field that failed, and the screen
+    // shows that field's own message instead of one sentence about all of them.
+    let parsed: unknown = null;
+
+    try {
+      parsed = text === "" ? null : JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
+
+    throw new ApiFailure(answer.status, parsed, text);
   }
 
   return (await answer.json()) as T;
@@ -404,7 +417,7 @@ export function useAccount(): { account: Account | null; state: LoadState; reloa
             photoUrl:
               data.user.photo_url === null || data.user.photo_url === ""
                 ? null
-                : `/api/proxy${data.user.photo_url.replace(/^\/api\/v1/, "")}`,
+                : proxied(data.user.photo_url),
           },
     state,
     reload,
@@ -1087,7 +1100,7 @@ export function useCentreBranding(providerId: string | null): { branding: Centre
       // so the bytes come through the proxy that carries the session.
       logoUrl:
         typeof row?.logo_url === "string" && row.logo_url !== ""
-          ? `/api/proxy${row.logo_url.replace(/^\/api\/v1/, "")}`
+          ? proxied(row.logo_url)
           : null,
       currency: typeof row?.currency === "string" ? row.currency : null,
     },

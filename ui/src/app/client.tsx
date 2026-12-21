@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { proxied } from "@/lib/url";
 import { useSession } from "@/components/session";
 import { BrandMark } from "@/components/door";
 import { PHONE_KEY } from "@/lib/onboarding-key";
@@ -36,7 +37,7 @@ export default function LoginPage() {
       .then((body: { logo_url?: string | null; name_ar?: string | null }) => {
         if (!live) return;
 
-        setLogo(typeof body.logo_url === "string" && body.logo_url !== "" ? `/api/proxy${body.logo_url.replace(/^\/api\/v1/, "")}` : null);
+        setLogo(typeof body.logo_url === "string" && body.logo_url !== "" ? proxied(body.logo_url) : null);
         setCentreName(typeof body.name_ar === "string" ? body.name_ar : null);
       })
       .catch(() => undefined);

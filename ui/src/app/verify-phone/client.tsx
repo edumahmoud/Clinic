@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Phone, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DoorShell } from "@/components/door";
+import { normalisePhone } from "@/lib/phone";
 import { useSession } from "@/components/session";
 
 type Step = "phone" | "code";
@@ -33,15 +34,36 @@ export default function VerifyPhoneClient() {
     if (account.phone !== null && account.phone !== "") setPhone(account.phone);
   }, [account.phone]);
 
+  // The number as the API reads it, from whatever the person typed.
+  const e164 = (): string | null => {
+    const result = normalisePhone(phone);
+
+    if ("error" in result) {
+      setFailure(result.error);
+
+      return null;
+    }
+
+    return result.value;
+  };
+
   const send = async (event: React.FormEvent): Promise<void> => {
     event.preventDefault();
     setBusy(true);
     setFailure(null);
 
+    const number = e164();
+
+    if (number === null) {
+      setBusy(false);
+
+      return;
+    }
+
     const answer = await fetch("/api/proxy/auth/me/phone/code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: phone.trim() }),
+      body: JSON.stringify({ phone: number }),
     }).catch(() => null);
 
     if (answer === null) {
@@ -77,10 +99,18 @@ export default function VerifyPhoneClient() {
     setBusy(true);
     setFailure(null);
 
+    const number = e164();
+
+    if (number === null) {
+      setBusy(false);
+
+      return;
+    }
+
     const answer = await fetch("/api/proxy/auth/me/phone/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ phone: phone.trim(), code: code.trim() }),
+      body: JSON.stringify({ phone: number, code: code.trim() }),
     }).catch(() => null);
 
     if (answer === null) {
@@ -130,7 +160,7 @@ export default function VerifyPhoneClient() {
                 id="phone"
                 dir="ltr"
                 className="input ps-10 text-start"
-                placeholder="+201001234567"
+                placeholder="01012345678"
                 autoComplete="tel"
                 required
                 value={phone}

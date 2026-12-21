@@ -1,5 +1,6 @@
 "use client";
 
+import { proxied } from "@/lib/url";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { Capability, RoleId, RoleProfile } from "@/lib/types";
 import { profileFor } from "@/lib/permissions";
@@ -135,7 +136,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       colour: typeof row.brand_color === "string" ? row.brand_color : null,
       logoUrl:
         typeof row.logo_url === "string" && row.logo_url !== ""
-          ? `/api/proxy${row.logo_url.replace(/^\/api\/v1/, "")}`
+          ? proxied(row.logo_url)
           : null,
       currency: typeof row.currency === "string" ? row.currency : null,
     });
@@ -169,7 +170,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
         // The API serves the picture on its own origin; the browser talks to this app's,
         // so the bytes come through the proxy that carries the session.
-        return typeof path === "string" && path !== "" ? `/api/proxy${path.replace(/^\/api\/v1/, "")}` : null;
+        return typeof path === "string" && path !== "" ? proxied(path) : null;
       })(),
     });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowLeft, Eye, EyeOff, Mail, Phone, UserRound } from "lucide-react";
+import { normalisePhone } from "@/lib/phone";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { DoorShell } from "@/components/door";
@@ -30,6 +31,25 @@ export default function SetupClient() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+
+  // What a person types, said the way the API wants it. The number is optional on this
+  // form: an empty field stays empty rather than becoming an error.
+  const readPhone = (): string | null => {
+    const result = normalisePhone(phone);
+
+    if ("error" in result) {
+      setPhoneError(result.error);
+
+      return null;
+    }
+
+    setPhoneError(null);
+
+    return result.value;
+  };
+
+
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -52,6 +72,10 @@ export default function SetupClient() {
       return;
     }
 
+    const e164 = readPhone();
+
+    if (e164 === null) return;
+
     setBusy(true);
 
     const answer = await fetch("/api/proxy/setup/admin", {
@@ -60,7 +84,7 @@ export default function SetupClient() {
       body: JSON.stringify({
         name: name.trim(),
         email: email.trim(),
-        phone: phone.trim() === "" ? undefined : phone.trim(),
+        phone: e164 === "" ? undefined : e164,
         password,
       }),
     }).catch(() => null);
@@ -183,13 +207,17 @@ export default function SetupClient() {
               dir="ltr"
               inputMode="tel"
               className="input pr-10 text-start"
-              placeholder="+201000000000"
+              placeholder="01012345678"
               autoComplete="tel"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
             />
           </div>
-          <p className="mt-1.5 text-[11.5px] text-[#7c8a84]">بصيغة دولية تبدأ بـ +، ويُستخدم لاحقًا للتنبيهات.</p>
+          {phoneError === null ? (
+            <p className="mt-1.5 text-[11.5px] text-[#7c8a84]">اكتبه كما تكتبه عادةً، مثل 01012345678 — ويُستخدم لاحقًا للتنبيهات.</p>
+          ) : (
+            <p className="mt-1.5 text-[11.5px] text-[#a3432c]">{phoneError}</p>
+          )}
         </div>
 
         <div>

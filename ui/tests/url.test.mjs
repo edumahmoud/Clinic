@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { proxied } from "../src/lib/url.js";
+
+/**
+ * A picture is drawn through this origin or not at all.
+ *
+ * The API answers with both shapes: a relative path for some rows, and a full URL for a
+ * route name rendered into an address. The absolute one used to be pasted behind the
+ * proxy prefix, which produced `/api/proxyhttps://…` and a broken image beside a service
+ * that had a picture.
+ */
+
+test("a relative API path goes through the proxy", () => {
+  assert.equal(proxied("/api/v1/services/s1/photo"), "/api/proxy/services/s1/photo");
+  assert.equal(proxied("/api/v1/providers/p1/logo?v=abc"), "/api/proxy/providers/p1/logo?v=abc");
+});
+
+test("an absolute address keeps only its path and query", () => {
+  assert.equal(
+    proxied("https://api.clinicflow.test/api/v1/services/s1/photo?v=abc123"),
+    "/api/proxy/services/s1/photo?v=abc123",
+  );
+  assert.equal(proxied("http://127.0.0.1:8000/api/v1/doctors/d1/photo"), "/api/proxy/doctors/d1/photo");
+});
+
+test("nothing stays nothing", () => {
+  assert.equal(proxied(null), null);
+  assert.equal(proxied(undefined), null);
+  assert.equal(proxied(""), null);
+});

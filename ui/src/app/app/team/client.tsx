@@ -7,6 +7,8 @@ import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
 import { useMarketCatalogue } from "@/lib/centre";
 import { useTeam, type Member } from "@/lib/reports";
+import { normalisePhone } from "@/lib/phone";
+import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
 import { addMember, CAPABILITIES, setMemberStatus, updateMember, type Capability } from "@/lib/team";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -52,6 +54,8 @@ export default function TeamPage() {
   const [post, setPost] = useState(POSTS[0].key);
   const [grants, setGrants] = useState<Capability[]>(POSTS[0].grants);
   const [branch, setBranch] = useState("");
+  // What the API refused, field by field.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [editRole, setEditRole] = useState("booking_employee");
   const [editGrants, setEditGrants] = useState<Capability[]>([]);
@@ -70,6 +74,7 @@ export default function TeamPage() {
     setPost(POSTS[0].key);
     setGrants(POSTS[0].grants);
     setBranch("");
+    setFieldErrors({});
     setAdding(true);
   };
 
@@ -99,13 +104,23 @@ export default function TeamPage() {
 
     const chosen = POSTS.find((one) => one.key === post) ?? POSTS[0];
 
+    // The number as the API reads it, from whatever was typed.
+    const number = normalisePhone(phone);
+
+    if ("error" in number) {
+      setFieldErrors({ phone: number.error });
+
+      return;
+    }
+
+    setFieldErrors({});
     setBusy(true);
     try {
       await addMember(providerId, {
         email: email.trim(),
         name: name.trim(),
         password: password === "" ? undefined : password,
-        phone: phone.trim() === "" ? undefined : phone.trim(),
+        phone: number.value === "" ? undefined : number.value,
         role: chosen.role,
         preset: chosen.preset,
         capabilities: grants,
@@ -114,8 +129,15 @@ export default function TeamPage() {
       toast("أُضيف العضو", `${name.trim()} · ${chosen.label}`, "success");
       setAdding(false);
       reload();
-    } catch {
-      toast("لم يُضف", "رفض الخادم الإضافة. راجع البريد والصلاحيات (لا تُمنح صلاحية أعلى من صلاحياتك).", "warning");
+    } catch (error) {
+      const refused = fieldErrorsFrom(error);
+
+      if (Object.keys(refused).length > 0) {
+        setFieldErrors(refused);
+        toast("لم يُضف العضو", "راجع الحقول المعلَّمة أدناه.", "warning");
+      } else {
+        toast("لم يُضف العضو", refusalMessage(error) ?? "تعذّر الحفظ. حاول مرة أخرى.", "warning");
+      }
     } finally {
       setBusy(false);
     }
@@ -257,7 +279,16 @@ export default function TeamPage() {
               <label className="label" htmlFor="member-name">
                 الاسم
               </label>
-              <input id="member-name" className="input" value={name} onChange={(event) => setName(event.target.value)} />
+              <input
+                id="member-name"
+                className="input"
+                aria-invalid={fieldErrors.name !== undefined}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+              {fieldErrors.name === undefined ? null : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.name}</p>
+              )}
             </div>
             <div>
               <label className="label" htmlFor="member-email">
@@ -267,9 +298,13 @@ export default function TeamPage() {
                 id="member-email"
                 dir="ltr"
                 className="input"
+                aria-invalid={fieldErrors.email !== undefined}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
+              {fieldErrors.email === undefined ? null : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.email}</p>
+              )}
             </div>
           </div>
 
@@ -281,11 +316,18 @@ export default function TeamPage() {
               <input
                 id="member-phone"
                 dir="ltr"
-                placeholder="+20…"
+                inputMode="tel"
+                placeholder="01012345678"
                 className="input"
+                aria-invalid={fieldErrors.phone !== undefined}
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
               />
+              {fieldErrors.phone === undefined ? (
+                <p className="mt-1 text-[11px] leading-4 text-[#9aa59f]">اكتبه كما تكتبه عادةً، مثل 01012345678.</p>
+              ) : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.phone}</p>
+              )}
             </div>
             <div>
               <label className="label" htmlFor="member-password">
@@ -297,9 +339,13 @@ export default function TeamPage() {
                 dir="ltr"
                 placeholder="12 حرفًا على الأقل"
                 className="input"
+                aria-invalid={fieldErrors.password !== undefined}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
+              {fieldErrors.password === undefined ? null : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.password}</p>
+              )}
             </div>
           </div>
 

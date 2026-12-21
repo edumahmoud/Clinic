@@ -9,6 +9,9 @@ import { useToast } from "@/components/toast";
 import { useCatalogue, useMarketCatalogue } from "@/lib/centre";
 import { money } from "@/lib/format";
 import { addMember } from "@/lib/team";
+import { normalisePhone } from "@/lib/phone";
+import { fieldErrorsFrom, refusalMessage } from "@/lib/validation";
+import { proxied } from "@/lib/url";
 import {
   readWeek,
   refusalText,
@@ -42,6 +45,9 @@ export default function DoctorsPage() {
   const [password, setPassword] = useState("");
   const [specialty, setSpecialty] = useState("");
   const [syndicate, setSyndicate] = useState("");
+  // What the API refused, field by field: the screen shows each message under its own
+  // field instead of one sentence about all of them.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [branch, setBranch] = useState("");
   // The face and the services belong to the same step as the name: a doctor added here is
   // ready to be booked, not a row that needs three more screens.
@@ -87,6 +93,7 @@ export default function DoctorsPage() {
     setPhotoPreview(null);
     setPicked({});
     setServiceForm({ open: false, nameAr: "", nameEn: "", duration: "30", price: "", photo: null });
+    setFieldErrors({});
     setAdding(true);
   };
 
@@ -127,13 +134,24 @@ export default function DoctorsPage() {
       return;
     }
 
+    // The number as the API reads it, from whatever was typed. Nothing here asks for a
+    // country code: a local number is what the manager has in front of him.
+    const number = normalisePhone(phone);
+
+    if ("error" in number) {
+      setFieldErrors({ phone: number.error });
+
+      return;
+    }
+
+    setFieldErrors({});
     setBusy(true);
     try {
       await addMember(providerId, {
         email: email.trim(),
         name: name.trim(),
         password: password === "" ? undefined : password,
-        phone: phone.trim() === "" ? undefined : phone.trim(),
+        phone: number.value === "" ? undefined : number.value,
         role: "doctor",
         preset: "doctor",
         specialty_id: specialty === "" ? null : specialty,
@@ -152,12 +170,17 @@ export default function DoctorsPage() {
       );
       setAdding(false);
       reload();
-    } catch {
-      toast(
-        "لم يُضف",
-        "رفض الخادم الإضافة: راجع البريد (قد يكون مستخدمًا) ورقم النقابة، ولا تُمنح صلاحية أعلى من صلاحياتك.",
-        "warning",
-      );
+    } catch (error) {
+      const refused = fieldErrorsFrom(error);
+
+      if (Object.keys(refused).length > 0) {
+        // Each message sits under the field it belongs to; the sentence is only the
+        // headline, and it no longer guesses which field was wrong.
+        setFieldErrors(refused);
+        toast("لم يُضف الطبيب", "راجع الحقول المعلَّمة أدناه.", "warning");
+      } else {
+        toast("لم يُضف الطبيب", refusalMessage(error) ?? "تعذّر الحفظ. حاول مرة أخرى.", "warning");
+      }
     } finally {
       setBusy(false);
     }
@@ -499,7 +522,16 @@ export default function DoctorsPage() {
               <label className="label" htmlFor="doctor-name">
                 الاسم
               </label>
-              <input id="doctor-name" className="input" value={name} onChange={(event) => setName(event.target.value)} />
+              <input
+                id="doctor-name"
+                className="input"
+                aria-invalid={fieldErrors.name !== undefined}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+              {fieldErrors.name === undefined ? null : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.name}</p>
+              )}
             </div>
             <div>
               <label className="label" htmlFor="doctor-email">
@@ -509,9 +541,13 @@ export default function DoctorsPage() {
                 id="doctor-email"
                 dir="ltr"
                 className="input"
+                aria-invalid={fieldErrors.email !== undefined}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
               />
+              {fieldErrors.email === undefined ? null : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.email}</p>
+              )}
             </div>
           </div>
 
@@ -523,11 +559,18 @@ export default function DoctorsPage() {
               <input
                 id="doctor-phone"
                 dir="ltr"
-                placeholder="+20…"
+                inputMode="tel"
+                placeholder="01012345678"
                 className="input"
+                aria-invalid={fieldErrors.phone !== undefined}
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
               />
+              {fieldErrors.phone === undefined ? (
+                <p className="mt-1 text-[11px] leading-4 text-[#9aa59f]">اكتبه كما تكتبه عادةً، مثل 01012345678.</p>
+              ) : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.phone}</p>
+              )}
             </div>
             <div>
               <label className="label" htmlFor="doctor-password">
@@ -539,9 +582,13 @@ export default function DoctorsPage() {
                 dir="ltr"
                 placeholder="12 حرفًا على الأقل"
                 className="input"
+                aria-invalid={fieldErrors.password !== undefined}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
               />
+              {fieldErrors.password === undefined ? null : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.password}</p>
+              )}
             </div>
           </div>
 
@@ -553,10 +600,15 @@ export default function DoctorsPage() {
               <input
                 id="doctor-syndicate"
                 dir="ltr"
+                inputMode="numeric"
                 className="input"
+                aria-invalid={fieldErrors.syndicate_number !== undefined}
                 value={syndicate}
                 onChange={(event) => setSyndicate(event.target.value)}
               />
+              {fieldErrors.syndicate_number === undefined ? null : (
+                <p className="mt-1 text-[11px] leading-4 text-[#a3432c]">{fieldErrors.syndicate_number}</p>
+              )}
             </div>
             <div>
               <label className="label" htmlFor="doctor-specialty">
@@ -613,18 +665,37 @@ export default function DoctorsPage() {
                 {data.services.map((service) => {
                   const chosen = service.id in picked;
                   return (
-                    <div key={service.id} className="flex items-center gap-2 rounded-lg border border-[#eef2ee] px-2 py-1.5">
-                      <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-[#f4f7f4]">
+                    // Three fixed columns: the picture, the name with its tick, and the
+                    // price. The price cell is always there, so ticking one service does
+                    // not shift the rows above and below it.
+                    <div
+                      key={service.id}
+                      className={
+                        chosen
+                          ? "grid grid-cols-[32px_1fr_104px] items-center gap-2 rounded-lg border border-[var(--brand)]/40 bg-[var(--brand-soft)]/40 px-2 py-1.5"
+                          : "grid grid-cols-[32px_1fr_104px] items-center gap-2 rounded-lg border border-[#eef2ee] px-2 py-1.5"
+                      }
+                    >
+                      <span className="grid size-8 place-items-center overflow-hidden rounded-md bg-[#f4f7f4]">
                         {service.photoUrl === null ? (
                           <Sparkles size={14} className="text-[#b3bdb7]" />
                         ) : (
-                          <img src={`/api/proxy${service.photoUrl.replace(/^\/api\/v1/, "")}`} alt={service.nameAr} className="size-8 object-cover" />
+                          <img
+                            src={proxied(service.photoUrl) ?? ""}
+                            alt={service.nameAr}
+                            className="size-8 object-cover"
+                            onError={(event) => {
+                              // A picture that fails to load leaves the placeholder rather
+                              // than a broken frame.
+                              event.currentTarget.style.display = "none";
+                            }}
+                          />
                         )}
                       </span>
-                      <label className="flex min-w-0 flex-1 items-center gap-2">
+                      <label className="flex min-w-0 items-center gap-2">
                         <input
                           type="checkbox"
-                          className="size-4 accent-[var(--brand)]"
+                          className="size-4 shrink-0 accent-[var(--brand)]"
                           checked={chosen}
                           onChange={(event) => {
                             const next = { ...picked };
@@ -637,15 +708,19 @@ export default function DoctorsPage() {
                         />
                         <span className="truncate text-[12px] font-semibold text-[#26332e]">{service.nameAr}</span>
                       </label>
-                      {chosen ? (
-                        <input
-                          className="input w-[92px] px-2 py-1 text-[12px]"
-                          inputMode="decimal"
-                          placeholder="السعر"
-                          value={picked[service.id] ?? ""}
-                          onChange={(event) => setPicked({ ...picked, [service.id]: event.target.value })}
-                        />
-                      ) : null}
+                      <input
+                        className={
+                          chosen
+                            ? "input h-8 w-full px-2 py-1 text-center text-[12px]"
+                            : "input h-8 w-full px-2 py-1 text-center text-[12px] opacity-40"
+                        }
+                        inputMode="decimal"
+                        placeholder="السعر"
+                        disabled={!chosen}
+                        aria-label={`سعر ${service.nameAr}`}
+                        value={picked[service.id] ?? ""}
+                        onChange={(event) => setPicked({ ...picked, [service.id]: event.target.value })}
+                      />
                     </div>
                   );
                 })}

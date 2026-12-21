@@ -4,6 +4,7 @@ import { ArrowLeft, Eye, EyeOff, KeyRound, Phone, ShieldCheck } from "lucide-rea
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DoorShell } from "@/components/door";
+import { normalisePhone } from "@/lib/phone";
 import { PHONE_KEY } from "@/lib/onboarding-key";
 
 type Step = "phone" | "code" | "password";
@@ -75,7 +76,7 @@ export default function OnboardingClient() {
 
     const known: Record<string, string> = {
       phone_taken: "هذا الرقم مسجّل على حساب آخر. تواصل مع المركز لتعديله.",
-      phone_invalid: "رقم الموبايل غير صحيح. اكتبه مع كود الدولة.",
+      phone_invalid: "رقم الموبايل غير صحيح. اكتبه كما تكتبه عادةً، مثل 01012345678.",
       code_invalid: "الكود غير صحيح أو انتهت صلاحيته. اطلب كودًا جديدًا.",
       phone_unverified: "أكّد رقم الموبايل أولًا.",
       onboarding_complete: "الحساب مكتمل بالفعل. سجّل الدخول بكلمة المرور.",
@@ -93,15 +94,36 @@ export default function OnboardingClient() {
     return message !== "" ? message : "تعذّر إتمام الخطوة. حاول مرة أخرى.";
   };
 
+  // The number as the API reads it, from whatever the person typed.
+  const readNumber = (): string | null => {
+    const result = normalisePhone(phone);
+
+    if ("error" in result) {
+      setFailure(result.error);
+
+      return null;
+    }
+
+    return result.value;
+  };
+
   const sendCode = async (): Promise<void> => {
     setBusy(true);
     setFailure(null);
     setNotice(null);
 
+    const number = readNumber();
+
+    if (number === null) {
+      setBusy(false);
+
+      return;
+    }
+
     // The number first: the centre may have made the account without one, and this is
     // the step that puts the holder's own number on it. An account with no session, or
     // one that owes nothing, is answered 401 or 409 and the flow goes on regardless.
-    const attached = await call("auth/onboarding/phone", { phone });
+    const attached = await call("auth/onboarding/phone", { phone: number });
 
     if (attached.status === 422) {
       setFailure(reason(attached, "phone"));
@@ -110,7 +132,7 @@ export default function OnboardingClient() {
       return;
     }
 
-    const sent = await call("auth/onboarding/code", { phone });
+    const sent = await call("auth/onboarding/code", { phone: number });
 
     if (!sent.ok) {
       setFailure(reason(sent, "phone"));
@@ -119,7 +141,7 @@ export default function OnboardingClient() {
       return;
     }
 
-    window.sessionStorage.setItem(PHONE_KEY, phone);
+    window.sessionStorage.setItem(PHONE_KEY, number);
     setStep("code");
     setNotice(
       typeof sent.payload.demo_code === "string" && sent.payload.demo_code !== ""
@@ -133,7 +155,8 @@ export default function OnboardingClient() {
     setBusy(true);
     setFailure(null);
 
-    const answer = await call("auth/onboarding/verify", { phone, code });
+    const stored = window.sessionStorage.getItem(PHONE_KEY);
+    const answer = await call("auth/onboarding/verify", { phone: stored === null || stored === "" ? readNumber() ?? "" : stored, code });
 
     if (!answer.ok) {
       setFailure(reason(answer, "code"));
@@ -256,7 +279,7 @@ export default function OnboardingClient() {
                 inputMode="tel"
                 autoComplete="tel"
                 className="input pr-10 text-start"
-                placeholder="+20 100 000 0000"
+                placeholder="01012345678"
                 required
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}

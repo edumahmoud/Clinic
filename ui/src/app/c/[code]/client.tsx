@@ -1,5 +1,6 @@
 "use client";
 
+import { proxied } from "@/lib/url";
 import { ArrowLeft, Eye, EyeOff, LockKeyhole, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -134,7 +135,7 @@ export default function CentreSignIn({ code }: { code: string }) {
             </span>
           ) : (
             <img
-              src={`/api/proxy${centre.logo_url.replace(/^\/api\/v1/, "")}`}
+              src={proxied(centre.logo_url) ?? ""}
               alt={name}
               className="size-12 rounded-2xl bg-white object-contain ring-1 ring-black/5"
             />

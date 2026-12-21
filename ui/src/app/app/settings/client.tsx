@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Modal, PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
 import { useToast } from "@/components/toast";
+import { normalisePhone } from "@/lib/phone";
 import { send, useCentre, type BranchRow } from "@/lib/centre";
 import { ColourField } from "@/components/colour";
 
@@ -60,6 +61,8 @@ export default function SettingsPage() {
   const { centre, state, reload: reloadCentre } = useCentre(providerId);
   const [displayName, setDisplayName] = useState("");
   const [phone, setPhone] = useState("");
+  const [phoneError, setPhoneError] = useState<string | null>(null);
+  const [branchPhoneError, setBranchPhoneError] = useState<string | null>(null);
   const [address, setAddress] = useState("");
   const [nameAr, setNameAr] = useState("");
   const [nameEn, setNameEn] = useState("");
@@ -116,6 +119,17 @@ export default function SettingsPage() {
   const save = async () => {
     if (providerId === null) return;
 
+    // The centre's number, typed the way a person types it and sent the way the API reads it.
+    const centrePhone = normalisePhone(phone);
+
+    if ("error" in centrePhone) {
+      setPhoneError(centrePhone.error);
+
+      return;
+    }
+
+    setPhoneError(null);
+
     if (displayName.trim() === "") {
       toast("الاسم مطلوب", "اكتب اسم المركز كما يظهر للمرضى.", "warning");
 
@@ -126,7 +140,7 @@ export default function SettingsPage() {
     try {
       await send(`providers/${providerId}`, "PATCH", {
         display_name: displayName.trim(),
-        phone: phone.trim() === "" ? null : phone.trim(),
+        phone: centrePhone.value === "" ? null : centrePhone.value,
         address: address.trim() === "" ? null : address.trim(),
         name_ar: nameAr.trim() === "" ? null : nameAr.trim(),
         name_en: nameEn.trim() === "" ? null : nameEn.trim(),
@@ -176,11 +190,21 @@ export default function SettingsPage() {
     // the centre would have typed, made from its own name.
     const code = (draft.code.trim() === "" ? draft.name.trim().slice(0, 12) : draft.code.trim()).toUpperCase();
 
+    const branchPhone = normalisePhone(draft.phone);
+
+    if ("error" in branchPhone) {
+      setBranchPhoneError(branchPhone.error);
+
+      return;
+    }
+
+    setBranchPhoneError(null);
+
     const body = {
       code,
       name: draft.name.trim(),
       address_line: draft.addressLine.trim() === "" ? null : draft.addressLine.trim(),
-      phone: draft.phone.trim() === "" ? null : draft.phone.trim(),
+      phone: branchPhone.value === "" ? null : branchPhone.value,
       city: draft.city.trim() === "" ? null : draft.city.trim(),
       is_primary: draft.isPrimary,
       status: draft.status,
@@ -349,9 +373,11 @@ export default function SettingsPage() {
                   value={phone}
                   onChange={(event) => setPhone(event.target.value)}
                   dir="ltr"
-                  placeholder="+20223456789"
+                  inputMode="tel"
+                  placeholder="0222345678"
                   className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[var(--brand)]"
                 />
+                {phoneError === null ? null : <span className="mt-1 block text-[11px] text-[#a3432c]">{phoneError}</span>}
               </label>
               <label className="block">
                 <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">العنوان</span>
@@ -529,8 +555,12 @@ export default function SettingsPage() {
                 onChange={(event) => setDraft({ ...draft, phone: event.target.value })}
                 className="input text-start"
                 dir="ltr"
-                placeholder="+20223456789"
+                inputMode="tel"
+                placeholder="0222345678"
               />
+              {branchPhoneError === null ? null : (
+                <span className="mt-1 block text-[11px] text-[#a3432c]">{branchPhoneError}</span>
+              )}
             </label>
             <label className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2.5">
               <input
