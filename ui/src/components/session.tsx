@@ -191,8 +191,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       ? null
       : {
           ...base,
-          // The name on the account, not the placeholder the role catalogue carries.
-          name: account.name ?? base.name,
+          // The person is the account the API answered for, never the sample identity the
+          // role catalogue carries: an empty name stays empty rather than becoming
+          // somebody else's name on the screen.
+          name: account.name ?? "",
+          email: "",
+          phone: "",
           capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>
             ["finance", "collection", "clinical", "staff", "reports", "operations", "booking"].includes(cap),
           ),
