@@ -114,17 +114,25 @@ body {
 }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
+/* Every button wears the centre's second colour.
+   The colour is the token, not a value written here: a centre that changes its second
+   colour changes every button on every screen at once, and the text on it is the tone
+   the palette worked out as readable against it (light or dark). Sizing, radius, weight
+   and the icons inside are untouched - this is a colour, and only a colour. */
 .btn-primary {
-  color: var(--brand-on);
-  background: linear-gradient(180deg, var(--brand) 0%, var(--brand-dark) 100%);
-  color: #fff;
-  box-shadow: 0 10px 22px -12px rgba(14, 94, 87, .65), inset 0 1px 0 rgba(255,255,255,.14);
+  background: linear-gradient(180deg, var(--secondary) 0%, color-mix(in srgb, var(--secondary) 82%, #000) 100%);
+  color: var(--secondary-on);
+  box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--secondary) 60%, transparent), inset 0 1px 0 rgba(255,255,255,.14);
 }
-.btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-.btn-soft { background: var(--brand-soft); color: var(--brand-dark); border-color: #d3e9e2; }
-.btn-soft:hover:not(:disabled) { background: #d9efe8; }
-.btn-ghost { background: transparent; color: var(--ink); border-color: var(--line); }
-.btn-ghost:hover:not(:disabled) { background: #f0f4f0; border-color: #d8e0d9; }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-soft {
+  background: var(--secondary-soft);
+  color: color-mix(in srgb, var(--secondary) 78%, #0b2321);
+  border-color: color-mix(in srgb, var(--secondary) 26%, #ffffff);
+}
+.btn-soft:hover:not(:disabled) { background: color-mix(in srgb, var(--secondary-soft) 82%, var(--secondary)); }
+.btn-ghost { background: transparent; color: color-mix(in srgb, var(--secondary) 70%, #0b2321); border-color: var(--line); }
+.btn-ghost:hover:not(:disabled) { background: var(--secondary-soft); border-color: color-mix(in srgb, var(--secondary) 26%, #ffffff); }
 .btn-danger { background: #fdf1ee; color: #b8452f; border-color: #f5d7d0; }
 .btn-danger:hover:not(:disabled) { background: #fbe6e1; }
 .btn-sm { padding: 9px 13px; font-size: 13px; border-radius: 11px; }
