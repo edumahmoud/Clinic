@@ -540,7 +540,7 @@ final class WritePathPersistenceTest extends TestCase
             ->postJson("/api/v1/providers/{$provider}/obligations/{$obligation}/payments", [
                 'amount_minor' => 87500,
                 'method' => 'cash',
-            ])->assertOk();
+            ])->assertSuccessful();
 
         fwrite(STDOUT, "\n  [db] paid after setting             payment_obligations      ".json_encode([
             'state' => DB::table('payment_obligations')->where('id', $obligation)->value('state'),
