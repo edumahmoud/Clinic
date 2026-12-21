@@ -503,15 +503,16 @@ final class WritePathPersistenceTest extends TestCase
         // Nothing can be collected against a price nobody has set.
         $this->authenticate($this->supervisorFor($provider));
 
-        $refused = $this->postJson("/api/v1/providers/{$provider}/obligations/{$obligation}/payments", [
-            'amount_minor' => 10000,
-            'method' => 'cash',
-            'idempotency_key' => (string) Str::uuid(),
-        ]);
+        $refused = $this->withHeaders(['Idempotency-Key' => (string) Str::uuid()])
+            ->postJson("/api/v1/providers/{$provider}/obligations/{$obligation}/payments", [
+                'amount_minor' => 10000,
+                'method' => 'cash',
+            ]);
 
         fwrite(STDOUT, "\n  [db] paying it early                payment_obligations      ".json_encode([
             'status' => $refused->status(),
             'reason' => $refused->json('reason'),
+            'body' => $refused->json(),
             'amount_minor' => DB::table('payment_obligations')->where('id', $obligation)->value('amount_minor'),
         ]));
 
