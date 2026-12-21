@@ -1,0 +1,177 @@
+diff --git a/app/Auth/CodeRefusal.php b/app/Auth/CodeRefusal.php
+index bb3c842..77694ea 100644
+--- a/app/Auth/CodeRefusal.php
++++ b/app/Auth/CodeRefusal.php
+@@ -50,6 +50,13 @@ final class CodeRefusal
+     /** Neither: we could not read what the provider said. */
+     public const DELIVERY_UNKNOWN = 'delivery_unknown';
+ 
++    /**
++     * Not a delivery reason but the answer's own word: the message never left, so the
++     * request is not a success. Every door that hands out a code answers with it when
++     * the provider did not take the message.
++     */
++    public const CODE_NOT_SENT = 'code_not_sent';
++
+     /**
+      * The provider's code, mapped into this set.
+      *
+diff --git a/app/Http/Controllers/Api/AccountOnboardingController.php b/app/Http/Controllers/Api/AccountOnboardingController.php
+index 58a5f39..26648a0 100644
+--- a/app/Http/Controllers/Api/AccountOnboardingController.php
++++ b/app/Http/Controllers/Api/AccountOnboardingController.php
+@@ -57,12 +57,16 @@ public function requestCode(Request $request): JsonResponse
+ 
+         $user = User::query()->where('phone', $phone)->first();
+ 
++        // No account, a closed one, or one that owes this step nothing: nothing is sent
++        // for any of them, and a door that answered 200 here would be telling the client
++        // a code is on its way. The body still says what it knows; the status says the
++        // message did not leave.
+         if (
+             $user === null
+             || $user->account_status !== 'active'
+             || $this->onboarding->nextStep($user) !== AccountOnboarding::PHONE
+         ) {
+-            return response()->json($payload);
++            return $this->notSent($payload);
+         }
+ 
+         try {
+@@ -100,9 +104,29 @@ public function requestCode(Request $request): JsonResponse
+             $payload['demo_code'] = $demoCode;
+         }
+ 
++        // The provider refusing a second message inside its own cooldown is not a
++        // failure: a code was accepted for this number moments ago. Every other answer
++        // that did not put a message on its way is a 502.
++        if ($payload['sent'] !== true) {
++            return $this->notSent($payload);
++        }
++
+         return response()->json($payload);
+     }
+ 
++    /**
++     * The answer when no message left: the body says what happened, the status says it
++     * did not happen.
++     *
++     * @param  array<string, mixed>  $payload
++     */
++    private function notSent(array $payload): JsonResponse
++    {
++        $payload['error'] = CodeRefusal::CODE_NOT_SENT;
++
++        return response()->json($payload, 502);
++    }
++
+     public function verify(Request $request): JsonResponse
+     {
+         $data = $request->validate([
+diff --git a/app/Http/Controllers/Api/PatientAuthController.php b/app/Http/Controllers/Api/PatientAuthController.php
+index 17d0a62..99e6e33 100644
+--- a/app/Http/Controllers/Api/PatientAuthController.php
++++ b/app/Http/Controllers/Api/PatientAuthController.php
+@@ -35,9 +35,6 @@
+  */
+ final class PatientAuthController extends Controller
+ {
+-    /** The reason code for "we could not get the message out". */
+-    public const CODE_NOT_SENT = 'code_not_sent';
+-
+     public function __construct(private readonly PatientLogin $login) {}
+ 
+     public function requestCode(Request $request): JsonResponse
+@@ -112,7 +109,7 @@ public function requestCode(Request $request): JsonResponse
+         // it is the one the patient is waiting for, so the door already answered `sent`
+         // for it and never reaches this branch.
+         if ($delivery['status'] !== 'sent') {
+-            $payload['error'] = self::CODE_NOT_SENT;
++            $payload['error'] = CodeRefusal::CODE_NOT_SENT;
+ 
+             return response()->json($payload, 502);
+         }
+@@ -162,7 +159,7 @@ public function register(Request $request, PatientRegistration $registration): J
+         // not an account waiting on a code: it is a request the patient has to send
+         // again, and a 202 would leave them watching a phone that will not ring.
+         if ($started['sent'] !== true) {
+-            $body['error'] = self::CODE_NOT_SENT;
++            $body['error'] = CodeRefusal::CODE_NOT_SENT;
+ 
+             return response()->json($body, 502);
+         }
+diff --git a/tests/Feature/AccountOnboardingApiTest.php b/tests/Feature/AccountOnboardingApiTest.php
+index 9dbdd06..d327a6a 100644
+--- a/tests/Feature/AccountOnboardingApiTest.php
++++ b/tests/Feature/AccountOnboardingApiTest.php
+@@ -6,8 +6,10 @@
+ 
+ use App\Models\User;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
++use Illuminate\Http\Client\Factory;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Support\Facades\Hash;
++use Illuminate\Support\Facades\Http;
+ use Illuminate\Support\Str;
+ use Laravel\Sanctum\PersonalAccessToken;
+ use Tests\Support\TenantFixtures;
+@@ -28,6 +30,14 @@ final class AccountOnboardingApiTest extends TestCase
+ 
+     private const TEMPORARY = 'Temporary!Passw0rd';
+ 
++    protected function setUp(): void
++    {
++        parent::setUp();
++
++        // The door answers success only when the code went: a provider that takes it.
++        $this->acceptProviderMessages();
++    }
++
+     private const CHOSEN = 'MyOwn!Passw0rd2026';
+ 
+     /** A number the demo deployment is allowed to answer with its code. */
+@@ -170,11 +180,14 @@ public function test_an_account_with_no_number_owes_only_the_password(): void
+             ->assertJsonPath('user.password_change_required', false);
+     }
+ 
+-    public function test_the_code_door_answers_the_same_for_a_number_with_no_account(): void
++    public function test_a_number_with_no_account_is_told_no_code_was_sent(): void
+     {
++        // Nothing is sent for a number no account holds, and the door says so in the
++        // status: a client that read only the status would otherwise wait for a code.
+         $this->postJson('/api/v1/auth/onboarding/code', ['phone' => '+201555000111'])
+-            ->assertOk()
++            ->assertStatus(502)
+             ->assertJsonPath('sent', false)
++            ->assertJsonPath('error', 'code_not_sent')
+             ->assertJsonMissingPath('demo_code');
+ 
+         $this->assertSame(
+@@ -204,6 +217,27 @@ public function test_a_member_hired_with_a_number_is_created_unverified(): void
+         $this->assertNull($row->phone_verified_at);
+     }
+ 
++    public function test_a_code_the_provider_refused_is_a_502_here_too(): void
++    {
++        [$user] = $this->heldAccount();
++
++        // A client of this test's own: the accepting provider setUp registered answers
++        // first and would take the message this test needs refused.
++        Http::swap(new Factory);
++
++        Http::fake([
++            '*/v1/otp/deliver' => Http::response(['error' => ['code' => 'SOMETHING_NEW']], 500),
++        ]);
++
++        config(['services.authevo.key' => 'test-key']);
++
++        $this->postJson('/api/v1/auth/onboarding/code', ['phone' => (string) $user->phone])
++            ->assertStatus(502)
++            ->assertJsonPath('sent', false)
++            ->assertJsonPath('error', 'code_not_sent')
++            ->assertJsonPath('reason', 'provider_refused');
++    }
++
+     /** The supervisor whose token may hire a member. */
+     private function supervisorFor(string $providerId): string
+     {
