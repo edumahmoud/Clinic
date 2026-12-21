@@ -84,7 +84,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('جراحة'), findsOneWidget);
+    // The specialty and what the visit is for, on the one line under the name.
+    expect(find.text('جراحة · كشف'), findsOneWidget);
     expect(find.text('مركز إتقان لطب الأسنان'), findsNothing);
   });
 

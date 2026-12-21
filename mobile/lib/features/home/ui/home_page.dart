@@ -505,6 +505,19 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
     }
 
     final appointment = view.appointment;
+    // What the card calls the visit: the doctor, or the service when the
+    // doctor is not named. Under it, the specialty and the service itself - a
+    // visit with no service attached simply has none of it, and says nothing.
+    final String doctorName = (view.doctorName ?? '').trim();
+    final String service = (view.serviceName ?? '').trim();
+    final String specialty = (view.doctorSpecialty ?? '').trim();
+    final String title = doctorName.isNotEmpty
+        ? doctorName
+        : (service.isNotEmpty ? service : l10n.t('appointments.details'));
+    final String subtitle = <String>[
+      specialty,
+      doctorName.isEmpty ? '' : service,
+    ].where((String part) => part.isNotEmpty).join(' · ');
     // The card carries the doctor's own photo when there is one, and nothing
     // drawn when there is not: a placeholder at this size crowds the time.
     final hasFace = (view.doctorPhotoUrl ?? '').isNotEmpty;
@@ -559,9 +572,7 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
           ),
           const SizedBox(height: AppSpacing.md),
           Text(
-            view.doctorName ??
-                view.serviceName ??
-                l10n.t('appointments.details'),
+            title,
             // A name wraps to a second line and then stops: the card grows by
             // that line, and a name longer than two lines is shortened rather
             // than allowed to push the date off the card.
@@ -573,13 +584,16 @@ class _NextAppointmentCardState extends State<NextAppointmentCard> {
               color: Colors.white,
             ),
           ),
-          // The doctor's own specialty under the doctor's name. The centre's
-          // name is not a line about a person, and the patient is already in
-          // that centre: it stays in the page's header.
-          if ((view.doctorSpecialty ?? '').trim().isNotEmpty) ...<Widget>[
+          // One line under the name: the doctor's own specialty, and what the
+          // visit is for - the service the centre booked, in the centre's own
+          // words. It shares the line the specialty already had, so the card
+          // says more without growing. The centre's name is not a line about a
+          // person, and the patient is already in that centre: it stays in the
+          // page's header.
+          if (subtitle.isNotEmpty) ...<Widget>[
             const SizedBox(height: 2),
             Text(
-              view.doctorSpecialty!.trim(),
+              subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
