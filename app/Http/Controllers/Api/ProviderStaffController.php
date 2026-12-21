@@ -43,7 +43,8 @@ final class ProviderStaffController extends Controller
 
         return $this->attempt(function () use ($request, $provider, $actor): JsonResponse {
             $added = $this->staff->add($provider, $actor, $request->validated());
-            $membershipId = $this->idOf($added);
+            // The member's key is `membership_id` in the row the service answers with.
+            $membershipId = $this->idOf($added, 'membership_id') ?? $this->idOf($added);
 
             $this->recordDoctor($provider, $request);
 
@@ -51,7 +52,7 @@ final class ProviderStaffController extends Controller
             // caller that has just hired a doctor needs the profile id to hang the face
             // and the services on, and matching the doctor by name afterwards is a guess
             // that silently loses the upload when two doctors share a name.
-            $member = $this->memberRow($provider, $membershipId) ?? $added;
+            $member = $membershipId === null ? $added : ($this->memberRow($provider, $membershipId) ?? $added);
 
             $this->audit($request, $provider, 'member.added', 'provider_membership', $membershipId, [], $member);
 
