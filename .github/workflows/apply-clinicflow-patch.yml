@@ -75,7 +75,7 @@ jobs:
               run = json.load(handle)
           for key in ('target_branch', 'patch_file', 'commit_message', 'push_branch'):
               print(key + '=' + str(run.get(key, '')))
-          for key in ('php_checks', 'mobile_checks', 'cleanup', 'sweep_patches', 'merge_main'):
+          for key in ('php_checks', 'mobile_checks', 'cleanup', 'sweep_patches', 'merge_main', 'push_main'):
               print(key + '=' + ('true' if run.get(key) else 'false'))
           PY
 
@@ -88,7 +88,8 @@ jobs:
           patch="${{ steps.params.outputs.patch_file }}"
           sweep="${{ steps.params.outputs.sweep_patches }}"
           merge="${{ steps.params.outputs.merge_main }}"
-          if [ -z "$patch" ] && [ "$sweep" != 'true' ] && [ "$merge" != 'true' ] && [ "${{ steps.params.outputs.cleanup }}" != 'true' ]; then
+          push_main="${{ steps.params.outputs.push_main }}"
+          if [ -z "$patch" ] && [ "$sweep" != 'true' ] && [ "$merge" != 'true' ] && [ "$push_main" != 'true' ] && [ "${{ steps.params.outputs.cleanup }}" != 'true' ]; then
             echo "This run names no patch, no sweep and no cleanup: there is nothing it could change." >&2
             exit 1
           fi
@@ -323,6 +324,21 @@ jobs:
           git config user.email "agent@clinicflow.local"
           git merge -s ours --no-edit origin/main -m "Record main as merged: its work is already in this tree"
           git push origin "HEAD:design/web-mockups"
+
+      - name: Move main to this head, only as a fast-forward
+        # main moves forward or not at all: the push is refused unless main is already an
+        # ancestor of this head, so nothing main holds can be lost by it and no history is
+        # rewritten.
+        if: ${{ steps.params.outputs.push_main == 'true' }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "main is not an ancestor of this head: refusing to move it." >&2
+            exit 1
+          fi
+          git push origin "HEAD:main"
+          echo "main is at $(git rev-parse --short HEAD)."
 
       - name: Sweep the patch files out of the tree
         # The patch files are how work gets in while there is no git credential. Once the
