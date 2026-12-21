@@ -61,10 +61,14 @@ final class VisitActions
         ];
     }
 
-    /** The same grace the lifecycle applies before a visit can be called a no-show. */
+    /**
+     * The same grace the lifecycle applies before a visit can be called a no-show.
+     *
+     * @param  array<string, mixed>  $row
+     */
     private static function pastGrace(array $row): bool
     {
-        if (! isset($row['starts_at']) || $row['starts_at'] === null) {
+        if (! isset($row['starts_at'])) {
             return false;
         }
 
