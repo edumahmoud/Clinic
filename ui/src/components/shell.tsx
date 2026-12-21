@@ -282,6 +282,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { branding } = useCentreBranding(providerId);
   const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Two shapes of the same panel, so the manager can pick the one he wants before either
+  // ships: `?nav=b` draws the card, the default draws the flat list. Nothing else differs.
+  const [variant, setVariant] = useState<"a" | "b">("a");
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get("nav");
+    if (asked === "b") setVariant("b");
+  }, []);
+  const card = variant === "b";
+  // The branch the session is working in, by the name the API gave with the membership:
+  // an id is not a name, and a screen that prints one has told nobody anything.
+  const branchLabel =
+    memberships.find((one) => one.branch_id === branchId)?.branch_name ??
+    memberships.find((one) => one.branch_name !== null)?.branch_name ??
+    "";
   const [roleOpen, setRoleOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -388,13 +402,36 @@ export function Shell({ children }: { children: React.ReactNode }) {
           platform ? "accent-violet" : ""
         }`}
       >
-        <Brand
-          platform={isPlatformRole}
-          name={isPlatformRole ? "المنصة" : branding.name}
-          logoUrl={isPlatformRole ? null : branding.logoUrl}
-          subtitle={isPlatformRole ? "إدارة المنصة" : "إدارة المركز"}
-        />
-        <div className="mt-5">
+        {card ? (
+          <div className="rounded-3xl border border-white/10 bg-white/[.07] p-4">
+            <Brand
+              platform={isPlatformRole}
+              name={isPlatformRole ? "المنصة" : branding.name}
+              logoUrl={isPlatformRole ? null : branding.logoUrl}
+              subtitle=""
+            />
+            <div className="mt-3 flex items-center gap-1.5 border-t border-white/10 pt-2.5 text-[11px] text-[#b9d2cb]">
+              <Building2 size={12} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate text-start">{branchLabel === "" ? "بلا فرع محدّد" : branchLabel}</span>
+              <span className="size-1.5 shrink-0 rounded-full bg-[#8ee6d1]" title="المركز نشط" />
+            </div>
+          </div>
+        ) : (
+          <div className="px-1">
+            <Brand
+              platform={isPlatformRole}
+              name={isPlatformRole ? "المنصة" : branding.name}
+              logoUrl={isPlatformRole ? null : branding.logoUrl}
+              subtitle=""
+            />
+            <div className="mt-3 flex items-center gap-1.5 px-1 text-[11px] text-[#a9c4bd]">
+              <Building2 size={12} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate text-start">{branchLabel === "" ? "بلا فرع محدّد" : branchLabel}</span>
+              <span className="size-1.5 shrink-0 rounded-full bg-[#8ee6d1]" title="المركز نشط" />
+            </div>
+          </div>
+        )}
+        <div className={card ? "mt-3" : "mt-2"}>
           {isPlatformRole ? (
             <div className="rounded-2xl border border-white/10 bg-white/[.07] p-3.5">
               <div className="flex items-center gap-3">
@@ -411,26 +448,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 جلسة إدارية نشطة · {profile.name}
               </div>
             </div>
-          ) : (
-            <div className="rounded-2xl border border-white/10 bg-white/[.07] p-3.5">
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 text-[12px] font-bold text-[#8ee6d1]">
-                  {(providerName ?? "؟").slice(0, 2)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-bold text-white">{providerName ?? "مركز"}</p>
-                  <p className="mt-0.5 text-[11px] text-[#9dbcb5]">
-                    {branches.length === 0 ? "بلا فروع مسجّلة" : `${branches.length} فرع`}
-                  </p>
-                </div>
-                <span className="size-2 rounded-full bg-[#7fe0c8]" title="المركز نشط" />
-              </div>
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-[#9dbcb5]">
-                <Building2 size={13} />
-                <span>{memberships[0]?.provider_status === "active" ? "مركز نشط" : memberships[0]?.provider_status ?? "مركز"}</span>
-              </div>
-            </div>
-          )}
+          ) : null}
         </div>
 
         <nav className="mt-5 flex-1">
@@ -473,13 +491,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
                           <Link
                             key={item.key}
                             href={item.href}
-                            className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13.5px] font-semibold transition ${
-                              active
-                                ? "bg-white/[.13] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.12)]"
-                                : "text-[#a9c4bd] hover:bg-white/[.06] hover:text-white"
+                            className={`group flex items-center gap-3 text-[13.5px] font-semibold transition ${
+                              card
+                                ? `mx-1 rounded-full px-3 py-2.5 ${active ? "bg-white/[.16] text-white" : "text-[#a9c4bd] hover:bg-white/[.07] hover:text-white"}`
+                                : `rounded-lg border-s-2 px-3 py-2.5 ${active ? "border-[#8ee6d1] bg-white/[.10] text-white" : "border-transparent text-[#a9c4bd] hover:border-white/20 hover:bg-white/[.05] hover:text-white"}`
                             }`}
                           >
-                            <span className={`grid size-8 place-items-center rounded-lg transition ${active ? "bg-[#8ee6d1]/20 text-[#8ee6d1]" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
+                            <span className={`grid size-8 place-items-center transition ${card ? "rounded-full" : "rounded-lg"} ${active ? "bg-[#8ee6d1]/20 text-[#8ee6d1]" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
                               <Icon size={17} strokeWidth={2} />
                             </span>
                             <span className="flex-1">{item.label}</span>
@@ -550,13 +568,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
             mobileOpen ? "translate-x-0" : "translate-x-full"
           }`}
         >
-          <div className="mb-5 flex items-center justify-between">
+          <div className={`mb-5 flex items-center justify-between ${card ? "rounded-3xl border border-white/10 bg-white/[.07] p-3" : ""}`}>
             <Brand
-          platform={isPlatformRole}
-          name={isPlatformRole ? "المنصة" : branding.name}
-          logoUrl={isPlatformRole ? null : branding.logoUrl}
-          subtitle={isPlatformRole ? "إدارة المنصة" : "إدارة المركز"}
-        />
+              platform={isPlatformRole}
+              name={isPlatformRole ? "المنصة" : branding.name}
+              logoUrl={isPlatformRole ? null : branding.logoUrl}
+              subtitle=""
+            />
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -580,7 +598,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 const Icon = NAV_ICONS[item.key];
                 const active = item.key === "dashboard" ? pathname === "/app" : pathname.startsWith(item.href);
                 return (
-                  <Link key={item.key} href={item.href} className={`mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-[14px] font-semibold ${active ? "bg-white/[.13] text-white" : "text-[#a9c4bd]"}`}>
+                  <Link key={item.key} href={item.href} className={`mb-1 flex items-center gap-3 px-3 py-3 text-[14px] font-semibold ${card ? "rounded-full" : "rounded-lg border-s-2"} ${active ? "bg-white/[.13] text-white" : "text-[#a9c4bd]"} ${card || active ? "" : "border-transparent"}`}>
                     <Icon size={18} /> {item.label}
                   </Link>
                 );
