@@ -1,7 +1,7 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "ui2.patch",
-  "commit_message": "The Next app at its current tip joins the trunk",
+  "patch_file": "fix4.patch",
+  "commit_message": "The slot test's own week is ahead of today",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
@@ -9,5 +9,5 @@
   "sweep_patches": true,
   "merge_main": false,
   "push_main": true,
-  "attempt": 372
+  "attempt": 373
 }
