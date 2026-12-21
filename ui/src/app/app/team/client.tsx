@@ -21,6 +21,15 @@ const ROLE_LABEL: Record<string, string> = {
 
 /** The posts a manager hires for, each with the grants the post usually carries. */
 const POSTS: { key: string; label: string; role: string; preset: string; grants: Capability[] }[] = [
+  // A second administrator is a role the API accepts and the screen offers: a centre with
+  // one supervisor has nobody to cover them, and promoting afterwards was the only way.
+  {
+    key: "supervisor",
+    label: "مدير المركز",
+    role: "provider_supervisor",
+    preset: "",
+    grants: ["finance", "operations", "clinical", "reports", "staff", "booking"],
+  },
   { key: "reception", label: "استقبال", role: "booking_employee", preset: "reception", grants: ["operations", "finance"] },
   { key: "call_center", label: "كول سنتر", role: "booking_employee", preset: "call_center", grants: ["booking"] },
   { key: "doctor", label: "طبيب", role: "doctor", preset: "doctor", grants: ["clinical"] },
@@ -57,6 +66,58 @@ export default function TeamPage() {
   const [branch, setBranch] = useState("");
   // What the API refused, field by field.
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  // What each job may open, decided once for everybody who holds it. The API has kept
+  // this set since the team screen was written; no screen offered it, so a manager could
+  // only change one person at a time.
+  const [rolesOpen, setRolesOpen] = useState(false);
+  const [roleDefaults, setRoleDefaults] = useState<Record<string, string[]> | null>(null);
+  const [rolesBusy, setRolesBusy] = useState(false);
+  const [rolesError, setRolesError] = useState<string | null>(null);
+
+  const openRoles = async (): Promise<void> => {
+    if (providerId === null) return;
+
+    setRolesOpen(true);
+    setRolesError(null);
+
+    const answer = await fetch(`/api/proxy/providers/${providerId}/roles`, { cache: "no-store" }).catch(() => null);
+
+    if (answer === null || !answer.ok) {
+      setRolesError("تعذّر تحميل صلاحيات الأدوار.");
+
+      return;
+    }
+
+    const body = (await answer.json().catch(() => ({}))) as { roles?: Record<string, string[]> };
+    setRoleDefaults(body.roles ?? {});
+  };
+
+  const saveRole = async (role: string): Promise<void> => {
+    if (providerId === null || roleDefaults === null) return;
+
+    setRolesBusy(true);
+    setRolesError(null);
+
+    try {
+      const answer = await fetch(`/api/proxy/providers/${providerId}/roles/${role}/capabilities`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ capabilities: roleDefaults[role] ?? [] }),
+      }).catch(() => null);
+
+      if (answer === null || !answer.ok) {
+        setRolesError("رفض الخادم الحفظ. تغيير صلاحيات الأدوار لمدير المركز.");
+
+        return;
+      }
+
+      toast("حُفظت صلاحيات الدور", ROLE_LABEL[role] ?? role, "success");
+      reload();
+    } finally {
+      setRolesBusy(false);
+    }
+  };
 
   const [editRole, setEditRole] = useState("booking_employee");
   const [editGrants, setEditGrants] = useState<Capability[]>([]);
@@ -123,7 +184,9 @@ export default function TeamPage() {
         password: password === "" ? undefined : password,
         phone: number.value === "" ? undefined : number.value,
         role: chosen.role,
-        preset: chosen.preset,
+        // A supervisor carries every capability by definition, so no preset is sent for
+        // one: the API grants the role's own set.
+        preset: chosen.preset === "" ? undefined : chosen.preset,
         capabilities: grants,
         branch_id: branch === "" ? null : branch,
       });
@@ -182,10 +245,15 @@ export default function TeamPage() {
         title="فريق المركز"
         subtitle="من يعمل هنا، وبأي دور، وبأي صلاحيات — والصلاحيات المعروضة هي ما منحه الخادم لهذا العضو."
         actions={
-          <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
-            <UserPlus size={14} />
-            أضف عضوًا
-          </button>
+          <>
+            <button type="button" onClick={() => void openRoles()} className="btn btn-soft btn-sm">
+              صلاحيات الأدوار
+            </button>
+            <button type="button" onClick={openAdd} className="btn btn-primary btn-sm">
+              <UserPlus size={14} />
+              أضف عضوًا
+            </button>
+          </>
         }
       />
 
@@ -257,6 +325,71 @@ export default function TeamPage() {
           ))
         )}
       </div>
+
+      <Modal
+        open={rolesOpen}
+        onClose={() => setRolesOpen(false)}
+        title="صلاحيات الأدوار"
+        subtitle="ما يفتحه كل دور في المركز. الحفظ هنا يغيّر ما يحمله كل من يحمل هذا الدور، ويُسجَّل في سجل التدقيق."
+        footer={
+          <button type="button" onClick={() => setRolesOpen(false)} className="btn btn-soft btn-sm">
+            إغلاق
+          </button>
+        }
+      >
+        {roleDefaults === null ? (
+          <p className="py-6 text-center text-[12.5px] text-[#8b9690]">{rolesError ?? "جارٍ التحميل…"}</p>
+        ) : (
+          <div className="grid gap-3">
+            {rolesError === null ? null : (
+              <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]">{rolesError}</p>
+            )}
+            {Object.entries(roleDefaults).map(([role, caps]) => (
+              <div key={role} className="rounded-xl border border-[#e6ebe6] p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-[12.5px] font-bold text-[#26332e]">{ROLE_LABEL[role] ?? role}</p>
+                  <button
+                    type="button"
+                    disabled={rolesBusy}
+                    onClick={() => void saveRole(role)}
+                    className="rounded-lg bg-[var(--brand)] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                  >
+                    احفظ
+                  </button>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {CAPABILITIES.map((cap) => {
+                    const held = caps.includes(cap.key);
+
+                    return (
+                      <button
+                        key={cap.key}
+                        type="button"
+                        onClick={() =>
+                          setRoleDefaults({
+                            ...roleDefaults,
+                            [role]: held ? caps.filter((one) => one !== cap.key) : [...caps, cap.key],
+                          })
+                        }
+                        className={
+                          held
+                            ? "rounded-xl bg-[var(--brand)] px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                            : "rounded-xl border border-[#e6ebe6] px-3 py-1.5 text-[11.5px] font-semibold text-[#5c6a64] hover:bg-[var(--brand-soft)]"
+                        }
+                      >
+                        {cap.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {role === "provider_supervisor" ? (
+                  <p className="mt-1.5 text-[10.5px] text-[#8b9690]">مدير المركز يملك كل الصلاحيات بحكم دوره.</p>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={adding}

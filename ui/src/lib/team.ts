@@ -25,6 +25,7 @@ export const CAPABILITIES: { key: Capability; label: string }[] = [
 ];
 
 export const ROLES: { key: string; label: string; preset: string }[] = [
+  { key: "provider_supervisor", label: "مدير المركز", preset: "" },
   { key: "booking_employee", label: "استقبال", preset: "reception" },
   { key: "booking_employee:call", label: "كول سنتر", preset: "call_center" },
   { key: "doctor", label: "طبيب", preset: "doctor" },
