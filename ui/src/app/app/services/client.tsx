@@ -1,35 +1,52 @@
 "use client";
 
-import { ClipboardList, Tag } from "lucide-react";
+import { ClipboardList, Pencil, Tag } from "lucide-react";
 import { useState } from "react";
-import { EmptyState, ListToolbar, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
+import { EmptyState, ListToolbar, Modal, PageHeader, SearchInput, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { useCatalogue } from "@/lib/centre";
+import { useToast } from "@/components/toast";
+import { updateOffering, useCatalogue, type CatalogueOffering } from "@/lib/centre";
 import { money } from "@/lib/format";
+import { canCapability } from "@/lib/permissions";
 
+/** The two ways a service is booked, as the API names them. */
 const MODE_LABEL: Record<string, string> = {
-  slot: "موعد محدد",
-  request: "طلب زيارة",
+  instant: "موعد مؤكد فورًا",
+  approval: "طلب يُراجع",
 };
 
+/** When the money is collected, as the API names it. */
 const POLICY_LABEL: Record<string, string> = {
-  on_booking: "الدفع عند الحجز",
-  on_visit: "الدفع عند الزيارة",
-  none: "بلا دفع",
+  online_required: "الدفع أونلاين إلزامي",
+  pay_at_clinic: "الدفع في المركز",
+  either: "أونلاين أو في المركز",
 };
 
 /**
  * The centre's services and what each one costs.
  *
  * Every row is the catalogue's own: a service, and under it the offerings that price it -
- * which doctor, which branch, how long, how much. The API can write a price
- * (`PATCH providers/{provider}/offerings/{offering}`); this screen only reads them, so it
- * offers no edit control it cannot finish.
+ * which doctor, which branch, how long, how much. A price is written where the API keeps
+ * it, on the offering (`PATCH providers/{provider}/offerings/{offering}`), and only by the
+ * people the API lets write one: a screen that showed the control to everybody would be
+ * offering a door the server shuts.
  */
 export default function ServicesPage() {
-  const { providerId } = useSession();
-  const { data, state, forbidden } = useCatalogue(providerId);
+  const { providerId, profile } = useSession();
+  const { toast } = useToast();
+  const { data, state, forbidden, reload } = useCatalogue(providerId);
   const [query, setQuery] = useState("");
+
+  const [editing, setEditing] = useState<{ offering: CatalogueOffering; service: string } | null>(null);
+  const [price, setPrice] = useState("");
+  const [duration, setDuration] = useState(30);
+  const [mode, setMode] = useState("instant");
+  const [policy, setPolicy] = useState("pay_at_clinic");
+  const [busy, setBusy] = useState(false);
+
+  // Prices are the centre's commercial terms: the supervisor sets them, and the staff
+  // grant is what the API asks for from anybody else.
+  const canPrice = profile !== null && !profile.readOnly && (profile.roles.includes("provider_supervisor") || canCapability(profile, "staff"));
 
   const doctorName = (id: string) => data.doctors.find((doctor) => doctor.id === id)?.name ?? "طبيب";
   const branchName = (id: string | null) =>
@@ -43,6 +60,43 @@ export default function ServicesPage() {
       service.nameEn.toLowerCase().includes(needle.toLowerCase()) ||
       service.code.includes(needle),
   );
+
+  const openPrice = (offering: CatalogueOffering, service: string) => {
+    setPrice(String(offering.priceMinor / 100));
+    setDuration(offering.durationMinutes);
+    setMode(offering.bookingMode);
+    setPolicy(offering.collectionPolicy);
+    setEditing({ offering, service });
+  };
+
+  const savePrice = async () => {
+    if (providerId === null || editing === null) return;
+
+    const minor = Math.round(Number(price === "" ? "0" : price) * 100);
+
+    if (!Number.isFinite(minor) || minor < 0) {
+      toast("سعر غير صالح", "اكتب مبلغًا صحيحًا أو صفرًا.", "warning");
+
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await updateOffering(providerId, editing.offering.id, {
+        price_minor: minor,
+        duration_minutes: duration,
+        booking_mode: mode,
+        collection_policy: policy,
+      });
+      toast("حُفظ السعر", `${editing.service} · ${money(minor, editing.offering.currency)}`, "success");
+      setEditing(null);
+      reload();
+    } catch {
+      toast("لم يُحفظ", "رفض الخادم التعديل. الأسعار لمن يملك صلاحية الفريق.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="page-enter">
@@ -91,7 +145,7 @@ export default function ServicesPage() {
           <EmptyState
             icon={<ClipboardList size={20} />}
             title="لا خدمات بعد"
-            body="لم يرجع كتالوج المركز أي خدمة. الخدمات تُضاف من تطبيق المركز."
+            body="لم يُرجع كتالوج المركز أي خدمة. الخدمات تُضاف من تطبيق المركز."
           />
         ) : (
           <div className="space-y-2.5">
@@ -112,7 +166,7 @@ export default function ServicesPage() {
                   ) : (
                     <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-3">
                       {offerings.map((offering) => (
-                        <div key={offering.id} className="flex items-center justify-between rounded-xl bg-[#f7faf8] px-2.5 py-2">
+                        <div key={offering.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#f7faf8] px-2.5 py-2">
                           <div className="min-w-0">
                             <p className="truncate text-[12px] font-semibold text-[#26332e]">{doctorName(offering.doctorId)}</p>
                             <p className="truncate text-[10.5px] text-[#8b9690]">
@@ -121,9 +175,21 @@ export default function ServicesPage() {
                               {POLICY_LABEL[offering.collectionPolicy] ? ` · ${POLICY_LABEL[offering.collectionPolicy]}` : ""}
                             </p>
                           </div>
-                          <span className="ms-2 shrink-0 text-[12.5px] font-bold text-[#0e5e57]">
-                            {money(offering.priceMinor, offering.currency)}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <span className="text-[12.5px] font-bold text-[#0e5e57]">
+                              {money(offering.priceMinor, offering.currency)}
+                            </span>
+                            {canPrice ? (
+                              <button
+                                type="button"
+                                onClick={() => openPrice(offering, service.nameAr)}
+                                aria-label={`تعديل سعر ${service.nameAr}`}
+                                className="grid size-7 place-items-center rounded-lg text-[#0e5e57] hover:bg-white"
+                              >
+                                <Pencil size={12} />
+                              </button>
+                            ) : null}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -134,6 +200,86 @@ export default function ServicesPage() {
           </div>
         )}
       </div>
+
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title="سعر الخدمة"
+        subtitle={
+          editing === null
+            ? ""
+            : `${editing.service} · ${doctorName(editing.offering.doctorId)} · ${branchName(editing.offering.branchId)}`
+        }
+        footer={
+          <>
+            <button type="button" onClick={() => setEditing(null)} className="btn btn-soft btn-sm">
+              إلغاء
+            </button>
+            <button type="button" disabled={busy} onClick={() => void savePrice()} className="btn btn-primary btn-sm">
+              {busy ? "جارٍ الحفظ…" : "احفظ السعر"}
+            </button>
+          </>
+        }
+      >
+        <div className="grid gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="offering-price">
+                السعر ({editing === null ? "" : editing.offering.currency})
+              </label>
+              <input
+                id="offering-price"
+                dir="ltr"
+                inputMode="decimal"
+                className="input"
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="offering-duration">
+                مدة الزيارة (دقيقة)
+              </label>
+              <input
+                id="offering-duration"
+                type="number"
+                min={5}
+                max={480}
+                className="input"
+                value={duration}
+                onChange={(event) => setDuration(Number(event.target.value))}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="label" htmlFor="offering-mode">
+                طريقة الحجز
+              </label>
+              <select id="offering-mode" className="input" value={mode} onChange={(event) => setMode(event.target.value)}>
+                <option value="instant">موعد مؤكد فورًا</option>
+                <option value="approval">طلب يُراجع</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="offering-policy">
+                تحصيل المبلغ
+              </label>
+              <select id="offering-policy" className="input" value={policy} onChange={(event) => setPolicy(event.target.value)}>
+                <option value="pay_at_clinic">الدفع في المركز</option>
+                <option value="online_required">الدفع أونلاين إلزامي</option>
+                <option value="either">أونلاين أو في المركز</option>
+              </select>
+            </div>
+          </div>
+
+          <p className="rounded-xl bg-[#f7faf7] px-3 py-2 text-[11.5px] leading-5 text-[#66736d]">
+            السعر يُكتب على هذا العرض نفسه (طبيب وفرع وخدمة)، ويُسجَّل في سجل التدقيق. تغييره لا يغيّر أسعار
+            الخدمة عند بقية الأطباء أو الفروع.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }

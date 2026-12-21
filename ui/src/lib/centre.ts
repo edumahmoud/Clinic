@@ -77,6 +77,23 @@ function useOne<T>(path: string | null): { data: T | null; state: LoadState; for
 
 /* ── the centre's catalogue: services, prices, doctors, branches ───────────── */
 
+/** What a price can be changed to, on the offering the API prices it per. */
+export interface OfferingChange {
+  price_minor?: number;
+  duration_minutes?: number;
+  booking_mode?: string;
+  collection_policy?: string;
+}
+
+/** The price, the visit length and how the money is collected, on one offering. */
+export const updateOffering = async (
+  providerId: string,
+  offeringId: string,
+  body: OfferingChange,
+): Promise<{ offering_id: string; updated: boolean }> =>
+  send(`providers/${providerId}/offerings/${offeringId}`, "PATCH", body);
+
+
 export interface CatalogueService {
   id: string;
   code: string;

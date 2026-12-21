@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarRange, Clock3 } from "lucide-react";
+import { CalendarRange, Clock3, Pencil } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar, EmptyState, PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -141,9 +142,13 @@ export default function SchedulePage() {
         </div>
       )}
 
-      <p className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
-        تعديل الأسبوع متاح في الـAPI لمن يملك صلاحية الإدارة، وهذه الشاشة تعرضه فقط؛ التعديل من تطبيق المركز.
-      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
+        <span>هذه الشاشة تعرض الأسبوع. تعديله يكتب نفس القواعد التي تُولَّد منها المواعيد.</span>
+        <Link href="/app/doctors" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2.5 py-1 font-semibold text-[#0e5e57]">
+          <Pencil size={12} />
+          عدّل الأسبوع من شاشة الأطباء
+        </Link>
+      </div>
     </div>
   );
 }

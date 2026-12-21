@@ -257,13 +257,6 @@ export default function DashboardPage() {
       else toast("لا توجد مستحقات", "كل مدفوعات اليوم محصّلة.", "info");
       return;
     }
-    if (key === "book") {
-      // No staff-side booking route exists in the API: a patient books from the app, and
-      // the desk works the visits that arrive. A form here would have nowhere to post.
-      toast("الحجز من تطبيق المريض", "لا يوجد مسار حجز لموظفي المركز في الـAPI؛ الحجز يتم من تطبيق المريض.", "info");
-
-      return;
-    }
   };
 
   return (

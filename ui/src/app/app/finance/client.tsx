@@ -15,8 +15,9 @@ import { money, time12 } from "@/lib/format";
  *
  * What was collected, what was refunded and what is still owed are three different
  * answers from two sources: the payment ledger for money that moved, and each visit's own
- * obligation for what has not. Recording a payment is the payments flow on the API, which
- * this screen does not drive yet - it shows the numbers and says so.
+ * obligation for what has not. Recording a payment and a refund is the API's own payments
+ * flow, opened on the visit's obligation - the amount the dialog offers is the amount the
+ * API says is left, never one this screen worked out.
  */
 export default function FinancePage() {
   const { providerId, profile } = useSession();
@@ -48,21 +49,21 @@ export default function FinancePage() {
         {[
           {
             label: "محصّل اليوم",
-            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.collected, 0)),
+            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.collected, 0), rows[0]?.currency),
             icon: Wallet,
             tone: "#0e8a74",
             bg: "#eaf6f3",
           },
           {
             label: "مسترجع اليوم",
-            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.refunded, 0)),
+            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.refunded, 0), rows[0]?.currency),
             icon: TrendingDown,
             tone: "#c98a24",
             bg: "#fbf1dd",
           },
           {
             label: "الصافي",
-            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.net, 0)),
+            value: rows.length === 0 ? "—" : money(rows.reduce((sum, row) => sum + row.net, 0), rows[0]?.currency),
             icon: Landmark,
             tone: "#0e5e57",
             bg: "#eef6f2",
@@ -99,7 +100,7 @@ export default function FinancePage() {
               <div key={row.currency} className="flex items-center justify-between rounded-xl border border-[#eef2ee] px-3 py-2 text-[12px]">
                 <span className="font-bold text-[#26332e]">{row.currency}</span>
                 <span className="text-[#77837d]">
-                  محصّل {money(row.collected)} · مسترجع {money(row.refunded)} · صافي {money(row.net)}
+                  محصّل {money(row.collected, row.currency)} · مسترجع {money(row.refunded, row.currency)} · صافي {money(row.net, row.currency)}
                 </span>
               </div>
             ))}

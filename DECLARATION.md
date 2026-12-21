@@ -350,3 +350,67 @@ than left promising something that does not happen.
   screen does not draw a field for it. A week can only be saved for a branch where the
   doctor already has an active offering; the screen says that instead of offering a save
   the API would refuse.
+
+## The button audit
+
+Every control on the staff screens was checked against the route that answers it. Nothing
+here is a placeholder: a control either writes through the API, reads through it, or moves
+the person to a screen that does. Where the API has no route, the control is gone and the
+gap is written below.
+
+| Screen | Control | What it does |
+| --- | --- | --- |
+| `/app` | حضور / بدء / إتمام on a visit row | `POST providers/{p}/appointments/{a}/{action}` (`check-in`, `start`, `complete`) |
+| `/app` | تحصيل دفعة | opens the payment dialog on the visit's own obligation |
+| `/app` | إجراءات سريعة | moves to the screen the action names; تحصيل opens the first visit that owes money |
+| `/app` | إعادة المحاولة | refetches the visits |
+| `/app/desk` | طباعة | the browser's print, on the desk sheet |
+| `/app/desk` | حضور / بدء / إتمام / تحصيل | the same transitions and payment dialog |
+| `/app/appointments` | تصدير | builds a CSV of the filtered rows in the browser |
+| `/app/appointments` | عرض, then حضور / بدء / إتمام / لم يحضر | the transitions route, with the no-show reason |
+| `/app/book` | اختيار المريض والخدمة والطبيب والفرع والوقت, ثم تأكيد الحجز | `POST appointments` on the chosen slot |
+| `/app/calls` | استلام | `POST .../appointments/{a}/claim` |
+| `/app/calls` | تأكيد / لم يتأكد / إلغاء | the confirmation decision route |
+| `/app/doctors` | أضف طبيبًا | `POST providers/{p}/members` with `role=doctor` |
+| `/app/doctors` | أسبوعه → احفظ الأسبوع | `PUT providers/{p}/doctors/{d}/availability` |
+| `/app/team` | أضف عضوًا | `POST providers/{p}/members` |
+| `/app/team` | الصلاحيات → احفظ | `PATCH providers/{p}/members/{m}` |
+| `/app/team` | إيقاف / تفعيل | `POST .../members/{m}/suspend` and `/activate` |
+| `/app/finance` | تسجيل دفعة | `POST providers/{p}/obligations/{o}/payments` (or `/refunds`) |
+| `/app/services` | تعديل السعر | `PATCH providers/{p}/offerings/{o}` - price, visit length, booking mode, collection policy |
+| `/app/schedule` | اسم الطبيب | switches the week drawn |
+| `/app/schedule` | عدّل الأسبوع من شاشة الأطباء | moves to the screen that writes it |
+| `/app/reports` | المدى | refetches the three reports |
+| `/app/reports` | تصدير CSV / PDF | `GET providers/{p}/reports/{report}/export?format=…` |
+| `/app/patients` | تصدير | builds a CSV of the list |
+| `/app/records` | صف الزيارة | opens that visit's record |
+| `/app/notifications` | تعليم الكل مقروء | `POST me/notifications/read-all` |
+| `/app/notifications` | تعليم مقروء | `POST me/notifications/{id}/read` |
+| `/app/notifications` | مفتاح التفضيل | `PATCH auth/me/notifications/preferences` |
+| `/app/account` | حفظ الاسم | `PATCH auth/me` |
+| `/app/account` | تغيير كلمة المرور | `POST auth/password` |
+| `/app/account` | الصورة | `POST auth/me/photo` |
+| `/app/settings` | حفظ | `PATCH providers/{p}` |
+| `/platform` | تغيير حالة مزوّد | `POST providers/{p}/status` |
+
+**What the audit found and changed**
+
+- A dead branch in the dashboard's quick actions answered a `book` key that no quick action
+  ever produces, with a toast saying the API has no staff booking route. The route exists
+  (`POST appointments`) and `/app/book` drives it, so the branch is gone.
+- The services screen labelled a booking mode `instant` as «موعد محدد» and a collection
+  policy `online_required` as «الدفع عند الحجز», neither of which is what the API means.
+  The labels now say what the API says, and the price is editable where the API keeps it.
+- The finance screen still described itself as not driving the payments flow; it does.
+  Its per-currency rows printed the centre's active currency instead of the row's own.
+- The schedule screen said the week is edited "from the app"; the doctors screen edits it.
+  It links there now.
+
+**Gaps the audit leaves, with no control drawn for them**
+
+- Nothing on the web lets a supervisor change the centre's own name, colour or logo after
+  setup, though `PATCH providers/{p}` accepts `name_ar`, `name_en` and `brand_color` and
+  the logo route exists. The settings screen writes the display name, phone and address.
+- A doctor's daily appointment cap is written only by the doctor (`PATCH me/doctor`).
+- A member's password can be reset by the API (`POST .../members/{m}/reset-password`) and
+  no screen offers it; the temporary password is only set when the member is added.
