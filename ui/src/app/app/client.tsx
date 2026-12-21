@@ -40,7 +40,16 @@ import {
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
 import { end12, money, number, percent, time12 } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
-import { lastSevenDays, shortDay, transition, useTodayVisits, useWeekCounts, useWeekRevenue, type Visit } from "@/lib/visits";
+import {
+  lastSevenDays,
+  shortDay,
+  transition,
+  useTodayRevenue,
+  useTodayVisits,
+  useWeekCounts,
+  useWeekRevenue,
+  type Visit,
+} from "@/lib/visits";
 
 export default function DashboardPage() {
   const { profile, branchId, providerId, providerName } = useSession();
@@ -54,6 +63,7 @@ export default function DashboardPage() {
   const supervisor = profile?.roles.includes("provider_supervisor") ?? false;
 
   const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId);
+  const todayMoney = useTodayRevenue(providerId);
   const weekCounts = useWeekCounts(providerId);
   const weekRevenue = useWeekRevenue(providerId);
 
@@ -69,8 +79,10 @@ export default function DashboardPage() {
   const waiting = scoped.filter((item) => item.status === "checked_in").length;
   const inProgress = scoped.filter((item) => item.status === "in_progress").length;
   const completed = scoped.filter((item) => item.status === "completed").length;
-  const revenue = scoped.reduce((sum, item) => sum + item.paidMinor, 0);
-  const pendingAmount = scoped.reduce((sum, item) => sum + (item.amountMinor - item.paidMinor), 0);
+  // Collected money comes from the ledger, what is still owed from the visit's own
+  // obligation. A visit's row cannot tell a paid visit from a voided or unbilled one.
+  const revenue = todayMoney.net;
+  const pendingAmount = scoped.reduce((sum, item) => sum + item.dueMinor, 0);
   const attendance = scoped.length ? ((scoped.length - scoped.filter((item) => item.status === "no_show").length) / scoped.length) * 100 : 0;
   const approvals = scoped.filter((item) => item.status === "pending_approval");
   const confirmedCount = scoped.filter((item) => item.status === "confirmed").length;
@@ -78,7 +90,8 @@ export default function DashboardPage() {
   const days = lastSevenDays();
   const weekSeries = days.map((day) => weekCounts.byDay[day] ?? 0);
   const revenueSeries = days.map((day) => weekRevenue.byDay[day] ?? 0);
-  const paidCount = scoped.filter((item) => item.paidMinor >= item.amountMinor && item.amountMinor > 0).length;
+  const paidCount = scoped.filter((item) => item.hasObligation && item.dueMinor === 0).length;
+  const owedCount = scoped.filter((item) => item.dueMinor > 0).length;
 
   const showOps = canCapability(profile, "operations") || supervisor;
   const showClinical = canCapability(profile, "clinical") || supervisor;
@@ -191,7 +204,7 @@ export default function DashboardPage() {
       return;
     }
     if (key === "collect") {
-      const due = scoped.find((item) => item.amountMinor - item.paidMinor > 0);
+      const due = scoped.find((item) => item.dueMinor > 0);
       if (due) setCollecting(due);
       else toast("لا توجد مستحقات", "كل مدفوعات اليوم محصّلة.", "info");
       return;
@@ -317,7 +330,7 @@ export default function DashboardPage() {
                 <p className="mt-2 whitespace-nowrap text-[26px] font-bold leading-none tracking-[-0.02em] sm:text-[32px] text-[#0b2321]">{money(revenue)}</p>
                 <p className="mt-2 flex items-center gap-1.5 text-[11.5px] text-[#77837d]">
                   <TrendingUp size={13} className="text-[#0e8a74]" />
-                  {paidCount} مدفوعات اليوم
+                  من دفتر الحسابات · {paidCount} زيارة مسدَّدة · {owedCount} عليها مستحق
                 </p>
               </div>
               <span className="grid size-11 place-items-center rounded-2xl bg-[#eaf6f3] text-[#0e8a74]">
@@ -404,7 +417,7 @@ export default function DashboardPage() {
                   {isAccountant ? money(pendingAmount) : percent(attendance)}
                 </p>
                 <p className="mt-2 text-[11.5px] text-[#77837d]">
-                  {isAccountant ? `${scoped.filter((item) => item.amountMinor - item.paidMinor > 0).length} موعدًا غير محصّل` : "حضور المواعيد المسجلة"}
+                  {isAccountant ? `${owedCount} موعدًا غير محصّل` : "حضور المواعيد المسجلة"}
                 </p>
               </div>
               <span className={`grid size-11 place-items-center rounded-2xl ${isAccountant ? "bg-[#fbf1dd] text-[#c98a24]" : "bg-[#fcece8] text-[#dd6a56]"}`}>
@@ -440,7 +453,7 @@ export default function DashboardPage() {
               const patientName = item.patientName;
               const doctorName = item.doctorName;
               const serviceName = item.serviceName;
-              const due = item.amountMinor - item.paidMinor;
+              const due = item.dueMinor;
               return (
                 <div
                   key={item.id}
@@ -469,8 +482,10 @@ export default function DashboardPage() {
                     {due > 0 ? (
                       <span className="text-[11.5px] font-bold text-[#b8791a]">{money(due)}</span>
                     ) : (
+                      // Zero due covers a paid visit, a voided charge and one never
+                      // billed. "مدفوع" would be a claim the row cannot support.
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0e8a74]">
-                        <Check size={12} strokeWidth={3} /> مدفوع
+                        <Check size={12} strokeWidth={3} /> لا مستحق
                       </span>
                     )}
                   </div>
@@ -750,7 +765,7 @@ export default function DashboardPage() {
  * telling the desk money moved when it had not.
  */
 function CollectModal({ appointment, onClose }: { appointment: Visit; onClose: () => void }) {
-  const due = appointment.amountMinor - appointment.paidMinor;
+  const due = appointment.dueMinor;
   return (
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-0 sm:items-center sm:p-6">
       <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/45 backdrop-blur-[2px]" onClick={onClose} />
@@ -774,8 +789,8 @@ function CollectModal({ appointment, onClose }: { appointment: Visit; onClose: (
             <span className="text-[24px] font-bold text-[#0b2321]">{money(due)}</span>
           </div>
           <div className="mt-1 flex items-center justify-between text-[11px] text-[#8b9690]">
-            <span>الإجمالي {money(appointment.amountMinor)}</span>
-            <span>المدفوع {money(appointment.paidMinor)}</span>
+            <span>سعر الخدمة {money(appointment.amountMinor)}</span>
+            <span>{appointment.hasObligation ? "عليه مستحق" : "لا يوجد استحقاق على الزيارة"}</span>
           </div>
         </div>
 

@@ -28,7 +28,15 @@ export interface Visit {
   duration: number;
   status: AppointmentStatus;
   amountMinor: number;
-  paidMinor: number;
+  /**
+   * What is still owed on this visit, as the API's own obligation ledger says.
+   *
+   * Zero means one of three things - paid, voided, or never billed - so the screens
+   * must not read it as "collected". Money collected is read from the ledger report,
+   * never from a price minus a remainder.
+   */
+  dueMinor: number;
+  hasObligation: boolean;
   currency: string;
   obligationId: string | null;
 }
@@ -125,7 +133,8 @@ const mapVisit = (row: ApiVisit): Visit => {
     duration: row.duration_minutes,
     status: statusOf(row.status),
     amountMinor: row.price_minor,
-    paidMinor: Math.max(0, row.price_minor - row.amount_due_minor),
+    dueMinor: Math.max(0, row.amount_due_minor),
+    hasObligation: row.obligation_id !== null,
     currency: row.currency,
     obligationId: row.obligation_id,
   };
@@ -174,10 +183,21 @@ export function useTodayVisits(providerId: string | null): {
 
     void (async () => {
       try {
-        const body = await get<{ data?: ApiVisit[] }>(
-          `providers/${providerId}/appointments?from=${dayOffset(-1)}&to=${dayOffset(1)}&per_page=100`,
-        );
-        const rows = (body.data ?? [])
+        // The window is three days wide because the API filters on the UTC column, so
+        // a day on either side can hold part of the branch's own day. Every page is
+        // read: a clinic with more than a hundred visits must not see a short list.
+        const collected: ApiVisit[] = [];
+
+        for (let page = 1; page <= 10; page += 1) {
+          const body = await get<{ data?: ApiVisit[]; meta?: { last_page?: number } }>(
+            `providers/${providerId}/appointments?from=${dayOffset(-1)}&to=${dayOffset(1)}&per_page=100&page=${page}`,
+          );
+          collected.push(...(body.data ?? []));
+
+          if (page >= (body.meta?.last_page ?? 1)) break;
+        }
+
+        const rows = collected
           .map(mapVisit)
           .filter((visit) => visit.date === todayIn(visit.timezone));
 
@@ -227,6 +247,54 @@ export const transition = async (
 
   return { ok: answer.ok, status: answer.status, message: body.message ?? body.reason ?? null };
 };
+
+/**
+ * Today's collected money, from the ledger the finance screens read.
+ *
+ * This is the only honest source: an appointment row says what is still owed, not what
+ * was taken, and a voided or unbilled visit looks exactly like a paid one from there.
+ */
+export function useTodayRevenue(providerId: string | null): { net: number; state: LoadState } {
+  const [net, setNet] = useState(0);
+  const [state, setState] = useState<LoadState>("idle");
+
+  useEffect(() => {
+    if (providerId === null || providerId === "") {
+      setState("idle");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const day = dayOffset(0);
+        const body = await get<{ rows?: { day: string; net_minor?: number }[] }>(
+          `providers/${providerId}/reports/revenue?from=${day}&to=${day}`,
+        );
+
+        if (!live) return;
+
+        // Minor units, like every other amount the screens format with `money()`.
+        setNet((body.rows ?? []).reduce((sum, row) => sum + (row.net_minor ?? 0), 0));
+        setState("ready");
+      } catch {
+        if (!live) return;
+
+        setNet(0);
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [providerId]);
+
+  return { net, state };
+}
 
 /** The last seven days, as the provider's own report counts them. */
 export function useWeekCounts(providerId: string | null): { byDay: Record<string, number>; state: LoadState } {
