@@ -421,16 +421,16 @@ export default function DashboardPage() {
       {/* main grid */}
       <div className="mt-4 grid gap-4 [&>*]:min-w-0 xl:grid-cols-12 xl:items-start">
         <section className="panel p-5 xl:col-span-8">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[16.5px] font-bold text-[#0b2321]">
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="truncate text-[16.5px] font-bold text-[#0b2321]">
                 {isDoctor ? "مرضاك اليوم" : isAccountant ? "مواعيد بانتظار التحصيل" : "خط اليوم"}
               </h2>
               <p className="mt-0.5 text-[11.5px] text-[#8b9690]">
                 {isDoctor ? "مرتبة حسب موعد الزيارة" : isBooking ? `فرع ${branchName(branchId)}` : "كل الفروع"}
               </p>
             </div>
-            <Link href="/app/appointments" className="flex items-center gap-1 text-[12px] font-bold text-[#0e5e57] hover:underline">
+            <Link href="/app/appointments" className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[12px] font-bold text-[#0e5e57] hover:underline">
               عرض الكل <ChevronLeft size={14} />
             </Link>
           </div>
@@ -444,20 +444,19 @@ export default function DashboardPage() {
               return (
                 <div
                   key={item.id}
-                  className="group flex flex-wrap items-center gap-3 rounded-xl border border-transparent px-2 py-2 transition hover:border-[#e6ebe6] hover:bg-[#fafcf9] sm:flex-nowrap"
+                  className="group flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-transparent px-2 py-2 transition hover:border-[#e6ebe6] hover:bg-[#fafcf9] sm:flex-nowrap"
                 >
-                  <div className="w-[58px] shrink-0 border-e border-[#eef2ee] pe-2 text-center sm:w-[64px]">
-                    <p className="text-[12.5px] font-bold text-[#0b2321] sm:text-[13px]">{time12(item.time)}</p>
-                    <p className="text-[10px] text-[#9aa59f]">{item.duration} د</p>
+                  <div className="w-[96px] shrink-0 border-e border-[#eef2ee] pe-2 text-center sm:w-[92px]">
+                    <p className="whitespace-nowrap text-[12px] font-bold text-[#0b2321] sm:text-[13px]">
+                      {time12(item.time)}
+                      <span className="ms-1 text-[10px] font-normal text-[#9aa59f]">· {item.duration} د</span>
+                    </p>
                   </div>
                   <Avatar name={patientName} size={38} />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <p className="truncate text-[13px] font-bold text-[#1d2b27] sm:text-[13.5px]">{patientName}</p>
                       <span className="hidden text-[10.5px] text-[#9aa59f] sm:inline">{item.ref}</span>
-                      <span className="sm:hidden">
-                        <StatusBadge status={item.status} />
-                      </span>
                     </div>
                     <p className="mt-0.5 truncate text-[11.5px] text-[#77837d]">
                       {serviceName} · {doctorName}
@@ -475,7 +474,10 @@ export default function DashboardPage() {
                       </span>
                     )}
                   </div>
-                  <div className="flex w-full items-center justify-end gap-1.5 sm:w-auto sm:justify-start">
+                  <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
+                    <span className="sm:hidden">
+                      <StatusBadge status={item.status} />
+                    </span>
                     {isDoctor && showClinical ? (
                       <Link href="/app/records" className="btn btn-ghost btn-sm">
                         <FileHeart size={14} /> السجل
