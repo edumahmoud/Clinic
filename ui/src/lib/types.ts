@@ -12,6 +12,9 @@ export type Capability =
   | "clinical"
   | "staff"
   | "reports"
+  // The one grant that lets a member book for a patient. It is per member on purpose:
+  // the desk's role and the phone line's role are the same role.
+  | "booking"
   | "operations";
 
 export type AppointmentStatus =

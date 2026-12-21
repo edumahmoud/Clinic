@@ -41,7 +41,7 @@ final class AddProviderMemberRequest extends FormRequest
             'phone' => ['nullable', 'string', 'regex:/^\+[1-9][0-9]{7,14}$/', 'unique:users,phone'],
             'role' => ['required', Rule::in(['provider_supervisor', 'doctor', 'booking_employee', 'accountant'])],
             'capabilities' => ['sometimes', 'array'],
-            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
+            'capabilities.*' => [Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations', 'booking'])],
             'branch_id' => ['nullable', 'uuid'],
             // What the clinic calls the post, for a member of the desk only.
             'job_title' => ['nullable', 'string', 'max:80'],

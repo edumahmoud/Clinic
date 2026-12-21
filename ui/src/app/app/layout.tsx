@@ -9,6 +9,7 @@ import { canScreen, ROLE_LABEL, type ScreenKey } from "@/lib/permissions";
 
 const ROUTES: Record<string, ScreenKey> = {
   "/app": "dashboard",
+  "/app/book": "book",
   "/app/desk": "desk",
   "/app/appointments": "appointments",
   "/app/patients": "patients",
@@ -79,6 +80,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 function labelFor(key?: ScreenKey): string {
   const labels: Record<ScreenKey, string> = {
     dashboard: "الرئيسية",
+    book: "حجز موعد",
     desk: "مكتب الاستقبال",
     appointments: "المواعيد",
     patients: "المرضى",

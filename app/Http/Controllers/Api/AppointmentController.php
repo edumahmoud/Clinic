@@ -227,13 +227,16 @@ final class AppointmentController extends Controller
 
         abort_unless($access->isMember($providerId), 403);
 
-        // A member acting on a booking is doing front-desk work, which is the
-        // `operations` capability - provider-wide or for this branch - or the
-        // supervisor. Being on the staff list is not enough to book for a patient.
-        $allowed = $access->hasRole($providerId, 'provider_supervisor', $branchId)
-            || $access->hasCapability($providerId, 'operations', $branchId);
-
-        abort_unless($allowed, 403, 'operations_capability_required');
+        // Booking for a patient belongs to the people who take bookings: the centre's
+        // phone line. That is the `booking` grant, and it is the only way in - the desk's
+        // `operations` does not carry it, and neither does the supervisor's role, whose
+        // "everything by role" is exactly what this rule must not inherit. The grant is
+        // per member and per branch, like every other capability.
+        abort_unless(
+            $access->hasCapability($providerId, 'booking', $branchId),
+            403,
+            'booking_capability_required',
+        );
 
         return AppointmentHistory::PROVIDER;
     }

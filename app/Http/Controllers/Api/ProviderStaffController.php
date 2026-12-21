@@ -160,7 +160,7 @@ final class ProviderStaffController extends Controller
     {
         $data = $request->validate([
             'capabilities' => ['present', 'array'],
-            'capabilities.*' => ['string', Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations'])],
+            'capabilities.*' => ['string', Rule::in(['finance', 'collection', 'clinical', 'staff', 'reports', 'operations', 'booking'])],
         ]);
 
         /** @var array<int, string> $capabilities */

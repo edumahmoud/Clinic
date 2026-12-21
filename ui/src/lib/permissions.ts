@@ -17,6 +17,7 @@ export const CAPABILITY_LABEL: Record<Capability, string> = {
   staff: "إدارة الفريق",
   reports: "التقارير",
   operations: "العمليات اليومية",
+  booking: "الحجز",
 };
 
 export const CAPABILITY_DESC: Record<Capability, string> = {
@@ -26,10 +27,12 @@ export const CAPABILITY_DESC: Record<Capability, string> = {
   staff: "إضافة الأعضاء وتعديل الصلاحيات",
   reports: "عرض تقارير المركز",
   operations: "إدارة المواعيد وتسجيل الحضور",
+  booking: "إنشاء حجز لمريض — للكول سنتر وحده",
 };
 
 export type ScreenKey =
   | "dashboard"
+  | "book"
   | "desk"
   | "appointments"
   | "patients"
@@ -53,6 +56,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { key: "dashboard", label: "الرئيسية", href: "/app", group: "main" },
+  { key: "book", label: "حجز موعد", href: "/app/book", group: "main" },
   { key: "desk", label: "مكتب الاستقبال", href: "/app/desk", group: "main" },
   { key: "appointments", label: "المواعيد", href: "/app/appointments", group: "main" },
   { key: "patients", label: "المرضى", href: "/app/patients", group: "main" },
@@ -87,6 +91,10 @@ export function canScreen(profile: RoleProfile, screen: ScreenKey): boolean {
     case "notifications":
     case "account":
       return true;
+    // Booking for a patient is the one grant that is not a role: the desk's role and
+    // the phone line's role are the same role, so the screen follows the capability.
+    case "book":
+      return profile.capabilities.includes("booking");
     case "desk":
       return supervisor || canCapability(profile, "operations");
     case "appointments":

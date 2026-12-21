@@ -194,7 +194,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           // The name on the account, not the placeholder the role catalogue carries.
           name: account.name ?? base.name,
           capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>
-            ["finance", "collection", "clinical", "staff", "reports", "operations"].includes(cap),
+            ["finance", "collection", "clinical", "staff", "reports", "operations", "booking"].includes(cap),
           ),
         };
 

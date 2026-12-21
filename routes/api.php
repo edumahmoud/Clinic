@@ -432,7 +432,7 @@ Route::prefix('v1')->group(function (): void {
 
             // The provider's own patients, derived from its own appointments.
             Route::get('providers/{provider}/patients', [ProviderPatientController::class, 'index'])
-                ->middleware('provider.capability:operations')
+                ->middleware('provider.capability:operations,booking')
                 ->name('providers.patients.index');
 
             // A walk-in the centre has never seen: the desk registers the record, then

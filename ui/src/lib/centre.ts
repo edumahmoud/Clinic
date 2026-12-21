@@ -717,3 +717,149 @@ export const recordRefund = async (
     method,
     ...(reason.trim() === "" ? {} : { reason: reason.trim() }),
   });
+
+/* ── booking for a patient: the flow the call centre runs ──────────────────── */
+
+export interface MarketOffering {
+  id: string;
+  serviceId: string;
+  serviceName: string;
+  doctorId: string;
+  doctorName: string;
+  doctorSpecialty: string | null;
+  branchId: string | null;
+  durationMinutes: number;
+  priceMinor: number;
+  currency: string;
+  bookingMode: string;
+}
+
+export interface MarketBranch {
+  id: string;
+  name: string;
+  city: string | null;
+  address: string | null;
+}
+
+export interface MarketSpecialty {
+  id: string;
+  name: string;
+  doctorsCount: number;
+}
+
+interface ApiOffering {
+  id: string;
+  service_id: string;
+  doctor_profile_id: string;
+  branch_id: string | null;
+  duration_minutes: number;
+  price_minor: number;
+  currency: string;
+  booking_mode: string;
+  doctor_name?: string | null;
+  doctor_specialty?: string | null;
+  service_name_ar?: string | null;
+  service_name?: string | null;
+}
+
+/**
+ * What a centre sells, as the patient-facing catalogue answers it.
+ *
+ * One call gives every offering with its doctor, its service, its branch and its price,
+ * which is the whole flow the booking screen walks: branch, speciality, doctor, service.
+ */
+export function useMarketCatalogue(providerId: string | null): {
+  offerings: MarketOffering[];
+  branches: MarketBranch[];
+  specialties: MarketSpecialty[];
+  state: LoadState;
+  forbidden: boolean;
+} {
+  const offerings = useOne<{ offerings?: ApiOffering[] }>(
+    providerId === null ? null : `marketplace/providers/${providerId}/offerings`,
+  );
+  const branches = useOne<{ data?: { id: string; name: string; city?: string | null; address_line?: string | null }[] }>(
+    providerId === null ? null : `marketplace/providers/${providerId}/branches`,
+  );
+  const specialties = useOne<{ data?: { id: string; name: string; doctors_count?: number }[] }>(
+    providerId === null ? null : `marketplace/providers/${providerId}/specialties`,
+  );
+
+  return {
+    offerings: (offerings.data?.offerings ?? []).map((row) => ({
+      id: row.id,
+      serviceId: row.service_id,
+      serviceName: row.service_name_ar ?? row.service_name ?? "خدمة",
+      doctorId: row.doctor_profile_id,
+      doctorName: row.doctor_name ?? "طبيب",
+      doctorSpecialty: row.doctor_specialty ?? null,
+      branchId: row.branch_id,
+      durationMinutes: row.duration_minutes,
+      priceMinor: row.price_minor,
+      currency: row.currency,
+      bookingMode: row.booking_mode,
+    })),
+    branches: (branches.data?.data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      city: row.city ?? null,
+      address: row.address_line ?? null,
+    })),
+    specialties: (specialties.data?.data ?? []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      doctorsCount: row.doctors_count ?? 0,
+    })),
+    state: offerings.state,
+    forbidden: offerings.forbidden,
+  };
+}
+
+export interface FreeSlot {
+  id: string;
+  startsAt: string;
+}
+
+/** The bookable times of one offering, straight from the doctor's published week. */
+export function useOfferingSlots(
+  offeringId: string | null,
+  from: string,
+  to: string,
+): { slots: FreeSlot[]; state: LoadState; reload: () => void } {
+  const path = offeringId === null ? null : `marketplace/offerings/${offeringId}/availability?from=${from}&to=${to}`;
+  const { data, state, reload } = useOne<{ slots?: { id: string; starts_at: string }[] }>(path);
+
+  return {
+    slots: (data?.slots ?? []).map((row) => ({ id: row.id, startsAt: row.starts_at })),
+    state,
+    reload,
+  };
+}
+
+/** Books one slot for one patient. The API decides; this only carries the request. */
+export const bookSlot = async (
+  slotId: string,
+  patientId: string,
+): Promise<{ appointment_id?: string; booking_reference?: string; status?: string; reason?: string }> => {
+  const answer = await fetch("/api/proxy/appointments", {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key":
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `k-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    },
+    body: JSON.stringify({ slot_id: slotId, patient_id: patientId }),
+  });
+
+  const text = await answer.text();
+  const body = text === "" ? {} : (JSON.parse(text) as Record<string, unknown>);
+
+  if (!answer.ok) {
+    throw new Error(typeof body.reason === "string" ? body.reason : String(answer.status));
+  }
+
+  return body as { appointment_id?: string; booking_reference?: string; status?: string; reason?: string };
+};
