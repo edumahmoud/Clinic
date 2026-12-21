@@ -420,42 +420,45 @@ export default function DashboardPage() {
               return (
                 <div
                   key={item.id}
-                  className="group flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-transparent px-2 py-2 transition hover:border-[#e6ebe6] hover:bg-[#fafcf9] sm:flex-nowrap"
+                  className="group flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-transparent px-2.5 py-2.5 transition hover:border-[#e6ebe6] hover:bg-[#fafcf9] sm:min-h-[58px] sm:flex-nowrap sm:gap-x-2 xl:gap-x-3"
                 >
-                  <div className="w-[96px] shrink-0 border-e border-[#eef2ee] pe-2 text-center sm:w-[92px]">
-                    <p className="whitespace-nowrap text-[12px] font-bold text-[#0b2321] sm:text-[13px]">
-                      {time12(item.time)}
-                      <span className="ms-1 text-[10px] font-normal text-[#9aa59f]">· {item.duration} د</span>
-                    </p>
+                  {/* The hour has a column of its own and never wraps into the name. */}
+                  <div className="order-2 w-[86px] shrink-0 whitespace-nowrap text-[12px] font-bold text-[#0b2321] sm:order-none sm:w-[80px] sm:border-e sm:border-[#eef2ee] sm:pe-2 sm:text-[13px] xl:w-[86px]">
+                    {time12(item.time)}
+                    <span className="ms-1 text-[10px] font-normal text-[#9aa59f]">· {item.duration} د</span>
                   </div>
-                  <Avatar name={patientName} size={38} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-[13px] font-bold text-[#1d2b27] sm:text-[13.5px]">{patientName}</p>
-                      <span className="hidden text-[10.5px] text-[#9aa59f] sm:inline">{item.ref}</span>
-                    </div>
+                  <div className="order-1 shrink-0 sm:order-none">
+                    <Avatar name={patientName} size={36} />
+                  </div>
+                  {/* The code has its own narrow column, so every name starts on the same
+                      line down the table instead of shifting with the reference. */}
+                  <span className="hidden w-[54px] shrink-0 font-mono text-[10.5px] text-[#9aa59f] xl:block">
+                    {item.ref}
+                  </span>
+                  <div className="order-3 min-w-0 flex-1 basis-[150px] sm:order-none">
+                    <p className="truncate text-[13px] font-bold text-[#1d2b27] sm:text-[13.5px]">{patientName}</p>
                     <p className="mt-0.5 truncate text-[11.5px] text-[#77837d]">
                       {serviceName} · {doctorName}
                     </p>
                   </div>
-                  <span className="hidden sm:block">
+                  <div className="order-5 shrink-0 sm:order-none sm:w-[80px] xl:w-[88px]">
                     <StatusBadge status={item.status} />
-                  </span>
-                  <div className="hidden w-[74px] text-end sm:block">
+                  </div>
+                  <div className="order-6 shrink-0 text-end sm:order-none sm:w-[70px] xl:w-[80px]">
                     {due > 0 ? (
-                      <span className="text-[11.5px] font-bold text-[#b8791a]">{money(due)}</span>
+                      // The amount is a figure, not a warning: it is said in the row's own
+                      // ink, and only the buttons carry the second colour.
+                      <span className="text-[12.5px] font-bold text-[#1d2b27]">{money(due)}</span>
                     ) : (
                       // Zero due covers a paid visit, a voided charge and one never
                       // billed. "مدفوع" would be a claim the row cannot support.
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--brand)]">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#77837d]">
                         <Check size={12} strokeWidth={3} /> لا مستحق
                       </span>
                     )}
                   </div>
-                  <div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
-                    <span className="sm:hidden">
-                      <StatusBadge status={item.status} />
-                    </span>
+                  {/* Every action looks the same: one outline button, whichever it does. */}
+                  <div className="order-7 ms-auto flex shrink-0 items-center gap-1.5 sm:order-none sm:ms-0">
                     {isDoctor && showClinical ? (
                       <Link href="/app/records" className="btn btn-ghost btn-sm">
                         <FileHeart size={14} /> السجل
@@ -466,7 +469,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "check-in")}
                         disabled={busyVisit === item.id}
-                        className="btn btn-soft btn-sm"
+                        className="btn btn-ghost btn-sm"
                       >
                         <UserCheck size={14} /> حضور
                       </button>
@@ -476,7 +479,7 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "start")}
                         disabled={busyVisit === item.id}
-                        className="btn btn-soft btn-sm"
+                        className="btn btn-ghost btn-sm"
                       >
                         <Stethoscope size={14} /> بدء
                       </button>
@@ -486,13 +489,13 @@ export default function DashboardPage() {
                         type="button"
                         onClick={() => void move(item, "complete")}
                         disabled={busyVisit === item.id}
-                        className="btn btn-soft btn-sm"
+                        className="btn btn-ghost btn-sm"
                       >
                         <Check size={14} /> إنهاء
                       </button>
                     ) : null}
                     {canCollect(profile) && due > 0 && item.status !== "pending_approval" ? (
-                      <button type="button" onClick={() => setCollecting(item)} className="btn btn-primary btn-sm">
+                      <button type="button" onClick={() => setCollecting(item)} className="btn btn-ghost btn-sm">
                         تحصيل
                       </button>
                     ) : null}

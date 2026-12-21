@@ -3,7 +3,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { STATUS_LABEL, STATUS_TONE } from "@/lib/format";
+import { STATUS_LABEL } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
 
 export function PageHeader({
@@ -32,9 +32,10 @@ export function PageHeader({
 }
 
 export function StatusBadge({ status, dot = true }: { status: AppointmentStatus; dot?: boolean }) {
-  const tone = STATUS_TONE[status];
+  // One colour for every status. A row carries two colours at most - one for what the
+  // appointment is, one for what may be done to it - and the word says which status it is.
   return (
-    <span className={`badge badge-${tone}`}>
+    <span className="badge badge-gray">
       {dot ? <span className="size-1.5 rounded-full bg-current opacity-70" /> : null}
       {STATUS_LABEL[status]}
     </span>
@@ -85,7 +86,12 @@ export function Avatar({
         width: size,
         height: size,
         fontSize: Math.round(size * 0.34),
-        background: `linear-gradient(145deg, ${color}, ${color}cc)`,
+        // A colour given as a CSS variable cannot take an alpha suffix (`var(--brand)cc`
+        // is not a colour, and the whole gradient is dropped with it), so the shade is a
+        // real gradient only for a plain hex value.
+        background: color.startsWith("#")
+          ? `linear-gradient(145deg, ${color}, ${color}cc)`
+          : color,
         boxShadow: `inset 0 1px 0 rgba(255,255,255,.22)`,
       }}
       aria-hidden
