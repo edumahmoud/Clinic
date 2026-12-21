@@ -163,8 +163,8 @@ export default function CallsPage() {
                     <div key={visit.id} className="rounded-2xl border border-[#e6ebe6] bg-white p-3.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13.5px] font-bold text-[#0b2321]">{visit.patientName}</p>
-                          <p className="truncate text-[11px] text-[#8b9690]">
+                          <p className="text-[13.5px] font-bold text-[#0b2321] sm:truncate">{visit.patientName}</p>
+                          <p className="text-[11px] leading-5 text-[#8b9690] sm:truncate">
                             {visit.serviceName} · {visit.doctorName} · {time12(visit.time)} ·{" "}
                             <span dir="ltr">{visit.patientPhone}</span>
                           </p>
