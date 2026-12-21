@@ -78,6 +78,18 @@ export function profileFor(role: RoleId): RoleProfile {
   return roles[role];
 }
 
+/**
+ * Who works the call centre's screen, and who may act on a call.
+ *
+ * The tabs, the claim and the three buttons are the `booking` grant's. The product owner
+ * is still answering whether reception reads these tabs, and whether it may claim and
+ * decide or only read. When he answers, this is the single switch: add `operations` to
+ * CALL_VIEW_CAPABILITIES for the read, and to CALL_CLAIM_CAPABILITIES if the desk may
+ * act as well. Nothing else on the screen names a capability.
+ */
+export const CALL_VIEW_CAPABILITIES: Capability[] = ["booking"];
+export const CALL_CLAIM_CAPABILITIES: Capability[] = ["booking"];
+
 export function canCapability(profile: RoleProfile, capability: Capability): boolean {
   if (profile.roles.includes("provider_supervisor")) return true;
   return profile.capabilities.includes(capability);
@@ -96,8 +108,9 @@ export function canScreen(profile: RoleProfile, screen: ScreenKey): boolean {
     // Booking for a patient is the one grant that is not a role: the desk's role and
     // the phone line's role are the same role, so the screen follows the capability.
     case "book":
-    case "calls":
       return profile.capabilities.includes("booking");
+    case "calls":
+      return CALL_VIEW_CAPABILITIES.some((one) => profile.capabilities.includes(one));
     case "desk":
       return supervisor || canCapability(profile, "operations");
     case "appointments":

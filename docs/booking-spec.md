@@ -173,6 +173,16 @@ The rules, as the product settled them:
    audit trail carries one line for it. Two tests hold this: a second employee deciding a
    visit the first one decided, and a double press on the same button.
 
+### Who works the call centre's tabs
+
+The tabs, the claim and the three buttons are the `booking` grant's. Whether reception
+reads these tabs, and whether it may claim and decide or only read, is still open: the
+screen reads two lists in `ui/src/lib/permissions.ts` (`CALL_VIEW_CAPABILITIES` and
+`CALL_CLAIM_CAPABILITIES`), and those two are the whole switch. Adding `operations` to the
+first lets the desk read the tabs; adding it to the second lets the desk claim and decide.
+The API keeps the `booking` grant on the claim and the decisions regardless, so opening
+the read for the desk is a UI change and opening the actions is a grant.
+
 ### The capability split
 
 | Screen | Capability | Not held |
@@ -192,9 +202,10 @@ their own. The model, as the product owner chose it, is an owner on the visit wi
 explicit claim:
 
 - `confirmation_owner_user_id` on the appointment, null until an employee takes the call.
-- The call-centre screen shows two lists: **لم يتم استلامها**, the shared pool nobody has
-  claimed, and **قائمتي**, the calls this employee claimed. A row another employee claimed
-  appears in neither list, so no employee reads another's list.
+- The call-centre screen is three tabs: **طلبات الحجز**, the shared queue of bookings
+  nobody has claimed; **كل الطلبات**, every booking this employee may see with its state;
+  and **قائمتي**, the calls he claimed. A row another employee claimed appears in no tab
+  and in no count, so no employee reads another's list.
 - A call is taken with an explicit **استلام المكالمة** action, not by opening the row:
   a list someone is browsing is not a list someone is working. The claim is the same
   compare-and-set the decision uses - the write carries "unclaimed" as the state it read -

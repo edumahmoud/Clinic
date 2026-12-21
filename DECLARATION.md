@@ -250,6 +250,12 @@ than left promising something that does not happen.
   employee's own calls (`409 claim_required` when unclaimed, `403 not_your_call` when a
   colleague holds it), and a booking is decided once (`409 confirmation_already_decided`).
 - A cancellation releases the claim with the state.
+- The screen is three tabs - **طلبات الحجز** (the shared queue), **كل الطلبات** (every
+  booking this employee may see, with its state) and **قائمتي** (his claims) - and a link
+  can open one (`/app/calls?tab=mine`). Whether reception reads these tabs, and whether it
+  may claim and decide, is one switch in `ui/src/lib/permissions.ts`
+  (`CALL_VIEW_CAPABILITIES`, `CALL_CLAIM_CAPABILITIES`); the API still requires the
+  `booking` grant for the claim and the decisions.
 - The counters on the call screen are built from what the employee can see - the shared
   pool and his own calls - so a row a colleague claimed is not counted in his totals.
 - A visit the ledger holds no obligation for shows no amount on either screen that lists
