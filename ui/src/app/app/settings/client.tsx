@@ -1,248 +1,166 @@
 "use client";
 
-import {
-  Building2,
-  Check,
-  Globe2,
-  ImagePlus,
-  MapPin,
-  Palette,
-  Phone,
-  Save,
-  Settings,
-  ShieldCheck,
-  Smartphone,
-  Trash2,
-} from "lucide-react";
-import { useState } from "react";
-import { Avatar, PageHeader, Tabs, ToneBadge } from "@/components/ui";
-import { useToast } from "@/components/toast";
+import { Building2, MapPin, Save } from "lucide-react";
+import { useEffect, useState } from "react";
+import { PageHeader, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { branches, provider } from "@/lib/data";
+import { useToast } from "@/components/toast";
+import { send, useCentre } from "@/lib/centre";
 
+const STATUS_LABEL: Record<string, string> = {
+  active: "نشط",
+  pending: "قيد التفعيل",
+  suspended: "موقوف",
+  closed: "مغلق",
+};
+
+/**
+ * The centre's own record: its name, its phone, its address and its branches.
+ *
+ * `PATCH providers/{provider}` is the route behind the save button, and the screen says
+ * what the server answered instead of assuming it saved. The logo has a route of its own
+ * (`POST providers/{provider}/logo`) that takes a file; this screen does not carry an
+ * upload field yet, so it does not draw a button for it.
+ */
 export default function SettingsPage() {
-  const { profile } = useSession();
+  const { providerId, reload } = useSession();
   const { toast } = useToast();
-  const [tab, setTab] = useState("clinic");
-  const [name, setName] = useState(provider.name);
-  const [license, setLicense] = useState(provider.license);
-  const [phone, setPhone] = useState("+20 2 3334 5678");
-  const [email, setEmail] = useState("care@nileclinic.eg");
+  const { centre, state, reload: reloadCentre } = useCentre(providerId);
+  const [displayName, setDisplayName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  if (!profile) return null;
+  useEffect(() => {
+    if (centre === null) return;
+
+    setDisplayName(centre.displayName);
+    setPhone(centre.phone ?? "");
+    setAddress(centre.address ?? "");
+  }, [centre]);
+
+  const save = async () => {
+    if (providerId === null) return;
+
+    if (displayName.trim() === "") {
+      toast("الاسم مطلوب", "اكتب اسم المركز كما يظهر للمرضى.", "warning");
+
+      return;
+    }
+
+    setBusy(true);
+    try {
+      await send(`providers/${providerId}`, "PATCH", {
+        display_name: displayName.trim(),
+        phone: phone.trim() === "" ? null : phone.trim(),
+        address: address.trim() === "" ? null : address.trim(),
+      });
+      toast("تم الحفظ", "حدّث الخادم بيانات المركز.", "success");
+      reloadCentre();
+      await reload();
+    } catch {
+      toast("لم يُحفظ", "رفض الخادم التعديل. تأكد أنك مدير المركز.", "warning");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="page-enter">
       <PageHeader
         eyebrow="إعدادات المركز"
-        title="بيانات المركز والفروع"
-        subtitle="هوية المركز، فروعه، تذكيراته، ومظهر الواجهة — كل تغيير يُسجّل في التدقيق."
-        actions={
-          <button
-            type="button"
-            onClick={() => toast("تم حفظ الإعدادات", "التغييرات طُبقت على المركز.", "success")}
-            className="btn btn-primary"
-          >
-            <Save size={16} /> حفظ التغييرات
-          </button>
-        }
+        title="بيانات المركز"
+        subtitle="الاسم والعنوان كما يظهران للمرضى، والفروع التي يعمل فيها المركز."
       />
 
-      <div className="grid gap-4 xl:grid-cols-12">
-        <aside className="panel p-2 xl:col-span-3">
-          <nav className="space-y-1">
-            {[
-              { id: "clinic", label: "بيانات المركز", icon: Building2 },
-              { id: "branches", label: "الفروع", icon: MapPin },
-              { id: "notifications", label: "التذكيرات", icon: Smartphone },
-              { id: "appearance", label: "المظهر واللغة", icon: Palette },
-            ].map((item) => {
-              const Icon = item.icon;
-              const active = tab === item.id;
-              return (
+      <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
+        <section className="panel p-4 sm:p-5 xl:col-span-7">
+          <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+            <Building2 size={17} className="text-[#9aa59f]" />
+            الهوية
+          </h2>
+
+          {state === "error" ? (
+            <p className="text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات المركز</p>
+          ) : (
+            <div className="space-y-3">
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">اسم المركز</span>
+                <input
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">الهاتف</span>
+                <input
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  dir="ltr"
+                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">العنوان</span>
+                <input
+                  value={address}
+                  onChange={(event) => setAddress(event.target.value)}
+                  className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                />
+              </label>
+
+              <div className="flex items-center gap-2 pt-1">
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => setTab(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[12.5px] font-semibold transition ${
-                    active ? "bg-[#0e5e57] text-white" : "text-[#5c6a64] hover:bg-[#f0f5f1]"
-                  }`}
+                  disabled={busy || state === "loading"}
+                  onClick={() => void save()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0b4d47] disabled:opacity-60"
                 >
-                  <Icon size={16} /> {item.label}
+                  <Save size={14} />
+                  {busy ? "جارٍ الحفظ…" : "حفظ التعديل"}
                 </button>
-              );
-            })}
-          </nav>
-          <div className="mt-4 rounded-2xl bg-[#f0f6f2] p-3">
-            <div className="flex items-center gap-2">
-              <ShieldCheck size={15} className="text-[#0e5e57]" />
-              <p className="text-[11px] font-bold text-[#0e5e57]">حالة الترخيص</p>
+                {centre === null ? null : (
+                  <ToneBadge tone={centre.status === "active" ? "green" : "amber"}>
+                    {STATUS_LABEL[centre.status] ?? centre.status}
+                  </ToneBadge>
+                )}
+              </div>
             </div>
-            <p className="mt-1 text-[10.5px] leading-4 text-[#66736d]">
-              ترخيص ساري — {provider.license} · تجديد في مارس 2027
-            </p>
-          </div>
-        </aside>
+          )}
+        </section>
 
-        <div className="xl:col-span-9">
-          {tab === "clinic" ? (
-            <section className="panel p-5">
-              <div className="flex items-center gap-3">
-                <Avatar name={provider.name} color="#0e5e57" size={48} initials="ن" />
-                <div>
-                  <h2 className="text-[17px] font-bold text-[#0b2321]">{provider.name}</h2>
-                  <p className="mt-0.5 text-[11px] text-[#8b9690]">{provider.license} · {provider.country}</p>
-                </div>
-                <ToneBadge tone="green">مركز نشط</ToneBadge>
-              </div>
+        <section className="panel p-4 sm:p-5 xl:col-span-5">
+          <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+            <MapPin size={17} className="text-[#9aa59f]" />
+            الفروع
+            <span className="text-[11.5px] font-semibold text-[#8b9690]">{centre?.branches.length ?? 0}</span>
+          </h2>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="label">الاسم المعروض</label>
-                  <input value={name} onChange={(event) => setName(event.target.value)} className="input" />
-                </div>
-                <div>
-                  <label className="label">رقم الترخيص</label>
-                  <input value={license} onChange={(event) => setLicense(event.target.value)} className="input" />
-                </div>
-                <div>
-                  <label className="label">الهاتف</label>
-                  <input value={phone} onChange={(event) => setPhone(event.target.value)} className="input text-right" dir="ltr" />
-                </div>
-                <div>
-                  <label className="label">البريد</label>
-                  <input value={email} onChange={(event) => setEmail(event.target.value)} className="input" />
-                </div>
-              </div>
-
-              <div className="mt-5">
-                <p className="label">شعار المركز</p>
-                <div className="flex items-center gap-3 rounded-2xl border border-dashed border-[#c9d8d0] p-4">
-                  <span className="grid size-14 place-items-center rounded-2xl bg-[#eef6f2] text-[#0e5e57]">
-                    <ImagePlus size={22} />
-                  </span>
-                  <div className="flex-1">
-                    <p className="text-[12.5px] font-bold text-[#26332e]">logo-nile.png</p>
-                    <p className="mt-0.5 text-[10.5px] text-[#8b9690]">PNG أو SVG · حد أقصى 2MB · يُعرض بلا خلفية</p>
+          {(centre?.branches ?? []).length === 0 ? (
+            <p className="text-[12px] text-[#8b9690]">لا فروع مسجّلة للمركز بعد.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {(centre?.branches ?? []).map((branch) => (
+                <li key={branch.id} className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[12.5px] font-semibold text-[#26332e]">{branch.name}</p>
+                    <p className="truncate text-[10.5px] text-[#8b9690]">
+                      {branch.code}
+                      {branch.city === null ? "" : ` · ${branch.city}`}
+                    </p>
                   </div>
-                  <button type="button" onClick={() => toast("اختيار شعار", "سيُرفع الملف الجديد.", "info")} className="btn btn-soft btn-sm">
-                    تغيير
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                <div className="flex items-center gap-2.5 rounded-xl border border-[#eef2ee] p-3">
-                  <Globe2 size={16} className="text-[#0e5e57]" />
-                  <div>
-                    <p className="text-[11.5px] font-bold text-[#26332e]">اللغة الافتراضية</p>
-                    <p className="text-[10.5px] text-[#8b9690]">العربية · إضافة الإنجليزية لاحقًا</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2.5 rounded-xl border border-[#eef2ee] p-3">
-                  <Phone size={16} className="text-[#0e5e57]" />
-                  <div>
-                    <p className="text-[11.5px] font-bold text-[#26332e]">الدعم</p>
-                    <p className="text-[10.5px] text-[#8b9690]" dir="ltr">{phone}</p>
-                  </div>
-                </div>
-              </div>
-            </section>
-          ) : null}
-
-          {tab === "branches" ? (
-            <section className="panel p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-[17px] font-bold text-[#0b2321]">فروع المركز</h2>
-                <button type="button" onClick={() => toast("إضافة فرع", "سيُطلب الاسم والعنوان والمنطقة الزمنية.", "info")} className="btn btn-primary btn-sm">
-                  فرع جديد
-                </button>
-              </div>
-              <div className="space-y-2.5">
-                {branches.map((branch) => (
-                  <div key={branch.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-[#eef2ee] p-3.5">
-                    <span className="grid size-10 place-items-center rounded-xl bg-[#eef6f2] text-[#0e5e57]">
-                      <MapPin size={17} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-bold text-[#0b2321]">{branch.name}</p>
-                      <p className="mt-0.5 text-[10.5px] text-[#8b9690]">{branch.address}</p>
-                    </div>
-                    <ToneBadge tone="green">نشط</ToneBadge>
-                    <span className="text-[10.5px] text-[#8b9690]">{branch.timezone}</span>
-                    <button type="button" onClick={() => toast("تعديل الفرع", branch.name, "info")} className="btn btn-ghost btn-sm">
-                      تعديل
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {tab === "notifications" ? (
-            <section className="panel p-5">
-              <h2 className="text-[17px] font-bold text-[#0b2321]">قواعد التذكير</h2>
-              <p className="mt-1 text-[11.5px] text-[#77837d]">متى يُذكّر المريض، وبأي قناة.</p>
-              <div className="mt-4 space-y-2.5">
-                {[
-                  { label: "تأكيد فوري بعد الحجز", value: "بعد الحجز مباشرة", on: true },
-                  { label: "تذكير قبل الزيارة", value: "قبل 24 ساعة", on: true },
-                  { label: "تذكير ثانٍ", value: "قبل ساعتين", on: false },
-                  { label: "إشعار الدفع", value: "بعد التحصيل", on: true },
-                ].map((row) => (
-                  <div key={row.label} className="flex items-center justify-between rounded-xl border border-[#eef2ee] p-3">
-                    <div>
-                      <p className="text-[12.5px] font-bold text-[#26332e]">{row.label}</p>
-                      <p className="mt-0.5 text-[10.5px] text-[#8b9690]">{row.value}</p>
-                    </div>
-                    <span className={`chip ${row.on ? "chip-mint" : "chip-gray"}`}>{row.on ? "مفعّل" : "متوقف"}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 rounded-2xl bg-[#f0f6f2] p-4">
-                <p className="text-[11.5px] font-bold text-[#0e5e57]">القنوات</p>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <span className="chip chip-mint">إشعار داخل التطبيق</span>
-                  <span className="chip chip-gray">SMS — غير مفعّل</span>
-                  <span className="chip chip-gray">بريد — غير مفعّل</span>
-                </div>
-              </div>
-            </section>
-          ) : null}
-
-          {tab === "appearance" ? (
-            <section className="panel p-5">
-              <h2 className="text-[17px] font-bold text-[#0b2321]">المظهر واللغة</h2>
-              <p className="mt-1 text-[11.5px] text-[#77837d]">تفضيلات حسابك — لا تغيّر مظهر باقي الفريق.</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {[
-                  { id: "mint", label: "أخضر طبي", color: "#0e5e57" },
-                  { id: "sand", label: "رملي دافئ", color: "#c98a24" },
-                  { id: "ocean", label: "أزرق هادئ", color: "#3a7fc1" },
-                  { id: "plum", label: "بنفسجي عميق", color: "#6656c9" },
-                ].map((theme, index) => (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => toast("تغيير المظهر", theme.label)}
-                    className={`flex items-center gap-3 rounded-xl border p-3 text-start transition ${
-                      index === 0 ? "border-[#0e5e57] bg-[#f0f8f4]" : "border-[#e6ebe6] hover:bg-[#fafcf9]"
-                    }`}
-                  >
-                    <span className="size-8 rounded-lg" style={{ background: theme.color }} />
-                    <span className="text-[12.5px] font-bold text-[#26332e]">{theme.label}</span>
-                    {index === 0 ? <Check size={15} className="ms-auto text-[#0e5e57]" /> : null}
-                  </button>
-                ))}
-              </div>
-              <div className="mt-4 flex items-center justify-between rounded-xl border border-[#eef2ee] p-3">
-                <span className="text-[12.5px] font-bold text-[#26332e]">اتجاه الواجهة</span>
-                <span className="chip chip-mint">RTL · عربي</span>
-              </div>
-            </section>
-          ) : null}
-        </div>
+                  <ToneBadge tone={branch.status === "active" ? "green" : "gray"}>{branch.status === "active" ? "نشط" : branch.status}</ToneBadge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
+
+      <p className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
+        شعار المركز له مسار مستقل في الـAPI يستقبل ملفًا، ولم يُوصَّل بحقل رفع في هذه الشاشة بعد؛ تغييره من تطبيق المركز.
+      </p>
     </div>
   );
 }

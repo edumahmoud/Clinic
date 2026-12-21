@@ -115,9 +115,6 @@ export default function DeskPage() {
             <button type="button" onClick={() => window.print()} className="btn btn-ghost">
               <Printer size={16} /> طباعة
             </button>
-            <button type="button" onClick={() => toast("فتح نموذج الحجز", "حجز موعد لل مريض من الاستقبال.", "info")} className="btn btn-primary">
-              <CalendarPlus size={16} /> موعد جديد
-            </button>
           </>
         }
       />

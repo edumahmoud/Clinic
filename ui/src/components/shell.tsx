@@ -31,7 +31,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { branches, notifications, provider } from "@/lib/data";
+import { useInbox } from "@/lib/centre";
 import {
   CAPABILITY_LABEL,
   ROLE_LABEL,
@@ -172,7 +172,7 @@ function RoleSwitcher({
         })}
       </div>
       <p className="mt-4 text-[11.5px] leading-5 text-[#8b9690]">
-        ملاحظة: هذا تبديل تجريبي لعرض الصلاحيات. في التطبيق الفعلي تُشتق الصلاحيات من عضوية المستخدم في
+        ملاحظة: هذا التبديل بين عضوياتك الحقيقية في المركز. الصلاحيات تُشتق من العضوية التي تختارها، في
         قاعدة البيانات.
       </p>
     </Modal>
@@ -260,7 +260,8 @@ function ArrowUpRightIcon() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, role, switchRole, logout, branchId, setBranch } = useSession();
+  const { profile, role, switchRole, logout, branchId, setBranch, memberships, providerName } = useSession();
+  const inbox = useInbox();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [roleOpen, setRoleOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -268,7 +269,17 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
   const platform = pathname.startsWith("/platform");
   const nav = useMemo(() => (profile ? visibleNav(profile) : []), [profile]);
-  const unread = notifications.filter((item) => !item.read).length;
+  const unread = inbox.unread;
+  // The branches the session was handed: one per membership, deduplicated by id.
+  const branches = useMemo(() => {
+    const seen = new Map<string, string>();
+
+    for (const membership of memberships) {
+      if (membership.branch_id !== null && membership.branch_name !== null) seen.set(membership.branch_id, membership.branch_name);
+    }
+
+    return Array.from(seen, ([id, name]) => ({ id, name }));
+  }, [memberships]);
   const currentBranch = branchName(branchId);
 
   useEffect(() => {
@@ -332,17 +343,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <div className="rounded-2xl border border-white/10 bg-white/[.07] p-3.5">
               <div className="flex items-center gap-3">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/10 text-[12px] font-bold text-[#8ee6d1]">
-                  {provider.short}
+                  {(providerName ?? "؟").slice(0, 2)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-bold text-white">{provider.name}</p>
-                  <p className="mt-0.5 text-[11px] text-[#9dbcb5]">3 فروع · {provider.license}</p>
+                  <p className="truncate text-[13.5px] font-bold text-white">{providerName ?? "مركز"}</p>
+                  <p className="mt-0.5 text-[11px] text-[#9dbcb5]">
+                    {branches.length === 0 ? "بلا فروع مسجّلة" : `${branches.length} فرع`}
+                  </p>
                 </div>
                 <span className="size-2 rounded-full bg-[#7fe0c8]" title="المركز نشط" />
               </div>
               <div className="mt-3 flex items-center gap-1.5 text-[11px] text-[#9dbcb5]">
                 <Building2 size={13} />
-                <span>مركز نشط · {provider.country}</span>
+                <span>{memberships[0]?.provider_status === "active" ? "مركز نشط" : memberships[0]?.provider_status ?? "مركز"}</span>
               </div>
             </div>
           )}
@@ -429,7 +442,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               </span>
               <ChevronsUpDown size={15} className="text-[#9dbcb5]" />
             </span>
-            <span className="mt-2 block text-[10.5px] text-[#7f9c94]">تبديل الدور التجريبي</span>
+            <span className="mt-2 block text-[10.5px] text-[#7f9c94]">تبديل العضوية</span>
           </button>
           <div className="mt-2 flex gap-2">
             <Link
@@ -576,17 +589,20 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       <span className="text-[11px] text-[#8b9690]">{unread} غير مقروء</span>
                     </div>
                     <div className="max-h-[300px] space-y-1 overflow-y-auto">
-                      {notifications.slice(0, 4).map((item) => (
+                      {inbox.items.slice(0, 4).map((item) => (
                         <div key={item.id} className="rounded-xl p-2.5 transition hover:bg-[#f5f8f5]">
                           <div className="flex items-start gap-2.5">
-                            <span className={`mt-1 size-2 shrink-0 rounded-full ${item.read ? "bg-[#dfe6e0]" : "bg-[#0e8a74]"}`} />
+                            <span className={`mt-1 size-2 shrink-0 rounded-full ${item.readAt === null ? "bg-[#0e8a74]" : "bg-[#dfe6e0]"}`} />
                             <div className="min-w-0">
-                              <p className="text-[12.5px] font-bold text-[#26332e]">{item.title}</p>
-                              <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-4 text-[#77837d]">{item.body}</p>
+                              <p className="text-[12.5px] font-bold text-[#26332e]">{item.eventType}</p>
+                              <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-4 text-[#77837d]">
+                                {new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(item.createdAt.replace(" ", "T")))}
+                              </p>
                             </div>
                           </div>
                         </div>
                       ))}
+                      {inbox.items.length === 0 ? <p className="px-3 py-4 text-center text-[11.5px] text-[#8b9690]">لا إشعارات.</p> : null}
                     </div>
                     <Link href="/app/notifications" className="mt-1 block rounded-xl bg-[#f0f6f2] py-2 text-center text-[12px] font-bold text-[#0e5e57]">
                       عرض كل الإشعارات

@@ -2,6 +2,16 @@ import type { AppointmentStatus, PaymentMethod } from "./types";
 
 const latinDigits = new Intl.NumberFormat("ar-EG-u-nu-latn");
 
+/** The currency as the screens say it: the API sends codes, a person reads a symbol. */
+const CURRENCY_LABEL: Record<string, string> = {
+  EGP: "ج.م",
+  SAR: "ر.س",
+  AED: "د.إ",
+  USD: "$",
+};
+
+export const currencyLabel = (code: string): string => CURRENCY_LABEL[code] ?? code;
+
 export function money(minor: number, currency = "ج.م"): string {
   const value = minor / 100;
   const formatted = new Intl.NumberFormat("ar-EG-u-nu-latn", {
@@ -9,7 +19,7 @@ export function money(minor: number, currency = "ج.م"): string {
     maximumFractionDigits: value % 1 === 0 ? 0 : 2,
     minimumFractionDigits: 0,
   }).format(value);
-  return `${formatted} ${currency}`;
+  return `${formatted} ${currencyLabel(currency)}`;
 }
 
 export function number(value: number): string {

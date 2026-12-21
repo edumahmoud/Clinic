@@ -14,7 +14,14 @@ import type {
 } from "./types";
 
 export const TODAY = "2026-12-21";
-export const TODAY_LABEL = "الاثنين 21 ديسمبر 2026";
+/** Today, said the way the centre's screens say it, in the centre's own timezone. */
+export const TODAY_LABEL = new Intl.DateTimeFormat("ar-EG", {
+  timeZone: "Africa/Cairo",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+}).format(new Date());
 
 export const provider = {
   name: "مركز النيل الطبي",

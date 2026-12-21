@@ -1,0 +1,592 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import type { LoadState } from "@/lib/visits";
+
+const base = async <T,>(path: string): Promise<T> => {
+  const answer = await fetch(`/api/proxy/${path}`, { cache: "no-store" });
+
+  if (!answer.ok) throw new Error(String(answer.status));
+
+  return (await answer.json()) as T;
+};
+
+export const send = async <T,>(
+  path: string,
+  method: "POST" | "PATCH" | "PUT" | "DELETE",
+  body?: unknown,
+): Promise<T> => {
+  const answer = await fetch(`/api/proxy/${path}`, {
+    method,
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+
+  if (!answer.ok) {
+    const text = await answer.text();
+    throw new Error(text === "" ? String(answer.status) : text);
+  }
+
+  return (await answer.json()) as T;
+};
+
+/** One request for a hook that needs a single answer. */
+function useOne<T>(path: string | null): { data: T | null; state: LoadState; forbidden: boolean; reload: () => void } {
+  const [data, setData] = useState<T | null>(null);
+  const [state, setState] = useState<LoadState>("idle");
+  const [forbidden, setForbidden] = useState(false);
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  useEffect(() => {
+    if (path === null) {
+      setData(null);
+      setState("idle");
+
+      return;
+    }
+
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const body = await base<T>(path);
+
+        if (!live) return;
+
+        setData(body);
+        setState("ready");
+      } catch (error) {
+        if (!live) return;
+
+        setData(null);
+        setForbidden(error instanceof Error && error.message === "403");
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [path, tick]);
+
+  return { data, state, forbidden, reload };
+}
+
+/* ── the centre's catalogue: services, prices, doctors, branches ───────────── */
+
+export interface CatalogueService {
+  id: string;
+  code: string;
+  nameAr: string;
+  nameEn: string;
+  durationMinutes: number;
+  photoUrl: string | null;
+}
+
+export interface CatalogueOffering {
+  id: string;
+  serviceId: string;
+  doctorId: string;
+  branchId: string | null;
+  bookingMode: string;
+  durationMinutes: number;
+  priceMinor: number;
+  currency: string;
+  collectionPolicy: string;
+}
+
+export interface CatalogueDoctor {
+  id: string;
+  name: string;
+  specialty: string | null;
+}
+
+export interface CatalogueBranch {
+  id: string;
+  code: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  phone: string | null;
+  timezone: string;
+  status: string;
+}
+
+export interface Catalogue {
+  services: CatalogueService[];
+  offerings: CatalogueOffering[];
+  doctors: CatalogueDoctor[];
+  branches: CatalogueBranch[];
+}
+
+interface ApiCatalogue {
+  services?: {
+    id: string;
+    service_code: string;
+    name_ar: string;
+    name_en: string;
+    default_duration_minutes: number;
+    photo_url?: string | null;
+  }[];
+  offerings?: {
+    id: string;
+    service_id: string;
+    doctor_profile_id: string;
+    branch_id: string | null;
+    booking_mode: string;
+    duration_minutes: number;
+    price_minor: number;
+    currency: string;
+    collection_policy: string;
+  }[];
+  doctors?: { id: string; name: string; specialty: string | null }[];
+  branches?: {
+    id: string;
+    code: string;
+    name: string;
+    address_line?: string | null;
+    city?: string | null;
+    phone?: string | null;
+    timezone: string;
+    status: string;
+  }[];
+}
+
+/** The centre's catalogue, exactly as `providers/{provider}/catalogue` answers it. */
+export function useCatalogue(providerId: string | null): { data: Catalogue; state: LoadState; forbidden: boolean } {
+  const { data, state, forbidden } = useOne<ApiCatalogue>(providerId === null ? null : `providers/${providerId}/catalogue`);
+
+  return {
+    data: {
+      services: (data?.services ?? []).map((row) => ({
+        id: row.id,
+        code: row.service_code,
+        nameAr: row.name_ar,
+        nameEn: row.name_en,
+        durationMinutes: row.default_duration_minutes,
+        photoUrl: row.photo_url ?? null,
+      })),
+      offerings: (data?.offerings ?? []).map((row) => ({
+        id: row.id,
+        serviceId: row.service_id,
+        doctorId: row.doctor_profile_id,
+        branchId: row.branch_id,
+        bookingMode: row.booking_mode,
+        durationMinutes: row.duration_minutes,
+        priceMinor: row.price_minor,
+        currency: row.currency,
+        collectionPolicy: row.collection_policy,
+      })),
+      doctors: (data?.doctors ?? []).map((row) => ({ id: row.id, name: row.name, specialty: row.specialty })),
+      branches: (data?.branches ?? []).map((row) => ({
+        id: row.id,
+        code: row.code,
+        name: row.name,
+        address: row.address_line ?? null,
+        city: row.city ?? null,
+        phone: row.phone ?? null,
+        timezone: row.timezone,
+        status: row.status,
+      })),
+    },
+    state,
+    forbidden,
+  };
+}
+
+/* ── a doctor's week ───────────────────────────────────────────────────────── */
+
+export interface WeekDay {
+  weekday: number;
+  from: string;
+  to: string;
+  breakFrom: string | null;
+  breakTo: string | null;
+}
+
+export interface WeekBranch {
+  branchId: string;
+  branchName: string;
+  days: WeekDay[];
+}
+
+export interface DoctorWeek {
+  doctorId: string;
+  durationMinutes: number;
+  branches: WeekBranch[];
+}
+
+interface ApiWeek {
+  doctor_profile_id: string;
+  consultation_duration_minutes: number;
+  branches?: {
+    branch_id: string;
+    branch_name: string;
+    days?: { weekday: number; from: string; to: string; break_from: string | null; break_to: string | null }[];
+  }[];
+}
+
+/** The week the clinic published for one doctor, as the slots are generated from it. */
+export function useDoctorWeek(providerId: string | null, doctorId: string | null): { data: DoctorWeek | null; state: LoadState } {
+  const path = providerId === null || doctorId === null ? null : `providers/${providerId}/doctors/${doctorId}/availability`;
+  const { data, state } = useOne<ApiWeek>(path);
+
+  return {
+    data:
+      data === null
+        ? null
+        : {
+            doctorId: data.doctor_profile_id,
+            durationMinutes: data.consultation_duration_minutes,
+            branches: (data.branches ?? []).map((branch) => ({
+              branchId: branch.branch_id,
+              branchName: branch.branch_name,
+              days: (branch.days ?? []).map((day) => ({
+                weekday: day.weekday,
+                from: day.from,
+                to: day.to,
+                breakFrom: day.break_from,
+                breakTo: day.break_to,
+              })),
+            })),
+          },
+    state,
+  };
+}
+
+/* ── the clinical note of one visit ────────────────────────────────────────── */
+
+export interface MedicalRecord {
+  id: string;
+  appointmentId: string;
+  diagnosis: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface MedicalOrder {
+  id: string;
+  type: string;
+  title: string;
+  notes: string | null;
+  status: string;
+  visibleToPatient: boolean;
+}
+
+export function useMedicalRecord(providerId: string | null, appointmentId: string | null): {
+  record: MedicalRecord | null;
+  history: MedicalRecord[];
+  state: LoadState;
+} {
+  const path =
+    providerId === null || appointmentId === null
+      ? null
+      : `providers/${providerId}/appointments/${appointmentId}/medical-record`;
+  const { data, state } = useOne<{
+    current?: { id: string; appointment_id: string; diagnosis: string | null; notes: string | null; created_at: string };
+    records?: { id: string; appointment_id: string; diagnosis: string | null; notes: string | null; created_at: string }[];
+  }>(path);
+
+  const map = (row: { id: string; appointment_id: string; diagnosis: string | null; notes: string | null; created_at: string }): MedicalRecord => ({
+    id: row.id,
+    appointmentId: row.appointment_id,
+    diagnosis: row.diagnosis,
+    notes: row.notes,
+    createdAt: row.created_at,
+  });
+
+  return {
+    record: data?.current === undefined ? null : map(data.current),
+    history: (data?.records ?? []).map(map),
+    state,
+  };
+}
+
+export function useMedicalOrders(providerId: string | null, appointmentId: string | null): {
+  orders: MedicalOrder[];
+  state: LoadState;
+} {
+  const path =
+    providerId === null || appointmentId === null
+      ? null
+      : `providers/${providerId}/appointments/${appointmentId}/orders`;
+  const { data, state } = useOne<{
+    data?: { id: string; type: string; title: string; notes: string | null; status: string; visible_to_patient: boolean }[];
+  }>(path);
+
+  return {
+    orders: (data?.data ?? []).map((row) => ({
+      id: row.id,
+      type: row.type,
+      title: row.title,
+      notes: row.notes,
+      status: row.status,
+      visibleToPatient: row.visible_to_patient,
+    })),
+    state,
+  };
+}
+
+/* ── the signed-in account ─────────────────────────────────────────────────── */
+
+export interface Account {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  phoneVerified: boolean;
+  photoUrl: string | null;
+}
+
+export function useAccount(): { account: Account | null; state: LoadState; reload: () => void } {
+  const { data, state, reload } = useOne<{
+    user?: { id: string; name: string; email: string; phone: string | null; phone_verified: boolean; photo_url: string | null };
+  }>("auth/me");
+
+  return {
+    account:
+      data?.user === undefined
+        ? null
+        : {
+            id: data.user.id,
+            name: data.user.name,
+            email: data.user.email,
+            phone: data.user.phone,
+            phoneVerified: data.user.phone_verified,
+            photoUrl: data.user.photo_url,
+          },
+    state,
+    reload,
+  };
+}
+
+/* ── the inbox and what it may say ─────────────────────────────────────────── */
+
+export interface InboxItem {
+  id: string;
+  eventType: string;
+  providerId: string | null;
+  payload: Record<string, unknown> | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export function useInbox(): {
+  items: InboxItem[];
+  unread: number;
+  state: LoadState;
+  reload: () => void;
+  markRead: (id: string) => Promise<void>;
+  markAll: () => Promise<void>;
+} {
+  const [items, setItems] = useState<InboxItem[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [state, setState] = useState<LoadState>("idle");
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((value) => value + 1), []);
+
+  useEffect(() => {
+    let live = true;
+    setState("loading");
+
+    void (async () => {
+      try {
+        const body = await base<{
+          data?: { id: string; event_type: string; provider_id: string | null; payload: Record<string, unknown> | null; read_at: string | null; created_at: string }[];
+          meta?: { unread?: number };
+        }>("me/notifications");
+
+        if (!live) return;
+
+        setItems(
+          (body.data ?? []).map((row) => ({
+            id: row.id,
+            eventType: row.event_type,
+            providerId: row.provider_id,
+            payload: row.payload,
+            readAt: row.read_at,
+            createdAt: row.created_at,
+          })),
+        );
+        setUnread(body.meta?.unread ?? 0);
+        setState("ready");
+      } catch {
+        if (!live) return;
+
+        setItems([]);
+        setState("error");
+      }
+    })();
+
+    return () => {
+      live = false;
+    };
+  }, [tick]);
+
+  const markRead = useCallback(
+    async (id: string) => {
+      await send(`me/notifications/${id}/read`, "POST");
+      reload();
+    },
+    [reload],
+  );
+
+  const markAll = useCallback(async () => {
+    await send("me/notifications/read-all", "POST");
+    reload();
+  }, [reload]);
+
+  return { items, unread, state, reload, markRead, markAll };
+}
+
+export interface Preference {
+  category: string;
+  channel: string;
+  enabled: boolean;
+}
+
+export function useNotificationPreferences(): {
+  preferences: Preference[];
+  state: LoadState;
+  save: (next: Preference[]) => Promise<void>;
+} {
+  const { data, state, reload } = useOne<{ preferences?: Preference[] }>("auth/me/notifications/preferences");
+
+  const save = useCallback(
+    async (next: Preference[]) => {
+      await send("auth/me/notifications/preferences", "PATCH", { preferences: next });
+      reload();
+    },
+    [reload],
+  );
+
+  return { preferences: data?.preferences ?? [], state, save };
+}
+
+/* ── the centre's own settings ─────────────────────────────────────────────── */
+
+export interface CentreSettings {
+  id: string;
+  displayName: string;
+  legalName: string | null;
+  phone: string | null;
+  address: string | null;
+  status: string;
+  branches: { id: string; name: string; code: string; city: string | null; status: string }[];
+}
+
+export function useCentre(providerId: string | null): {
+  centre: CentreSettings | null;
+  state: LoadState;
+  reload: () => void;
+} {
+  const { data, state, reload } = useOne<{
+    provider?: {
+      id: string;
+      display_name: string;
+      legal_name: string | null;
+      phone: string | null;
+      address: string | null;
+      status: string;
+      branches?: { id: string; name: string; code: string; city: string | null; status: string }[];
+    };
+  }>(providerId === null ? null : `providers/${providerId}`);
+
+  return {
+    centre:
+      data?.provider === undefined
+        ? null
+        : {
+            id: data.provider.id,
+            displayName: data.provider.display_name,
+            legalName: data.provider.legal_name,
+            phone: data.provider.phone,
+            address: data.provider.address,
+            status: data.provider.status,
+            branches: data.provider.branches ?? [],
+          },
+    state,
+    reload,
+  };
+}
+
+/* ── the audit trail, which is the only real activity feed ─────────────────── */
+
+export interface AuditEntry {
+  id: string;
+  action: string;
+  entityType: string;
+  actorRole: string;
+  occurredAt: string;
+}
+
+export function useAuditLog(providerId: string | null): { entries: AuditEntry[]; state: LoadState; forbidden: boolean } {
+  const { data, state, forbidden } = useOne<{
+    data?: { id: string; action: string; entity_type: string; actor_role: string; occurred_at: string }[];
+  }>(providerId === null ? null : `providers/${providerId}/audit-log?per_page=12`);
+
+  return {
+    entries: (data?.data ?? []).map((row) => ({
+      id: row.id,
+      action: row.action,
+      entityType: row.entity_type,
+      actorRole: row.actor_role,
+      occurredAt: row.occurred_at,
+    })),
+    state,
+    forbidden,
+  };
+}
+
+/* ── the platform console ──────────────────────────────────────────────────── */
+
+export interface PlatformProvider {
+  id: string;
+  displayName: string;
+  legalName: string;
+  type: string;
+  countryCode: string;
+  status: string;
+  createdAt: string;
+  members: number;
+  branches: number;
+}
+
+export function usePlatformProviders(): {
+  providers: PlatformProvider[];
+  state: LoadState;
+  reload: () => void;
+} {
+  const { data, state, reload } = useOne<{
+    data?: {
+      id: string;
+      display_name: string;
+      legal_name: string;
+      provider_type: string;
+      country_code: string;
+      status: string;
+      created_at: string;
+      members: number;
+      branches: number;
+    }[];
+  }>("platform/providers");
+
+  return {
+    providers: (data?.data ?? []).map((row) => ({
+      id: row.id,
+      displayName: row.display_name,
+      legalName: row.legal_name,
+      type: row.provider_type,
+      countryCode: row.country_code,
+      status: row.status,
+      createdAt: row.created_at,
+      members: row.members,
+      branches: row.branches,
+    })),
+    state,
+    reload,
+  };
+}

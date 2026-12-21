@@ -1,245 +1,162 @@
 "use client";
 
-import {
-  FileHeart,
-  LockKeyhole,
-  Plus,
-  Search,
-  ShieldCheck,
-  Stethoscope,
-  User2,
-} from "lucide-react";
+import { FileText, FlaskConical, Stethoscope } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Modal, PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
-import { useToast } from "@/components/toast";
+import { EmptyState, PageHeader, StatusBadge, ToneBadge } from "@/components/ui";
 import { useSession } from "@/components/session";
-import { appointments, medicalRecords, patients } from "@/lib/data";
-import { canWriteClinical } from "@/lib/permissions";
+import { useMedicalOrders, useMedicalRecord } from "@/lib/centre";
+import { time12 } from "@/lib/format";
+import { useTodayVisits } from "@/lib/visits";
 
+const ORDER_LABEL: Record<string, string> = {
+  lab: "تحليل",
+  imaging: "أشعة",
+  procedure: "إجراء",
+};
+
+const ORDER_TONE: Record<string, "sky" | "violet" | "amber"> = {
+  lab: "sky",
+  imaging: "violet",
+  procedure: "amber",
+};
+
+/**
+ * Today's clinical notes, one visit at a time.
+ *
+ * The API answers a record per appointment, not a list of records, so the left column is
+ * the day's visits and the right column is the note of the visit that was opened. Writing
+ * a note is closed on the server while the clinical wording waits for the clinical lead
+ * (gate G-05), so this screen reads and does not offer a form it could not save.
+ */
 export default function RecordsPage() {
-  const { profile } = useSession();
-  const { toast } = useToast();
-  const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState(medicalRecords[0]?.id ?? "");
-  const [createOpen, setCreateOpen] = useState(false);
-  const [diagnosis, setDiagnosis] = useState("");
-  const [notes, setNotes] = useState("");
+  const { providerId } = useSession();
+  const { visits, state } = useTodayVisits(providerId);
+  const [selected, setSelected] = useState<string | null>(null);
 
-  if (!profile) return null;
-
-  const canWrite = canWriteClinical(profile);
-  const records = medicalRecords.filter((record) => {
-    const patient = patients.find((entry) => entry.id === record.patientId);
-    return `${patient?.name ?? ""} ${record.diagnosis}`.includes(query.trim());
-  });
-  const selected = medicalRecords.find((record) => record.id === selectedId) ?? records[0];
+  const current = selected ?? visits.find((visit) => visit.status === "completed")?.id ?? visits[0]?.id ?? null;
+  const { record, history, state: recordState } = useMedicalRecord(providerId, current);
+  const { orders } = useMedicalOrders(providerId, current);
+  const visit = visits.find((row) => row.id === current);
 
   return (
     <div className="page-enter">
       <PageHeader
         eyebrow="السجلات الطبية"
-        title="الملف السريري"
-        subtitle="سجل واحد لكل زيارة — لا يُعدّل، بل يُصحّح بإصدار جديد، مع سجل وصول كامل."
-        actions={
-          <button type="button" onClick={() => setCreateOpen(true)} className="btn btn-primary" disabled={!canWrite}>
-            <Plus size={16} /> سجل جديد
-          </button>
-        }
+        title="ملاحظات اليوم"
+        subtitle="ملاحظة كل زيارة كما كتبها طبيبها، وما طلبه من تحاليل وأشعة."
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[#dfeae4] bg-[#fbfdfb] px-4 py-3">
-        <ShieldCheck size={18} className="text-[#0e5e57]" />
-        <p className="text-[11.5px] leading-5 text-[#66736d]">
-          <span className="font-bold text-[#0b2321]">وصول سريري:</span> يظهر هذا القسم لصاحب صلاحية clinical فقط.
-          كل قراءة تُسجّل في سجل الوصول، ولا يُعرض أي محتوى في صفحات الاستقبال أو المالية.
-        </p>
-        {!canWrite ? <ToneBadge tone="amber">قراءة فقط</ToneBadge> : null}
-      </div>
+      <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
+        <section className="panel p-4 sm:p-5 xl:col-span-4">
+          <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">
+            زيارات اليوم
+            <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">
+              {state === "loading" ? "جارٍ التحميل…" : `${visits.length} زيارة`}
+            </span>
+          </h2>
 
-      <div className="grid gap-4 xl:grid-cols-12">
-        <section className="panel p-4 xl:col-span-7">
-          <div className="relative mb-3">
-            <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9aa59f]" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="ابحث باسم المريض أو التشخيص…"
-              className="input search-input h-10 text-[12px]"
-            />
-          </div>
-
-          <div className="space-y-2">
-            {records.map((record) => {
-              const patient = patients.find((entry) => entry.id === record.patientId);
-              const visit = appointments.find((entry) => entry.id === record.appointmentId);
-              const active = record.id === selected?.id;
-              return (
-                <button
-                  key={record.id}
-                  type="button"
-                  onClick={() => setSelectedId(record.id)}
-                  className={`w-full rounded-xl border p-3 text-start transition ${
-                    active ? "border-[#0e5e57] bg-[#f0f8f4]" : "border-[#eef2ee] hover:bg-[#fafcf9]"
-                  }`}
-                >
-                  <div className="flex items-start gap-2.5">
-                    <Avatar name={patient?.name ?? ""} color="#0e8a74" size={36} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-[12.5px] font-bold text-[#0b2321]">{patient?.name}</p>
-                        <ToneBadge tone={record.sensitivity === "حساس" ? "amber" : "gray"}>{record.sensitivity}</ToneBadge>
-                      </div>
-                      <p className="mt-0.5 truncate text-[11px] text-[#77837d]">{record.diagnosis}</p>
-                      <div className="mt-1 flex items-center gap-2 text-[10px] text-[#9aa59f]">
-                        <span className="font-mono">{visit?.ref}</span>
-                        <span>·</span>
-                        <span>{record.createdAt}</span>
-                        <span>·</span>
-                        <span>إصدار {record.version}</span>
-                      </div>
-                    </div>
-                    <FileHeart size={16} className={active ? "text-[#0e5e57]" : "text-[#c9d8d0]"} />
-                  </div>
-                </button>
-              );
-            })}
-            {records.length === 0 ? <p className="py-8 text-center text-[12px] text-[#8b9690]">لا سجلات مطابقة.</p> : null}
-          </div>
-        </section>
-
-        <section className="panel p-5 xl:col-span-5">
-          {selected ? (
-            <>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="section-label">السجل المفتوح</p>
-                  <p className="mt-1 font-mono text-[12px] font-bold text-[#0e5e57]">{selected.id.toUpperCase()}</p>
-                </div>
-                <ToneBadge tone={selected.sensitivity === "حساس" ? "amber" : "green"}>{selected.sensitivity}</ToneBadge>
-              </div>
-
-              <div className="mt-4 flex items-center gap-3">
-                <Avatar
-                  name={patients.find((entry) => entry.id === selected.patientId)?.name ?? ""}
-                  color="#0e8a74"
-                  size={44}
-                />
-                <div>
-                  <p className="text-[15px] font-bold text-[#0b2321]">
-                    {patients.find((entry) => entry.id === selected.patientId)?.name}
-                  </p>
-                  <p className="mt-0.5 text-[10.5px] text-[#8b9690]">
-                    {appointments.find((entry) => entry.id === selected.appointmentId)?.ref} · {selected.createdAt}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-4 rounded-2xl border border-[#eef2ee] p-3.5">
-                <p className="text-[10.5px] font-bold text-[#8b9690]">التشخيص</p>
-                <p className="mt-1 text-[13px] font-bold leading-6 text-[#0b2321]">{selected.diagnosis}</p>
-                <p className="mt-2 text-[10.5px] font-bold text-[#8b9690]">الملاحظات</p>
-                <p className="mt-1 text-[11.5px] leading-5 text-[#4c5b55]">{selected.notes}</p>
-                <p className="mt-2 text-[10.5px] font-bold text-[#8b9690]">الخطة</p>
-                <p className="mt-1 text-[11.5px] leading-5 text-[#0e5e57]">{selected.plan}</p>
-              </div>
-
-              <div className="mt-4">
-                <p className="mb-2.5 text-[12px] font-bold text-[#0b2321]">سلسلة الإصدارات</p>
-                <div className="space-y-2">
-                  {[...Array(selected.version)].map((_, index) => (
-                    <div key={index} className="flex items-center gap-2.5">
-                      <span className="grid size-6 place-items-center rounded-full bg-[#eef6f2] text-[10px] font-bold text-[#0e5e57]">
-                        {index + 1}
-                      </span>
-                      <span className="text-[11px] text-[#66736d]">
-                        {index === 0 ? "الإصدار الأصلي — إنشاء السجل" : "تصحيح بإصدار جديد — بدون تعديل الأصل"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <div className="rounded-xl bg-[#f7f9f6] p-2.5">
-                  <p className="text-[10.5px] text-[#8b9690]">الطبيب</p>
-                  <p className="mt-0.5 text-[11.5px] font-bold text-[#26332e]">د. سارة عبد الرحمن</p>
-                </div>
-                <div className="rounded-xl bg-[#f7f9f6] p-2.5">
-                  <p className="text-[10.5px] text-[#8b9690]">آخر وصول</p>
-                  <p className="mt-0.5 text-[11.5px] font-bold text-[#26332e]">اليوم 10:50</p>
-                </div>
-              </div>
-
-              {canWrite ? (
-                <div className="mt-4 flex gap-2">
+          {visits.length === 0 ? (
+            <EmptyState icon={<FileText size={20} />} title="لا زيارات اليوم" body="لا مواعيد في يوم المركز الحالي، فلا ملاحظات بعد." />
+          ) : (
+            <ul className="space-y-1.5">
+              {visits.map((row) => (
+                <li key={row.id}>
                   <button
                     type="button"
-                    onClick={() => {
-                      setCreateOpen(true);
-                      setDiagnosis("تصحيح: " + selected.diagnosis);
-                    }}
-                    className="btn btn-primary flex-1"
+                    onClick={() => setSelected(row.id)}
+                    className={
+                      row.id === current
+                        ? "w-full rounded-xl border border-[#0e5e57] bg-[#f2f8f5] px-3 py-2.5 text-start"
+                        : "w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-start hover:bg-[#f7faf8]"
+                    }
                   >
-                    إصدار تصحيحي
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-[12.5px] font-bold text-[#0b2321]">{row.patientName}</p>
+                      <span className="shrink-0 text-[11px] text-[#77837d]">{time12(row.time)}</span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2">
+                      <span className="truncate text-[11px] text-[#8b9690]">{row.doctorName}</span>
+                      <StatusBadge status={row.status} dot={false} />
+                    </div>
                   </button>
-                  <button type="button" onClick={() => toast("تم تجهيز التصدير", "PDF — السجل الكامل.", "info")} className="btn btn-ghost">
-                    تصدير
-                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="panel p-4 sm:p-5 xl:col-span-8">
+          {visit === undefined ? (
+            <EmptyState icon={<Stethoscope size={20} />} title="اختر زيارة" body="اختر زيارة من القائمة لتقرأ ملاحظتها وما طلبه الطبيب." />
+          ) : (
+            <>
+              <div className="mb-4 flex flex-wrap items-center gap-3 border-b border-[#eef2ee] pb-4">
+                <div className="min-w-0">
+                  <p className="text-[15px] font-bold text-[#0b2321]">{visit.patientName}</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#77837d]">
+                    {visit.doctorName} · {visit.serviceName} · {time12(visit.time)}
+                  </p>
+                </div>
+                <div className="ms-auto flex items-center gap-2">
+                  <ToneBadge tone="gray">{visit.ref}</ToneBadge>
+                  <StatusBadge status={visit.status} />
+                </div>
+              </div>
+
+              {recordState === "loading" ? (
+                <p className="py-6 text-center text-[12.5px] text-[#8b9690]">جارٍ تحميل الملاحظة…</p>
+              ) : record === null ? (
+                <div className="rounded-xl border border-dashed border-[#e6ebe6] px-4 py-6 text-center">
+                  <p className="text-[13px] font-semibold text-[#26332e]">لا ملاحظة مسجّلة لهذه الزيارة</p>
+                  <p className="mt-1 text-[11.5px] text-[#8b9690]">تُكتب الملاحظة من تطبيق الطبيب بعد الزيارة.</p>
                 </div>
               ) : (
-                <p className="mt-4 rounded-xl bg-[#f0f5f1] px-3 py-2 text-center text-[11px] font-semibold text-[#66736d]">
-                  قراءة فقط — لا صلاحية لإنشاء إصدار جديد.
-                </p>
+                <div className="space-y-3">
+                  <div>
+                    <p className="mb-1 text-[11.5px] font-semibold text-[#77837d]">التشخيص</p>
+                    <p className="rounded-xl bg-[#f7faf8] px-3 py-2.5 text-[13px] leading-6 text-[#26332e]">
+                      {record.diagnosis ?? "لم يُكتب تشخيص."}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-[11.5px] font-semibold text-[#77837d]">الملاحظات</p>
+                    <p className="rounded-xl bg-[#f7faf8] px-3 py-2.5 text-[13px] leading-6 text-[#26332e]">
+                      {record.notes ?? "لا ملاحظات."}
+                    </p>
+                  </div>
+                  {history.length > 1 ? (
+                    <p className="text-[11px] text-[#8b9690]">هذه الملاحظة عُدّلت {history.length - 1} مرة، والمعروض آخر نسخة.</p>
+                  ) : null}
+                </div>
               )}
+
+              <div className="mt-5">
+                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#4c5b55]">
+                  <FlaskConical size={14} />
+                  ما طلبه الطبيب
+                </p>
+                {orders.length === 0 ? (
+                  <p className="text-[11.5px] text-[#8b9690]">لا طلبات على هذه الزيارة.</p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {orders.map((order) => (
+                      <li key={order.id} className="flex items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2">
+                        <ToneBadge tone={ORDER_TONE[order.type] ?? "gray"}>{ORDER_LABEL[order.type] ?? order.type}</ToneBadge>
+                        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-[#26332e]">{order.title}</span>
+                        <span className="shrink-0 text-[11px] text-[#8b9690]">{order.status === "requested" ? "مطلوب" : order.status}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </>
-          ) : null}
+          )}
         </section>
       </div>
 
-      <Modal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title="سجل طبي جديد"
-        subtitle="يُكتب إصدار جديد؛ لا يُعدّل السجل الأصلي أبدًا."
-        footer={
-          <>
-            <button type="button" onClick={() => setCreateOpen(false)} className="btn btn-ghost">
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!diagnosis.trim()) {
-                  toast("التشخيص مطلوب", "أدخل التشخيص قبل الحفظ.", "warning");
-                  return;
-                }
-                toast("تم حفظ السجل", "إصدار جديد — سيُظهر في سلسلة الإصدارات.");
-                setCreateOpen(false);
-                setDiagnosis("");
-                setNotes("");
-              }}
-              className="btn btn-primary"
-            >
-              حفظ الإصدار
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="label">التشخيص</label>
-            <input value={diagnosis} onChange={(event) => setDiagnosis(event.target.value)} className="input" placeholder="مثال: ارتفاع ضغط الدم" />
-          </div>
-          <div>
-            <label className="label">الملاحظات السريرية</label>
-            <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={4} className="input resize-none" placeholder="الفحص، القياسات، والقرار…" />
-          </div>
-          <div className="flex items-start gap-2 rounded-xl border border-[#e6ebe6] bg-[#fafbf9] p-3 text-[11px] leading-5 text-[#77837d]">
-            <LockKeyhole size={14} className="mt-0.5 shrink-0 text-[#c98a24]" />
-            السجل يُربط بالزيارة المفتوحة، ولا يمكن لغير الطبيب المعالج تعديله. الحذف غير متاح — التصحيح فقط.
-          </div>
-        </div>
-      </Modal>
+      <p className="mt-4 rounded-xl border border-[#f2e3c8] bg-[#fdf8ee] px-3 py-2 text-[11.5px] leading-5 text-[#8a6a1f]">
+        كتابة الملاحظة الطبية مغلقة على الخادم حتى يعتمد المسؤول الطبي الصياغة (بوابة G-05)؛ هذه الشاشة تقرأ فقط.
+      </p>
     </div>
   );
 }

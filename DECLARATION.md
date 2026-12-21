@@ -38,8 +38,16 @@ Branch: `ui/zai-redesign`, cut from `design/web-mockups` at `14b7efd`. `main` is
 | Team | `/app/team` | **wired** | `GET /api/v1/providers/{provider}/members` (the supervisor's route): each card is a membership's own name, email, job title, specialty, status, roles and the capabilities the server granted it. There is no invite: `POST .../members` exists but adding staff is not wired in this UI yet, so no button promises it. A caller the route refuses sees that the list is the centre manager's |
 | Finance | `/app/finance` | **wired** | `GET /api/v1/providers/{provider}/reports/revenue` for today, per currency (collected, refunded, net - the ledger), and the same appointments list the desk reads for what today's visits still owe (`amount_due_minor`). Recording a payment or a refund has no route in the API yet, so the screen says the action is not wired rather than showing a button that cannot work |
 | Reports | `/app/reports` | **wired** | `GET .../reports/appointments` (totals, by status, by day), `GET .../reports/rates` (no-show and cancellation rates) and `GET .../reports/revenue`, for today, seven days or thirty. The API's `.../reports/{report}/export` is not wired: the UI's proxy hands every answer back as JSON, and a CSV or PDF needs its own content type passed through |
-| Records, doctors, schedule, services, settings, notifications, account | `/app/*` | **mock** | — |
-| Platform console | `/platform` | **mock** | — |
+| Records | `/app/records` | **wired** | the day's visits from `GET providers/{provider}/appointments`, then `GET .../appointments/{appointment}/medical-record` (the note, its history and the corrections) and `GET .../appointments/{appointment}/orders` for what the doctor asked for. There is no route that lists records across visits, so the list is the visits and the note is read per visit. Writing a note is closed on the server (gate G-05) |
+| Doctors | `/app/doctors` | **wired** | `GET providers/{provider}/catalogue` - its `doctors`, with each one's services, branches and lowest price worked out from the same answer's `offerings`. The catalogue returns a doctor's name and id only (no speciality, licence or picture), so the cards say that instead of showing a blank |
+| Week schedule | `/app/schedule` | **wired** | `GET providers/{provider}/doctors/{doctor}/availability` - the branch, the weekdays, the window on each and the break inside it, which are the rules the slots are generated from. A day with no rule is drawn as a day off. Editing the week has a route (`PUT .../availability`, staff) that this screen does not offer yet |
+| Services and prices | `/app/services` | **wired** | `GET providers/{provider}/catalogue` - services with their offerings: doctor, branch, duration, price, currency, booking mode and collection policy. Reading only; the write routes exist (`PATCH .../services/{service}`, `.../offerings/{offering}`) and are not wired here |
+| Settings | `/app/settings` | **wired** | `GET providers/{provider}` for the centre's name, phone, address and branches; `PATCH providers/{provider}` saves them and the screen reports what the server answered. The logo route (`POST .../logo`) takes a file and is not wired |
+| Notifications | `/app/notifications` | **wired** | `GET me/notifications` (with `meta.unread`), `POST me/notifications/{id}/read`, `POST me/notifications/read-all`, and the preferences matrix at `GET`/`PATCH auth/me/notifications/preferences` (five events x two channels, saved on every toggle) |
+| Account | `/app/account` | **wired** | `GET auth/me` for the account, `PATCH auth/me` for the name, `POST auth/password` for the password (with the API's own 12-character rule), and the memberships the session already holds. The account picture has a route that takes a file and is not wired |
+| Platform console | `/platform`, `/platform/providers`, `/platform/activations` | **wired** | `GET platform/providers` (a centre with its members and branches) and `POST providers/{provider}/status` for the decision - the same call behind the overview, the providers list and the activations queue (which is the `pending` slice) |
+| Platform audit | `/platform/audit` | **not in the API** | the per-centre trail exists (`providers/{provider}/audit-log`, supervisor only) but nothing reads every centre at once; the screen states the gap and the shape it needs |
+| Platform settings | `/platform/settings` | **not in the API** | the gates live in the deployment's configuration and no route reads or writes them; the screen lists them and states the gap instead of drawing toggles that save nothing |
 | Patient portal | — | **removed** | the web is the staff's surface. A patient's account opens in the ClinicFlow app; the API keeps serving that app unchanged |
 
 The role, the centre and the capabilities are real: `SessionProvider` reads
@@ -63,12 +71,10 @@ the capabilities the API returned, so a screen the API would refuse is not offer
 2. **The first sign-in is Arabic-only and carries no locale in its path.** The old flow
    lived at `/<locale>/onboarding` and `/<locale>/start`; these live at `/onboarding` and
    `/start`, so a bookmarked old link does not resolve.
-3. **What is still demo data.** The door, home, desk, appointments, patients, team,
-   finance and reports read the API. Still on the z.ai fixtures, and marked so on screen:
-   records, doctors, the week schedule, services and prices, settings, notifications, the
-   account page, the platform console, the home screen's activity feed and its presence
-   strip. Each of them is laid out and permission-checked; none of them shows a made-up
-   number as if it were the centre's.
+3. **No screen shows demo data.** Every screen the shell opens reads the API, and the
+   ones the API cannot answer say so on the screen itself. The z.ai fixtures survive only
+   as `ui/src/lib/data.ts`: the role catalogue and the shape of a role, never a row a
+   screen displays.
 
 Money on the home screen follows one rule: what was **collected** comes from the
 provider's revenue report (the ledger finance reads), and what is **still owed** comes from
@@ -94,20 +100,36 @@ screens do not each invent their own arrangement, so a change to the pattern is 
 
 ## What the API does not offer yet
 
-Four things the screens would use are not on the API, and the screens say so instead of
-drawing a control that would lie:
+Each gap is named on the screen that would use it, and none of them is filled with invented
+data. The list, with the shape the screen needs:
 
-1. **Recording a payment or a refund.** The ledger is readable (the revenue report) but
-   there is no route to write an entry, so finance shows what was collected and what is
-   owed and names the gap.
-2. **Report files.** `reports/{report}/export` answers CSV or PDF; the UI's `api/proxy`
-   route passes every answer through as JSON, so a download cannot survive it. Exporting
-   from the browser would need the proxy to stream the original content type.
+1. **Recording a payment or a refund.** The ledger is readable (`reports/revenue`) but
+   nothing writes an entry, so finance shows what was collected and what is still owed and
+   names the gap.
+2. **Report files.** `reports/{report}/export` answers CSV or PDF; `api/proxy` passes every
+   answer through as JSON, so a download cannot survive it. Needs the proxy to stream the
+   original content type.
 3. **A visit's state history.** The API writes it on every transition and does not expose
    it, so the appointment drawer has no timeline rather than an invented one.
-4. **A patient's balance and clinical record.** The patients endpoint returns who the
-   patient is and how many visits they had; balances and records are not on it, so the
-   patient list does not pretend to show them.
+4. **A patient's balance and clinical record.** `providers/{provider}/patients` returns who
+   the patient is and how many visits they had, and nothing more.
+5. **Records across visits.** The clinical note is read per appointment
+   (`providers/{provider}/appointments/{appointment}/medical-record`); a list of a day's or a
+   patient's records in one call does not exist.
+6. **Staff-side booking.** `POST appointments` is the patient's own route (it needs a
+   verified patient number), so the desk cannot book from the web. The "new appointment"
+   button was removed rather than left to toast.
+7. **A platform-wide audit trail.** `GET /api/v1/platform/audit-log?provider_id=&actor_user_id=&action=&entity_type=&from=&to=&per_page=` behind `platform.admin`, reading
+   `provider_audit_log` and answering `{data: [{id, provider_id, actor{user_id, role}, action, entity_type, entity_id, before, after, ip_address, occurred_at}], meta}`.
+8. **Platform settings.** `GET`/`PATCH /api/v1/platform/settings` behind `platform.admin`,
+   answering `{gates: [{id, label, state: "open"|"closed", updated_at, updated_by}]}` and
+   writing one audit row per change. Today the gate states are deployment configuration.
+9. **A doctor's speciality, licence and picture in the catalogue.**
+   `providers/{provider}/catalogue` answers `{id, name, specialty: null}` per doctor; the
+   members endpoint has the speciality and the licence, the photo has its own public route.
+   The doctors screen shows a name and says the rest is not in the catalogue.
+10. **Presence.** There is no "who is online" signal, so the home screen's team-presence
+    strip was removed rather than simulated; the team screen shows the members instead.
 
 ## Saying which sign-in failed
 
@@ -177,6 +199,7 @@ than left promising something that does not happen.
   routes: `/api/session` answers `409 onboarding`, the code and verify steps answer, the
   password step carries the onboarding token, the working token lands in the session
   cookie, and `POST /api/v1/providers` then answers 201 with the session bearer.
-- Each wired screen was rendered against a stub API at 1440 and 390 pixels and the
-  screenshots inspected: appointments, patients, team, finance and reports.
+- Every screen was rendered against a stub API at 1440 and 390 pixels and the screenshots
+  inspected: home, desk, appointments, patients, records, doctors, schedule, services,
+  finance, reports, team, settings, notifications, account and the platform console.
 - The Laravel suite, pint and phpstan are untouched by this branch (no PHP file changed).

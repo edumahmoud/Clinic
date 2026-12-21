@@ -1,210 +1,206 @@
 "use client";
 
-import {
-  Camera,
-  Check,
-  Globe2,
-  KeyRound,
-  LogOut,
-  Monitor,
-  Palette,
-  ShieldCheck,
-  Smartphone,
-  User2,
-} from "lucide-react";
-import { useState } from "react";
+import { KeyRound, LogOut, Mail, ShieldCheck, User2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Avatar, PageHeader, ToneBadge } from "@/components/ui";
-import { useToast } from "@/components/toast";
 import { useSession } from "@/components/session";
-import { CAPABILITY_LABEL } from "@/lib/permissions";
+import { useToast } from "@/components/toast";
+import { ROLE_LABEL } from "@/lib/permissions";
+import { send, useAccount } from "@/lib/centre";
 
+/**
+ * The signed-in account.
+ *
+ * `PATCH auth/me` carries the name, `POST auth/password` the password, and the
+ * memberships below are the ones the API returned for this session. The picture has its
+ * own route that takes a file; this screen has no upload field, so it shows the picture
+ * the account already has instead of offering a control it cannot finish.
+ */
 export default function AccountPage() {
-  const { profile, logout } = useSession();
-  const { toast } = useToast();
   const router = useRouter();
-  const [name, setName] = useState(profile?.name ?? "");
-  const [email, setEmail] = useState(profile?.email ?? "");
-  const [phone, setPhone] = useState(profile?.phone ?? "");
+  const { toast } = useToast();
+  const { account, state, reload } = useAccount();
+  const { memberships, profile, logout } = useSession();
+  const [name, setName] = useState("");
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [busy, setBusy] = useState<"name" | "password" | null>(null);
 
-  if (!profile) return null;
+  useEffect(() => {
+    if (account !== null) setName(account.name);
+  }, [account]);
+
+  const saveName = async () => {
+    if (name.trim() === "") {
+      toast("الاسم مطلوب", "اكتب اسمك كما تريد أن يظهر.", "warning");
+
+      return;
+    }
+
+    setBusy("name");
+    try {
+      await send("auth/me", "PATCH", { name: name.trim() });
+      toast("تم الحفظ", "حدّث الخادم اسم الحساب.", "success");
+      reload();
+    } catch {
+      toast("لم يُحفظ", "رفض الخادم تعديل الاسم.", "warning");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const savePassword = async () => {
+    if (current === "" || next.length < 12) {
+      toast("كلمة المرور قصيرة", "كلمة المرور الجديدة ١٢ حرفًا على الأقل.", "warning");
+
+      return;
+    }
+
+    setBusy("password");
+    try {
+      await send("auth/password", "POST", { current_password: current, password: next });
+      toast("تم التغيير", "كلمة المرور الجديدة صارت كلمة الدخول.", "success");
+      setCurrent("");
+      setNext("");
+    } catch {
+      toast("لم يتغيّر", "كلمة المرور الحالية غير صحيحة أو الجديدة مرفوضة.", "warning");
+    } finally {
+      setBusy(null);
+    }
+  };
 
   return (
     <div className="page-enter">
       <PageHeader
         eyebrow="حسابي"
-        title="الملف الشخصي"
-        subtitle="بياناتك الخاصة، كلمة المرور، والتفضيلات — لا تغيّر شيء في المركز."
+        title="حسابك"
+        subtitle="اسمك، وكلمة مرورك، والمراكز التي تعمل فيها."
         actions={
-          <button type="button" onClick={() => toast("تم حفظ الملف", "بياناتك الشخصية محدّثة.")} className="btn btn-primary">
-            حفظ الملف
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              router.replace("/");
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6ebe6] bg-white px-3.5 py-2 text-[12.5px] font-semibold text-[#a3432c] hover:bg-[#fdf1ee]"
+          >
+            <LogOut size={15} />
+            تسجيل الخروج
           </button>
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-12">
-        <section className="panel p-5 xl:col-span-4">
-          <div className="flex flex-col items-center text-center">
-            <div className="relative">
-              <Avatar name={profile.name} color={profile.color} size={86} initials={profile.initials} />
-              <button
-                type="button"
-                onClick={() => toast("تغيير الصورة", "سيُرفع ملف صورة جديد.", "info")}
-                className="absolute bottom-0 end-0 grid size-8 place-items-center rounded-full border border-white bg-[#0e5e57] text-white shadow-sm"
-              >
-                <Camera size={14} />
-              </button>
+      <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
+        <section className="panel p-4 sm:p-5 xl:col-span-7">
+          <div className="mb-4 flex items-center gap-3">
+            <Avatar name={account?.name ?? "?"} color="#0e5e57" size={48} />
+            <div className="min-w-0">
+              <p className="truncate text-[15px] font-bold text-[#0b2321]">{account?.name ?? "…"}</p>
+              <p className="flex items-center gap-1 text-[11.5px] text-[#77837d]">
+                <Mail size={11} />
+                {account?.email ?? ""}
+              </p>
             </div>
-            <h2 className="mt-3 text-[18px] font-bold text-[#0b2321]">{profile.name}</h2>
-            <p className="mt-0.5 text-[12px] text-[#77837d]">{profile.title}</p>
-            <ToneBadge tone={profile.readOnly ? "sky" : "green"}>{profile.readOnly ? "قراءة فقط" : "صلاحيات نشطة"}</ToneBadge>
-            <p className="mt-3 max-w-[30ch] text-[11px] leading-5 text-[#8b9690]">{profile.description}</p>
-          </div>
-
-          <div className="mt-5 space-y-2">
-            {profile.capabilities.length > 0 ? (
-              profile.capabilities.map((cap) => (
-                <div key={cap} className="flex items-center justify-between rounded-xl border border-[#eef2ee] px-3 py-2">
-                  <span className="text-[11.5px] font-semibold text-[#4c5b55]">{CAPABILITY_LABEL[cap]}</span>
-                  <span className="chip chip-mint">مفعّلة</span>
-                </div>
-              ))
-            ) : (
-              <div className="flex items-center justify-between rounded-xl border border-[#eef2ee] px-3 py-2">
-                <span className="text-[11.5px] font-semibold text-[#4c5b55]">
-                  {profile.platform ? "صلاحية إدارة المنصة" : "سجل المريض"}
-                </span>
-                <span className="chip chip-gray">نطاق خاص</span>
-              </div>
+            {account?.phone === null || account === null ? null : (
+              <ToneBadge tone={account.phoneVerified ? "green" : "amber"}>
+                {account.phoneVerified ? "الرقم مؤكد" : "الرقم غير مؤكد"}
+              </ToneBadge>
             )}
           </div>
+
+          {state === "error" ? (
+            <p className="text-[12.5px] font-semibold text-[#a3432c]">تعذّر تحميل بيانات الحساب</p>
+          ) : (
+            <div className="space-y-3">
+              <label className="block">
+                <span className="mb-1 block text-[11.5px] font-semibold text-[#77837d]">الاسم</span>
+                <div className="flex gap-2">
+                  <input
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    className="w-full rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] text-[#0b2321] outline-none focus:border-[#0e5e57]"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void saveName()}
+                    className="shrink-0 rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0b4d47] disabled:opacity-60"
+                  >
+                    حفظ
+                  </button>
+                </div>
+              </label>
+
+              <div className="rounded-xl border border-[#eef2ee] p-3">
+                <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#4c5b55]">
+                  <KeyRound size={13} />
+                  تغيير كلمة المرور
+                </p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <input
+                    value={current}
+                    onChange={(event) => setCurrent(event.target.value)}
+                    type="password"
+                    placeholder="كلمة المرور الحالية"
+                    dir="ltr"
+                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[#0e5e57]"
+                  />
+                  <input
+                    value={next}
+                    onChange={(event) => setNext(event.target.value)}
+                    type="password"
+                    placeholder="الجديدة (١٢ حرفًا على الأقل)"
+                    dir="ltr"
+                    className="rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5 text-[13px] outline-none focus:border-[#0e5e57]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void savePassword()}
+                  className="mt-2 rounded-xl border border-[#e6ebe6] px-3.5 py-2 text-[12.5px] font-semibold text-[#0e5e57] hover:bg-[#f0f5f1] disabled:opacity-60"
+                >
+                  {busy === "password" ? "جارٍ التغيير…" : "تغيير كلمة المرور"}
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
-        <div className="flex flex-col gap-4 xl:col-span-8">
-          <section className="panel p-5">
-            <h2 className="text-[16px] font-bold text-[#0b2321]">البيانات الأساسية</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label">الاسم</label>
-                <input value={name} onChange={(event) => setName(event.target.value)} className="input" />
-              </div>
-              <div>
-                <label className="label">البريد</label>
-                <input value={email} onChange={(event) => setEmail(event.target.value)} className="input" />
-              </div>
-              <div>
-                <label className="label">الهاتف</label>
-                <input value={phone} onChange={(event) => setPhone(event.target.value)} className="input text-right" dir="ltr" />
-              </div>
-              <div>
-                <label className="label">الدور</label>
-                <input value={profile.title} readOnly className="input bg-[#f5f8f5] text-[#66736d]" />
-              </div>
-            </div>
-          </section>
+        <section className="panel p-4 sm:p-5 xl:col-span-5">
+          <h2 className="mb-3 flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
+            <User2 size={17} className="text-[#9aa59f]" />
+            عضوياتك
+          </h2>
 
-          <section className="panel p-5">
-            <div className="flex items-center gap-2">
-              <KeyRound size={17} className="text-[#0e5e57]" />
-              <h2 className="text-[16px] font-bold text-[#0b2321]">تغيير كلمة المرور</h2>
-            </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
-              <div>
-                <label className="label">الحالية</label>
-                <input type="password" className="input" placeholder="••••••••" />
-              </div>
-              <div>
-                <label className="label">الجديدة</label>
-                <input type="password" className="input" placeholder="12 حرفًا على الأقل" />
-              </div>
-              <div>
-                <label className="label">التأكيد</label>
-                <input type="password" className="input" placeholder="••••••••" />
-              </div>
-            </div>
-            <p className="mt-2 text-[10.5px] text-[#9aa59f]">12 حرفًا على الأقل، ولا تُستخدم كلمة مرور مركز أخرى.</p>
-          </section>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <section className="panel p-5">
-              <div className="flex items-center gap-2">
-                <Palette size={17} className="text-[#0e5e57]" />
-                <h2 className="text-[16px] font-bold text-[#0b2321]">التفضيلات</h2>
-              </div>
-              <div className="mt-4 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-[12px] font-semibold text-[#4c5b55]">
-                    <Globe2 size={14} /> اللغة
-                  </span>
-                  <span className="chip chip-mint">العربية</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-[12px] font-semibold text-[#4c5b55]">
-                    <Palette size={14} /> المظهر
-                  </span>
-                  <span className="chip chip-gray">فاتح</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-[12px] font-semibold text-[#4c5b55]">
-                    <Smartphone size={14} /> إشعارات الجوال
-                  </span>
-                  <span className="chip chip-mint">مفعّلة</span>
-                </div>
-              </div>
-            </section>
-
-            <section className="panel p-5">
-              <div className="flex items-center gap-2">
-                <Monitor size={17} className="text-[#0e5e57]" />
-                <h2 className="text-[16px] font-bold text-[#0b2321]">الجلسات النشطة</h2>
-              </div>
-              <div className="mt-4 space-y-2.5">
-                {[
-                  { device: "هذا الجهاز", place: "القاهرة · Chrome", on: true },
-                  { device: "تطبيق الجوال", place: "iPhone · ClinicFlow", on: false },
-                ].map((row) => (
-                  <div key={row.device} className="flex items-center justify-between rounded-xl border border-[#eef2ee] px-3 py-2">
-                    <div>
-                      <p className="text-[11.5px] font-bold text-[#26332e]">{row.device}</p>
-                      <p className="mt-0.5 text-[10px] text-[#8b9690]">{row.place}</p>
-                    </div>
-                    <span className={`size-2 rounded-full ${row.on ? "bg-[#14b8a6]" : "bg-[#c9d8d0]"}`} />
+          {memberships.length === 0 ? (
+            <p className="text-[12px] text-[#8b9690]">لا مركز مرتبط بهذا الحساب بعد.</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {memberships.map((membership) => (
+                <li key={membership.membership_id} className="rounded-xl border border-[#e6ebe6] px-3 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-[#26332e]">{membership.provider_name}</p>
+                    {membership.provider_id === profile?.id ? null : null}
                   </div>
-                ))}
-              </div>
-            </section>
-          </div>
-
-          <section className="panel p-5">
-            <div className="flex items-center gap-2">
-              <ShieldCheck size={17} className="text-[#0e5e57]" />
-              <h2 className="text-[16px] font-bold text-[#0b2321]">الأمان</h2>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#eef2ee] p-3">
-              <p className="text-[11.5px] leading-5 text-[#77837d]">
-                تم تأكيد رقم الهاتف · آخر دخول اليوم. إلغاء الجلسات تُبطل كل الرموز فورًا.
-              </p>
-              <button type="button" onClick={() => toast("تم إلغاء الجلسات", "كل الرموز الأخرى أُبطلت.")} className="btn btn-ghost btn-sm">
-                إنهاء الجلسات
-              </button>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-[#f5d7d0] bg-[#fdf5f2] p-4">
-            <p className="text-[13px] font-bold text-[#a94432]">تسجيل الخروج</p>
-            <p className="mt-0.5 text-[11px] text-[#a97566]">ينهي جلستك على هذا الجهاز فقط.</p>
-            <button
-              type="button"
-              onClick={() => {
-                logout();
-                router.push("/");
-              }}
-              className="btn btn-danger btn-sm mt-2"
-            >
-              <LogOut size={14} /> تسجيل الخروج
-            </button>
-          </section>
-        </div>
+                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#8b9690]">
+                    {membership.roles.map((role) => (
+                      <ToneBadge key={role} tone="gray">
+                        {ROLE_LABEL[role as keyof typeof ROLE_LABEL] ?? role}
+                      </ToneBadge>
+                    ))}
+                    {membership.provider_wide ? "كل الفروع" : membership.branch_name ?? "فرع واحد"}
+                  </p>
+                  <p className="mt-1 flex items-center gap-1 text-[10.5px] text-[#8b9690]">
+                    <ShieldCheck size={11} />
+                    {membership.capabilities.length} صلاحية
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );

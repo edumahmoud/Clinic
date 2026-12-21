@@ -73,6 +73,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [signedIn, setSignedIn] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [role, setRoleState] = useState<RoleId | null>(null);
+  const [account, setAccount] = useState<{ name: string | null; platform: boolean }>({ name: null, platform: false });
   const [branchId, setBranchState] = useState("");
 
   const load = useCallback(async (): Promise<Membership[]> => {
@@ -85,6 +86,16 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       return [];
     }
 
+    // The account's own row: the name to greet it with, and whether it carries the
+    // platform grant - an account-level grant, not a membership in any centre.
+    const meBody = (await me.json().catch(() => ({}))) as {
+      user?: { name?: string; platform_admin?: boolean };
+      data?: { name?: string; platform_admin?: boolean };
+    };
+    const accountName = meBody.user?.name ?? meBody.data?.name ?? null;
+    const platform = meBody.user?.platform_admin === true || meBody.data?.platform_admin === true;
+    setAccount({ name: accountName, platform });
+
     const answer = (await fetch("/api/proxy/me/memberships", { cache: "no-store" })) as Response;
     const body = answer.ok ? ((await answer.json()) as { data?: Membership[] }) : { data: [] };
     const rows = (body.data ?? []).filter((row) => row.membership_status === "active");
@@ -93,6 +104,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setSignedIn(true);
     setRoleState((current) => {
       const active = rows.find((row) => row.roles.includes(current ?? "")) ?? rows[0];
+
+      // No centre and the platform grant: the platform console is this account's home.
+      if (active === undefined) return platform ? "platform_admin" : current;
 
       return roleOf(active) ?? current;
     });
@@ -177,6 +191,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       ? null
       : {
           ...base,
+          // The name on the account, not the placeholder the role catalogue carries.
+          name: account.name ?? base.name,
           capabilities: (membership?.capabilities ?? []).filter((cap): cap is Capability =>
             ["finance", "collection", "clinical", "staff", "reports", "operations"].includes(cap),
           ),

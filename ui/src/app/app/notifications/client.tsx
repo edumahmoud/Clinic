@@ -1,230 +1,184 @@
 "use client";
 
-import {
-  Bell,
-  CalendarDays,
-  Check,
-  CheckCheck,
-  CircleDollarSign,
-  FileHeart,
-  Megaphone,
-  Send,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import { Bell, BellOff, CheckCheck } from "lucide-react";
 import { useState } from "react";
-import { Avatar, Modal, PageHeader, Tabs, ToneBadge } from "@/components/ui";
-import { useToast } from "@/components/toast";
-import { useSession } from "@/components/session";
-import { notifications, team } from "@/lib/data";
-import type { NotificationItem } from "@/lib/types";
+import { EmptyState, PageHeader, ToneBadge } from "@/components/ui";
+import { useInbox, useNotificationPreferences, type Preference } from "@/lib/centre";
 
-const ICONS: Record<NotificationItem["kind"], React.ComponentType<{ size?: number; className?: string }>> = {
-  appointment: CalendarDays,
-  payment: CircleDollarSign,
-  staff: Users,
-  report: FileHeart,
-  system: ShieldCheck,
+const EVENT_LABEL: Record<string, string> = {
+  new_booking: "حجز جديد",
+  visit_checked_in: "وصول مريض",
+  visit_completed: "انتهاء زيارة",
+  payment_collected: "تحصيل",
+  appointment_reminder: "تذكير بموعد",
 };
 
-const TONES: Record<NotificationItem["kind"], string> = {
-  appointment: "#3a7fc1",
-  payment: "#0e8a74",
-  staff: "#6656c9",
-  report: "#c98a24",
-  system: "#66736d",
+const CATEGORY_LABEL: Record<string, string> = {
+  new_booking: "حجز جديد",
+  visit_checked_in: "وصول مريض",
+  visit_completed: "انتهاء زيارة",
+  payment_collected: "تحصيل",
+  appointment_reminder: "تذكير بموعد",
 };
 
+const CHANNEL_LABEL: Record<string, string> = {
+  in_app: "داخل التطبيق",
+  push: "إشعار فوري",
+};
+
+const when = (iso: string): string =>
+  new Intl.DateTimeFormat("ar-EG", {
+    timeZone: "Africa/Cairo",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso.replace(" ", "T")));
+
+/** What the person was told, and what they want to be told. */
 export default function NotificationsPage() {
-  const { profile } = useSession();
-  const { toast } = useToast();
-  const [tab, setTab] = useState("all");
-  const [compose, setCompose] = useState(false);
-  const [readIds, setReadIds] = useState<string[]>([]);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [audience, setAudience] = useState("all");
+  const { items, unread, state, markRead, markAll } = useInbox();
+  const { preferences, state: prefState, save } = useNotificationPreferences();
+  const [busy, setBusy] = useState(false);
 
-  if (!profile) return null;
-
-  const canBroadcast = profile.roles.includes("provider_supervisor") || profile.capabilities.includes("staff");
-  const unread = notifications.filter((item) => !item.read && !readIds.includes(item.id)).length;
-
-  const visible = notifications.filter((item) => {
-    if (tab === "unread") return !item.read && !readIds.includes(item.id);
-    return true;
-  });
+  const toggle = async (row: Preference) => {
+    setBusy(true);
+    try {
+      await save(
+        preferences.map((item) =>
+          item.category === row.category && item.channel === row.channel ? { ...item, enabled: !item.enabled } : item,
+        ),
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="page-enter">
       <PageHeader
         eyebrow="الإشعارات"
-        title="صندوق المركز"
-        subtitle="كل ما يصل إلى هذا الحساب: مواعيد، مدفوعات، تقارير، وتغييرات الفريق."
+        title="ما وصلك"
+        subtitle="كل ما أرسله النظام لحسابك، وما تريد أن يصلك منه."
         actions={
-          canBroadcast ? (
-            <button type="button" onClick={() => setCompose(true)} className="btn btn-primary">
-              <Megaphone size={16} /> رسالة جماعية
+          unread > 0 ? (
+            <button
+              type="button"
+              onClick={() => void markAll()}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0e5e57] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-[#0b4d47]"
+            >
+              <CheckCheck size={15} />
+              تعليم الكل كمقروء
             </button>
           ) : null
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-12">
-        <section className="panel p-5 xl:col-span-8">
-          <Tabs
-            tabs={[
-              { id: "all", label: "الكل", count: notifications.length },
-              { id: "unread", label: "غير مقروءة", count: unread },
-            ]}
-            value={tab}
-            onChange={setTab}
-          />
+      <div className="grid gap-4 xl:grid-cols-12 [&>*]:min-w-0">
+        <section className="panel p-4 sm:p-5 xl:col-span-7">
+          <h2 className="mb-3 text-[16.5px] font-bold text-[#0b2321]">
+            الوارد
+            <span className="ms-2 text-[11.5px] font-semibold text-[#8b9690]">
+              {state === "loading" ? "جارٍ التحميل…" : `${unread} غير مقروء من ${items.length}`}
+            </span>
+          </h2>
 
-          <div className="mt-4 space-y-2">
-            {visible.map((item) => {
-              const Icon = ICONS[item.kind];
-              const isRead = item.read || readIds.includes(item.id);
-              return (
-                <div
+          {items.length === 0 && state === "ready" ? (
+            <EmptyState icon={<Bell size={20} />} title="لا إشعارات" body="لم يرسل النظام شيئًا لهذا الحساب بعد." />
+          ) : (
+            <ul className="space-y-1.5">
+              {items.map((item) => (
+                <li
                   key={item.id}
-                  className={`flex items-start gap-3 rounded-xl border p-3.5 transition ${
-                    isRead ? "border-[#eef2ee] bg-[#fbfcfa]" : "border-[#dfeae4] bg-white shadow-sm"
-                  }`}
+                  className={
+                    item.readAt === null
+                      ? "rounded-xl border border-[#d7e8e0] bg-[#f4faf7] px-3 py-2.5"
+                      : "rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5"
+                  }
                 >
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl" style={{ background: `${TONES[item.kind]}14`, color: TONES[item.kind] }}>
-                    <Icon size={16} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className={`text-[12.5px] ${isRead ? "font-semibold text-[#4c5b55]" : "font-bold text-[#0b2321]"}`}>{item.title}</p>
-                      {!isRead ? <span className="size-1.5 rounded-full bg-[#0e8a74]" /> : null}
-                    </div>
-                    <p className="mt-0.5 text-[11.5px] leading-5 text-[#77837d]">{item.body}</p>
-                    <p className="mt-1 text-[10px] text-[#9aa59f]">{item.time}</p>
+                  <div className="flex items-center gap-2">
+                    <ToneBadge tone={item.readAt === null ? "green" : "gray"} dot={item.readAt === null}>
+                      {EVENT_LABEL[item.eventType] ?? item.eventType}
+                    </ToneBadge>
+                    <span className="ms-auto text-[11px] text-[#8b9690]">{when(item.createdAt)}</span>
                   </div>
-                  {!isRead ? (
+                  <p className="mt-1.5 text-[12.5px] leading-5 text-[#4c5b55]">
+                    {describe(item.eventType, item.payload)}
+                  </p>
+                  {item.readAt === null ? (
                     <button
                       type="button"
-                      onClick={() => setReadIds((current) => [...current, item.id])}
-                      className="btn btn-ghost btn-sm shrink-0"
+                      onClick={() => void markRead(item.id)}
+                      className="mt-1.5 text-[11px] font-semibold text-[#0e5e57] hover:underline"
                     >
-                      <CheckCheck size={13} /> قراءة
+                      تعليم كمقروء
                     </button>
                   ) : null}
-                </div>
-              );
-            })}
-            {visible.length === 0 ? (
-              <p className="py-10 text-center text-[12.5px] text-[#8b9690]">لا إشعارات في هذا العرض.</p>
-            ) : null}
-          </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
-        <div className="flex flex-col gap-4 xl:col-span-4">
-          <section className="panel p-5">
-            <h2 className="text-[16px] font-bold text-[#0b2321]">ملخص اليوم</h2>
-            <div className="mt-4 space-y-3">
-              {[
-                { label: "مواعيد", count: notifications.filter((item) => item.kind === "appointment").length, color: "#3a7fc1" },
-                { label: "مدفوعات", count: notifications.filter((item) => item.kind === "payment").length, color: "#0e8a74" },
-                { label: "فريق", count: notifications.filter((item) => item.kind === "staff").length, color: "#6656c9" },
-                { label: "تقارير", count: notifications.filter((item) => item.kind === "report").length, color: "#c98a24" },
-              ].map((row) => (
-                <div key={row.label} className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-[12px] font-semibold text-[#4c5b55]">
-                    <span className="size-2 rounded-full" style={{ background: row.color }} />
-                    {row.label}
-                  </span>
-                  <span className="text-[12px] font-bold text-[#0b2321]">{row.count}</span>
+        <section className="panel p-4 sm:p-5 xl:col-span-5">
+          <h2 className="mb-1 text-[16.5px] font-bold text-[#0b2321]">تفضيلات التنبيه</h2>
+          <p className="mb-3 text-[11.5px] leading-5 text-[#8b9690]">
+            لكل حدث قناتان: داخل التطبيق، وإشعار فوري على الجهاز.
+          </p>
+
+          {prefState === "error" ? (
+            <p className="text-[12px] font-semibold text-[#a3432c]">تعذّر تحميل التفضيلات</p>
+          ) : (
+            <div className="space-y-2">
+              {Array.from(new Set(preferences.map((row) => row.category))).map((category) => (
+                <div key={category} className="rounded-xl border border-[#e6ebe6] px-3 py-2.5">
+                  <p className="mb-1.5 text-[12.5px] font-semibold text-[#26332e]">
+                    {CATEGORY_LABEL[category] ?? category}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {preferences
+                      .filter((row) => row.category === category)
+                      .map((row) => (
+                        <button
+                          key={`${row.category}-${row.channel}`}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void toggle(row)}
+                          className={
+                            row.enabled
+                              ? "inline-flex items-center gap-1 rounded-lg bg-[#0e5e57] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-60"
+                              : "inline-flex items-center gap-1 rounded-lg border border-[#e6ebe6] px-2.5 py-1 text-[11px] font-semibold text-[#8b9690] disabled:opacity-60"
+                          }
+                        >
+                          {row.enabled ? <Bell size={11} /> : <BellOff size={11} />}
+                          {CHANNEL_LABEL[row.channel] ?? row.channel}
+                        </button>
+                      ))}
+                  </div>
                 </div>
               ))}
             </div>
-          </section>
-
-          <section className="panel p-5">
-            <h2 className="text-[16px] font-bold text-[#0b2321]">قنوات التذكير</h2>
-            <p className="mt-1 text-[11px] leading-5 text-[#8b9690]">
-              التذكير عبر البريد/الإشعار داخل التطبيق. القنوات الخارجية تُدار من إعدادات المركز.
-            </p>
-            <div className="mt-3 space-y-2">
-              {[
-                { label: "تأكيد الموعد", on: true },
-                { label: "تذكير قبل الزيارة", on: true },
-                { label: "إشعار الدفع", on: true },
-                { label: "تذكير الجرعات", on: false },
-              ].map((row) => (
-                <div key={row.label} className="flex items-center justify-between rounded-xl border border-[#eef2ee] px-3 py-2">
-                  <span className="text-[11.5px] font-semibold text-[#4c5b55]">{row.label}</span>
-                  <span className={`chip ${row.on ? "chip-mint" : "chip-gray"}`}>{row.on ? "مفعّل" : "متوقف"}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <section className="panel p-5">
-            <h2 className="text-[16px] font-bold text-[#0b2321]">حالة الصلاحية</h2>
-            <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-[#f0f5f1] p-3">
-              <Bell size={16} className="mt-0.5 text-[#0e5e57]" />
-              <p className="text-[11px] leading-5 text-[#66736d]">
-                {canBroadcast
-                  ? "يملك دورك صلاحية إرسال رسالة جماعية لأعضاء المركز."
-                  : "إرسال الرسائل الجماعية يتطلب دور المشرف أو صلاحية staff."}
-              </p>
-            </div>
-          </section>
-        </div>
+          )}
+        </section>
       </div>
-
-      <Modal
-        open={compose}
-        onClose={() => setCompose(false)}
-        title="رسالة جماعية"
-        subtitle="تصل إلى أعضاء المركز داخل صندوق الإشعارات."
-        footer={
-          <>
-            <button type="button" onClick={() => setCompose(false)} className="btn btn-ghost">
-              إلغاء
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!title.trim()) {
-                  toast("العنوان مطلوب", "اكتب عنوان الرسالة.", "warning");
-                  return;
-                }
-                toast("تم إرسال الرسالة", "ستظهر في صندوق أعضاء المركز.");
-                setCompose(false);
-                setTitle("");
-                setBody("");
-              }}
-              className="btn btn-primary"
-            >
-              <Send size={15} /> إرسال
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="label">المستلمون</label>
-            <select value={audience} onChange={(event) => setAudience(event.target.value)} className="select">
-              <option value="all">كل أعضاء المركز ({team.length})</option>
-              <option value="doctors">الأطباء فقط</option>
-              <option value="desk">موظفو الاستقبال</option>
-              <option value="finance">المحاسب والمدير</option>
-            </select>
-          </div>
-          <div>
-            <label className="label">العنوان</label>
-            <input value={title} onChange={(event) => setTitle(event.target.value)} className="input" placeholder="مثال: تعديل مواعيد الغد" />
-          </div>
-          <div>
-            <label className="label">النص</label>
-            <textarea value={body} onChange={(event) => setBody(event.target.value)} rows={4} className="input resize-none" placeholder="اكتب الرسالة…" />
-          </div>
-        </div>
-      </Modal>
     </div>
   );
+}
+
+/** The payload the API sent, said as a sentence without inventing anything it lacks. */
+function describe(eventType: string, payload: Record<string, unknown> | null): string {
+  if (payload === null) return "بلا تفاصيل إضافية.";
+
+  const parts: string[] = [];
+
+  for (const key of ["patient_name", "doctor_name", "service_name", "branch_name", "time", "date"]) {
+    const value = payload[key];
+
+    if (typeof value === "string" && value !== "") parts.push(value);
+    else if (typeof value === "number") parts.push(String(value));
+  }
+
+  if (parts.length === 0) return "بلا تفاصيل إضافية.";
+
+  return parts.join(" · ");
 }

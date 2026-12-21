@@ -30,13 +30,8 @@ import { Avatar, PageHeader, Progress, StatusBadge, ToneBadge } from "@/componen
 import { useToast } from "@/components/toast";
 import { MiniSpark, RevenueAreaChart, StatusDonut, WeekBars } from "@/components/charts";
 import { useSession, branchName } from "@/components/session";
-import {
-  audit,
-  medicalRecords,
-  notifications,
-  team,
-  TODAY_LABEL,
-} from "@/lib/data";
+import { TODAY_LABEL } from "@/lib/data";
+import { useAuditLog, useInbox } from "@/lib/centre";
 import { canCapability, canCollect, canManageStaff } from "@/lib/permissions";
 import { end12, money, number, percent, time12 } from "@/lib/format";
 import type { AppointmentStatus } from "@/lib/types";
@@ -50,6 +45,55 @@ import {
   useWeekRevenue,
   type Visit,
 } from "@/lib/visits";
+
+const AUDIT_LABEL: Record<string, string> = {
+  "appointment.checked_in": "تسجيل حضور",
+  "appointment.started": "بدء زيارة",
+  "appointment.completed": "إنهاء زيارة",
+  "appointment.no_show": "تسجيل عدم حضور",
+  "provider.updated": "تعديل بيانات المركز",
+  "provider_service.created": "خدمة جديدة",
+  "offering.created": "سعر جديد",
+  "offering.updated": "تعديل سعر",
+  "membership.created": "عضو جديد",
+  "membership.updated": "تعديل عضو",
+  "branch.created": "فرع جديد",
+  "branch.updated": "تعديل فرع",
+  "offer.created": "عرض جديد",
+  "medical_record.created": "ملاحظة طبية",
+  "payment.collected": "تحصيل",
+  "refund.issued": "استرجاع",
+};
+
+const ENTITY_LABEL: Record<string, string> = {
+  appointment: "زيارة",
+  provider: "المركز",
+  provider_service: "خدمة",
+  offering: "سعر",
+  membership: "عضو",
+  branch: "فرع",
+  offer: "عرض",
+  medical_record: "ملاحظة",
+  obligation: "مستحق",
+};
+
+const EVENT_LABEL: Record<string, string> = {
+  new_booking: "حجز جديد",
+  visit_checked_in: "وصول مريض",
+  visit_completed: "انتهاء زيارة",
+  payment_collected: "تحصيل",
+  appointment_reminder: "تذكير بموعد",
+};
+
+/** A moment from the API, said as a clock time on the centre's own day. */
+const clock = (iso: string): string =>
+  new Intl.DateTimeFormat("ar-EG", {
+    timeZone: "Africa/Cairo",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(iso.replace(" ", "T")));
 
 export default function DashboardPage() {
   const { profile, branchId, providerId, providerName } = useSession();
@@ -66,6 +110,8 @@ export default function DashboardPage() {
   const todayMoney = useTodayRevenue(providerId);
   const weekCounts = useWeekCounts(providerId);
   const weekRevenue = useWeekRevenue(providerId);
+  const auditLog = useAuditLog(providerId);
+  const inbox = useInbox();
 
   // The API already narrows a doctor to their own visits; the desk's branch is the one
   // filter this screen applies itself.
@@ -93,6 +139,9 @@ export default function DashboardPage() {
   const paidCount = scoped.filter((item) => item.hasObligation && item.dueMinor === 0).length;
   const owedCount = scoped.filter((item) => item.dueMinor > 0).length;
 
+  // The audit trail is the supervisor's: the API's `provider_audit` gate asks for that
+  // role and nothing else.
+  const showAudit = supervisor;
   const showOps = canCapability(profile, "operations") || supervisor;
   const showClinical = canCapability(profile, "clinical") || supervisor;
   const showMoney = canCapability(profile, "finance") || canCapability(profile, "reports") || supervisor;
@@ -116,9 +165,6 @@ export default function DashboardPage() {
   const timeline = [...scoped].sort((a, b) => a.time.localeCompare(b.time)).slice(0, 10);
 
   const quickActions = [
-    showOps && !profile.readOnly
-      ? { key: "book", label: "موعد جديد", hint: "حجز لل مريض", icon: CalendarPlus, tone: "#0e5e57" }
-      : null,
     showClinical && !profile.readOnly
       ? { key: "record", label: "سجل طبي", hint: "زيارة جديدة", icon: FileHeart, tone: "#dd6a56" }
       : null,
@@ -144,7 +190,7 @@ export default function DashboardPage() {
       ? { key: "receipts", label: "الإيصالات", hint: "اليوم", icon: Receipt, tone: "#0e8a74" }
       : null,
     canManageStaff(profile)
-      ? { key: "team", label: "عضو جديد", hint: "دعوة", icon: Users, tone: "#6656c9" }
+      ? { key: "team", label: "الفريق", hint: "الأعضاء", icon: Users, tone: "#6656c9" }
       : null,
   ].filter(Boolean) as { key: string; label: string; hint: string; icon: typeof CalendarPlus; tone: string }[];
 
@@ -203,19 +249,23 @@ export default function DashboardPage() {
       router.push("/app/finance");
       return;
     }
+    if (key === "team") {
+      router.push("/app/team");
+      return;
+    }
     if (key === "collect") {
       const due = scoped.find((item) => item.dueMinor > 0);
       if (due) setCollecting(due);
       else toast("لا توجد مستحقات", "كل مدفوعات اليوم محصّلة.", "info");
       return;
     }
-    const labels: Record<string, string> = {
-      book: "نموذج حجز جديد",
-      record: "فتح السجل الطبي",
-      report: "تقرير الإيرادات",
-      team: "دعوة عضو جديد",
-    };
-    toast(labels[key] ?? "إجراء سريع", "سيُفتح النموذج في الإصدار المتصل بالخادم.", "info");
+    if (key === "book") {
+      // No staff-side booking route exists in the API: a patient books from the app, and
+      // the desk works the visits that arrive. A form here would have nowhere to post.
+      toast("الحجز من تطبيق المريض", "لا يوجد مسار حجز لموظفي المركز في الـAPI؛ الحجز يتم من تطبيق المريض.", "info");
+
+      return;
+    }
   };
 
   return (
@@ -243,11 +293,6 @@ export default function DashboardPage() {
                 <Receipt size={16} /> التقارير
               </Link>
             ) : null}
-            {showOps && !profile.readOnly ? (
-              <button type="button" onClick={() => runQuick("book")} className="btn btn-primary">
-                <CalendarPlus size={17} /> موعد جديد
-              </button>
-            ) : null}
           </>
         }
       />
@@ -268,9 +313,6 @@ export default function DashboardPage() {
             </button>
           </>
         ) : null}
-        <span className="ms-auto rounded-md bg-white px-2 py-0.5 text-[10.5px] font-semibold text-[#8b9690]">
-          النشاطات وحضور الفريق: بيانات تجريبية
-        </span>
       </div>
 
       {profile.readOnly ? (
@@ -350,9 +392,9 @@ export default function DashboardPage() {
               <div>
                 <p className="text-[12.5px] font-semibold text-[#66736d]">سجلات اليوم</p>
                 <p className="mt-2 text-[28px] font-bold leading-none tracking-[-0.02em] text-[#0b2321] sm:text-[32px]">
-                  {number(medicalRecords.filter((record) => record.doctorId === "dr-sara").length)}
+                  {number(completed)}
                 </p>
-                <p className="mt-2 text-[11.5px] text-[#77837d]">زيارات موثّقة</p>
+                <p className="mt-2 text-[11.5px] text-[#77837d]">زيارات مكتملة اليوم</p>
               </div>
               <span className="grid size-11 place-items-center rounded-2xl bg-[#fcece8] text-[#dd6a56]">
                 <FileHeart size={20} />
@@ -682,73 +724,48 @@ export default function DashboardPage() {
         <section className="panel p-5 xl:col-span-4">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-              {supervisor || isAccountant ? "آخر النشاطات" : "تنبيهات اليوم"}
-              <span className="rounded-md bg-[#f4f1e8] px-1.5 py-0.5 text-[10px] font-semibold text-[#9a7b2e]">تجريبي</span>
+              {showAudit ? "آخر النشاطات" : "تنبيهات اليوم"}
             </h2>
             <Activity size={17} className="text-[#9aa59f]" />
           </div>
           <div className="space-y-3">
-            {(supervisor || isAccountant ? audit.slice(0, 5) : notifications.slice(0, 4)).map((item, index) => {
-              if ("action" in item) {
-                return (
-                  <div key={index} className="flex items-start gap-2.5">
+            {showAudit
+              ? auditLog.entries.slice(0, 5).map((entry) => (
+                  <div key={entry.id} className="flex items-start gap-2.5">
                     <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#c9d8d0]" />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-semibold text-[#26332e]">
-                        <span className="font-bold">{item.actor}</span> {item.action}
-                      </p>
+                      <p className="text-[12px] font-semibold text-[#26332e]">{AUDIT_LABEL[entry.action] ?? entry.action}</p>
                       <p className="mt-0.5 text-[10.5px] text-[#8b9690]">
-                        {item.target} · {item.time}
+                        {ENTITY_LABEL[entry.entityType] ?? entry.entityType} · {entry.actorRole} · {clock(entry.occurredAt)}
                       </p>
                     </div>
                   </div>
-                );
-              }
-              return (
-                <div key={index} className="flex items-start gap-2.5">
-                  <span className={`mt-1.5 size-2 shrink-0 rounded-full ${item.read ? "bg-[#dfe6e0]" : "bg-[#0e8a74]"}`} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[12px] font-semibold text-[#26332e]">{item.title}</p>
-                    <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-4 text-[#8b9690]">{item.body}</p>
+                ))
+              : inbox.items.slice(0, 4).map((item) => (
+                  <div key={item.id} className="flex items-start gap-2.5">
+                    <span className={`mt-1.5 size-2 shrink-0 rounded-full ${item.readAt === null ? "bg-[#0e8a74]" : "bg-[#dfe6e0]"}`} />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[12px] font-semibold text-[#26332e]">{EVENT_LABEL[item.eventType] ?? item.eventType}</p>
+                      <p className="mt-0.5 text-[10.5px] text-[#8b9690]">{clock(item.createdAt)}</p>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
+                ))}
+            {showAudit && auditLog.state === "ready" && auditLog.entries.length === 0 ? (
+              <p className="text-[11.5px] text-[#8b9690]">لا نشاط مسجّل بعد.</p>
+            ) : null}
+            {showAudit && auditLog.forbidden ? (
+              <p className="text-[11.5px] text-[#8b9690]">سجل النشاط يُعرض لمن يملك صلاحية المراجعة.</p>
+            ) : null}
+            {!showAudit && inbox.state === "ready" && inbox.items.length === 0 ? (
+              <p className="text-[11.5px] text-[#8b9690]">لا إشعارات اليوم.</p>
+            ) : null}
           </div>
           <Link href="/app/notifications" className="mt-4 flex items-center justify-center gap-1 rounded-xl border border-[#e6ebe6] py-2 text-[11.5px] font-bold text-[#0e5e57] transition hover:bg-[#f0f5f1]">
-            كل النشاطات <ChevronLeft size={13} />
+            كل التنبيهات <ChevronLeft size={13} />
           </Link>
         </section>
       </div>
 
-      {supervisor ? (
-        <section className="panel mt-4 p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="flex items-center gap-2 text-[16.5px] font-bold text-[#0b2321]">
-                حضور الفريق
-                <span className="rounded-md bg-[#f4f1e8] px-1.5 py-0.5 text-[10px] font-semibold text-[#9a7b2e]">تجريبي</span>
-              </h2>
-              <p className="mt-0.5 text-[11.5px] text-[#8b9690]">من يعمل الآن في المركز</p>
-            </div>
-            <Link href="/app/team" className="text-[12px] font-bold text-[#0e5e57] hover:underline">
-              إدارة الفريق
-            </Link>
-          </div>
-          <div className="hide-scrollbar flex gap-2 overflow-x-auto pb-1">
-            {team.map((member) => (
-              <div key={member.id} className="flex min-w-[180px] items-center gap-2.5 rounded-xl border border-[#eef2ee] p-2.5">
-                <Avatar name={member.name} color={member.role === "doctor" ? "#dd6a56" : member.role === "accountant" ? "#6656c9" : "#0e5e57"} size={34} />
-                <div className="min-w-0">
-                  <p className="truncate text-[12px] font-bold text-[#26332e]">{member.name}</p>
-                  <p className="mt-0.5 text-[10px] text-[#8b9690]">{member.lastSeen}</p>
-                </div>
-                <span className="ms-auto size-1.5 rounded-full bg-[#14b8a6]" />
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
 
       {/* collect modal */}
       {collecting ? <CollectModal appointment={collecting} onClose={() => setCollecting(null)} /> : null}
