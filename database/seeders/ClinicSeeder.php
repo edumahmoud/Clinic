@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * The one centre a deployment serves: مركز إتقان لطب الأسنان.
+ * The one centre a deployment serves. Its name is not the code's to decide: a deployment
+ * that wants the seeded centre named sets CLINIC_NAME, and otherwise the seed names a
+ * demonstration centre that the platform settings rename.
  *
  * A single clinic, one branch, a manager and a receptionist, two doctors with their
  * services, a published week and its slots, and a handful of today's appointments so
@@ -186,9 +188,19 @@ final class ClinicSeeder extends Seeder
         $this->todaysAppointments($consult['id']);
     }
 
+    /** What the seeded centre is called: the deployment's own name, or a demonstration one. */
+    private static function centreName(): string
+    {
+        $configured = config('clinic.name');
+
+        return is_string($configured) && trim($configured) !== '' ? trim($configured) : 'مركز تجريبي';
+    }
+
     private function provider(): string
     {
-        $existing = DB::table('providers')->where('display_name', 'مركز إتقان لطب الأسنان')->value('id');
+        $name = self::centreName();
+
+        $existing = DB::table('providers')->where('display_name', $name)->value('id');
 
         if (is_string($existing)) {
             return $existing;
@@ -199,8 +211,8 @@ final class ClinicSeeder extends Seeder
         DB::table('providers')->insert([
             'id' => $id,
             'provider_type' => 'clinic',
-            'legal_name' => 'مركز إتقان لطب الأسنان',
-            'display_name' => 'مركز إتقان لطب الأسنان',
+            'legal_name' => $name,
+            'display_name' => $name,
             'country_code' => 'EG',
             'default_currency' => 'EGP',
             'status' => 'active',

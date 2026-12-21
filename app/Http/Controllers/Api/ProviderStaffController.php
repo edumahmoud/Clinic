@@ -9,11 +9,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AddProviderMemberRequest;
 use App\Http\Requests\UpdateProviderMemberRequest;
 use App\Models\User;
+use App\Services\DoctorRegistration;
 use App\Services\ProviderStaff;
 use App\Services\StaffRefused;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Who works at this provider, and with what role.
@@ -40,6 +42,8 @@ final class ProviderStaffController extends Controller
 
         return $this->attempt(function () use ($request, $provider, $actor): JsonResponse {
             $member = $this->staff->add($provider, $actor, $request->validated());
+
+            $this->recordDoctor($provider, $request);
 
             $this->audit($request, $provider, 'member.added', 'provider_membership', $this->idOf($member), [], $member);
 
@@ -196,6 +200,84 @@ final class ProviderStaffController extends Controller
         abort_unless($user instanceof User, 401);
 
         return $user->id;
+    }
+
+    /**
+     * A doctor's own facts, written once the membership exists: the syndicate number
+     * that makes the profile a doctor's, and the speciality the centre files them
+     * under. A member who is not a doctor carries neither, and an account hired
+     * without them keeps the profile it already had.
+     */
+    private function recordDoctor(string $provider, AddProviderMemberRequest $request): void
+    {
+        $data = $request->validated();
+
+        if (($data['role'] ?? null) !== 'doctor') {
+            return;
+        }
+
+        $email = isset($data['email']) && is_string($data['email']) ? mb_strtolower(trim($data['email'])) : '';
+        $userId = isset($data['user_id']) && is_string($data['user_id'])
+            ? $data['user_id']
+            : ($email === '' ? null : DB::table('users')->where('email', $email)->value('id'));
+
+        if (! is_string($userId) || $userId === '') {
+            return;
+        }
+
+        $license = isset($data['syndicate_number']) && is_string($data['syndicate_number'])
+            ? trim($data['syndicate_number'])
+            : '';
+
+        if ($license !== '' && DB::table('doctor_profiles')->where('user_id', $userId)->doesntExist()) {
+            (new DoctorRegistration)->register($userId, $license);
+        }
+
+        $profileId = DB::table('doctor_profiles')->where('user_id', $userId)->value('id');
+
+        if (! is_string($profileId)) {
+            return;
+        }
+
+        $specialty = isset($data['specialty_id']) && is_string($data['specialty_id']) ? $data['specialty_id'] : null;
+
+        if ($specialty !== null) {
+            $own = DB::table('specialties')->where('provider_id', $provider)->where('id', $specialty)->exists();
+            $specialty = $own ? $specialty : null;
+        }
+
+        $now = now();
+        $existing = DB::table('doctor_affiliations')
+            ->where('provider_id', $provider)
+            ->where('doctor_profile_id', $profileId)
+            ->value('id');
+
+        if (is_string($existing)) {
+            DB::table('doctor_affiliations')
+                ->where('provider_id', $provider)
+                ->where('id', $existing)
+                ->update([
+                    'status' => 'active',
+                    'verification_status' => 'verified',
+                    'specialty_id' => $specialty,
+                    'updated_at' => $now,
+                ]);
+
+            return;
+        }
+
+        DB::table('doctor_affiliations')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $provider,
+            'doctor_profile_id' => $profileId,
+            'branch_id' => null,
+            'specialty_id' => $specialty,
+            'status' => 'active',
+            'verification_status' => 'verified',
+            'starts_at' => $now,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
     }
 
     private function attempt(callable $work): JsonResponse

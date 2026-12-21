@@ -117,6 +117,10 @@ final class AppointmentLifecycleApiTest extends TestCase
 
         $this->actingAsMember($context);
 
+        // The visit's own doctor asks for a completion that the state machine refuses; the
+        // refusal under test is the transition's, not the caller's.
+        $this->authenticate((string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id'));
+
         // A confirmed appointment cannot be completed before it starts.
         $response = $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointmentId.'/complete');
 

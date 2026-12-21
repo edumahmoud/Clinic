@@ -1,0 +1,142 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Notifications;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * What the patient is told when a booking lands, whatever channel carries it.
+ *
+ * The booking is confirmed once, by the same path whether the patient booked from the
+ * app or the desk booked for them, so the confirmation is written once, with the same
+ * words, from the row that was just created. It carries what a person needs at the door:
+ * their name, the doctor, the day, the time, the price, the reference, and the branch.
+ *
+ * Nothing is delivered here: the block is written into the outbox event the booking
+ * already records, and the transport that reads it is chosen separately. The switch in
+ * `config/clinic.php` keeps the block out until a channel is confirmed and proven.
+ */
+final class BookingConfirmation
+{
+    public static function enabled(): bool
+    {
+        return (bool) config('clinic.booking_confirmation.enabled', false);
+    }
+
+    /**
+     * The confirmation for one visit, or null when the visit is not there.
+     *
+     * @return array<string, string|null>|null
+     */
+    public static function for(string $providerId, string $appointmentId): ?array
+    {
+        $row = DB::table('appointments as a')
+            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->where('a.provider_id', $providerId)
+            ->where('a.id', $appointmentId)
+            ->first([
+                'pt.display_name as patient_name',
+                'du.name as doctor_name',
+                'b.name as branch_name',
+                'b.timezone as branch_timezone',
+                'a.starts_at',
+                'a.price_minor',
+                'a.currency',
+                'a.booking_reference',
+            ]);
+
+        if ($row === null) {
+            return null;
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+
+        $timezone = is_string($visit['branch_timezone'] ?? null) && $visit['branch_timezone'] !== ''
+            ? (string) $visit['branch_timezone']
+            : 'Africa/Cairo';
+
+        $start = CarbonImmutable::parse((string) $visit['starts_at'], 'UTC')
+            ->setTimezone($timezone)
+            ->locale(app()->getLocale());
+
+        $fields = [
+            'name' => self::text($visit['patient_name'] ?? null),
+            'doctor' => self::text($visit['doctor_name'] ?? null),
+            'day' => $start->translatedFormat('l j F Y'),
+            'time' => $start->format('H:i'),
+            'price' => number_format(((int) ($visit['price_minor'] ?? 0)) / 100, 2).' '.((string) ($visit['currency'] ?? 'EGP')),
+            'reference' => self::text($visit['booking_reference'] ?? null),
+            'branch' => self::text($visit['branch_name'] ?? null),
+        ];
+
+        $fields['text'] = self::message($fields);
+
+        return $fields;
+    }
+
+    /**
+     * The confirmation as a WhatsApp link the desk can open and send itself.
+     *
+     * No account, no template, no cost: the phone is put in international digits and the
+     * message is encoded into the address, so pressing the button opens WhatsApp with the
+     * words ready and a person presses send. A number that cannot be turned into an
+     * international one is no link at all, and the button is not drawn.
+     */
+    public static function waLink(?string $phone, string $text): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $phone);
+
+        if (! is_string($digits)) {
+            return null;
+        }
+
+        // A trunk zero is a national number: 01012345678 is 201012345678 abroad.
+        if (str_starts_with($digits, '00')) {
+            $digits = substr($digits, 2);
+        } elseif (str_starts_with($digits, '0')) {
+            $digits = '20'.substr($digits, 1);
+        }
+
+        if (strlen($digits) < 10 || strlen($digits) > 15) {
+            return null;
+        }
+
+        return 'https://wa.me/'.$digits.'?text='.rawurlencode($text);
+    }
+
+    /**
+     * The same seven lines as plain text, ready for a messaging channel to send.
+     *
+     * @param  array<string, string|null>  $fields
+     */
+    public static function message(array $fields): string
+    {
+        $lines = [__('app.confirmation.title')];
+
+        foreach ([
+            'name' => 'app.confirmation.name',
+            'doctor' => 'app.confirmation.doctor',
+            'day' => 'app.confirmation.day',
+            'time' => 'app.confirmation.time',
+            'price' => 'app.confirmation.price',
+            'reference' => 'app.confirmation.reference',
+            'branch' => 'app.confirmation.branch',
+        ] as $key => $label) {
+            $lines[] = __($label).': '.($fields[$key] ?? '—');
+        }
+
+        return implode("\n", $lines);
+    }
+
+    private static function text(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+}

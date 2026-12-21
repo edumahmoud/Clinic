@@ -93,9 +93,32 @@ final class PaymentBeforeVisitTest extends TestCase
 
         $this->actingAsMember($context, ['operations', 'finance']);
 
+        // Starting a visit is the visit's own doctor's decision, not the desk's: the desk
+        // holds operations and finance and still cannot start somebody else's visit.
+        $this->actingAsDoctor($context['doctor']);
+
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
             ->assertOk()
             ->assertJsonPath('status', 'in_progress');
+    }
+
+    public function test_the_desk_cannot_start_a_visit_that_is_not_theirs_to_move(): void
+    {
+        $context = $this->context();
+        $appointment = $this->book($context);
+        DB::table('appointments')->where('id', $appointment)->update(['status' => 'checked_in']);
+
+        // The desk holds operations and finance, and the row still says can.start is false
+        // for them. The server has to say the same thing the row says.
+        $this->actingAsMember($context, ['operations', 'finance']);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
+            ->assertForbidden();
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/complete')
+            ->assertForbidden();
+
+        $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
     }
 
     public function test_the_doctor_sees_an_unpaid_visit_as_not_ready_to_start(): void

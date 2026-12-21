@@ -28,27 +28,27 @@ final readonly class BookingResult
         'no_show',
     ];
 
-    /** The refusals a patient can act on, in the words the app puts on screen. */
-    private const MESSAGES = [
-        'slot_in_the_past' => 'الميعاد ده فات خلاص، اختار ميعاد جاي.',
-        'slot_already_reserved' => 'الميعاد ده اتحجز، اختار ميعاد تاني.',
-        'slot_not_open' => 'الميعاد ده مش متاح، اختار ميعاد تاني.',
-        'slot_not_found' => 'الميعاد ده مش موجود.',
-        'doctor_busy' => 'الدكتور مشغول في الوقت ده، اختار ميعاد تاني.',
-        // Two callers reached the row in the same instant. Nothing is double booked;
-        // one of them simply lost the race and should offer a retry, not an error.
-        'lock_wait_timeout' => 'الموعد اتاخد في نفس اللحظة، جرّب تاني.',
-        'deadlock' => 'الموعد اتاخد في نفس اللحظة، جرّب تاني.',
-        'daily_limit_reached' => 'الدكتور وصل للحد الأقصى من الحجوزات في اليوم ده.',
-        'offering_not_found' => 'الخدمة دي مش متاحة للحجز.',
-        // The clinic's own rule: six hours is the last moment to move a visit, and after
-        // that the phone is the only way to change the doctor's day.
-        'reschedule_window_closed' => 'مش ممكن تغيّر الميعاد قبل الزيارة بأقل من ست ساعات. كلم المركز.',
-        'cancellation_window_closed' => 'مش ممكن تلغي قبل الزيارة بأقل من ست ساعات. كلم المركز.',
-        // One visit at a time with one doctor: the second booking would be a duplicate
-        // the desk has to reconcile, so the patient is asked to cancel the first.
-        'already_booked_that_day' => 'لديك موعد في هذا اليوم. ألغِه أولًا ثم احجز من جديد.',
-        'patient_not_known_here' => 'لا يمكنك الحجز باسم مريض آخر.',
+    /**
+     * The refusals a patient can act on.
+     *
+     * The words live in the language files, not here: the app, the web and the desk all
+     * read the same key, and the patient reads فصحى or the dialect they chose.
+     */
+    private const SPOKEN = [
+        'slot_in_the_past',
+        'slot_already_reserved',
+        'slot_not_open',
+        'slot_not_found',
+        'doctor_busy',
+        'lock_wait_timeout',
+        'deadlock',
+        'daily_limit_reached',
+        'offering_not_found',
+        'offering_not_bookable',
+        'service_requires_doctor',
+        // A registered patient is bookable by a centre that already holds a visit for them,
+        // or while nobody holds one yet; not by a centre that only has their id.
+        'patient_not_known_here',
     ];
 
     public function __construct(
@@ -68,7 +68,14 @@ final readonly class BookingResult
     /** What the app shows under the refusal, when the reason has words. */
     public function message(): ?string
     {
-        return $this->reason === null ? null : (self::MESSAGES[$this->reason] ?? null);
+        if ($this->reason === null || ! in_array($this->reason, self::SPOKEN, true)) {
+            return null;
+        }
+
+        $key = 'app.booking.refusals.'.$this->reason;
+        $said = __($key);
+
+        return $said === $key ? null : $said;
     }
 
     public function httpStatus(): int

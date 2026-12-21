@@ -39,10 +39,16 @@ final class TreatmentPlans
             throw new InvalidArgumentException('patient_not_found');
         }
 
-        // A plan is a decision about a patient this centre is treating. Without a visit
-        // here it is a plan for a stranger, and the obligation it carries would show as
-        // debt in an app for someone who never walked in.
-        $this->assertPatientIsTreatedHere($providerId, $patientId);
+        // A plan is opened on a patient the centre has actually seen. Without this an
+        // id typed by hand opens a plan, and a charge, for someone who never came.
+        $seen = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('patient_id', $patientId)
+            ->exists();
+
+        if (! $seen) {
+            throw new InvalidArgumentException('patient_not_on_provider');
+        }
 
         if ($branchId !== null) {
             $branchExists = DB::table('branches')
@@ -84,7 +90,7 @@ final class TreatmentPlans
         $planRow = DB::table('treatment_plans')
             ->where('provider_id', $providerId)
             ->where('id', $planId)
-            ->first(['id', 'status']);
+            ->first(['id', 'status', 'patient_id']);
 
         if ($planRow === null) {
             throw new InvalidArgumentException('plan_not_found');
@@ -97,15 +103,14 @@ final class TreatmentPlans
             throw new InvalidArgumentException('plan_closed');
         }
 
-        // Every item is a charge, so the same rule applies to the item as to the plan:
-        // the patient has to be one this centre is treating.
-        $planPatient = DB::table('treatment_plans')
+        // The same rule as opening one: the patient has been seen here.
+        $seen = DB::table('appointments')
             ->where('provider_id', $providerId)
-            ->where('id', $planId)
-            ->value('patient_id');
+            ->where('patient_id', (string) $plan['patient_id'])
+            ->exists();
 
-        if (is_string($planPatient)) {
-            $this->assertPatientIsTreatedHere($providerId, $planPatient);
+        if (! $seen) {
+            throw new InvalidArgumentException('patient_not_on_provider');
         }
 
         $serviceRow = DB::table('provider_services')
@@ -130,109 +135,96 @@ final class TreatmentPlans
 
         $priceMinor = $price === null ? 0 : (int) $price;
 
-        DB::table('treatment_plan_items')->insert([
-            'id' => $id,
-            'provider_id' => $providerId,
-            'plan_id' => $planId,
-            'provider_service_id' => (string) $service['id'],
-            'tooth_area' => isset($attributes['tooth_area']) ? (string) $attributes['tooth_area'] : null,
-            'price_minor' => $priceMinor,
-            'currency' => (string) ($service['currency'] ?? 'EGP'),
-            'sessions' => $sessions === null ? 1 : (int) $sessions,
-            'status' => 'planned',
-            'sort_order' => (int) DB::table('treatment_plan_items')->where('provider_id', $providerId)->where('plan_id', $planId)->count(),
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-
-        // The item is what the patient owes for: its obligation is opened here, once,
-        // with the price that was just agreed. A session on it adds nothing.
-        if ($priceMinor > 0) {
-            DB::table('payment_obligations')->insert([
-                'id' => (string) Str::uuid(),
+        DB::transaction(function () use ($providerId, $planId, $service, $attributes, $priceMinor, $sessions, $id, $now): void {
+            DB::table('treatment_plan_items')->insert([
+                'id' => $id,
                 'provider_id' => $providerId,
-                'appointment_id' => null,
-                'plan_item_id' => $id,
-                'amount_minor' => $priceMinor,
-                'currency' => (string) ($service['currency'] ?? 'EGP'),
-                'collection_policy' => 'pay_at_clinic',
+                'plan_id' => $planId,
+                'provider_service_id' => (string) $service['id'],
+                'tooth_area' => isset($attributes['tooth_area']) ? (string) $attributes['tooth_area'] : null,
                 'price_minor' => $priceMinor,
-                'state' => 'unpaid',
+                'currency' => (string) ($service['currency'] ?? 'EGP'),
+                'sessions' => $sessions === null ? 1 : (int) $sessions,
+                'status' => 'planned',
+                'sort_order' => (int) DB::table('treatment_plan_items')->where('provider_id', $providerId)->where('plan_id', $planId)->count(),
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
-        }
+
+            // The item is what the patient owes for: its obligation is opened here, once,
+            // with the price that was just agreed. A session on it adds nothing.
+            if ($priceMinor > 0) {
+                DB::table('payment_obligations')->insert([
+                    'id' => (string) Str::uuid(),
+                    'provider_id' => $providerId,
+                    'appointment_id' => null,
+                    'plan_item_id' => $id,
+                    'amount_minor' => $priceMinor,
+                    'currency' => (string) ($service['currency'] ?? 'EGP'),
+                    'collection_policy' => 'pay_at_clinic',
+                    'price_minor' => $priceMinor,
+                    'state' => 'unpaid',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            }
+        });
 
         return $id;
     }
 
-    /**
-     * What was paid on the visit comes off what the item still owes.
-     *
-     * One treatment, one price: the money already taken is credited to the item, and an
-     * item whose price is covered is no longer owed rather than left open for the desk to
-     * collect a second time.
-     */
-    private function carryPaidAmountOntoItem(string $providerId, string $planItemId, int $paidMinor): void
-    {
-        $itemObligation = DB::table('payment_obligations')
-            ->where('provider_id', $providerId)
-            ->where('plan_item_id', $planItemId)
-            ->where('state', 'unpaid')
-            ->orderBy('created_at')
-            ->first(['id', 'amount_minor', 'price_minor']);
-
-        if ($itemObligation === null) {
-            return;
-        }
-
-        /** @var array<string, mixed> $row */
-        $row = (array) $itemObligation;
-        $remaining = max(0, (int) $row['amount_minor'] - $paidMinor);
-
-        DB::table('payment_obligations')
-            ->where('provider_id', $providerId)
-            ->where('id', (string) $row['id'])
-            ->update([
-                'amount_minor' => $remaining,
-                'state' => $remaining === 0 ? 'paid' : 'unpaid',
-                'updated_at' => now(),
-            ]);
-    }
-
-    /**
-     * A patient this centre is treating: at least one visit that was not cancelled.
-     *
-     * A cancelled visit is not a relationship — the patient never came — so it does not
-     * open a plan and it does not carry a charge.
-     */
-    private function assertPatientIsTreatedHere(string $providerId, string $patientId): void
-    {
-        $treated = DB::table('appointments')
-            ->where('provider_id', $providerId)
-            ->where('patient_id', $patientId)
-            ->where('status', 'not like', 'cancelled_by_%')
-            ->exists();
-
-        if (! $treated) {
-            throw new InvalidArgumentException('patient_not_treated_here');
-        }
-    }
-
-    public function setItemStatus(string $providerId, string $itemId, string $status): void
+    public function setItemStatus(string $providerId, string $itemId, string $status, ?string $doctorProfileId = null): void
     {
         if (! in_array($status, ['planned', 'in_progress', 'completed', 'cancelled'], true)) {
             throw new InvalidArgumentException('item_status_unknown');
         }
 
-        $updated = DB::table('treatment_plan_items')
-            ->where('provider_id', $providerId)
-            ->where('id', $itemId)
-            ->update(['status' => $status, 'updated_at' => now()]);
+        $itemRow = DB::table('treatment_plan_items as i')
+            ->join('treatment_plans as p', function ($join): void {
+                $join->on('p.id', '=', 'i.plan_id')->on('p.provider_id', '=', 'i.provider_id');
+            })
+            ->where('i.provider_id', $providerId)
+            ->where('i.id', $itemId)
+            ->first(['i.id', 'p.doctor_profile_id']);
 
-        if ($updated === 0) {
+        if ($itemRow === null) {
             throw new InvalidArgumentException('item_not_found');
         }
+
+        /** @var array<string, mixed> $item */
+        $item = (array) $itemRow;
+
+        // The item is one doctor's decision: another doctor at the same centre does not
+        // move it, even though the tenant check would let them reach it.
+        if ($doctorProfileId !== null && (string) $item['doctor_profile_id'] !== $doctorProfileId) {
+            throw new InvalidArgumentException('item_not_your_plan');
+        }
+
+        DB::transaction(function () use ($providerId, $itemId, $status): void {
+            DB::table('treatment_plan_items')
+                ->where('provider_id', $providerId)
+                ->where('id', $itemId)
+                ->update(['status' => $status, 'updated_at' => now()]);
+
+            // A cancelled item is not owed: its untouched charge is withdrawn, so the
+            // desk cannot collect for work the doctor called off. Money already taken
+            // stays where it is, to be refunded or credited on its own.
+            if ($status === 'cancelled') {
+                self::voidUnpaidObligations($providerId, 'plan_item_id', $itemId);
+            }
+        });
+    }
+
+    /**
+     * Withdraws every untouched charge on one column of a row.
+     */
+    private static function voidUnpaidObligations(string $providerId, string $column, string $value): void
+    {
+        DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->where($column, $value)
+            ->where('state', 'unpaid')
+            ->update(['state' => 'void', 'updated_at' => now()]);
     }
 
     public function setStatus(string $providerId, string $planId, string $status): void
@@ -248,6 +240,18 @@ final class TreatmentPlans
 
         if ($updated === 0) {
             throw new InvalidArgumentException('plan_not_found');
+        }
+
+        if ($status === 'cancelled') {
+            $itemIds = DB::table('treatment_plan_items')
+                ->where('provider_id', $providerId)
+                ->where('plan_id', $planId)
+                ->pluck('id')
+                ->all();
+
+            foreach ($itemIds as $itemId) {
+                self::voidUnpaidObligations($providerId, 'plan_item_id', (string) $itemId);
+            }
         }
     }
 
@@ -275,7 +279,7 @@ final class TreatmentPlans
         $appointmentRow = DB::table('appointments')
             ->where('provider_id', $providerId)
             ->where('id', $appointmentId)
-            ->first(['id', 'patient_id', 'doctor_profile_id']);
+            ->first(['id', 'patient_id', 'doctor_profile_id', 'plan_item_id']);
 
         if ($appointmentRow === null) {
             throw new InvalidArgumentException('appointment_not_found');
@@ -291,26 +295,16 @@ final class TreatmentPlans
             throw new InvalidArgumentException('appointment_not_on_plan');
         }
 
-        // One transaction: the visit is pointed at the item, the visit's own price is
-        // withdrawn and what was paid on it moves onto the item, or none of it happens.
-        DB::transaction(function () use ($providerId, $appointmentId, $planItemId): void {
-            $this->attachInsideTransaction($providerId, $appointmentId, $planItemId);
-        });
-    }
-
-    /**
-     * The move itself, inside the caller's transaction.
-     */
-    private function attachInsideTransaction(string $providerId, string $appointmentId, string $planItemId): void
-    {
-        DB::table('appointments')
-            ->where('provider_id', $providerId)
-            ->where('id', $appointmentId)
-            ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
+        // A visit belongs to one item, once. Pointing it at a second one would move the
+        // session out from under the item that already holds it.
+        if (($appointment['plan_item_id'] ?? null) !== null) {
+            throw new InvalidArgumentException('appointment_already_linked');
+        }
 
         // The visit is the item's session now, so the price it was booked with is not
-        // owed twice: an untouched obligation is withdrawn. Money already taken on it
-        // stays on the ledger, and so does the obligation that holds it.
+        // owed twice: an untouched obligation is withdrawn. If the desk has already taken
+        // money for this visit, the link is refused instead of quietly swallowing it: the
+        // money has to be re-pointed on purpose, not as a side effect of a link.
         $obligation = DB::table('payment_obligations')
             ->where('provider_id', $providerId)
             ->where('appointment_id', $appointmentId)
@@ -321,26 +315,23 @@ final class TreatmentPlans
             /** @var array<string, mixed> $row */
             $row = (array) $obligation;
 
-            // What the patient actually paid, from the ledger: a refund taken off this
-            // obligation is not money received, and summing the transactions would
-            // count it as if it were.
-            $paid = app(ObligationService::class)->netPaidFor((string) $row['id']);
+            $netPaid = app(ObligationService::class)->netPaidFor((string) $row['id']);
 
-            if ($paid === 0 && (string) $row['state'] === 'unpaid') {
+            if ($netPaid > 0) {
+                throw new InvalidArgumentException('appointment_money_taken');
+            }
+
+            if ((string) $row['state'] === 'unpaid') {
                 DB::table('payment_obligations')
                     ->where('provider_id', $providerId)
                     ->where('id', (string) $row['id'])
                     ->delete();
             }
-
-            // The visit already paid for is the item's session, so that money is the
-            // item's money. The item's own obligation was opened at the full price when
-            // the item was added, and leaving it there means the desk collects the same
-            // treatment twice: what was paid on the visit is taken off it, and an item
-            // that is fully paid stops being owed at all.
-            if ($paid > 0) {
-                $this->carryPaidAmountOntoItem($providerId, $planItemId, $paid);
-            }
         }
+
+        DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
     }
 }

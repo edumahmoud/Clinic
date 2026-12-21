@@ -6,7 +6,7 @@
             <a class="btn" href="{{ config('clinic.app_download_url', '#') }}">
                 {{ __('app.patient_app.download') }}
             </a>
-            <p class="auth-foot">{{ config('clinic.name') }}</p>
+            <p class="auth-foot">{{ \App\Support\CurrentClinic::displayName() }}</p>
         </div>
     </div>
 </div>

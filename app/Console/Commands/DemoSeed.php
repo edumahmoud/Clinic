@@ -48,7 +48,7 @@ final class DemoSeed extends Command
                 'id' => $providerId,
                 'provider_type' => 'clinic',
                 'legal_name' => self::PROVIDER_CODE,
-                'display_name' => 'مركز إتقان لطب الأسنان — Al Nour Clinic',
+                'display_name' => (string) (config('clinic.name') ?: 'مركز تجريبي'),
                 'country_code' => 'EG',
                 'default_currency' => 'EGP',
                 'status' => 'active',

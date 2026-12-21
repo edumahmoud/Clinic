@@ -8,9 +8,11 @@ use App\Authorization\ProviderAccess;
 use App\Booking\AppointmentHistory;
 use App\Booking\AppointmentLifecycle;
 use App\Booking\BookingResult;
+use App\Booking\VisitActions;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AppointmentTransitionRequest;
 use App\Models\User;
+use App\Payments\ObligationService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,42 +45,31 @@ final class ProviderAppointmentController extends Controller
 
         // A doctor reads their own visits, and only their own: the list is the clinic's,
         // and being on the clinic's staff does not make a doctor the clinic. A supervisor
-        // keeps the whole provider. Anyone else who is a doctor here is scoped to their
-        // own profile whatever the client asked for, and naming another doctor is refused
+        // keeps the whole provider. Anyone else who is a doctor here is scoped to their own
+        // profile whatever the client asked for, and naming another doctor is refused
         // rather than quietly ignored - a filter that answers a different question than
         // the one it was asked is how a doctor ends up reading another doctor's patients.
-        $ownProfile = DB::table('doctor_profiles as dp')
-            ->join('doctor_affiliations as aff', 'aff.doctor_profile_id', '=', 'dp.id')
-            ->where('aff.provider_id', $provider)
-            ->where('aff.status', 'active')
-            ->where('dp.user_id', (string) $user->id)
-            ->value('dp.id');
-
+        $actor = $this->actor($request);
         $isSupervisor = $access->hasRole($provider, 'provider_supervisor');
-        $scopedToSelf = $ownProfile !== null && ! $isSupervisor;
+        $scopedToSelf = $actor['doctor_profile_id'] !== null && ! $isSupervisor;
 
         if ($scopedToSelf) {
-            if (is_string($doctor) && $doctor !== '' && $doctor !== (string) $ownProfile) {
+            if (is_string($doctor) && $doctor !== '' && $doctor !== $actor['doctor_profile_id']) {
                 return response()->json(['reason' => 'doctor_scope_forbidden'], 403);
             }
 
-            $doctor = (string) $ownProfile;
+            $doctor = $actor['doctor_profile_id'];
         }
 
         // A member whose `operations` grant is branch-scoped reads one branch at a
         // time: without a branch the list would show branches they cannot work in.
-        // The payload carries the branch, so the question is about that branch: a
-        // provider-wide member may ask for any of them, and a branch-scoped one only for
-        // the branch the grant names. Naming no branch stays the provider-wide read.
         // A doctor reading their own visits has already been narrowed to themselves, so
         // the operations grant the desk holds is not asked of them.
-        if (is_string($branch) && $branch !== '') {
-            if (! $access->mayActOnBranch($provider, 'operations', $branch)) {
-                return response()->json(['reason' => 'branch_scope_forbidden'], 403);
-            }
-        } elseif (! $scopedToSelf
-            && ! $isSupervisor
-            && ! $access->hasCapability($provider, 'operations')) {
+        $providerWide = $isSupervisor
+            || $access->hasCapability($provider, 'operations')
+            || $scopedToSelf;
+
+        if (! $providerWide && (! is_string($branch) || $branch === '')) {
             return response()->json(['reason' => 'branch_scope_required'], 403);
         }
 
@@ -86,16 +77,7 @@ final class ProviderAppointmentController extends Controller
         // the identifiers: a row of UUIDs cannot be read at a counter. The joins are
         // left joins on the same provider's own rows; the money columns are not read
         // here, so this cannot disagree with the ledger.
-        $page = DB::table('appointments as a')
-            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
-            ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
-            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
-            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
-            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
-            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
-            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
-            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
-            ->where('a.provider_id', $provider)
+        $page = $this->visitQuery($provider)
             ->when(is_string($status) && $status !== '', static fn (Builder $query): Builder => $query->where('a.status', $status))
             ->when(is_string($doctor) && $doctor !== '', static fn (Builder $query): Builder => $query->where('a.doctor_profile_id', $doctor))
             ->when(is_string($branch) && $branch !== '', static fn (Builder $query): Builder => $query->where('a.branch_id', $branch))
@@ -111,26 +93,25 @@ final class ProviderAppointmentController extends Controller
                 });
             })
             ->orderBy('a.starts_at')
-            ->select([
-                'a.*',
-                'pt.display_name as patient_name',
-                DB::raw('COALESCE(pt.phone, pu.phone) as patient_phone'),
-                'du.name as doctor_name',
-                'b.name as branch_name',
-                's.name_ar as service_name_ar',
-                's.name_en as service_name_en',
-                // «جاي ليه»: the service, the category it sits in, and the price the
-                // visit was booked at - the price on the row, not today's catalogue.
-                's.category_id as category_id',
-                'c.name as category_name',
-                // What is owed on the visit, for the desk that collects before the
-                // doctor starts: one subquery, so a row never multiplies.
-                DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
-            ])
             ->paginate($perPage);
 
+        // The money side of the page, in two queries rather than two per row.
+        $money = $this->moneyFor($provider, array_map(
+            static fn (object $row): string => (string) $row->id,
+            $page->items(),
+        ));
+
         return response()->json([
-            'data' => array_map(fn (object $row): array => $this->present((array) $row, $scopedToSelf), $page->items()),
+            'data' => array_map(
+                fn (object $row): array => $this->present(
+                    (array) $row,
+                    $access,
+                    $provider,
+                    $money,
+                    $actor,
+                ),
+                $page->items(),
+            ),
             'meta' => [
                 'total' => $page->total(),
                 'per_page' => $page->perPage(),
@@ -143,6 +124,7 @@ final class ProviderAppointmentController extends Controller
     public function transition(AppointmentTransitionRequest $request, string $provider, string $appointment, string $action): JsonResponse
     {
         $user = $this->user($request);
+        $access = new ProviderAccess((string) $user->id);
 
         $branchId = DB::table('appointments')
             ->where('provider_id', $provider)
@@ -153,12 +135,26 @@ final class ProviderAppointmentController extends Controller
             throw new NotFoundHttpException(__('errors.not_found.appointment'));
         }
 
-        // The branch that matters is the appointment's, not the one the client named.
-        abort_unless(
-            (new ProviderAccess((string) $user->id))->mayActOnBranch($provider, 'operations', $branchId === null ? null : (string) $branchId),
-            403,
-            'branch_scope_forbidden',
-        );
+        // The row offers `can.start` and `can.complete` to the visit's own doctor and to
+        // nobody else, so the server refuses them to nobody else: a capability is not a
+        // licence to move a visit that is not yours. Arriving a patient and recording a
+        // no-show stay the desk's work, on the visit's own branch.
+        if (in_array($action, ['start', 'complete'], true)) {
+            $isTheVisitsDoctor = DB::table('appointments as a')
+                ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+                ->where('a.provider_id', $provider)
+                ->where('a.id', $appointment)
+                ->where('d.user_id', (string) $user->id)
+                ->exists();
+
+            abort_unless($isTheVisitsDoctor, 403, 'not_the_appointment_doctor');
+        } else {
+            abort_unless(
+                $access->mayActOnBranch($provider, 'operations', $branchId === null ? null : (string) $branchId),
+                403,
+                'branch_scope_forbidden',
+            );
+        }
 
         $result = $this->lifecycle->transition(
             $provider,
@@ -171,6 +167,82 @@ final class ProviderAppointmentController extends Controller
         );
 
         return $this->respond($result);
+    }
+
+    /**
+     * One visit of this centre, read the way the list reads it.
+     *
+     * The desk opens a visit from its row, so the row and the screen behind it must say
+     * the same things: the same joins, the same columns, the same names.
+     */
+    public function show(Request $request, string $provider, string $appointment): JsonResponse
+    {
+        $user = $this->user($request);
+
+        $row = $this->visitQuery($provider)->where('a.id', $appointment)->first();
+
+        if ($row === null) {
+            throw new NotFoundHttpException(__('errors.not_found.appointment'));
+        }
+
+        /** @var array<string, mixed> $visit */
+        $visit = (array) $row;
+
+        // The branch that matters is the visit's, exactly as on the list.
+        abort_unless(
+            (new ProviderAccess((string) $user->id))->mayActOnBranch(
+                $provider,
+                'operations',
+                isset($visit['branch_id']) ? (string) $visit['branch_id'] : null,
+            ),
+            403,
+            'branch_scope_forbidden',
+        );
+
+        $money = $this->moneyFor($provider, [(string) $visit['id']]);
+
+        return response()->json([
+            'data' => $this->present(
+                $visit,
+                new ProviderAccess((string) $user->id),
+                $provider,
+                $money,
+                $this->actor($request),
+            ),
+        ]);
+    }
+
+    private function visitQuery(string $provider): Builder
+    {
+        return DB::table('appointments as a')
+            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+            ->leftJoin('users as pu', 'pu.id', '=', 'pt.user_id')
+            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->join('providers as pr', 'pr.id', '=', 'a.provider_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->leftJoin('service_categories as c', 'c.id', '=', 's.category_id')
+            ->where('a.provider_id', $provider)
+            ->select([
+                'a.*',
+                'pt.display_name as patient_name',
+                DB::raw('COALESCE(pt.phone, pu.phone) as patient_phone'),
+                'du.name as doctor_name',
+                'b.name as branch_name',
+                'b.timezone as branch_timezone',
+                'pr.country_code',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+                // «جاي ليه»: the service, the category it sits in, and the price the
+                // visit was booked at - the price on the row, not today's catalogue.
+                's.category_id as category_id',
+                'c.name as category_name',
+                // What is owed on the visit, for the desk that collects before the
+                // doctor starts: one subquery, so a row never multiplies.
+                DB::raw('(select po.state from payment_obligations po where po.appointment_id = a.id order by po.created_at desc limit 1) as payment_state'),
+            ]);
     }
 
     private function respond(BookingResult $result): JsonResponse
@@ -193,18 +265,120 @@ final class ProviderAppointmentController extends Controller
      * @return array<string, mixed>
      */
     /**
-     * One row of the list.
+     * The caller's own doctor profile, when they have one.
      *
-     * `$forTheVisitsDoctor` adds the two flags only a doctor acts on: whether the visit can
-     * be confirmed again, and whether it is ready to start (checked in, money in - G-06,
-     * collection first). The desk's row keeps exactly the shape it had.
+     * A visit is started and completed by its own doctor, so the row needs to know
+     * whether the caller is that doctor - the profile id, never a role name.
      *
+     * @return array{doctor_profile_id: string|null}
+     */
+    private function actor(Request $request): array
+    {
+        $user = $this->user($request);
+
+        $profileId = DB::table('doctor_profiles')
+            ->where('user_id', (string) $user->id)
+            ->value('id');
+
+        return ['doctor_profile_id' => is_string($profileId) ? $profileId : null];
+    }
+
+    /**
+     * The money side of a page of visits.
+     *
+     * The latest obligation of each visit, and the net the ledger holds against it -
+     * the same arithmetic the obligation screen and the lifecycle's payment-first
+     * rule use, so a row, its screen and its transitions cannot disagree.
+     *
+     * @param  array<int, string>  $appointmentIds
+     * @return array<string, array{obligation_id: string|null, amount_due_minor: int, collected: bool}>
+     */
+    private function moneyFor(string $providerId, array $appointmentIds): array
+    {
+        if ($appointmentIds === []) {
+            return [];
+        }
+
+        $obligations = DB::table('payment_obligations')
+            ->where('provider_id', $providerId)
+            ->whereIn('appointment_id', $appointmentIds)
+            ->orderBy('created_at')
+            ->get(['id', 'appointment_id', 'state', 'amount_minor']);
+
+        $latest = [];
+
+        foreach ($obligations as $obligation) {
+            // Later rows win: a re-booked visit keeps its newest charge.
+            $latest[(string) $obligation->appointment_id] = $obligation;
+        }
+
+        $net = [];
+
+        if ($latest !== []) {
+            $sums = DB::table('payment_transactions')
+                ->whereIn('obligation_id', array_map(
+                    static fn (object $obligation): string => (string) $obligation->id,
+                    array_values($latest),
+                ))
+                ->selectRaw(
+                    'obligation_id, sum(case when type = ? then amount_minor else -amount_minor end) as net',
+                    [ObligationService::PAYMENT],
+                )
+                ->groupBy('obligation_id')
+                ->pluck('net', 'obligation_id');
+
+            foreach ($sums as $id => $value) {
+                $net[(string) $id] = (int) $value;
+            }
+        }
+
+        $money = [];
+
+        foreach ($appointmentIds as $appointmentId) {
+            $obligation = $latest[$appointmentId] ?? null;
+
+            if ($obligation === null) {
+                // Nothing owed: a zero-price booking, or a row written before
+                // obligations existed. The lifecycle passes these too.
+                $money[$appointmentId] = [
+                    'obligation_id' => null,
+                    'amount_due_minor' => 0,
+                    'collected' => true,
+                ];
+
+                continue;
+            }
+
+            $id = (string) $obligation->id;
+            $amount = (int) $obligation->amount_minor;
+            $paid = $net[$id] ?? 0;
+            $void = (string) $obligation->state === 'void';
+
+            $money[$appointmentId] = [
+                'obligation_id' => $id,
+                'amount_due_minor' => $void ? 0 : max(0, $amount - $paid),
+                'collected' => $void || $paid >= $amount,
+            ];
+        }
+
+        return $money;
+    }
+
+    /**
      * @param  array<string, mixed>  $row
+     * @param  array<string, array{obligation_id: string|null, amount_due_minor: int, collected: bool}>  $money
+     * @param  array{doctor_profile_id: string|null}  $actor
      * @return array<string, mixed>
      */
-    private function present(array $row, bool $forTheVisitsDoctor = false): array
+    private function present(array $row, ProviderAccess $access, string $providerId, array $money, array $actor): array
     {
-        $presented = [
+        $visitMoney = $money[(string) $row['id']] ?? [
+            'obligation_id' => null,
+            'amount_due_minor' => 0,
+            'collected' => true,
+        ];
+
+        return [
             'id' => (string) $row['id'],
             'patient_id' => (string) $row['patient_id'],
             'branch_id' => (string) $row['branch_id'],
@@ -220,6 +394,8 @@ final class ProviderAppointmentController extends Controller
             'patient_phone' => $row['patient_phone'] === null ? null : (string) $row['patient_phone'],
             'doctor_name' => $row['doctor_name'] === null ? null : (string) $row['doctor_name'],
             'branch_name' => $row['branch_name'] === null ? null : (string) $row['branch_name'],
+            'branch_timezone' => $row['branch_timezone'] === null ? null : (string) $row['branch_timezone'],
+            'country_code' => (string) $row['country_code'],
             'service_name' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_ar' => $row['service_name_ar'] === null ? null : (string) $row['service_name_ar'],
             'service_name_en' => $row['service_name_en'] === null ? null : (string) $row['service_name_en'],
@@ -230,20 +406,13 @@ final class ProviderAppointmentController extends Controller
             'duration_minutes' => (int) $row['duration_minutes'],
             // G-06: the visit does not start until this says the money is in.
             'payment_state' => $row['payment_state'] === null ? null : (string) $row['payment_state'],
+            // What the desk can address on this row: the charge behind it and what is
+            // still owed, so collect knows which obligation it is collecting on.
+            'obligation_id' => $visitMoney['obligation_id'],
+            'amount_due_minor' => $visitMoney['amount_due_minor'],
+            // The client renders actions from this answer, never from a role name.
+            'can' => VisitActions::forRow($row, $access, $providerId, $visitMoney, $actor),
         ];
-
-        if (! $forTheVisitsDoctor) {
-            return $presented;
-        }
-
-        $status = (string) $row['status'];
-        $paymentState = $row['payment_state'] === null ? null : (string) $row['payment_state'];
-
-        $presented['can_confirm'] = $status === 'confirmed';
-        $presented['ready_to_start'] = $status === 'checked_in'
-            && ($paymentState === null || in_array($paymentState, ['paid', 'void'], true));
-
-        return $presented;
     }
 
     private function user(Request $request): User

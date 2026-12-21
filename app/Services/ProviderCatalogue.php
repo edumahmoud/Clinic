@@ -220,6 +220,20 @@ final class ProviderCatalogue
             ->value('id');
 
         if (is_string($existing)) {
+            // The link is already there. Ticking it again with new numbers is how a
+            // manager brings a service back after switching it off, so the row takes
+            // the numbers it was just given and returns to active instead of staying
+            // dormant and answering with an id nothing visible changed.
+            DB::table('doctor_service_branches')->where('provider_id', $providerId)->where('id', $existing)->update([
+                'booking_mode' => (string) ($attributes['booking_mode'] ?? 'instant'),
+                'duration_minutes' => (int) $attributes['duration_minutes'],
+                'price_minor' => (int) $attributes['price_minor'],
+                'currency' => strtoupper((string) ($attributes['currency'] ?? 'EGP')),
+                'collection_policy' => (string) ($attributes['collection_policy'] ?? 'pay_at_clinic'),
+                'status' => 'active',
+                'updated_at' => now(),
+            ]);
+
             return $existing;
         }
 
@@ -347,6 +361,11 @@ final class ProviderCatalogue
                     'local_end' => (string) $rule['local_end'],
                     'break_start' => $rule['break_start'] ?? null,
                     'break_end' => $rule['break_end'] ?? null,
+                    // Empty means this day inherits the doctor's length; a number is
+                    // the clinic saying this day is cut differently.
+                    'duration_minutes' => ($rule['duration_minutes'] ?? null) === null
+                        ? null
+                        : (int) $rule['duration_minutes'],
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);

@@ -7,26 +7,51 @@ namespace App\Scheduling;
 use Illuminate\Support\Facades\DB;
 
 /**
- * How long a visit is, decided in one place.
+ * How long a visit is, decided in one place, and where that number came from.
  *
- * The doctor sets their own consultation length, and that is the source: the slots a
- * patient books and the length the appointment records must be the same number, or a
- * 20-minute doctor books 30-minute visits. The service's own duration is the fallback
- * for a doctor who has not set one, and the deployment's configured default is the last
- * resort.
+ * Four places can say it, and the order is deliberate: the rule for that weekday (a
+ * clinic that cuts Wednesday differently), then the doctor's own consultation length,
+ * then the service's duration, then the deployment's default. The slots a patient books
+ * and the length the appointment records are the same number, or a 20-minute doctor books
+ * 30-minute visits.
+ *
+ * resolve() returns the source with the number because a screen that shows only the
+ * minutes hides the decision: a manager looking at "30" cannot tell whether the doctor
+ * set it, the service did, or nobody did and the config answered.
  */
 final class VisitDuration
 {
-    public function forOffering(string $doctorProfileId, mixed $offeringDuration): int
+    /**
+     * @return array{minutes: int, source: 'rule'|'doctor'|'service'|'default'}
+     */
+    public function resolve(string $doctorProfileId, mixed $offeringDuration, ?int $ruleDuration = null): array
     {
+        if ($ruleDuration !== null) {
+            return ['minutes' => max(5, $ruleDuration), 'source' => 'rule'];
+        }
+
         $doctor = $doctorProfileId === ''
             ? null
             : DB::table('doctor_profiles')
                 ->where('id', $doctorProfileId)
                 ->value('consultation_duration_minutes');
 
-        $minutes = $doctor ?? $offeringDuration ?? config('clinic.default_visit_minutes', 30);
+        if ($doctor !== null) {
+            return ['minutes' => max(5, (int) $doctor), 'source' => 'doctor'];
+        }
 
-        return max(5, (int) $minutes);
+        if ($offeringDuration !== null) {
+            return ['minutes' => max(5, (int) $offeringDuration), 'source' => 'service'];
+        }
+
+        return ['minutes' => max(5, (int) config('clinic.default_visit_minutes', 30)), 'source' => 'default'];
+    }
+
+    /**
+     * The length of a visit at this offering, ignoring the weekday.
+     */
+    public function forOffering(string $doctorProfileId, mixed $offeringDuration): int
+    {
+        return $this->resolve($doctorProfileId, $offeringDuration)['minutes'];
     }
 }

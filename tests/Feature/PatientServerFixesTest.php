@@ -96,7 +96,7 @@ final class PatientServerFixesTest extends TestCase
 
         $response->assertStatus(422);
         $response->assertJsonPath('reason', 'slot_in_the_past');
-        $this->assertSame('الميعاد ده فات خلاص، اختار ميعاد جاي.', $response->json('message'));
+        $this->assertSame(__('app.booking.refusals.slot_in_the_past'), $response->json('message'));
         $this->assertSame(0, DB::table('appointments')->count());
     }
 

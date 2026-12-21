@@ -130,9 +130,12 @@ final class MarketplaceController extends Controller
             ->where('provider_id', $provider)
             ->pluck('category_id', 'id');
 
+        // Only a direct service is bookable from the marketplace: a treatment is reached
+        // through the doctor's plan, and a follow-up hangs off a visit that already exists.
         $services = DB::table('provider_services')
             ->where('provider_id', $provider)
             ->where('status', 'active')
+            ->where('kind', 'direct')
             ->orderBy('name_en')
             ->get()
             ->map(static function (object $row) use ($categoryNames): array {
@@ -147,6 +150,9 @@ final class MarketplaceController extends Controller
                     'default_duration_minutes' => (int) $service['default_duration_minutes'],
                     'category_id' => $categoryId,
                     'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
+                    // Said out loud, so a client never has to infer it from the list it
+                    // happens to receive.
+                    'kind' => (string) $service['kind'],
                     // The clinic's own picture for the service, or null when it has not
                     // given one: the app draws its own shape then.
                     'photo_url' => ServicePhoto::urlFor((string) $service['id']),
@@ -206,9 +212,18 @@ final class MarketplaceController extends Controller
             $branches[(string) $branch['id']] = BranchProfile::public($branchRow);
         }
 
+        // A treatment is not sold from the list: a doctor opens it after an examination.
+        // Listing it here would offer a patient a button that the booking path refuses.
+        $directServices = DB::table('provider_services')
+            ->where('provider_id', $provider)
+            ->where('kind', 'direct')
+            ->pluck('id')
+            ->all();
+
         $offerings = DB::table('doctor_service_branches')
             ->where('provider_id', $provider)
             ->where('status', 'active')
+            ->whereIn('provider_service_id', $directServices)
             ->orderBy('created_at')
             ->get()
             ->map(static function (object $row) use ($doctors, $branches, $categoryByService, $categoryNames, $specialtyByDoctor): array {
@@ -228,6 +243,7 @@ final class MarketplaceController extends Controller
                 return [
                     'id' => (string) $offering['id'],
                     'service_id' => (string) $offering['provider_service_id'],
+                    'kind' => 'direct',
                     'category_id' => $categoryId,
                     'category' => $categoryId === null ? null : ($categoryNames[$categoryId] ?? null),
                     'doctor_profile_id' => (string) $offering['doctor_profile_id'],
@@ -416,6 +432,10 @@ final class MarketplaceController extends Controller
         $slots = $times->where('state', Availability::STATE_AVAILABLE)->map($place)->values()->all();
         $unavailable = $times->where('state', '!=', Availability::STATE_AVAILABLE)->map($place)->values()->all();
 
+        // The times a patient must not be offered, said as such: the booking screen
+        // draws them darkened, so a day that is full reads as full instead of empty.
+        $taken = $availability->takenFor($providerId, $offering, $from, $to)->values()->all();
+
         return response()->json([
             'offering_id' => $offering,
             'doctor_name' => $doctorName === null ? null : (string) $doctorName,
@@ -425,6 +445,7 @@ final class MarketplaceController extends Controller
             'from' => $request->from(),
             'to' => $request->to(),
             'slots' => $slots,
+            'taken' => $taken,
             'unavailable_slots' => $unavailable,
         ]);
     }

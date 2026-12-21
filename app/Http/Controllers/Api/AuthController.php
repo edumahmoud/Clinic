@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -79,7 +80,60 @@ final class AuthController extends Controller
 
         abort_unless($user instanceof User, 401);
 
-        return response()->json(['user' => $this->payload($user)]);
+        return response()->json(['user' => $this->payload($user) + ['preferences' => $this->preferences($user)]]);
+    }
+
+    /**
+     * The account's own name, changed by the person themselves.
+     *
+     * Not a supervisor editing a membership: this is the signed-in account writing its
+     * own row, so there is no provider in the path and no membership to check.
+     */
+    public function updateMe(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        abort_unless($user instanceof User, 401);
+
+        $changes = $request->validate([
+            'name' => ['sometimes', 'required', 'string', 'max:255'],
+        ]);
+
+        if ($changes !== []) {
+            $user->forceFill($changes)->save();
+        }
+
+        $fresh = $user->fresh() ?? $user;
+
+        return response()->json([
+            'user' => $this->payload($fresh) + ['preferences' => $this->preferences($fresh)],
+        ]);
+    }
+
+    public function updatePreferences(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        $changes = $request->validate([
+            'locale' => ['sometimes', 'required', 'in:ar,en'],
+            'theme' => ['sometimes', 'required', 'in:light,dark'],
+            'accent' => ['sometimes', 'required', 'in:brand,teal,lime,peach,ink'],
+        ]);
+
+        $user->forceFill($changes)->save();
+
+        return response()->json(['preferences' => $this->preferences($user)]);
+    }
+
+    /** @return array{locale: string, theme: string, accent: string} */
+    private function preferences(User $user): array
+    {
+        return [
+            'locale' => $user->locale === 'en' ? 'en' : 'ar',
+            'theme' => $user->theme === 'dark' ? 'dark' : 'light',
+            'accent' => in_array($user->accent, ['brand', 'teal', 'lime', 'peach', 'ink'], true) ? (string) $user->accent : 'brand',
+        ];
     }
 
     public function logout(Request $request): JsonResponse
@@ -261,6 +315,9 @@ final class AuthController extends Controller
             'account_status' => $user->account_status,
             'password_change_required' => (bool) $user->password_change_required,
             'last_authenticated_at' => $user->last_authenticated_at?->toIso8601String(),
+            // An account-level grant, not a membership: the platform screens are the only
+            // ones that open without a clinic behind them.
+            'platform_admin' => Gate::forUser($user)->allows('platform_admin'),
         ];
     }
 }

@@ -444,4 +444,46 @@ final class Availability
 
         return $full;
     }
+
+    /**
+     * The slots a patient must not be offered, with the reason: a time somebody holds
+     * or has booked, a slot closed by hand, and a time the doctor's leave covers. The
+     * booking screen draws these darkened, so a day reads as busy instead of empty.
+     *
+     * @return Collection<int, array{id: string, starts_at: string, ends_at: string, state: string}>
+     */
+    public function takenFor(
+        string $providerId,
+        string $offeringId,
+        CarbonImmutable $fromUtc,
+        CarbonImmutable $toUtc
+    ): Collection {
+        return DB::table('appointment_slots as slots')
+            ->where('slots.provider_id', $providerId)
+            ->where('slots.offering_id', $offeringId)
+            ->where('slots.starts_at', '>', CarbonImmutable::now('UTC')->toDateTimeString())
+            ->whereBetween('slots.starts_at', [$fromUtc->utc()->toDateTimeString(), $toUtc->utc()->toDateTimeString()])
+            ->where(function ($query): void {
+                $query->whereIn('slots.status', ['held', 'booked', 'blocked'])
+                    ->orWhereExists(function ($sub): void {
+                        $sub->select(DB::raw('1'))
+                            ->from('appointment_reservations as reservations')
+                            ->whereColumn('reservations.slot_id', 'slots.id')
+                            ->whereIn('reservations.state', ['active_hold', 'active_approval_request', 'confirmed']);
+                    });
+            })
+            ->orderBy('slots.starts_at')
+            ->get()
+            ->map(static function (object $row): array {
+                /** @var array<string, mixed> $slot */
+                $slot = (array) $row;
+
+                return [
+                    'id' => (string) $slot['id'],
+                    'starts_at' => (string) $slot['starts_at'],
+                    'ends_at' => (string) $slot['ends_at'],
+                    'state' => $slot['status'] === 'blocked' ? 'closed' : 'booked',
+                ];
+            });
+    }
 }

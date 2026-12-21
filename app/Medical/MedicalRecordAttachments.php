@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Medical;
 
 use App\Authorization\ClinicalAccess;
+use App\Support\ProviderSlug;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -240,7 +241,7 @@ final class MedicalRecordAttachments
         return URL::temporarySignedRoute(
             'medical-records.attachments.download',
             now()->addMinutes(self::LINK_MINUTES),
-            ['provider' => $providerId, 'record' => $recordId, 'attachment' => $attachmentId],
+            ['provider' => ProviderSlug::of($providerId), 'record' => $recordId, 'attachment' => $attachmentId],
         );
     }
 

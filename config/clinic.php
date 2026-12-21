@@ -34,8 +34,9 @@ return [
     'cancellation_window_hours' => (int) env('CLINIC_CANCELLATION_WINDOW_HOURS', 6),
     'reschedule_window_hours' => (int) env('CLINIC_RESCHEDULE_WINDOW_HOURS', 6),
 
-    // What the sign-in screen calls the centre before anybody has signed in. The
-    // centre's own row is the authority everywhere behind the door; this is the one
-    // name a guest page can read without a session, so it is configuration, not code.
-    'name' => env('CLINIC_NAME', 'مركز إتقان لطب الأسنان'),
+    // What a guest page may call the centre before anybody has signed in. The centre's
+    // own row is the authority, and the screens read it from there; this is only the
+    // name a deployment chooses to publish outside the door. Unset is normal: the page
+    // then says "the centre" and nothing else, so no centre's name lives in the code.
+    'name' => env('CLINIC_NAME'),
 ];
