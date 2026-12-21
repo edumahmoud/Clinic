@@ -541,46 +541,19 @@ export function Shell({ children }: { children: React.ReactNode }) {
               <Menu size={19} />
             </button>
 
-            <Link href={isPlatformRole ? "/platform" : "/app"} className="order-2 flex min-w-0 shrink items-center gap-2 lg:order-none">
-              {isPlatformRole ? (
+            {/* The centre's name and mark are not here: they sit centred at the top of the
+                content, where they belong to the page rather than to the toolbar. The
+                header keeps only what it is for - the branch, the search, the bell and the
+                account. */}
+            {isPlatformRole ? (
+              <Link href="/platform" className="order-2 flex min-w-0 shrink items-center gap-2 lg:order-none">
                 <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[11px] font-bold text-[var(--brand-on)]">
                   <ShieldCheck size={14} />
                 </span>
-              ) : (
-                <>
-                  {/* The mark is the logo the centre uploaded. The letters are only what
-                      stands in when there is no logo, or the file will not load. */}
-                  {branding.logoUrl === null ? null : (
-                    <img
-                      src={branding.logoUrl}
-                      alt={branding.name ?? ""}
-                      className="size-7 shrink-0 rounded-lg bg-white object-contain ring-1 ring-black/5"
-                      onError={(event) => {
-                        event.currentTarget.style.display = "none";
-                        const fallback = event.currentTarget.nextElementSibling;
-
-                        if (fallback instanceof HTMLElement) fallback.style.display = "grid";
-                      }}
-                    />
-                  )}
-                  <span
-                    className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[11.5px] font-bold leading-none tracking-[-0.02em] text-[var(--brand-on)]"
-                    style={branding.logoUrl === null ? undefined : { display: "none" }}
-                  >
-                    {/* A centre with no name is still a centre: the box is never empty. */}
-                    {centreMark(branding.name) || "م"}
-                  </span>
-                </>
-              )}
-              <span className="min-w-0 leading-tight">
-                <span className="block truncate text-[13px] font-bold text-[#0b2321]">{branding.name ?? ""}</span>
-                {/* The line the centre wrote about itself. A centre that wrote none has no
-                    line, and the row keeps its height either way. */}
-                {branding.slogan === null ? null : (
-                  <span className="block truncate text-[10px] font-medium text-[#7c8a84] sm:text-[10.5px]">{branding.slogan}</span>
-                )}
-              </span>
-            </Link>
+                <span className="truncate text-[13px] font-bold text-[#0b2321]">إدارة المنصة</span>
+              </Link>
+            ) : null}
+            <span className="order-2 flex-1 lg:order-none" />
 
             {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") && branches.length > 0 ? (
               <div className="hidden items-center gap-1 md:flex">
@@ -701,6 +674,27 @@ export function Shell({ children }: { children: React.ReactNode }) {
             floating in the middle of the screen. `clip` cuts the same overflow without
             creating one, so the page scrolls and the bar stays at the window's edge. */}
         <main className="mx-auto w-full max-w-[1420px] overflow-x-clip px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+          {/* The centre, said once at the top of every screen: its logo, its name and the
+              line it wrote about itself. */}
+          {isPlatformRole ? null : (
+            <Link href="/app" className="mb-6 flex flex-col items-center gap-2 text-center">
+              {branding.logoUrl === null ? (
+                <span className="grid size-12 place-items-center rounded-2xl bg-[var(--brand)] text-[15px] font-bold text-[var(--brand-on)]">
+                  {centreMark(branding.name) || "م"}
+                </span>
+              ) : (
+                <img
+                  src={branding.logoUrl}
+                  alt={branding.name ?? ""}
+                  className="size-12 rounded-2xl bg-white object-contain ring-1 ring-black/5"
+                />
+              )}
+              <p className="text-[17px] font-bold leading-tight tracking-[-0.01em] text-[#0b2321]">{branding.name ?? ""}</p>
+              {branding.slogan === null ? null : (
+                <p className="max-w-[52ch] text-[11.5px] leading-5 text-[#7c8a84]">{branding.slogan}</p>
+              )}
+            </Link>
+          )}
           {/* A number that has not answered is a fact about the account, and it stays on
               the screen until it does. */}
           {!isPlatformRole && !account.phoneVerified ? (

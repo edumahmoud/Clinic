@@ -523,7 +523,7 @@ final class WritePathPersistenceTest extends TestCase
         // visit is collectable. It is written once: a second attempt does not rewrite it.
         $this->patchJson("/api/v1/providers/{$provider}/obligations/{$obligation}/amount", [
             'amount_minor' => 87500,
-        ])->assertOk();
+        ])->assertSuccessful();
 
         $set = DB::table('payment_obligations')->where('id', $obligation)->first(['amount_minor', 'price_minor', 'state']);
 
