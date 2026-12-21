@@ -102,6 +102,12 @@ export default function LoginPage() {
       return;
     }
 
+    if (answer.staff === false) {
+      router.replace("/start");
+
+      return;
+    }
+
     router.replace("/app");
   };
 

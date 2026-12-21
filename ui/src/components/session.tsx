@@ -24,6 +24,8 @@ export interface SignInAnswer {
   reason?: string;
   step?: string | null;
   phone?: string | null;
+  /** Whether the account belongs to a centre; false means its setup is unfinished. */
+  staff?: boolean;
 }
 
 interface SessionValue {
@@ -39,7 +41,7 @@ interface SessionValue {
   switchRole: (role: RoleId) => void;
   setBranch: (id: string) => void;
   logout: () => void;
-  reload: () => Promise<void>;
+  reload: () => Promise<Membership[]>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -73,14 +75,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [role, setRoleState] = useState<RoleId | null>(null);
   const [branchId, setBranchState] = useState("");
 
-  const load = useCallback(async (): Promise<void> => {
+  const load = useCallback(async (): Promise<Membership[]> => {
     const me = await fetch("/api/proxy/auth/me", { cache: "no-store" });
     if (!me.ok) {
       setSignedIn(false);
       setMemberships([]);
       setRoleState(null);
 
-      return;
+      return [];
     }
 
     const answer = (await fetch("/api/proxy/me/memberships", { cache: "no-store" })) as Response;
@@ -94,6 +96,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
       return roleOf(active) ?? current;
     });
+
+    return rows;
   }, []);
 
   useEffect(() => {
@@ -126,9 +130,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
-      await load();
+      const rows = await load();
 
-      return { ok: true };
+      // Staff with no centre yet: the setup is half done, and the centre is the step
+      // that finishes it.
+      return { ok: true, staff: rows.length > 0 };
     },
     [load],
   );

@@ -27,13 +27,22 @@ const ROUTES: Record<string, ScreenKey> = {
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, mounted, signedIn } = useSession();
+  const { profile, mounted, signedIn, memberships } = useSession();
 
   // No session, no dashboard: the API would refuse every call the screens make, so the
   // person is sent to the door instead of being shown a shell full of refusals.
   useEffect(() => {
-    if (mounted && !signedIn) router.replace("/");
-  }, [mounted, signedIn, router]);
+    if (!mounted) return;
+
+    if (!signedIn) {
+      router.replace("/");
+
+      return;
+    }
+
+    // A staff account with no centre has one step left, and it is not this screen.
+    if (memberships.length === 0) router.replace("/start");
+  }, [mounted, signedIn, memberships.length, router]);
 
   const key = ROUTES[pathname];
   const allowed = !key || !profile ? true : canScreen(profile, key);

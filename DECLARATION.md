@@ -105,14 +105,18 @@ account. That is the decision recorded here, and it is why the web has no patien
 and why the API was left alone: `auth/register` is not a patient door and nothing in this
 UI calls it for one.
 
-The refusal is on the server: `POST /api/session` reads the account's memberships and the
-platform grant after a successful sign-in, and an account with neither gets `403
-patient_app_only` and **no session cookie**, whatever the screen does. The sign-in screen
-shows "حساب المريض يُفتح من تطبيق ClinicFlow فقط، لا من الويب."
+The refusal is on the server and it keys on the **role**, not on the absence of a
+membership: `POST /api/session` asks the API whether the account carries a patient profile
+(`GET /me/patient`) and whether it belongs to a centre (`GET /me/memberships`) or holds the
+platform grant. An account that is a patient and nothing else gets `403 patient_app_only`
+and **no session cookie**, whatever the screen does; the sign-in screen says "حساب المريض
+يُفتح من تطبيق ClinicFlow فقط، لا من الويب."
 
-One consequence to know: an account that finished `/setup` and then abandoned `/start` has
-no membership yet, so it cannot sign in at `/` until its centre exists. The session `/setup`
-leaves behind still works, and the operator can finish that centre from there.
+Staff without a centre get in, because they are staff: the administrator who finishes
+`/setup` and leaves before `/start` keeps a usable session, signs in again, and lands on
+`/start` to finish the centre - from the door, and from the panel's own guard if they walk
+straight to `/app`. A doctor who is also a patient of the clinic is staff and gets in, which
+is why the test is the role and not the presence of a patient profile.
 
 ## The server's setup door
 

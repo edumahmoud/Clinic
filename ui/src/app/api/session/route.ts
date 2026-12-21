@@ -115,18 +115,27 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   // The web is the staff's surface. A patient signs in from the ClinicFlow app, and the
   // API keeps serving that app exactly as before; what this route refuses is handing a
-  // patient's session to a browser. The test is what the account can do here: a
-  // membership of a centre, or the platform grant. Anything else is not staff.
-  const memberships = await fetch(`${base()}/api/v1/me/memberships`, {
-    headers: { Accept: 'application/json', authorization: `Bearer ${token}` },
-    cache: 'no-store',
-  })
-    .then(async (answer) => (answer.ok ? ((await answer.json()) as { data?: unknown[] }) : { data: [] }))
-    .catch(() => ({ data: [] }));
+  // patient's session to a browser. The test is the account's role, not the absence of a
+  // membership: an administrator who has not made their centre yet is staff and must get
+  // in, or finishing the setup would lock them out of their own deployment.
+  const [patientProfile, memberships] = await Promise.all([
+    fetch(`${base()}/api/v1/me/patient`, {
+      headers: { Accept: 'application/json', authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+      .then((answer) => answer.ok)
+      .catch(() => false),
+    fetch(`${base()}/api/v1/me/memberships`, {
+      headers: { Accept: 'application/json', authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+      .then(async (answer) => (answer.ok ? ((await answer.json()) as { data?: unknown[] }) : { data: [] }))
+      .catch(() => ({ data: [] })),
+  ]);
 
   const staff = (memberships.data ?? []).length > 0 || payload.user?.platform_admin === true;
 
-  if (!staff) {
+  if (patientProfile && !staff) {
     return NextResponse.json({ ok: false, reason: 'patient_app_only' }, { status: 403 });
   }
 
