@@ -25,7 +25,9 @@ $role = (string) ($argv[5] ?? 'patient');
 $key = (string) ($argv[6] ?? '');
 
 try {
-    $result = (new BookingService)->book($provider, $slot, $patient, $actor, $key, 'api', $role);
+    // The service takes its obligations collaborator from the container; building it
+    // with new would only work while it had no dependencies.
+    $result = $app->make(BookingService::class)->book($provider, $slot, $patient, $actor, $key, 'api', $role);
 
     echo json_encode([
         'status' => $result->status,
