@@ -18,6 +18,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -90,6 +91,19 @@ final class ProviderAppointmentController extends Controller
             403,
             'list_capability_required',
         );
+
+        // A branch the request names is a branch the member must hold the grant in: a
+        // grant made for one branch never reads another's day.
+        if (is_string($branch) && Str::isUuid($branch)) {
+            abort_unless(
+                $isSupervisor
+                || $scopedToSelf
+                || $access->hasCapability($provider, 'operations', $branch)
+                || $access->hasCapability($provider, 'booking', $branch),
+                403,
+                'branch_scope_forbidden',
+            );
+        }
 
         // The list is what the front desk works from, so it carries the names behind
         // the identifiers: a row of UUIDs cannot be read at a counter. The joins are
