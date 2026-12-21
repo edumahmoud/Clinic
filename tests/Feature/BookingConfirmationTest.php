@@ -24,7 +24,7 @@ final class BookingConfirmationTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
-    public function test_a_confirmed_booking_carries_the_confirmation_when_the_switch_is_on(): void
+    public function test_a_new_booking_raises_no_notification(): void
     {
         app()->setLocale('ar');
         config(['clinic.booking_confirmation.enabled' => true]);
@@ -32,39 +32,11 @@ final class BookingConfirmationTest extends TestCase
         $context = $this->context();
         $this->book($context);
 
-        $reference = (string) DB::table('appointments')->value('booking_reference');
-        $payload = $this->bookedPayload();
-
-        $this->assertArrayHasKey('confirmation', $payload);
-
-        /** @var array<string, string|null> $confirmation */
-        $confirmation = $payload['confirmation'];
-
-        $this->assertSame($context['patient_name'], $confirmation['name']);
-        $this->assertSame($context['doctor_name'], $confirmation['doctor']);
-        $this->assertSame($context['branch_name'], $confirmation['branch']);
-        $this->assertSame($reference, $confirmation['reference']);
-        $this->assertSame('250.00 EGP', $confirmation['price']);
-        $this->assertMatchesRegularExpression('/^\d{2}:\d{2}$/', (string) $confirmation['time']);
-        $this->assertNotSame('', (string) $confirmation['day']);
-
-        $text = (string) $confirmation['text'];
-
-        $this->assertStringContainsString(__('app.confirmation.title'), $text);
-        $this->assertStringContainsString(__('app.confirmation.name').': '.$context['patient_name'], $text);
-        $this->assertStringContainsString(__('app.confirmation.reference').': '.$reference, $text);
-        $this->assertStringContainsString(__('app.confirmation.price').': 250.00 EGP', $text);
-    }
-
-    public function test_nothing_is_written_while_the_switch_is_off(): void
-    {
-        app()->setLocale('ar');
-        config(['clinic.booking_confirmation.enabled' => false]);
-
-        $context = $this->context();
-        $this->book($context);
-
-        $this->assertArrayNotHasKey('confirmation', $this->bookedPayload());
+        // The rule: a new booking says nothing. The confirmation is the desk's
+        // conversation, and the outbox carries transitions, not creations - so a
+        // booking writes no event and nobody is told behind the patient's back.
+        $this->assertSame(0, DB::table('outbox_events')->where('event_type', 'appointment.booked')->count());
+        $this->assertSame(0, DB::table('notifications')->count());
     }
 
     public function test_the_whatsapp_link_carries_an_international_number_and_the_message(): void
@@ -103,24 +75,6 @@ final class BookingConfirmationTest extends TestCase
         );
 
         $this->assertTrue($result->isSuccess());
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function bookedPayload(): array
-    {
-        $payload = DB::table('outbox_events')
-            ->where('event_type', 'appointment.booked')
-            ->orderByDesc('created_at')
-            ->value('payload');
-
-        $this->assertIsString($payload);
-
-        /** @var array<string, mixed> $decoded */
-        $decoded = json_decode((string) $payload, true, 512, JSON_THROW_ON_ERROR);
-
-        return $decoded;
     }
 
     /**

@@ -41,14 +41,19 @@ final class PaymentBeforeVisitTest extends TestCase
 
         // The doctor cannot start on money the clinic has not taken, and the refusal
         // leaves the visit where it was rather than moving it and reporting a problem.
+        // Arriving the patient is the desk's; starting is the visit's own doctor's.
+        $this->actingAsDoctor($context['doctor']);
+
         $this->postJson($base.'/start')
             ->assertStatus(409)
             ->assertJsonPath('reason', 'payment_not_collected');
 
         $this->assertSame('checked_in', (string) DB::table('appointments')->where('id', $appointment)->value('status'));
 
+        $this->actingAsMember($context, ['operations', 'finance']);
         $this->pay($context, $appointment);
 
+        $this->actingAsDoctor($context['doctor']);
         $this->postJson($base.'/start')->assertOk()->assertJsonPath('status', 'in_progress');
         $this->postJson($base.'/complete')->assertOk()->assertJsonPath('status', 'completed');
     }
@@ -65,7 +70,10 @@ final class PaymentBeforeVisitTest extends TestCase
         $this->postJson($base.'/check-in')->assertOk();
         $this->pay($context, $appointment);
 
-        // Paid is not started: the close belongs to the end of a visit that ran.
+        // Paid is not started: the close belongs to the end of a visit that ran, and it
+        // is the visit's own doctor who asks for it.
+        $this->actingAsDoctor($context['doctor']);
+
         $this->postJson($base.'/complete')
             ->assertStatus(409)
             ->assertJsonPath('reason', 'transition_not_allowed');
@@ -256,6 +264,10 @@ final class PaymentBeforeVisitTest extends TestCase
             ->assertJsonPath('replayed', true);
 
         $this->assertSame(1, DB::table('payment_transactions')->where('obligation_id', $obligation)->count());
+
+        // The money is in, so the visit may start - and the person who starts it is the
+        // visit's own doctor, not the desk that took the money.
+        $this->actingAsDoctor($context['doctor']);
 
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$appointment.'/start')
             ->assertOk()

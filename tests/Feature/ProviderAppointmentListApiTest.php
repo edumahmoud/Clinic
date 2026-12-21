@@ -167,7 +167,9 @@ final class ProviderAppointmentListApiTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonCount(1, 'data');
-        $response->assertJsonPath('data.0.doctor_profile_id', $context['doctor']);
+        // The row carries the doctor's name; the profile id stays server-side, so the
+        // row the doctor reads is the doctor's own by its name.
+        $response->assertJsonPath('data.0.doctor_name', 'Dr Fixture');
         // The two flags a doctor acts on ride on the same row as the desk's.
         $response->assertJsonPath('data.0.can_confirm', true);
         $response->assertJsonPath('data.0.ready_to_start', false);

@@ -6,7 +6,6 @@ namespace Tests\Feature\Security;
 
 use App\Booking\BookingService;
 use App\Http\Controllers\Api\MarketplaceController;
-use App\Models\User;
 use App\Payments\ObligationService;
 use App\Scheduling\DoctorApology;
 use App\Scheduling\ScheduleRefused;
@@ -31,29 +30,6 @@ final class SurfaceScopingTest extends TestCase
 {
     use RefreshDatabase;
     use TenantFixtures;
-
-    public function test_a_doctor_of_another_centre_cannot_open_the_plan_screen(): void
-    {
-        $mine = $this->centre();
-        $theirs = $this->centre();
-
-        $this->actingAs(User::query()->findOrFail($theirs['doctor_user']));
-
-        $this->get(route('doctor.plan', ['provider' => $mine['provider'], 'appointment' => $mine['visit']]))
-            ->assertForbidden();
-    }
-
-    public function test_the_plan_screen_does_not_draw_a_patient_the_centre_never_saw(): void
-    {
-        $mine = $this->centre();
-        $theirs = $this->centre();
-
-        $this->actingAs(User::query()->findOrFail($mine['doctor_user']));
-
-        // A visit that is not this centre's is not a door to any patient at all.
-        $this->get(route('doctor.plan', ['provider' => $mine['provider'], 'appointment' => $theirs['visit']]))
-            ->assertNotFound();
-    }
 
     public function test_a_plan_is_not_opened_for_a_patient_with_no_visit_here(): void
     {

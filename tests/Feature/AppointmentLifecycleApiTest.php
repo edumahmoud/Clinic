@@ -185,6 +185,10 @@ final class AppointmentLifecycleApiTest extends TestCase
 
         $this->postJson($base.'/check-in')->assertOk()->assertJsonPath('status', 'checked_in');
 
+        // Arriving the patient is the desk's work; starting and completing the visit are
+        // the visit's own doctor's, so the doctor is the one asking from here on.
+        $this->actingAsDoctor($context);
+
         // A visit cannot be completed before it starts.
         $this->postJson($base.'/complete')->assertStatus(409)->assertJsonPath('reason', 'transition_not_allowed');
 
@@ -244,6 +248,16 @@ final class AppointmentLifecycleApiTest extends TestCase
         $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$past.'/no-show', ['reason' => 'did not arrive'])
             ->assertOk()
             ->assertJsonPath('status', 'no_show');
+    }
+
+    /**
+     * The visit's own doctor, signed in.
+     *
+     * @param  array<string, string>  $context
+     */
+    private function actingAsDoctor(array $context): void
+    {
+        $this->authenticate((string) DB::table('doctor_profiles')->where('id', $context['doctor'])->value('user_id'));
     }
 
     private function obligationFor(string $appointmentId): string

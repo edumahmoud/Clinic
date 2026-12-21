@@ -39,16 +39,12 @@ final class TreatmentPlans
             throw new InvalidArgumentException('patient_not_found');
         }
 
-        // A plan is opened on a patient the centre has actually seen. Without this an
-        // id typed by hand opens a plan, and a charge, for someone who never came.
-        $seen = DB::table('appointments')
-            ->where('provider_id', $providerId)
-            ->where('patient_id', $patientId)
-            ->exists();
-
-        if (! $seen) {
-            throw new InvalidArgumentException('patient_not_on_provider');
-        }
+        // A plan is a decision about a patient this centre is treating. Without a visit
+        // here it is a plan for a stranger, and the obligation it carries would show as
+        // debt in an app for someone who never walked in. A cancelled visit is not a
+        // relationship: the patient decided not to come, and a plan built on it would be
+        // a plan for a visit that never happened.
+        $this->assertPatientIsTreatedHere($providerId, $patientId);
 
         if ($branchId !== null) {
             $branchExists = DB::table('branches')
@@ -103,15 +99,9 @@ final class TreatmentPlans
             throw new InvalidArgumentException('plan_closed');
         }
 
-        // The same rule as opening one: the patient has been seen here.
-        $seen = DB::table('appointments')
-            ->where('provider_id', $providerId)
-            ->where('patient_id', (string) $plan['patient_id'])
-            ->exists();
-
-        if (! $seen) {
-            throw new InvalidArgumentException('patient_not_on_provider');
-        }
+        // The same rule as opening one: the patient has been treated here, and a
+        // cancelled visit is not treatment.
+        $this->assertPatientIsTreatedHere($providerId, (string) $plan['patient_id']);
 
         $serviceRow = DB::table('provider_services')
             ->where('provider_id', $providerId)
@@ -333,5 +323,21 @@ final class TreatmentPlans
             ->where('provider_id', $providerId)
             ->where('id', $appointmentId)
             ->update(['plan_item_id' => $planItemId, 'updated_at' => now()]);
+    }
+
+    /**
+     * A patient this centre is treating, which a cancelled visit does not make.
+     */
+    private function assertPatientIsTreatedHere(string $providerId, string $patientId): void
+    {
+        $treated = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('patient_id', $patientId)
+            ->where('status', 'not like', 'cancelled_by_%')
+            ->exists();
+
+        if (! $treated) {
+            throw new InvalidArgumentException('patient_not_treated_here');
+        }
     }
 }
