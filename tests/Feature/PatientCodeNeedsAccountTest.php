@@ -65,7 +65,7 @@ final class PatientCodeNeedsAccountTest extends TestCase
         $this->assertNotSame('errors.patient.phone_not_registered', $arabic);
         $this->assertNotSame('errors.patient.phone_not_registered', $english);
         $this->assertNotSame($arabic, $english);
-        $this->assertSame('الرقم ده مش مسجل. سجّل الأول.', $arabic);
+        $this->assertSame('هذا الرقم غير مسجل. سجّل حسابك أولًا.', $arabic);
     }
 
     public function test_a_registered_number_still_gets_its_code_and_signs_in(): void
