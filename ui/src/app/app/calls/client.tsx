@@ -48,6 +48,8 @@ export default function CallsPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [tab, setTab] = useState<TabKey>("queue");
 
+  // The capabilities the list names are the API's own strings; the profile holds the
+  // same set, so the check is a membership test rather than a typed capability call.
   const mayAct = CALL_CLAIM_CAPABILITIES.some((one) => profile?.capabilities.includes(one) === true);
 
   // Reception reads this screen and does not work it: one list, today's confirmed visits,

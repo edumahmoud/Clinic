@@ -56,93 +56,30 @@ export interface NavItem {
   group: "main" | "clinical" | "admin" | "personal";
 }
 
-export const NAV_ITEMS: NavItem[] = [
-  { key: "dashboard", label: "الرئيسية", href: "/app", group: "main" },
-  { key: "book", label: "حجز موعد", href: "/app/book", group: "main" },
-  { key: "calls", label: "مكالمات اليوم", href: "/app/calls", group: "main" },
-  { key: "desk", label: "مكتب الاستقبال", href: "/app/desk", group: "main" },
-  { key: "appointments", label: "المواعيد", href: "/app/appointments", group: "main" },
-  { key: "patients", label: "المرضى", href: "/app/patients", group: "main" },
-  { key: "records", label: "السجلات الطبية", href: "/app/records", group: "clinical" },
-  { key: "doctors", label: "الأطباء", href: "/app/doctors", group: "clinical" },
-  { key: "schedule", label: "الجدول الأسبوعي", href: "/app/schedule", group: "clinical" },
-  { key: "services", label: "الخدمات والأسعار", href: "/app/services", group: "clinical" },
-  { key: "finance", label: "المالية والتحصيل", href: "/app/finance", group: "admin" },
-  { key: "reports", label: "التقارير", href: "/app/reports", group: "admin" },
-  { key: "team", label: "فريق العمل", href: "/app/team", group: "admin" },
-  { key: "settings", label: "إعدادات المركز", href: "/app/settings", group: "admin" },
-  { key: "notifications", label: "الإشعارات", href: "/app/notifications", group: "personal" },
-  { key: "account", label: "حسابي", href: "/app/account", group: "personal" },
-];
+import {
+  CALL_CLAIM_CAPABILITIES as CALL_CLAIM_CAPABILITIES_RULE,
+  CALL_VIEW_CAPABILITIES as CALL_VIEW_CAPABILITIES_RULE,
+  canCapability as canCapabilityRule,
+  canScreen as canScreenRule,
+  visibleNav as visibleNavRule,
+} from "./nav.js";
 
-/**
- * Who works the call centre's screen, and who may act on a call.
- *
- * The screen is read by the call centre and by reception, and worked by the call centre
- * alone: `operations` opens the screen on reception's one list (today's confirmed and
- * unconfirmed visits, read-only), and `booking` is what shows the three tabs and allows a
- * claim and a decision. Adding `operations` to CALL_CLAIM_CAPABILITIES would let the desk
- * act as well; nothing else on the screen names a capability.
- */
-export const CALL_VIEW_CAPABILITIES: Capability[] = ["booking", "operations"];
-export const CALL_CLAIM_CAPABILITIES: Capability[] = ["booking"];
+export const CALL_VIEW_CAPABILITIES: Capability[] = CALL_VIEW_CAPABILITIES_RULE as Capability[];
+export const CALL_CLAIM_CAPABILITIES: Capability[] = CALL_CLAIM_CAPABILITIES_RULE as Capability[];
 
-export function canCapability(profile: RoleProfile, capability: Capability): boolean {
-  if (profile.roles.includes("provider_supervisor")) return true;
-  return profile.capabilities.includes(capability);
+export interface NavItem {
+  key: ScreenKey;
+  label: string;
+  href: string;
+  group: "main" | "clinical" | "admin" | "personal";
 }
 
-export function canScreen(profile: RoleProfile, screen: ScreenKey): boolean {
-  if (profile.patient || profile.platform) return false;
+export const canCapability = (profile: RoleProfile, capability: Capability): boolean =>
+  canCapabilityRule(profile, capability);
 
-  const supervisor = profile.roles.includes("provider_supervisor");
+export const canScreen = (profile: RoleProfile, screen: ScreenKey): boolean => canScreenRule(profile, screen);
 
-  switch (screen) {
-    case "dashboard":
-    case "notifications":
-    case "account":
-      return true;
-    // Booking for a patient is the one grant that is not a role: the desk's role and
-    // the phone line's role are the same role, so the screen follows the capability.
-    case "book":
-      return profile.capabilities.includes("booking");
-    case "calls":
-      return CALL_VIEW_CAPABILITIES.some((one) => profile.capabilities.includes(one));
-    case "desk":
-      return supervisor || canCapability(profile, "operations");
-    case "appointments":
-      return supervisor || canCapability(profile, "operations") || canCapability(profile, "clinical");
-    case "patients":
-      return supervisor || canCapability(profile, "operations") || canCapability(profile, "clinical");
-    case "records":
-      return supervisor || canCapability(profile, "clinical");
-    case "doctors":
-      return supervisor || canCapability(profile, "clinical") || canCapability(profile, "operations");
-    case "schedule":
-      return supervisor || canCapability(profile, "clinical") || canCapability(profile, "operations");
-    case "services":
-      return (
-        supervisor ||
-        canCapability(profile, "staff") ||
-        canCapability(profile, "clinical") ||
-        canCapability(profile, "operations")
-      );
-    case "finance":
-    case "reports":
-      return (
-        supervisor ||
-        profile.roles.includes("accountant") ||
-        canCapability(profile, "reports") ||
-        canCapability(profile, "finance")
-      );
-    case "team":
-      return supervisor || canCapability(profile, "staff");
-    case "settings":
-      return supervisor || canCapability(profile, "staff");
-    default:
-      return false;
-  }
-}
+export const visibleNav = (profile: RoleProfile): NavItem[] => visibleNavRule(profile) as NavItem[];
 
 export function isReadOnlyScreen(profile: RoleProfile, screen: ScreenKey): boolean {
   if (profile.roles.includes("provider_supervisor")) return false;
@@ -152,10 +89,6 @@ export function isReadOnlyScreen(profile: RoleProfile, screen: ScreenKey): boole
     return screen === "services" || screen === "doctors" || screen === "schedule";
   }
   return false;
-}
-
-export function visibleNav(profile: RoleProfile): NavItem[] {
-  return NAV_ITEMS.filter((item) => canScreen(profile, item.key));
 }
 
 export function canTransition(profile: RoleProfile): boolean {

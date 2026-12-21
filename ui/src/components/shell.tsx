@@ -349,6 +349,29 @@ export function Shell({ children }: { children: React.ReactNode }) {
           platform ? "accent-violet" : ""
         }`}
       >
+        {isPlatformRole ? null : (
+          // The centre says who it is at the top of the sidebar: its mark, its name and
+          // the line it wrote about itself, centred as one block. The header is a toolbar
+          // and carries none of it.
+          <div className="mb-4 flex flex-col items-center gap-2 border-b border-white/10 pb-4 text-center">
+          {branding.logoUrl === null ? (
+            <span className="grid size-12 place-items-center rounded-2xl bg-white/[.12] text-[15px] font-bold text-white">
+              {centreMark(branding.name) || "م"}
+            </span>
+          ) : (
+            <img
+              src={branding.logoUrl}
+              alt={branding.name ?? ""}
+              className="size-12 rounded-2xl bg-white object-contain p-1"
+            />
+          )}
+          {branding.slogan === null ? null : (
+            <p className="max-w-[22ch] text-[10.5px] leading-4 text-[#9dbcb5]">{branding.slogan}</p>
+          )}
+        </div>
+
+        )}
+
         <nav className="mt-1 flex-1">
           {isPlatformRole ? (
             <div className="space-y-1">
@@ -674,27 +697,6 @@ export function Shell({ children }: { children: React.ReactNode }) {
             floating in the middle of the screen. `clip` cuts the same overflow without
             creating one, so the page scrolls and the bar stays at the window's edge. */}
         <main className="mx-auto w-full max-w-[1420px] overflow-x-clip px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-          {/* The centre, said once at the top of every screen: its logo, its name and the
-              line it wrote about itself. */}
-          {isPlatformRole ? null : (
-            <Link href="/app" className="mb-6 flex flex-col items-center gap-2 text-center">
-              {branding.logoUrl === null ? (
-                <span className="grid size-12 place-items-center rounded-2xl bg-[var(--brand)] text-[15px] font-bold text-[var(--brand-on)]">
-                  {centreMark(branding.name) || "م"}
-                </span>
-              ) : (
-                <img
-                  src={branding.logoUrl}
-                  alt={branding.name ?? ""}
-                  className="size-12 rounded-2xl bg-white object-contain ring-1 ring-black/5"
-                />
-              )}
-              <p className="text-[17px] font-bold leading-tight tracking-[-0.01em] text-[#0b2321]">{branding.name ?? ""}</p>
-              {branding.slogan === null ? null : (
-                <p className="max-w-[52ch] text-[11.5px] leading-5 text-[#7c8a84]">{branding.slogan}</p>
-              )}
-            </Link>
-          )}
           {/* A number that has not answered is a fact about the account, and it stays on
               the screen until it does. */}
           {!isPlatformRole && !account.phoneVerified ? (
