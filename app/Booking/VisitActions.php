@@ -22,28 +22,38 @@ final class VisitActions
     /**
      * @param  array<string, mixed>  $row  the visit row: status, branch_id, starts_at
      * @param  array{obligation_id: string|null, amount_due_minor: int, collected: bool}  $money
+     * @param  array{doctor_profile_id: string|null}  $actor  the caller's own doctor profile, if any
      * @return array<string, bool>
      */
-    public static function forRow(array $row, ProviderAccess $access, string $providerId, array $money): array
+    public static function forRow(array $row, ProviderAccess $access, string $providerId, array $money, array $actor): array
     {
         $branchId = $row['branch_id'] === null ? null : (string) $row['branch_id'];
         $status = (string) $row['status'];
 
-        // G-06 guards the four transition routes: with the gate closed none of them
+        // G-06 guards the transition routes: with the gate closed none of them
         // answers, so none of them may be offered.
-        $operations = FeatureGate::enabled('G-06')
+        $gate = FeatureGate::enabled('G-06');
+
+        // The desk arrives a patient and records a no-show. Nothing else: starting and
+        // completing a visit are the visit's own doctor's decisions, and the money is
+        // finance's, so a capability the caller does not hold never becomes a button.
+        $desk = $gate
             && $access->mayActOnBranch($providerId, 'operations', $branchId);
+
+        $ownDoctor = $gate
+            && $actor['doctor_profile_id'] !== null
+            && $actor['doctor_profile_id'] === (string) $row['doctor_profile_id'];
 
         $finance = $access->mayActOnBranch($providerId, 'finance', $branchId);
 
         return [
-            'check_in' => $operations && AppointmentTransitions::target('check-in', $status) !== null,
+            'check_in' => $desk && AppointmentTransitions::target('check-in', $status) !== null,
             // Collection first: a visit starts only once the ledger says it is paid.
-            'start' => $operations
+            'start' => $ownDoctor
                 && $money['collected']
                 && AppointmentTransitions::target('start', $status) !== null,
-            'complete' => $operations && AppointmentTransitions::target('complete', $status) !== null,
-            'no_show' => $operations
+            'complete' => $ownDoctor && AppointmentTransitions::target('complete', $status) !== null,
+            'no_show' => $desk
                 && AppointmentTransitions::target('no-show', $status) !== null
                 && self::pastGrace($row),
             'collect' => $finance && $money['amount_due_minor'] > 0,

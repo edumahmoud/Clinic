@@ -74,6 +74,8 @@ final class ProviderAppointmentController extends Controller
             ->orderBy('a.starts_at')
             ->paginate($perPage);
 
+        $actor = $this->actor($request);
+
         // The money side of the page, in two queries rather than two per row.
         $money = $this->moneyFor($provider, array_map(
             static fn (object $row): string => (string) $row->id,
@@ -87,6 +89,7 @@ final class ProviderAppointmentController extends Controller
                     $access,
                     $provider,
                     $money,
+                    $actor,
                 ),
                 $page->items(),
             ),
@@ -170,6 +173,7 @@ final class ProviderAppointmentController extends Controller
                 new ProviderAccess((string) $user->id),
                 $provider,
                 $money,
+                $this->actor($request),
             ),
         ]);
     }
@@ -226,6 +230,25 @@ final class ProviderAppointmentController extends Controller
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
+    /**
+     * The caller's own doctor profile, when they have one.
+     *
+     * A visit is started and completed by its own doctor, so the row needs to know
+     * whether the caller is that doctor - the profile id, never a role name.
+     *
+     * @return array{doctor_profile_id: string|null}
+     */
+    private function actor(Request $request): array
+    {
+        $user = $this->user($request);
+
+        $profileId = DB::table('doctor_profiles')
+            ->where('user_id', (string) $user->id)
+            ->value('id');
+
+        return ['doctor_profile_id' => is_string($profileId) ? $profileId : null];
+    }
+
     /**
      * The money side of a page of visits.
      *
@@ -312,7 +335,7 @@ final class ProviderAppointmentController extends Controller
      * @param  array<string, array{obligation_id: string|null, amount_due_minor: int, collected: bool}>  $money
      * @return array<string, mixed>
      */
-    private function present(array $row, ProviderAccess $access, string $providerId, array $money): array
+    private function present(array $row, ProviderAccess $access, string $providerId, array $money, array $actor): array
     {
         $visitMoney = $money[(string) $row['id']] ?? [
             'obligation_id' => null,
@@ -353,7 +376,7 @@ final class ProviderAppointmentController extends Controller
             'obligation_id' => $visitMoney['obligation_id'],
             'amount_due_minor' => $visitMoney['amount_due_minor'],
             // The client renders actions from this answer, never from a role name.
-            'can' => VisitActions::forRow($row, $access, $providerId, $visitMoney),
+            'can' => VisitActions::forRow($row, $access, $providerId, $visitMoney, $actor),
         ];
     }
 
