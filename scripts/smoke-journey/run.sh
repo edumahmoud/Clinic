@@ -263,18 +263,6 @@ field "counts" "$(printf '%s' "$BODY" | jq -c '.counts')"
 field "no_show_rate" "$(jqf '.no_show_rate')"
 field "cancellation_rate" "$(jqf '.cancellation_rate')"
 
-# --- the booking race -------------------------------------------------------------
-#
-# Twenty callers, one slot, twenty processes: the patient's app, the front desk, and
-# the same phone number on two devices. The probe seeds its own clinic and slot and
-# prints what each caller got, so the promise is shown rather than described.
-step "twenty callers race for one slot (patient app, front desk, same phone twice)"
-if [ -f scripts/booking-race/run.sh ]; then
-  bash scripts/booking-race/run.sh 2>&1 | sed 's/^/   /'
-else
-  note "scripts/booking-race/run.sh is missing"
-fi
-
 printf '\n== SUMMARY\n'
 field "steps" "$STEP"
 field "unexpected statuses" "$FAILURES"

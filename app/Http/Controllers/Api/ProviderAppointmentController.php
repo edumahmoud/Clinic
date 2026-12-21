@@ -95,6 +95,8 @@ final class ProviderAppointmentController extends Controller
             ->orderBy('a.starts_at')
             ->paginate($perPage);
 
+        $actor = $this->actor($request);
+
         // The money side of the page, in two queries rather than two per row.
         $money = $this->moneyFor($provider, array_map(
             static fn (object $row): string => (string) $row->id,

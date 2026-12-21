@@ -33,6 +33,33 @@ final class CurrentClinic
     }
 
     /**
+    /**
+     * What this centre is called.
+     *
+     * The centre's own row is the authority: the platform settings write it, and every
+     * screen that names the centre reads it here. A deployment that publishes a name
+     * outside the door may configure one, and a centre with neither says "the centre"
+     * rather than a name the code invented.
+     */
+    public static function displayName(): string
+    {
+        $id = self::providerId() ?? DB::table('providers')->orderBy('created_at')->value('id');
+        $name = is_string($id) ? DB::table('providers')->where('id', $id)->value('display_name') : null;
+
+        if (is_string($name) && trim($name) !== '') {
+            return trim($name);
+        }
+
+        $configured = config('clinic.name');
+
+        if (is_string($configured) && trim($configured) !== '') {
+            return trim($configured);
+        }
+
+        return (string) __('app.centre.unnamed');
+    }
+
+    /**
      * Where a person starts, as a URL the API can hand a client.
      *
      * The clinic screens are the Next app's now, so the only start this deployment owns

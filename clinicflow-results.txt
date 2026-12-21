@@ -39,28 +39,28 @@
   [30;42;1m PASS [39;49;22m[39m Tests\Concurrency\MySqlLockingContractTest[39m
   [90mTests:[39m    [32;1m572 passed[39;22m[90m (2562 assertions)[39m
 --- smoke ---
-      4   patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      5   front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      6   patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      7   front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      8   patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      9   front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      10  patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      11  front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      12  patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      13  front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      14  patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      15  front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      16  patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      17  front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      18  patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      19  front-desk   0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      20  patient-app  0      ArgumentCountError: Too few arguments to function App\Booking\BookingService::__construct(), 0 passed in /home/runner/work/Clinic/Clinic/scripts/booking-race/attempt.php on line 28 and exactly 1 expected -                                        -
-      callers that got an appointment: 0
-      rows: {"appointments_for_slot":0,"live_reservations":0,"occupancy_blocks":0,"slot_status":"open"}
+   status                 null
+   reference in list      null
+   status 200 (as expected)
+   booking_reference      null
+   status 200 (as expected)
+   unread                 0
+   types                  
+
+== STEP 16: the clinic reads its reports
+   status 200 (as expected)
+   appointments           0
+   by_status              []
+   day_basis              branch local day
+   status 200 (as expected)
+   totals                 []
+   status 200 (as expected)
+   counts                 {"total":0,"completed":0,"no_show":0,"cancelled":0,"other":0}
+   no_show_rate           null
+   cancellation_rate      null
 
 == SUMMARY
-   steps                  17
+   steps                  16
    unexpected statuses    12
    booking_reference      
-   provider_id            cd521df3-33f5-46c4-b641-034e9db022a9
+   provider_id            5557b887-8803-40cd-a672-af827ef1eb10

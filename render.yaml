@@ -1,0 +1,71 @@
+# ClinicFlow — the demo deployment on Render's free plan.
+#
+# Free web service, Docker build from this repository, MySQL 8 database hosted
+# outside Render (Render's free database is Postgres and this app is MySQL-only).
+# Nothing secret lives here: APP_KEY and DB_PASSWORD are marked `sync: false`, so
+# Render asks for them when the blueprint is created and keeps them in the
+# dashboard. The demo carries only seeded, invented data.
+services:
+  - type: web
+    name: clinicflow-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: ClinicFlow
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_TIMEZONE
+        value: Africa/Cairo
+      - key: APP_LOCALE
+        value: ar
+      - key: APP_FALLBACK_LOCALE
+        value: en
+      - key: APP_URL
+        value: https://clinicflow-demo.onrender.com
+      - key: APP_KEY
+        sync: false
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: DB_CONNECTION
+        value: mysql
+      - key: DB_HOST
+        value: sql.freedb.tech
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_DATABASE
+        value: freedb_LtfdFAMg
+      - key: DB_USERNAME
+        value: u_5kAaJw
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_CHARSET
+        value: utf8mb4
+      - key: DB_COLLATION
+        value: utf8mb4_0900_ai_ci
+      - key: DB_TIMEZONE
+        value: "+00:00"
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: TRUSTED_PROXIES
+        value: 10.0.0.0/8
+      # Demo gates: clinical entry and booking transitions open so the mobile app
+      # has a working flow. Payments (G-01), commission (G-02), record sharing
+      # (G-03), dependents (G-04) and capacity claims (G-07) stay closed.
+      - key: GATE_G05_CLINICAL_GOVERNANCE
+        value: "true"
+      - key: GATE_G06_BOOKING_TRANSITIONS
+        value: "true"
