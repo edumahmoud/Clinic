@@ -65,6 +65,12 @@ the capabilities the API returned, so a screen the API would refuse is not offer
 3. **Everything but the door is demo data.** The screens are laid out and permission-
    checked, but the rows are the z.ai fixtures.
 
+Money on the home screen follows one rule: what was **collected** comes from the
+provider's revenue report (the ledger finance reads), and what is **still owed** comes from
+the visit's own `amount_due_minor`. The screen never subtracts one from the other: the API
+reports a remaining amount of zero for a paid visit, a voided charge and a visit that was
+never billed alike, so a row with nothing due says "لا مستحق" rather than "مدفوع".
+
 The home screen's collect dialog used to answer "تم تسجيل الدفعة" with a receipt number
 the server never issued. Money is the finance screen's work, so the dialog now shows what
 the visit owes and sends the desk to finance; nothing is recorded from it.
