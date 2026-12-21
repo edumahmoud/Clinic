@@ -117,11 +117,22 @@ final class Outbox
         string $patientUserId,
         string $startsAt,
     ): void {
+        $visit = DB::table('appointments as a')
+            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->where('a.id', $appointmentId)
+            ->first(['pt.display_name as patient_name', 'b.timezone as branch_timezone']);
+
         self::record(
             self::NEEDS_RESCHEDULE,
             'appointment',
             $appointmentId,
-            ['starts_at' => $startsAt],
+            [
+                'appointment_id' => $appointmentId,
+                'starts_at' => $startsAt,
+                'patient_name' => $visit->patient_name ?? null,
+                'branch_timezone' => $visit->branch_timezone ?? null,
+            ],
             [$patientUserId],
             $providerId,
         );
@@ -140,10 +151,27 @@ final class Outbox
             return;
         }
 
-        $appointment = DB::table('appointments')
-            ->where('provider_id', $providerId)
-            ->where('id', $appointmentId)
-            ->first();
+        // The names come with the row: a notification that carries only ids forces every
+        // screen to either invent a sentence out of them or print the key, and the desk
+        // reads this list at a glance between two patients.
+        $appointment = DB::table('appointments as a')
+            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+            ->leftJoin('doctor_profiles as dp', 'dp.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'dp.user_id')
+            ->leftJoin('branches as b', 'b.id', '=', 'a.branch_id')
+            ->leftJoin('doctor_service_branches as o', 'o.id', '=', 'a.offering_id')
+            ->leftJoin('provider_services as s', 's.id', '=', 'o.provider_service_id')
+            ->where('a.provider_id', $providerId)
+            ->where('a.id', $appointmentId)
+            ->first([
+                'a.*',
+                'pt.display_name as patient_name',
+                'du.name as doctor_name',
+                'b.name as branch_name',
+                'b.timezone as branch_timezone',
+                's.name_ar as service_name_ar',
+                's.name_en as service_name_en',
+            ]);
 
         if ($appointment === null) {
             return;
@@ -171,6 +199,12 @@ final class Outbox
             'branch_id' => $row['branch_id'] ?? null,
             'doctor_profile_id' => $row['doctor_profile_id'] ?? null,
             'actor_role' => $actorRole,
+            // What the sentence needs to name the visit instead of the id.
+            'patient_name' => $row['patient_name'] ?? null,
+            'doctor_name' => $row['doctor_name'] ?? null,
+            'service_name' => $row['service_name_ar'] ?? $row['service_name_en'] ?? null,
+            'branch_name' => $row['branch_name'] ?? null,
+            'branch_timezone' => $row['branch_timezone'] ?? null,
         ];
 
         // A confirmed booking carries the words the patient is sent, in the same event

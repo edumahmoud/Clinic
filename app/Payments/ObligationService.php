@@ -321,11 +321,16 @@ final class ObligationService
             return;
         }
 
-        $patientId = DB::table('appointments')->where('id', $appointmentId)->value('patient_id');
+        $visit = DB::table('appointments as a')
+            ->leftJoin('patients as pt', 'pt.id', '=', 'a.patient_id')
+            ->where('a.id', $appointmentId)
+            ->first(['a.patient_id', 'pt.display_name as patient_name']);
 
-        if ($patientId === null) {
+        if ($visit === null || $visit->patient_id === null) {
             return;
         }
+
+        $patientId = (string) $visit->patient_id;
 
         Outbox::record(
             $type === self::REFUND ? Outbox::PAYMENT_REFUNDED : Outbox::PAYMENT_RECORDED,
@@ -337,6 +342,7 @@ final class ObligationService
                 'amount_minor' => $amountMinor,
                 'currency' => $obligation['currency'] ?? null,
                 'state' => $state,
+                'patient_name' => $visit->patient_name,
             ],
             [Recipients::patientUser((string) $patientId)],
             $providerId,

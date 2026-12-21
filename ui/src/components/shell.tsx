@@ -45,6 +45,7 @@ import {
 } from "@/lib/permissions";
 import type { Capability, RoleId } from "@/lib/types";
 import { branchName, useSession } from "@/components/session";
+import { notificationText } from "@/lib/labels";
 import { centreMark, initials, setActiveCurrency } from "@/lib/format";
 import { brandVariables } from "@/lib/palette";
 import { sessionGate } from "@/lib/gate";
@@ -698,19 +699,24 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       <span className="text-[11px] text-[#8b9690]">{unread} غير مقروء</span>
                     </div>
                     <div className="max-h-[300px] space-y-1 overflow-y-auto">
-                      {inbox.items.slice(0, 4).map((item) => (
-                        <div key={item.id} className="rounded-xl p-2.5 transition hover:bg-[#f5f8f5]">
-                          <div className="flex items-start gap-2.5">
-                            <span className={`mt-1 size-2 shrink-0 rounded-full ${item.readAt === null ? "bg-[var(--brand)]" : "bg-[#dfe6e0]"}`} />
-                            <div className="min-w-0">
-                              <p className="text-[12.5px] font-bold text-[#26332e]">{item.eventType}</p>
-                              <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-4 text-[#77837d]">
-                                {new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(item.createdAt.replace(" ", "T")))}
-                              </p>
+                      {inbox.items.slice(0, 4).map((item) => {
+                        const words = notificationText(item.eventType, item.payload);
+
+                        return (
+                          <div key={item.id} className="rounded-xl p-2.5 transition hover:bg-[#f5f8f5]">
+                            <div className="flex items-start gap-2.5">
+                              <span className={`mt-1 size-2 shrink-0 rounded-full ${item.readAt === null ? "bg-[var(--brand)]" : "bg-[#dfe6e0]"}`} />
+                              <div className="min-w-0">
+                                <p className="text-[12.5px] font-bold text-[#26332e]">{words.title}</p>
+                                <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-4 text-[#77837d]">{words.body}</p>
+                                <p className="mt-1 text-[10.5px] text-[#9aa59f]">
+                                  {new Intl.DateTimeFormat("ar-EG", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(item.createdAt.replace(" ", "T")))}
+                                </p>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                       {inbox.items.length === 0 ? <p className="px-3 py-4 text-center text-[11.5px] text-[#8b9690]">لا إشعارات.</p> : null}
                     </div>
                     <Link href="/app/notifications" className="mt-1 block rounded-xl bg-[#f0f6f2] py-2 text-center text-[12px] font-bold text-[var(--brand)]">

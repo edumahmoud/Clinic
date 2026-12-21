@@ -4,15 +4,13 @@ import { Bell, BellOff, CheckCheck } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, PageHeader, ToneBadge } from "@/components/ui";
 import { useInbox, useNotificationPreferences, type Preference } from "@/lib/centre";
+import { notificationText } from "@/lib/labels";
 
-const EVENT_LABEL: Record<string, string> = {
-  new_booking: "حجز جديد",
-  visit_checked_in: "وصول مريض",
-  visit_completed: "انتهاء زيارة",
-  payment_collected: "تحصيل",
-  appointment_reminder: "تذكير بموعد",
-};
-
+/**
+ * The five categories a person can switch on or off. They are not the event keys: a
+ * preference covers a family of events, and a family this build does not know is said
+ * as itself rather than as a key.
+ */
 const CATEGORY_LABEL: Record<string, string> = {
   new_booking: "حجز جديد",
   visit_checked_in: "وصول مريض",
@@ -87,35 +85,37 @@ export default function NotificationsPage() {
             <EmptyState icon={<Bell size={20} />} title="لا إشعارات" body="لم يرسل النظام شيئًا لهذا الحساب بعد." />
           ) : (
             <ul className="space-y-1.5">
-              {items.map((item) => (
-                <li
-                  key={item.id}
-                  className={
-                    item.readAt === null
-                      ? "rounded-xl border border-[#d7e8e0] bg-[#f4faf7] px-3 py-2.5"
-                      : "rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5"
-                  }
-                >
-                  <div className="flex items-center gap-2">
-                    <ToneBadge tone={item.readAt === null ? "green" : "gray"} dot={item.readAt === null}>
-                      {EVENT_LABEL[item.eventType] ?? item.eventType}
-                    </ToneBadge>
-                    <span className="ms-auto text-[11px] text-[#8b9690]">{when(item.createdAt)}</span>
-                  </div>
-                  <p className="mt-1.5 text-[12.5px] leading-5 text-[#4c5b55]">
-                    {describe(item.eventType, item.payload)}
-                  </p>
-                  {item.readAt === null ? (
-                    <button
-                      type="button"
-                      onClick={() => void markRead(item.id)}
-                      className="mt-1.5 text-[11px] font-semibold text-[var(--brand)] hover:underline"
-                    >
-                      تعليم كمقروء
-                    </button>
-                  ) : null}
-                </li>
-              ))}
+              {items.map((item) => {
+                const words = notificationText(item.eventType, item.payload);
+
+                return (
+                  <li
+                    key={item.id}
+                    className={
+                      item.readAt === null
+                        ? "rounded-xl border border-[#d7e8e0] bg-[#f4faf7] px-3 py-2.5"
+                        : "rounded-xl border border-[#e6ebe6] bg-white px-3 py-2.5"
+                    }
+                  >
+                    <div className="flex items-center gap-2">
+                      <ToneBadge tone={item.readAt === null ? "green" : "gray"} dot={item.readAt === null}>
+                        {words.title}
+                      </ToneBadge>
+                      <span className="ms-auto text-[11px] text-[#8b9690]">{when(item.createdAt)}</span>
+                    </div>
+                    <p className="mt-1.5 text-[12.5px] leading-5 text-[#4c5b55]">{words.body}</p>
+                    {item.readAt === null ? (
+                      <button
+                        type="button"
+                        onClick={() => void markRead(item.id)}
+                        className="mt-1.5 text-[11px] font-semibold text-[var(--brand)] hover:underline"
+                      >
+                        تعليم كمقروء
+                      </button>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
@@ -163,22 +163,4 @@ export default function NotificationsPage() {
       </div>
     </div>
   );
-}
-
-/** The payload the API sent, said as a sentence without inventing anything it lacks. */
-function describe(eventType: string, payload: Record<string, unknown> | null): string {
-  if (payload === null) return "بلا تفاصيل إضافية.";
-
-  const parts: string[] = [];
-
-  for (const key of ["patient_name", "doctor_name", "service_name", "branch_name", "time", "date"]) {
-    const value = payload[key];
-
-    if (typeof value === "string" && value !== "") parts.push(value);
-    else if (typeof value === "number") parts.push(String(value));
-  }
-
-  if (parts.length === 0) return "بلا تفاصيل إضافية.";
-
-  return parts.join(" · ");
 }

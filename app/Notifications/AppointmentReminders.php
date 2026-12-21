@@ -72,6 +72,7 @@ final class AppointmentReminders
                     'b.name as branch_name',
                     'b.timezone as branch_timezone',
                     'u.name as doctor_name',
+                    'p.display_name as patient_name',
                     'p.user_id as patient_user_id',
                 ])
                 ->all();
@@ -147,6 +148,8 @@ final class AppointmentReminders
                         'hours_before' => $due,
                         'branch_name' => $visit['branch_name'] === null ? '' : (string) $visit['branch_name'],
                         'doctor_name' => $visit['doctor_name'] === null ? '' : (string) $visit['doctor_name'],
+                        'patient_name' => $visit['patient_name'] === null ? '' : (string) $visit['patient_name'],
+                        'branch_timezone' => $timezone,
                     ],
                     [$userId],
                     $providerId,

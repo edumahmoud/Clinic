@@ -47,7 +47,11 @@ final class MedicalRecords
             Outbox::MEDICAL_RECORD_WRITTEN,
             'appointment',
             $appointmentId,
-            ['appointment_id' => $appointmentId, 'doctor_profile_id' => $appointment['doctor_profile_id']],
+            [
+                'appointment_id' => $appointmentId,
+                'doctor_profile_id' => $appointment['doctor_profile_id'],
+                'patient_name' => DB::table('patients')->where('id', (string) $appointment['patient_id'])->value('display_name'),
+            ],
             [Recipients::patientUser((string) $appointment['patient_id'])],
             $providerId,
         );
