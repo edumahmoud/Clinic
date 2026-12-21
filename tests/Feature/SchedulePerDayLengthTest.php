@@ -41,8 +41,8 @@ final class SchedulePerDayLengthTest extends TestCase
             $offering,
             $version,
             $branch,
-            CarbonImmutable::parse('2026-12-21'),
-            CarbonImmutable::parse('2026-12-22'),
+            CarbonImmutable::parse('2026-12-28'),
+            CarbonImmutable::parse('2026-12-29'),
         );
 
         $starts = DB::table('appointment_slots')
@@ -57,11 +57,11 @@ final class SchedulePerDayLengthTest extends TestCase
 
         // 09:00, 09:20 and 09:40 on Monday; 09:00 and 09:30 on Tuesday.
         $this->assertSame([
-            '2026-12-21 09:00',
-            '2026-12-21 09:20',
-            '2026-12-21 09:40',
-            '2026-12-22 09:00',
-            '2026-12-22 09:30',
+            '2026-12-28 09:00',
+            '2026-12-28 09:20',
+            '2026-12-28 09:40',
+            '2026-12-29 09:00',
+            '2026-12-29 09:30',
         ], $starts);
     }
 
