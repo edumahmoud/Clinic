@@ -128,7 +128,7 @@ function Brand({
       )}
       {logoUrl === null ? null : (
         <span className="hidden size-11 shrink-0 place-items-center rounded-[14px] bg-white/10 text-[13.5px] font-bold text-white">
-          {centreMark(name)}
+          {centreMark(name) || "م"}
         </span>
       )}
       <span className="leading-tight">
@@ -624,10 +624,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     />
                   )}
                   <span
-                    className="size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[10.5px] font-bold text-[var(--brand-on)]"
+                    className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[11.5px] font-bold leading-none tracking-[-0.02em] text-[var(--brand-on)]"
                     style={branding.logoUrl === null ? undefined : { display: "none" }}
                   >
-                    {centreMark(branding.name)}
+                    {/* A centre with no name is still a centre: the box is never empty. */}
+                    {centreMark(branding.name) || "م"}
                   </span>
                 </>
               )}

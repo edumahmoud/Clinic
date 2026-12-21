@@ -129,8 +129,8 @@ export default function CentreSignIn({ code }: { code: string }) {
       <div className="w-full max-w-[430px]">
         <div className="mb-6 flex items-center justify-center gap-3">
           {centre === null ? null : centre.logo_url === null ? (
-            <span className="grid size-12 place-items-center rounded-2xl bg-[var(--brand)] text-[15px] font-bold text-[var(--brand-on)]">
-              {centreMark(name)}
+            <span className="grid size-12 place-items-center rounded-2xl bg-[var(--brand)] text-[15px] font-bold leading-none text-[var(--brand-on)]">
+              {centreMark(name) || "م"}
             </span>
           ) : (
             <img
