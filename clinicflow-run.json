@@ -1,10 +1,10 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "guard6.patch",
-  "commit_message": "Reuse the fixture service in the doctor-scope test",
+  "patch_file": "trunk1.patch",
+  "commit_message": "The trunk absorbs main: visit actions, account routes, receipts, and the three guards",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "attempt": 351
+  "attempt": 352
 }
