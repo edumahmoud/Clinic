@@ -71,3 +71,10 @@ export const nounCount = (t: Translate, locale: Locale, value: number, base: str
 /** The same, for a component that holds only a locale. */
 export const countIn = (locale: Locale, value: number, base: string): string =>
   nounCount(translator(locale), locale, value, base);
+
+/** The weekday's name, for a day cell that has no room for the whole date. */
+export const weekdayName = (stamp: string, locale: Locale): string => {
+  const date = new Date(stamp.includes(' ') ? stamp.replace(' ', 'T') : `${stamp}T12:00:00`);
+
+  return date.toLocaleDateString(dateLocale(locale), { weekday: 'long' });
+};

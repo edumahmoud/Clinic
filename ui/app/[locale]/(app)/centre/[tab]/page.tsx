@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ApiForm, type FormField } from '@/components/api-form';
-import { CentreTabs, type CentreTab } from '@/components/centre-tabs';
+import { CENTRE_TABS, type CentreTab } from '@/lib/centre-tabs';
 import { BroadcastComposer } from '@/components/broadcast-composer';
 import { Audit } from '@/app/[locale]/(app)/centre/audit-page';
 import { Offers } from '@/app/[locale]/(app)/centre/offers-page';
@@ -23,7 +23,7 @@ import type {
 } from '@/lib/types';
 import { count, money } from '@/lib/format';
 
-const TABS = ['branches', 'services', 'specialties', 'availability', 'schedule', 'offers', 'broadcast', 'team', 'audit', 'profile'] as const;
+const TABS = CENTRE_TABS.map((entry) => entry.key);
 type Tab = (typeof TABS)[number];
 
 
@@ -468,7 +468,6 @@ export default async function CentrePage({
 
     return (
       <div className="page">
-        <CentreTabs locale={locale} active={active} held={held} />
         <ErrorPanel locale={locale} forbidden={forbidden} />
       </div>
     );
@@ -482,7 +481,6 @@ export default async function CentrePage({
           <p>{t('centre.intro')}</p>
         </div>
       </div>
-      <CentreTabs locale={locale} active={active} held={held} />
       {body}
     </div>
   );

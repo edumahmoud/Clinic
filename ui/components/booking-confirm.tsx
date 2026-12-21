@@ -45,6 +45,7 @@ export function BookingConfirm({
   offeringId,
   slotId,
   date,
+  summary,
 }: {
   locale: Locale;
   provider: string;
@@ -52,6 +53,7 @@ export function BookingConfirm({
   offeringId: string;
   slotId: string;
   date: string;
+  summary: Array<{ label: string; value: string }>;
 }) {
   const t = translator(locale);
   const router = useRouter();
@@ -68,6 +70,14 @@ export function BookingConfirm({
       <div className="ticket">
         <span className="ticket-label">{t('booking.reference')}</span>
         <b className="ticket-code ltr">{code === '' ? '—' : code}</b>
+        <div className="ticket-summary">
+          {summary.map((line) => (
+            <div key={line.label}>
+              <span>{line.label}</span>
+              <b>{line.value}</b>
+            </div>
+          ))}
+        </div>
         <div className="ticket-actions">
           <button
             className="btn"
@@ -142,7 +152,7 @@ export function BookingConfirm({
   return (
     <div className="confirm-wrap">
       <div className="confirmbar">
-        <button className="btn p" type="button" disabled={busy} onClick={book}>
+        <button className="btn danger" type="button" disabled={busy} onClick={book}>
           {busy ? t('booking.confirming') : t('booking.confirm')}
         </button>
         {failure !== null && <p className="form-bad">{failure}</p>}

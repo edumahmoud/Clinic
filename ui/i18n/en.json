@@ -178,9 +178,10 @@
       "collected": "Collected today",
       "remaining": "Remaining",
       "total": "Total",
-      "unknown": "· {count} visits with no stated amount are left out"
+      "unknown": "· {count} visits with no stated amount are left out",
+      "filtered": "Showing {shown} of {total} after the filter"
     },
-    "empty": "No visit in this list.",
+    "empty": "No visit on this day.",
     "day": {
       "previous": "Previous day",
       "today": "Today",
@@ -602,6 +603,14 @@
     "openVisit": "Open the visit",
     "gone": "That time was taken the same moment.",
     "alternatives": "Nearest alternatives",
-    "noAlternatives": "No nearby alternative. Try another day."
+    "noAlternatives": "No nearby alternative. Try another day.",
+    "otherDay": "Another day",
+    "closed": "Closed",
+    "availableCount": "{count} open",
+    "legend": {
+      "available": "Available",
+      "booked": "Booked",
+      "chosen": "Chosen"
+    }
   }
 }

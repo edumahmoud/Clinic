@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { capabilitiesOf } from '@/lib/capabilities';
+import { CENTRE_TABS } from '@/lib/centre-tabs';
 import type { Membership } from '@/lib/types';
 import { translator, type Locale } from '@/lib/i18n';
 
@@ -67,14 +68,32 @@ export function Rail({
 
       <div className="nav">
         {visible.map((entry) => (
-          <Link
-            key={entry.key}
-            className={pathname.startsWith(`/${locale}/${entry.key}`) ? 'ni on' : 'ni'}
-            href={entry.href}
-            onClick={close}
-          >
-            {entry.label}
-          </Link>
+          <div key={entry.key}>
+            <Link
+              className={pathname.startsWith(`/${locale}/${entry.key}`) ? 'ni on' : 'ni'}
+              href={entry.href}
+              onClick={close}
+            >
+              {entry.label}
+            </Link>
+
+            {/* A section with its own sections opens them here, under its own name, and
+                only while the reader is inside it. */}
+            {entry.key === 'centre' && pathname.startsWith(`/${locale}/centre`) && (
+              <div className="sub">
+                {CENTRE_TABS.filter((tab) => held.has(tab.capability)).map((tab) => (
+                  <Link
+                    key={tab.key}
+                    className={pathname.startsWith(`/${locale}/centre/${tab.key}`) ? 'ni sub on' : 'ni sub'}
+                    href={`/${locale}/centre/${tab.key}`}
+                    onClick={close}
+                  >
+                    {t(`centre.tab.${tab.key}`)}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
         ))}
 
         <div className="gap" />

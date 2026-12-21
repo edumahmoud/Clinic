@@ -99,6 +99,10 @@ export default async function VisitsPage({
   const query = await searchParams;
   const asked = typeof query.date === 'string' ? query.date : undefined;
   const day = isDay(asked) ? asked : today();
+  const askedState = typeof query.state === 'string' ? query.state : null;
+  const state = askedState !== null && ['awaiting', 'waiting', 'in_progress', 'no_show'].includes(askedState)
+    ? askedState
+    : null;
 
   if (!isLocale(locale)) notFound();
 
@@ -132,12 +136,22 @@ export default async function VisitsPage({
     );
   }
 
-  const visits = page.data;
+  const all = page.data;
+  const bucket = (visit: Visit): string => {
+    if (visit.status === 'checked_in') return 'waiting';
+    if (visit.status === 'in_progress') return 'in_progress';
+    if (visit.status === 'no_show') return 'no_show';
+
+    return 'awaiting';
+  };
+  const visits = state === null ? all : all.filter((visit) => bucket(visit) === state);
   const total = page.meta.total;
-  const awaiting = visits.filter((visit) => visit.status === 'confirmed' || visit.status === 'rescheduled').length;
-  const waiting = visits.filter((visit) => visit.status === 'checked_in').length;
-  const inProgress = visits.filter((visit) => visit.status === 'in_progress').length;
-  const noShow = visits.filter((visit) => visit.status === 'no_show').length;
+  const awaiting = all.filter((visit) => bucket(visit) === 'awaiting').length;
+  const waiting = all.filter((visit) => bucket(visit) === 'waiting').length;
+  const inProgress = all.filter((visit) => bucket(visit) === 'in_progress').length;
+  const noShow = all.filter((visit) => bucket(visit) === 'no_show').length;
+  const cardHref = (value: string | null): string =>
+    `/${locale}/visits?date=${day}${value === null ? '' : `&state=${value}`}`;
 
   return (
     <div className="page">
@@ -169,46 +183,26 @@ export default async function VisitsPage({
       </div>
 
       <div className="kpis five">
-        <div className="kpi">
+        <Link className={state === null ? 'kpi on' : 'kpi'} href={cardHref(null)}>
           <span>{t('visits.figures.today')}</span>
           <b className="num">{count(total)}</b>
-        </div>
-        <div className="kpi">
+        </Link>
+        <Link className={state === 'awaiting' ? 'kpi on' : 'kpi'} href={cardHref('awaiting')}>
           <span>{t('visits.figures.awaitingArrival')}</span>
           <b className="num">{count(awaiting)}</b>
-        </div>
-        <div className="kpi">
+        </Link>
+        <Link className={state === 'waiting' ? 'kpi on' : 'kpi'} href={cardHref('waiting')}>
           <span>{t('visits.figures.waiting')}</span>
           <b className="num">{count(waiting)}</b>
-        </div>
-        <div className="kpi">
+        </Link>
+        <Link className={state === 'in_progress' ? 'kpi on' : 'kpi'} href={cardHref('in_progress')}>
           <span>{t('visits.figures.inProgress')}</span>
           <b className="num">{count(inProgress)}</b>
-        </div>
-        <div className="kpi">
+        </Link>
+        <Link className={state === 'no_show' ? 'kpi on' : 'kpi'} href={cardHref('no_show')}>
           <span>{t('visits.figures.noShow')}</span>
           <b className="num">{count(noShow)}</b>
-        </div>
-      </div>
-
-      <div className="fbar">
-        <div className="seg">
-          <span className="on">
-            {t('visits.filter.all')} <span className="num">{count(total)}</span>
-          </span>
-          <span>
-            {t('visits.state.awaitingArrival')} <span className="num">{count(awaiting)}</span>
-          </span>
-          <span>
-            {t('visits.state.waiting')} <span className="num">{count(waiting)}</span>
-          </span>
-          <span>
-            {t('visits.state.noShow')} <span className="num">{count(noShow)}</span>
-          </span>
-        </div>
-        <span className="grow" />
-        <span className="pill">{t('visits.filter.doctor')}</span>
-        <span className="pill">{t('visits.filter.branch')}</span>
+        </Link>
       </div>
 
       <div className="card">
@@ -220,6 +214,8 @@ export default async function VisitsPage({
           <span>{t('visits.columns.state')}</span>
           <span>{t('visits.columns.actions')}</span>
         </div>
+
+        {visits.length === 0 && <div className="empty">{t('visits.empty')}</div>}
 
         {visits.map((visit) => (
           <div className="rw rw-6" key={visit.id}>
@@ -246,7 +242,11 @@ export default async function VisitsPage({
         ))}
 
         <div className="ft">
-          <span>{t('visits.footer.showing', { shown: visits.length, total })}</span>
+          <span>
+            {state === null
+              ? t('visits.footer.showing', { shown: visits.length, total })
+              : t('visits.footer.filtered', { shown: visits.length, total })}
+          </span>
         </div>
       </div>
     </div>
