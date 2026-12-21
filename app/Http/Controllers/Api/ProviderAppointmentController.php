@@ -294,15 +294,22 @@ final class ProviderAppointmentController extends Controller
         $from = (string) ($visit['confirmation_state'] ?? 'booked');
         $now = now();
 
-        DB::table('appointments')
+        // The decision is a compare-and-set, not a plain write: the state we read must
+        // still be the state in the row when we write, so two employees who press a
+        // button on the same visit at the same moment cannot both win. The one that
+        // loses writes nothing and is told the call is already recorded.
+        $decided = DB::table('appointments')
             ->where('provider_id', $provider)
             ->where('id', $appointment)
+            ->where('confirmation_state', $from)
             ->update([
                 'confirmation_state' => $to,
                 'confirmation_updated_at' => $now,
                 'confirmation_updated_by_user_id' => (string) $user->id,
                 'updated_at' => $now,
             ]);
+
+        abort_if($decided === 0, 409, 'confirmation_already_decided');
 
         app(AuditLog::class)->record(
             $provider,

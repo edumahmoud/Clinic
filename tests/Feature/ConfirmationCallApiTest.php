@@ -128,6 +128,65 @@ final class ConfirmationCallApiTest extends TestCase
         $response->assertJsonPath('data.0.confirmation_state', 'confirmed');
     }
 
+    public function test_a_second_employee_cannot_decide_the_visit_the_first_one_decided(): void
+    {
+        $context = $this->context();
+
+        // Two employees of the same call centre, each holding the booking grant.
+        $first = $this->makeCallCenterEmployee($context);
+        $second = $this->makeCallCenterEmployee($context);
+
+        $this->authenticate($first);
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertOk();
+
+        // The second employee's screen was loaded before the first one pressed: their
+        // decision is refused, and the row keeps the decision that landed first.
+        $this->authenticate($second);
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/not-confirmed')
+            ->assertStatus(409);
+
+        $this->assertSame(
+            'confirmed',
+            (string) DB::table('appointments')->where('id', $context['appointment'])->value('confirmation_state'),
+        );
+        $this->assertSame(
+            1,
+            DB::table('provider_audit_log')->where('action', 'like', 'appointment.confirmation.%')->count(),
+        );
+    }
+
+    public function test_the_same_employee_cannot_record_the_call_twice(): void
+    {
+        $context = $this->context();
+        $this->actingAsCallCenter($context);
+
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertOk();
+
+        // A double press on the same button is the same call: the second one is refused
+        // rather than writing the decision again.
+        $this->postJson('/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/confirm-booking')
+            ->assertStatus(409);
+
+        $this->assertSame(
+            1,
+            DB::table('provider_audit_log')->where('action', 'appointment.confirmation.confirmed')->count(),
+        );
+    }
+
+    /**
+     * @param  array<string, string>  $context
+     */
+    private function makeCallCenterEmployee(array $context): string
+    {
+        $user = $this->makeUser();
+        $membership = $this->makeMembership($context['provider'], $user);
+        $this->makeCapabilityGrant($context['provider'], $membership, 'booking');
+
+        return $user;
+    }
+
     /**
      * @return array<string, string>
      */

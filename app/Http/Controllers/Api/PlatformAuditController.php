@@ -110,9 +110,9 @@ final class PlatformAuditController extends Controller
 
             $rows[] = [
                 'id' => $id,
-                'name' => (string) ($gate['name'] ?? $id),
+                'name' => FeatureGate::name($id),
                 'enabled' => (bool) ($gate['enabled'] ?? false),
-                'message' => (string) ($gate['message'] ?? ''),
+                'message' => (bool) ($gate['enabled'] ?? false) ? '' : FeatureGate::message($id),
             ];
         }
 

@@ -4,28 +4,7 @@ import { ClipboardList, Search } from "lucide-react";
 import { useState } from "react";
 import { EmptyState, PageHeader, ToneBadge } from "@/components/ui";
 import { usePlatformAudit } from "@/lib/centre";
-
-const ACTION_LABEL: Record<string, string> = {
-  "member.updated": "تعديل عضو",
-  "member.created": "عضو جديد",
-  "member.suspended": "إيقاف عضو",
-  "member.activated": "تفعيل عضو",
-  "offering.created": "سعر جديد",
-  "offering.updated": "تعديل سعر",
-  "provider.updated": "تعديل بيانات مركز",
-  "provider.status": "تغيير حالة مركز",
-  "service.created": "خدمة جديدة",
-  "service.updated": "تعديل خدمة",
-  "branch.created": "فرع جديد",
-  "branch.updated": "تعديل فرع",
-  "appointment.checked_in": "تسجيل حضور",
-  "appointment.started": "بدء زيارة",
-  "appointment.completed": "إنهاء زيارة",
-  "appointment.no_show": "عدم حضور",
-  "medical_record.created": "ملاحظة طبية",
-  "payment.collected": "تحصيل",
-  "refund.issued": "استرجاع",
-};
+import { actionLabel } from "@/lib/labels";
 
 const ROLE_LABEL: Record<string, string> = {
   provider_supervisor: "مدير مركز",
@@ -60,7 +39,7 @@ export default function PlatformAudit() {
     needle === ""
       ? entries
       : entries.filter((entry) =>
-          `${entry.providerName ?? ""} ${ACTION_LABEL[entry.action] ?? entry.action} ${entry.action}`.includes(needle),
+          `${entry.providerName ?? ""} ${actionLabel(entry.action)}`.includes(needle),
         );
 
   return (
@@ -95,7 +74,7 @@ export default function PlatformAudit() {
           <ul className="space-y-1.5">
             {shown.map((entry) => (
               <li key={entry.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e6ebe6] px-3 py-2">
-                <ToneBadge tone="gray">{ACTION_LABEL[entry.action] ?? entry.action}</ToneBadge>
+                <ToneBadge tone="gray">{actionLabel(entry.action)}</ToneBadge>
                 <span className="min-w-0 flex-1 basis-full break-words text-[12.5px] font-semibold text-[#26332e] sm:basis-0 sm:truncate">
                   {entry.providerName ?? entry.providerId}
                 </span>
