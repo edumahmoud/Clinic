@@ -23,6 +23,14 @@ final class PatientServerFixesTest extends TestCase
     use RefreshDatabase;
     use TenantFixtures;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The door answers 200 only when the code went: a provider that takes it.
+        $this->acceptProviderMessages();
+    }
+
     public function test_the_offerings_carry_the_categories_and_the_doctor_face(): void
     {
         $context = $this->context();

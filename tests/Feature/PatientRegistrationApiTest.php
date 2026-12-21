@@ -49,6 +49,14 @@ final class PatientRegistrationApiTest extends TestCase
         ]);
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The door answers 200 only when the code went: a provider that takes it.
+        $this->acceptProviderMessages();
+    }
+
     public function test_registering_starts_with_a_code_and_creates_nothing(): void
     {
         $response = $this->start();

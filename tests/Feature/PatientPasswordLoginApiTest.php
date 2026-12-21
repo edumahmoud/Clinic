@@ -54,6 +54,14 @@ final class PatientPasswordLoginApiTest extends TestCase
         ]);
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The door answers 200 only when the code went: a provider that takes it.
+        $this->acceptProviderMessages();
+    }
+
     public function test_the_password_chosen_at_registration_signs_the_patient_in(): void
     {
         $this->register()->assertCreated();

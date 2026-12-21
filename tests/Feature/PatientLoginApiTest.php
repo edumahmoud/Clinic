@@ -30,6 +30,9 @@ final class PatientLoginApiTest extends TestCase
     {
         parent::setUp();
 
+        // The door answers 200 only when the code went: a provider that takes it.
+        $this->acceptProviderMessages();
+
         // Signing in needs an account to sign into: registering is what makes one, and
         // this door answers a number no account holds with a refusal instead.
         $this->makeRegisteredPatient('+201001234567');
@@ -195,8 +198,13 @@ final class PatientLoginApiTest extends TestCase
 
         $this->makeMembership($provider, $userId);
 
+        // Nothing was sent to this number and nothing will be: the door does not spend a
+        // message on an account that signs in with a password, and it says so in the
+        // status rather than pretending a code is on its way.
         $this->requestCode('01112223344')
-            ->assertOk()
+            ->assertStatus(502)
+            ->assertJsonPath('sent', false)
+            ->assertJsonPath('error', 'code_not_sent')
             ->assertJsonMissingPath('demo_code');
 
         $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01112223344', 'code' => '000000'])
@@ -213,7 +221,9 @@ final class PatientLoginApiTest extends TestCase
         ]);
 
         $this->requestCode('01112223344')
-            ->assertOk()
+            ->assertStatus(502)
+            ->assertJsonPath('sent', false)
+            ->assertJsonPath('error', 'code_not_sent')
             ->assertJsonMissingPath('demo_code');
 
         $this->postJson('/api/v1/auth/patient/verify', ['phone' => '01112223344', 'code' => '000000'])

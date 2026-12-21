@@ -43,6 +43,14 @@ final class PatientProfileApiTest extends TestCase
         return ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
     }
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The door answers 200 only when the code went: a provider that takes it.
+        $this->acceptProviderMessages();
+    }
+
     public function test_a_signed_in_patient_reads_their_profile(): void
     {
         $session = $this->signIn();
