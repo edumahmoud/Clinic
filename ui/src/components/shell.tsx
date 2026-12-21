@@ -308,6 +308,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [roleOpen, setRoleOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
 
 
   const platform = pathname.startsWith("/platform");
@@ -586,71 +587,81 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
       {/* main */}
       <div className="lg:pr-[272px]">
-        <header className="sticky top-0 z-30 border-b border-[#e9eee9]/80 bg-[#f5f7f3]/85 backdrop-blur-xl">
-          <div className="flex h-[68px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-            <Link href={isPlatformRole ? "/platform" : "/app"} className="flex items-center gap-2 lg:hidden">
-              {branding.logoUrl === null ? (
-                <span className="grid size-9 place-items-center rounded-xl bg-[var(--brand)] text-[12px] font-bold text-[var(--brand-on)]">
-                  {centreMark(branding.name)}
-                </span>
-              ) : (
-                <img src={branding.logoUrl} alt={branding.name ?? ""} className="size-9 rounded-xl bg-white object-contain" />
-              )}
-              <span className="text-[13px] font-bold text-[#0b2321]">{branding.name ?? ""}</span>
-            </Link>
+        {/* One row, no boxes: the centre, the branch it is working in, the search, the bell
+            and the account. Each element is separated by space alone; the only line is the
+            rule under the row. */}
+        <header className="sticky top-0 z-30 border-b border-[#e6ebe6]/80 bg-[#f5f7f3]/80 backdrop-blur-md">
+          <div className="flex h-[56px] items-center gap-3 px-3 sm:px-5 lg:px-8">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="grid size-10 place-items-center rounded-xl border border-[#e6ebe6] bg-white text-[#0b2321] lg:hidden"
+              className="order-1 grid size-9 shrink-0 place-items-center rounded-lg text-[#0b2321] hover:bg-[#eef2ee] lg:order-none lg:hidden"
               aria-label="فتح القائمة"
             >
               <Menu size={19} />
             </button>
+
+            <Link href={isPlatformRole ? "/platform" : "/app"} className="order-2 flex min-w-0 shrink items-center gap-2 lg:order-none">
+              {isPlatformRole ? (
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[11px] font-bold text-[var(--brand-on)]">
+                  <ShieldCheck size={14} />
+                </span>
+              ) : branding.logoUrl === null ? (
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-[var(--brand)] text-[10.5px] font-bold text-[var(--brand-on)]">
+                  {centreMark(branding.name)}
+                </span>
+              ) : (
+                <img src={branding.logoUrl} alt={branding.name ?? ""} className="size-7 shrink-0 rounded-lg bg-white object-contain" />
+              )}
+              <span className="truncate text-[13px] font-bold text-[#0b2321]">{branding.name ?? ""}</span>
+            </Link>
+
+            {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") && branches.length > 0 ? (
+              <div className="hidden items-center gap-1 md:flex">
+                <span className="text-[#c3cdc7]">/</span>
+                <select
+                  value={branchId}
+                  onChange={(event) => setBranch(event.target.value)}
+                  className="cursor-pointer appearance-none bg-transparent px-1 text-[12.5px] font-semibold text-[#5c6a64] outline-none hover:text-[#0b2321]"
+                  aria-label="اختيار الفرع"
+                >
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={13} className="text-[#8b9690]" />
+              </div>
+            ) : null}
+
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="hidden h-10 min-w-0 flex-1 max-w-[300px] items-center gap-2.5 rounded-xl border border-[#e6ebe6] bg-white/80 px-3.5 text-[13px] text-[#8b9690] transition hover:border-[#d5ddd7] hover:bg-white sm:flex"
+              className="hidden h-9 min-w-0 flex-1 items-center gap-2 rounded-full border border-[#e2e8e2] bg-white/70 px-3.5 text-[12.5px] text-[#8b9690] transition hover:border-[#cfd9d2] hover:bg-white sm:flex"
             >
-              <Search size={16} />
+              <Search size={15} />
               <span className="truncate">بحث سريع…</span>
-              <span className="ms-auto rounded-md border border-[#e6ebe6] bg-[#fafbf9] px-1.5 py-0.5 text-[10px] text-[#8b9690]">⌘K</span>
+              <span className="ms-auto hidden rounded-md bg-[#f2f5f2] px-1.5 py-0.5 text-[10px] text-[#9aa59f] md:inline">⌘K</span>
             </button>
-            <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3">
-              {!isPlatformRole && !isPatientRole && profile.capabilities.includes("operations") ? (
-                <div className="hidden items-center gap-2 rounded-xl border border-[#e6ebe6] bg-white/80 px-2 py-1.5 md:flex">
-                  <Building2 size={15} className="text-[var(--brand)]" />
-                  <select
-                    value={branchId}
-                    onChange={(event) => setBranch(event.target.value)}
-                    className="bg-transparent text-[12.5px] font-semibold text-[#2f3c37] outline-none"
-                    aria-label="اختيار الفرع"
-                  >
-                    {branches.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={13} className="text-[#8b9690]" />
-                </div>
-              ) : null}
-              <div className="hidden text-[12px] font-medium text-[#66736d] md:block">
-                {new Intl.DateTimeFormat("ar-EG", { weekday: "long", day: "numeric", month: "long" }).format(new Date())}
-              </div>
+
+            <div className="order-3 ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2 lg:order-none">
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setNotifOpen((value) => !value)}
-                  className="relative grid size-10 place-items-center rounded-xl border border-[#e6ebe6] bg-white/80 text-[#0b2321] transition hover:bg-white"
+                  className="relative grid size-9 place-items-center rounded-lg text-[#0b2321] hover:bg-[#eef2ee]"
                   aria-label="الإشعارات"
                 >
                   <Bell size={18} />
                   {unread > 0 ? (
-                    <span className="absolute end-2 top-2 size-2 rounded-full bg-[#dd6a56] ring-2 ring-white" />
+                    <span className="absolute -end-0.5 -top-0.5 grid min-w-[16px] place-items-center rounded-full bg-[#dd6a56] px-1 text-[9.5px] font-bold leading-[16px] text-white">
+                      {unread > 9 ? "9+" : unread}
+                    </span>
                   ) : null}
                 </button>
                 {notifOpen ? (
-                  <div className="absolute end-0 top-12 z-40 w-[330px] rounded-2xl border border-[#e6ebe6] bg-white p-2 shadow-[0_30px_60px_-30px_rgba(11,35,33,.45)]">
+                  <div className="absolute end-0 top-11 z-40 w-[330px] rounded-2xl border border-[#e6ebe6] bg-white p-2 shadow-[0_30px_60px_-30px_rgba(11,35,33,.45)]">
                     <div className="flex items-center justify-between px-3 py-2">
                       <p className="text-[13px] font-bold text-[#0b2321]">الإشعارات</p>
                       <span className="text-[11px] text-[#8b9690]">{unread} غير مقروء</span>
@@ -677,13 +688,50 @@ export function Shell({ children }: { children: React.ReactNode }) {
                   </div>
                 ) : null}
               </div>
-              <button type="button" onClick={() => setRoleOpen(true)} className="hidden items-center gap-2 rounded-xl border border-[#e6ebe6] bg-white/80 py-1.5 ps-1.5 pe-3 transition hover:bg-white sm:flex">
-                <Avatar name={profile.name} color={profile.color} size={30} initials={profile.initials} />
-                <span className="text-start leading-tight">
-                  <span className="block text-[12px] font-bold text-[#0b2321]">{profile.name}</span>
-                  <span className="block text-[10px] text-[#8b9690]">{ROLE_LABEL[profile.id]}</span>
-                </span>
-              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen((value) => !value)}
+                  className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-[#eef2ee]"
+                  aria-label="الحساب"
+                >
+                  <Avatar name={profile.name} color={profile.color} size={28} initials={profile.initials} />
+                  <span className="hidden text-start leading-tight sm:block">
+                    <span className="block max-w-[140px] truncate text-[12px] font-bold text-[#0b2321]">{profile.name}</span>
+                    <span className="block text-[10px] text-[#8b9690]">{ROLE_LABEL[profile.id]}</span>
+                  </span>
+                  <ChevronDown size={13} className="hidden text-[#8b9690] sm:block" />
+                </button>
+                {accountOpen ? (
+                  <div className="absolute end-0 top-11 z-40 w-[210px] overflow-hidden rounded-2xl border border-[#e6ebe6] bg-white p-1.5 shadow-[0_30px_60px_-30px_rgba(11,35,33,.45)]">
+                    <Link
+                      href="/app/account"
+                      onClick={() => setAccountOpen(false)}
+                      className="flex items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold text-[#26332e] hover:bg-[#f3f7f3]"
+                    >
+                      <UserRound size={15} />
+                      حسابي
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => { setAccountOpen(false); setRoleOpen(true); }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold text-[#26332e] hover:bg-[#f3f7f3]"
+                    >
+                      <ChevronsUpDown size={15} />
+                      تبديل الدور
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setAccountOpen(false); logout(); router.push("/"); }}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-semibold text-[#a3432c] hover:bg-[#fdf1ee]"
+                    >
+                      <LogOut size={15} />
+                      تسجيل الخروج
+                    </button>
+                  </div>
+                ) : null}
+              </div>
             </div>
           </div>
         </header>
