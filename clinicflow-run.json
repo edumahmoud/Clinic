@@ -1,7 +1,7 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "onb1.patch",
-  "commit_message": "First sign-in, the centre's identity, and one row per member",
+  "patch_file": "onb2.patch",
+  "commit_message": "The doctor's priced service, the logo, and the centre's identity",
   "push_branch": "",
   "php_checks": true,
   "mobile_checks": false,
@@ -9,5 +9,5 @@
   "sweep_patches": true,
   "merge_main": false,
   "push_main": false,
-  "attempt": 382
+  "attempt": 383
 }
