@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { ApiForm, type FormField } from '@/components/api-form';
 import { CentreTabs } from '@/components/centre-tabs';
+import { MemberActions } from '@/components/member-actions';
 import { ErrorPanel } from '@/components/error-panel';
 import { api, ApiError } from '@/lib/api';
 import { membershipFor } from '@/lib/access';
@@ -318,17 +319,20 @@ const Team = async ({ provider, locale, t }: { provider: string; locale: Locale;
         </div>
         {answer.data.length === 0 && <div className="empty">{t('centre.empty')}</div>}
         {answer.data.map((member) => (
-          <div className="rw rw-4" key={member.membership_id}>
+          <div className="rw rw-4 member" key={member.membership_id}>
             <div>
               <b>{member.user.name}</b>
               <span className="sub ltr">{member.user.email}</span>
             </div>
             <span>{member.job_title ?? member.specialty ?? t(`centre.role.${member.roles[0] ?? 'booking_employee'}`)}</span>
             <CapabilityLabels member={member} t={t} />
-            <span className={member.status === 'active' ? 'st ok' : 'st no'}>
-              <i />
-              {t(`centre.status.${member.status}`)}
-            </span>
+            <div>
+              <span className={member.status === 'active' ? 'st ok' : 'st no'}>
+                <i />
+                {t(`centre.status.${member.status}`)}
+              </span>
+              <MemberActions locale={locale} provider={provider} membership={member.membership_id} status={member.status} />
+            </div>
           </div>
         ))}
       </div>

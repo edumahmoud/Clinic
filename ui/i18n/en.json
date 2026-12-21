@@ -103,6 +103,13 @@
       "availability": "Availability",
       "team": "Team",
       "profile": "Centre details"
+    },
+    "member": {
+      "suspend": "Suspend",
+      "activate": "Activate",
+      "reset": "Reset the password",
+      "temporary": "Temporary password:",
+      "temporaryOnce": "shown once - hand it over and have them change it."
     }
   },
   "visits": {
@@ -315,6 +322,28 @@
       "payment_collected": "A payment was collected",
       "visit_checked_in": "A patient arrived",
       "visit_completed": "A visit finished"
+    }
+  },
+  "visit": {
+    "title": "Visit",
+    "back": "Back to the visits",
+    "reference": "Booking reference",
+    "actions": "Visit actions",
+    "checkInCode": "Issue a check-in code",
+    "checkInCodeIssued": "Check-in code:",
+    "done": "Done.",
+    "record": "Medical note",
+    "noRecord": "No note on this visit yet.",
+    "order": {
+      "title": "Orders",
+      "type": "Type",
+      "empty": "No orders on this visit.",
+      "add": "Add an order",
+      "name": "Order",
+      "notes": "Notes",
+      "lab": "Lab",
+      "imaging": "Imaging",
+      "procedure": "Procedure"
     }
   }
 }

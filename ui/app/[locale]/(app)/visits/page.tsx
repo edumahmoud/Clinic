@@ -251,7 +251,9 @@ export default async function VisitsPage({
             <div className="pt">
               <span className="av">{(visit.patient_name ?? '؟').slice(0, 1)}</span>
               <div>
-                <b>{visit.patient_name ?? '—'}</b>
+                <Link className="rowlink" href={`/${locale}/visits/${visit.id}`}>
+                  {visit.patient_name ?? '—'}
+                </Link>
                 <span className="ltr">
                   {visit.booking_reference ?? ''} {visit.patient_phone ?? ''}
                 </span>

@@ -103,6 +103,13 @@
       "availability": "الإتاحة",
       "team": "الفريق",
       "profile": "بيانات المركز"
+    },
+    "member": {
+      "suspend": "إيقاف",
+      "activate": "تفعيل",
+      "reset": "إعادة تعيين كلمة المرور",
+      "temporary": "كلمة مرور مؤقتة:",
+      "temporaryOnce": "تُعرض مرة واحدة؛ سلّمها له ثم اطلب منه تغييرها."
     }
   },
   "visits": {
@@ -315,6 +322,28 @@
       "payment_collected": "تحصيل مبلغ",
       "visit_checked_in": "وصول مريض",
       "visit_completed": "انتهاء زيارة"
+    }
+  },
+  "visit": {
+    "title": "الزيارة",
+    "back": "رجوع إلى الزيارات",
+    "reference": "رقم الحجز",
+    "actions": "إجراءات الزيارة",
+    "checkInCode": "إصدار كود وصول",
+    "checkInCodeIssued": "كود الوصول:",
+    "done": "تم.",
+    "record": "الملاحظة الطبية",
+    "noRecord": "لا ملاحظة على هذه الزيارة بعد.",
+    "order": {
+      "title": "الطلبات",
+      "type": "النوع",
+      "empty": "لا طلبات على هذه الزيارة.",
+      "add": "إضافة طلب",
+      "name": "الطلب",
+      "notes": "ملاحظات",
+      "lab": "تحليل",
+      "imaging": "أشعة",
+      "procedure": "إجراء"
     }
   }
 }
