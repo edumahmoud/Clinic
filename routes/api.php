@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\CentreController;
 use App\Http\Controllers\Api\CheckInController;
 use App\Http\Controllers\Api\ClosedRegistrationController;
+use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\DoctorAppointmentController;
 use App\Http\Controllers\Api\DoctorAvailabilityController;
 use App\Http\Controllers\Api\DoctorPhotoController;
@@ -636,6 +637,11 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.doctor.apology');
 
         // The signed-in user's own inbox.
+        // The phones this account's notifications can reach. The account is the signed-in
+        // one; a token that signs in elsewhere moves with the phone.
+        Route::post('me/device-tokens', [DeviceTokenController::class, 'store'])->name('me.device-tokens.store');
+        Route::delete('me/device-tokens', [DeviceTokenController::class, 'destroy'])->name('me.device-tokens.destroy');
+
         Route::get('me/notifications', [NotificationController::class, 'index'])->name('me.notifications.index');
         Route::post('me/notifications/read-all', [NotificationController::class, 'markAllRead'])
             ->name('me.notifications.read-all');

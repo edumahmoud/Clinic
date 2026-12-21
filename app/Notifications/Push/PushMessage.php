@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Notifications\Push;
+
+use Carbon\CarbonImmutable;
+
+/**
+ * The words on the notification, and what the app opens when it is tapped.
+ *
+ * The text is built here rather than on the phone because a notification the system
+ * draws never reaches the app first: Android shows what the server sent. The centre's
+ * patients read Arabic, so the words are Arabic, and the data block carries the ids the
+ * app already knows how to follow.
+ *
+ * An event with nothing worth interrupting somebody for answers null, and no push is
+ * sent: a silent gap is better than a notification that says "something happened".
+ */
+final class PushMessage
+{
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{title: string, body: string, data: array<string, string>}|null
+     */
+    public static function for(string $eventType, array $payload): ?array
+    {
+        $data = self::data($eventType, $payload);
+
+        return match ($eventType) {
+            'appointment.booked', 'appointment.approved' => [
+                'title' => 'تم تأكيد حجزك',
+                'body' => self::when($payload, 'موعدك مع '),
+                'data' => $data,
+            ],
+            'appointment.reminder' => [
+                'title' => 'تذكير بموعدك',
+                'body' => self::when($payload, 'موعدك مع '),
+                'data' => $data,
+            ],
+            'appointment.cancelled' => [
+                'title' => 'تم إلغاء الموعد',
+                'body' => self::when($payload, 'الموعد مع ').' اتلغى. تقدر تحجز موعد تاني من التطبيق.',
+                'data' => $data,
+            ],
+            'appointment.needs_reschedule' => [
+                'title' => 'الطبيب مش متاح',
+                'body' => self::when($payload, 'موعدك مع ').' محتاج وقت تاني. اختار موعد جديد من التطبيق.',
+                'data' => $data,
+            ],
+            'appointment.checked_in' => [
+                'title' => 'تم تسجيل وصولك',
+                'body' => 'الاستقبال سجّل وصولك. اقعد مستريح، هيتم النداء عليك.',
+                'data' => $data,
+            ],
+            'message.broadcast' => self::broadcast($payload, $data),
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{title: string, body: string, data: array<string, string>}
+     */
+    private static function broadcast(array $payload, array $data): array
+    {
+        $title = trim((string) ($payload['title'] ?? ''));
+        $body = trim((string) ($payload['body'] ?? ''));
+
+        return [
+            'title' => $title === '' ? 'إتقان' : $title,
+            'body' => $body === '' ? 'عندك رسالة جديدة من المركز.' : $body,
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * "د. هالة منصور · الأربعاء ١٠ مارس · ١٠:٣٠ ص", from what the event carries.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function when(array $payload, string $lead): string
+    {
+        $doctor = trim((string) ($payload['doctor_name'] ?? ''));
+        $line = $doctor === '' ? trim($lead) : $lead.$doctor;
+
+        $startsAt = (string) ($payload['starts_at'] ?? '');
+
+        if ($startsAt === '') {
+            return $line;
+        }
+
+        try {
+            $start = CarbonImmutable::parse($startsAt)->locale('ar');
+        } catch (\Throwable) {
+            return $line;
+        }
+
+        return $line.' · '.$start->translatedFormat('l j F').' · '.$start->format('H:i');
+    }
+
+    /**
+     * What the app needs to open the right screen, and nothing else: no name, no phone,
+     * nothing that would be readable on a lock screen.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, string>
+     */
+    private static function data(string $eventType, array $payload): array
+    {
+        $data = ['event_type' => $eventType];
+
+        foreach (['appointment_id', 'booking_reference'] as $key) {
+            $value = trim((string) ($payload[$key] ?? ''));
+
+            if ($value !== '') {
+                $data[$key] = $value;
+            }
+        }
+
+        return $data;
+    }
+}

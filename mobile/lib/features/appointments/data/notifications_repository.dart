@@ -124,6 +124,28 @@ class NotificationsRepository {
 
   final ApiClient _api;
 
+  /// Tells the API which phone this account's notifications should reach.
+  ///
+  /// The account is the signed-in one - there is no user id in the body - so a
+  /// phone that signs in as somebody else moves to them on the next launch.
+  Future<void> registerDeviceToken(String token, {String platform = 'android'}) async {
+    await _api.post(
+      '/me/device-tokens',
+      body: <String, dynamic>{'token': token, 'platform': platform},
+    );
+  }
+
+  /// Stops this phone receiving the account's notifications.
+  ///
+  /// Sent on the way out of an account: the next person to sign in on this phone
+  /// must not be told about the last one's visits.
+  Future<void> forgetDeviceToken(String token) async {
+    await _api.delete(
+      '/me/device-tokens',
+      body: <String, dynamic>{'token': token},
+    );
+  }
+
   Future<NotificationPage> list({int page = 1}) async {
     final json = await _api.get(
       '/me/notifications',

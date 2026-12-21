@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Notifications;
 
 use App\Notifications\Channels\Channel;
+use App\Notifications\Channels\ChannelSkipped;
 use App\Notifications\Channels\MailChannel;
+use App\Notifications\Channels\PushChannel;
 use App\Notifications\Channels\SmsChannel;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -216,6 +218,14 @@ final class OutboxDispatcher
                 $this->markDelivery((string) $row['id'], 'sent', (int) $row['attempts'] + 1, null);
 
                 $sent++;
+            } catch (ChannelSkipped $skip) {
+                // Nothing to send to, or switched off: not a failure, and not a retry.
+                $this->markDelivery(
+                    (string) $row['id'],
+                    'skipped',
+                    (int) $row['attempts'] + 1,
+                    mb_substr($skip->getMessage(), 0, 500),
+                );
             } catch (Throwable $failure) {
                 $this->markDelivery(
                     (string) $row['id'],
@@ -267,6 +277,7 @@ final class OutboxDispatcher
         return match ($name) {
             'email' => app(MailChannel::class),
             'sms' => app(SmsChannel::class),
+            'push' => app(PushChannel::class),
             default => null,
         };
     }
@@ -280,7 +291,7 @@ final class OutboxDispatcher
     private function enabledChannels(): array
     {
         return array_values(array_filter(
-            ['email', 'sms'],
+            ['email', 'sms', 'push'],
             static fn (string $channel): bool => (bool) config('notifications.channels.'.$channel, false),
         ));
     }
