@@ -13,16 +13,51 @@ import {
   Search,
   Stethoscope,
   User2,
+  UserCheck,
   X,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Avatar, PageHeader, StatusBadge, Tabs, ToneBadge } from "@/components/ui";
 import { useToast } from "@/components/toast";
 import { branchName, useSession } from "@/components/session";
-import { appointments, branches, doctors, patients, services } from "@/lib/data";
+
 import { canTransition } from "@/lib/permissions";
 import { end12, money, time12 } from "@/lib/format";
-import type { Appointment } from "@/lib/types";
+import { transition, useTodayVisits, type Visit } from "@/lib/visits";
+
+/**
+ * The rows on screen, as a file. The export is built from what the API answered, so it
+ * can never disagree with the list it was taken from.
+ */
+const exportCsv = (rows: Visit[]): void => {
+  const header = ["المرجع", "المريض", "الموبايل", "الطبيب", "الخدمة", "الوقت", "الحالة", "السعر", "المستحق"];
+  const cell = (value: string): string => `"${value.replace(/"/g, '""')}"`;
+  const lines = [
+    header.map(cell).join(","),
+    ...rows.map((row) =>
+      [
+        row.ref,
+        row.patientName,
+        row.patientPhone,
+        row.doctorName,
+        row.serviceName,
+        row.time,
+        row.status,
+        String(row.amountMinor / 100),
+        String(row.dueMinor / 100),
+      ]
+        .map((value) => cell(value))
+        .join(","),
+    ),
+  ];
+  const blob = new Blob([`\uFEFF${lines.join("\n")}`], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `appointments-${new Date().toISOString().slice(0, 10)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+};
 
 const FILTERS = [
   { id: "all", label: "الكل" },
@@ -34,18 +69,19 @@ const FILTERS = [
 ];
 
 export default function AppointmentsPage() {
-  const { profile, branchId } = useSession();
+  const { profile, branchId, providerId } = useSession();
   const { toast } = useToast();
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Appointment | null>(null);
+  const [selected, setSelected] = useState<Visit | null>(null);
+  const { visits, state: visitsState, reload: reloadVisits } = useTodayVisits(providerId);
 
-  const scoped = useMemo(() => {
-    if (!profile) return [];
-    if (profile.roles.includes("doctor")) return appointments.filter((item) => item.doctorId === "dr-sara");
-    if (profile.roles.includes("booking_employee")) return appointments.filter((item) => item.branchId === branchId);
-    return appointments;
-  }, [profile, branchId]);
+  // The API narrows a doctor to their own visits; the desk's branch is the filter this
+  // screen still applies itself.
+  const scoped = useMemo(
+    () => (branchId === "" ? visits : visits.filter((item) => item.branchId === branchId)),
+    [visits, branchId],
+  );
 
   if (!profile) return null;
 
@@ -53,8 +89,9 @@ export default function AppointmentsPage() {
     if (filter === "upcoming") {
       if (!["confirmed", "pending_approval"].includes(item.status)) return false;
     } else if (filter !== "all" && item.status !== filter) return false;
-    const patient = patients.find((entry) => entry.id === item.patientId);
-    return `${patient?.name ?? ""} ${item.ref} ${item.phone}`.includes(query.trim());
+    const needle = query.trim();
+
+    return needle === "" || `${item.patientName} ${item.ref} ${item.patientPhone}`.includes(needle);
   });
 
   const stats = [
@@ -72,19 +109,8 @@ export default function AppointmentsPage() {
         subtitle="كل زيارات المركز في مكان واحد — ابحث، صفِّ، وعدّل الحالة حسب الصلاحية."
         actions={
           <>
-            <button
-              type="button"
-              onClick={() => toast("تم تجهيز التصدير", "CSV — كل صفوف اليوم مع حالة الدفع.", "info")}
-              className="btn btn-ghost"
-            >
+            <button type="button" onClick={() => exportCsv(filtered)} className="btn btn-ghost">
               <Download size={16} /> تصدير
-            </button>
-            <button
-              type="button"
-              onClick={() => toast("فتح نموذج الحجز", "موعد جديد من الاستقبال.", "info")}
-              className="btn btn-primary"
-            >
-              <CalendarDays size={16} /> موعد جديد
             </button>
           </>
         }
@@ -126,10 +152,7 @@ export default function AppointmentsPage() {
 
         <div className="mt-3 grid gap-2 lg:hidden">
           {filtered.map((item) => {
-            const patient = patients.find((entry) => entry.id === item.patientId);
-            const doctor = doctors.find((entry) => entry.id === item.doctorId);
-            const service = services.find((entry) => entry.id === item.serviceId);
-            const due = item.amountMinor - item.paidMinor;
+            const due = item.dueMinor;
             return (
               <button
                 key={item.id}
@@ -139,9 +162,9 @@ export default function AppointmentsPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Avatar name={patient?.name ?? ""} color={doctor?.color} size={36} />
+                    <Avatar name={item.patientName} size={36} />
                     <div className="min-w-0">
-                      <p className="truncate text-[13px] font-bold text-[#0b2321]">{patient?.name}</p>
+                      <p className="truncate text-[13px] font-bold text-[#0b2321]">{item.patientName}</p>
                       <p className="mt-0.5 text-[10.5px] text-[#8b9690]">
                         {time12(item.time)} · {end12(item.time, item.duration)} · {item.ref}
                       </p>
@@ -150,14 +173,14 @@ export default function AppointmentsPage() {
                   <StatusBadge status={item.status} />
                 </div>
                 <p className="mt-2 truncate text-[11.5px] text-[#66736d]">
-                  {service?.name} · {doctor?.name}
+                  {item.serviceName} · {item.doctorName}
                 </p>
                 <div className="mt-2 flex items-center justify-between border-t border-[#eef2ee] pt-2">
                   <span className="text-[12.5px] font-bold text-[#0b2321]">{money(item.amountMinor)}</span>
                   {due > 0 ? (
                     <span className="text-[10.5px] font-bold text-[#b8791a]">مستحق {money(due)}</span>
                   ) : (
-                    <span className="text-[10.5px] font-semibold text-[#0e8a74]">مدفوع بالكامل</span>
+                    <span className="text-[10.5px] font-semibold text-[#0e8a74]">لا مستحق</span>
                   )}
                   <span className="text-[11px] font-bold text-[#0e5e57]">عرض ←</span>
                 </div>
@@ -184,30 +207,26 @@ export default function AppointmentsPage() {
             </thead>
             <tbody>
               {filtered.map((item) => {
-                const patient = patients.find((entry) => entry.id === item.patientId);
-                const doctor = doctors.find((entry) => entry.id === item.doctorId);
-                const service = services.find((entry) => entry.id === item.serviceId);
                 return (
                   <tr key={item.id} className="cursor-pointer" onClick={() => setSelected(item)}>
                     <td>
                       <span className="font-mono text-[11.5px] font-semibold text-[#0e5e57]">{item.ref}</span>
-                      <p className="mt-0.5 text-[10.5px] text-[#9aa59f]">{item.channel}</p>
                     </td>
                     <td>
                       <div className="flex items-center gap-2.5">
-                        <Avatar name={patient?.name ?? ""} color={doctor?.color} size={32} />
+                        <Avatar name={item.patientName} size={32} />
                         <div>
-                          <p className="text-[12.5px] font-bold text-[#26332e]">{patient?.name}</p>
+                          <p className="text-[12.5px] font-bold text-[#26332e]">{item.patientName}</p>
                           <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[#8b9690]">
-                            <Phone size={10} /> <span dir="ltr">{item.phone}</span>
+                            <Phone size={10} /> <span dir="ltr">{item.patientPhone}</span>
                           </p>
                         </div>
                       </div>
                     </td>
                     <td>
-                      <p className="text-[12.5px] font-semibold text-[#26332e]">{service?.name}</p>
+                      <p className="text-[12.5px] font-semibold text-[#26332e]">{item.serviceName}</p>
                       <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[#8b9690]">
-                        <Stethoscope size={10} /> {doctor?.name}
+                        <Stethoscope size={10} /> {item.doctorName}
                       </p>
                     </td>
                     <td>
@@ -221,10 +240,10 @@ export default function AppointmentsPage() {
                     </td>
                     <td>
                       <p className="text-[12.5px] font-bold text-[#0b2321]">{money(item.amountMinor)}</p>
-                      {item.paidMinor < item.amountMinor ? (
-                        <p className="mt-0.5 text-[10.5px] text-[#b8791a]">مستحق {money(item.amountMinor - item.paidMinor)}</p>
+                      {item.dueMinor > 0 ? (
+                        <p className="mt-0.5 text-[10.5px] text-[#b8791a]">مستحق {money(item.dueMinor)}</p>
                       ) : (
-                        <p className="mt-0.5 text-[10.5px] text-[#0e8a74]">مدفوع بالكامل</p>
+                        <p className="mt-0.5 text-[10.5px] text-[#0e8a74]">لا مستحق</p>
                       )}
                     </td>
                     <td>
@@ -254,9 +273,8 @@ export default function AppointmentsPage() {
         <AppointmentDrawer
           appointment={selected}
           onClose={() => setSelected(null)}
-          onAction={(action) => {
-            toast(action, `${selected.ref} — تم تحديث حالة الموعد.`);
-          }}
+          onMove={reloadVisits}
+          providerId={providerId}
           readOnly={!canTransition(profile)}
         />
       ) : null}
@@ -267,23 +285,38 @@ export default function AppointmentsPage() {
 function AppointmentDrawer({
   appointment,
   onClose,
-  onAction,
+  onMove,
+  providerId,
   readOnly,
 }: {
-  appointment: Appointment;
+  appointment: Visit;
   onClose: () => void;
-  onAction: (label: string) => void;
+  onMove: () => void;
+  providerId: string | null;
   readOnly: boolean;
 }) {
-  const patient = patients.find((entry) => entry.id === appointment.patientId);
-  const doctor = doctors.find((entry) => entry.id === appointment.doctorId);
-  const service = services.find((entry) => entry.id === appointment.serviceId);
-  const branch = branches.find((entry) => entry.id === appointment.branchId);
-  const history = [
-    { status: "تم الحجز", time: "أمس 18:20", icon: CalendarDays },
-    { status: "تم التأكيد", time: "أمس 18:21", icon: Check },
-    { status: appointment.status === "pending_approval" ? "بانتظار الموافقة" : "قيد الانتظار", time: "اليوم 08:00", icon: Clock3 },
-  ];
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [reasonOpen, setReasonOpen] = useState(false);
+  const [reason, setReason] = useState("");
+
+  const act = async (action: "check-in" | "start" | "complete" | "no-show"): Promise<void> => {
+    if (providerId === null) return;
+
+    setBusy(true);
+    setFailure(null);
+    const answer = await transition(providerId, appointment.id, action, action === "no-show" ? reason : undefined);
+    setBusy(false);
+
+    if (!answer.ok) {
+      setFailure(answer.message ?? "رفض الخادم هذا الانتقال.");
+
+      return;
+    }
+
+    onMove();
+    onClose();
+  };
   return (
     <div className="fixed inset-0 z-[60]">
       <button type="button" aria-label="إغلاق" className="absolute inset-0 bg-[#06201d]/40 backdrop-blur-[2px]" onClick={onClose} />
@@ -301,11 +334,11 @@ function AppointmentDrawer({
         <div className="flex-1 space-y-5 p-5">
           <div className="rounded-2xl border border-[#eef2ee] p-4">
             <div className="flex items-center gap-3">
-              <Avatar name={patient?.name ?? ""} color={doctor?.color} size={46} />
+              <Avatar name={appointment.patientName} size={46} />
               <div className="min-w-0 flex-1">
-                <p className="text-[16px] font-bold text-[#0b2321]">{patient?.name}</p>
+                <p className="text-[16px] font-bold text-[#0b2321]">{appointment.patientName}</p>
                 <p className="mt-0.5 flex items-center gap-1 text-[11.5px] text-[#77837d]">
-                  <Phone size={11} /> <span dir="ltr">{appointment.phone}</span>
+                  <Phone size={11} /> <span dir="ltr">{appointment.patientPhone}</span>
                 </p>
               </div>
               <StatusBadge status={appointment.status} />
@@ -313,11 +346,11 @@ function AppointmentDrawer({
             <div className="mt-4 grid grid-cols-2 gap-2">
               <div className="rounded-xl bg-[#f7f9f6] p-2.5">
                 <p className="text-[10.5px] text-[#8b9690]">الخدمة</p>
-                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">{service?.name}</p>
+                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">{appointment.serviceName}</p>
               </div>
               <div className="rounded-xl bg-[#f7f9f6] p-2.5">
                 <p className="text-[10.5px] text-[#8b9690]">الطبيب</p>
-                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">{doctor?.name}</p>
+                <p className="mt-0.5 text-[12px] font-bold text-[#26332e]">{appointment.doctorName}</p>
               </div>
               <div className="rounded-xl bg-[#f7f9f6] p-2.5">
                 <p className="text-[10.5px] text-[#8b9690]">الوقت</p>
@@ -326,7 +359,7 @@ function AppointmentDrawer({
               <div className="rounded-xl bg-[#f7f9f6] p-2.5">
                 <p className="text-[10.5px] text-[#8b9690]">الفرع</p>
                 <p className="mt-0.5 flex items-center gap-1 text-[12px] font-bold text-[#26332e]">
-                  <MapPin size={11} className="text-[#8b9690]" /> {branch?.short ?? branchName(appointment.branchId)}
+                  <MapPin size={11} className="text-[#8b9690]" /> {appointment.branchName}
                 </p>
               </div>
             </div>
@@ -335,42 +368,23 @@ function AppointmentDrawer({
           <div className="rounded-2xl border border-[#eef2ee] p-4">
             <p className="text-[13px] font-bold text-[#0b2321]">المدفوعات</p>
             <div className="mt-3 flex items-center justify-between">
-              <span className="text-[12px] text-[#66736d]">الإجمالي</span>
+              <span className="text-[12px] text-[#66736d]">سعر الخدمة</span>
               <span className="text-[15px] font-bold text-[#0b2321]">{money(appointment.amountMinor)}</span>
             </div>
             <div className="mt-2 flex items-center justify-between">
-              <span className="text-[12px] text-[#66736d]">المدفوع</span>
-              <span className="text-[13px] font-semibold text-[#0e8a74]">{money(appointment.paidMinor)}</span>
+              <span className="text-[12px] text-[#66736d]">المستحق على الزيارة</span>
+              <span className="text-[13px] font-semibold text-[#0e5e57]">{money(appointment.dueMinor)}</span>
             </div>
-            {appointment.amountMinor - appointment.paidMinor > 0 ? (
-              <div className="mt-2 flex items-center justify-between rounded-lg bg-[#fbf1dd] px-2.5 py-1.5">
-                <span className="text-[11.5px] font-semibold text-[#8d6414]">المستحق</span>
-                <span className="text-[13px] font-bold text-[#8d6414]">{money(appointment.amountMinor - appointment.paidMinor)}</span>
-              </div>
-            ) : null}
+            <p className="mt-2 text-[10.5px] leading-4 text-[#8b9690]">
+              المحصّل فعليًا يُقرأ من دفتر الحسابات في شاشة المالية، لا من هذه الزيارة.
+            </p>
           </div>
 
           <div>
-            <p className="mb-3 text-[13px] font-bold text-[#0b2321]">سجل الحالة</p>
-            <div className="space-y-3">
-              {history.map((entry, index) => {
-                const Icon = entry.icon;
-                return (
-                  <div key={entry.status} className="flex items-start gap-3">
-                    <div className="flex flex-col items-center">
-                      <span className="grid size-7 place-items-center rounded-full bg-[#eef6f2] text-[#0e5e57]">
-                        <Icon size={13} />
-                      </span>
-                      {index < history.length - 1 ? <span className="mt-1 h-5 w-px bg-[#e6ebe6]" /> : null}
-                    </div>
-                    <div className="pb-1">
-                      <p className="text-[12px] font-bold text-[#26332e]">{entry.status}</p>
-                      <p className="text-[10.5px] text-[#8b9690]">{entry.time}</p>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <p className="mb-2 text-[13px] font-bold text-[#0b2321]">سجل الحالة</p>
+            <p className="rounded-xl bg-[#f7f9f6] px-3 py-2 text-[11px] leading-5 text-[#8b9690]">
+              سجل تغيّر الحالة يُكتب في الخادم، ولا يعرضه الـAPI بعد. هذه الشاشة لا تخترع له سطورًا.
+            </p>
           </div>
 
           <div className="rounded-2xl border border-[#eef2ee] p-4 text-[11.5px] leading-5 text-[#77837d]">
@@ -380,20 +394,75 @@ function AppointmentDrawer({
           </div>
         </div>
 
-        <div className="border-t border-[#eef2ee] p-4">
+        <div className="space-y-2 border-t border-[#eef2ee] p-4">
+          {failure !== null ? (
+            <p className="rounded-xl border border-[#f2d0c8] bg-[#fdf2ee] px-3 py-2 text-[11.5px] text-[#a3432c]" role="alert">
+              {failure}
+            </p>
+          ) : null}
+
           {readOnly ? (
             <p className="rounded-xl bg-[#f0f5f1] px-3 py-2 text-center text-[11.5px] font-semibold text-[#66736d]">
               هذا الدور يقرأ الموعد فقط — لا صلاحية لتعديل الحالة.
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => onAction("إعادة الجدولة")} className="btn btn-ghost">
-                <Pencil size={15} /> إعادة جدولة
-              </button>
-              <button type="button" onClick={() => onAction("إلغاء الموعد")} className="btn btn-danger">
-                <X size={15} /> إلغاء
-              </button>
-            </div>
+            <>
+              {appointment.status === "confirmed" ? (
+                <button type="button" disabled={busy} onClick={() => void act("check-in")} className="btn btn-primary w-full">
+                  <UserCheck size={15} /> تسجيل الحضور
+                </button>
+              ) : null}
+              {appointment.status === "checked_in" ? (
+                <button type="button" disabled={busy} onClick={() => void act("start")} className="btn btn-primary w-full">
+                  <Stethoscope size={15} /> بدء الزيارة
+                </button>
+              ) : null}
+              {appointment.status === "in_progress" ? (
+                <button type="button" disabled={busy} onClick={() => void act("complete")} className="btn btn-primary w-full">
+                  <Check size={15} /> إنهاء الزيارة
+                </button>
+              ) : null}
+
+              {appointment.status === "confirmed" && !reasonOpen ? (
+                <button type="button" disabled={busy} onClick={() => setReasonOpen(true)} className="btn btn-ghost w-full">
+                  <X size={15} /> لم يحضر
+                </button>
+              ) : null}
+
+              {reasonOpen ? (
+                <div className="rounded-xl border border-[#e6ebe6] p-3">
+                  <label className="label" htmlFor="no-show-reason">
+                    سبب عدم الحضور
+                  </label>
+                  <input
+                    id="no-show-reason"
+                    className="input"
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                    placeholder="ثلاثة أحرف على الأقل"
+                  />
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      disabled={busy || reason.trim().length < 3}
+                      onClick={() => void act("no-show")}
+                      className="btn btn-danger flex-1"
+                    >
+                      تسجيل عدم الحضور
+                    </button>
+                    <button type="button" onClick={() => setReasonOpen(false)} className="btn btn-ghost">
+                      إلغاء
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              {!["confirmed", "checked_in", "in_progress"].includes(appointment.status) ? (
+                <p className="rounded-xl bg-[#f0f5f1] px-3 py-2 text-center text-[11.5px] font-semibold text-[#66736d]">
+                  لا انتقال متاح لهذه الزيارة من حالتها الحالية.
+                </p>
+              ) : null}
+            </>
           )}
         </div>
       </aside>
