@@ -60,4 +60,31 @@ void main() {
       reason: 'the name is beside the face, not under it',
     );
   });
+
+  testWidgets('a page with nothing left to scroll leaves the header still', (
+    tester,
+  ) async {
+    // The account page at its real height: the content ends before the header
+    // could finish folding, so the header stays as it is instead of stopping
+    // halfway down the page.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final harness = Harness(backend: FakeBackend());
+    await harness.signIn();
+    await tester.pumpWidget(harness.screen(const AccountPage()));
+    await tester.pumpAndSettle();
+
+    final Size atRest = tester.getSize(face);
+    final Offset before = tester.getTopLeft(face);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -220));
+    await tester.pumpAndSettle();
+
+    // Nothing moved: same size, same place, and no half-folded face.
+    expect(tester.getSize(face), atRest);
+    expect(tester.getTopLeft(face), before);
+    expect(find.byType(SliverAppBar), findsNothing);
+  });
 }
