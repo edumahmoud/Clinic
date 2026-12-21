@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { Badge, Card, buttonClass } from "@/components/ui";
+import { VisitActions } from "@/components/visit-actions";
 import { primaryProvider } from "@/lib/catalogue";
 import { loadVisit } from "@/lib/actions/staff-visit";
 import { translator } from "@/lib/i18n";
@@ -112,11 +113,20 @@ export default async function VisitPage({ params }: { params: Promise<{ appointm
         </div>
       </Card>
 
-      <div className="flex flex-wrap gap-2">
-        <Link href="/app/appointments" className={buttonClass("secondary", "sm")}>
-          {t("visit.backToDay")}
-        </Link>
-      </div>
+      <Card className="flex flex-col gap-3 p-4">
+        <span className="text-xs font-semibold text-ink-muted">{t("visit.actions")}</span>
+        <VisitActions
+          provider={primary.provider_id}
+          appointment={visit.id}
+          status={visit.status}
+          locale={locale}
+        />
+        <div className="flex flex-wrap gap-2">
+          <Link href="/app/appointments" className={buttonClass("secondary", "sm")}>
+            {t("visit.backToDay")}
+          </Link>
+        </div>
+      </Card>
     </div>
   );
 }
