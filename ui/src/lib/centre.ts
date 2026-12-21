@@ -399,7 +399,12 @@ export function useAccount(): { account: Account | null; state: LoadState; reloa
             email: data.user.email,
             phone: data.user.phone,
             phoneVerified: data.user.phone_verified,
-            photoUrl: data.user.photo_url,
+            // The API answers with its own path; the browser talks to this app's origin,
+            // so the picture comes through the proxy that carries the session.
+            photoUrl:
+              data.user.photo_url === null || data.user.photo_url === ""
+                ? null
+                : `/api/proxy${data.user.photo_url.replace(/^\/api\/v1/, "")}`,
           },
     state,
     reload,
