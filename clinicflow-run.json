@@ -1,13 +1,13 @@
 {
   "target_branch": "design/web-mockups",
-  "patch_file": "",
-  "commit_message": "Remove the patch files from the root",
+  "patch_file": "ui2.patch",
+  "commit_message": "The Next app at its current tip joins the trunk",
   "push_branch": "",
-  "php_checks": false,
+  "php_checks": true,
   "mobile_checks": false,
   "cleanup": false,
-  "sweep_patches": false,
+  "sweep_patches": true,
   "merge_main": false,
   "push_main": true,
-  "attempt": 371
+  "attempt": 372
 }
