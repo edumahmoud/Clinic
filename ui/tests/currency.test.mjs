@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { formatMoney, setActiveCurrency, symbolFor } from "../src/lib/currency.js";
+import { formatMoney, priceLabel, setActiveCurrency, symbolFor } from "../src/lib/currency.js";
 
 /**
  * The centre's money is said in the centre's currency.
@@ -39,4 +39,13 @@ test("with no currency known at all the number stands alone", () => {
   setActiveCurrency("");
   assert.equal(formatMoney(150000), "1,500");
   assert.equal(symbolFor(""), "");
+});
+
+test("an undetermined price is not a zero", () => {
+  // Null is "nobody has decided yet"; zero is "this visit is free". Never the same text.
+  assert.equal(priceLabel(null, "EGP"), "يُحدد لاحقاً");
+  assert.equal(priceLabel(undefined, "EGP"), "يُحدد لاحقاً");
+  assert.equal(priceLabel(0, "EGP"), "0 ج.م");
+  assert.equal(priceLabel(45000, "EGP"), "450 ج.م");
+  assert.notEqual(priceLabel(null, "EGP"), priceLabel(0, "EGP"));
 });
