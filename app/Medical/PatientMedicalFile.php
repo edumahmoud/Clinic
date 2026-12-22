@@ -172,7 +172,7 @@ final class PatientMedicalFile
 
     private function authorize(?string $providerId, string $patientId, string $actorId): void
     {
-        if (!app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId)) {
+        if (! app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId)) {
             throw new MedicalRefused('clinical_access_refused', 403);
         }
     }
