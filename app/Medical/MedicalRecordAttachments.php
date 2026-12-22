@@ -90,10 +90,10 @@ final class MedicalRecordAttachments
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function list(string $providerId, string $recordId, string $actorId, ?string $purpose = null): array
+    public function list(string $providerId, string $recordId, string $actorId, ?string $purpose = null, ?string $consentProviderId = null): array
     {
         $record = $this->record($providerId, $recordId);
-        $role = $this->assertMayRead($providerId, $record, $actorId, null, $purpose);
+        $role = $this->assertMayRead($providerId, $record, $actorId, null, $purpose, $consentProviderId);
 
         $rows = DB::table('medical_record_attachments')
             ->where('provider_id', $providerId)
@@ -126,10 +126,10 @@ final class MedicalRecordAttachments
      * A short-lived link to the bytes. Minting it proves the caller may read the
      * record; using it needs nothing but the signature, which is why it is short.
      */
-    public function link(string $providerId, string $recordId, string $attachmentId, string $actorId, ?string $purpose = null): string
+    public function link(string $providerId, string $recordId, string $attachmentId, string $actorId, ?string $purpose = null, ?string $consentProviderId = null): string
     {
         $record = $this->record($providerId, $recordId);
-        $role = $this->assertMayRead($providerId, $record, $actorId, $attachmentId, $purpose);
+        $role = $this->assertMayRead($providerId, $record, $actorId, $attachmentId, $purpose, $consentProviderId);
         $this->row($providerId, $attachmentId, $recordId);
 
         $this->logRead($providerId, $record, $actorId, $role, $attachmentId);
@@ -323,11 +323,11 @@ final class MedicalRecordAttachments
      *
      * @param  array<string, mixed>  $record
      */
-    private function assertMayRead(string $providerId, array $record, string $actorId, ?string $attachmentId = null, ?string $purpose = null): string
+    private function assertMayRead(string $providerId, array $record, string $actorId, ?string $attachmentId = null, ?string $purpose = null, ?string $consentProviderId = null): string
     {
         // The record's own policy: the visit's doctor, or its patient. A capability
         // never opens a clinical document, so there is no staff role to return.
-        if (! app(ClinicalAccess::class)->mayRead($providerId, (string) $record['appointment_id'], $actorId, $purpose)) {
+        if (! app(ClinicalAccess::class)->mayRead($providerId, (string) $record['appointment_id'], $actorId, $purpose, $consentProviderId)) {
             throw new MedicalRefused('not_allowed_to_read_record', 403);
         }
 
