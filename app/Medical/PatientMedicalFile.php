@@ -98,7 +98,7 @@ final class PatientMedicalFile
     public function showForOwner(string $actorId): array
     {
         $patientId = DB::table('patients')->where('user_id', $actorId)->value('id');
-        if (!is_string($patientId) || $patientId === '') {
+        if (! is_string($patientId) || $patientId === '') {
             throw new MedicalRefused('patient_profile_not_found', 404);
         }
         return $this->show(null, $patientId, $actorId);
@@ -155,7 +155,7 @@ final class PatientMedicalFile
 
     private function decode(mixed $value): array
     {
-        if (!is_string($value) || $value === '') {
+        if (! is_string($value) || $value === '') {
             return [];
         }
         $decoded = json_decode($value, true);
