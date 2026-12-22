@@ -60,6 +60,7 @@ final class PushMessage
 
     /**
      * @param  array<string, mixed>  $payload
+     * @param  array<string, string>  $data
      * @return array{title: string, body: string, data: array<string, string>}
      */
     private static function broadcast(array $payload, array $data): array
