@@ -43,6 +43,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate Render startup migration gate
+        run: |
+          bash -n docker/start.sh
+          bash tests/Deployment/render-startup-migrations.sh
+
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
