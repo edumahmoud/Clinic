@@ -152,6 +152,7 @@ final class PatientMedicalFileApiTest extends TestCase
 
     public function test_patient_grants_and_revokes_cross_provider_doctor_access_for_exact_purpose(): void
     {
+        config(['gates.G-03.enabled' => true]);
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
         $this->postJson($this->recordPath($context), ['diagnosis' => 'Migraine'])->assertCreated();
