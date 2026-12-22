@@ -63,6 +63,8 @@ final class PatientMedicalFile
             'actor_user_id' => $actorId,
             'provider_id' => $providerId,
             'action' => 'read',
+            'purpose' => $purpose,
+            'result' => 'allowed',
             'occurred_at' => now(),
         ]);
 
@@ -172,6 +174,8 @@ final class PatientMedicalFile
             'actor_user_id' => $actorId,
             'provider_id' => null,
             'action' => 'update_profile',
+            'purpose' => null,
+            'result' => 'allowed',
             'occurred_at' => $now,
         ]);
 
@@ -181,6 +185,17 @@ final class PatientMedicalFile
     private function authorize(?string $providerId, string $patientId, string $actorId, ?string $purpose = null): void
     {
         if (app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId, $purpose) === false) {
+            DB::table('patient_medical_file_access_log')->insert([
+                'id' => (string) Str::uuid(),
+                'patient_id' => $patientId,
+                'actor_user_id' => $actorId,
+                'provider_id' => $providerId,
+                'action' => 'read',
+                'purpose' => $purpose,
+                'result' => 'denied',
+                'occurred_at' => now(),
+            ]);
+
             throw new MedicalRefused('clinical_access_refused', 403);
         }
     }
