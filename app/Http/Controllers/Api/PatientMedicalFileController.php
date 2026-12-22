@@ -9,6 +9,7 @@ use App\Medical\MedicalRefused;
 use App\Medical\PatientMedicalFile;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 final class PatientMedicalFileController extends Controller
@@ -48,9 +49,11 @@ final class PatientMedicalFileController extends Controller
         ]);
 
         return $this->attempt(function () use ($actor, $data): JsonResponse {
-            $patientId = (string) \Illuminate\Support\Facades\DB::table('patients')
+            $patientId = (string) DB::table('patients')
                 ->where('user_id', $actor)->value('id');
-            if ($patientId === '') return response()->json(['reason' => 'patient_profile_not_found'], 404);
+            if ($patientId === '') {
+                return response()->json(['reason' => 'patient_profile_not_found'], 404);
+            }
             return response()->json($this->files->updateProfile($patientId, $actor, $data));
         });
     }
