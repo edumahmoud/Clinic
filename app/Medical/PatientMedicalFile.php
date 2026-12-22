@@ -106,7 +106,10 @@ final class PatientMedicalFile
         return $this->show(null, $patientId, $actorId);
     }
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param array<string, mixed> $data
+     * @return array{saved: bool}
+     */
     public function updateProfile(string $patientId, string $actorId, array $data): array
     {
         $owner = DB::table('patients')->where('id', $patientId)->value('user_id');
@@ -179,6 +182,7 @@ final class PatientMedicalFile
         }
     }
 
+    /** @return array<int|string, mixed> */
     private function decode(mixed $value): array
     {
         if (is_string($value) === false || $value === '') {
