@@ -24,9 +24,12 @@ final class PatientMedicalFileController extends Controller
     public function showForProvider(Request $request, string $provider, string $patient): JsonResponse
     {
         $actor = $this->actor($request);
+        $data = $request->validate([
+            'purpose' => ['sometimes', 'string', 'min:1', 'max:120'],
+        ]);
 
         return $this->attempt(fn (): JsonResponse => response()->json(
-            $this->files->show($provider, $patient, $actor)
+            $this->files->show($provider, $patient, $actor, $data['purpose'] ?? null)
         ));
     }
 
