@@ -174,6 +174,13 @@ class AppointmentsRepository {
     }
   }
 
+  /// The patient's complete longitudinal medical file.
+  Future<Map<String, dynamic>> medicalFile() => _api.get('/me/medical-file');
+
+  Future<void> updateMedicalProfile(Map<String, dynamic> profile) async {
+    await _api.put('/me/medical-file/profile', body: profile);
+  }
+
   /// The patient's own treatment plans: what the doctor planned, the visits
   /// booked against it, and what each item costs and still owes.
   Future<List<TreatmentPlan>> treatmentPlans() async {
