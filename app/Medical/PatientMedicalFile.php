@@ -113,21 +113,26 @@ final class PatientMedicalFile
         }
 
         $now = now();
-        DB::table('patient_medical_profiles')->updateOrInsert(
-            ['patient_id' => $patientId],
-            [
-                'blood_group' => $data['blood_group'] ?? null,
-                'chronic_conditions' => json_encode($data['chronic_conditions'] ?? [], JSON_THROW_ON_ERROR),
-                'allergies' => json_encode($data['allergies'] ?? [], JSON_THROW_ON_ERROR),
-                'current_medications' => json_encode($data['current_medications'] ?? [], JSON_THROW_ON_ERROR),
-                'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
-                'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
-                'emergency_contact_relationship' => $data['emergency_contact_relationship'] ?? null,
-                'updated_by_user_id' => $actorId,
+        $values = [
+            'blood_group' => $data['blood_group'] ?? null,
+            'chronic_conditions' => json_encode($data['chronic_conditions'] ?? [], JSON_THROW_ON_ERROR),
+            'allergies' => json_encode($data['allergies'] ?? [], JSON_THROW_ON_ERROR),
+            'current_medications' => json_encode($data['current_medications'] ?? [], JSON_THROW_ON_ERROR),
+            'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
+            'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
+            'emergency_contact_relationship' => $data['emergency_contact_relationship'] ?? null,
+            'updated_by_user_id' => $actorId,
+            'updated_at' => $now,
+        ];
+        $exists = DB::table('patient_medical_profiles')->where('patient_id', $patientId)->exists();
+        if ($exists) {
+            DB::table('patient_medical_profiles')->where('patient_id', $patientId)->update($values);
+        } else {
+            DB::table('patient_medical_profiles')->insert($values + [
+                'patient_id' => $patientId,
                 'created_at' => $now,
-                'updated_at' => $now,
-            ],
-        );
+            ]);
+        }
 
         DB::table('patient_medical_file_access_log')->insert([
             'id' => (string) Str::uuid(),
