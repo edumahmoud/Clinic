@@ -592,8 +592,10 @@ Route::prefix('v1')->group(function (): void {
         // a patient owns their file, and a doctor from another provider may read only
         // after the purpose-scoped consent check in ClinicalAccess.
         Route::get('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'index'])
+            ->middleware(ResolveCentreSlug::class)
             ->name('medical-records.attachments.index');
         Route::get('providers/{provider}/patients/{patient}/medical-file', [PatientMedicalFileController::class, 'showForProvider'])
+            ->middleware(ResolveCentreSlug::class)
             ->name('providers.patients.medical-file');
 
         // Where the caller works: the memberships, roles and capabilities the web
