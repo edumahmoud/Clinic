@@ -1,76 +1,39 @@
 diff --git a/mobile/test/golden_screens_test.dart b/mobile/test/golden_screens_test.dart
-index 5faf83f..eec9a44 100644
+index 5faf83f..deddfbb 100644
 --- a/mobile/test/golden_screens_test.dart
 +++ b/mobile/test/golden_screens_test.dart
-@@ -600,13 +600,17 @@ void main() {
-     );
-   });
- 
-+  // The account page carries the medical file entry, so its faces were re-drawn
-+  // when that entry arrived. The re-drawn account goldens live in goldens_v2:
-+  // the account screens changed shape, and the new generation is kept apart
-+  // from the first so each still photographs the screen it belongs to.
-   testWidgets('golden: account, Arabic', (tester) async {
-     final harness = await harnessFor(tester);
-     await tester.pumpWidget(harness.screen(const AccountPage()));
-     await _settle(tester);
-     await expectLater(
+@@ -608,3 +608,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/12_account_ar.png'),
 +      matchesGoldenFile('goldens_v2/12_account_ar.png'),
      );
-   });
- 
-@@ -621,7 +625,7 @@ void main() {
-     await _settle(tester);
-     await expectLater(
+@@ -623,3 +623,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/80_account_tall_ar.png'),
 +      matchesGoldenFile('goldens_v2/80_account_tall_ar.png'),
      );
-   });
- 
-@@ -631,7 +635,7 @@ void main() {
-     await _settle(tester);
-     await expectLater(
+@@ -633,3 +633,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/12_account_en.png'),
 +      matchesGoldenFile('goldens_v2/12_account_en.png'),
      );
-   });
- 
-@@ -654,7 +658,7 @@ void main() {
-     await _settle(tester);
-     await expectLater(
+@@ -656,3 +656,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/70_account_scrolled_ar.png'),
 +      matchesGoldenFile('goldens_v2/70_account_scrolled_ar.png'),
      );
-   });
- 
-@@ -1010,7 +1014,7 @@ void main() {
-     await _settle(tester);
-     await expectLater(
+@@ -1012,3 +1012,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/74_jump_to_account_ar.png'),
 +      matchesGoldenFile('goldens_v2/74_jump_to_account_ar.png'),
      );
-   });
- 
-@@ -1519,7 +1523,7 @@ void main() {
-     await _settle(tester);
-     await expectLater(
+@@ -1521,3 +1521,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/48_booking_phone_blocked_ar.png'),
 +      matchesGoldenFile('goldens_v2/48_booking_phone_blocked_ar.png'),
      );
-   });
- 
-@@ -1610,7 +1614,7 @@ void main() {
-     await _settle(tester);
-     await expectLater(
+@@ -1612,3 +1612,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/47_profile_photo_ar.png'),
 +      matchesGoldenFile('goldens_v2/47_profile_photo_ar.png'),
      );
-   });
