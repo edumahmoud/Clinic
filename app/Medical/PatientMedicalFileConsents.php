@@ -73,7 +73,7 @@ final class PatientMedicalFileConsents
                 'updated_at' => $now,
             ]);
 
-            $this->log($patientId, $patientUserId, $providerId, 'consent_granted');
+            $this->log($patientId, $patientUserId, $providerId, 'consent_granted', $purpose);
 
             $row = DB::table('patient_medical_file_consents')->where('id', $id)->first();
 
@@ -144,7 +144,7 @@ final class PatientMedicalFileConsents
                 ->whereNull('revoked_at')
                 ->update(['revoked_at' => $now, 'updated_at' => $now]);
 
-            $this->log($patientId, $patientUserId, (string) $consent->provider_id, 'consent_revoked');
+            $this->log($patientId, $patientUserId, (string) $consent->provider_id, 'consent_revoked', (string) $consent->purpose);
 
             return ['revoked' => true];
         });
@@ -159,7 +159,7 @@ final class PatientMedicalFileConsents
         }
     }
 
-    private function log(string $patientId, string $actorId, string $providerId, string $action): void
+    private function log(string $patientId, string $actorId, string $providerId, string $action, ?string $purpose = null): void
     {
         DB::table('patient_medical_file_access_log')->insert([
             'id' => (string) Str::uuid(),
@@ -167,6 +167,8 @@ final class PatientMedicalFileConsents
             'actor_user_id' => $actorId,
             'provider_id' => $providerId,
             'action' => $action,
+            'purpose' => $purpose,
+            'result' => 'allowed',
             'occurred_at' => now(),
         ]);
     }
