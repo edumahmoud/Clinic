@@ -42,8 +42,10 @@ final class MedicalRecordAttachments
 
         $record = $this->record($providerId, $recordId);
 
-        if ($this->author($record) !== $actorId
-            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)) {
+        if (
+            $this->author($record) !== $actorId
+            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
+        ) {
             throw new MedicalRefused('not_the_record_author', 403);
         }
 
@@ -147,8 +149,7 @@ final class MedicalRecordAttachments
         string $actorId,
         ?string $purpose = null,
         ?string $consentProviderId = null,
-    ): array
-    {
+    ): array {
         // The signature protects the link parameters; the live access check makes
         // revocation effective immediately, even for a link minted before revocation.
         $record = $this->record($providerId, $recordId);
@@ -185,8 +186,10 @@ final class MedicalRecordAttachments
     {
         $record = $this->record($providerId, $recordId);
 
-        if ($this->author($record) !== $actorId
-            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)) {
+        if (
+            $this->author($record) !== $actorId
+            || ! app(ClinicalAccess::class)->mayWrite($providerId, (string) $record['appointment_id'], $actorId)
+        ) {
             throw new MedicalRefused('not_the_record_author', 403);
         }
 
