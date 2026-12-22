@@ -402,7 +402,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
           ) : (
             <img
-              src={proxied(branding.logoUrl) ?? ""}
+              src={branding.logoUrl ?? ""}
               alt={branding.name ?? ""}
               className="size-12 rounded-2xl bg-white object-contain p-1"
             />
@@ -558,7 +558,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               ) : (
                 <img
-                  src={proxied(branding.logoUrl) ?? ""}
+                  src={branding.logoUrl ?? ""}
                   alt={branding.name ?? ""}
                   className="size-12 rounded-2xl bg-white object-contain p-1"
                 />

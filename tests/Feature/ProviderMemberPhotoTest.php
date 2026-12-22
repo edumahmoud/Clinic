@@ -60,6 +60,44 @@ final class ProviderMemberPhotoTest extends TestCase
         $this->assertGreaterThan(0, strlen((string) $answer->getContent()));
     }
 
+    public function test_replacing_my_own_photo_changes_the_address_the_header_draws(): void
+    {
+        $provider = $this->makeProvider();
+        $account = $this->makeUser();
+        $this->makeMembership($provider, $account);
+
+        // The centre once uploaded this person's face as a doctor's picture; the account
+        // then uploads its own. The address has to follow the picture that is actually
+        // served, or a browser keeps the old one for as long as the cache says.
+        DB::table('user_avatars')->insert([
+            'id' => (string) Str::uuid(),
+            'user_id' => $account,
+            'checksum' => hash('sha256', 'a-face-the-centre-uploaded'),
+            'mime_type' => 'image/png',
+            'byte_size' => 1,
+            'bytes_base64' => base64_encode('x'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->authenticate($account);
+
+        $this->postJson('/api/v1/auth/me/photo', ['photo' => $this->png('first')])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $first = (string) $this->getJson('/api/v1/auth/me')->assertOk()->json('user.photo_url');
+
+        $this->postJson('/api/v1/auth/me/photo', ['photo' => $this->png('second', 32)])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $second = (string) $this->getJson('/api/v1/auth/me')->assertOk()->json('user.photo_url');
+
+        $this->assertNotSame('', $first);
+        $this->assertStringStartsWith('/api/v1/auth/me/photo', $first);
+        $this->assertNotSame($first, $second, 'a replaced picture kept the address of the old one');
+
+        // The address answers, and it answers the picture that was served last.
+        $this->get($second)->assertOk();
+    }
+
     public function test_a_member_without_the_staff_grant_cannot_read_a_colleagues_face(): void
     {
         $provider = $this->makeProvider();

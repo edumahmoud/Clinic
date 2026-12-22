@@ -30,3 +30,12 @@ test("nothing stays nothing", () => {
   assert.equal(proxied(undefined), null);
   assert.equal(proxied(""), null);
 });
+
+test("an address already drawn through the proxy is left alone", () => {
+  // The session proxies the centre's logo once; a screen that proxies it again used to
+  // ask for `/api/proxy/api/proxy/...`, which is a route nobody serves - the header logo
+  // was a broken image while the same bytes drew fine elsewhere.
+  assert.equal(proxied("/api/proxy/providers/p1/logo"), "/api/proxy/providers/p1/logo");
+  assert.equal(proxied("/api/proxy/auth/me/photo?v=abc"), "/api/proxy/auth/me/photo?v=abc");
+  assert.equal(proxied(proxied("/api/v1/providers/p1/logo?v=1")), proxied("/api/v1/providers/p1/logo?v=1"));
+});

@@ -20,6 +20,11 @@ export function proxied(url) {
 
   if (raw === '') return null;
 
+  // Already drawn through this app's own proxy: asking again would put the prefix on
+  // the prefix - `/api/proxy/api/proxy/...` - and the browser would ask for a route
+  // that does not exist. A picture that is already loadable is left exactly as it is.
+  if (raw.startsWith('/api/proxy/')) return raw;
+
   // Already on this origin: only the API's own prefix has to go.
   if (raw.startsWith('/')) return `/api/proxy${raw.replace(/^\/api\/v1/, '')}`;
 

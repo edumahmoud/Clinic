@@ -8,6 +8,7 @@ use App\Authorization\ProviderAccess;
 use App\Http\Controllers\Concerns\RecordsAudit;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Branding;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -162,11 +163,14 @@ final class ProviderController extends Controller
                 // The line under the centre's name: null when it has none, so a surface
                 // draws nothing rather than an empty line of padding.
                 'slogan' => $row['slogan'] ?? null,
-                'has_logo' => ($row['logo_path'] ?? null) !== null && $row['logo_path'] !== '',
+                // The logo the upload actually writes, not the older column beside it:
+                // `provider_logos` holds the bytes and this is the address they answer on.
+                // Reading `logo_path` here told a centre with a logo that it had none.
+                'has_logo' => Branding::logoUrl($provider) !== null,
                 // The currency the centre bills in. Every amount its screens print is said
                 // in this one, so a centre that bills in riyals never reads a pound sign.
                 'currency' => $row['default_currency'] ?? null,
-                'logo_url' => ($row['logo_path'] ?? null) === null ? null : '/api/v1/providers/'.$provider.'/logo',
+                'logo_url' => Branding::logoUrl($provider),
             ],
             'viewer' => ['id' => $user->id],
         ]);

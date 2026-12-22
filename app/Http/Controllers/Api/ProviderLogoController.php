@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -81,7 +82,7 @@ final class ProviderLogoController extends Controller
         $row = DB::table('provider_logos')->where('provider_id', $provider)->first();
 
         if ($row === null) {
-            throw new NotFoundHttpException(__('errors.not_found.logo'));
+            return $this->storedFile($provider);
         }
 
         /** @var array<string, mixed> $logo */
@@ -90,6 +91,37 @@ final class ProviderLogoController extends Controller
         return response((string) base64_decode((string) $logo['bytes_base64'], true), 200, [
             'Content-Type' => (string) $logo['mime_type'],
             'Content-Length' => (string) $logo['byte_size'],
+            'Cache-Control' => 'public, max-age=86400',
+        ]);
+    }
+
+    /**
+     * A logo a build before the row wrote to the public disk.
+     *
+     * The address is the same one every surface already draws, so a centre that has not
+     * replaced its logo since then keeps its face instead of losing it - and a deploy on
+     * a host with no public disk loses nothing, because the new uploads live in the row.
+     */
+    private function storedFile(string $provider): Response
+    {
+        $path = DB::table('providers')->where('id', $provider)->value('logo_path');
+
+        if (! is_string($path) || $path === '') {
+            throw new NotFoundHttpException(__('errors.not_found.logo'));
+        }
+
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($path)) {
+            throw new NotFoundHttpException(__('errors.not_found.logo'));
+        }
+
+        $bytes = (string) $disk->get($path);
+        $type = method_exists($disk, 'mimeType') ? (string) $disk->mimeType($path) : '';
+
+        return response($bytes, 200, [
+            'Content-Type' => $type === '' ? 'image/png' : $type,
+            'Content-Length' => (string) strlen($bytes),
             'Cache-Control' => 'public, max-age=86400',
         ]);
     }
