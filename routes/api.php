@@ -669,6 +669,9 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.medical-file.profile.update');
         Route::get('me/medical-file/consents', [PatientMedicalFileConsentController::class, 'index'])
             ->name('me.medical-file.consents.index');
+        Route::post('me/medical-file/consents/preview', [PatientMedicalFileConsentController::class, 'preview'])
+            ->middleware('throttle:30,1')
+            ->name('me.medical-file.consents.preview');
         Route::post('me/medical-file/consents', [PatientMedicalFileConsentController::class, 'store'])
             ->middleware('throttle:30,1')
             ->name('me.medical-file.consents.store');
