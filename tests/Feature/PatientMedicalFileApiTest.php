@@ -39,7 +39,7 @@ final class PatientMedicalFileApiTest extends TestCase
         $file->assertJsonPath('visits.0.records.0.diagnosis', 'Migraine');
         $this->assertDatabaseHas('patient_medical_file_access_log', [
             'patient_id' => $context['patient'],
-            'actor_user_id' => $context['patient_user']->id,
+            'actor_user_id' => $context['patient_user'],
             'action' => 'read',
         ]);
     }
