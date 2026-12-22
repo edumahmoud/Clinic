@@ -183,6 +183,20 @@ final class PatientMedicalFileApiTest extends TestCase
             'purpose' => 'continuity_of_care',
         ])->assertCreated();
         $consentId = (string) $grant->json('consent.id');
+        $this->assertDatabaseHas('patient_medical_file_consents', [
+            'id' => $consentId,
+            'patient_id' => $context['patient'],
+            'provider_id' => $otherProvider,
+            'doctor_user_id' => $otherDoctorUser,
+            'purpose' => 'continuity_of_care',
+            'revoked_at' => null,
+        ]);
+        $this->assertTrue(app(\\App\\Authorization\\ClinicalAccess::class)->hasActiveCrossProviderConsent(
+            $otherProvider,
+            $context['patient'],
+            $otherDoctorUser,
+            'continuity_of_care',
+        ));
 
         $this->authenticate($otherDoctorUser);
         $this->getJson($filePath.'?purpose=second_opinion')->assertForbidden();
