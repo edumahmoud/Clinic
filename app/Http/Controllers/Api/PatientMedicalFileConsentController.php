@@ -26,6 +26,25 @@ final class PatientMedicalFileConsentController extends Controller
         ]));
     }
 
+    public function preview(Request $request): JsonResponse
+    {
+        $actor = $this->actor($request);
+        $data = $request->validate([
+            'provider_code' => ['required', 'string', 'size:8'],
+            'doctor_license' => ['required', 'string', 'min:4', 'max:60'],
+        ]);
+        $patientId = $this->patientId($actor);
+
+        return $this->attempt(fn (): JsonResponse => response()->json([
+            'preview' => $this->consents->preview(
+                $patientId,
+                $actor,
+                (string) $data['provider_code'],
+                (string) $data['doctor_license'],
+            ),
+        ]));
+    }
+
     public function store(Request $request): JsonResponse
     {
         $actor = $this->actor($request);
