@@ -113,26 +113,50 @@ final class PatientMedicalFile
         }
 
         $now = now();
-        $values = [
-            'blood_group' => $data['blood_group'] ?? null,
-            'chronic_conditions' => json_encode($data['chronic_conditions'] ?? [], JSON_THROW_ON_ERROR),
-            'allergies' => json_encode($data['allergies'] ?? [], JSON_THROW_ON_ERROR),
-            'current_medications' => json_encode($data['current_medications'] ?? [], JSON_THROW_ON_ERROR),
-            'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
-            'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
-            'emergency_contact_relationship' => $data['emergency_contact_relationship'] ?? null,
-            'updated_by_user_id' => $actorId,
-            'updated_at' => $now,
-        ];
-        $exists = DB::table('patient_medical_profiles')->where('patient_id', $patientId)->exists();
-        if ($exists) {
-            DB::table('patient_medical_profiles')->where('patient_id', $patientId)->update($values);
-        } else {
-            DB::table('patient_medical_profiles')->insert($values + [
-                'patient_id' => $patientId,
-                'created_at' => $now,
-            ]);
-        }
+
+        DB::transaction(function () use ($patientId, $actorId, $data, $now): void {
+            $existing = DB::table('patient_medical_profiles')
+                ->where('patient_id', $patientId)
+                ->lockForUpdate()
+                ->first();
+
+            $values = [
+                'blood_group' => array_key_exists('blood_group', $data)
+                    ? $data['blood_group']
+                    : ($existing->blood_group ?? null),
+                'chronic_conditions' => array_key_exists('chronic_conditions', $data)
+                    ? json_encode($data['chronic_conditions'], JSON_THROW_ON_ERROR)
+                    : ($existing->chronic_conditions ?? '[]'),
+                'allergies' => array_key_exists('allergies', $data)
+                    ? json_encode($data['allergies'], JSON_THROW_ON_ERROR)
+                    : ($existing->allergies ?? '[]'),
+                'current_medications' => array_key_exists('current_medications', $data)
+                    ? json_encode($data['current_medications'], JSON_THROW_ON_ERROR)
+                    : ($existing->current_medications ?? '[]'),
+                'emergency_contact_name' => array_key_exists('emergency_contact_name', $data)
+                    ? $data['emergency_contact_name']
+                    : ($existing->emergency_contact_name ?? null),
+                'emergency_contact_phone' => array_key_exists('emergency_contact_phone', $data)
+                    ? $data['emergency_contact_phone']
+                    : ($existing->emergency_contact_phone ?? null),
+                'emergency_contact_relationship' => array_key_exists('emergency_contact_relationship', $data)
+                    ? $data['emergency_contact_relationship']
+                    : ($existing->emergency_contact_relationship ?? null),
+                'updated_by_user_id' => $actorId,
+                'updated_at' => $now,
+            ];
+
+            if ($existing === null) {
+                DB::table('patient_medical_profiles')->insert($values + [
+                    'patient_id' => $patientId,
+                    'created_at' => $now,
+                ]);
+            } else {
+                DB::table('patient_medical_profiles')
+                    ->where('patient_id', $patientId)
+                    ->update($values);
+            }
+        });
 
         DB::table('patient_medical_file_access_log')->insert([
             'id' => (string) Str::uuid(),
