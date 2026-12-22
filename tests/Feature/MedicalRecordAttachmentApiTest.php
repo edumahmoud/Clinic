@@ -181,9 +181,17 @@ final class MedicalRecordAttachmentApiTest extends TestCase
             'file' => UploadedFile::fake()->create('scan.pdf', 40, 'application/pdf'),
         ])->assertCreated();
 
-        $this->authenticate($this->makeUser());
+        $stranger = $this->makeUser();
+        $this->authenticate($stranger);
 
         $this->getJson($this->attachmentsPath($context))->assertStatus(403);
+
+        $this->assertDatabaseHas('medical_record_access_log', [
+            'provider_id' => $context['provider'],
+            'appointment_id' => $context['appointment'],
+            'actor_user_id' => $stranger,
+            'result' => 'denied',
+        ]);
     }
 
     public function test_the_author_deletes_an_attachment_and_the_bytes_go(): void
