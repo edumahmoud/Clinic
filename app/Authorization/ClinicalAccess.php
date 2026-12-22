@@ -25,9 +25,27 @@ use Illuminate\Support\Facades\DB;
 final class ClinicalAccess
 {
     /** The patient on the visit, or the doctor the visit belongs to. Nobody else. */
-    public function mayRead(string $providerId, string $appointmentId, string $actorUserId): bool
-    {
-        return $this->isOnTheVisit($providerId, $appointmentId, $actorUserId);
+    public function mayRead(
+        string $providerId,
+        string $appointmentId,
+        string $actorUserId,
+        ?string $purpose = null,
+    ): bool {
+        if ($this->isOnTheVisit($providerId, $appointmentId, $actorUserId)) {
+            return true;
+        }
+
+        if ($purpose === null || $purpose === '') {
+            return false;
+        }
+
+        $patientId = DB::table('appointments')
+            ->where('provider_id', $providerId)
+            ->where('id', $appointmentId)
+            ->value('patient_id');
+
+        return is_string($patientId)
+            && $this->mayReadPatientFile($providerId, $patientId, $actorUserId, $purpose);
     }
 
     /** The visit's doctor, and only the visit's doctor: the patient reads, never writes. */
