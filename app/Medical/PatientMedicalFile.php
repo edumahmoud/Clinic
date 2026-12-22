@@ -76,6 +76,7 @@ final class PatientMedicalFile
             ],
             'visits' => $visits->groupBy('appointment_id')->map(function ($rows): array {
                 $first = $rows->first();
+
                 return [
                     'appointment_id' => (string) $first->appointment_id,
                     'starts_at' => $first->starts_at,
@@ -101,6 +102,7 @@ final class PatientMedicalFile
         if ($patientId === null || $patientId === '') {
             throw new MedicalRefused('patient_profile_not_found', 404);
         }
+
         return $this->show(null, $patientId, $actorId);
     }
 
@@ -180,9 +182,11 @@ final class PatientMedicalFile
     private function decode(mixed $value): array
     {
         if (is_string($value) === false || $value === '') {
+
             return [];
         }
         $decoded = json_decode($value, true);
+
         return is_array($decoded) ? $decoded : [];
     }
 }
