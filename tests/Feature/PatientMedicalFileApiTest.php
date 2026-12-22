@@ -250,12 +250,12 @@ final class PatientMedicalFileApiTest extends TestCase
         $otherDoctor = $this->makeDoctorProfile($otherDoctorUser);
         $otherService = $this->makeService($otherProvider, 'CLOSED-CONSULT');
         $this->makeOffering($otherProvider, $otherBranch, $otherDoctor, $otherService);
-        DB::table('providers')->where('id', $otherProvider)->update(['public_code' => 'closed123']);
+        DB::table('providers')->where('id', $otherProvider)->update(['public_code' => 'clsd1234']);
         $doctorLicense = (string) DB::table('doctor_profiles')->where('id', $otherDoctor)->value('license_number');
 
         $this->authenticate($context['patient_user']);
         $this->postJson('/api/v1/me/medical-file/consents/preview', [
-            'provider_code' => 'CLOSED123',
+            'provider_code' => 'CLSD1234',
             'doctor_license' => $doctorLicense,
         ])->assertStatus(503);
         $this->postJson('/api/v1/me/medical-file/consents', [
