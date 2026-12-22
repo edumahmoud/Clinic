@@ -140,11 +140,27 @@ final class MedicalRecordAttachments
     /**
      * @return array{path: string, disk: string, filename: string, mime_type: string}
      */
-    public function download(string $providerId, string $recordId, string $attachmentId): array
+    public function download(
+        string $providerId,
+        string $recordId,
+        string $attachmentId,
+        string $actorId,
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
+    ): array
     {
-        // No actor on purpose: the caller holds a signed, short-lived link, and the
-        // signature is the authorisation. Nothing else is reachable this way.
-        $this->record($providerId, $recordId);
+        // The signature protects the link parameters; the live access check makes
+        // revocation effective immediately, even for a link minted before revocation.
+        $record = $this->record($providerId, $recordId);
+        if (! app(ClinicalAccess::class)->mayRead(
+            $providerId,
+            (string) $record['appointment_id'],
+            $actorId,
+            $purpose,
+            $consentProviderId,
+        )) {
+            throw new MedicalRefused('not_allowed_to_read_record', 403);
+        }
 
         $row = $this->row($providerId, $attachmentId, $recordId);
         $path = (string) $row['path'];
@@ -187,8 +203,14 @@ final class MedicalRecordAttachments
      * @param  array<string, mixed>  $row
      * @return array<string, mixed>
      */
-    private function present(string $providerId, string $recordId, array $row): array
-    {
+    private function present(
+        string $providerId,
+        string $recordId,
+        array $row,
+        string $actorId,
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
+    ): array {
         return [
             'id' => (string) $row['id'],
             'filename' => (string) $row['filename'],
@@ -197,11 +219,16 @@ final class MedicalRecordAttachments
             'checksum_sha256' => (string) $row['checksum_sha256'],
             'uploaded_by_user_id' => (string) $row['uploaded_by_user_id'],
             'created_at' => (string) $row['created_at'],
-            // Signed here rather than through link(): the caller has already proved they
-            // may read this record, and re-proving it once per row is an N+1 on the
-            // attachment list. link() stays for the single-link route, where the proof
-            // has not happened yet.
-            'download_url' => $this->signedUrl($providerId, $recordId, (string) $row['id']),
+            // The signed link carries the reader and consent scope so revocation can
+            // be rechecked at download time without trusting a stale permission.
+            'download_url' => $this->signedUrl(
+                $providerId,
+                $recordId,
+                (string) $row['id'],
+                $actorId,
+                $purpose,
+                $consentProviderId,
+            ),
         ];
     }
 
@@ -236,12 +263,31 @@ final class MedicalRecordAttachments
         }
     }
 
-    private function signedUrl(string $providerId, string $recordId, string $attachmentId): string
-    {
+    private function signedUrl(
+        string $providerId,
+        string $recordId,
+        string $attachmentId,
+        string $actorId,
+        ?string $purpose = null,
+        ?string $consentProviderId = null,
+    ): string {
+        $parameters = [
+            'provider' => ProviderSlug::of($providerId),
+            'record' => $recordId,
+            'attachment' => $attachmentId,
+            'actor_user_id' => $actorId,
+        ];
+        if ($purpose !== null) {
+            $parameters['purpose'] = $purpose;
+        }
+        if ($consentProviderId !== null) {
+            $parameters['consent_provider_id'] = $consentProviderId;
+        }
+
         return URL::temporarySignedRoute(
             'medical-records.attachments.download',
             now()->addMinutes(self::LINK_MINUTES),
-            ['provider' => ProviderSlug::of($providerId), 'record' => $recordId, 'attachment' => $attachmentId],
+            $parameters,
         );
     }
 
@@ -304,7 +350,7 @@ final class MedicalRecordAttachments
                 'appointment_id' => (string) $row->appointment_id,
                 'doctor_profile_id' => (string) $row->doctor_profile_id,
             ];
-            $attachment = $this->present($sourceProviderId, $recordId, (array) $row);
+            $attachment = $this->present($sourceProviderId, $recordId, (array) $row, $actorId, $purpose, $receivingProviderId);
             $attachment['record_id'] = $recordId;
             $presented[] = $attachment;
             $auditRows[] = $this->readRow($sourceProviderId, $record, $actorId, 'doctor', (string) $row->id);
