@@ -84,7 +84,7 @@ final class MedicalRecordAttachments
             'created_at' => now(),
         ]);
 
-        return $this->present($providerId, $recordId, $this->row($providerId, $id));
+        return $this->present($providerId, $recordId, $this->row($providerId, $id), $actorId);
     }
 
     /**
@@ -118,7 +118,7 @@ final class MedicalRecordAttachments
         }
 
         return $rows
-            ->map(fn (object $row): array => $this->present($providerId, $recordId, (array) $row))
+            ->map(fn (object $row): array => $this->present($providerId, $recordId, (array) $row, $actorId, $purpose, $consentProviderId))
             ->all();
     }
 
@@ -134,7 +134,7 @@ final class MedicalRecordAttachments
 
         $this->logRead($providerId, $record, $actorId, $role, $attachmentId);
 
-        return $this->signedUrl($providerId, $recordId, $attachmentId);
+        return $this->signedUrl($providerId, $recordId, $attachmentId, $actorId, $purpose, $consentProviderId);
     }
 
     /**
