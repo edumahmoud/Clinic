@@ -331,7 +331,7 @@ final class MedicalRecordAttachments
             throw new MedicalRefused('not_allowed_to_read_record', 403);
         }
 
-        return $this->author($record) === $actorId ? 'doctor' : 'patient';
+        return DB::table('doctor_profiles')->where('user_id', $actorId)->exists() ? 'doctor' : 'patient';
     }
 
     /**
