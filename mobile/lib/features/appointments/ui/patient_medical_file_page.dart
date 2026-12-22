@@ -4,6 +4,7 @@ import '../../../app_scope.dart';
 import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/time.dart';
 import '../../../core/widgets/state_views.dart';
 import '../models/appointment.dart';
 
@@ -201,7 +202,7 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
       );
 
   String _visitDate(Object? value) {
-    final parsed = DateTime.tryParse(_text(value));
+    final parsed = tryParseApiInstant(_text(value));
     if (parsed == null) return _text(value);
     return formatDayTime(parsed, Localizations.localeOf(context).languageCode);
   }
