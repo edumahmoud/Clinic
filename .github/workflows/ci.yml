@@ -130,7 +130,7 @@ jobs:
         with:
           channel: stable
           cache: true
-          cache-dependency-path: mobile/pubspec.lock
+          pub-cache-key: clinic-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
 
       - name: Install Flutter dependencies
         working-directory: mobile
