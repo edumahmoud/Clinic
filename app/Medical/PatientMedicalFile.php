@@ -10,6 +10,8 @@ use Illuminate\Support\Str;
 
 final class PatientMedicalFile
 {
+    public function __construct(private readonly MedicalRecordAttachments $attachments) {}
+
     /** @return array<string, mixed> */
     public function show(?string $providerId, string $patientId, string $actorId, ?string $purpose = null): array
     {
@@ -58,6 +60,13 @@ final class PatientMedicalFile
                 'mr.created_at as record_created_at',
             ]);
 
+        $attachmentsByRecord = [];
+        if ($providerId !== null && $doctorProfileId !== null) {
+            foreach ($this->attachments->listForPatientFile($providerId, $patientId, $actorId, $purpose) as $attachment) {
+                $attachmentsByRecord[(string) $attachment['record_id']][] = $attachment;
+            }
+        }
+
         DB::table('patient_medical_file_access_log')->insert([
             'id' => (string) Str::uuid(),
             'patient_id' => $patientId,
@@ -80,7 +89,7 @@ final class PatientMedicalFile
                 'emergency_contact_phone' => $profile->emergency_contact_phone,
                 'emergency_contact_relationship' => $profile->emergency_contact_relationship,
             ],
-            'visits' => $visits->groupBy('appointment_id')->map(function ($rows): array {
+            'visits' => $visits->groupBy('appointment_id')->map(function ($rows) use ($attachmentsByRecord): array {
                 $first = $rows->first();
 
                 return [
@@ -96,6 +105,7 @@ final class PatientMedicalFile
                         'notes' => $row->notes,
                         'corrects_record_id' => $row->corrects_record_id,
                         'created_at' => $row->record_created_at,
+                        'attachments' => $attachmentsByRecord[(string) $row->record_id] ?? [],
                     ])->values()->all(),
                 ];
             })->values()->all(),
