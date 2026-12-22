@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Authorization;
 
+use App\Medical\MedicalRefused;
+use App\Support\FeatureGate;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -86,9 +88,19 @@ final class ClinicalAccess
             ->whereNotIn('a.status', ['cancelled', 'no_show', 'rescheduled'])
             ->exists();
 
-        return $isTreatingDoctor
-            || ($purpose !== null && $purpose !== ''
-                && $this->hasActiveCrossProviderConsent($providerId, $patientId, $actorUserId, $purpose));
+        if ($isTreatingDoctor) {
+            return true;
+        }
+
+        if ($purpose === null || $purpose === '') {
+            return false;
+        }
+
+        if (! FeatureGate::enabled('G-03')) {
+            throw new MedicalRefused('record_sharing_disabled', 503);
+        }
+
+        return $this->hasActiveCrossProviderConsent($providerId, $patientId, $actorUserId, $purpose);
     }
 
     /**
