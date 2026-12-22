@@ -152,6 +152,7 @@ final class MedicalRecordAttachments
         // The signature protects the link parameters; the live access check makes
         // revocation effective immediately, even for a link minted before revocation.
         $record = $this->record($providerId, $recordId);
+        $role = $this->readerRole($actorId);
         if (! app(ClinicalAccess::class)->mayRead(
             $providerId,
             (string) $record['appointment_id'],
@@ -159,6 +160,7 @@ final class MedicalRecordAttachments
             $purpose,
             $consentProviderId,
         )) {
+            $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'denied');
             throw new MedicalRefused('not_allowed_to_read_record', 403);
         }
 
@@ -168,6 +170,8 @@ final class MedicalRecordAttachments
         if (! Storage::disk((string) $row['disk'])->exists($path)) {
             throw new MedicalRefused('attachment_missing', 404);
         }
+
+        $this->logRead($providerId, $record, $actorId, $role, $attachmentId);
 
         return [
             'path' => $path,
@@ -443,11 +447,13 @@ final class MedicalRecordAttachments
     {
         // The record's own policy: the visit's doctor, or its patient. A capability
         // never opens a clinical document, so there is no staff role to return.
+        $role = $this->readerRole($actorId);
         if (! app(ClinicalAccess::class)->mayRead($providerId, (string) $record['appointment_id'], $actorId, $purpose, $consentProviderId)) {
+            $this->logRead($providerId, $record, $actorId, $role, $attachmentId, 'denied');
             throw new MedicalRefused('not_allowed_to_read_record', 403);
         }
 
-        return DB::table('doctor_profiles')->where('user_id', $actorId)->exists() ? 'doctor' : 'patient';
+        return $role;
     }
 
     /**
@@ -458,19 +464,36 @@ final class MedicalRecordAttachments
      *
      * @param  array<string, mixed>  $record
      */
-    private function logRead(string $providerId, array $record, string $actorId, string $role, ?string $attachmentId): void
-    {
+    private function logRead(
+        string $providerId,
+        array $record,
+        string $actorId,
+        string $role,
+        ?string $attachmentId,
+        string $result = 'allowed',
+    ): void {
         DB::table('medical_record_access_log')->insert(
-            $this->readRow($providerId, $record, $actorId, $role, $attachmentId)
+            $this->readRow($providerId, $record, $actorId, $role, $attachmentId, $result)
         );
+    }
+
+    private function readerRole(string $actorId): string
+    {
+        return DB::table('doctor_profiles')->where('user_id', $actorId)->exists() ? 'doctor' : 'patient';
     }
 
     /**
      * @param  array<string, mixed>  $record
      * @return array<string, mixed>
      */
-    private function readRow(string $providerId, array $record, string $actorId, string $role, ?string $attachmentId): array
-    {
+    private function readRow(
+        string $providerId,
+        array $record,
+        string $actorId,
+        string $role,
+        ?string $attachmentId,
+        string $result = 'allowed',
+    ): array {
         return [
             'id' => (string) Str::uuid(),
             'provider_id' => $providerId,
@@ -478,6 +501,7 @@ final class MedicalRecordAttachments
             'attachment_id' => $attachmentId,
             'actor_user_id' => $actorId,
             'actor_role' => $role,
+            'result' => $result,
             'occurred_at' => now(),
         ];
     }
