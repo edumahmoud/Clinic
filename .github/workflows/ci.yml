@@ -144,6 +144,15 @@ jobs:
         working-directory: mobile
         run: flutter test
 
+      - name: Upload Flutter test failure diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-test-failure-diffs
+          path: mobile/test/failures/
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Build release APK
         working-directory: mobile
         run: flutter build apk --release
