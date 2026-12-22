@@ -5,6 +5,7 @@ import '../../../core/format.dart';
 import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
+import '../models/appointment.dart';
 
 /// The patient's own longitudinal medical file. Patient access is mobile-only.
 class PatientMedicalFilePage extends StatefulWidget {
@@ -62,7 +63,7 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
     });
     try {
       final data = await AppScope.of(context).appointments.medicalFile();
-      final profile = data['profile'] is Map ? Map<String, dynamic>.from(data['profile'] as Map) : <String, dynamic>{};
+      final profile = data['profile'] is Map ? Map<String, dynamic>.from(data['profile'] as Map<dynamic, dynamic>) : <String, dynamic>{};
       if (!mounted) return;
       setState(() {
         _file = data;
