@@ -122,6 +122,7 @@ Execution records (start here):
 - [API Contract](docs/execution/API_CONTRACT.md) — every route, its guard and its errors.
 - [Decisions](docs/execution/DECISIONS.md) — the choices made while building, with reasons.
 - [GLM Final Review](docs/execution/GLM_FINAL_REVIEW.md) — the ordered review list and the open questions.
+- [GLM Autonomy and Pre-Authorization](docs/execution/GLM_AUTONOMY_AND_PREAUTHORIZATION.md) — standing task-scoped authorization and safety boundaries.
 - [Open Gates](docs/execution/OPEN_GATES.md) — what still needs an owner decision.
 - Phase notes: `docs/execution/PHASE_1..PHASE_13`.
 
