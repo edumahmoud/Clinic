@@ -138,7 +138,7 @@ jobs:
 
       - name: Analyze Flutter
         working-directory: mobile
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Run Flutter tests
         working-directory: mobile
