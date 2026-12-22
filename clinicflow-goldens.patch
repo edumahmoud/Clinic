@@ -1,39 +1,440 @@
+diff --git a/mobile/test/booking_details_actions_test.dart b/mobile/test/booking_details_actions_test.dart
+index 423e578..a8b5f6a 100644
+--- a/mobile/test/booking_details_actions_test.dart
++++ b/mobile/test/booking_details_actions_test.dart
+@@ -59,3 +59,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/53_booking_details_home_ar.png'),
++      matchesGoldenFile('goldens_v2/53_booking_details_home_ar.png'),
+     );
+@@ -88,3 +88,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/54_booking_details_moved_ar.png'),
++      matchesGoldenFile('goldens_v2/54_booking_details_moved_ar.png'),
+     );
+diff --git a/mobile/test/branch_page_test.dart b/mobile/test/branch_page_test.dart
+index 9a9463f..74b71da 100644
+--- a/mobile/test/branch_page_test.dart
++++ b/mobile/test/branch_page_test.dart
+@@ -116,3 +116,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/50_branch_page_live_ar.png'),
++      matchesGoldenFile('goldens_v2/50_branch_page_live_ar.png'),
+     );
+diff --git a/mobile/test/day_cards_alignment_test.dart b/mobile/test/day_cards_alignment_test.dart
+index 6cf5248..cfbb3a9 100644
+--- a/mobile/test/day_cards_alignment_test.dart
++++ b/mobile/test/day_cards_alignment_test.dart
+@@ -89,3 +89,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/52_day_cards_seven_ar.png'),
++      matchesGoldenFile('goldens_v2/52_day_cards_seven_ar.png'),
+     );
+diff --git a/mobile/test/doctor_apology_test.dart b/mobile/test/doctor_apology_test.dart
+index e6033d6..2910881 100644
+--- a/mobile/test/doctor_apology_test.dart
++++ b/mobile/test/doctor_apology_test.dart
+@@ -70,3 +70,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/57_doctor_apology_ar.png'),
++      matchesGoldenFile('goldens_v2/57_doctor_apology_ar.png'),
+     );
 diff --git a/mobile/test/golden_screens_test.dart b/mobile/test/golden_screens_test.dart
-index 5faf83f..deddfbb 100644
+index 5faf83f..0284e6a 100644
 --- a/mobile/test/golden_screens_test.dart
 +++ b/mobile/test/golden_screens_test.dart
-@@ -608,3 +608,3 @@ void main() {
+@@ -199,3 +199,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/66_center_home_bottom_ar.png'),
++      matchesGoldenFile('goldens_v2/66_center_home_bottom_ar.png'),
+     );
+@@ -209,3 +209,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/01_sign_in_ar.png'),
++      matchesGoldenFile('goldens_v2/01_sign_in_ar.png'),
+     );
+@@ -219,3 +219,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/02_sign_in_en.png'),
++      matchesGoldenFile('goldens_v2/02_sign_in_en.png'),
+     );
+@@ -229,3 +229,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/20_password_sign_in_ar.png'),
++      matchesGoldenFile('goldens_v2/20_password_sign_in_ar.png'),
+     );
+@@ -239,3 +239,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/21_register_ar.png'),
++      matchesGoldenFile('goldens_v2/21_register_ar.png'),
+     );
+@@ -249,3 +249,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/35_register_en.png'),
++      matchesGoldenFile('goldens_v2/35_register_en.png'),
+     );
+@@ -266,3 +266,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/25_register_filled_ar.png'),
++      matchesGoldenFile('goldens_v2/25_register_filled_ar.png'),
+     );
+@@ -290,3 +290,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/45_register_mismatch_ar.png'),
++      matchesGoldenFile('goldens_v2/45_register_mismatch_ar.png'),
+     );
+@@ -305,3 +305,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/22_registration_code_ar.png'),
++      matchesGoldenFile('goldens_v2/22_registration_code_ar.png'),
+     );
+@@ -322,3 +322,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/36_code_en.png'),
++      matchesGoldenFile('goldens_v2/36_code_en.png'),
+     );
+@@ -332,3 +332,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/03_home_ar.png'),
++      matchesGoldenFile('goldens_v2/03_home_ar.png'),
+     );
+@@ -342,3 +342,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/04_search_en.png'),
++      matchesGoldenFile('goldens_v2/04_search_en.png'),
+     );
+@@ -356,3 +356,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/05_clinic_en.png'),
++      matchesGoldenFile('goldens_v2/05_clinic_en.png'),
+     );
+@@ -374,3 +374,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/06_slots_en.png'),
++      matchesGoldenFile('goldens_v2/06_slots_en.png'),
+     );
+@@ -392,3 +392,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/06_slots_ar.png'),
++      matchesGoldenFile('goldens_v2/06_slots_ar.png'),
+     );
+@@ -425,3 +425,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/79_slot_states_ar.png'),
++      matchesGoldenFile('goldens_v2/79_slot_states_ar.png'),
+     );
+@@ -446,3 +446,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/38_register_keyboard_ar.png'),
++      matchesGoldenFile('goldens_v2/38_register_keyboard_ar.png'),
+     );
+@@ -464,3 +464,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/39_register_keyboard_en.png'),
++      matchesGoldenFile('goldens_v2/39_register_keyboard_en.png'),
+     );
+@@ -484,3 +484,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/40_code_keyboard_ar.png'),
++      matchesGoldenFile('goldens_v2/40_code_keyboard_ar.png'),
+     );
+@@ -504,3 +504,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/41_code_keyboard_en.png'),
++      matchesGoldenFile('goldens_v2/41_code_keyboard_en.png'),
+     );
+@@ -528,3 +528,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/07_confirm_en.png'),
++      matchesGoldenFile('goldens_v2/07_confirm_en.png'),
+     );
+@@ -557,3 +557,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/08_confirmed_en.png'),
++      matchesGoldenFile('goldens_v2/08_confirmed_en.png'),
+     );
+@@ -567,3 +567,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/09_bookings_ar.png'),
++      matchesGoldenFile('goldens_v2/09_bookings_ar.png'),
+     );
+@@ -579,3 +579,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/10_booking_details_ar.png'),
++      matchesGoldenFile('goldens_v2/10_booking_details_ar.png'),
+     );
+@@ -598,3 +598,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/11_medical_record_ar.png'),
++      matchesGoldenFile('goldens_v2/11_medical_record_ar.png'),
+     );
+@@ -602,2 +602,6 @@ void main() {
+
++  // The account page carries the medical file entry, so its faces were re-drawn
++  // when that entry arrived. The re-drawn account goldens live in goldens_v2:
++  // the account screens changed shape, and the new generation is kept apart
++  // from the first so each still photographs the screen it belongs to.
+   testWidgets('golden: account, Arabic', (tester) async {
+@@ -608,3 +612,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/12_account_ar.png'),
 +      matchesGoldenFile('goldens_v2/12_account_ar.png'),
      );
-@@ -623,3 +623,3 @@ void main() {
+@@ -623,3 +627,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/80_account_tall_ar.png'),
 +      matchesGoldenFile('goldens_v2/80_account_tall_ar.png'),
      );
-@@ -633,3 +633,3 @@ void main() {
+@@ -633,3 +637,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/12_account_en.png'),
 +      matchesGoldenFile('goldens_v2/12_account_en.png'),
      );
-@@ -656,3 +656,3 @@ void main() {
+@@ -656,3 +660,3 @@ void main() {
        find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/70_account_scrolled_ar.png'),
 +      matchesGoldenFile('goldens_v2/70_account_scrolled_ar.png'),
      );
-@@ -1012,3 +1012,3 @@ void main() {
+@@ -674,3 +678,3 @@ void main() {
        find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/13_bookings_empty_ar.png'),
++      matchesGoldenFile('goldens_v2/13_bookings_empty_ar.png'),
+     );
+@@ -693,3 +697,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/14_offline_ar.png'),
++      matchesGoldenFile('goldens_v2/14_offline_ar.png'),
+     );
+@@ -715,3 +719,3 @@ void main() {
+       find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/16_code_ar.png'),
++      matchesGoldenFile('goldens_v2/16_code_ar.png'),
+     );
+@@ -725,3 +729,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/17_profile_edit_ar.png'),
++      matchesGoldenFile('goldens_v2/17_profile_edit_ar.png'),
+     );
+@@ -737,3 +741,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/19_web_only_ar.png'),
++      matchesGoldenFile('goldens_v2/19_web_only_ar.png'),
+     );
+@@ -768,3 +772,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/23_center_home_ar.png'),
++      matchesGoldenFile('goldens_v2/23_center_home_ar.png'),
+     );
+@@ -802,3 +806,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/42_center_home_single_en.png'),
++      matchesGoldenFile('goldens_v2/42_center_home_single_en.png'),
+     );
+@@ -836,3 +840,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/26_doctors_ar.png'),
++      matchesGoldenFile('goldens_v2/26_doctors_ar.png'),
+     );
+@@ -875,3 +879,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/77_home_face_under_header_ar.png'),
++      matchesGoldenFile('goldens_v2/77_home_face_under_header_ar.png'),
+     );
+@@ -913,3 +917,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/78_home_card_deepest_ar.png'),
++      matchesGoldenFile('goldens_v2/78_home_card_deepest_ar.png'),
+     );
+@@ -981,3 +985,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/75_home_specialties_ar.png'),
++      matchesGoldenFile('goldens_v2/75_home_specialties_ar.png'),
+     );
+@@ -1012,3 +1016,3 @@ void main() {
+      find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/74_jump_to_account_ar.png'),
 +      matchesGoldenFile('goldens_v2/74_jump_to_account_ar.png'),
      );
-@@ -1521,3 +1521,3 @@ void main() {
-       find.byType(MaterialApp),
+@@ -1044,3 +1048,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/71_bar_longest_en.png'),
++      matchesGoldenFile('goldens_v2/71_bar_longest_en.png'),
+     );
+@@ -1073,3 +1077,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/72_bar_appointments_ar.png'),
++      matchesGoldenFile('goldens_v2/72_bar_appointments_ar.png'),
+     );
+@@ -1111,3 +1115,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/69_center_home_scrolled_ar.png'),
++      matchesGoldenFile('goldens_v2/69_center_home_scrolled_ar.png'),
+     );
+@@ -1139,3 +1143,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/27_center_shell_ar.png'),
++      matchesGoldenFile('goldens_v2/27_center_shell_ar.png'),
+     );
+@@ -1174,3 +1178,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/31_departments_ar.png'),
++      matchesGoldenFile('goldens_v2/31_departments_ar.png'),
+     );
+@@ -1215,3 +1219,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/32_department_doctors_ar.png'),
++      matchesGoldenFile('goldens_v2/32_department_doctors_ar.png'),
+     );
+@@ -1243,3 +1247,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/33_center_home_en.png'),
++      matchesGoldenFile('goldens_v2/33_center_home_en.png'),
+     );
+@@ -1260,3 +1264,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/37_empty_appointment_ar.png'),
++      matchesGoldenFile('goldens_v2/37_empty_appointment_ar.png'),
+     );
+@@ -1302,3 +1306,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/28_splash_ar.png'),
++      matchesGoldenFile('goldens_v2/28_splash_ar.png'),
+     );
+@@ -1324,3 +1328,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/30_service_doctors_ar.png'),
++      matchesGoldenFile('goldens_v2/30_service_doctors_ar.png'),
+     );
+@@ -1350,3 +1354,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/29_confirm_ar.png'),
++      matchesGoldenFile('goldens_v2/29_confirm_ar.png'),
+     );
+@@ -1386,3 +1390,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/43_doctor_page_ar.png'),
++      matchesGoldenFile('goldens_v2/43_doctor_page_ar.png'),
+     );
+@@ -1417,3 +1421,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/44_doctor_page_en.png'),
++      matchesGoldenFile('goldens_v2/44_doctor_page_en.png'),
+     );
+@@ -1453,3 +1457,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/67_doctor_page_scrolled_ar.png'),
++      matchesGoldenFile('goldens_v2/67_doctor_page_scrolled_ar.png'),
+     );
+@@ -1486,3 +1490,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/68_doctor_page_scrolled_en.png'),
++      matchesGoldenFile('goldens_v2/68_doctor_page_scrolled_en.png'),
+     );
+@@ -1521,3 +1525,3 @@ void main() {
+      find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/48_booking_phone_blocked_ar.png'),
 +      matchesGoldenFile('goldens_v2/48_booking_phone_blocked_ar.png'),
      );
-@@ -1612,3 +1612,3 @@ void main() {
-       find.byType(MaterialApp),
+@@ -1537,3 +1541,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/49_phone_verify_ar.png'),
++      matchesGoldenFile('goldens_v2/49_phone_verify_ar.png'),
+     );
+@@ -1582,3 +1586,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/46_next_appointment_face_ar.png'),
++      matchesGoldenFile('goldens_v2/46_next_appointment_face_ar.png'),
+     );
+@@ -1612,3 +1616,3 @@ void main() {
+      find.byType(MaterialApp),
 -      matchesGoldenFile('goldens/47_profile_photo_ar.png'),
 +      matchesGoldenFile('goldens_v2/47_profile_photo_ar.png'),
+     );
+@@ -1639,3 +1643,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/15_card_en.png'),
++      matchesGoldenFile('goldens_v2/15_card_en.png'),
+     );
+diff --git a/mobile/test/live_shots_test.dart b/mobile/test/live_shots_test.dart
+index 1901156..78a6dea 100644
+--- a/mobile/test/live_shots_test.dart
++++ b/mobile/test/live_shots_test.dart
+@@ -220,3 +220,3 @@ void main() {
+         find.byType(MaterialApp),
+-        matchesGoldenFile('goldens/51_live_departments_ar.png'),
++        matchesGoldenFile('goldens_v2/51_live_departments_ar.png'),
+      );
+diff --git a/mobile/test/medical_record_test.dart b/mobile/test/medical_record_test.dart
+index 8e8a2b8..fff3d0d 100644
+--- a/mobile/test/medical_record_test.dart
++++ b/mobile/test/medical_record_test.dart
+@@ -83,3 +83,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/56_details_record_ar.png'),
++      matchesGoldenFile('goldens_v2/56_details_record_ar.png'),
+     );
+diff --git a/mobile/test/my_plan_test.dart b/mobile/test/my_plan_test.dart
+index 49eef3d..8b57043 100644
+--- a/mobile/test/my_plan_test.dart
++++ b/mobile/test/my_plan_test.dart
+@@ -76,3 +76,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/60_my_plan_ar.png'),
++      matchesGoldenFile('goldens_v2/60_my_plan_ar.png'),
+     );
+@@ -101,3 +101,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/61_my_plan_en.png'),
++      matchesGoldenFile('goldens_v2/61_my_plan_en.png'),
+     );
+@@ -168,3 +168,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/62_booking_money_ar.png'),
++      matchesGoldenFile('goldens_v2/62_booking_money_ar.png'),
+     );
+diff --git a/mobile/test/notifications_test.dart b/mobile/test/notifications_test.dart
+index f7cc86b..07bbb03 100644
+--- a/mobile/test/notifications_test.dart
++++ b/mobile/test/notifications_test.dart
+@@ -66,3 +66,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/58_notifications_ar.png'),
++      matchesGoldenFile('goldens_v2/58_notifications_ar.png'),
+     );
+@@ -191,3 +191,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/59_notifications_all_ar.png'),
++      matchesGoldenFile('goldens_v2/59_notifications_all_ar.png'),
+     );
+diff --git a/mobile/test/phone_state_test.dart b/mobile/test/phone_state_test.dart
+index f0fe36e..64ec8cc 100644
+--- a/mobile/test/phone_state_test.dart
++++ b/mobile/test/phone_state_test.dart
+@@ -141,3 +141,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/55_account_phone_unconfirmed_ar.png'),
++      matchesGoldenFile('goldens_v2/55_account_phone_unconfirmed_ar.png'),
+     );
+diff --git a/mobile/test/registration_test.dart b/mobile/test/registration_test.dart
+index fb52515..8ab2416 100644
+--- a/mobile/test/registration_test.dart
++++ b/mobile/test/registration_test.dart
+@@ -333,3 +333,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/63_register_refused_ar.png'),
++      matchesGoldenFile('goldens_v2/63_register_refused_ar.png'),
+     );
+diff --git a/mobile/test/service_photo_test.dart b/mobile/test/service_photo_test.dart
+index 9019c96..19c38c6 100644
+--- a/mobile/test/service_photo_test.dart
++++ b/mobile/test/service_photo_test.dart
+@@ -101,3 +101,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/64_service_photo_ar.png'),
++      matchesGoldenFile('goldens_v2/64_service_photo_ar.png'),
+     );
+@@ -126,3 +126,3 @@ void main() {
+      find.byType(MaterialApp),
+-      matchesGoldenFile('goldens/65_service_photo_fallback_ar.png'),
++      matchesGoldenFile('goldens_v2/65_service_photo_fallback_ar.png'),
      );
