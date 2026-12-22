@@ -9,8 +9,8 @@ use App\Medical\MedicalRefused;
 use App\Medical\PatientMedicalFile;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 final class PatientMedicalFileController extends Controller
 {
