@@ -30,6 +30,7 @@ final class ClinicalAccess
         string $appointmentId,
         string $actorUserId,
         ?string $purpose = null,
+        ?string $consentProviderId = null,
     ): bool {
         if ($this->isOnTheVisit($providerId, $appointmentId, $actorUserId)) {
             return true;
@@ -45,7 +46,7 @@ final class ClinicalAccess
             ->value('patient_id');
 
         return is_string($patientId)
-            && $this->mayReadPatientFile($providerId, $patientId, $actorUserId, $purpose);
+            && $this->mayReadPatientFile($consentProviderId ?? $providerId, $patientId, $actorUserId, $purpose);
     }
 
     /** The visit's doctor, and only the visit's doctor: the patient reads, never writes. */
