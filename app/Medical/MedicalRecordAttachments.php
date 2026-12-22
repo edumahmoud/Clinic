@@ -246,6 +246,76 @@ final class MedicalRecordAttachments
     }
 
     /**
+     * One batched read for the doctor's longitudinal file, avoiding one request/query per visit.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listForPatientFile(
+        string $receivingProviderId,
+        string $patientId,
+        string $actorId,
+        ?string $purpose = null,
+    ): array {
+        $access = app(ClinicalAccess::class);
+        if (! $access->mayReadPatientFile($receivingProviderId, $patientId, $actorId, $purpose)) {
+            throw new MedicalRefused('not_allowed_to_read_record', 403);
+        }
+
+        $crossProviderConsent = $purpose !== null
+            && $access->hasActiveCrossProviderConsent($receivingProviderId, $patientId, $actorId, $purpose);
+        $doctorProfileId = DB::table('doctor_profiles')->where('user_id', $actorId)->value('id');
+
+        $rows = DB::table('medical_record_attachments as attachment')
+            ->join('medical_records as record', function ($join): void {
+                $join->on('record.provider_id', '=', 'attachment.provider_id')
+                    ->on('record.id', '=', 'attachment.medical_record_id');
+            })
+            ->join('appointments as appointment', function ($join): void {
+                $join->on('appointment.provider_id', '=', 'record.provider_id')
+                    ->on('appointment.id', '=', 'record.appointment_id');
+            })
+            ->where('appointment.patient_id', $patientId)
+            ->whereNull('attachment.deleted_at')
+            ->when(! $crossProviderConsent, function ($query) use ($receivingProviderId, $doctorProfileId): void {
+                $query->where('appointment.provider_id', $receivingProviderId);
+                if (is_string($doctorProfileId)) {
+                    $query->where('appointment.doctor_profile_id', $doctorProfileId);
+                }
+            })
+            ->orderBy('attachment.created_at')
+            ->get([
+                'attachment.*',
+                'record.id as record_id',
+                'record.provider_id as source_provider_id',
+                'record.appointment_id',
+                'record.doctor_profile_id',
+            ]);
+
+        if ($rows->isEmpty()) {
+            return [];
+        }
+
+        $presented = [];
+        $auditRows = [];
+        foreach ($rows as $row) {
+            $sourceProviderId = (string) $row->source_provider_id;
+            $recordId = (string) $row->record_id;
+            $record = [
+                'appointment_id' => (string) $row->appointment_id,
+                'doctor_profile_id' => (string) $row->doctor_profile_id,
+            ];
+            $attachment = $this->present($sourceProviderId, $recordId, (array) $row);
+            $attachment['record_id'] = $recordId;
+            $presented[] = $attachment;
+            $auditRows[] = $this->readRow($sourceProviderId, $record, $actorId, 'doctor', (string) $row->id);
+        }
+
+        DB::table('medical_record_access_log')->insert($auditRows);
+
+        return $presented;
+    }
+
+    /**
      * The newest record of an appointment, for the patient's own route.
      *
      * @return array{id: string, provider_id: string}
