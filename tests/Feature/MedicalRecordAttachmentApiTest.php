@@ -58,6 +58,7 @@ final class MedicalRecordAttachmentApiTest extends TestCase
 
     public function test_patient_consent_allows_external_doctor_to_read_batched_visit_attachments(): void
     {
+        config(['gates.G-03.enabled' => true]);
         $context = $this->context();
         $this->authenticate($context['doctor_user']);
         $this->postJson($this->attachmentsPath($context), [
