@@ -25,6 +25,11 @@ final class PatientMedicalFile
 
         $profile = DB::table('patient_medical_profiles')->where('patient_id', $patientId)->first();
 
+        $patientUserId = DB::table('patients')->where('id', $patientId)->value('user_id');
+        $doctorProfileId = $patientUserId !== null && (string) $patientUserId === $actorId
+            ? null
+            : DB::table('doctor_profiles')->where('user_id', $actorId)->value('id');
+
         $visits = DB::table('appointments as a')
             ->leftJoin('medical_records as mr', function ($join): void {
                 $join->on('mr.provider_id', '=', 'a.provider_id')
@@ -34,6 +39,7 @@ final class PatientMedicalFile
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
             ->when($providerId !== null, fn ($query) => $query->where('a.provider_id', $providerId))
             ->where('a.patient_id', $patientId)
+            ->when($doctorProfileId !== null, fn ($query) => $query->where('a.doctor_profile_id', $doctorProfileId))
             ->orderByDesc('a.starts_at')
             ->get([
                 'a.id as appointment_id',
