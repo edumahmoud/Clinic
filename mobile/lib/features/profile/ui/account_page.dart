@@ -1037,9 +1037,6 @@ class _AccountHeaderSliver extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool rtl = Directionality.of(context) == TextDirection.rtl;
-    final double status = MediaQuery.paddingOf(context).top;
-
     return SliverAppBar(
       pinned: true,
       primary: true,

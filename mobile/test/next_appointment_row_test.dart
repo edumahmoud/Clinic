@@ -156,9 +156,6 @@ void main() {
       await tester.pumpWidget(harness.screen(const CenterHome()));
       await settle(tester);
 
-      Finder onPage(String text) =>
-          find.descendant(of: find.byType(PageView), matching: find.text(text));
-
       List<NextAppointmentCard> cards() => tester
           .widgetList<NextAppointmentCard>(
             find.descendant(

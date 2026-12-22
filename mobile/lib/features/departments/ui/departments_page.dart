@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../app_scope.dart';
 import '../../../core/config.dart';
 import '../../../core/i18n/l10n.dart';
-import '../../../core/net/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../doctors/ui/doctors_page.dart';

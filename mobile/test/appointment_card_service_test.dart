@@ -2,7 +2,6 @@ import 'package:clinicflow/core/config.dart';
 import 'package:clinicflow/features/appointments/data/appointment_view.dart';
 import 'package:clinicflow/features/appointments/models/appointment.dart';
 import 'package:clinicflow/features/home/ui/home_page.dart';
-import 'package:clinicflow/features/marketplace/models/marketplace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
