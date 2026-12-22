@@ -86,6 +86,36 @@ final class PatientMedicalFileApiTest extends TestCase
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
             ->assertForbidden();
 
+        $reception = $this->makeUser();
+        $receptionMembership = $this->makeMembership($context['provider'], $reception);
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $receptionMembership,
+            'role' => 'booking_employee',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->authenticate($reception);
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
+            ->assertForbidden();
+
+        $platformAdmin = $this->makeUser();
+        DB::table('platform_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'user_id' => $platformAdmin,
+            'role' => 'platform_admin',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->authenticate($platformAdmin);
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
+            ->assertForbidden();
+
         $this->authenticate($this->makeUser());
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
             ->assertForbidden();
