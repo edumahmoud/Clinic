@@ -67,6 +67,7 @@ const dateLabel = (value: string): string => {
 export default function PatientMedicalFileClient({ patientId }: { patientId: string }) {
   const { providerId, profile } = useSession();
   const [purpose, setPurpose] = useState("continuity_of_care");
+  const [requestedPurpose, setRequestedPurpose] = useState("continuity_of_care");
   const [file, setFile] = useState<MedicalFile | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [failure, setFailure] = useState<string | null>(null);
@@ -79,7 +80,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
     setState("loading");
     setFailure(null);
 
-    const query = purpose.trim() === "" ? "" : `?purpose=${encodeURIComponent(purpose.trim())}`;
+    const query = requestedPurpose.trim() === "" ? "" : `?purpose=${encodeURIComponent(requestedPurpose.trim())}`;
     void fetch(
       `/api/proxy/providers/${encodeURIComponent(providerId)}/patients/${encodeURIComponent(patientId)}/medical-file${query}`,
       { cache: "no-store" },
@@ -110,7 +111,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
     return () => {
       live = false;
     };
-  }, [providerId, profile?.id, patientId, purpose, attempt]);
+  }, [providerId, profile?.id, patientId, requestedPurpose, attempt]);
 
   if (profile !== null && profile.id !== "doctor") {
     return (
@@ -147,7 +148,7 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
             maxLength={120}
             placeholder="الغرض الذي وافق عليه المريض"
           />
-          <button type="button" className="btn btn-primary" onClick={() => setAttempt((value) => value + 1)}>
+          <button type="button" className="btn btn-primary" onClick={() => { setRequestedPurpose(purpose); setAttempt((value) => value + 1); }}>
             تطبيق الغرض
           </button>
         </div>
