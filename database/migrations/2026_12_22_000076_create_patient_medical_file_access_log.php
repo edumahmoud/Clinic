@@ -22,7 +22,7 @@ return new class extends Migration
             $table->index(['patient_id', 'occurred_at'], 'patient_med_file_access_patient_idx');
             $table->foreign('patient_id')->references('id')->on('patients')->restrictOnDelete();
             $table->foreign('actor_user_id')->references('id')->on('users')->restrictOnDelete();
-            $table->foreign('provider_id')->references('id')->on('providers')->nullOnDelete();
+            $table->foreign('provider_id')->references('id')->on('providers')->restrictOnDelete();
         });
 
         // The access trail is evidence and must never be rewritten or erased.
