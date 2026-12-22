@@ -11,8 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * Patient-granted, doctor- and provider-scoped access to the longitudinal file.
  * Revocation closes a grant without deleting the evidence that it existed.
  */
-return new class extends Migration
-{
+return new class extends Migration {
     public function up(): void
     {
         Schema::create('patient_medical_file_consents', function (Blueprint $table): void {
@@ -54,20 +53,20 @@ return new class extends Migration
         });
 
         DB::statement(
-            "ALTER TABLE `patient_medical_file_access_log`
+            'ALTER TABLE `patient_medical_file_access_log`
              ADD CONSTRAINT `patient_med_file_access_result_chk`
-             CHECK (`result` IN ('allowed', 'denied'))"
+             CHECK (`result` IN (\'allowed\', \'denied\'))'
         );
 
         DB::statement(
-            "ALTER TABLE `patient_medical_file_consents`
+            'ALTER TABLE `patient_medical_file_consents`
              ADD CONSTRAINT `patient_medical_consents_purpose_chk`
-             CHECK (CHAR_LENGTH(TRIM(`purpose`)) BETWEEN 1 AND 120)"
+             CHECK (CHAR_LENGTH(TRIM(`purpose`)) BETWEEN 1 AND 120)'
         );
         DB::statement(
-            "ALTER TABLE `patient_medical_file_consents`
+            'ALTER TABLE `patient_medical_file_consents`
              ADD CONSTRAINT `patient_medical_consents_period_chk`
-             CHECK (`revoked_at` IS NULL OR `revoked_at` >= `granted_at`)"
+             CHECK (`revoked_at` IS NULL OR `revoked_at` >= `granted_at`)'
         );
     }
 
