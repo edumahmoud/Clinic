@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 final class PatientMedicalFile
 {
     /** @return array<string, mixed> */
-    public function show(string $providerId, string $patientId, string $actorId): array
+    public function show(?string $providerId, string $patientId, string $actorId): array
     {
         $this->authorize($providerId, $patientId, $actorId);
 
@@ -32,7 +32,7 @@ final class PatientMedicalFile
             })
             ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
-            ->where('a.provider_id', $providerId)
+            ->when($providerId !== null, fn ($query) => $query->where('a.provider_id', $providerId))
             ->where('a.patient_id', $patientId)
             ->orderByDesc('a.starts_at')
             ->get([
@@ -88,6 +88,16 @@ final class PatientMedicalFile
         ];
     }
 
+    /** @return array<string, mixed> */
+    public function showForOwner(string $actorId): array
+    {
+        $patientId = DB::table('patients')->where('user_id', $actorId)->value('id');
+        if (! is_string($patientId) || $patientId === '') {
+            throw new MedicalRefused('patient_profile_not_found', 404);
+        }
+        return $this->show(null, $patientId, $actorId);
+    }
+
     /** @param array<string, mixed> $data */
     public function updateProfile(string $patientId, string $actorId, array $data): array
     {
@@ -125,7 +135,7 @@ final class PatientMedicalFile
         return ['saved' => true];
     }
 
-    private function authorize(string $providerId, string $patientId, string $actorId): void
+    private function authorize(?string $providerId, string $patientId, string $actorId): void
     {
         if (! app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId)) {
             throw new MedicalRefused('clinical_access_refused', 403);
