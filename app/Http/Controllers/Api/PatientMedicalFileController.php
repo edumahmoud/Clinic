@@ -14,8 +14,11 @@ use Illuminate\Http\Request;
 
 final class PatientMedicalFileController extends Controller
 {
-    public function __construct(private readonly PatientMedicalFile $files)
+    private readonly PatientMedicalFile $files;
+
+    public function __construct(PatientMedicalFile $files)
     {
+        $this->files = $files;
     }
 
     public function showForProvider(Request $request, string $provider, string $patient): JsonResponse
