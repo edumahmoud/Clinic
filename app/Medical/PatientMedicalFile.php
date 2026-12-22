@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Medical;
+
+use App\Authorization\ClinicalAccess;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+final class PatientMedicalFile
+{
+    /** @return array<string, mixed> */
+    public function show(string $providerId, string $patientId, string $actorId): array
+    {
+        $this->authorize($providerId, $patientId, $actorId);
+
+        $patient = DB::table('patients')
+            ->where('id', $patientId)
+            ->first(['id', 'display_name']);
+
+        if ($patient === null) {
+            throw new MedicalRefused('patient_not_found', 404);
+        }
+
+        $profile = DB::table('patient_medical_profiles')->where('patient_id', $patientId)->first();
+
+        $visits = DB::table('appointments as a')
+            ->leftJoin('medical_records as mr', function ($join): void {
+                $join->on('mr.provider_id', '=', 'a.provider_id')
+                    ->on('mr.appointment_id', '=', 'a.id');
+            })
+            ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
+            ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
+            ->where('a.provider_id', $providerId)
+            ->where('a.patient_id', $patientId)
+            ->orderByDesc('a.starts_at')
+            ->get([
+                'a.id as appointment_id',
+                'a.starts_at',
+                'a.status',
+                'a.doctor_profile_id',
+                'du.name as doctor_name',
+                'mr.id as record_id',
+                'mr.diagnosis',
+                'mr.notes',
+                'mr.corrects_record_id',
+                'mr.created_at as record_created_at',
+            ]);
+
+        DB::table('patient_medical_file_access_log')->insert([
+            'id' => (string) Str::uuid(),
+            'patient_id' => $patientId,
+            'actor_user_id' => $actorId,
+            'provider_id' => $providerId,
+            'action' => 'read',
+            'occurred_at' => now(),
+        ]);
+
+        return [
+            'patient' => ['id' => (string) $patient->id, 'name' => (string) $patient->display_name],
+            'profile' => $profile === null ? null : [
+                'blood_group' => $profile->blood_group,
+                'chronic_conditions' => $this->decode($profile->chronic_conditions),
+                'allergies' => $this->decode($profile->allergies),
+                'current_medications' => $this->decode($profile->current_medications),
+                'emergency_contact_name' => $profile->emergency_contact_name,
+                'emergency_contact_phone' => $profile->emergency_contact_phone,
+                'emergency_contact_relationship' => $profile->emergency_contact_relationship,
+            ],
+            'visits' => $visits->groupBy('appointment_id')->map(function ($rows): array {
+                $first = $rows->first();
+                return [
+                    'appointment_id' => (string) $first->appointment_id,
+                    'starts_at' => $first->starts_at,
+                    'status' => $first->status,
+                    'doctor_profile_id' => $first->doctor_profile_id,
+                    'doctor_name' => $first->doctor_name,
+                    'records' => $rows->filter(fn ($row): bool => $row->record_id !== null)->map(fn ($row): array => [
+                        'id' => (string) $row->record_id,
+                        'diagnosis' => $row->diagnosis,
+                        'notes' => $row->notes,
+                        'corrects_record_id' => $row->corrects_record_id,
+                        'created_at' => $row->record_created_at,
+                    ])->values()->all(),
+                ];
+            })->values()->all(),
+        ];
+    }
+
+    /** @param array<string, mixed> $data */
+    public function updateProfile(string $patientId, string $actorId, array $data): array
+    {
+        $owner = DB::table('patients')->where('id', $patientId)->value('user_id');
+        if ($owner === null || (string) $owner !== $actorId) {
+            throw new MedicalRefused('not_your_record', 403);
+        }
+
+        $now = now();
+        DB::table('patient_medical_profiles')->updateOrInsert(
+            ['patient_id' => $patientId],
+            [
+                'blood_group' => $data['blood_group'] ?? null,
+                'chronic_conditions' => json_encode($data['chronic_conditions'] ?? [], JSON_THROW_ON_ERROR),
+                'allergies' => json_encode($data['allergies'] ?? [], JSON_THROW_ON_ERROR),
+                'current_medications' => json_encode($data['current_medications'] ?? [], JSON_THROW_ON_ERROR),
+                'emergency_contact_name' => $data['emergency_contact_name'] ?? null,
+                'emergency_contact_phone' => $data['emergency_contact_phone'] ?? null,
+                'emergency_contact_relationship' => $data['emergency_contact_relationship'] ?? null,
+                'updated_by_user_id' => $actorId,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ],
+        );
+
+        DB::table('patient_medical_file_access_log')->insert([
+            'id' => (string) Str::uuid(),
+            'patient_id' => $patientId,
+            'actor_user_id' => $actorId,
+            'provider_id' => null,
+            'action' => 'update_profile',
+            'occurred_at' => $now,
+        ]);
+
+        return ['saved' => true];
+    }
+
+    private function authorize(string $providerId, string $patientId, string $actorId): void
+    {
+        if (! app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId)) {
+            throw new MedicalRefused('clinical_access_refused', 403);
+        }
+    }
+
+    private function decode(mixed $value): array
+    {
+        if (! is_string($value) || $value === '') return [];
+        $decoded = json_decode($value, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+}
