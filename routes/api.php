@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\OnlinePaymentController;
 use App\Http\Controllers\Api\PatientAppointmentController;
 use App\Http\Controllers\Api\PatientAuthController;
 use App\Http\Controllers\Api\PatientProfileController;
+use App\Http\Controllers\Api\PatientMedicalFileController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\PlatformAuditController;
@@ -511,6 +512,11 @@ Route::prefix('v1')->group(function (): void {
                 ->middleware('provider.capability:operations,booking')
                 ->name('providers.patients.index');
 
+            // Clinical file: unlike the operational patient list, this route is
+            // authorized only by the patient/doctor care relationship in ClinicalAccess.
+            Route::get('providers/{provider}/patients/{patient}/medical-file', [PatientMedicalFileController::class, 'showForProvider'])
+                ->name('providers.patients.medical-file');
+
             // A walk-in the centre has never seen: the desk registers the record, then
             // books the visit on it. The record carries no login, so the patient can
             // claim it later from the app; the staff member is the recorded actor.
@@ -655,6 +661,12 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.appointments.cancel');
         Route::get('me/appointments/{appointment}/obligation', [PaymentController::class, 'showForPatient'])
             ->name('me.appointments.obligation');
+        // The patient-owned longitudinal medical file across all providers.
+        Route::get('me/medical-file', [PatientMedicalFileController::class, 'showForPatient'])
+            ->name('me.medical-file');
+        Route::put('me/medical-file/profile', [PatientMedicalFileController::class, 'updateForPatient'])
+            ->name('me.medical-file.profile.update');
+
         // The plan the doctor wrote for this patient: the items, the visits booked
         // against them, and what each one costs and still owes. Read-only.
         Route::get('me/treatment-plans', [TreatmentPlanController::class, 'index'])
