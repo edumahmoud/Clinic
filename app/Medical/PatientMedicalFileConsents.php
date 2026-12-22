@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Medical;
 
+use App\Support\FeatureGate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -22,6 +23,7 @@ final class PatientMedicalFileConsents
         string $purpose,
     ): array {
         $this->assertOwner($patientId, $patientUserId);
+        $this->assertSharingEnabled();
 
         if (! DB::table('providers')->where('id', $providerId)->where('status', 'active')->exists()) {
             throw new MedicalRefused('consent_provider_not_found', 404);
@@ -93,6 +95,7 @@ final class PatientMedicalFileConsents
     public function preview(string $patientId, string $patientUserId, string $providerCode, string $doctorLicense): array
     {
         $this->assertOwner($patientId, $patientUserId);
+        $this->assertSharingEnabled();
 
         $provider = DB::table('providers')
             ->where('public_code', strtolower(trim($providerCode)))
@@ -194,6 +197,13 @@ final class PatientMedicalFileConsents
 
             return ['revoked' => true];
         });
+    }
+
+    private function assertSharingEnabled(): void
+    {
+        if (! FeatureGate::enabled('G-03')) {
+            throw new MedicalRefused('record_sharing_disabled', 503);
+        }
     }
 
     private function assertOwner(string $patientId, string $patientUserId): void
