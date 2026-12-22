@@ -107,7 +107,7 @@ final class PatientMedicalFile
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param  array<string, mixed>  $data
      * @return array{saved: bool}
      */
     public function updateProfile(string $patientId, string $actorId, array $data): array
