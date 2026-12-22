@@ -240,6 +240,42 @@ final class PatientMedicalFileApiTest extends TestCase
         ]);
     }
 
+    public function test_cross_provider_sharing_stays_closed_while_g03_is_disabled(): void
+    {
+        config(['gates.G-03.enabled' => false]);
+        $context = $this->context();
+        $otherProvider = $this->makeProvider();
+        $otherBranch = $this->makeBranch($otherProvider, 'CLOSED');
+        $otherDoctorUser = $this->makeUser();
+        $otherDoctor = $this->makeDoctorProfile($otherDoctorUser);
+        $otherService = $this->makeService($otherProvider, 'CLOSED-CONSULT');
+        $this->makeOffering($otherProvider, $otherBranch, $otherDoctor, $otherService);
+        DB::table('providers')->where('id', $otherProvider)->update(['public_code' => 'closed123']);
+        $doctorLicense = (string) DB::table('doctor_profiles')->where('id', $otherDoctor)->value('license_number');
+
+        $this->authenticate($context['patient_user']);
+        $this->postJson('/api/v1/me/medical-file/consents/preview', [
+            'provider_code' => 'CLOSED123',
+            'doctor_license' => $doctorLicense,
+        ])->assertStatus(503);
+        $this->postJson('/api/v1/me/medical-file/consents', [
+            'provider_id' => $otherProvider,
+            'doctor_user_id' => $otherDoctorUser,
+            'purpose' => 'continuity_of_care',
+        ])->assertStatus(503);
+
+        $this->authenticate($otherDoctorUser);
+        $this->getJson(
+            '/api/v1/providers/'.$otherProvider.'/patients/'.$context['patient'].'/medical-file?purpose=continuity_of_care'
+        )->assertStatus(503);
+
+        $this->assertDatabaseMissing('patient_medical_file_consents', [
+            'patient_id' => $context['patient'],
+            'provider_id' => $otherProvider,
+            'doctor_user_id' => $otherDoctorUser,
+        ]);
+    }
+
     public function test_patient_cannot_read_another_patients_longitudinal_file(): void
     {
         $context = $this->context();
