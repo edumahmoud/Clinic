@@ -32,6 +32,7 @@ final class MedicalRecordAttachmentController extends Controller
     {
         $data = $request->validate([
             'purpose' => ['sometimes', 'string', 'min:1', 'max:120'],
+            'consent_provider_id' => ['sometimes', 'uuid'],
         ]);
 
         return $this->attempt(fn (): JsonResponse => response()->json([
@@ -40,6 +41,7 @@ final class MedicalRecordAttachmentController extends Controller
                 $record,
                 $this->user($request),
                 $data['purpose'] ?? null,
+                $data['consent_provider_id'] ?? null,
             ),
         ]));
     }
