@@ -184,12 +184,21 @@ final class PatientMedicalFile
 
     private function authorize(?string $providerId, string $patientId, string $actorId, ?string $purpose = null): void
     {
+        if (! DB::table('patients')->where('id', $patientId)->exists()) {
+            throw new MedicalRefused('patient_not_found', 404);
+        }
+
         if (app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId, $purpose) === false) {
+            $auditProviderId = $providerId !== null
+                && DB::table('providers')->where('id', $providerId)->exists()
+                    ? $providerId
+                    : null;
+
             DB::table('patient_medical_file_access_log')->insert([
                 'id' => (string) Str::uuid(),
                 'patient_id' => $patientId,
                 'actor_user_id' => $actorId,
-                'provider_id' => $providerId,
+                'provider_id' => $auditProviderId,
                 'action' => 'read',
                 'purpose' => $purpose,
                 'result' => 'denied',
