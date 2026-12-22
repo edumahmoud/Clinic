@@ -103,6 +103,22 @@ final class PatientMedicalFileApiTest extends TestCase
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
             ->assertForbidden();
 
+        $accountant = $this->makeUser();
+        $accountantMembership = $this->makeMembership($context['provider'], $accountant);
+        DB::table('provider_role_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'provider_id' => $context['provider'],
+            'membership_id' => $accountantMembership,
+            'role' => 'accountant',
+            'status' => 'active',
+            'starts_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $this->authenticate($accountant);
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
+            ->assertForbidden();
+
         $platformAdmin = $this->makeUser();
         DB::table('platform_role_assignments')->insert([
             'id' => (string) Str::uuid(),
@@ -117,9 +133,20 @@ final class PatientMedicalFileApiTest extends TestCase
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
             ->assertForbidden();
 
-        $this->authenticate($this->makeUser());
+        $unrelated = $this->makeUser();
+        $this->authenticate($unrelated);
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
             ->assertForbidden();
+
+        foreach ([$supervisor, $reception, $accountant, $platformAdmin, $unrelated] as $deniedActor) {
+            $this->assertDatabaseHas('patient_medical_file_access_log', [
+                'patient_id' => $context['patient'],
+                'actor_user_id' => $deniedActor,
+                'provider_id' => $context['provider'],
+                'action' => 'read',
+                'result' => 'denied',
+            ]);
+        }
     }
 
     public function test_patient_grants_and_revokes_cross_provider_doctor_access_for_exact_purpose(): void
