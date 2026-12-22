@@ -70,21 +70,8 @@ jobs:
           cp .env.example .env
           php artisan key:generate --ansi
 
-      - name: Format and verify consent migration
-        run: |
-          ./vendor/bin/pint database/migrations/2026_12_22_000077_create_patient_medical_file_consents.php
-          ./vendor/bin/pint app/Medical/MedicalRecordAttachments.php
-          ./vendor/bin/pint --test --format=checkstyle
-
-      - name: Upload formatted consent migration for review
-        uses: actions/upload-artifact@v4
-        with:
-          name: formatted-consent-migration
-          path: |
-            database/migrations/2026_12_22_000077_create_patient_medical_file_consents.php
-            app/Medical/MedicalRecordAttachments.php
-          if-no-files-found: error
-          retention-days: 7
+      - name: Code style
+        run: ./vendor/bin/pint --test
 
       - name: Static analysis
         run: ./vendor/bin/phpstan analyse --memory-limit=1G --no-progress
