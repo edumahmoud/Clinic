@@ -23,6 +23,10 @@ final class PatientMedicalFileConsents
     ): array {
         $this->assertOwner($patientId, $patientUserId);
 
+        if (! DB::table('providers')->where('id', $providerId)->where('status', 'active')->exists()) {
+            throw new MedicalRefused('consent_provider_not_found', 404);
+        }
+
         $doctor = DB::table('doctor_profiles as d')
             ->join('doctor_affiliations as a', 'a.doctor_profile_id', '=', 'd.id')
             ->where('d.user_id', $doctorUserId)
