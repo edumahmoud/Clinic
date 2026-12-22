@@ -432,8 +432,6 @@ Route::prefix('v1')->group(function (): void {
 
             // Attachments: the author uploads and deletes, readers read, and the bytes
             // leave through a signed link that expires in minutes.
-            Route::get('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'index'])
-                ->name('medical-records.attachments.index');
             Route::post('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'store'])
                 ->name('medical-records.attachments.store');
             Route::delete('providers/{provider}/medical-records/{record}/attachments/{attachment}', [MedicalRecordAttachmentController::class, 'destroy'])
@@ -515,8 +513,6 @@ Route::prefix('v1')->group(function (): void {
 
             // Clinical file: unlike the operational patient list, this route is
             // authorized only by the patient/doctor care relationship in ClinicalAccess.
-            Route::get('providers/{provider}/patients/{patient}/medical-file', [PatientMedicalFileController::class, 'showForProvider'])
-                ->name('providers.patients.medical-file');
 
             // A walk-in the centre has never seen: the desk registers the record, then
             // books the visit on it. The record carries no login, so the patient can
@@ -591,6 +587,14 @@ Route::prefix('v1')->group(function (): void {
             Route::get('offerings/{offering}/availability', [MarketplaceController::class, 'availability'])
                 ->name('marketplace.availability');
         });
+
+        // These clinical read routes deliberately sit outside provider.access:
+        // a patient owns their file, and a doctor from another provider may read only
+        // after the purpose-scoped consent check in ClinicalAccess.
+        Route::get('providers/{provider}/medical-records/{record}/attachments', [MedicalRecordAttachmentController::class, 'index'])
+            ->name('medical-records.attachments.index');
+        Route::get('providers/{provider}/patients/{patient}/medical-file', [PatientMedicalFileController::class, 'showForProvider'])
+            ->name('providers.patients.medical-file');
 
         // Where the caller works: the memberships, roles and capabilities the web
         // needs to open the right dashboard.
