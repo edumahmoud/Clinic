@@ -46,6 +46,7 @@ final class PatientMedicalFile
             ->orderByDesc('a.starts_at')
             ->get([
                 'a.id as appointment_id',
+                'a.provider_id as source_provider_id',
                 'a.starts_at',
                 'a.status',
                 'a.doctor_profile_id',
@@ -84,6 +85,7 @@ final class PatientMedicalFile
 
                 return [
                     'appointment_id' => (string) $first->appointment_id,
+                    'source_provider_id' => (string) $first->source_provider_id,
                     'starts_at' => $first->starts_at,
                     'status' => $first->status,
                     'doctor_profile_id' => $first->doctor_profile_id,
