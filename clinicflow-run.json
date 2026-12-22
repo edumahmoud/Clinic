@@ -1,13 +1,13 @@
 {
-  "target_branch": "design/web-mockups",
-  "patch_file": "onb3.patch",
-  "commit_message": "The logo picker's words and a test week that stays ahead",
-  "push_branch": "",
+  "target_branch": "feature/longitudinal-patient-medical-record",
+  "patch_file": "clinicflow-goldens.patch",
+  "commit_message": "mobile: the account goldens re-drawn with the medical file entry",
+  "push_branch": "feature/longitudinal-patient-medical-record",
   "php_checks": true,
-  "mobile_checks": false,
+  "mobile_checks": true,
   "cleanup": false,
-  "sweep_patches": true,
+  "sweep_patches": false,
   "merge_main": false,
   "push_main": false,
-  "attempt": 384
+  "attempt": 385
 }

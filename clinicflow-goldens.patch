@@ -1,0 +1,14 @@
+diff --git a/mobile/test/golden_screens_test.dart b/mobile/test/golden_screens_test.dart
+index 5faf83f..3c1e402 100644
+--- a/mobile/test/golden_screens_test.dart
++++ b/mobile/test/golden_screens_test.dart
+@@ -600,6 +600,9 @@ void main() {
+     );
+   });
+ 
++  // The account page carries the medical file entry, so its goldens were re-drawn
++  // when that entry arrived: the faces below photograph the account as it stands
++  // with the file inside it.
+   testWidgets('golden: account, Arabic', (tester) async {
+     final harness = await harnessFor(tester);
+     await tester.pumpWidget(harness.screen(const AccountPage()));
