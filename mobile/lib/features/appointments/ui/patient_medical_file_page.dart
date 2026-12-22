@@ -20,8 +20,11 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
   bool _started = false;
   bool _loading = true;
   bool _saving = false;
+  bool _consentBusy = false;
   Object? _error;
   Map<String, dynamic> _file = <String, dynamic>{};
+  List<Map<String, dynamic>> _consents = <Map<String, dynamic>>[];
+  Map<String, dynamic>? _consentPreview;
   final _blood = TextEditingController();
   final _conditions = TextEditingController();
   final _allergies = TextEditingController();
@@ -29,6 +32,9 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
   final _contactName = TextEditingController();
   final _contactPhone = TextEditingController();
   final _contactRelation = TextEditingController();
+  final _providerCode = TextEditingController();
+  final _doctorLicense = TextEditingController();
+  final _consentPurpose = TextEditingController(text: 'continuity_of_care');
   final Map<String, Future<List<MedicalRecordAttachment>>> _attachmentLoads = <String, Future<List<MedicalRecordAttachment>>>{};
 
   bool get _english => Localizations.localeOf(context).languageCode == 'en';
@@ -54,6 +60,9 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
     _contactName.dispose();
     _contactPhone.dispose();
     _contactRelation.dispose();
+    _providerCode.dispose();
+    _doctorLicense.dispose();
+    _consentPurpose.dispose();
     super.dispose();
   }
 
@@ -63,11 +72,19 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
       _error = null;
     });
     try {
-      final data = await AppScope.of(context).appointments.medicalFile();
+      final repository = AppScope.of(context).appointments;
+      final data = await repository.medicalFile();
       final profile = data['profile'] is Map ? Map<String, dynamic>.from(data['profile'] as Map<dynamic, dynamic>) : <String, dynamic>{};
+      List<Map<String, dynamic>> consents = <Map<String, dynamic>>[];
+      try {
+        consents = await repository.medicalFileConsents();
+      } catch (_) {
+        // The clinical file remains readable if the separate consent list cannot load.
+      }
       if (!mounted) return;
       setState(() {
         _file = data;
+        _consents = consents;
         _blood.text = _text(profile['blood_group']);
         _conditions.text = _lines(profile['chronic_conditions']);
         _allergies.text = _lines(profile['allergies']);
@@ -109,6 +126,152 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
     }
   }
 
+  Future<void> _previewConsent() async {
+    final providerCode = _providerCode.text.trim();
+    final doctorLicense = _doctorLicense.text.trim();
+    if (providerCode.isEmpty || doctorLicense.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_english ? 'Enter the centre code and doctor licence.' : 'أدخل كود المركز ورقم ترخيص الطبيب.')),
+      );
+      return;
+    }
+    setState(() {
+      _consentBusy = true;
+      _consentPreview = null;
+    });
+    try {
+      final preview = await AppScope.of(context).appointments.previewMedicalFileConsent(
+        providerCode: providerCode,
+        doctorLicense: doctorLicense,
+      );
+      if (!mounted) return;
+      setState(() => _consentPreview = preview);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_english ? 'Doctor could not be verified: $error' : 'تعذر التحقق من الطبيب: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _consentBusy = false);
+    }
+  }
+
+  Future<void> _grantConsent() async {
+    final preview = _consentPreview;
+    final purpose = _consentPurpose.text.trim();
+    if (preview == null || purpose.isEmpty) return;
+    setState(() => _consentBusy = true);
+    try {
+      await AppScope.of(context).appointments.grantMedicalFileConsent(
+        providerId: _text(preview['provider_id']),
+        doctorUserId: _text(preview['doctor_user_id']),
+        purpose: purpose,
+      );
+      final consents = await AppScope.of(context).appointments.medicalFileConsents();
+      if (!mounted) return;
+      setState(() {
+        _consents = consents;
+        _consentPreview = null;
+        _providerCode.clear();
+        _doctorLicense.clear();
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_english ? 'Access granted to this doctor.' : 'تمت الموافقة لهذا الطبيب.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_english ? 'Could not grant access: $error' : 'تعذر منح الموافقة: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _consentBusy = false);
+    }
+  }
+
+  Future<void> _revokeConsent(String consentId) async {
+    setState(() => _consentBusy = true);
+    try {
+      await AppScope.of(context).appointments.revokeMedicalFileConsent(consentId);
+      final consents = await AppScope.of(context).appointments.medicalFileConsents();
+      if (!mounted) return;
+      setState(() => _consents = consents);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_english ? 'Access revoked.' : 'تم سحب الموافقة.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_english ? 'Could not revoke access: $error' : 'تعذر سحب الموافقة: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _consentBusy = false);
+    }
+  }
+
+  Widget _consentSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        _section(_english ? 'Sharing with another doctor' : 'مشاركة الملف مع طبيب آخر'),
+        Text(
+          _english
+              ? 'Enter the centre code and the doctor’s verified licence. You choose the purpose and can revoke access at any time.'
+              : 'أدخل كود المركز ورقم ترخيص الطبيب المعتمد. أنت تحدد الغرض ويمكنك سحب الموافقة في أي وقت.',
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _field(_providerCode, _english ? 'Centre code' : 'كود المركز',),
+        _field(_doctorLicense, _english ? 'Doctor licence number' : 'رقم ترخيص الطبيب', keyboard: TextInputType.number),
+        _field(_consentPurpose, _english ? 'Purpose of access' : 'غرض الاطلاع'),
+        OutlinedButton.icon(
+          onPressed: _consentBusy ? null : _previewConsent,
+          icon: const Icon(Icons.person_search_outlined),
+          label: Text(_english ? 'Verify doctor' : 'التحقق من الطبيب'),
+        ),
+        if (_consentPreview != null) ...<Widget>[
+          const SizedBox(height: AppSpacing.sm),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(_text(_consentPreview!['doctor_name']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(_text(_consentPreview!['provider_name'])),
+                  const SizedBox(height: AppSpacing.sm),
+                  FilledButton(
+                    onPressed: _consentBusy ? null : _grantConsent,
+                    child: Text(_english ? 'Confirm and grant access' : 'تأكيد ومنح صلاحية الاطلاع'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (_consents.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppSpacing.md),
+          for (final consent in _consents)
+            Card(
+              child: ListTile(
+                title: Text(_text(consent['doctor_name'])),
+                subtitle: Text(
+                  '${_text(consent['provider_name'])} · ${_text(consent['purpose'])}\n'
+                  '${consent['active'] == true ? (_english ? 'Active' : 'سارية') : (_english ? 'Revoked' : 'مسحوبة')}',
+                ),
+                isThreeLine: true,
+                trailing: consent['active'] == true
+                    ? TextButton(
+                        onPressed: _consentBusy ? null : () => _revokeConsent(_text(consent['id'])),
+                        child: Text(_english ? 'Revoke' : 'سحب'),
+                      )
+                    : null,
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = _english ? 'Medical file' : 'الملف الطبي الكامل';
@@ -138,6 +301,8 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                             : Text(_english ? 'Save medical profile' : 'حفظ البيانات الطبية'),
                       ),
+                      const SizedBox(height: AppSpacing.xl),
+                      _consentSection(),
                       const SizedBox(height: AppSpacing.xl),
                       _section(_english ? 'Visit history' : 'سجل الزيارات الطبية'),
                       ..._visits(),
