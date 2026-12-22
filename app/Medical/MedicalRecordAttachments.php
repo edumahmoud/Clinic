@@ -488,7 +488,7 @@ final class MedicalRecordAttachments
         if (DB::table('patients')->where('user_id', $actorId)->exists()) {
             return 'patient';
         }
-        if (DB::table('memberships')->where('user_id', $actorId)->exists()) {
+        if (DB::table('provider_memberships')->where('user_id', $actorId)->exists()) {
             return 'staff';
         }
 
