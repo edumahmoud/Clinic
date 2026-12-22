@@ -50,7 +50,7 @@ const showList = (items: string[] | undefined): string =>
   items === undefined || items.length === 0 ? "لا توجد بيانات مسجلة" : items.join("، ");
 
 const dateLabel = (value: string): string => {
-  const normalized = /[zZ]|[+-]\\d\\d:\\d\\d$/.test(value)
+  const normalized = /[zZ]|[+-]\d\d:\d\d$/.test(value)
     ? value
     : `${value.replace(" ", "T")}Z`;
   const date = new Date(normalized);
