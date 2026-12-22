@@ -30,8 +30,17 @@ final class MedicalRecordAttachmentController extends Controller
 
     public function index(Request $request, string $provider, string $record): JsonResponse
     {
+        $data = $request->validate([
+            'purpose' => ['sometimes', 'string', 'min:1', 'max:120'],
+        ]);
+
         return $this->attempt(fn (): JsonResponse => response()->json([
-            'data' => $this->attachments->list($provider, $record, $this->user($request)),
+            'data' => $this->attachments->list(
+                $provider,
+                $record,
+                $this->user($request),
+                $data['purpose'] ?? null,
+            ),
         ]));
     }
 
