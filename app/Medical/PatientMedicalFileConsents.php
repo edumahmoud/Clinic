@@ -82,6 +82,48 @@ final class PatientMedicalFileConsents
     }
 
     /**
+     * Resolve the public centre code and the doctor's licence before the patient grants access.
+     *
+     * @return array{provider_id: string, provider_name: string, doctor_user_id: string, doctor_name: string, doctor_license: string}
+     */
+    public function preview(string $patientId, string $patientUserId, string $providerCode, string $doctorLicense): array
+    {
+        $this->assertOwner($patientId, $patientUserId);
+
+        $provider = DB::table('providers')
+            ->where('public_code', strtolower(trim($providerCode)))
+            ->where('status', 'active')
+            ->first(['id', 'display_name']);
+
+        if ($provider === null) {
+            throw new MedicalRefused('consent_provider_not_found', 404);
+        }
+
+        $doctor = DB::table('doctor_profiles as d')
+            ->join('doctor_affiliations as a', 'a.doctor_profile_id', '=', 'd.id')
+            ->join('users as u', 'u.id', '=', 'd.user_id')
+            ->where('d.license_number', trim($doctorLicense))
+            ->where('a.provider_id', (string) $provider->id)
+            ->where('a.status', 'active')
+            ->where('a.verification_status', 'verified')
+            ->first(['d.user_id', 'd.license_number', 'u.name']);
+
+        if ($doctor === null) {
+            throw new MedicalRefused('consent_doctor_not_active_at_provider', 404);
+        }
+
+        $this->log($patientId, $patientUserId, (string) $provider->id, 'consent_preview');
+
+        return [
+            'provider_id' => (string) $provider->id,
+            'provider_name' => (string) $provider->display_name,
+            'doctor_user_id' => (string) $doctor->user_id,
+            'doctor_name' => (string) $doctor->name,
+            'doctor_license' => (string) $doctor->license_number,
+        ];
+    }
+
+    /**
      * @return array<int, array<string, mixed>>
      */
     public function listForPatient(string $patientId, string $patientUserId): array
