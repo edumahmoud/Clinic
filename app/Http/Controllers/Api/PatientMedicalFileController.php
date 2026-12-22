@@ -33,6 +33,7 @@ final class PatientMedicalFileController extends Controller
     public function showForPatient(Request $request): JsonResponse
     {
         $actor = $this->actor($request);
+
         return $this->attempt(fn (): JsonResponse => response()->json(
             $this->files->showForOwner($actor)
         ));
@@ -69,6 +70,7 @@ final class PatientMedicalFileController extends Controller
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
+
         return (string) $user->id;
     }
 
