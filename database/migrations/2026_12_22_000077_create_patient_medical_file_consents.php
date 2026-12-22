@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
  * Patient-granted, doctor- and provider-scoped access to the longitudinal file.
  * Revocation closes a grant without deleting the evidence that it existed.
  */
-return new class extends Migration {
+return new class extends Migration
+{
     public function up(): void
     {
         Schema::create('patient_medical_file_consents', function (Blueprint $table): void {
