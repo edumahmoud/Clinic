@@ -84,15 +84,18 @@ export function Avatar({
   // A picture whose address answers nothing - a row written by an older build, a file
   // that never reached the server - is not a broken icon on the page: the person keeps
   // their letters, and the address is not asked for again.
-  const [broken, setBroken] = useState(false);
+  // Remember the URL that failed, not a permanent boolean. Lists and the account
+  // header can receive a new, versioned photo URL after a save or refresh; a failure
+  // for the previous URL must never hide the newly uploaded picture.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
   // A face when the account has one, and the letters when it does not.
-  if (photoUrl !== null && photoUrl !== "" && !broken) {
+  if (photoUrl !== null && photoUrl !== "" && failedUrl !== photoUrl) {
     return (
       <img
         src={photoUrl}
         alt={clean}
-        onError={() => setBroken(true)}
+        onError={() => setFailedUrl(photoUrl)}
         className={`inline-block shrink-0 rounded-full object-cover ${className}`}
         style={{ width: size, height: size }}
       />
