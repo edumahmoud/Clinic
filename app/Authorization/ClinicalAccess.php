@@ -41,9 +41,9 @@ final class ClinicalAccess
      * must have a real appointment relationship with this patient in this provider.
      * An operational provider-patient link alone is not clinical consent.
      */
-    public function mayReadPatientFile(string $providerId, string $patientId, string $actorUserId): bool
+    public function mayReadPatientFile(?string $providerId, string $patientId, string $actorUserId): bool
     {
-        if ($actorUserId === '' || $providerId === '' || $patientId === '') {
+        if ($actorUserId === '' || $patientId === '') {
             return false;
         }
 
@@ -54,6 +54,8 @@ final class ClinicalAccess
         if ($patientUserId !== null && (string) $patientUserId === $actorUserId) {
             return true;
         }
+
+        if ($providerId === null || $providerId === '') return false;
 
         return DB::table('appointments as a')
             ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
