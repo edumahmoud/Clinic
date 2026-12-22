@@ -24,6 +24,7 @@ final class PatientMedicalFileController extends Controller
     public function showForProvider(Request $request, string $provider, string $patient): JsonResponse
     {
         $actor = $this->actor($request);
+
         return $this->attempt(fn (): JsonResponse => response()->json(
             $this->files->show($provider, $patient, $actor)
         ));
@@ -59,6 +60,7 @@ final class PatientMedicalFileController extends Controller
             if ($patientId === '') {
                 return response()->json(['reason' => 'patient_profile_not_found'], 404);
             }
+
             return response()->json($this->files->updateProfile($patientId, $actor, $data));
         });
     }
