@@ -160,6 +160,9 @@ final class PatientMedicalFileApiTest extends TestCase
         $this->withToken((string) $user->createToken('patient-medical-file-api-test')->plainTextToken);
     }
 
+    /**
+     * @param  array{provider: string, appointment: string}  $context
+     */
     private function recordPath(array $context): string
     {
         return '/api/v1/providers/'.$context['provider'].'/appointments/'.$context['appointment'].'/medical-record';
