@@ -139,10 +139,20 @@ final class PatientMedicalFileApiTest extends TestCase
         $this->authenticate($otherDoctorUser);
         $this->getJson($filePath.'?purpose=continuity_of_care')->assertForbidden();
 
+        DB::table('providers')->where('id', $otherProvider)->update(['public_code' => 'prv12345']);
+        $doctorLicense = (string) DB::table('doctor_profiles')->where('id', $otherDoctor)->value('license_number');
+
         $this->authenticate($context['patient_user']);
+        $preview = $this->postJson('/api/v1/me/medical-file/consents/preview', [
+            'provider_code' => 'PRV12345',
+            'doctor_license' => $doctorLicense,
+        ])->assertOk();
+        $preview->assertJsonPath('preview.provider_id', $otherProvider);
+        $preview->assertJsonPath('preview.doctor_user_id', $otherDoctorUser);
+
         $grant = $this->postJson('/api/v1/me/medical-file/consents', [
-            'provider_id' => $otherProvider,
-            'doctor_user_id' => $otherDoctorUser,
+            'provider_id' => (string) $preview->json('preview.provider_id'),
+            'doctor_user_id' => (string) $preview->json('preview.doctor_user_id'),
             'purpose' => 'continuity_of_care',
         ])->assertCreated();
         $consentId = (string) $grant->json('consent.id');
