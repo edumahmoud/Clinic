@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../app_scope.dart';
+import '../../../core/format.dart';
+import '../../../core/links.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/state_views.dart';
 
@@ -25,6 +27,7 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
   final _contactName = TextEditingController();
   final _contactPhone = TextEditingController();
   final _contactRelation = TextEditingController();
+  final Map<String, Future<List<MedicalRecordAttachment>>> _attachmentLoads = <String, Future<List<MedicalRecordAttachment>>>{};
 
   bool get _english => Localizations.localeOf(context).languageCode == 'en';
   String _text(Object? value) => value == null ? '' : '$value';
@@ -157,6 +160,51 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
         ),
       );
 
+  Future<List<MedicalRecordAttachment>> _attachments(String appointmentId) =>
+      _attachmentLoads.putIfAbsent(
+        appointmentId,
+        () => AppScope.of(context).appointments.attachments(appointmentId),
+      );
+
+  Widget _attachmentSection(String appointmentId) => FutureBuilder<List<MedicalRecordAttachment>>(
+        future: _attachments(appointmentId),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              child: LinearProgressIndicator(),
+            );
+          }
+          if (snapshot.hasError) {
+            return Text(_english ? 'Attachments could not be loaded.' : 'تعذر تحميل المرفقات.');
+          }
+          final files = snapshot.data ?? const <MedicalRecordAttachment>[];
+          if (files.isEmpty) return const SizedBox.shrink();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const SizedBox(height: AppSpacing.sm),
+              Text(_english ? 'Reports and prescriptions' : 'التحاليل والأشعة والروشتات', style: const TextStyle(fontWeight: FontWeight.w600)),
+              for (final file in files)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Icon(file.isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined),
+                  title: Text(file.filename, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${(file.byteSize / 1024).ceil()} KB'),
+                  onTap: file.downloadUrl == null ? null : () => openExternal(file.downloadUrl!),
+                ),
+            ],
+          );
+        },
+      );
+
+  String _visitDate(Object? value) {
+    final parsed = DateTime.tryParse(_text(value));
+    if (parsed == null) return _text(value);
+    return formatDayTime(parsed, Localizations.localeOf(context).languageCode);
+  }
+
   List<Widget> _visits() {
     final raw = _file['visits'];
     if (raw is! List || raw.isEmpty) {
@@ -173,13 +221,14 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
             children: <Widget>[
               Text(_text(visit['doctor_name']).isEmpty ? (_english ? 'Doctor visit' : 'زيارة طبية') : _text(visit['doctor_name']), style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              Text(_text(visit['starts_at'])),
+              Text(_visitDate(visit['starts_at'])),
               const SizedBox(height: AppSpacing.sm),
               for (final record in records.whereType<Map<String, dynamic>>())
                 ...<Widget>[
                   if (_text(record['diagnosis']).isNotEmpty) Text((_english ? 'Diagnosis' : 'التشخيص') + ': ' + _text(record['diagnosis'])),
                   if (_text(record['notes']).isNotEmpty) Text((_english ? 'Notes' : 'ملاحظات') + ': ' + _text(record['notes'])),
                 ],
+              _attachmentSection(_text(visit['appointment_id'])),
             ],
           ),
         ),
