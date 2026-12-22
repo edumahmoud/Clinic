@@ -666,6 +666,13 @@ Route::prefix('v1')->group(function (): void {
             ->name('me.medical-file');
         Route::put('me/medical-file/profile', [PatientMedicalFileController::class, 'updateForPatient'])
             ->name('me.medical-file.profile.update');
+        Route::get('me/medical-file/consents', [PatientMedicalFileConsentController::class, 'index'])
+            ->name('me.medical-file.consents.index');
+        Route::post('me/medical-file/consents', [PatientMedicalFileConsentController::class, 'store'])
+            ->middleware('throttle:30,1')
+            ->name('me.medical-file.consents.store');
+        Route::delete('me/medical-file/consents/{consent}', [PatientMedicalFileConsentController::class, 'destroy'])
+            ->name('me.medical-file.consents.destroy');
 
         // The plan the doctor wrote for this patient: the items, the visits booked
         // against them, and what each one costs and still owes. Read-only.
