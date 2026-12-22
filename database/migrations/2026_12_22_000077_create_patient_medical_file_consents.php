@@ -48,6 +48,17 @@ return new class extends Migration
                 ->references('id')->on('users')->restrictOnDelete();
         });
 
+        Schema::table('patient_medical_file_access_log', function (Blueprint $table): void {
+            $table->string('purpose', 120)->nullable();
+            $table->string('result', 12)->default('allowed');
+        });
+
+        DB::statement(
+            "ALTER TABLE `patient_medical_file_access_log`
+             ADD CONSTRAINT `patient_med_file_access_result_chk`
+             CHECK (`result` IN ('allowed', 'denied'))"
+        );
+
         DB::statement(
             "ALTER TABLE `patient_medical_file_consents`
              ADD CONSTRAINT `patient_medical_consents_purpose_chk`
@@ -63,5 +74,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('patient_medical_file_consents');
+        DB::statement('ALTER TABLE `patient_medical_file_access_log` DROP CHECK `patient_med_file_access_result_chk`');
+        Schema::table('patient_medical_file_access_log', function (Blueprint $table): void {
+            $table->dropColumn(['purpose', 'result']);
+        });
     }
 };
