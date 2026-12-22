@@ -179,7 +179,7 @@ final class PatientMedicalFile
 
     private function decode(mixed $value): array
     {
-        if ($value === null || $value === '') {
+        if (is_string($value) === false || $value === '') {
             return [];
         }
         $decoded = json_decode($value, true);
