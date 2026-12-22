@@ -31,7 +31,7 @@ void main() {
     // The API answers `sent: false` on every production request because it does
     // not report delivery on that route. The screen must still open the code
     // screen instead of telling the patient their number cannot receive it.
-    final harness = await openSignIn(tester, FakeBackend());
+    await openSignIn(tester, FakeBackend());
     await askForCode(tester);
 
     expect(find.text('رمز التحقق'), findsOneWidget);
