@@ -55,7 +55,9 @@ final class ClinicalAccess
             return true;
         }
 
-        if ($providerId === null || $providerId === '') return false;
+        if ($providerId === null || $providerId === '') {
+            return false;
+        }
 
         return DB::table('appointments as a')
             ->join('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
