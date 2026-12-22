@@ -479,7 +479,17 @@ final class MedicalRecordAttachments
 
     private function readerRole(string $actorId): string
     {
-        return DB::table('doctor_profiles')->where('user_id', $actorId)->exists() ? 'doctor' : 'patient';
+        if (DB::table('doctor_profiles')->where('user_id', $actorId)->exists()) {
+            return 'doctor';
+        }
+        if (DB::table('patients')->where('user_id', $actorId)->exists()) {
+            return 'patient';
+        }
+        if (DB::table('memberships')->where('user_id', $actorId)->exists()) {
+            return 'staff';
+        }
+
+        return 'platform';
     }
 
     /**
