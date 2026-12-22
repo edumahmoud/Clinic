@@ -15,12 +15,21 @@ type MedicalProfile = {
   emergency_contact_relationship: string | null;
 };
 
+type MedicalAttachment = {
+  id: string;
+  filename: string;
+  mime_type: string;
+  byte_size: number;
+  download_url: string;
+};
+
 type MedicalRecordEntry = {
   id: string;
   diagnosis: string | null;
   notes: string | null;
   corrects_record_id: string | null;
   created_at: string | null;
+  attachments: MedicalAttachment[];
 };
 
 type MedicalVisit = {
@@ -203,6 +212,24 @@ export default function PatientMedicalFileClient({ patientId }: { patientId: str
                           ) : null}
                           {record.diagnosis ? <p className="text-[12px] font-bold text-[#26332e]">{record.diagnosis}</p> : null}
                           {record.notes ? <p className="mt-1 whitespace-pre-wrap text-[12px] leading-5 text-[#66736d]">{record.notes}</p> : null}
+                          {record.attachments?.length ? (
+                            <div className="mt-3 border-t border-[#e6ebe6] pt-2">
+                              <p className="mb-1 text-[10.5px] font-semibold text-[#8b9690]">المرفقات</p>
+                              <div className="flex flex-wrap gap-2">
+                                {record.attachments.map((attachment) => (
+                                  <a
+                                    key={attachment.id}
+                                    href={attachment.download_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="rounded-lg border border-[#dce8e1] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--brand)] hover:bg-[#f7f9f6]"
+                                  >
+                                    {attachment.filename}
+                                  </a>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
                           {record.created_at ? <p className="mt-2 text-[10px] text-[#8b9690]">{dateLabel(record.created_at)}</p> : null}
                         </div>
                       ))}
