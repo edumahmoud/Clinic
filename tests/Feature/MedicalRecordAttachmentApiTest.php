@@ -56,6 +56,60 @@ final class MedicalRecordAttachmentApiTest extends TestCase
         $download->assertOk();
     }
 
+    public function test_patient_consent_allows_external_doctor_to_read_batched_visit_attachments(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->attachmentsPath($context), [
+            'file' => UploadedFile::fake()->create('lab-result.pdf', 40, 'application/pdf'),
+        ])->assertCreated();
+
+        $patientId = (string) DB::table('appointments')
+            ->where('id', $context['appointment'])
+            ->value('patient_id');
+        $recipientProvider = $this->makeProvider();
+        $recipientBranch = $this->makeBranch($recipientProvider, 'RECEIVER');
+        $recipientDoctorUser = $this->makeUser();
+        $recipientDoctor = $this->makeDoctorProfile($recipientDoctorUser);
+        $recipientService = $this->makeService($recipientProvider, 'RECEIVER-CONSULT');
+        $this->makeOffering($recipientProvider, $recipientBranch, $recipientDoctor, $recipientService);
+
+        $this->authenticate($context['patient_user']);
+        $this->postJson('/api/v1/me/medical-file/consents', [
+            'provider_id' => $recipientProvider,
+            'doctor_user_id' => $recipientDoctorUser,
+            'purpose' => 'continuity_of_care',
+        ])->assertCreated();
+
+        $this->authenticate($recipientDoctorUser);
+        $file = $this->getJson(
+            '/api/v1/providers/'.$recipientProvider.'/patients/'.$patientId.'/medical-file?purpose=continuity_of_care'
+        )->assertOk();
+        $file->assertJsonPath('visits.0.records.0.attachments.0.filename', 'lab-result.pdf');
+
+        $externalList = $this->getJson(
+            $this->attachmentsPath($context)
+                .'?purpose=continuity_of_care&consent_provider_id='.$recipientProvider
+        )->assertOk();
+        $externalList->assertJsonPath('data.0.filename', 'lab-result.pdf');
+
+        $this->authenticate($context['patient_user']);
+        $consentId = (string) DB::table('patient_medical_file_consents')
+            ->where('patient_id', $patientId)
+            ->where('provider_id', $recipientProvider)
+            ->value('id');
+        $this->deleteJson('/api/v1/me/medical-file/consents/'.$consentId)->assertOk();
+
+        $this->authenticate($recipientDoctorUser);
+        $this->getJson(
+            '/api/v1/providers/'.$recipientProvider.'/patients/'.$patientId.'/medical-file?purpose=continuity_of_care'
+        )->assertForbidden();
+        $this->getJson(
+            $this->attachmentsPath($context)
+                .'?purpose=continuity_of_care&consent_provider_id='.$recipientProvider
+        )->assertForbidden();
+    }
+
     public function test_a_refused_type_never_reaches_the_disk(): void
     {
         $context = $this->context();
