@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { Avatar, ListToolbar, PageHeader, SearchInput, StatusBadge, Tabs } from "@/components/ui";
 import { useSession } from "@/components/session";
@@ -500,6 +501,15 @@ function AppointmentDrawer({
             الحالة والملف الطبي منفصلان: موظف الاستقبال يرى بيانات الحضور والدفع فقط، ولا يصل إلى التشخيص أو
             الملاحظات السريرية.
           </div>
+
+          {profile.id === "doctor" ? (
+            <Link
+              href={`/app/patients/${appointment.patientId}/medical-file`}
+              className="btn btn-ghost w-full"
+            >
+              فتح الملف الطبي الممتد للمريض
+            </Link>
+          ) : null}
         </div>
 
         <div className="shrink-0 space-y-2 border-t border-[#eef2ee] px-4 py-4">
