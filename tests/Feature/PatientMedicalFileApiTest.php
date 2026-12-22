@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Authorization\ClinicalAccess;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -191,7 +192,7 @@ final class PatientMedicalFileApiTest extends TestCase
             'purpose' => 'continuity_of_care',
             'revoked_at' => null,
         ]);
-        $this->assertTrue(app(\\App\\Authorization\\ClinicalAccess::class)->hasActiveCrossProviderConsent(
+        $this->assertTrue(app(ClinicalAccess::class)->hasActiveCrossProviderConsent(
             $otherProvider,
             $context['patient'],
             $otherDoctorUser,
