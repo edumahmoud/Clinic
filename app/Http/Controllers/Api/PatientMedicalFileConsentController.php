@@ -69,9 +69,7 @@ final class PatientMedicalFileConsentController extends Controller
     {
         $patientId = DB::table('patients')->where('user_id', $actor)->value('id');
 
-        if (! is_string($patientId) || $patientId === '') {
-            throw new MedicalRefused('patient_profile_not_found', 404);
-        }
+        abort_if(! is_string($patientId) || $patientId === '', 404, 'patient_profile_not_found');
 
         return $patientId;
     }
