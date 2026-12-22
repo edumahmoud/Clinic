@@ -54,9 +54,12 @@ final class AccountPhotoController extends Controller
             'mime_type' => (string) ($file->getMimeType() ?: 'image/jpeg'),
             'byte_size' => strlen($bytes),
             'bytes_base64' => base64_encode($bytes),
+            // The bytes' own name: the address a screen draws carries it, so a replaced
+            // picture is never the old one out of a cache.
+            'checksum' => hash('sha256', $bytes),
             'created_at' => $now,
             'updated_at' => $now,
-        ]], ['user_id'], ['mime_type', 'byte_size', 'bytes_base64', 'updated_at']);
+        ]], ['user_id'], ['mime_type', 'byte_size', 'bytes_base64', 'checksum', 'updated_at']);
 
         // The URL carries a version drawn from the bytes themselves, so a replaced
         // picture is never the old one out of a cache.

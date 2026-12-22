@@ -98,6 +98,26 @@ final class ProviderMemberPhotoTest extends TestCase
         $this->get($second)->assertOk();
     }
 
+    public function test_uploading_the_same_picture_again_keeps_its_address(): void
+    {
+        $provider = $this->makeProvider();
+        $account = $this->makeUser();
+        $this->makeMembership($provider, $account);
+
+        $this->authenticate($account);
+
+        $this->postJson('/api/v1/auth/me/photo', ['photo' => $this->png('same')])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $first = (string) $this->getJson('/api/v1/auth/me')->assertOk()->json('user.photo_url');
+
+        $this->postJson('/api/v1/auth/me/photo', ['photo' => $this->png('same')])->assertOk();
+        $this->app['auth']->forgetGuards();
+        $again = (string) $this->getJson('/api/v1/auth/me')->assertOk()->json('user.photo_url');
+
+        // The same face keeps the same address, so a browser does not download it twice.
+        $this->assertSame($first, $again);
+    }
+
     public function test_a_member_without_the_staff_grant_cannot_read_a_colleagues_face(): void
     {
         $provider = $this->makeProvider();
