@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppointmentStatus } from "@/lib/types";
-import { shiftDay, todayInBranch } from "@/lib/days";
+import { shiftDay, todayInBranch, visitDay } from "@/lib/days";
 
 /**
  * One row of `GET /providers/{provider}/appointments`, in the shape the screens draw.
@@ -86,14 +86,6 @@ const FALLBACK_TIMEZONE = "Africa/Cairo";
 const asInstant = (value: string): Date =>
   new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`);
 
-const dayIn = (value: string, timezone: string): string =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(asInstant(value));
-
 const clockIn = (value: string, timezone: string): string =>
   new Intl.DateTimeFormat("en-GB", {
     timeZone: timezone,
@@ -142,7 +134,7 @@ const mapVisit = (row: ApiVisit): Visit => {
     branchId: row.branch_id,
     branchName: row.branch_name ?? "",
     timezone,
-    date: dayIn(row.starts_at, timezone),
+    date: visitDay(row.starts_at, timezone),
     time: clockIn(row.starts_at, timezone),
     duration: row.duration_minutes,
     status: statusOf(row.status),

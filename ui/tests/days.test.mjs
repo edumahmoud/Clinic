@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { dayIn, shiftDay, todayInBranch } from "../src/lib/days.js";
+import { dayIn, shiftDay, todayInBranch, visitDay } from "../src/lib/days.js";
 
 /**
  * The day the call centre works.
@@ -49,4 +49,23 @@ test("the clinic's today is the branch's own day, not the browser's", () => {
   const lateNight = new Date("2026-12-21T22:30:00Z");
   assert.equal(dayIn(lateNight, "Africa/Cairo"), "2026-12-22");
   assert.equal(dayIn(lateNight, "UTC"), "2026-12-21");
+});
+
+test("a visit belongs to the day the branch opens for it, not the UTC day", () => {
+  // Half past midnight on the twenty-third in Cairo is half past ten the evening
+  // before in UTC. The desk works the twenty-third, and so does the patient.
+  assert.equal(visitDay("2026-12-22 22:30:00", "Africa/Cairo"), "2026-12-23");
+  assert.equal(visitDay("2026-12-22 22:30:00", "UTC"), "2026-12-22");
+
+  // The same moment written with the branch's own offset says the same thing.
+  assert.equal(visitDay("2026-12-23T00:30:00+02:00", "Africa/Cairo"), "2026-12-23");
+
+  // A morning visit is the same day everywhere that matters.
+  assert.equal(visitDay("2026-12-23 07:30:00", "Africa/Cairo"), "2026-12-23");
+  assert.equal(visitDay("2026-12-23 07:30:00", "Asia/Riyadh"), "2026-12-23");
+});
+
+test("a visit with no readable time belongs to no day", () => {
+  assert.equal(visitDay("", "Africa/Cairo"), "");
+  assert.equal(visitDay("not-a-time", "Africa/Cairo"), "");
 });

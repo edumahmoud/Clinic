@@ -56,9 +56,13 @@ final class Branding
             return '/api/v1/providers/'.$providerId.'/logo?v='.substr((string) $row->checksum, 0, 12);
         }
 
+        // A logo uploaded by a build that kept a file on the public disk: the same route
+        // answers for it, so the address stays on this origin. `asset()` here named the
+        // API's own host, and the browser draws through the web app's proxy - an address
+        // naming another host is a picture that never loads.
         $path = DB::table('providers')->where('id', $providerId)->value('logo_path');
 
-        return is_string($path) && $path !== '' ? asset('storage/'.ltrim($path, '/')) : null;
+        return is_string($path) && $path !== '' ? '/api/v1/providers/'.$providerId.'/logo' : null;
     }
 
     /** The sizes the sign-in page offers, and the class each one draws at. */

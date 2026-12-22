@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Support\Branding;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -44,7 +45,9 @@ final class CentreController extends Controller
             'secondary_color' => $row->secondary_color === null ? null : (string) $row->secondary_color,
             'slogan' => $row->slogan === null ? null : (string) $row->slogan,
             'status' => (string) $row->status,
-            'logo_url' => $row->logo_path === null ? null : '/api/v1/providers/'.$id.'/logo',
+            // The same address the header draws: the row that holds the bytes, not the
+            // older column that an upload stopped writing.
+            'logo_url' => Branding::logoUrl($id),
         ]);
     }
 }

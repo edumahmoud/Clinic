@@ -26,6 +26,20 @@ export const NAV_ITEMS = [
 ];
 
 /**
+ * What a sidebar entry is called for the person reading it.
+ *
+ * The calls screen is one screen with two jobs: the phone line works it, and the desk
+ * reads what the calls decided. One name for both told the desk it had calls to make.
+ */
+export function navLabel(item, profile) {
+  if (item.key !== "calls") return item.label;
+
+  const works = profile?.capabilities?.includes("booking") === true;
+
+  return works ? "مكالمات الكول سنتر" : "الزيارات المؤكدة";
+}
+
+/**
  * Who works the call centre's screen, and who may act on a call.
  *
  * The screen is read by the call centre and by reception, and worked by the call centre

@@ -27,19 +27,44 @@ final class MemberPhoto
      */
     public static function version(?string $userId): ?string
     {
-        if ($userId === null || $userId === '') {
+        $row = self::source($userId);
+
+        if ($row === null) {
             return null;
         }
 
-        $checksum = DB::table('user_avatars')->where('user_id', $userId)->value('checksum');
+        $checksum = $row['checksum'] ?? null;
 
         if (is_string($checksum) && $checksum !== '') {
             return substr($checksum, 0, 12);
         }
 
-        $stamp = DB::table('user_photos')->where('user_id', $userId)->value('updated_at');
+        $stamp = $row['updated_at'] ?? null;
 
         return is_string($stamp) ? substr(hash('sha256', $stamp), 0, 12) : null;
+    }
+
+    /**
+     * The row the picture is actually served from, whichever door wrote it.
+     *
+     * The account's own upload writes `user_photos`; the centre's upload of a doctor's
+     * face writes `user_avatars`. The address carries a version of *this* row, because a
+     * version taken from the other one does not change when the served picture does -
+     * and a picture whose address does not change is the old picture, out of a cache,
+     * for as long as the cache says.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function source(?string $userId): ?array
+    {
+        if ($userId === null || $userId === '') {
+            return null;
+        }
+
+        $row = DB::table('user_photos')->where('user_id', $userId)->first()
+            ?? DB::table('user_avatars')->where('user_id', $userId)->first();
+
+        return $row === null ? null : (array) $row;
     }
 
     /** The address a member's face is drawn from, or null when they have none. */
@@ -51,10 +76,13 @@ final class MemberPhoto
             return null;
         }
 
+        // Relative, like every other address the API hands a screen: the browser draws
+        // through the web app's own origin, and an address that names the API's host
+        // bakes in whichever host built it.
         return route('providers.members.photo.show', [
             'provider' => $providerId,
             'membership' => $membershipId,
             'v' => $version,
-        ]);
+        ], false);
     }
 }

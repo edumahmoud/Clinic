@@ -45,6 +45,7 @@ import {
 } from "@/lib/permissions";
 import type { Capability, RoleId } from "@/lib/types";
 import { branchName, useSession } from "@/components/session";
+import { navLabel } from "@/lib/nav";
 import { notificationText } from "@/lib/labels";
 import { centreMark, initials, setActiveCurrency } from "@/lib/format";
 import { brandVariables } from "@/lib/palette";
@@ -72,7 +73,7 @@ const NAV_ICONS: Record<ScreenKey, React.ComponentType<{ size?: number; strokeWi
 };
 
 const GROUPS: Record<string, { label: string; keys: ScreenKey[] }> = {
-  daily: { label: "العمل اليومي", keys: ["dashboard", "desk", "appointments", "patients"] },
+  daily: { label: "العمل اليومي", keys: ["dashboard", "calls", "desk", "appointments", "patients"] },
   clinic: { label: "العيادة", keys: ["records", "doctors", "schedule", "services"] },
   admin: { label: "الإدارة", keys: ["finance", "reports", "team", "settings"] },
   personal: { label: "الحساب", keys: ["notifications", "account"] },
@@ -147,7 +148,7 @@ function SearchPalette({
     if (!profile) return [];
     const nav = visibleNav(profile).map((item) => ({
       id: item.href,
-      title: item.label,
+      title: navLabel(item, profile),
       group: "الصفحة",
       href: item.href,
     }));
@@ -401,7 +402,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             </span>
           ) : (
             <img
-              src={proxied(branding.logoUrl) ?? ""}
+              src={branding.logoUrl ?? ""}
               alt={branding.name ?? ""}
               className="size-12 rounded-2xl bg-white object-contain p-1"
             />
@@ -430,7 +431,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                     <span className={`grid size-8 place-items-center rounded-lg ${active ? "bg-[#8ee6d1]/15 text-[#8ee6d1]" : "bg-white/[.06] text-[#9dbcb5]"}`}>
                       <Icon size={17} strokeWidth={2} />
                     </span>
-                    {item.label}
+                    {navLabel(item, profile)}
                   </Link>
                 );
               })}
@@ -460,7 +461,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                             <span className={`grid size-8 place-items-center rounded-lg transition ${active ? "bg-white/[.14] text-white" : "bg-white/[.06] text-[#9dbcb5] group-hover:text-[#c8e4dc]"}`}>
                               <Icon size={17} strokeWidth={2} />
                             </span>
-                            <span className="flex-1">{item.label}</span>
+                            <span className="flex-1">{navLabel(item, profile)}</span>
                             {item.key === "notifications" && unread > 0 ? (
                               <span className="grid size-5 place-items-center rounded-full bg-[#8ee6d1] text-[10.5px] font-bold text-[#062a26]">
                                 {unread}
@@ -557,7 +558,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </span>
               ) : (
                 <img
-                  src={proxied(branding.logoUrl) ?? ""}
+                  src={branding.logoUrl ?? ""}
                   alt={branding.name ?? ""}
                   className="size-12 rounded-2xl bg-white object-contain p-1"
                 />
@@ -573,7 +574,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 const Icon = item.icon;
                 return (
                   <Link key={item.href} href={item.href} className={`mb-1 flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-semibold ${active ? "bg-white/[.14] text-white" : "text-[#a9c4bd]"}`}>
-                    <Icon size={18} /> {item.label}
+                    <Icon size={18} /> {navLabel(item, profile)}
                   </Link>
                 );
               })
@@ -597,7 +598,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                             active ? "bg-white/[.14] text-white" : "text-[#a9c4bd]"
                           }`}
                         >
-                          <Icon size={18} /> {item.label}
+                          <Icon size={18} /> {navLabel(item, profile)}
                         </Link>
                       );
                     })}

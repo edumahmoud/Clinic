@@ -128,7 +128,7 @@ export default function DeskPage() {
             {centreMark(branding.name)}
           </span>
         ) : (
-          <img src={proxied(branding.logoUrl) ?? ""} alt={branding.name ?? ""} className="size-11 rounded-xl object-contain" />
+          <img src={branding.logoUrl ?? ""} alt={branding.name ?? ""} className="size-11 rounded-xl object-contain" />
         )}
         <div>
           <p className="text-[15px] font-bold text-[#0b2321]">{branding.name ?? ""}</p>

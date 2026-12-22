@@ -26,3 +26,27 @@ export const dayIn = (at, timezone) =>
 
 /** The day the clinic is living in right now, as `YYYY-MM-DD`. */
 export const todayInBranch = (timezone = "Africa/Cairo") => dayIn(new Date(), timezone);
+
+/** A stored moment: the API writes UTC without a marker, and ISO with an offset. */
+export const instantOf = (value) => {
+  if (typeof value !== "string" || value === "") return null;
+
+  const at = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`);
+
+  return Number.isNaN(at.getTime()) ? null : at;
+};
+
+/**
+ * The day a visit belongs to: the branch's, not the browser's and not UTC's.
+ *
+ * A visit at half past midnight in Cairo is stored as half past ten the evening before
+ * in UTC. It belongs to the day the clinic opens for it - the day the patient will read
+ * on their phone - so the calendar day is taken in the branch's own timezone.
+ */
+export const visitDay = (startsAt, timezone) => {
+  const at = instantOf(startsAt);
+
+  if (at === null) return "";
+
+  return dayIn(at, timezone || "Africa/Cairo");
+};

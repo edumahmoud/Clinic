@@ -6,6 +6,7 @@ import { Shell } from "@/components/shell";
 import { ForbiddenScreen } from "@/components/forbidden";
 import { useSession } from "@/components/session";
 import { canScreen, ROLE_LABEL, type ScreenKey } from "@/lib/permissions";
+import type { RoleProfile } from "@/lib/types";
 
 const ROUTES: Record<string, ScreenKey> = {
   "/app": "dashboard",
@@ -67,7 +68,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Shell>
         <ForbiddenScreen
           title="لا تملك صلاحية فتح هذه الشاشة"
-          body={`شاشة «${labelFor(key)}» تحتاج صلاحية إضافية. دورك الحالي: ${ROLE_LABEL[profile.id]}.`}
+          body={`شاشة «${labelFor(key, profile)}» تحتاج صلاحية إضافية. دورك الحالي: ${ROLE_LABEL[profile.id]}.`}
           href="/app"
           linkLabel="العودة إلى الرئيسية"
         />
@@ -78,7 +79,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return <Shell>{children}</Shell>;
 }
 
-function labelFor(key?: ScreenKey): string {
+function labelFor(key?: ScreenKey, profile?: RoleProfile | null): string {
   const labels: Record<ScreenKey, string> = {
     dashboard: "الرئيسية",
     book: "حجز موعد",
@@ -97,5 +98,12 @@ function labelFor(key?: ScreenKey): string {
     notifications: "الإشعارات",
     account: "حسابي",
   };
-  return key ? labels[key] : "الشاشة";
+  if (!key) return "الشاشة";
+
+  // The calls screen is named for the person reading it, the same way its sidebar entry is.
+  if (key === "calls" && profile) {
+    return profile.capabilities.includes("booking") ? "مكالمات الكول سنتر" : "الزيارات المؤكدة";
+  }
+
+  return labels[key];
 }
