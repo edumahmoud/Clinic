@@ -162,8 +162,8 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
     if (raw is! List || raw.isEmpty) {
       return <Widget>[Text(_english ? 'No visits recorded yet.' : 'لا توجد زيارات مسجلة حتى الآن.')];
     }
-    return raw.whereType<Map>().map((visit) {
-      final records = visit['records'] is List ? visit['records'] as List : const <dynamic>[];
+    return raw.whereType<Map<String, dynamic>>().map((visit) {
+      final records = visit['records'] is List ? visit['records'] as List<dynamic> : const <dynamic>[];
       return Card(
         margin: const EdgeInsets.only(bottom: AppSpacing.md),
         child: Padding(
@@ -175,7 +175,7 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
               const SizedBox(height: 4),
               Text(_text(visit['starts_at'])),
               const SizedBox(height: AppSpacing.sm),
-              for (final record in records.whereType<Map>())
+              for (final record in records.whereType<Map<String, dynamic>>())
                 ...<Widget>[
                   if (_text(record['diagnosis']).isNotEmpty) Text((_english ? 'Diagnosis' : 'التشخيص') + ': ' + _text(record['diagnosis'])),
                   if (_text(record['notes']).isNotEmpty) Text((_english ? 'Notes' : 'ملاحظات') + ': ' + _text(record['notes'])),
