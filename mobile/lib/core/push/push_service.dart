@@ -63,7 +63,9 @@ class PushService {
     _started = true;
 
     try {
-      await Firebase.initializeApp();
+      // A phone without the Firebase config, or a test where the platform
+      // channels answer nothing, must not leave the app waiting on startup.
+      await Firebase.initializeApp().timeout(const Duration(seconds: 6));
       FirebaseMessaging.onBackgroundMessage(clinicFlowBackgroundMessage);
 
       final messaging = FirebaseMessaging.instance;
