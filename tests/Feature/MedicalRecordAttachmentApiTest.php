@@ -86,6 +86,8 @@ final class MedicalRecordAttachmentApiTest extends TestCase
             '/api/v1/providers/'.$recipientProvider.'/patients/'.$patientId.'/medical-file?purpose=continuity_of_care'
         )->assertOk();
         $file->assertJsonPath('visits.0.records.0.attachments.0.filename', 'lab-result.pdf');
+        $signedUrl = (string) $file->json('visits.0.records.0.attachments.0.download_url');
+        $this->get($signedUrl)->assertOk();
 
         $externalList = $this->getJson(
             $this->attachmentsPath($context)
@@ -108,6 +110,7 @@ final class MedicalRecordAttachmentApiTest extends TestCase
             $this->attachmentsPath($context)
                 .'?purpose=continuity_of_care&consent_provider_id='.$recipientProvider
         )->assertForbidden();
+        $this->get($signedUrl)->assertForbidden();
     }
 
     public function test_a_refused_type_never_reaches_the_disk(): void
