@@ -29,7 +29,7 @@
 - Doctor from another provider is denied until patient consent is granted; a purpose mismatch and revoked consent deny subsequent reads. The patient can preview only an active, verified doctor affiliated with the entered centre code.
 - Supervisor, clinic admin, platform admin, reception, and booking employee are denied even if they hold all operational capabilities.
 - Visit history includes corrections in chronological order and never mutates originals.
-- Visit-level image/PDF attachments can be uploaded, listed, and downloaded only by authorized patient/doctor readers; cross-provider attachment reads require the same active purpose-scoped consent.
+- Patient-level and visit-level image/PDF attachments can be uploaded, listed, and downloaded only by authorized patient/doctor readers; cross-provider attachment reads require the same active purpose-scoped consent.
 - Signed links expire; direct storage paths are never public.
 - Search/list endpoints return no medical fields to non-clinical roles.
 
