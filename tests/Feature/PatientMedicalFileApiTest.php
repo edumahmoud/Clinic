@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -119,6 +120,44 @@ final class PatientMedicalFileApiTest extends TestCase
         $this->authenticate($this->makeUser());
         $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$context['patient'].'/medical-file')
             ->assertForbidden();
+    }
+
+    /**
+     * @return array{provider: string, branch: string, doctor: string, doctor_user: string, patient: string, patient_user: string, appointment: string}
+     */
+    private function context(): array
+    {
+        $provider = $this->makeProvider();
+        $branch = $this->makeBranch($provider);
+        $service = $this->makeService($provider);
+
+        $doctorUser = $this->makeUser();
+        $doctor = $this->makeDoctorProfile($doctorUser);
+        $this->makeMembership($provider, $doctorUser);
+
+        $offering = $this->makeOffering($provider, $branch, $doctor, $service);
+
+        $patientUser = $this->makeUser();
+        $patient = $this->makePatient($patientUser);
+
+        return [
+            'provider' => $provider,
+            'branch' => $branch,
+            'doctor' => $doctor,
+            'doctor_user' => $doctorUser,
+            'patient' => $patient,
+            'patient_user' => $patientUser,
+            'appointment' => $this->makeAppointment($provider, $branch, $offering, $doctor, $patient, null),
+        ];
+    }
+
+    private function authenticate(string $userId): void
+    {
+        $user = User::query()->findOrFail($userId);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken((string) $user->createToken('patient-medical-file-api-test')->plainTextToken);
     }
 
     private function recordPath(array $context): string
