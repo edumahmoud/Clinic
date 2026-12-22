@@ -37,6 +37,17 @@ final class PatientMedicalFileApiTest extends TestCase
         $file->assertJsonPath('profile.blood_group', 'O+');
         $file->assertJsonPath('profile.allergies.0', 'Penicillin');
         $file->assertJsonPath('visits.0.records.0.diagnosis', 'Migraine');
+
+        // A partial edit must not erase fields the patient did not submit.
+        $this->putJson('/api/v1/me/medical-file/profile', [
+            'blood_group' => 'A+',
+        ])->assertOk();
+        $this->getJson('/api/v1/me/medical-file')
+            ->assertOk()
+            ->assertJsonPath('profile.blood_group', 'A+')
+            ->assertJsonPath('profile.allergies.0', 'Penicillin')
+            ->assertJsonPath('profile.chronic_conditions.0', 'Asthma');
+
         $this->assertDatabaseHas('patient_medical_file_access_log', [
             'patient_id' => $context['patient'],
             'actor_user_id' => $context['patient_user'],
