@@ -13,6 +13,7 @@ class PatientMedicalFilePage extends StatefulWidget {
 }
 
 class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
+  bool _started = false;
   bool _loading = true;
   bool _saving = false;
   Object? _error;
@@ -31,9 +32,12 @@ class _PatientMedicalFilePageState extends State<PatientMedicalFilePage> {
   List<String> _split(String value) => value.split('\n').map((item) => item.trim()).where((item) => item.isNotEmpty).toList(growable: false);
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_started) {
+      _started = true;
+      _load();
+    }
   }
 
   @override
