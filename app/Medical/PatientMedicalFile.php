@@ -11,9 +11,9 @@ use Illuminate\Support\Str;
 final class PatientMedicalFile
 {
     /** @return array<string, mixed> */
-    public function show(?string $providerId, string $patientId, string $actorId): array
+    public function show(?string $providerId, string $patientId, string $actorId, ?string $purpose = null): array
     {
-        $this->authorize($providerId, $patientId, $actorId);
+        $this->authorize($providerId, $patientId, $actorId, $purpose);
 
         $patient = DB::table('patients')
             ->where('id', $patientId)
@@ -29,6 +29,9 @@ final class PatientMedicalFile
         $doctorProfileId = $patientUserId !== null && (string) $patientUserId === $actorId
             ? null
             : DB::table('doctor_profiles')->where('user_id', $actorId)->value('id');
+        $crossProviderConsent = $providerId !== null
+            && $purpose !== null
+            && app(ClinicalAccess::class)->hasActiveCrossProviderConsent($providerId, $patientId, $actorId, $purpose);
 
         $visits = DB::table('appointments as a')
             ->leftJoin('medical_records as mr', function ($join): void {
@@ -37,9 +40,9 @@ final class PatientMedicalFile
             })
             ->leftJoin('doctor_profiles as d', 'd.id', '=', 'a.doctor_profile_id')
             ->leftJoin('users as du', 'du.id', '=', 'd.user_id')
-            ->when($providerId !== null, fn ($query) => $query->where('a.provider_id', $providerId))
+            ->when($providerId !== null && ! $crossProviderConsent, fn ($query) => $query->where('a.provider_id', $providerId))
             ->where('a.patient_id', $patientId)
-            ->when($doctorProfileId !== null, fn ($query) => $query->where('a.doctor_profile_id', $doctorProfileId))
+            ->when($doctorProfileId !== null && ! $crossProviderConsent, fn ($query) => $query->where('a.doctor_profile_id', $doctorProfileId))
             ->orderByDesc('a.starts_at')
             ->get([
                 'a.id as appointment_id',
@@ -175,9 +178,9 @@ final class PatientMedicalFile
         return ['saved' => true];
     }
 
-    private function authorize(?string $providerId, string $patientId, string $actorId): void
+    private function authorize(?string $providerId, string $patientId, string $actorId, ?string $purpose = null): void
     {
-        if (app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId) === false) {
+        if (app(ClinicalAccess::class)->mayReadPatientFile($providerId, $patientId, $actorId, $purpose) === false) {
             throw new MedicalRefused('clinical_access_refused', 403);
         }
     }
