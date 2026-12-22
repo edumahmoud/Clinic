@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   test:
-    name: Tests on MySQL 8.4
+    name: PHP tests on MySQL 8.4
     runs-on: ubuntu-24.04
 
     services:
@@ -85,3 +85,94 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/up >/dev/null && break; sleep 1; done
           BASE_URL=http://127.0.0.1:8000 ./scripts/smoke-journey/run.sh | tee /tmp/smoke.log
 
+  ui:
+    name: UI tests and production build
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install UI dependencies
+        run: npm ci
+
+      - name: Run UI tests
+        run: npm test
+
+      - name: Build UI
+        run: npm run build
+
+  flutter:
+    name: Flutter analyze, tests and release APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TZ: Africa/Cairo
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          cache-dependency-path: mobile/android/**/*.gradle*
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+          pub-cache-key: clinic-${{ runner.os }}-${{ hashFiles('mobile/pubspec.lock') }}
+
+      - name: Install Flutter dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Analyze Flutter
+        working-directory: mobile
+        run: flutter analyze --no-fatal-infos
+
+      - name: Run Flutter tests
+        working-directory: mobile
+        run: flutter test
+
+      - name: Upload Flutter test failure diffs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-test-failure-diffs
+          path: mobile/test/failures/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Build release APK
+        working-directory: mobile
+        run: |
+          for attempt in 1 2 3; do
+            echo "Release APK build attempt $attempt of 3"
+            if flutter build apk --release; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep 30; fi
+          done
+          exit 1
+
+      - name: Upload release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinicflow-android-release-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

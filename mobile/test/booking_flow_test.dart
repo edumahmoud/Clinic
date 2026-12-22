@@ -1,7 +1,6 @@
 import 'dart:ui';
 
 import 'package:clinicflow/features/auth/ui/password_sign_in_page.dart';
-import 'package:clinicflow/features/auth/ui/sign_in_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
