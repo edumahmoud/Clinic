@@ -9,7 +9,6 @@ import 'features/appointments/data/notifications_repository.dart';
 import 'features/auth/data/auth_repository.dart';
 import 'features/auth/data/session_controller.dart';
 import 'features/auth/ui/password_sign_in_page.dart';
-import 'features/auth/ui/sign_in_page.dart';
 import 'features/marketplace/data/marketplace_repository.dart';
 import 'features/roles/data/membership_repository.dart';
 import 'features/roles/ui/role_gate.dart';
