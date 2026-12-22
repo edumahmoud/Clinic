@@ -16,7 +16,7 @@ log="$tmp/php-calls.log"
 
 # Default and explicit false must not apply migrations.
 : > "$log"
-PORT=8080 PHP_CALL_LOG="$log" PATH="$tmp/bin:$PATH" sh "$root/docker/start.sh"
+env -u RUN_MIGRATIONS PORT=8080 PHP_CALL_LOG="$log" PATH="$tmp/bin:$PATH" sh "$root/docker/start.sh"
 ! grep -Fxq 'artisan migrate --force' "$log"
 grep -Fxq 'artisan config:cache' "$log"
 grep -Fxq "artisan serve --host 0.0.0.0 --port 8080" "$log"
