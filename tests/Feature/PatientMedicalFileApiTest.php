@@ -122,6 +122,90 @@ final class PatientMedicalFileApiTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_patient_grants_and_revokes_cross_provider_doctor_access_for_exact_purpose(): void
+    {
+        $context = $this->context();
+        $this->authenticate($context['doctor_user']);
+        $this->postJson($this->recordPath($context), ['diagnosis' => 'Migraine'])->assertCreated();
+
+        $otherProvider = $this->makeProvider();
+        $otherBranch = $this->makeBranch($otherProvider, 'OTHER');
+        $otherService = $this->makeService($otherProvider, 'OTHER-CONSULT');
+        $otherDoctorUser = $this->makeUser();
+        $otherDoctor = $this->makeDoctorProfile($otherDoctorUser);
+        $this->makeOffering($otherProvider, $otherBranch, $otherDoctor, $otherService);
+
+        $filePath = '/api/v1/providers/'.$otherProvider.'/patients/'.$context['patient'].'/medical-file';
+        $this->authenticate($otherDoctorUser);
+        $this->getJson($filePath.'?purpose=continuity_of_care')->assertForbidden();
+
+        $this->authenticate($context['patient_user']);
+        $grant = $this->postJson('/api/v1/me/medical-file/consents', [
+            'provider_id' => $otherProvider,
+            'doctor_user_id' => $otherDoctorUser,
+            'purpose' => 'continuity_of_care',
+        ])->assertCreated();
+        $consentId = (string) $grant->json('consent.id');
+
+        $this->authenticate($otherDoctorUser);
+        $this->getJson($filePath.'?purpose=second_opinion')->assertForbidden();
+        $this->getJson($filePath.'?purpose=continuity_of_care')
+            ->assertOk()
+            ->assertJsonPath('visits.0.records.0.diagnosis', 'Migraine');
+
+        $this->authenticate($context['patient_user']);
+        $this->getJson('/api/v1/me/medical-file/consents')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $consentId)
+            ->assertJsonPath('data.0.active', true);
+        $this->deleteJson('/api/v1/me/medical-file/consents/'.$consentId)
+            ->assertOk()
+            ->assertJsonPath('revoked', true);
+
+        $this->authenticate($otherDoctorUser);
+        $this->getJson($filePath.'?purpose=continuity_of_care')->assertForbidden();
+
+        $this->assertDatabaseHas('patient_medical_file_access_log', [
+            'patient_id' => $context['patient'],
+            'actor_user_id' => $otherDoctorUser,
+            'provider_id' => $otherProvider,
+            'action' => 'read',
+            'purpose' => 'continuity_of_care',
+            'result' => 'allowed',
+        ]);
+        $this->assertDatabaseHas('patient_medical_file_access_log', [
+            'patient_id' => $context['patient'],
+            'actor_user_id' => $otherDoctorUser,
+            'provider_id' => $otherProvider,
+            'action' => 'read',
+            'purpose' => 'continuity_of_care',
+            'result' => 'denied',
+        ]);
+        $this->assertDatabaseHas('patient_medical_file_consents', [
+            'id' => $consentId,
+            'patient_id' => $context['patient'],
+        ]);
+    }
+
+    public function test_patient_cannot_read_another_patients_longitudinal_file(): void
+    {
+        $context = $this->context();
+        $otherPatientUser = $this->makeUser();
+        $otherPatient = $this->makePatient($otherPatientUser);
+
+        $this->authenticate($context['doctor_user']);
+        $this->getJson('/api/v1/providers/'.$context['provider'].'/patients/'.$otherPatient.'/medical-file')
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('patient_medical_file_access_log', [
+            'patient_id' => $otherPatient,
+            'actor_user_id' => $context['doctor_user'],
+            'provider_id' => $context['provider'],
+            'action' => 'read',
+            'result' => 'denied',
+        ]);
+    }
+
     /**
      * @return array{provider: string, branch: string, doctor: string, doctor_user: string, patient: string, patient_user: string, appointment: string}
      */
