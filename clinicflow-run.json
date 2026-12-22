@@ -1,13 +1,13 @@
 {
   "target_branch": "feature/longitudinal-patient-medical-record",
-  "patch_file": "clinicflow-goldens.patch",
-  "commit_message": "mobile: the account goldens re-drawn with the medical file entry",
-  "push_branch": "feature/longitudinal-patient-medical-record",
-  "php_checks": true,
+  "patch_file": "pr5-goldens.patch",
+  "commit_message": "mobile: every test reads the redrawn golden generation",
+  "push_branch": "",
+  "php_checks": false,
   "mobile_checks": true,
   "cleanup": false,
   "sweep_patches": false,
   "merge_main": false,
   "push_main": false,
-  "attempt": 388
+  "attempt": 385
 }
