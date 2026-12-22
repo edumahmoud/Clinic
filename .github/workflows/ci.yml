@@ -115,6 +115,8 @@ jobs:
     name: Flutter analyze, tests and release APK
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      TZ: Africa/Cairo
     steps:
       - name: Checkout
         uses: actions/checkout@v4
