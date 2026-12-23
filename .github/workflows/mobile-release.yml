@@ -107,13 +107,17 @@ jobs:
         run: |
           set -euo pipefail
           tag="mobile-${GITHUB_RUN_NUMBER}"
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${APK}"
+          {
+            echo "نسخة قابلة للتثبيت على الهاتف مباشرة."
+            echo
+            echo "- الملف: ${APK} (${BYTES} بايت)"
+            echo "- الموقّع: مفتاح التطوير (debug)، وهو نفس المفتاح في كل بناء من هذا المسار. إن كان على الهاتف نسخة موقّعة بمفتاح مختلف، أزل القديمة قبل التثبيت."
+            echo "- يوجّه إلى الإنتاج: https://clinic-azure-eta.vercel.app/api/v1"
+            echo "- البناء من: ${GITHUB_SHA}"
+          } > notes.md
           gh release create "${tag}" "${APK}" \
             --repo "${GITHUB_REPOSITORY}" \
             --title "تطبيق العيادة ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
-            --notes "نسخة قابلة للتثبيت على الهاتف مباشرة.
-
-- الملف: \`${APK}\` (${BYTES} بايت)
-- الموقّع: مفتاح التطوير (debug)، وهو نفس المفتاح في كل بناء من هذا المسار. إن كان على الهاتف نسخة موقّعة بمفتاح مختلف، أزل القديمة قبل التثبيت.
-- يوجّه إلى الإنتاج: https://clinic-azure-eta.vercel.app/api/v1
-- البناء من: ${GITHUB_SHA}"
-          echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${APK}"
+            --notes-file notes.md
+          echo "${url}"
