@@ -265,6 +265,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "booking.payment": "Payment",
     "booking.payAtClinicCash": "Pay at the clinic (cash)",
     "booking.confirmCta": "Confirm and book",
+    "booking.confirmCtaWhen": "Confirm {when}",
     "booking.confirmedTitle": "Booking confirmed",
     "booking.confirmedBody":
         "Your appointment is booked. Pay at the clinic when you arrive.",
@@ -715,6 +716,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "booking.payment": "طريقة الدفع",
     "booking.payAtClinicCash": "الدفع في المركز (نقدي)",
     "booking.confirmCta": "تأكيد الحجز",
+    "booking.confirmCtaWhen": "تأكيد الحجز {when}",
     "booking.confirmedTitle": "تم تأكيد الحجز",
     "booking.confirmedBody": "تم حجز موعدك. الدفع في المركز عند وصولك.",
     "booking.viewBooking": "عرض الحجز",
@@ -1161,6 +1163,7 @@ const Map<String, Map<String, String>> kStrings = <String, Map<String, String>>{
     "booking.payment": "طريقة الدفع",
     "booking.payAtClinicCash": "الدفع في المركز (كاش)",
     "booking.confirmCta": "تأكيد الحجز",
+    "booking.confirmCtaWhen": "تأكيد الحجز {when}",
     "booking.confirmedTitle": "تم تأكيد الحجز",
     "booking.confirmedBody": "حجزك تمام. هتدفع في المركز أول ما توصل.",
     "booking.viewBooking": "شوف الحجز",
