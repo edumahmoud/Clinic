@@ -1167,9 +1167,11 @@ void main() {
       );
     }
 
-    // Let go a little past the middle of two cards: the frame it was released
-    // on, the frame it is gliding through, and the frame it landed on.
-    tester.state<ScrollableState>(row.first).position.jumpTo(step * 0.9);
+    // Let go almost exactly between two cards - the worst case for a wheel
+    // that could stop there: the frame it was released on, the frame it is
+    // gliding through, and the frame it landed on. Half a step, a hair past
+    // it, so the direction is the patient's and not a coin toss.
+    tester.state<ScrollableState>(row.first).position.jumpTo(step * 0.52);
     await tester.pump();
     await expectLater(
       find.byType(MaterialApp),
