@@ -1123,6 +1123,48 @@ void main() {
     );
   });
 
+  // The wheel, held halfway between two cards: the frame that shows the turn.
+  testWidgets('golden: the doctors row held at half a card', (tester) async {
+    AppConfig.overrideCenter(
+      id: FakeBackend.departmentProviderId,
+    );
+    addTearDown(() => AppConfig.overrideCenter());
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final backend = FakeBackend();
+    backend.providers.add(<String, dynamic>{
+      'id': FakeBackend.departmentProviderId,
+      'display_name': 'مركز إتقان لطب الأسنان',
+      'provider_type': 'clinic',
+      'country_code': 'EG',
+      'default_currency': 'EGP',
+    });
+    final harness = Harness(backend: backend);
+    await harness.locale.setLocale(const Locale('ar'));
+    await harness.signIn();
+    await tester.pumpWidget(await harness.readyApp());
+    await _precacheCategories(tester);
+    await _settle(tester);
+
+    // The doctors row is the horizontal scrollable on the page: hold it half a
+    // card along, where one card is leaving the middle and the next is coming
+    // in, and photograph that frame.
+    final Finder row = find.byWidgetPredicate(
+      (Widget widget) =>
+          widget is Scrollable &&
+          (widget.axisDirection == AxisDirection.left ||
+              widget.axisDirection == AxisDirection.right),
+    );
+    tester.state<ScrollableState>(row.first).position.jumpTo(90);
+    await _settle(tester);
+
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/70_doctors_wheel_mid_swipe_ar.png'),
+    );
+  });
+
   testWidgets('golden: the centre home with its bar, Arabic', (tester) async {
     AppConfig.overrideCenter(
       id: FakeBackend.departmentProviderId,
