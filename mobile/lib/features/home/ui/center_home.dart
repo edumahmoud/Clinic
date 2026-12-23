@@ -601,6 +601,27 @@ class _DoctorChip extends StatelessWidget {
 /// moves is the arrangement: the card nearest the middle is full size and full
 /// strength, the ones either side step back a little and fade a little, and the
 /// row stops where a card is centred instead of wherever the finger left it.
+/// The cards worth building for the part of the row on screen: the ones the
+/// viewport holds, plus one either side so a card is already laid out when it
+/// slides in. Everything outside it is a spacer, so a centre with forty doctors
+/// costs the same as a centre with four.
+@visibleForTesting
+(int, int) doctorsWheelWindow({
+  required double offset,
+  required double viewportWidth,
+  required int count,
+  double cardWidth = 172,
+  double gap = 20,
+}) {
+  if (count <= 0) {
+    return (0, -1);
+  }
+  final double step = cardWidth + gap;
+  final int first = ((offset - cardWidth) / step).floor();
+  final int last = ((offset + viewportWidth + cardWidth) / step).ceil();
+  return (first.clamp(0, count - 1), last.clamp(0, count - 1));
+}
+
 class _DoctorsWheel extends StatefulWidget {
   const _DoctorsWheel({required this.doctors, required this.onOpen});
 
@@ -612,14 +633,22 @@ class _DoctorsWheel extends StatefulWidget {
 }
 
 class _DoctorsWheelState extends State<_DoctorsWheel> {
-  /// The card's own width, and the air between two cards.
+  /// The card's own width, and the air between two cards. The gap is wide
+  /// enough that two cards never touch at their nearest edges, at rest or
+  /// halfway through a swipe, and still leaves a good third of the next card
+  /// showing at the edge of the screen.
   static const double _cardWidth = 172;
-  static const double _gap = AppSpacing.sm;
+  static const double _gap = 40;
 
   final ScrollController _controller = ScrollController();
   double _offset = 0;
 
   static const Duration _settleTime = Duration(milliseconds: 260);
+
+  /// How far a side card turns away from the viewer: about 15 degrees at a
+  /// whole card away. The depth is what makes it read as a turn; the angle is
+  /// kept modest so the photo and the name stay square enough to read.
+  static const double _maxTurn = 0.27;
 
   @override
   void initState() {
@@ -643,11 +672,12 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   double get _step => _cardWidth + _gap;
 
   /// How far a card sits from the middle, in card widths: 0 centred, 1 a whole
-  /// card away. It drives the size and the strength of that card.
+  /// card away, negative on the side the row has already passed. It drives the
+  /// size, the strength and the angle of that card.
   double _distance(int index, double width) {
     final double middle = _offset + (width - _cardWidth) / 2;
     final double cardMiddle = index * _step + _cardWidth / 2;
-    return ((cardMiddle - middle) / _step).abs().clamp(0.0, 1.0);
+    return (cardMiddle - middle) / _step;
   }
 
   /// The finger lifted: the row carries on to the nearest card and stops with
@@ -671,6 +701,18 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
   Widget build(BuildContext context) {
     final double width = MediaQuery.sizeOf(context).width;
     final double edge = (width - _cardWidth) / 2;
+    // Which way the row runs: the card that is coming in sits on the other
+    // side in Arabic, and it must turn away from the viewer there too.
+    final double direction =
+        Directionality.of(context) == TextDirection.rtl ? -1 : 1;
+    final (int firstBuilt, int lastBuilt) = doctorsWheelWindow(
+      offset: _offset,
+      viewportWidth: width,
+      count: widget.doctors.length,
+      cardWidth: _cardWidth,
+      gap: _gap,
+    );
+
     return NotificationListener<ScrollNotification>(
       onNotification: (ScrollNotification notification) {
         if (notification is ScrollEndNotification) {
@@ -682,7 +724,11 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
         controller: _controller,
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: edge),
+        // A turned card is taller than an unturned one at its near edge, and a
+        // scroll view clips to its own box: the row keeps the room for that,
+        // and never clips, so no edge of a card is ever cut off.
+        clipBehavior: Clip.none,
+        padding: EdgeInsets.symmetric(horizontal: edge, vertical: 10),
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -691,14 +737,38 @@ class _DoctorsWheelState extends State<_DoctorsWheel> {
                 if (i > 0) const SizedBox(width: _gap),
                 Builder(
                   builder: (BuildContext context) {
-                    final double d = _distance(i, width);
+                    // A card nobody can see is a spacer: same width, no cost.
+                    if (i < firstBuilt || i > lastBuilt) {
+                      return const SizedBox(width: _cardWidth);
+                    }
+                    final double signed = _distance(i, width);
+                    final double d = signed.abs().clamp(0.0, 1.0);
+                    // The card turns away from the viewer as it moves to the
+                    // side: a shallow turn on its vertical axis, with a little
+                    // perspective, so the row reads as a wheel and not as a
+                    // flat line. The middle card is square-on.
+                    // The edge that faces the middle of the row is the near
+                    // edge, and the edge away from it recedes: the row is seen
+                    // from outside the circle, not from inside a bowl.
+                    final double turn =
+                        -signed.clamp(-1.0, 1.0) * _maxTurn * direction;
                     return Opacity(
                       opacity: 1 - 0.22 * d,
-                      child: Transform.scale(
-                        scale: 1 - 0.06 * d,
-                        child: _DoctorChip(
-                          doctor: widget.doctors[i],
-                          onTap: () => widget.onOpen(widget.doctors[i]),
+                      child: Transform(
+                        alignment: Alignment.center,
+                          // The depth is what makes a turn read as a turn. At
+                          // a token value the card only narrows; this puts the
+                          // eye about 250px from a 172px card, so its far edge
+                          // genuinely recedes.
+                          transform: Matrix4.identity()
+                            ..setEntry(3, 2, 0.004)
+                          ..rotateY(turn),
+                        child: Transform.scale(
+                          scale: 1 - 0.08 * d,
+                          child: _DoctorChip(
+                            doctor: widget.doctors[i],
+                            onTap: () => widget.onOpen(widget.doctors[i]),
+                          ),
                         ),
                       ),
                     );
