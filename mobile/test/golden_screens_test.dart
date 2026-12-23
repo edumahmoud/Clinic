@@ -131,7 +131,18 @@ Future<void> _settle(WidgetTester tester, {int steps = 10}) async {
   }
 }
 
+import 'package:clinicflow/core/clock.dart';
+
 void main() {
+  // The countdown on a booking card is computed, not baked in: the
+  // goldens photograph a fixed moment so the images stay comparable.
+  setUp(() {
+    appNow = () => DateTime(2027, 3, 1, 9);
+  });
+  tearDown(() {
+    appNow = DateTime.now;
+  });
+
   setUpAll(() async {
     await initializeDateFormatting();
     await _loadFonts();
